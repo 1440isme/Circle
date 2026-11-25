@@ -140,7 +140,7 @@ export async function initPushNotifications(
     };
     const responseSub = Notifications.addNotificationResponseReceivedListener(handleResponse);
     void Notifications.getLastNotificationResponseAsync()
-      .then((response) => { if (response) handleResponse(response); })
+      .then((response: any) => { if (response) handleResponse(response); })
       .catch(() => {});
 
     let disposed = false;

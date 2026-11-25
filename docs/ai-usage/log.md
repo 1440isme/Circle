@@ -7290,3 +7290,37 @@
 - **AI Errors / Hallucinations Found:** None in the final verified implementation. Android and iOS physical push delivery was not exercised.
 - **Commit:** Pending
 - **PR:** Pending
+
+## AI-0217: Fix Live Wheel Close Stage Realtime Synchronization & Chat Embed Finished State
+
+- **Date:** 2026-11-25 23:45:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.8 Flash (High)
+- **Related Issue:** #120 (Event RSVP & Realtime Delights)
+- **Purpose:** Khắc phục triệt để lỗi khi ấn đóng phòng quay trực tiếp thì thẻ tin nhắn trong chat chưa chuyển trạng thái sang kết thúc:
+  1. Lắng nghe socket event `circle:live-wheel:closed` & `circle:live-wheel:stage-closed` trong cả `LiveWheelChatEmbed.tsx` (Web) và `MobileLiveWheelChatEmbed.tsx` (Mobile), cập nhật state `isFinished` tức thì sang "Đã kết thúc" và khóa nút tham gia thành "Phiên quay đã kết thúc".
+  2. Backend `closeLiveWheelStage`: Sau khi cập nhật tin nhắn `[LIVE_WHEEL]:` trong DB sang `stageStatus: 'finished'`, broadcast `chat:message-updated` tới channel để tất cả client nhận nội dung tin nhắn mới nhất.
+  3. Backend `joinLiveWheel`: Kiểm tra tin nhắn gần nhất; nếu phiên đã finished thì từ chối hồi sinh phiên cũ.
+  4. Web `LiveWheelOverlay.tsx`: Loại bỏ `window.confirm` trùng lặp khi đã bấm xác nhận từ modal rời/đóng phòng (`skipConfirm = true`), đồng thời nút X ở Header kích hoạt modal xác nhận.
+- **Prompt Summary:** Chức năng đóng phòng chưa hoạt động (khi tôi ấn đóng phòng chưa thấy chuyển trạng thái phiên là kết thúc).
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/web/src/hooks/use-circle-tools.ts`
+  - `apps/web/src/components/chat/LiveWheelOverlay.tsx`
+  - `apps/web/src/components/chat/LiveWheelChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileLiveWheelChatEmbed.tsx`
+  - `apps/mobile/src/services/notifications.service.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% realtime synchronization, socket event listeners, and query cache invalidations.
+- **Human Modifications:** Trực tiếp phát hiện và yêu cầu xử lý lỗi trạng thái kết thúc phiên không cập nhật khi đóng phòng.
+- **Verification Method:**
+  - `npx tsc -p apps/web/tsconfig.json --noEmit`: 0 errors.
+  - `npx tsc -p apps/mobile/tsconfig.json --noEmit`: 0 errors.
+  - `npm --prefix apps/backend test -- circle-tools.service.spec.ts`: 60/60 tests pass.
+  - `bash scripts/check-secrets.sh`: 0 secret leaks.
+- **Official Source Checked:** `agentic/playbooks/05-chat.md`, `agentic/playbooks/cross-cutting-gate.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** e4cbcd2
+- **PR:** #127

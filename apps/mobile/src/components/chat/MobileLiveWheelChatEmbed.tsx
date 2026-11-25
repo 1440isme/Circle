@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator, DeviceEventEmitter } from 'react-native';
 import { Compass, Users, ArrowRight } from 'lucide-react-native';
 import { LiveWheelMessagePayload, LiveWheelSession } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { joinLiveWheelApi } from '../../services/circle-tools.service';
+import { getSocket } from '../../services/socket';
 
 export interface MobileLiveWheelChatEmbedProps {
   content: string;
@@ -37,7 +38,34 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
 
   if (!payload) return null;
 
-  const isFinished = payload.stageStatus === 'finished';
+  const [isSessionClosed, setIsSessionClosed] = useState(payload.stageStatus === 'finished');
+
+  useEffect(() => {
+    if (payload?.stageStatus === 'finished') {
+      setIsSessionClosed(true);
+      return;
+    }
+
+    let cleanup: (() => void) | undefined;
+    getSocket().then((socket) => {
+      if (!socket) return;
+      const handleStageClosed = (data?: any) => {
+        if (!data || !data.circleId || data.circleId === circleId) {
+          setIsSessionClosed(true);
+        }
+      };
+      socket.on('circle:live-wheel:closed', handleStageClosed);
+      socket.on('circle:live-wheel:stage-closed', handleStageClosed);
+      cleanup = () => {
+        socket.off('circle:live-wheel:closed', handleStageClosed);
+        socket.off('circle:live-wheel:stage-closed', handleStageClosed);
+      };
+    });
+
+    return () => cleanup?.();
+  }, [circleId, payload?.stageStatus]);
+
+  const isFinished = payload.stageStatus === 'finished' || isSessionClosed;
   const participants = payload.participants || [];
   const participantsCount = participants.length;
 

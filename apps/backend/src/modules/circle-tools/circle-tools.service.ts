@@ -1375,6 +1375,23 @@ export class CircleToolsService {
     let session = await this.getActiveLiveWheel(circleId, userId);
 
     if (!session) {
+      // Nếu phiên gần nhất đã được đánh dấu là finished, không tự ý hồi sinh
+      try {
+        const lastMsg = await this.prisma.message.findFirst({
+          where: {
+            channel: { circleId },
+            content: { startsWith: '[LIVE_WHEEL]:' },
+          },
+          orderBy: { sentAt: 'desc' },
+        });
+        if (lastMsg && lastMsg.content) {
+          const payload = JSON.parse(lastMsg.content.replace('[LIVE_WHEEL]:', ''));
+          if (payload.stageStatus === 'finished') {
+            return null;
+          }
+        }
+      } catch {}
+
       const wheels = await this.ensureFourWheels(circleId);
       const fourWheels = wheels.slice(0, 4);
       const wheelsList: LiveWheelItem[] = fourWheels.map((w, idx) => ({
@@ -1970,7 +1987,7 @@ export class CircleToolsService {
           content: { startsWith: '[LIVE_WHEEL]:' },
         },
         orderBy: { sentAt: 'desc' },
-        take: 5,
+        take: 10,
       });
       for (const msg of activeMsgs) {
         if (msg.content) {
@@ -1978,10 +1995,30 @@ export class CircleToolsService {
             const payload = JSON.parse(msg.content.replace('[LIVE_WHEEL]:', ''));
             if (payload.stageStatus !== 'finished') {
               payload.stageStatus = 'finished';
-              await this.prisma.message.update({
+              const updatedMsg = await this.prisma.message.update({
                 where: { id: msg.id },
                 data: { content: `[LIVE_WHEEL]:${JSON.stringify(payload)}` },
+                include: {
+                  sender: {
+                    include: {
+                      user: { include: { profile: true } },
+                    },
+                  },
+                  reactions: {
+                    include: {
+                      member: {
+                        include: {
+                          user: { include: { profile: true } },
+                        },
+                      },
+                    },
+                  },
+                  pinnedRecord: true,
+                },
               });
+              if (this.chatGateway && updatedMsg) {
+                this.chatGateway.broadcastMessageUpdated(msg.channelId, updatedMsg);
+              }
             }
           } catch {}
         }

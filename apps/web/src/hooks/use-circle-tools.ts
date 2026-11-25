@@ -546,6 +546,7 @@ export function useCloseLiveWheelMutation(circleId: string) {
     onSuccess: () => {
       queryClient.setQueryData(['tools', 'wheels', 'live-active', circleId], null);
       queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
+      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
