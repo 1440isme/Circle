@@ -7324,3 +7324,248 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** e4cbcd2
 - **PR:** #127
+
+## AI-0218: Implement the M9.2 Admin Portal
+
+- **Date:** 2026-11-28 10:24:34
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #133
+- **Purpose:** Deliver a protected management workspace with real metrics, account and Circle directories, and audited account suspension and restoration. Refine the portal with URL-backed pages, the shared Web login form, and server-side Admin session enforcement. Add a Circle growth report with calendar date filters, activation and return cohorts, and campaign attribution from Web/Mobile registration through Circle creation.
+- **Prompt Summary:** Continue Bình's remaining assigned work in order, starting with Admin Portal M9.2 under Epic #22.
+- **Files Affected:** Admin Web and API, authentication and Socket.IO session checks, PostgreSQL schema and migration, notification locales and consumers, tests, capability documentation, and sitemap.
+- **AI-Generated Portion:** Implementation, regression check, local QA, and documentation.
+- **Human Modifications:** None during this task.
+- **Verification Method:** Ran 234 backend tests, backend and production Web builds, shared-package builds, mobile typecheck, PostgreSQL migration, live HTTP and Socket.IO integration on an isolated database, and Brave interaction checks at 360, 768, and 1280 px. Verified deep-link redirects, user denial, HttpOnly cookie, same-origin mutation checks, session reload, and token invalidation after sign-out. Verified the existing Admin account through the localhost Web API. Checked growth aggregation and cohort maturity on isolated PostgreSQL, including day, week, month, and invalid date ranges. Verified campaign creation, attributed registration and Circle creation, source filtering and pause via HTTP.
+- **Official Source Checked:** PROJECT_GOD.md and the CIRCLE Admin, Account, Notification, and cross-cutting playbooks.
+- **Security & License Check:** Verified server-side Admin authorization, session revocation, last-active-Admin protection, audit persistence, and push registration deactivation. Admin sessions are isolated from user APIs and revoked in Redis. No new dependencies or credentials were added.
+- **AI Errors / Hallucinations Found:** Prisma client regeneration initially left stale typings, corrected by regenerating with the supported engine. The first live test surfaced a pre-existing same-second refresh-token collision, corrected with unique refresh-token IDs and verified by rerunning the same flow. An initial browser automation attempt raced the page update. Explicit wait conditions resolved it.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0219: Implement Community Safety Reporting and Review
+
+- **Date:** 2026-11-28 15:01:45
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #134
+- **Purpose:** Give Circle members a private reporting workflow and administrators an auditable decision queue.
+- **Prompt Summary:** Implement approved content reporting, case-scoped evidence, moderation decisions, status feedback, and 30-day evidence retention with an appeal hold.
+- **Files Affected:** Moderation module and migration, legacy Circle report adapter, Web/Mobile chat and Moment actions, member reports, Admin moderation UI, shared contracts and locales.
+- **AI-Generated Portion:** Implementation, integration checks, and capability documentation.
+- **Human Modifications:** None during this task.
+- **Verification Method:** Ran PostgreSQL HTTP checks for permissions, deduplication, requested supplements, removal, audit and evidence holds. Brave submitted a report from the original test message through the Web UI. Mobile typecheck passed; physical device UI was not exercised.
+- **Official Source Checked:** CIRCLE Admin & Moderation playbook and the approved reporting decisions.
+- **Security & License Check:** Evidence scope and preview equality are enforced server-side. Evidence access is logged. No new third-party dependencies or secrets.
+- **AI Errors / Hallucinations Found:** Isolated QA inherited earlier schema drift affecting poll reads during browser verification. Reconciled QA schema and repeated the Brave flow successfully.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0220: Implement Member Support and Feedback
+
+- **Date:** 2026-11-28 15:01:45
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #135
+- **Purpose:** Allow members to submit support requests and feedback, receive replies, and follow resolution.
+- **Prompt Summary:** Build both requester and Admin sides with genuine persisted records and an actionable work queue.
+- **Files Affected:** Support module and migration, Web/Mobile Help and Support views, Admin queue and dashboard, notifications, shared types and locales.
+- **AI-Generated Portion:** Implementation, integration checks, and capability documentation.
+- **Human Modifications:** None during this task.
+- **Verification Method:** Ran PostgreSQL HTTP checks for request ownership, staff role, replies and resolution. Brave verified a member creating feedback, an Admin resolving it and the member reading the response. The shared AdminList/AdminFilterBar now serve Users, Circles, moderation and support; Brave verified 360 px layouts plus claim, reply-and-resolve and reopening against persisted records. Isolated PostgreSQL checks verified action permissions and reopening validation. Mobile typecheck passed; physical device UI was not exercised.
+- **Official Source Checked:** CIRCLE access control and cross-cutting requirements, the approved support workflow, Carbon data table guidelines (https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines) and Intercom inbox guidance (https://www.intercom.com/help/en/articles/6258745-the-inbox-explained).
+- **Security & License Check:** Members can access only their own requests; staff routes require an Admin session and role. No new third-party dependencies or secrets.
+- **AI Errors / Hallucinations Found:** React Native's installed React types required adapting optional modal children at the native view boundary. Corrected and verified with Mobile typecheck.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0221: Add Google Sign-In Across Web and Mobile
+
+- **Date:** 2026-11-28 17:35:44
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** ACC-S01 (Account & Auth playbook)
+- **Purpose:** Add Google sign-in and password-confirmed linking for CIRCLE member accounts.
+- **Prompt Summary:** Add Google sign-in. Bình approved Web and Mobile delivery, account creation and one-time password confirmation for existing accounts.
+- **Files Affected:** Auth API and Prisma migration, Web and Mobile login screens, shared contracts and translations, environment template, setup docs and sitemap.
+- **AI-Generated Portion:** Implementation, tests and setup instructions.
+- **Human Modifications:** The developer approved the account-linking behavior.
+- **Verification Method:** Backend build, 245 Jest tests, Web production build, Mobile typecheck, Brave with mocked OAuth at 360, 768 and 1280 px, and migration smoke test rolled back in PostgreSQL. Real Google credentials and native devices were unavailable for end-to-end verification.
+- **Official Source Checked:** [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), [Google token verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), [Google button branding](https://developers.google.com/identity/branding-guidelines) and [Expo WebBrowser](https://docs.expo.dev/versions/latest/sdk/webbrowser/).
+- **Security & License Check:** Signed Google identity, PKCE, one-time proof, password verification for linking, and separate Admin authorization. Added the official Google Auth and Expo WebBrowser libraries. Repository secret scan passed.
+- **AI Errors / Hallucinations Found:** The Web guest guard initially redirected a successful Google login to the default page. Persisted the standard session before navigating to the stored destination and reran the Brave check successfully.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0222: Show the Google Sign-In Button and Verify Local OAuth
+
+- **Date:** 2026-11-28 22:28:34
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** ACC-S01 (Account & Auth playbook)
+- **Purpose:** Keep the Google sign-in option visible on member login and verify its availability after OAuth setup.
+- **Prompt Summary:** The developer reported that the button was missing, added the OAuth client settings, and requested continuation.
+- **Files Affected:** Web and Mobile member login, local backend configuration and database migration state.
+- **AI-Generated Portion:** Availability feedback, local setup correction and verification.
+- **Human Modifications:** The developer supplied OAuth client settings in the ignored backend environment file.
+- **Verification Method:** Web production build, targeted Web lint and Mobile typecheck passed. Prisma reported the local schema up to date. Brave verified the real Google sign-in redirect, the unavailable UI and the separate Admin login. The real sign-in test stopped before submitting Google credentials.
+- **Security & License Check:** Secrets stayed in the ignored backend environment file. Repository secret scan passed. No new dependency.
+- **AI Errors / Hallucinations Found:** The initial UI hid the Google button when OAuth was unavailable. Replaced the hidden state with a disabled button and availability message.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0223: Add the Sign-In Divider and Separate Mobile OAuth Callbacks
+
+- **Date:** 2026-11-28 22:45:31
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** ACC-S01 (Account & Auth playbook)
+- **Purpose:** Put an accessible, localized divider between password sign-in and Google sign-in. Prevent physical phones from starting OAuth with a loopback callback.
+- **Prompt Summary:** Add the divider on Web and Mobile and diagnose an iOS connection failure after Google account selection. The developer confirmed there is no hosted HTTPS endpoint.
+- **Files Affected:** Web and Mobile login UI, shared locales, Google OAuth backend, OAuth tests, environment template and setup documents.
+- **AI-Generated Portion:** UI, platform-aware callback configuration, test cases and verification.
+- **Human Modifications:** The developer verified Web sign-in and reproduced the iOS failure.
+- **Verification Method:** 250 backend tests passed. Mobile typecheck and targeted Web lint passed. Brave verified VI and EN divider order at three sizes. Local API reported Web enabled and Mobile unavailable with the loopback-only setup. iOS end-to-end testing still requires an authorized HTTPS callback and an Expo development build.
+- **Official Source Checked:** [Google OAuth redirect URI rules](https://developers.google.com/identity/protocols/oauth2/web-server) and [Expo OAuth development guidance](https://docs.expo.dev/guides/authentication/).
+- **Security & License Check:** The API selects configured callback URLs server-side and binds the token exchange to the URI used in the original request. No new package or public endpoint was published.
+- **AI Errors / Hallucinations Found:** The initial implementation sent Web and Mobile to the development computer's loopback URI. The separate settings preserve local Web access and allow an HTTPS redirect for Mobile.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0224: Document the R2 Free-Tier Cutover Requirements
+
+- **Date:** 2026-11-28 23:13:20
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** R2 infrastructure setup
+- **Purpose:** Determine whether the real R2 service can be used with a guaranteed zero bill and record an app-side quota design.
+- **Prompt Summary:** The developer wants the free tier only and requests storage and operation optimizations.
+- **Files Affected:** Local development guide.
+- **AI-Generated Portion:** Cloudflare pricing review, upload flow audit and proposed deployment requirements.
+- **Human Modifications:** None recorded.
+- **Verification Method:** Checked official R2 pricing and Cloudflare spending controls, inspected Web and Mobile upload paths and verified the Git diff.
+- **Security & License Check:** No subscription was activated, provider data was changed, or credential was collected.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0225: Configure Local Infrastructure and Enforce the Storage Budget
+
+- **Date:** 2026-11-28 23:30:09
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** Persistent media and integration setup
+- **Purpose:** Apply the media capacity limit and set up verifiable infrastructure while honoring the zero-cost requirement.
+- **Prompt Summary:** The developer authorized full setup and asked to apply storage optimizations with no paid subscription or runtime mocks.
+- **Files Affected:** Storage API and tests, Web and Mobile upload paths, mail delivery, Redis configuration, Coturn Docker profile and setup guide.
+- **AI-Generated Portion:** Implementation, integration checks, documentation and local environment setup.
+- **Human Modifications:** The developer approved infrastructure setup under the zero-cost requirement.
+- **Verification Method:** Verified disk persistence, quota rejection and immutable keys in Jest, streamed existing media by HTTP Range, checked the real Mapbox response for both clients, verified healthy PostgreSQL and Redis, and ran a UDP and TCP media relay smoke test against Coturn. Verified that unconfigured SMTP returns an explicit 503. R2 and external mail delivery are pending.
+- **Official Source Checked:** [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Cloudflare spending controls](https://developers.cloudflare.com/billing/manage/spend-management/) and [Coturn Docker documentation](https://github.com/coturn/coturn/blob/master/docker/coturn/README.md).
+- **Security & License Check:** Generated the local TURN secret in Git-ignored environment files. The TURN listener is bound to the private LAN interface. Removed OTP logging and did not activate an R2 subscription.
+- **AI Errors / Hallucinations Found:** The first Coturn startup used an obsolete DTLS flag. Corrected the options for the pinned image and reran both relay probes.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0226: Verify Real Service Prerequisites Before Hosting
+
+- **Date:** 2026-11-28 23:36:07
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** Third-party infrastructure setup
+- **Purpose:** Inspect managed provider access and remove runtime Turnstile test credentials while reviewing production prerequisites.
+- **Prompt Summary:** Set up real providers before hosting. The developer prioritized object storage and email delivery.
+- **Files Affected:** Turnstile API and Web component, environment template, and backend tests.
+- **AI-Generated Portion:** Provider access checks, key validation, and regression tests.
+- **Human Modifications:** The developer confirmed that R2 and SMTP take priority.
+- **Verification Method:** Checked dashboard access, confirmed no configured R2 credentials or SMTP server, and passed 258 backend tests and Web TypeScript verification.
+- **Official Source Checked:** [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/get-started/), [Cloudflare R2](https://developers.cloudflare.com/r2/buckets/create-buckets/), and [Google App Passwords](https://support.google.com/mail/answer/185833).
+- **Security & License Check:** Removed test-key fallbacks, added hostname validation, and did not activate subscriptions or collect provider credentials.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0227: Prepare the ImageKit Free Storage Cutover
+
+- **Date:** 2026-11-28 23:48:22
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** Media storage provider setup
+- **Purpose:** Prepare a lower attachment limit, a native document picker, and verification for private ImageKit uploads.
+- **Prompt Summary:** The developer chose ImageKit Free and stated that a 25 MB file limit is unnecessary.
+- **Files Affected:** Shared storage limits and translations, Web and Mobile chat composers, Mobile Expo dependencies, ImageKit environment template and verification command.
+- **AI-Generated Portion:** Implementation and provider verification preparation.
+- **Human Modifications:** None recorded.
+- **Verification Method:** Passed 258 backend tests, Web and Mobile TypeScript checks, and ImageKit CLI syntax validation. The live ImageKit check reported missing credentials.
+- **Official Source Checked:** [ImageKit plans](https://imagekit.io/plans/), [API keys](https://imagekit.io/docs/api-keys), and [private media delivery](https://imagekit.io/docs/media-delivery-basic-security).
+- **Security & License Check:** No provider secrets were read or exposed. Live storage remains on its current driver until signed delivery and CIRCLE membership checks can be verified.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0228: Activate Private ImageKit Attachments for Circle Chat
+
+- **Date:** 2026-11-29 00:04:37
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** Media storage provider setup
+- **Purpose:** Connect the Forever Free account to CIRCLE and authorize private Circle Chat attachments.
+- **Prompt Summary:** Complete the real storage setup after approval for a restricted media key and confirmation of the configuration.
+- **Files Affected:** Backend storage and Chat modules, shared attachment references and validators, Web and Mobile Chat, environment template, verification script and local deployment guide.
+- **AI-Generated Portion:** Implementation, configuration setup and verification.
+- **Human Modifications:** Confirmed the restricted key and entered the provider configuration.
+- **Verification Method:** Backend build, 261 automated backend tests, Web and Mobile TypeScript checks. Real API requests verified GIF, ZIP and PDF upload, Chat message persistence, signed member downloads, denial for nonmembers and fixture cleanup. The running local backend issued a signed URL.
+- **Official Source Checked:** [ImageKit plans](https://imagekit.io/plans), [private media delivery](https://imagekit.io/docs/media-delivery-basic-security) and [original delivery](https://imagekit.io/docs/core-delivery-features).
+- **Security & License Check:** Moved the private key from the tracked template to the ignored backend environment without displaying it. Signed links require active Circle membership and expire within five minutes.
+- **AI Errors / Hallucinations Found:** The initial GIF byte comparison failed because of provider optimization. Original delivery preserved the GIF and passed a second check.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0229: Extend ImageKit to CIRCLE Avatars, Moments, and Albums
+
+- **Date:** 2026-11-29 00:11:17
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** Media storage provider setup
+- **Purpose:** Route all new CIRCLE media uploads through the configured ImageKit account.
+- **Prompt Summary:** Expand the real free storage integration to profile and Circle avatars, Moments, and Albums before hosting.
+- **Files Affected:** Storage, Moments and Circle Tools backend modules, Web and Mobile media presentation and upload callers, environment template, and deployment guide.
+- **AI-Generated Portion:** Implementation and verification.
+- **Human Modifications:** None recorded.
+- **Verification Method:** Exercised avatar delivery, Album persistence, Moment publication, dual capture, signed downloads, and nonmember denial against the real provider. Removed generated assets and database fixtures.
+- **Official Source Checked:** [ImageKit private media delivery](https://imagekit.io/docs/media-delivery-basic-security), verified in the preceding integration and confirmed through real delivery requests for this change.
+- **Security & License Check:** Avatars retain public delivery. Private album and Moment media use signed delivery after access checks. No provider secrets were written to tracked files.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0230: Populate Google Avatars and Prepare Brevo SMTP
+
+- **Date:** 2026-11-29 00:18:05
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** Google Sign-In and transactional email
+- **Purpose:** Populate missing avatar URLs from verified Google claims and prepare the free mail relay for OTP delivery.
+- **Prompt Summary:** Use Google profile images and configure branded transactional email without using a personal Gmail mailbox if possible.
+- **Files Affected:** Google auth service and tests, mail service, environment template and deployment guide.
+- **AI-Generated Portion:** Implementation, provider research and verification.
+- **Human Modifications:** None recorded.
+- **Verification Method:** Backend build and 263 passing backend tests. Live Brevo delivery requires a verified sender and SMTP credentials.
+- **Official Source Checked:** [Brevo SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP), [free plan](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan), and [sender authentication](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders).
+- **Security & License Check:** Accepted Google avatar URLs from the verified token on the allowlisted HTTPS host. Existing custom URLs are preserved. SMTP requires TLS and no credentials were added to tracked files.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending

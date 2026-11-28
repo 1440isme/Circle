@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { MAX_STORAGE_FILE_BYTES } from '@circle/shared';
 import { getStoredTokens } from '../lib/auth-storage';
 import { useLanguageStore } from '../stores/language.store';
 import { StorageFolder, PresignedUploadResponse, DirectUploadResponse, ApiResponse } from '@circle/types';
@@ -6,6 +7,7 @@ import { optimizeImage, ImageOptimizationOptions } from '../lib/image-optimizer'
 
 interface UploadOptions {
   folder: StorageFolder;
+  circleId?: string;
   file: File | Blob;
   fileName?: string;
   optimizationOptions?: ImageOptimizationOptions;
@@ -19,11 +21,12 @@ export function useUploadMedia() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
 
   const uploadMedia = useCallback(
     async ({
       folder,
+      circleId,
       file,
       fileName,
       optimizationOptions,
@@ -44,7 +47,7 @@ export function useUploadMedia() {
         let savingsPercent = 0;
 
         // Step 1: Client-side Image Optimization & EXIF Stripping
-        if (contentType.startsWith('image/')) {
+        if (/^image\/(?:jpeg|png|webp)$/.test(contentType)) {
           const maxDim = folder === 'avatars' ? 512 : 1920;
           const optResult = await optimizeImage(file, {
             maxWidth: maxDim,
@@ -67,6 +70,8 @@ export function useUploadMedia() {
 
         const { accessToken } = getStoredTokens();
         const fileSize = uploadFile.size;
+        if (fileSize === 0) throw new Error(t.storage.invalidFileType);
+        if (fileSize > MAX_STORAGE_FILE_BYTES) throw new Error(t.storage.fileTooLarge);
 
         // Step 2: Request presigned upload URL from backend
         const presignedRes = await fetch(`${apiUrl}/api/v1/storage/presigned-url`, {
@@ -78,6 +83,7 @@ export function useUploadMedia() {
           },
           body: JSON.stringify({
             folder,
+            circleId,
             fileName: resolvedFileName,
             contentType,
             fileSize,
@@ -124,6 +130,7 @@ export function useUploadMedia() {
             },
             body: JSON.stringify({
               folder,
+              circleId,
               fileName: resolvedFileName,
               contentType,
               base64Data,
@@ -131,12 +138,13 @@ export function useUploadMedia() {
             }),
           });
 
-          if (!directRes.ok) {
-            throw new Error(t.storage.uploadFailed);
+          const directJson: ApiResponse<DirectUploadResponse> | null = await directRes.json().catch(() => null);
+          if (!directRes.ok || !directJson?.data) {
+            throw new Error(directJson?.message || t.storage.uploadFailed);
           }
 
-          const directJson: ApiResponse<DirectUploadResponse> = await directRes.json();
-          if (directJson?.data?.publicUrl) {
+
+          if (directJson.data.publicUrl) {
             publicUrl = directJson.data.publicUrl;
             key = directJson.data.key;
           }

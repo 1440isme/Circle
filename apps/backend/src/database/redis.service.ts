@@ -15,27 +15,31 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly configService: ConfigService) {}
 
   onModuleInit() {
+    const configuredUrl = this.configService.get<string>('REDIS_URL')?.trim();
     const host = this.configService.get<string>('REDIS_HOST', 'localhost');
     const port = Number(this.configService.get<number>('REDIS_PORT', 6379));
     const password = this.configService.get<string>('REDIS_PASSWORD') || undefined;
 
-    this.client = new Redis({
-      host,
-      port,
-      password,
+    const options = {
       lazyConnect: true,
       maxRetriesPerRequest: 3,
-      retryStrategy: (times) => {
+      retryStrategy: (times: number) => {
         if (times > 5) {
           this.logger.warn('Redis reconnection failed after 5 attempts. Falling back.');
           return null;
         }
         return Math.min(times * 200, 2000);
       },
-    });
+    };
+    if (configuredUrl && !['redis:', 'rediss:'].includes(new URL(configuredUrl).protocol)) {
+      throw new Error('REDIS_URL must use redis:// or rediss://');
+    }
+    this.client = configuredUrl
+      ? new Redis(configuredUrl, options)
+      : new Redis({ ...options, host, port, password });
 
     this.client.on('connect', () => {
-      this.logger.log(`Connected to Redis at ${host}:${port}`);
+      this.logger.log('Connected to Redis.');
     });
 
     this.client.on('error', (err) => {

@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { ModerationService } from '../moderation/moderation.service';
 import { CirclesService } from './circles.service';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
@@ -7,6 +8,7 @@ import { MemberRole, ChannelType, FriendshipStatus } from '@prisma/client';
 
 describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => {
   let service: CirclesService;
+  const mockModeration = { report: jest.fn() };
 
   const mockRedis = {
     get: jest.fn().mockResolvedValue(null),
@@ -53,11 +55,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
     friendship: {
       findMany: jest.fn(),
     },
-    circleReport: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-    },
     $transaction: jest.fn(),
   };
 
@@ -65,6 +62,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CirclesService,
+        { provide: ModerationService, useValue: mockModeration },
         {
           provide: PrismaService,
           useValue: mockPrisma,
@@ -117,6 +115,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
 
       mockPrisma.$transaction.mockImplementation(async (callback) => {
         return callback({
+          user: { findUnique: jest.fn().mockResolvedValue(null) },
           circle: {
             create: jest.fn().mockResolvedValue(createdCircle),
           },
@@ -152,6 +151,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
 
       mockPrisma.$transaction.mockImplementation(async (callback) => {
         return callback({
+          user: { findUnique: jest.fn().mockResolvedValue(null) },
           circle: {
             create: jest.fn().mockImplementation((args) => Promise.resolve({
               id: 'circle-auto',
@@ -205,6 +205,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
 
       mockPrisma.$transaction.mockImplementation(async (callback) => {
         return callback({
+          user: { findUnique: jest.fn().mockResolvedValue(null) },
           circle: {
             create: jest.fn().mockImplementation((args) => Promise.resolve({
               id: 'circle-friends',
@@ -1049,22 +1050,14 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
     const reporterId = 'user-rep-1';
 
     it('should allow circle member to submit a report', async () => {
-      mockPrisma.circle.findUnique.mockResolvedValueOnce({
-        id: circleId,
-        deletedAt: null,
-        members: [{ id: 'm-rep', userId: reporterId, role: MemberRole.MEMBER }],
-      });
-      mockPrisma.circleReport.create.mockResolvedValueOnce({
-        id: 'rep-123',
-        reporterId,
-        circleId,
-        reason: 'spam',
-      });
+      mockModeration.report.mockResolvedValueOnce({ id: 'rep-123' });
 
       const result = await service.createReport(circleId, reporterId, { targetType: 'CIRCLE', reason: 'spam', details: 'Spamming links' });
       expect(result.success).toBe(true);
       expect(result.statusCode).toBe(201);
-      expect(mockPrisma.circleReport.create).toHaveBeenCalled();
+      expect(mockModeration.report).toHaveBeenCalledWith(reporterId, {
+        kind: 'CIRCLE', circleId, targetId: circleId, reason: 'SPAM', note: 'Spamming links', context: [],
+      });
     });
   });
 });

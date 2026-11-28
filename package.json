@@ -14,6 +14,7 @@
     "docker:ps": "docker compose ps",
     "check:integrity": "./scripts/check-agent-map.sh",
     "check:secrets": "./scripts/check-secrets.sh",
+    "verify:imagekit": "node scripts/verify-imagekit.mjs",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "dev:backend": "npm run start:dev --workspace=@circle/backend",
     "dev:web": "npm run dev --workspace=@circle/web",

@@ -6,7 +6,7 @@ import { Locale, dictionaries } from '@circle/shared';
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
-  private transporter: nodemailer.Transporter;
+  private readonly transporter?: nodemailer.Transporter;
   private readonly fromAddress: string;
 
   constructor(private readonly configService: ConfigService) {
@@ -22,20 +22,20 @@ export class MailService {
         host,
         port,
         secure: port === 465,
+        requireTLS: port !== 465,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 20000,
         auth: { user, pass },
       });
       this.logger.log(`SMTP Mailer initialized using host: ${host}:${port}`);
     } else {
-      // In development / local testing without SMTP server: log to console safely
-      this.transporter = nodemailer.createTransport({
-        streamTransport: true,
-        newline: 'unix',
-        buffer: true,
-      });
-      this.logger.log(
-        'SMTP credentials not set. Initialized local Stream Mailer (emails logged to terminal).',
-      );
+      this.logger.warn('SMTP is unconfigured. Email delivery is unavailable.');
     }
+  }
+
+  isConfigured(): boolean {
+    return Boolean(this.transporter);
   }
 
   /**
@@ -210,21 +210,18 @@ export class MailService {
       lang: locale,
     });
 
+    if (!this.transporter) return false;
     try {
-      const info = await this.transporter.sendMail({
+      await this.transporter.sendMail({
         from: this.fromAddress,
         to: email,
         subject,
         html,
       });
 
-      this.logger.log(`Verification OTP email sent to ${email} (Locale: ${locale}, OTP: ${otp})`);
-      if (info.message) {
-        this.logger.debug(`Email content stream generated for ${email}`);
-      }
       return true;
-    } catch (err: any) {
-      this.logger.error(`Failed to send verification email to ${email}: ${err.message}`);
+    } catch {
+      this.logger.error('SMTP delivery failed.');
       return false;
     }
   }
@@ -255,21 +252,18 @@ export class MailService {
       lang: locale,
     });
 
+    if (!this.transporter) return false;
     try {
-      const info = await this.transporter.sendMail({
+      await this.transporter.sendMail({
         from: this.fromAddress,
         to: email,
         subject,
         html,
       });
 
-      this.logger.log(`Password reset OTP email sent to ${email} (Locale: ${locale}, OTP: ${otp})`);
-      if (info.message) {
-        this.logger.debug(`Email content stream generated for ${email}`);
-      }
       return true;
-    } catch (err: any) {
-      this.logger.error(`Failed to send password reset email to ${email}: ${err.message}`);
+    } catch {
+      this.logger.error('SMTP delivery failed.');
       return false;
     }
   }

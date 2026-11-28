@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Flag,
   Pin,
   Reply,
   FileText,
@@ -35,6 +36,7 @@ import { MessageEntity, MessageType, CalendarEventMessagePayload } from '@circle
 import { CalendarEventChatEmbed } from './CalendarEventChatEmbed';
 import { LiveWheelChatEmbed } from './LiveWheelChatEmbed';
 import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData } from '@circle/shared';
+import { useCircleAttachment } from '../../hooks/use-circle-attachment';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import {
@@ -46,6 +48,7 @@ import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { ChatPollCard } from './ChatPollCard';
 import { ChatLocationCard } from './ChatLocationCard';
 import { ChatPlanningCard, PlanningSheetMessagePayload } from './ChatPlanningCard';
+import { ReportDialog } from '../moderation/ReportDialog';
 import { DeleteMessageModal } from './DeleteMessageModal';
 import { ReactionListModal } from './ReactionListModal';
 
@@ -95,10 +98,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const activeCircleId = useCircleStore((s) => s.activeCircleId);
+  const attachment = useCircleAttachment(message.fileUrl, currentUserId, activeCircleId ?? undefined);
   const [showTimestamp, setShowTimestamp] = useState(false);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [isFullEmojiOpen, setIsFullEmojiOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isReactionListOpen, setIsReactionListOpen] = useState(false);
@@ -151,6 +156,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
       : null) ||
     (allMessages && replyTargetId ? allMessages.find((m) => m.id === replyTargetId) : null);
 
+  const replyAttachment = useCircleAttachment(getRichReplyPreviewData(replyTarget, t).thumbnailUrl, currentUserId, activeCircleId ?? undefined);
   const hasValidReply = Boolean(
     replyTarget &&
       (replyTarget.content ||
@@ -187,13 +193,30 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   };
 
   const fileUrlStr = message.fileUrl || '';
+  const [attachmentActionError, setAttachmentActionError] = useState(false);
+  const openAttachment = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!attachment.privateAttachment) return;
+    event.preventDefault();
+    const tab = window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
+    try {
+      const url = await attachment.resolve();
+      if (!url) throw new Error(t.chat.fileLoadError);
+      if (tab) tab.location.replace(url);
+      else window.location.assign(url);
+      setAttachmentActionError(false);
+    } catch {
+      tab?.close();
+      setAttachmentActionError(true);
+    }
+  };
   const cleanFileUrl = fileUrlStr.split('#')[0].split('?')[0];
   const isImageAttachment =
     message.type === MessageType.FILE &&
     Boolean(message.fileUrl) &&
     (isMomentReply ||
       fileUrlStr.startsWith('data:image/') ||
-      /\.(jpeg|jpg|gif|png|webp|svg)$/i.test(cleanFileUrl) ||
+      /\.(jpeg|jpg|gif|png|webp|svg|avif|heic|heif)$/i.test(cleanFileUrl) ||
       fileUrlStr.includes('#pip='));
 
   // Determine corner radius styles for smart stacking
@@ -503,9 +526,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 }`}
               >
                 <Reply className="h-3 w-3 shrink-0 scale-x-[-1] opacity-75" />
-                {preview.thumbnailUrl ? (
+                {preview.thumbnailUrl && replyAttachment.url ? (
                   <img
-                    src={preview.thumbnailUrl}
+                    src={replyAttachment.url}
                     alt="preview"
                     className="w-4 h-4 rounded object-cover shrink-0"
                   />
@@ -540,10 +563,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           })()}
 
           {/* Moment Card Chat Embed (Đồng bộ chuẩn vuông 1:1, PiP, góc trên phải với app) */}
-          {isMomentReply && message.fileUrl && (
+          {isMomentReply && attachment.url && (
             <div className={message.content ? 'mb-1.5' : ''} onClick={(e) => e.stopPropagation()}>
               <MomentCardChatEmbed
-                fileUrl={message.fileUrl}
+                fileUrl={attachment.url}
                 metadata={momentMeta}
                 fallbackCreatedAt={message.sentAt}
                 locale={locale}
@@ -651,19 +674,33 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             </div>
           ) : null}
 
+          {attachment.privateAttachment && (attachment.error || attachmentActionError) && (
+            <p role="alert" className="px-2 py-1 text-xs">{t.chat.fileLoadError}</p>
+          )}
+          {attachment.privateAttachment && !attachment.url && !attachment.error && isImageAttachment && (
+            <p role="status" className="px-2 py-1 text-xs">{t.common.loading}</p>
+          )}
           {/* Attachment: Image (Standard Non-Moment Image) */}
-          {!isMomentReply && isImageAttachment && message.fileUrl && (
+          {!isMomentReply && isImageAttachment && attachment.url && (
             <div className={message.content ? 'mt-1.5' : ''} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
-                onClick={() => {
-                  setPreviewImageUrl(message.fileUrl!);
-                  setIsImageModalOpen(true);
+                onClick={async () => {
+                  try {
+                    const url = await attachment.resolve();
+                    if (!url) return;
+                    setPreviewImageUrl(url);
+                    setIsImageModalOpen(true);
+                    setAttachmentActionError(false);
+                  } catch {
+                    setAttachmentActionError(true);
+                  }
                 }}
                 className="group/img relative max-w-sm overflow-hidden rounded-2xl border border-white/20 dark:border-black/20 shadow-sm hover:opacity-95 transition-opacity block"
               >
                 <img
-                  src={message.fileUrl}
+                  src={attachment.url}
+                  loading="lazy"
                   alt={message.fileName || 'Attachment'}
                   className="max-h-72 w-auto object-cover rounded-2xl block"
                 />
@@ -687,7 +724,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                   onClick={(e) => e.stopPropagation()}
                 >
                   <a
-                    href={previewImageUrl || message.fileUrl!}
+                    href={previewImageUrl || attachment.url}
+                    onClick={openAttachment}
                     download={message.fileName || 'circle-photo.jpg'}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -710,7 +748,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                   </button>
                 </div>
                 <img
-                  src={previewImageUrl || message.fileUrl!}
+                  src={previewImageUrl || attachment.url}
                   alt={message.fileName || 'Attachment'}
                   onClick={(e) => e.stopPropagation()}
                   className="max-h-[90vh] max-w-[90vw] object-contain rounded-2xl shadow-2xl select-none"
@@ -747,7 +785,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 </p>
               </div>
               <a
-                href={message.fileUrl}
+                href={attachment.url || '#'}
+                onClick={openAttachment}
                 download={message.fileName || 'download'}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -885,7 +924,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                     )}
 
                     {/* Image Specific Actions */}
-                    {isImageMessage && message.fileUrl && (
+                    {isImageMessage && message.fileUrl && !attachment.privateAttachment && (
                       <button
                         type="button"
                         onClick={async () => {
@@ -935,6 +974,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                       </button>
                     )}
 
+                    {!isSenderMe && !isRecalled && activeCircleId && (
+                      <button type="button" onClick={() => { setIsMenuOpen(false); setReportOpen(true); }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors text-left font-medium">
+                        <Flag className="h-3.5 w-3.5 shrink-0 text-circle-slate dark:text-circle-dark-muted" aria-hidden="true" />
+                        <span>{t.moderation.report}</span>
+                      </button>
+                    )}
                     {/* Reply Action */}
                     <button
                       type="button"
@@ -1110,6 +1156,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         ) : null
       )}
 
+      {reportOpen && activeCircleId && <ReportDialog key={message.id} target={{ kind: 'MESSAGE', circleId: activeCircleId, targetId: message.id }} onClose={() => setReportOpen(false)} />}
       {/* Full Emoji Picker Modal */}
       <FullEmojiPickerModal
         isOpen={isFullEmojiOpen}

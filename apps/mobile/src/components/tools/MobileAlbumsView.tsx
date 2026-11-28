@@ -571,7 +571,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
       for (const asset of result.assets) {
         try {
-          const uploadedRes = await uploadMobileMedia({ folder: 'albums', uri: asset.uri });
+          const uploadedRes = await uploadMobileMedia({ folder: 'albums', circleId, uri: asset.uri, fileName: asset.fileName ?? undefined, contentType: asset.mimeType ?? undefined });
           uploadedPhotos.push({ fileUrl: uploadedRes.publicUrl });
         } catch (uploadErr) {
           console.error('Failed to upload image:', uploadErr);

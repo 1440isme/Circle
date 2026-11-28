@@ -1035,6 +1035,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         if (file) {
           const res = await uploadMedia({
             folder: 'albums',
+            circleId,
             file,
           });
           if (res?.publicUrl) {

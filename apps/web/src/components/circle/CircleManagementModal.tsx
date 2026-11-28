@@ -2192,7 +2192,7 @@ export const CircleManagementModal: React.FC = () => {
                               : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas text-circle-charcoal dark:text-white hover:border-amber-500/40 hover:bg-amber-500/5'
                           }`}
                         >
-                          {isReportOpen ? t.common.collapse : t.circle.reportCircleBtn}
+                          <span className="inline-flex items-center gap-2"><Flag size={16} className="shrink-0" aria-hidden="true" />{isReportOpen ? t.common.collapse : t.circle.reportCircleBtn}</span>
                         </button>
                       </div>
 
@@ -2297,7 +2297,7 @@ export const CircleManagementModal: React.FC = () => {
                               : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas text-circle-charcoal dark:text-white hover:border-amber-500/40 hover:bg-amber-500/5'
                           }`}
                         >
-                          {isReportUserOpen ? t.common.collapse : t.circle.reportUserBtn}
+                          <span className="inline-flex items-center gap-2"><Flag size={16} className="shrink-0" aria-hidden="true" />{isReportUserOpen ? t.common.collapse : t.circle.reportUserBtn}</span>
                         </button>
                       </div>
 

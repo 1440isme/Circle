@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect } from 'react';
 import { AuthResponseData, AuthUserData } from '@circle/types';
 import { useAuthStore } from '../stores/auth.store';
 import { useLoginMutation, useRegisterMutation, useLogoutMutation } from '../hooks/use-auth-mutations';
-import { LoginPayload, RegisterPayload } from '../lib/auth';
+import { LoginPayload, RegisterPayload, WebLoginResult } from '../lib/auth';
 
 import { useLanguageStore } from '../stores/language.store';
 import { useThemeStore } from '../stores/theme.store';
@@ -13,7 +13,7 @@ interface AuthContextType {
   user: AuthUserData | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (payload: LoginPayload) => Promise<AuthResponseData>;
+  login: (payload: LoginPayload) => Promise<WebLoginResult>;
   register: (payload: RegisterPayload) => Promise<AuthResponseData>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;

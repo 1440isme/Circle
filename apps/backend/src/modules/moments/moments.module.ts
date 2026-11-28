@@ -5,8 +5,10 @@ import { DatabaseModule } from '../../database/database.module';
 import { ChatModule } from '../chat/chat.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
+import { StorageModule } from '../storage/storage.module';
+
 @Module({
-  imports: [forwardRef(() => NotificationsModule), DatabaseModule, ChatModule],
+  imports: [StorageModule, forwardRef(() => NotificationsModule), DatabaseModule, ChatModule],
   controllers: [MomentsController],
   providers: [MomentsService],
   exports: [MomentsService],

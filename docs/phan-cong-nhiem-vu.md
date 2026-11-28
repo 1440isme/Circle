@@ -2,7 +2,7 @@
 
 > **Đề tài:** Xây dựng nền tảng mạng xã hội kết nối và tương tác nhóm – CIRCLE  
 > **Sinh viên thực hiện:**  
-> 1. **Ninh Thị Mỹ Hạnh** — MSSV: `23110210` *(Trọng tâm: Nghiệp vụ, Social Logic, Moderation & QA Lead)*  
+> 1. **Ninh Thị Mỹ Hạnh** — MSSV: `23110210` *(Trọng tâm: Nghiệp vụ, Social Logic & QA Lead)*
 > 2. **Trương Công Bình** — MSSV: `23110184` *(Trọng tâm: Hạ tầng, Technical Core, Realtime & UI/UX Lead)*  
 > **Giảng viên hướng dẫn:** ThS. Nguyễn Trần Thi Văn  
 > **Thời gian thực hiện:** 15 tuần (17/08/2026 – 29/11/2026)  
@@ -42,7 +42,7 @@
 | **7.1**| **Công cụ Nhóm: Album, Lịch, Vòng xoay, Điều muốn nói** | 🟢 **HẠNH (Full-stack)** | • **Shared Album (`UC14`):** Tạo album theo chủ đề, lưu trữ ảnh/video chất lượng cao, UI Grid xem và tải ảnh.<br>• **Group Calendar & Reminders (`UC17`):** API Lịch nhóm, tạo sự kiện, tự động gửi thông báo nhắc hẹn, UI Calendar View.<br>• **Decision Wheel (`UC16`):** Sinh kết quả ngẫu nhiên công bằng trên server, UI Animation vòng xoay may mắn.<br>• **Điều muốn nói (`UC21`):** Tâm sự ẩn danh nội bộ, **tự động bóc tách và xóa sạch `author_id`**, UI thiệp trang trí ấm cúng. |
 | **7.2**| **Công cụ Nhóm: Bảng kế hoạch, Bản đồ & Bình chọn Poll** | 🔵 **BÌNH (Full-stack)** | • **Collaborative Planning Sheet (`UC18`):** Cấu trúc bảng tính công việc, đồng bộ chỉnh sửa realtime qua WebSocket, UI Sheet tương tác.<br>• **Live Location (`UC19`):** Tọa độ GPS, đếm ngược tự ngắt phát sóng (15p, 30p, 1h), UI Bản đồ số (Mapbox) hiển thị avatar di chuyển trực tiếp.<br>• **Group Poll (`UC15`):** Thăm dò ý kiến (đơn/đa lựa chọn), tự động tính số phiếu và % realtime, Widget biểu quyết sinh động. |
 | **8** | **Hệ thống Thông báo & Push Notification** | 🔵 **BÌNH (Full-stack)** | • **DB & API:** Schema `Notification`, `DeviceToken`; Realtime In-app notification qua Socket.IO; Tích hợp Push Notification đa nền tảng (Expo/FCM) cho nhắc hẹn, lời mời, cuộc gọi nhỡ.<br>• **UI/UX:** Notification Center (Đánh dấu đã đọc/chưa đọc, bộ lọc), Badge count trên icon chuông, Màn hình cấu hình bật/tắt thông báo theo Circle. |
-| **9.1**| **Quản trị: Hệ thống Báo cáo Vi phạm & Kiểm duyệt Nội dung** | 🟢 **HẠNH (Full-stack)** | • **Phía User:** Nút gửi Report kèm bằng chứng (bài viết Moment, nội dung chat vi phạm tiêu chuẩn cộng đồng).<br>• **Phía Admin:** Hàng đợi kiểm duyệt (Moderation Queue), Màn hình đối chiếu bằng chứng vi phạm, Thao tác duyệt xử phạt (Ẩn/Xóa nội dung, Cảnh cáo, Giải tán nhóm vi phạm) hoặc Bác bỏ.<br>• **Audit Log:** Lưu trữ nhật ký kiểm duyệt minh bạch phục vụ thanh tra. |
+| **9.1**| **Quản trị: Hệ thống Báo cáo Vi phạm & Kiểm duyệt Nội dung** | 🔵 **BÌNH (Full-stack)** | • **Phía User:** Nút gửi Report kèm bằng chứng (bài viết Moment, nội dung chat vi phạm tiêu chuẩn cộng đồng).<br>• **Phía Admin:** Hàng đợi kiểm duyệt (Moderation Queue), Màn hình đối chiếu bằng chứng vi phạm, Thao tác duyệt xử phạt (Ẩn/Xóa nội dung, Cảnh cáo, Giải tán nhóm vi phạm) hoặc Bác bỏ.<br>• **Audit Log:** Lưu trữ nhật ký kiểm duyệt minh bạch phục vụ thanh tra. |
 | **9.2**| **Quản trị: Nền tảng Admin Portal & Dashboard Thống kê** | 🔵 **BÌNH (Full-stack)** | • **Hạ tầng Admin:** Cấu hình Portal Admin tại `/admin` trên Next.js, bảo vệ bằng Admin RoleGuard.<br>• **Metrics Dashboard:** API tổng hợp và hiển thị biểu đồ số liệu trực quan (Tổng User, DAU/MAU, Số Circle hoạt động, Lưu lượng tin nhắn).<br>• **Quản lý Thực thể:** Giao diện tra cứu Người dùng toàn hệ thống, Khóa/Mở khóa tài khoản; Quản lý danh mục Circle. |
 | **10**| **Kiểm thử Toàn diện, Hiệu năng & Triển khai Production** | **Hạnh (QA) + Bình (DevOps)** | • **Hạnh:** Viết bộ kịch bản kiểm thử E2E Test (Playwright) theo Acceptance Criteria; Rà soát tính nhất quán 100% giữa SRS ↔ API ↔ UI; Security review (XSS/CSRF, sanitization, dependencies audit).<br>• **Bình:** Kiểm thử tải k6 (Stress/Spike test p95 latency); Quét secret Gitleaks; Hoàn thiện Docker Production; Triển khai VPS qua Traefik HTTPS ($\ge 10$ automated deploys). |
 | **11**| **Thực nghiệm Người dùng & Nghiệm thu Đề tài** | **Hạnh (UAT) + Bình (Demo)** | • **Hạnh:** Soạn thảo Task Script, Điều phối thực nghiệm với $\ge 10$ người dùng, Đo lường Task Success Rate, khảo sát SUS và CSAT; Chủ biên hoàn thiện Báo cáo Khóa luận (Word/PDF).<br>• **Bình:** Vận hành máy chủ Live Demo; Tinh chỉnh ngay điểm nghẽn UX sau UAT; Chuẩn bị Slide thuyết trình; Đóng gói mã nguồn bàn giao. |
@@ -71,7 +71,7 @@ Tuần 9 – 10:[M7.1: Group Tools] HẠNH Full-stack (Shared Album, Calendar, V
              [M7.2: Group Tools] BÌNH Full-stack (Bảng kế hoạch cộng tác, Live Location Map, Group Poll)
              --> Cuối tuần 10: Tự động hóa Integration Test suite!
 
-Tuần 11 – 12:[M9.1: Moderation]  HẠNH Full-stack (Hệ thống Report, Moderation Queue, Audit Log)
+Tuần 11 – 12:[M9.1: Moderation]  BÌNH Full-stack (Hệ thống Report, Moderation Queue, Audit Log)
              [M8: Push Notif]   BÌNH Full-stack (Expo/FCM Push Service, Socket alerts, Notification Center UI)
              [M9.2: Admin Web]  BÌNH Full-stack (Admin Portal /admin, Dashboard Thống kê, Quản lý User/Circle)
              --> Cuối tuần 12: Audit tính nhất quán toàn diện DB ↔ API ↔ UI!
@@ -90,6 +90,6 @@ Tuần 15:    [M11: Nghiệm thu]Hạnh: Tổ chức UAT 10 users, đo SUS/CSAT,
 
 ## 4. TỔNG KẾT ĐỘ CÂN BẰNG KHỐI LƯỢNG (WORKLOAD BALANCE 50 - 50)
 
-* **Ninh Thị Mỹ Hạnh:** Phụ trách toàn diện 4 Module nghiệp vụ cốt lõi (Module 3, 5, 7.1, 9.1) từ Backend đến Frontend Web/Mobile + Quản lý yêu cầu SRS + E2E Testing Playwright + UAT & Chủ biên Báo cáo Khóa luận.
-* **Trương Công Bình:** Phụ trách toàn diện 4 Module kỹ thuật, hạ tầng & giao diện realtime (Module 1, 4, 6, 7.2, 8, 9.2) từ Backend đến Frontend Web/Mobile + Hạ tầng Docker/CI-CD/VPS + Load Testing k6 + Live Demo.
+* **Ninh Thị Mỹ Hạnh:** Phụ trách toàn diện các module nghiệp vụ cốt lõi (Module 3, 5, 7.1) từ Backend đến Frontend Web/Mobile + Quản lý yêu cầu SRS + E2E Testing Playwright + UAT & Chủ biên Báo cáo Khóa luận.
+* **Trương Công Bình:** Phụ trách toàn diện các module kỹ thuật, hạ tầng, giao diện realtime và toàn bộ Admin (Module 1, 4, 6, 7.2, 8, 9.1, 9.2) từ Backend đến Frontend Web/Mobile + Hạ tầng Docker/CI-CD/VPS + Load Testing k6 + Live Demo.
 * **Tỷ lệ đóng góp:** **50% – 50%**, cả hai đều tham gia sâu sắc vào Full-stack, bảo đảm đáp ứng mức độ hoàn thành Level 5 theo Rubric tốt nghiệp.

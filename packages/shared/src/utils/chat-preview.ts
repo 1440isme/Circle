@@ -1,3 +1,5 @@
+import { parseCircleAttachment } from '../constants/storage';
+
 export interface RichReplyPreviewData {
   kind: 'location' | 'poll' | 'calendar' | 'planning' | 'moment' | 'image' | 'file' | 'text';
   title: string;
@@ -116,10 +118,9 @@ export function getRichReplyPreviewData(
 
   // 6. Media / File attachment
   if (msg.fileUrl) {
-    const isImage =
-      /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(msg.fileUrl) ||
-      String(msg.type) === 'FILE' ||
-      String(msg.type) === 'IMAGE';
+    const imageExtension = /\.(jpg|jpeg|png|webp|gif|heic|heif|avif)(\?.*)?$/i;
+    const isImage = imageExtension.test(msg.fileUrl) || String(msg.type) === 'IMAGE' ||
+      (String(msg.type) === 'FILE' && !parseCircleAttachment(msg.fileUrl));
     return {
       kind: isImage ? 'image' : 'file',
       title: msg.fileName || (isImage ? t.chat.imageAttachment : t.chat.fileDownload),

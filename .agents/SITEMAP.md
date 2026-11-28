@@ -17,6 +17,7 @@
 | User Registration | Email + Password + Profile setup | `/register` | ✅ Implemented |
 | Email OTP Verification | 6-digit PIN input + activation flow | `/verify-otp` | ✅ Implemented |
 | User Login | JWT Access + Refresh Token issuance | `/login` | ✅ Implemented |
+| Sign in with Google | Account creation, linking, and member sessions | `/login` | ⚠️ Automated backend coverage |
 | Password Recovery Request | Send OTP to reset password | `/forgot-password` | ✅ Implemented |
 | Password Reset Form | 6-digit OTP verification + new password | `/reset-password` | ✅ Implemented |
 
@@ -43,15 +44,17 @@
 
 ### 4. 🛡️ Integrated Admin Dashboard (`/admin`)
 **Route:** `src/app/admin/`
-**Description:** Platform moderation, audit trails, and system telemetry. Protected by `ADMIN` / `MODERATOR` role guards.
+**Description:** Web-only management workspace using shared sign-in at `/login`, a dedicated Admin session, and server-enforced global `ADMIN` access.
 
 | Feature | Description | Web Route | Test Status |
 |---|---|---|---|
-| Executive Overview | Active users, circles count, system health | `/admin` | 🚧 WIP |
-| User Management | Search, view profiles, suspend/ban users | `/admin/users` | 🚧 WIP |
-| Circle Moderation | Inspect circles, review flagged content | `/admin/circles` | 🚧 WIP |
-| Report Resolution | Triage and resolve user violation reports | `/admin/reports` | 🚧 WIP |
-| Audit Trail | Immutable system audit log inspection | `/admin/audit-logs` | 🚧 WIP |
+| Overview | Account, Circle, report, and message metrics with a seven-day traffic chart | `/admin/dashboard` | ✅ Local API and Brave QA |
+| User Management | Search users, inspect memberships and status history, suspend or restore accounts | `/admin/users`, `/admin/users/:id` | ✅ Local API, Socket.IO, and Brave QA |
+| Circle Directory | Search Circle names and handles and see membership counts | `/admin/circles` | ✅ Local API and Brave QA |
+| Community Safety | Claim and decide cases, see selected evidence and audit records | `/admin/moderation` | ✅ PostgreSQL API and Brave route QA |
+| Support & Feedback | Filter, reply to, and resolve member requests | `/admin/support` | ✅ PostgreSQL API and Brave interaction QA |
+| Circle Growth | Date and source filters, engagement cohorts and signup links | `/admin/growth` | ✅ PostgreSQL API and Brave route QA |
+| Member Support | Submit requests, view replies, and see submitted reports | `/support` and System Settings → Help | ✅ Web Brave and API QA |
 
 ---
 
@@ -63,6 +66,7 @@
 | Feature | Description | Mobile Screen | Test Status |
 |---|---|---|---|
 | Mobile Sign In | Biometric / SecureStore token login | `app/(auth)/login` | 🚧 WIP |
+| Sign in with Google | System browser OAuth and account linking | `app/(auth)/login` | ⚠️ Automated backend coverage |
 | Mobile Register | Mobile registration with avatar upload | `app/(auth)/register` | 🚧 WIP |
 
 ### 2. 📑 Main Tabs Navigation

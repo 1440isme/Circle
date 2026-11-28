@@ -1,3 +1,4 @@
+import { MobileReportDialog } from '../moderation/MobileReportDialog';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
@@ -43,6 +44,7 @@ const PROGRESS_RADIUS = (SHUTTER_SIZE - PROGRESS_STROKE_WIDTH) / 2;
 const PROGRESS_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RADIUS;
 
 import {
+  Flag,
   Camera,
   Video as VideoIcon,
   RefreshCw,
@@ -507,6 +509,8 @@ interface MomentFeedCardItemProps {
   chatReplyText: string;
   isPendingReply: boolean;
   onOpenActionMenu: (moment: any) => void;
+  onReport: (id: string) => void;
+  reportLabel: string;
   onSetScrollEnabled: (enabled: boolean) => void;
   onCornerChange: (momentId: string, newCorner: number) => void;
   onSwap: (momentId: string) => void;
@@ -536,6 +540,8 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
   chatReplyText,
   isPendingReply,
   onOpenActionMenu,
+  onReport,
+  reportLabel,
   onSetScrollEnabled,
   onCornerChange,
   onSwap,
@@ -559,7 +565,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
   const displayMain = isSwapped ? (pipUrl || mainUrl) : mainUrl;
   const displayPip = isSwapped ? mainUrl : pipUrl;
   const formattedDate = formatMomentRelativeTime(m.createdAt, locale);
-  const isAuthor = m.authorId === currentUserId || (m as any).userId === currentUserId;
+  const isAuthor = (m.authorId || m.author?.id || m.userId || m.user?.id) === currentUserId;
 
   const tMoments = useLanguageStore.getState().t?.moments;
   const tEmoji = useLanguageStore.getState().t?.emoji;
@@ -598,6 +604,9 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
               </Text>
             </View>
           </View>
+          {currentUserId && !isAuthor && <TouchableOpacity accessibilityRole="button" accessibilityLabel={reportLabel} onPress={() => onReport(m.id)} style={[styles.actionCloseBtn, { backgroundColor: colors.wash }]} hitSlop={8}>
+            <Flag size={16} color={colors.subtle} />
+          </TouchableOpacity>}
         </View>
 
         {/* 1:1 Rounded Square Photo / Video with In-photo Caption Overlay & Dual View PiP (Nhấn giữ để mở tùy chọn) */}
@@ -1004,6 +1013,7 @@ export function MomentsView({
 
   // Grid View Mode State (Chế độ xem lưới tất cả khoảnh khắc)
   const [isGridViewActive, setIsGridViewActive] = useState<boolean>(false);
+  const [reportMomentId, setReportMomentId] = useState<string>();
   const [selectedMomentForAction, setSelectedMomentForAction] = useState<any | null>(null);
 
   // History / Account Owner Moments Archive Modal & View Mode
@@ -2741,6 +2751,8 @@ export function MomentsView({
         chatReplyText={chatReplyText}
         isPendingReply={replyMomentMutation.isPending}
         onOpenActionMenu={handleOpenActionMenuForMoment}
+        onReport={setReportMomentId}
+        reportLabel={t.moderation.report}
         onSetScrollEnabled={handleSetScrollEnabled}
         onCornerChange={handleCornerChange}
         onSwap={handleSwap}
@@ -2798,6 +2810,7 @@ export function MomentsView({
     chatReplyText,
     replyMomentMutation.isPending,
     handleOpenActionMenuForMoment,
+    t.moderation.report,
     handleSetScrollEnabled,
     handleCornerChange,
     handleSwap,
@@ -3316,6 +3329,15 @@ export function MomentsView({
             ) : (
               /* Action Items List: Chia sẻ, Lưu, Xoá */
               <View style={styles.actionList}>
+                {circleId && targetActionMoment && (targetActionMoment.authorId || targetActionMoment.author?.id || targetActionMoment.userId) !== user?.id && (
+                  <TouchableOpacity accessibilityRole="button" style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.hairline }]} onPress={() => {
+                    setReportMomentId(targetActionMoment.id);
+                    setIsActionMenuOpen(false);
+                    setSelectedMomentForAction(null);
+                  }}>
+                    <View style={[styles.actionIconBox, { backgroundColor: colors.wash }]}><Flag size={18} color={colors.text} /></View>
+                        <Text style={{ color: colors.text }}>{t.moderation.report}</Text></TouchableOpacity>
+                )}
                 {/* Option 1: Chia sẻ */}
                 <TouchableOpacity
                   activeOpacity={0.75}
@@ -3388,6 +3410,7 @@ export function MomentsView({
       </Modal>
 
       {/* MOMENT REACTORS MODAL (Reusing unified MobileReactionListModal) */}
+      {circleId && reportMomentId && <MobileReportDialog key={reportMomentId} target={{ kind: 'MOMENT', circleId, targetId: reportMomentId }} onClose={() => setReportMomentId(undefined)} />}
       <MobileReactionListModal
         visible={Boolean(selectedMomentForReactors)}
         onClose={() => setSelectedMomentForReactors(null)}

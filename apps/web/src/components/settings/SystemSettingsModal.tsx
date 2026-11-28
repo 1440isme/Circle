@@ -1,5 +1,6 @@
 'use client';
 
+import { MyReports } from '../moderation/MyReports';
 import React, { useEffect, useState } from 'react';
 import {
   X,
@@ -48,6 +49,8 @@ import {
   useLogoutMutation,
   useChangePasswordMutation,
 } from '../../hooks/use-auth-mutations';
+
+import { SupportPanel } from '../support/SupportPanel';
 
 export type SettingsTabId = 'appearance' | 'security' | 'sessions' | 'language' | 'help';
 
@@ -738,6 +741,8 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             {/* TAB: HELP (Trợ giúp) */}
             {activeTab === 'help' && (
               <div className="space-y-4">
+                <SupportPanel />
+                <MyReports />
                 <div>
                   <p className="text-xs font-bold text-circle-charcoal dark:text-white">
                     {t.common.help}

@@ -6,15 +6,24 @@ export class TurnstileService {
   private readonly logger = new Logger(TurnstileService.name);
   private readonly secretKey: string;
   private readonly enabled: boolean;
+  private readonly hostnames: ReadonlySet<string>;
 
   constructor(private readonly configService: ConfigService) {
-    // Default test secret key provided by Cloudflare: 1x0000000000000000000000000000000AA (always passes)
-    this.secretKey =
-      this.configService.get<string>('TURNSTILE_SECRET_KEY') ||
-      '1x0000000000000000000000000000000AA';
-
+    this.secretKey = this.configService.get<string>('TURNSTILE_SECRET_KEY')?.trim() ?? '';
     const rawEnabled = this.configService.get<string>('TURNSTILE_ENABLED');
     this.enabled = rawEnabled === 'true' || rawEnabled === '1';
+    this.hostnames = new Set(
+      (this.configService.get<string>('TURNSTILE_HOSTNAMES') ?? '')
+        .split(',')
+        .map((hostname) => hostname.trim().toLowerCase())
+        .filter(Boolean),
+    );
+    if (this.enabled && (!this.secretKey || /^[123]x?0{15,}/i.test(this.secretKey))) {
+      throw new Error('TURNSTILE_ENABLED requires a real TURNSTILE_SECRET_KEY');
+    }
+    if (this.enabled && process.env.NODE_ENV === 'production' && this.hostnames.size === 0) {
+      throw new Error('TURNSTILE_HOSTNAMES is required when enabling Turnstile in production');
+    }
   }
 
   /**
@@ -48,6 +57,7 @@ export class TurnstileService {
 
       const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
         method: 'POST',
+        signal: AbortSignal.timeout(5000),
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
@@ -59,12 +69,16 @@ export class TurnstileService {
         return false;
       }
 
-      const data = (await res.json()) as { success: boolean; 'error-codes'?: string[] };
+      const data = (await res.json()) as { success: boolean; hostname?: string; 'error-codes'?: string[] };
       if (!data.success) {
         this.logger.warn(`Turnstile validation rejected: ${JSON.stringify(data['error-codes'])}`);
         return false;
       }
 
+      if (this.hostnames.size > 0 && (!data.hostname || !this.hostnames.has(data.hostname.toLowerCase()))) {
+        this.logger.warn('Turnstile validation rejected: hostname is not allowed.');
+        return false;
+      }
       return true;
     } catch (err: any) {
       this.logger.error(`Turnstile request failed: ${err?.message || err}`);

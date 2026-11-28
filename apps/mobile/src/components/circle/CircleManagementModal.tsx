@@ -1,3 +1,5 @@
+import * as ImagePicker from 'expo-image-picker';
+import { uploadMobileMedia } from '../../services/storage-upload.service';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Modal,
@@ -153,6 +155,7 @@ export function CircleManagementModal() {
   const [isEditingChatInfo, setIsEditingChatInfo] = useState(false);
   const [formName, setFormName] = useState('');
   const [formAvatar, setFormAvatar] = useState('');
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
 
   // Tab 4: Circle Settings States (Auto-Save, Capacity Popup)
@@ -393,6 +396,15 @@ export function CircleManagementModal() {
     }, 2500);
   };
 
+  const pickAvatar = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsEditing: true, aspect: [1, 1] });
+      if (!result.canceled && result.assets[0]) setFormAvatar(result.assets[0].uri);
+    } catch {
+      setErrorMessage(t.storage.uploadFailed);
+    }
+  };
+
   // Tab 1: Save Chat Information (Name, Avatar)
   const handleSaveChatInfo = async () => {
     setErrorMessage(null);
@@ -405,15 +417,21 @@ export function CircleManagementModal() {
     }
 
     try {
+      setIsUploadingAvatar(true);
+      const url = formAvatar.trim();
+      const savedUrl = /^(file|content):/.test(url)
+        ? (await uploadMobileMedia({ folder: 'avatars', uri: url })).publicUrl : url;
       await updateCircleMutation.mutateAsync({
         name: targetName,
-        avatarUrl: formAvatar.trim() || undefined,
+        avatarUrl: savedUrl || undefined,
       });
       setIsEditingChatInfo(false);
       setSuccessMessage(t.circle.savedSuccess);
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err: any) {
       setErrorMessage(err?.message || t.circle.createError);
+    } finally {
+      setIsUploadingAvatar(false);
     }
   };
 
@@ -1002,6 +1020,9 @@ export function CircleManagementModal() {
                       </View>
                     </View>
 
+                    <TouchableOpacity accessibilityRole="button" disabled={isUploadingAvatar} onPress={pickAvatar}>
+                      <Text style={{ color: colors.primary, paddingVertical: 8 }}>{t.auth.uploadAvatarBtn}</Text>
+                    </TouchableOpacity>
                     <View style={styles.inlineEditActions}>
                       <TouchableOpacity
                         activeOpacity={0.8}
@@ -1013,11 +1034,11 @@ export function CircleManagementModal() {
 
                       <TouchableOpacity
                         activeOpacity={0.8}
-                        disabled={updateCircleMutation.isPending}
+                        disabled={isUploadingAvatar || updateCircleMutation.isPending}
                         onPress={handleSaveChatInfo}
                         style={[styles.inlineSaveBtn, { backgroundColor: colors.primary }]}
                       >
-                        {updateCircleMutation.isPending ? (
+                        {isUploadingAvatar || updateCircleMutation.isPending ? (
                           <ActivityIndicator color={colors.onPrimary} size="small" />
                         ) : (
                           <Text style={[styles.inlineSaveText, { color: colors.onPrimary }]}>{t.common.save}</Text>

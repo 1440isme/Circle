@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { MAX_STORAGE_FILE_BYTES, MAX_STORAGE_FILE_MB } from '../constants/storage';
+
 export const storageFolderSchema = z.enum([
   'moments',
   'avatars',
@@ -7,8 +9,11 @@ export const storageFolderSchema = z.enum([
   'albums',
 ]);
 
+const circleIdSchema = z.string().regex(/^[\w-]{1,64}$/).optional();
+
 export const presignedUploadSchema = z.object({
   folder: storageFolderSchema,
+  circleId: circleIdSchema,
   fileName: z
     .string()
     .min(1, 'Tên tệp không được để trống / File name cannot be empty')
@@ -19,8 +24,9 @@ export const presignedUploadSchema = z.object({
     .max(100),
   fileSize: z
     .number()
+    .int()
     .positive('Kích thước tệp phải lớn hơn 0 / File size must be positive')
-    .max(25 * 1024 * 1024, 'Kích thước tệp tối đa 25MB / Max file size is 25MB')
+    .max(MAX_STORAGE_FILE_BYTES, `Kích thước tệp tối đa ${MAX_STORAGE_FILE_MB} MB / Max file size is ${MAX_STORAGE_FILE_MB} MB`)
     .optional(),
 });
 
@@ -28,6 +34,7 @@ export type PresignedUploadInput = z.infer<typeof presignedUploadSchema>;
 
 export const directUploadSchema = z.object({
   folder: storageFolderSchema,
+  circleId: circleIdSchema,
   fileName: z.string().min(1).max(255),
   contentType: z.string().min(1).max(100),
   base64Data: z.string().min(1, 'Dữ liệu tệp không được để trống'),

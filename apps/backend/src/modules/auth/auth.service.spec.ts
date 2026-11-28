@@ -11,6 +11,23 @@ import { MailService } from '../mail/mail.service';
 import { GlobalRole } from '@circle/types';
 
 describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
+  it('reports suspension only after the correct password is verified', async () => {
+    const password = 'SecurePassword123!';
+    prisma.user.findUnique.mockResolvedValue({ ...mockUser, suspendedAt: new Date(), passwordHash: await bcrypt.hash(password, 4) });
+    await expect(service.login({ email: mockUser.email, password: 'wrong-password' })).rejects.toMatchObject({ response: { message: 'Email hoặc mật khẩu không chính xác.' } });
+    await expect(service.login({ email: mockUser.email, password })).rejects.toMatchObject({ response: { code: 'ACCOUNT_SUSPENDED' } });
+  });
+
+  it('does not create a password account while SMTP is unavailable', async () => {
+    mailService.isConfigured.mockReturnValue(false);
+    await expect(service.register({
+      email: 'test@example.com',
+      displayName: 'Test User',
+      password: 'ExamplePassword123!',
+    })).rejects.toMatchObject({ status: 503 });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
   let service: AuthService;
   let prisma: any;
   let redis: any;
@@ -73,6 +90,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
     };
 
     mailService = {
+      isConfigured: jest.fn().mockReturnValue(true),
       sendOtpVerification: jest.fn().mockResolvedValue(true),
       sendPasswordResetOtp: jest.fn().mockResolvedValue(true),
     };
@@ -171,6 +189,30 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
   });
 
   describe('US-AUTH-002: Dual-Token Login & Token Rotation (TC-AUTH-002)', () => {
+    it('issues a revocable portal session without a refresh token for web Admin login', async () => {
+      const password = 'SecurePassword123!';
+      prisma.user.findUnique.mockResolvedValue({
+        ...mockUser,
+        globalRole: GlobalRole.ADMIN,
+        passwordHash: await bcrypt.hash(password, 4),
+      });
+      const session = { incr: jest.fn().mockResolvedValue(1), expire: jest.fn(), set: jest.fn() };
+      redis.getClient = jest.fn().mockReturnValue(session);
+
+      await expect(service.login({ email: mockUser.email, password })).rejects.toBeInstanceOf(UnauthorizedException);
+      const result = await service.login({ email: mockUser.email, password }, undefined, undefined, 'vi', 'web');
+
+      expect(result).toEqual({ admin: true, accessToken: 'mock-access-token', expiresIn: 900 });
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ adminPortal: true, sub: mockUser.id }),
+        expect.objectContaining({ jwtid: expect.any(String), expiresIn: 900 }),
+      );
+      expect(session.set).toHaveBeenCalledWith(
+        expect.stringMatching(/^admin:session:/), mockUser.id, 'EX', 900,
+      );
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+    });
+
     it('should login user with valid credentials and return Dual-token pair', async () => {
       const plainPassword = 'SecurePassword123!';
       const hashedPassword = await bcrypt.hash(plainPassword, 12);
@@ -284,6 +326,14 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
   });
 
   describe('US-AUTH-004: OTP Verification & Password Recovery (TC-AUTH-003 to TC-AUTH-006)', () => {
+    it('does not issue a session for an already activated account via OTP verification', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+
+      await expect(service.verifyOtp({ email: mockUser.email, otp: '000000' }))
+        .rejects.toBeInstanceOf(BadRequestException);
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+    });
+
     it('TC-AUTH-003: should verify OTP, activate user, and return tokens', async () => {
       prisma.user.findUnique.mockResolvedValue({ ...mockUser, isActivated: false });
       redis.get.mockImplementation((key: string) => {

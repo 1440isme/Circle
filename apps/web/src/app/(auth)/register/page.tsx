@@ -66,11 +66,13 @@ export default function RegisterPage() {
     }
 
     try {
+      const campaign = new URLSearchParams(window.location.search).get('campaign')?.toLowerCase();
       await registerMutation.mutateAsync({
         displayName: validationResult.data.displayName,
         email: validationResult.data.email,
         password: validationResult.data.password,
         turnstileToken,
+        ...(campaign && /^[a-f0-9]{10}$/.test(campaign) && { campaignCode: campaign }),
       });
       router.push(`/verify-otp?email=${encodeURIComponent(validationResult.data.email)}`);
     } catch (err: any) {

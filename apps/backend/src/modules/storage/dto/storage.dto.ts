@@ -3,6 +3,7 @@ import { StorageFolder } from '@circle/types';
 
 export class PresignedUploadDto implements PresignedUploadInput {
   folder!: StorageFolder;
+  circleId?: string;
   fileName!: string;
   contentType!: string;
   fileSize?: number;
@@ -10,6 +11,7 @@ export class PresignedUploadDto implements PresignedUploadInput {
 
 export class DirectUploadDto implements DirectUploadInput {
   folder!: StorageFolder;
+  circleId?: string;
   fileName!: string;
   contentType!: string;
   base64Data!: string;

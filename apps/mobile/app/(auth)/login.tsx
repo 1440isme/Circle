@@ -8,7 +8,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   TextInput,
+  Image,
 } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { openAuthSessionAsync } from 'expo-web-browser';
+import { parse } from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { Mail, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,8 +21,8 @@ import { createAuthSchemas, getFirstZodError } from '@circle/shared';
 import { useThemeStore } from '../../src/stores/theme.store';
 import { useLanguageStore } from '../../src/stores/language.store';
 import { useAuthStore } from '../../src/stores/auth.store';
-import { mobileApiRequest } from '../../src/services/api';
-import { AuthResponseData } from '@circle/types';
+import { ApiError, mobileApiRequest } from '../../src/services/api';
+import type { AuthResponseData, GoogleLoginResult, GoogleLoginStart } from '@circle/types';
 import { Button } from '../../src/components/common/Button';
 import { HeaderControls } from '../../src/components/common/HeaderControls';
 
@@ -33,8 +38,76 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleProof, setGoogleProof] = useState<string | null>(null);
+  const requiresNativeBuild = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+  const googleStatus = useQuery({
+    queryKey: ['auth', 'google-status', 'mobile'],
+    queryFn: async () => (await mobileApiRequest<{ enabled: boolean }>('/auth/google/status?platform=mobile', {
+      skipAuth: true,
+    })).data,
+    enabled: !requiresNativeBuild && Platform.OS !== 'web',
+    retry: false,
+    staleTime: 60_000,
+  });
+  const googleUnavailable = requiresNativeBuild || (!googleStatus.isPending && googleStatus.data?.enabled !== true);
+
+  const finishGoogle = async (proof: string, linkPassword?: string) => {
+    const { data } = await mobileApiRequest<GoogleLoginResult>('/auth/google/finish', {
+      method: 'POST',
+      body: JSON.stringify({ proof, password: linkPassword }),
+      skipAuth: true,
+    });
+    if ('requiresPassword' in data) {
+      setPassword('');
+      setGoogleProof(proof);
+      return;
+    }
+    await setAuth(data.user, data.tokens);
+    router.replace('/(tabs)');
+  };
+
+  const handleGoogle = async () => {
+    if (loading || googleLoading) return;
+    setApiError(null);
+    setGoogleLoading(true);
+    try {
+      const { data } = await mobileApiRequest<GoogleLoginStart>('/auth/google/start', {
+        method: 'POST',
+        body: JSON.stringify({ platform: 'mobile' }),
+        skipAuth: true,
+      });
+      const result = await openAuthSessionAsync(data.url, 'circle://login');
+      if (result.type === 'success') {
+        if (parse(result.url).queryParams?.google !== 'ready') {
+          setApiError(t.auth.googleLoginFailed);
+          return;
+        }
+        await finishGoogle(data.proof);
+      }
+    } catch (error) {
+      setApiError(error instanceof ApiError ? error.message : t.auth.googleLoginFailed);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleGoogleLink = async () => {
+    if (!googleProof || !password || googleLoading) return;
+    setApiError(null);
+    setGoogleLoading(true);
+    try {
+      await finishGoogle(googleProof, password);
+    } catch (error) {
+      setApiError(error instanceof ApiError ? error.message : t.auth.googleLoginFailed);
+    } finally {
+      setPassword('');
+      setGoogleLoading(false);
+    }
+  };
 
   const handleLogin = async () => {
+    if (loading || googleLoading || googleProof) return;
     setApiError(null);
 
     const { loginSchema } = createAuthSchemas(locale);
@@ -108,6 +181,7 @@ export default function LoginScreen() {
         {/* API Error Banner */}
         {apiError ? (
           <View
+            accessibilityRole="alert"
             style={[
               styles.errorBanner,
               { backgroundColor: `${colors.coral}15`, borderColor: `${colors.coral}30` },
@@ -122,8 +196,10 @@ export default function LoginScreen() {
 
         {/* Form Fields - Seamless Native Inputs */}
         <View style={styles.formContainer}>
-          {/* Email Input */}
-          <View
+          {googleProof && (
+            <Text style={[styles.linkPrompt, { color: colors.text }]}>{t.auth.googleLinkPassword}</Text>
+          )}
+          {!googleProof && <View
             style={[
               styles.nativeInputWrapper,
               {
@@ -152,7 +228,7 @@ export default function LoginScreen() {
                 returnKeyType="next"
               />
             </View>
-          </View>
+          </View>}
 
           {/* Password Input */}
           <View
@@ -182,7 +258,9 @@ export default function LoginScreen() {
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 returnKeyType="done"
-                onSubmitEditing={handleLogin}
+                accessibilityLabel={googleProof ? t.auth.googleLinkPassword : t.auth.passwordPlaceholder}
+                editable={!googleLoading}
+                onSubmitEditing={googleProof ? handleGoogleLink : handleLogin}
               />
             </View>
             <TouchableOpacity
@@ -198,7 +276,7 @@ export default function LoginScreen() {
           </View>
 
           {/* Forgot Password Row */}
-          <View style={styles.optionsRow}>
+          {!googleProof && <View style={styles.optionsRow}>
             <TouchableOpacity
               onPress={() => router.push('/(auth)/forgot-password')}
               activeOpacity={0.7}
@@ -207,15 +285,46 @@ export default function LoginScreen() {
                 {t.auth.forgotPassword}
               </Text>
             </TouchableOpacity>
-          </View>
+          </View>}
 
           {/* Login Button */}
           <Button
-            title={t.auth.login}
-            onPress={handleLogin}
-            loading={loading}
+            title={googleProof ? t.auth.googleLink : t.auth.login}
+            onPress={googleProof ? handleGoogleLink : handleLogin}
+            loading={loading || Boolean(googleProof && googleLoading)}
+            disabled={googleLoading || Boolean(googleProof && !password)}
             style={{ marginTop: 8 }}
           />
+          {googleProof ? (
+            <Button title={t.common.cancel} variant="ghost" disabled={googleLoading} onPress={() => {
+              setGoogleProof(null);
+              setPassword('');
+              setApiError(null);
+            }} />
+          ) : Platform.OS !== 'web' && (
+            <>
+              <View style={styles.loginDivider}>
+                <View style={[styles.dividerLine, { backgroundColor: colors.hairline }]} />
+                <Text style={[styles.dividerLabel, { color: colors.subtle }]}>{t.auth.loginDivider}</Text>
+                <View style={[styles.dividerLine, { backgroundColor: colors.hairline }]} />
+              </View>
+              <Button
+                title={t.auth.googleLogin}
+                variant="outline"
+                onPress={handleGoogle}
+                disabled={loading || googleStatus.isPending || googleUnavailable}
+                loading={googleLoading}
+                icon={<Image source={require('../../assets/google-g.png')} style={styles.googleIcon} resizeMode="contain" accessible={false} />}
+                style={{ marginTop: 8, borderColor: colors.hairline, backgroundColor: colors.surface }}
+                textStyle={{ color: googleUnavailable ? colors.subtle : colors.text }}
+              />
+              {googleUnavailable && (
+                <Text accessibilityLiveRegion="polite" style={[styles.googleStatus, { color: colors.subtle }]}>
+                  {requiresNativeBuild ? t.auth.googleNativeBuildRequired : t.auth.googleUnavailable}
+                </Text>
+              )}
+            </>
+          )}
         </View>
       </ScrollView>
 
@@ -311,6 +420,32 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     flex: 1,
+  },
+  linkPrompt: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  loginDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 12,
+  },
+  dividerLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  dividerLabel: {
+    fontSize: 12,
+  },
+  googleStatus: {
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  googleIcon: {
+    width: 20,
+    height: 20,
   },
   formContainer: {
     gap: 4,

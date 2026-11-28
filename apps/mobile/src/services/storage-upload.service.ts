@@ -1,8 +1,11 @@
-import { StorageFolder, PresignedUploadResponse } from '@circle/types';
+import { MAX_STORAGE_FILE_BYTES } from '@circle/shared';
+import { StorageFolder, DirectUploadResponse } from '@circle/types';
 import { mobileApiRequest, getApiBaseUrl } from './api';
+import { useLanguageStore } from '../stores/language.store';
 
 export interface MobileUploadOptions {
   folder: StorageFolder;
+  circleId?: string;
   uri?: string;
   base64?: string;
   fileName?: string;
@@ -20,11 +23,13 @@ function resolveMobilePublicUrl(url: string): string {
 
 export async function uploadMobileMedia({
   folder,
+  circleId,
   uri,
   base64,
   fileName,
   contentType = 'image/jpeg',
 }: MobileUploadOptions): Promise<{ publicUrl: string; key: string }> {
+  const { storage: t } = useLanguageStore.getState().t;
   const ext = contentType.includes('mp4')
     ? 'mp4'
     : contentType.includes('webm')
@@ -55,6 +60,7 @@ export async function uploadMobileMedia({
     try {
       const response = await fetch(uri);
       const blob = await response.blob();
+      if (blob.size > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
       base64Payload = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onloadend = () => {
@@ -68,74 +74,23 @@ export async function uploadMobileMedia({
         reader.onerror = reject;
         reader.readAsDataURL(blob);
       });
-    } catch (err) {
-      console.warn('Fallback base64 conversion error:', err);
+    } catch (error) {
+      if (error instanceof Error && error.message === t.fileTooLarge) throw error;
+      throw new Error(t.uploadFailed);
     }
   }
 
-  // 2. Direct upload via backend /storage/upload (100% reliable for both Local Dev & Production)
-  if (base64Payload) {
-    try {
-      const res = await mobileApiRequest<any>('/storage/upload', {
-        method: 'POST',
-        body: JSON.stringify({
-          folder,
-          fileName: resolvedFileName,
-          contentType,
-          base64Data: base64Payload,
-        }),
-      });
+  if (!base64Payload) throw new Error(t.invalidFileType);
+  const encoded = base64Payload.replace(/\s/g, '');
+  const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0;
+  const byteLength = Math.floor(encoded.length * 3 / 4) - padding;
+  if (byteLength <= 0) throw new Error(t.invalidFileType);
+  if (byteLength > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
 
-      if (res?.data?.publicUrl) {
-        return { publicUrl: resolveMobilePublicUrl(res.data.publicUrl), key: res.data.key };
-      }
-    } catch (err) {
-      console.warn('Direct upload error, falling back to presigned URL:', err);
-    }
-  }
-
-  // 3. Fallback: Presigned URL request
-  const presignedRes = await mobileApiRequest<PresignedUploadResponse>('/storage/presigned-url', {
+  const { data } = await mobileApiRequest<DirectUploadResponse>('/storage/upload', {
     method: 'POST',
-    body: JSON.stringify({
-      folder,
-      fileName: resolvedFileName,
-      contentType,
-    }),
+    body: JSON.stringify({ folder, circleId, fileName: resolvedFileName, contentType, base64Data: encoded }),
   });
-
-  if (!presignedRes?.data?.uploadUrl) {
-    throw new Error('Failed to obtain upload URL');
-  }
-
-  const { uploadUrl, publicUrl, key, method } = presignedRes.data;
-
-  if (method === 'PUT' && uri) {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-
-    const putRes = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': contentType,
-      },
-      body: blob,
-    });
-
-    if (!putRes.ok) {
-      throw new Error(`Direct upload failed with status ${putRes.status}`);
-    }
-  } else if (method === 'POST' && base64Payload) {
-    await mobileApiRequest<any>(uploadUrl, {
-      method: 'POST',
-      body: JSON.stringify({
-        folder,
-        fileName: resolvedFileName,
-        contentType,
-        base64Data: base64Payload,
-      }),
-    });
-  }
-
-  return { publicUrl, key };
+  if (!data?.publicUrl) throw new Error(t.uploadFailed);
+  return { publicUrl: resolveMobilePublicUrl(data.publicUrl), key: data.key };
 }

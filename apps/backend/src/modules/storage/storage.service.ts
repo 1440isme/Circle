@@ -3,6 +3,8 @@ import {
   Logger,
   BadRequestException,
   InternalServerErrorException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
@@ -13,7 +15,7 @@ import {
   PresignedUploadResponse,
   DirectUploadResponse,
 } from '@circle/types';
-import { Locale, locales } from '@circle/shared';
+import { Locale, locales, MAX_STORAGE_FILE_BYTES } from '@circle/shared';
 
 @Injectable()
 export class StorageService {
@@ -27,11 +29,9 @@ export class StorageService {
   private readonly apiUrl: string;
   private readonly isR2Configured: boolean;
 
-  // Local in-memory buffer store for dev/test mode when R2 is not configured
-  private readonly localBufferStore = new Map<
-    string,
-    { buffer: Buffer; contentType: string; createdAt: Date }
-  >();
+  private readonly localRoot: string;
+  private readonly localCapacityBytes: number;
+  private localUsedBytes: number | undefined;
 
   constructor(private readonly configService: ConfigService) {
     this.accountId = this.configService.get<string>('CLOUDFLARE_R2_ACCOUNT_ID', '');
@@ -49,13 +49,20 @@ export class StorageService {
       '',
     );
     this.apiUrl = this.configService.get<string>('API_URL', 'http://localhost:4000');
+    this.localRoot = path.resolve(this.configService.get<string>('STORAGE_LOCAL_PATH') || 'uploads');
+    const capacity = Number(this.configService.get<string>('STORAGE_LOCAL_CAPACITY_BYTES', '8000000000'));
+    if (!Number.isSafeInteger(capacity) || capacity < 1) {
+      throw new Error('STORAGE_LOCAL_CAPACITY_BYTES must be a positive integer');
+    }
+    this.localCapacityBytes = capacity;
 
     this.isR2Configured = Boolean(
       this.accountId &&
         this.accessKeyId &&
         this.secretAccessKey &&
         this.accountId !== 'your-r2-account-id' &&
-        this.accessKeyId !== 'your-r2-access-key-id',
+        this.accessKeyId !== 'your-r2-access-key-id' &&
+        this.secretAccessKey !== 'your-r2-secret-access-key',
     );
 
     if (this.isR2Configured) {
@@ -67,7 +74,7 @@ export class StorageService {
       }
     } else {
       this.logger.log(
-        'Cloudflare R2 not configured. Operating in Local Media Fallback mode.',
+        'Cloudflare R2 not configured. Using persistent local media storage.',
       );
     }
   }
@@ -186,8 +193,9 @@ export class StorageService {
    */
   async getPresignedUploadUrl(
     userId: string,
-    dto: PresignedUploadRequest,
+    dto: PresignedUploadRequest & { circleId?: string },
     locale: Locale = 'vi',
+    requireDirectUpload = false,
   ): Promise<PresignedUploadResponse> {
     const t = locales[locale] || locales.vi;
 
@@ -199,7 +207,7 @@ export class StorageService {
     const expiresInSeconds = 3600; // 1 hour
     const publicUrl = this.getPublicUrl(key);
 
-    if (this.isR2Configured) {
+    if (this.isR2Configured && !requireDirectUpload) {
       try {
         const uploadUrl = this.createR2PresignedPutUrl(
           key,
@@ -246,33 +254,60 @@ export class StorageService {
     contentType: string,
     buffer: Buffer,
     customKey?: string,
+    locale: Locale = 'vi',
   ): Promise<DirectUploadResponse> {
-    const key =
-      customKey && customKey.startsWith(`${folder}/`)
-        ? customKey
-        : this.generateKey(folder, fileName, userId);
-    this.localBufferStore.set(key, {
-      buffer,
-      contentType,
-      createdAt: new Date(),
-    });
+    const t = locales[locale].storage;
+    if (buffer.length === 0) throw new BadRequestException(t.invalidFileType);
+    if (buffer.length > MAX_STORAGE_FILE_BYTES) throw new BadRequestException(t.fileTooLarge);
 
-    // Also persist to disk so images survive restarts
+    // A client may reuse the key issued to it, while writes to existing objects are rejected.
+    const suggestedKey = customKey?.split('/').at(-1);
+    const key = customKey && customKey.startsWith(`${folder}/`) &&
+      suggestedKey?.startsWith(`${userId.slice(0, 8)}_`) && this.resolveLocalPath(customKey)
+      ? customKey
+      : this.generateKey(folder, fileName, userId);
+    const diskPath = this.resolveLocalPath(key);
+    if (!diskPath) throw new BadRequestException(t.invalidFileType);
+    const contentTypePath = `${diskPath}.content-type`;
+
     try {
-      const diskPath = path.join(process.cwd(), 'uploads', key);
-      const dir = path.dirname(diskPath);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
+      // Keep the quota check and disk write synchronous on the single local backend instance.
+      const currentSize = this.localUsedBytes ?? this.measureLocalBytes(this.localRoot);
+      this.localUsedBytes = currentSize;
+      const metadataSize = Buffer.byteLength(contentType);
+      if (currentSize + buffer.length + metadataSize > this.localCapacityBytes) {
+        throw new HttpException(t.capacityReached, HttpStatus.TOO_MANY_REQUESTS);
       }
-      fs.writeFileSync(diskPath, buffer);
-    } catch (err: any) {
-      this.logger.warn(`Could not persist upload to disk: ${err.message}`);
+      fs.mkdirSync(path.dirname(diskPath), { recursive: true });
+      const descriptor = fs.openSync(diskPath, 'wx');
+      try {
+        fs.writeFileSync(descriptor, buffer);
+      } catch (error) {
+        fs.rmSync(diskPath, { force: true });
+        throw error;
+      } finally {
+        fs.closeSync(descriptor);
+      }
+      this.localUsedBytes = currentSize + buffer.length;
+      try {
+        fs.writeFileSync(contentTypePath, contentType);
+        this.localUsedBytes += metadataSize;
+      } catch {
+        // Reads can infer the format if persisting metadata is unavailable.
+        this.logger.warn('Could not persist local media content type.');
+      }
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.localUsedBytes = undefined;
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        throw new HttpException(t.uploadFailed, HttpStatus.CONFLICT);
+      }
+      this.logger.error('Could not persist local media.');
+      throw new InternalServerErrorException(t.uploadFailed);
     }
 
-    const publicUrl = this.getPublicUrl(key);
-
     return {
-      publicUrl,
+      publicUrl: `${this.apiUrl}/api/v1/storage/raw/${encodeURIComponent(key)}`,
       key,
       fileName,
       fileSize: buffer.length,
@@ -280,34 +315,51 @@ export class StorageService {
     };
   }
 
-  /**
-   * Retrieves a stored buffer for the local raw media endpoint
-   */
-  getLocalBuffer(key: string): { buffer: Buffer; contentType: string } | null {
-    const fromMem = this.localBufferStore.get(key);
-    if (fromMem) return fromMem;
-
-    // Check disk storage
-    try {
-      const diskPath = path.join(process.cwd(), 'uploads', key);
-      if (fs.existsSync(diskPath)) {
-        const buffer = fs.readFileSync(diskPath);
-        const ext = path.extname(key).toLowerCase();
-        let contentType = 'image/jpeg';
-        if (ext === '.png') contentType = 'image/png';
-        else if (ext === '.webp') contentType = 'image/webp';
-        else if (ext === '.mp4') contentType = 'video/mp4';
-        else if (ext === '.webm') contentType = 'video/webm';
-        else if (ext === '.mov') contentType = 'video/quicktime';
-
-        const item = { buffer, contentType };
-        this.localBufferStore.set(key, { ...item, createdAt: new Date() });
-        return item;
-      }
-    } catch (err: any) {
-      this.logger.warn(`Could not read disk file: ${err.message}`);
+  private resolveLocalPath(key: string): string | null {
+    const parts = key.split('/');
+    if (parts.length !== 3 || !['moments', 'avatars', 'attachments', 'albums'].includes(parts[0] ?? '') ||
+        !/^\d{4}-\d{2}$/.test(parts[1] ?? '') ||
+        !/^[a-z0-9_-][a-z0-9._-]{0,150}$/i.test(parts[2] ?? '') ||
+        key.endsWith('.content-type')) {
+      return null;
     }
+    return path.join(this.localRoot, ...parts);
+  }
 
-    return null;
+  private measureLocalBytes(directory: string): number {
+    if (!fs.existsSync(directory)) return 0;
+    return fs.readdirSync(directory, { withFileTypes: true }).reduce((total, entry) => {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) return total + this.measureLocalBytes(file);
+      if (entry.isFile()) return total + fs.statSync(file).size;
+      return total;
+    }, 0);
+  }
+
+  /**
+   * Opens persistent local media. Older objects may lack a content type record.
+   */
+  getLocalFile(key: string): { path: string; size: number; contentType: string } | null {
+    const diskPath = this.resolveLocalPath(key);
+    if (!diskPath) return null;
+
+    try {
+      const file = fs.statSync(diskPath, { throwIfNoEntry: false });
+      if (!file?.isFile()) return null;
+
+      const metadata = `${diskPath}.content-type`;
+      const extensionTypes: Record<string, string> = {
+        '.avif': 'image/avif', '.gif': 'image/gif', '.heic': 'image/heic', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+        '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.webm': 'video/webm',
+        '.mov': 'video/quicktime', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
+        '.wav': 'audio/wav', '.pdf': 'application/pdf', '.zip': 'application/zip',
+      };
+      const storedType = fs.existsSync(metadata) ? fs.readFileSync(metadata, 'utf8') : '';
+      const inferredType = extensionTypes[path.extname(key).toLowerCase()] || 'application/octet-stream';
+      return { path: diskPath, size: file.size, contentType: storedType || inferredType };
+    } catch {
+      this.logger.warn('Could not read local media metadata.');
+      return null;
+    }
   }
 }

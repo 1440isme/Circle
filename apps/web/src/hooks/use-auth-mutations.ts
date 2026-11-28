@@ -40,8 +40,8 @@ export function useLoginMutation() {
 
   return useMutation({
     mutationFn: (payload: LoginPayload) => loginApi(payload),
-    onSuccess: (data: AuthResponseData) => {
-      if (data.tokens) {
+    onSuccess: (data) => {
+      if (!('admin' in data) && data.tokens) {
         setAuth(data.user, data.tokens);
         queryClient.setQueryData(AUTH_KEYS.me, data.user);
       }
