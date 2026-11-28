@@ -7,10 +7,11 @@ import {
   UpdateProfileInput,
   VerifyOtpInput,
 } from '@circle/shared';
-import { apiRequest } from './api';
+import { ApiError, apiRequest } from './api';
 import { clearAuthStorage, getStoredTokens, saveTokens, saveUser } from './auth-storage';
 
 export interface RegisterPayload {
+  campaignCode?: string;
   email: string;
   password: string;
   displayName: string;
@@ -18,6 +19,7 @@ export interface RegisterPayload {
 }
 
 export interface LoginPayload {
+  appeal?: string;
   email: string;
   password: string;
   turnstileToken?: string;
@@ -116,17 +118,26 @@ export async function resetPasswordApi(
 /**
  * Login with email and password.
  */
-export async function loginApi(payload: LoginPayload): Promise<AuthResponseData> {
-  const res = await apiRequest<AuthResponseData>('/auth/login', {
+export type WebLoginResult = AuthResponseData | { admin: true };
+
+export async function loginApi(payload: LoginPayload): Promise<WebLoginResult> {
+  const response = await fetch('/api/auth/login', {
     method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-circle-locale': localStorage.getItem('circle_locale') ?? 'vi',
+    },
     body: JSON.stringify(payload),
-    skipAuth: true,
   });
-
-  saveTokens(res.data.tokens);
-  saveUser(res.data.user);
-
-  return res.data;
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(result.message || '', response.status, result);
+  if ('admin' in result.data) {
+    clearAuthStorage();
+    return { admin: true };
+  }
+  saveTokens(result.data.tokens);
+  saveUser(result.data.user);
+  return result.data;
 }
 
 /**

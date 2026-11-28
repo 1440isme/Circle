@@ -374,7 +374,7 @@ export function NotificationCenterPopover({
                         : 'text-circle-charcoal dark:text-circle-dark-text'
                     }`}
                   >
-                    {(item.metadata?.circleId ? getNotificationText(item.type, item.metadata, locale)?.title : null) ?? item.title}
+                    {((item.metadata?.circleId || item.metadata?.accountStatus || item.metadata?.supportEvent || item.metadata?.moderationEvent) ? getNotificationText(item.type, item.metadata, locale)?.title : null) ?? item.title}
                   </p>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
@@ -387,7 +387,7 @@ export function NotificationCenterPopover({
                 </div>
 
                 <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5 line-clamp-2 leading-relaxed">
-                  {(item.metadata?.circleId ? getNotificationText(item.type, item.metadata, locale)?.content : null) ?? item.content}
+                  {((item.metadata?.circleId || item.metadata?.accountStatus || item.metadata?.supportEvent || item.metadata?.moderationEvent) ? getNotificationText(item.type, item.metadata, locale)?.content : null) ?? item.content}
                 </p>
               </div>
 

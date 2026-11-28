@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  type ViewProps,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, AlertTriangle, Trash2, Info } from 'lucide-react-native';
@@ -24,6 +25,8 @@ export interface MobileConfirmModalProps {
   variant?: 'danger' | 'warning' | 'primary';
   icon?: any;
   isLoading?: boolean;
+  confirmDisabled?: boolean;
+  children?: React.ReactElement;
 }
 
 export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
@@ -37,6 +40,8 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
   variant = 'danger',
   icon,
   isLoading = false,
+  confirmDisabled = false,
+  children,
 }) => {
   const insets = useSafeAreaInsets();
   const { colors, resolvedTheme } = useThemeStore();
@@ -46,7 +51,7 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
   if (!visible) return null;
 
   const handleConfirmPress = async () => {
-    if (isLoading) return;
+    if (isLoading || confirmDisabled) return;
     if (variant === 'danger') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     } else {
@@ -138,6 +143,8 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
             </View>
           ) : null}
 
+          {children as unknown as ViewProps['children']}
+
           {/* Actions */}
           <View style={styles.footer}>
             <TouchableOpacity
@@ -153,7 +160,7 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
 
             <TouchableOpacity
               activeOpacity={0.8}
-              disabled={isLoading}
+              disabled={isLoading || confirmDisabled}
               onPress={handleConfirmPress}
               style={[styles.confirmBtn, { backgroundColor: getConfirmBg() }]}
             >

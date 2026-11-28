@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { CallsService } from './calls.service';
@@ -29,7 +30,7 @@ describe('CallsService', () => {
   };
 
   const mockConfigService = {
-    get: jest.fn((key: string) => {
+    get: jest.fn((key: string): string | null => {
       if (key === 'STUN_SERVER_URL') return 'stun:stun.l.google.com:19302';
       if (key === 'TURN_SERVER_URL') return 'turn:turn.circle.local:3478';
       if (key === 'TURN_USERNAME') return 'circle-user';
@@ -56,6 +57,20 @@ describe('CallsService', () => {
   });
 
   describe('getIceServers', () => {
+    it('issues temporary relay credentials when the server has a shared secret', () => {
+      const secret = 'turn-signing-key-for-test';
+      mockConfigService.get
+        .mockReturnValueOnce('stun:stun.l.google.com:19302')
+        .mockReturnValueOnce('turn:turn.circle.local:3478')
+        .mockReturnValueOnce(secret);
+
+      const relay = service.getIceServers().iceServers[1];
+      expect(relay?.urls).toBe('turn:turn.circle.local:3478');
+      const username = relay?.username ?? '';
+      expect(Number(username.split(':')[0])).toBeGreaterThan(Date.now() / 1000);
+      expect(relay?.credential).toBe(createHmac('sha1', secret).update(username).digest('base64'));
+    });
+
     it('should return configured STUN and TURN server credentials', () => {
       const result = service.getIceServers();
       expect(result.iceServers).toHaveLength(2);

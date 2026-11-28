@@ -75,12 +75,19 @@ enum EventRsvpStatus {
 model User {
   id           String     @id @default(cuid())
   email        String     @unique
-  passwordHash String
+  passwordHash String?
+  googleSubject String? @unique
   isActivated  Boolean    @default(false)
   globalRole   GlobalRole @default(USER)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   deletedAt    DateTime?
+  growthCampaignId String?
+  growthCampaign   GrowthCampaign? @relation(fields: [growthCampaignId], references: [id], onDelete: SetNull)
+
+
+  suspendedAt  DateTime?
+  sessionsValidAfter DateTime?
 
   profile                UserProfile?
   refreshTokens          RefreshToken[]
@@ -100,6 +107,7 @@ model User {
   anonymousPostReactions AnonymousPostReaction[]
 
   @@index([email])
+  @@index([growthCampaignId, createdAt])
 }
 
 model UserProfile {
@@ -216,6 +224,9 @@ model Circle {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
+  growthCampaignId String?
+  growthCampaign   GrowthCampaign? @relation(fields: [growthCampaignId], references: [id], onDelete: SetNull)
+
 
   members            CircleMember[]
   channels           Channel[]
@@ -237,6 +248,7 @@ model Circle {
 
   @@index([handle])
   @@index([inviteCode])
+  @@index([growthCampaignId, createdAt])
 }
 
 model CircleMember {
@@ -813,4 +825,124 @@ model CircleReport {
   @@index([circleId])
   @@index([reporterId])
   @@index([targetUserId])
+}
+
+
+model AdminAccountAudit {
+  id          String   @id @default(cuid())
+  actorId     String
+  targetId    String
+  suspended   Boolean
+  reason      String
+  createdAt   DateTime @default(now())
+
+  @@index([targetId, createdAt])
+}
+
+enum SupportKind {
+  HELP
+  FEEDBACK
+}
+
+enum SupportStatus {
+  OPEN
+  WAITING_USER
+  RESOLVED
+}
+
+model SupportCase {
+  id         String        @id @default(cuid())
+  userId     String
+  kind       SupportKind
+  subject    String
+  status     SupportStatus @default(OPEN)
+  assigneeId String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  messages   SupportMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([status, updatedAt])
+}
+
+model SupportMessage {
+  id        String      @id @default(cuid())
+  caseId    String
+  actorId   String
+  staff     Boolean
+  body      String
+  createdAt DateTime    @default(now())
+  supportCase SupportCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+enum ModerationKind {
+  MESSAGE
+  MOMENT
+  USER
+  CIRCLE
+}
+
+enum ModerationStatus {
+  OPEN
+  REVIEWING
+  NEEDS_EVIDENCE
+  RESOLVED
+  DISMISSED
+}
+
+model ModerationCase {
+  id                String             @id @default(cuid())
+  openKey           String?            @unique
+  kind              ModerationKind
+  targetId          String
+  circleId          String
+  subjectUserId     String?
+  assigneeId        String?
+  status            ModerationStatus   @default(OPEN)
+  createdAt         DateTime           @default(now())
+  closedAt          DateTime?
+  evidenceExpiresAt DateTime?
+  reports           ModerationReport[]
+  audit             ModerationAudit[]
+
+  @@index([status, createdAt])
+  @@index([evidenceExpiresAt])
+}
+
+model ModerationReport {
+  id        String         @id @default(cuid())
+  caseId    String
+  reporterId String
+  reason    String
+  evidence  Json?
+  createdAt DateTime       @default(now())
+  case      ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, reporterId])
+  @@index([reporterId, createdAt])
+}
+
+model ModerationAudit {
+  id        String         @id @default(cuid())
+  caseId    String
+  actorId   String
+  action    String
+  reason    String?
+  createdAt DateTime       @default(now())
+  case      ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+
+model GrowthCampaign {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  label     String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  users     User[]
+  circles   Circle[]
 }

@@ -15,6 +15,7 @@ import {
 } from '@circle/shared';
 import { MomentEntity, MessageEntity } from '@circle/types';
 
+import { ImageKitStorageService, mapMomentMedia, parsePrivateMedia } from '../storage/imagekit-storage.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
 
 @Injectable()
@@ -23,6 +24,7 @@ export class MomentsService {
     private readonly prisma: PrismaService,
     private readonly chatGateway: ChatGateway,
     @Optional() private readonly notificationEvents?: NotificationEventsService,
+    @Optional() private readonly imageKit?: ImageKitStorageService,
   ) {}
 
   /**
@@ -48,7 +50,7 @@ export class MomentsService {
       return {
         id: m.id,
         authorId: m.authorId,
-        photoUrl: m.photoUrl,
+        photoUrl: this.imageKit ? mapMomentMedia(m.photoUrl, (url) => this.imageKit!.signPrivateMedia(url)) : m.photoUrl,
         mediaType: m.mediaType || 'IMAGE',
         caption: m.caption,
         locationName: m.locationName || null,
@@ -132,6 +134,14 @@ export class MomentsService {
     if (unauthorizedCircles.length > 0) {
       throw new ForbiddenException(dict.circle.privateForbidden);
     }
+
+    mapMomentMedia(dto.photoUrl, (url) => {
+      const ref = parsePrivateMedia(url);
+      if (ref && (ref.folder !== 'moments' || ref.scope !== userId)) {
+        throw new ForbiddenException(dict.circle.privateForbidden);
+      }
+      return url;
+    });
 
     // Create Moment and its MomentVisibility mappings in a single transaction
     const moment = await this.prisma.moment.create({

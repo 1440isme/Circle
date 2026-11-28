@@ -15,6 +15,8 @@ export interface ConfirmModalProps {
   variant?: 'danger' | 'warning' | 'primary';
   icon?: React.ReactNode;
   isLoading?: boolean;
+  confirmDisabled?: boolean;
+  children?: React.ReactNode;
 }
 
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({
@@ -28,6 +30,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   variant = 'danger',
   icon,
   isLoading = false,
+  confirmDisabled = false,
+  children,
 }) => {
   const t = useLanguageStore((s) => s.t);
 
@@ -76,7 +80,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   };
 
   const handleConfirmClick = async () => {
-    if (isLoading) return;
+    if (isLoading || confirmDisabled) return;
     await onConfirm();
   };
 
@@ -114,6 +118,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           </p>
         )}
 
+        {children}
+
         <div className="flex items-center justify-end gap-2.5 pt-2">
           <button
             type="button"
@@ -126,7 +132,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <button
             type="button"
             onClick={handleConfirmClick}
-            disabled={isLoading}
+            disabled={isLoading || confirmDisabled}
             className={`inline-flex items-center justify-center gap-1.5 px-5 h-9 text-xs sm:text-sm font-bold rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer ${confirmBtnClass()}`}
           >
             {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

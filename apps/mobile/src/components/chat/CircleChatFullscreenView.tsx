@@ -1,3 +1,4 @@
+import { MobileReportDialog } from '../moderation/MobileReportDialog';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
@@ -22,10 +23,12 @@ import {
   BackHandler,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { getDocumentAsync } from 'expo-document-picker';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  Flag,
   ArrowLeft,
   BarChart3,
   Compass,
@@ -125,6 +128,7 @@ import {
   useJoinCallMutation,
 } from '../../hooks/use-call-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
+import { useCircleAttachment } from '../../services/circle-attachment.service';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
 import { subscribeSocketConnection, sendMobileMessageRead, getMobileSocket } from '../../services/socket';
 import { getStorageItem, setStorageItem } from '../../services/storage';
@@ -141,7 +145,7 @@ import { SearchMessagesModal } from './SearchMessagesModal';
 import { MobileCallStageModal } from '../../components/call/MobileCallStageModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileActionChoiceModal } from '../../components/ui/MobileActionChoiceModal';
@@ -166,9 +170,16 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+type ComposerAttachment = {
+  uri: string;
+  fileName?: string;
+  fileSize?: number;
+  contentType: string;
+};
+
 function isDocumentAttachment(url?: string | null, fileName?: string | null): boolean {
   const target = `${fileName || ''} ${url || ''}`.toLowerCase().split('?')[0].split('#')[0];
-  return /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv|zip|rar|7z|mp3|wav|m4a|json)$/i.test(target);
+  return /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv|zip|rar|7z|mp3|wav|m4a|json|mp4|mov|webm)$/i.test(target);
 }
 
 type WorkspaceTab = 'chat' | 'moments' | 'tools';
@@ -520,6 +531,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
   onOpenPlanningSheet,
   onNotice,
 }: MobileSwipeMessageBubbleProps) {
+  const attachment = useCircleAttachment(msg.fileUrl, circleId);
   const [showOriginal, setShowOriginal] = useState(false);
   const translateX = useRef(new Animated.Value(0)).current;
   const hasVibratedOnSwipe = useRef(false);
@@ -572,6 +584,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
       : null) ||
     (allMessages && rawReplyId ? allMessages.find((m: any) => m.id === rawReplyId) : null);
 
+  const replyAttachment = useCircleAttachment(getRichReplyPreviewData(replyTarget, t).thumbnailUrl, circleId);
   const hasValidReply = Boolean(
     replyTarget &&
       (replyTarget.content ||
@@ -1057,9 +1070,9 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                       style={{ opacity: 0.85 }}
                     />
                   </View>
-                  {preview.thumbnailUrl ? (
+                  {preview.thumbnailUrl && replyAttachment.url ? (
                     <RNImage
-                      source={{ uri: preview.thumbnailUrl }}
+                      source={{ uri: replyAttachment.url }}
                       style={{ width: 14, height: 14, borderRadius: 3, marginRight: 4 }}
                     />
                   ) : preview.kind === 'location' ? (
@@ -1126,12 +1139,17 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 );
                 const isMomentReply = Boolean(momentMeta || (msg.fileUrl && msg.fileUrl.includes('#pip=')));
                 if (isMomentReply) {
+                  if (!attachment.url) return (
+                    <Text style={{ color: colors.subtle, padding: 8 }}>
+                      {attachment.error ? t.chat.fileLoadError : t.common.loading}
+                    </Text>
+                  );
                   return (
                     <MomentCardChatEmbed
-                      fileUrl={msg.fileUrl}
+                      fileUrl={attachment.url}
                       metadata={momentMeta}
                       fallbackCreatedAt={msg.sentAt || msg.createdAt}
-                      onPress={() => onPreviewImage?.(msg.fileUrl)}
+                      onPress={() => onPreviewImage?.(attachment.url!)}
                       onLongPress={(pageY) => onLongPress(pageY)}
                       colors={colors}
                       defaultMemberLabel={t.chat.defaultMemberName}
@@ -1148,9 +1166,10 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                       activeOpacity={0.8}
                       onPress={() => {
                         triggerSelectionHaptic();
-                        Linking.openURL(msg.fileUrl).catch(() => {
+                        attachment.resolve().then((url) => {
+                          if (url) return Linking.openURL(url);
                           onNotice?.(t.chat.fileLoadError, 'error');
-                        });
+                        }).catch(() => onNotice?.(t.chat.fileLoadError, 'error'));
                       }}
                       onLongPress={(e) => {
                         triggerSelectionHaptic();
@@ -1202,10 +1221,21 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     </TouchableOpacity>
                   );
                 }
+                if (!attachment.url) {
+                  return (
+                    <Text accessibilityRole="text" style={{ color: colors.subtle, padding: 8 }}>
+                      {attachment.error ? t.chat.fileLoadError : t.common.loading}
+                    </Text>
+                  );
+                }
                 return (
                   <TouchableOpacity
                     activeOpacity={0.9}
-                    onPress={() => onPreviewImage?.(msg.fileUrl)}
+                    onPress={() => {
+                      attachment.resolve().then((url) => {
+                        if (url) onPreviewImage?.(url);
+                      }).catch(() => onNotice?.(t.chat.fileLoadError, 'error'));
+                    }}
                     onLongPress={(e) => {
                       triggerSelectionHaptic();
                       const pageY = e?.nativeEvent?.pageY;
@@ -1215,7 +1245,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     style={styles.bubbleImageWrapper}
                   >
                     <RNImage
-                      source={{ uri: msg.fileUrl }}
+                      source={{ uri: attachment.url }}
                       style={styles.bubbleImageContent}
                       resizeMode="cover"
                     />
@@ -1665,7 +1695,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   };
 
   const [messageInput, setMessageInput] = useState('');
-  const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
+  const [selectedAttachment, setSelectedAttachment] = useState<ComposerAttachment | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [isEditingSubmitting, setIsEditingSubmitting] = useState(false);
   const [previewingImageUrl, setPreviewingImageUrl] = useState<string | null>(null);
@@ -1736,7 +1766,10 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [isSocketConnected, setIsSocketConnected] = useState(true);
   const [replyingMessage, setReplyingMessage] = useState<any | null>(null);
   const [editingMessage, setEditingMessage] = useState<any | null>(null);
+  const [reportMessageId, setReportMessageId] = useState<string>();
   const [activeActionMessage, setActiveActionMessage] = useState<any | null>(null);
+  const composerReplyAttachment = useCircleAttachment(getRichReplyPreviewData(replyingMessage, t).thumbnailUrl, circleId);
+  const actionAttachment = useCircleAttachment(activeActionMessage?.fileUrl, circleId);
   const [activeActionLayout, setActiveActionLayout] = useState<{ pageY: number; isSenderMe: boolean } | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [targetDeleteMessage, setTargetDeleteMessage] = useState<any | null>(null);
@@ -2332,11 +2365,40 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         quality: 0.8,
       });
 
-      if (!res.canceled && res.assets && res.assets.length > 0) {
-        setSelectedImageUri(res.assets[0].uri);
+      if (res.canceled) return;
+      const asset = res.assets[0];
+      if (asset.fileSize && asset.fileSize > MAX_STORAGE_FILE_BYTES) {
+        showChatNotice(t.storage.fileTooLarge, 'error');
+        return;
       }
+      setSelectedAttachment({
+        uri: asset.uri,
+        fileName: asset.fileName ?? undefined,
+        fileSize: asset.fileSize,
+        contentType: asset.mimeType ?? 'image/jpeg',
+      });
     } catch (err: any) {
       showChatNotice(err?.message || t.storage.uploadFailed, 'error');
+    }
+  };
+
+  const handlePickDocument = async () => {
+    try {
+      const result = await getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      if (asset.size && asset.size > MAX_STORAGE_FILE_BYTES) {
+        showChatNotice(t.storage.fileTooLarge, 'error');
+        return;
+      }
+      setSelectedAttachment({
+        uri: asset.uri,
+        fileName: asset.name,
+        fileSize: asset.size,
+        contentType: asset.mimeType ?? 'application/octet-stream',
+      });
+    } catch {
+      showChatNotice(t.storage.uploadFailed, 'error');
     }
   };
 
@@ -2442,13 +2504,13 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       return;
     }
 
-    if ((!messageInput.trim() && !selectedImageUri) || !currentChannelId) return;
+    if ((!messageInput.trim() && !selectedAttachment) || !currentChannelId) return;
     const content = messageInput.trim();
     const replyToId = replyingMessage?.id;
-    const imageToUpload = selectedImageUri;
+    const attachmentToUpload = selectedAttachment;
 
     setMessageInput('');
-    setSelectedImageUri(null);
+    setSelectedAttachment(null);
     setReplyingMessage(null);
     setMentionQuery(null);
     setMentionStartIndex(null);
@@ -2466,11 +2528,12 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     }, 50);
 
     try {
-      if (imageToUpload) {
+      if (attachmentToUpload) {
         setIsUploadingMedia(true);
         const uploaded = await uploadMobileMedia({
           folder: 'attachments',
-          uri: imageToUpload,
+          circleId,
+          ...attachmentToUpload,
         });
         setIsUploadingMedia(false);
 
@@ -2478,6 +2541,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           content: content || undefined,
           type: MessageType.FILE,
           fileUrl: uploaded.publicUrl,
+          fileName: attachmentToUpload.fileName,
+          fileSize: attachmentToUpload.fileSize,
           replyToId,
         });
       } else {
@@ -2487,9 +2552,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           replyToId,
         });
       }
-    } catch {
+    } catch (error) {
       setIsUploadingMedia(false);
-      showChatNotice(t.chat.sendFailedAlert, 'error');
+      setSelectedAttachment((current) => current ?? attachmentToUpload);
+      setMessageInput((current) => current || content);
+      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
     }
   };
 
@@ -3200,7 +3267,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     activeOpacity={0.75}
                     onPress={() => {
                       setIsPlusMenuOpen(false);
-                      handlePickImage();
+                      void handlePickDocument();
                     }}
                     style={{
                       flexDirection: 'row',
@@ -3354,8 +3421,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               </View>
             )}
 
-            {/* Selected Image Attachment Preview Bar */}
-            {selectedImageUri && (
+            {/* Selected attachment preview */}
+            {selectedAttachment && (
               <View
                 style={[
                   styles.attachmentPreviewBar,
@@ -3363,7 +3430,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 ]}
               >
                 <View style={styles.attachmentImgBox}>
-                  <RNImage source={{ uri: selectedImageUri }} style={styles.attachmentThumb} resizeMode="cover" />
+                  {selectedAttachment.contentType.startsWith('image/') ? (
+                    <RNImage source={{ uri: selectedAttachment.uri }} style={styles.attachmentThumb} resizeMode="cover" />
+                  ) : (
+                    <FileText size={20} color={colors.sage} />
+                  )}
                   {isUploadingMedia && (
                     <View style={[styles.uploadingOverlay, { backgroundColor: colors.canvas }]}>
                       <ActivityIndicator size="small" color={colors.sage} />
@@ -3372,15 +3443,15 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text numberOfLines={1} style={[styles.attachmentTitle, { color: colors.text }]}>
-                    {t.chat.imageAttachment}
+                    {selectedAttachment.fileName ?? t.chat.imageAttachment}
                   </Text>
                   <Text numberOfLines={1} style={[styles.attachmentSub, { color: colors.subtle }]}>
-                    {isUploadingMedia ? t.common.loading : t.chat.attachImage}
+                    {isUploadingMedia ? t.common.loading : t.chat.attachDocument}
                   </Text>
                 </View>
                 <TouchableOpacity
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  onPress={() => setSelectedImageUri(null)}
+                  onPress={() => setSelectedAttachment(null)}
                   disabled={isUploadingMedia}
                   style={[styles.removeAttachmentBtn, { backgroundColor: colors.wash }]}
                   accessibilityLabel={t.chat.removeAttachment}
@@ -3407,9 +3478,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     <View style={{ transform: [{ scaleX: -1 }], marginRight: 2 }}>
                       <Reply size={15} color={activeCircleBubbleTheme.text} />
                     </View>
-                    {preview.thumbnailUrl ? (
+                    {preview.thumbnailUrl && composerReplyAttachment.url ? (
                       <RNImage
-                        source={{ uri: preview.thumbnailUrl }}
+                        source={{ uri: composerReplyAttachment.url }}
                         style={{ width: 24, height: 24, borderRadius: 5, marginRight: 5 }}
                       />
                     ) : preview.kind === 'location' ? (
@@ -3627,7 +3698,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={
-                  (editingMessage || messageInput.trim() || selectedImageUri)
+                  (editingMessage || messageInput.trim() || selectedAttachment)
                     ? handleSendMessage
                     : () => {
                         triggerLightHaptic();
@@ -3637,14 +3708,14 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 disabled={Boolean(
                   editingMessage
                     ? isEditingSubmitting
-                    : (messageInput.trim() || selectedImageUri) &&
+                    : (messageInput.trim() || selectedAttachment) &&
                         (sendMessageMutation.isPending || isUploadingMedia),
                 )}
                 style={[
                   styles.standaloneActionBtn,
                   editingMessage
                     ? { backgroundColor: '#f59e0b' }
-                    : (messageInput.trim() || selectedImageUri)
+                    : (messageInput.trim() || selectedAttachment)
                     ? { backgroundColor: activeCircleBubbleTheme.sendBtnBg }
                     : {
                         backgroundColor: isGlass
@@ -3659,7 +3730,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 accessibilityLabel={
                   editingMessage
                     ? t.chat.saveEdit
-                    : (messageInput.trim() || selectedImageUri)
+                    : (messageInput.trim() || selectedAttachment)
                     ? t.chat.sendBtn
                     : t.chat.recordVoiceMessage
                 }
@@ -3670,7 +3741,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   ) : (
                     <Check size={18} color="#131316" />
                   )
-                ) : (messageInput.trim() || selectedImageUri) ? (
+                ) : (messageInput.trim() || selectedAttachment) ? (
                   sendMessageMutation.isPending || isUploadingMedia ? (
                     <ActivityIndicator size="small" color={activeCircleBubbleTheme.sendBtnText} />
                   ) : (
@@ -3827,7 +3898,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     ) : (
                       <View style={{ marginTop: previewText ? 6 : 0 }}>
                         <RNImage
-                          source={{ uri: activeActionMessage.fileUrl }}
+                          source={actionAttachment.url ? { uri: actionAttachment.url } : undefined}
                           style={{ width: 220, height: 160, borderRadius: 12 }}
                           resizeMode="cover"
                         />
@@ -3898,7 +3969,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   })()}
 
                   {/* Image Specific Actions */}
-                  {Boolean(activeActionMessage.fileUrl && !isDocumentAttachment(activeActionMessage.fileUrl, activeActionMessage.fileName)) && (
+                  {!actionAttachment.privateAttachment && Boolean(activeActionMessage.fileUrl && !isDocumentAttachment(activeActionMessage.fileUrl, activeActionMessage.fileName)) && (
                     <TouchableOpacity
                       activeOpacity={0.7}
                       onPress={() => {
@@ -3960,6 +4031,19 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     </Text>
                   </TouchableOpacity>
 
+                  {circleId && !activeActionMessage.deletedAt &&
+                    activeActionMessage.memberId !== currentCircleMember?.id &&
+                    activeActionMessage.sender?.userId !== user?.id && (
+                      <TouchableOpacity accessibilityRole="button" style={styles.contextMenuItem} onPress={() => {
+                        setReportMessageId(activeActionMessage.id);
+                        setActiveActionMessage(null);
+                        setActiveActionLayout(null);
+                        setConfirmRecallId(null);
+                      }}>
+                        <Flag size={16} color={colors.text} />
+                        <Text style={[styles.contextMenuItemText, { color: colors.text }]}>{t.moderation.report}</Text>
+                      </TouchableOpacity>
+                  )}
                   {/* Pin / Unpin Action */}
                   <TouchableOpacity
                     activeOpacity={0.7}
@@ -4218,6 +4302,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         colors={colors}
         t={t}
       />
+      {reportMessageId && circleId && <MobileReportDialog key={reportMessageId} target={{ kind: 'MESSAGE', circleId, targetId: reportMessageId }} onClose={() => setReportMessageId(undefined)} />}
       <MobileDeleteMessageModal
         visible={isDeleteModalOpen}
         onClose={() => {

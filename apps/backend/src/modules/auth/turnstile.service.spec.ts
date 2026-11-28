@@ -5,7 +5,7 @@ import { TurnstileService } from './turnstile.service';
 describe('TurnstileService', () => {
   let service: TurnstileService;
 
-  const createServiceWithConfig = async (enabled: string, secretKey = 'mock-secret') => {
+  const createServiceWithConfig = async (enabled: string, secretKey = 'mock-secret', hostnames = '') => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TurnstileService,
@@ -15,6 +15,7 @@ describe('TurnstileService', () => {
             get: jest.fn((key: string) => {
               if (key === 'TURNSTILE_ENABLED') return enabled;
               if (key === 'TURNSTILE_SECRET_KEY') return secretKey;
+              if (key === 'TURNSTILE_HOSTNAMES') return hostnames;
               return null;
             }),
           },
@@ -35,6 +36,18 @@ describe('TurnstileService', () => {
 
     const result = await service.validateToken(undefined);
     expect(result).toBe(true);
+  });
+
+  it.each(['', `1x${'0'.repeat(30)}AA`])('refuses to enable with a missing or test secret', async (secret) => {
+    await expect(createServiceWithConfig('true', secret)).rejects.toThrow('requires a real TURNSTILE_SECRET_KEY');
+  });
+
+  it('rejects a successful token issued for a different hostname', async () => {
+    service = await createServiceWithConfig('true', 'mock-secret', 'app.example.com');
+    jest.spyOn(global, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      success: true, hostname: 'different.example.com',
+    })));
+    await expect(service.validateToken('token')).resolves.toBe(false);
   });
 
   it('TC-TURNSTILE-002: should return false when enabled but token is missing', async () => {

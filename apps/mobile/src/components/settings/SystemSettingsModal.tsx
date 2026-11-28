@@ -1,3 +1,4 @@
+import { MobileMyReports } from '../moderation/MobileMyReports';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -50,6 +51,8 @@ import {
   useChangePasswordMutation,
 } from '../../hooks/use-session-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
+
+import { MobileSupportPanel } from '../support/MobileSupportPanel';
 
 export type SystemSettingsSubView = 'root' | 'appearance' | 'security' | 'sessions' | 'language' | 'help';
 
@@ -1032,6 +1035,8 @@ export function SystemSettingsSubViewContent({
           ]}
         >
           <View style={styles.sectionBlock}>
+          <MobileSupportPanel />
+                <MobileMyReports />
             <Text style={[styles.sectionTitle, { color: colors.subtle }]}>
               {t.nav.aboutAndSupport}
             </Text>

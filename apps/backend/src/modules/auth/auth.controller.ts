@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Headers,
+  Header,
   HttpCode,
   HttpStatus,
   Ip,
@@ -74,6 +75,20 @@ export class AuthController {
       data,
       timestamp: new Date().toISOString(),
     };
+  }
+
+  @Public()
+  @Post('web-login')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(HttpStatus.OK)
+  async webLogin(
+    @Body(new ZodValidationPipe((locale) => createAuthSchemas(locale).loginSchema)) dto: LoginDto,
+    @Headers('user-agent') userAgent?: string,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Ip() ipAddress?: string,
+  ) {
+    const data = await this.authService.login(dto, userAgent, ipAddress, resolveLocale(circleLocale), 'web');
+    return { data };
   }
 
   @Public()

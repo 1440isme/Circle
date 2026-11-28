@@ -4,6 +4,9 @@ import { APP_GUARD } from '@nestjs/core';
 import { DatabaseModule } from './database/database.module';
 import { MailModule } from './modules/mail/mail.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { AdminModule } from './modules/admin/admin.module';
+import { ModerationModule } from './modules/moderation/moderation.module';
+import { SupportModule } from './modules/support/support.module';
 import { CirclesModule } from './modules/circles/circles.module';
 import { MomentsModule } from './modules/moments/moments.module';
 import { ChatModule } from './modules/chat/chat.module';
@@ -23,6 +26,9 @@ import { RolesGuard } from './common/guards/roles.guard';
     DatabaseModule,
     MailModule,
     AuthModule,
+    AdminModule,
+    SupportModule,
+    ModerationModule,
     CirclesModule,
     MomentsModule,
     ChatModule,

@@ -8,6 +8,7 @@ describe('ChatGateway', () => {
   let gateway: ChatGateway;
 
   const mockPrisma = {
+    user: { findUnique: jest.fn() },
     circleMember: {
       findMany: jest.fn(),
     },
@@ -66,6 +67,7 @@ describe('ChatGateway', () => {
       };
 
       mockJwtService.verifyAsync.mockResolvedValue({ sub: 'user_1', email: 'test@circle.vn' });
+      mockPrisma.user.findUnique.mockResolvedValue({ isActivated: true });
       mockPrisma.circleMember.findMany.mockResolvedValue([{ circleId: 'circle_1' }, { circleId: 'circle_2' }]);
 
       await gateway.handleConnection(mockSocket);

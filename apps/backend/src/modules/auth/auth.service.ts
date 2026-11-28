@@ -1,12 +1,16 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
+  ServiceUnavailableException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import type { User, UserProfile } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
@@ -96,7 +100,7 @@ export class AuthService {
   /**
    * Issues Dual-Token pair (Access Token 15m + Refresh Token 7d).
    */
-  async generateTokens(payload: { sub: string; email: string; globalRole: string }): Promise<AuthTokens> {
+  async generateTokens(payload: { sub: string; email: string; globalRole: string; sessionRevision?: number }): Promise<AuthTokens> {
     const accessSecret = this.configService.get<string>('JWT_ACCESS_SECRET') || 'default-access-secret-32-chars-minimum-key';
     const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') || 'default-refresh-secret-32-chars-minimum-key';
     const accessExpiresIn = this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m';
@@ -110,6 +114,7 @@ export class AuthService {
       this.jwtService.signAsync(payload, {
         secret: refreshSecret,
         expiresIn: refreshExpiresIn,
+        jwtid: crypto.randomUUID(),
       }),
     ]);
 
@@ -154,6 +159,9 @@ export class AuthService {
     locale: Locale = 'vi',
   ): Promise<AuthResponseData> {
     const t = locales[locale] || locales.vi;
+    if (!this.mailService.isConfigured()) {
+      throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
+    }
 
     if (this.turnstileService.isEnabled()) {
       const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
@@ -174,12 +182,16 @@ export class AuthService {
     const defaultHandle = await this.generateDefaultHandle(dto.displayName);
 
     const user = await this.prisma.$transaction(async (tx) => {
+      const campaign = dto.campaignCode ? await tx.growthCampaign.findFirst({
+        where: { code: dto.campaignCode, isActive: true }, select: { id: true },
+      }) : null;
       const newUser = await tx.user.create({
         data: {
           email: dto.email.toLowerCase(),
           passwordHash,
           isActivated: false,
           globalRole: GlobalRole.USER,
+          ...(campaign && { growthCampaignId: campaign.id }),
           profile: {
             create: {
               handle: defaultHandle,
@@ -197,8 +209,8 @@ export class AuthService {
     const otp = this.generateNumericOtp();
     await this.redis.set(`otp:verify:${user.email}`, otp, 300);
 
-    // Send email with OTP (asynchronous, non-blocking)
-    await this.mailService.sendOtpVerification(user.email, otp, user.profile?.displayName, locale);
+    const delivered = await this.mailService.sendOtpVerification(user.email, otp, user.profile?.displayName, locale);
+    if (!delivered) throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
 
     return {
       user: {
@@ -220,13 +232,27 @@ export class AuthService {
   /**
    * US-AUTH-002: Login with email & password, issuance of Dual-token JWT.
    */
+  login(dto: LoginDto, userAgent?: string, ipAddress?: string, locale?: Locale): Promise<AuthResponseData>;
+  login(dto: LoginDto, userAgent: string | undefined, ipAddress: string | undefined, locale: Locale, mode: 'web'):
+    Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }>;
   async login(
     dto: LoginDto,
     userAgent?: string,
     ipAddress?: string,
     locale: Locale = 'vi',
-  ): Promise<AuthResponseData> {
+    mode?: 'web',
+  ): Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }> {
     const t = locales[locale] || locales.vi;
+
+    if (mode === 'web') {
+      const client = this.redis.getClient();
+      const bucket = Math.floor(Date.now() / 600000);
+      const account = this.hashToken(dto.email.toLowerCase());
+      const key = `web:login:${account}:${bucket}`;
+      const attempts = await client.incr(key);
+      await client.expire(key, 600);
+      if (attempts > 12) throw new HttpException(t.admin.limited, HttpStatus.TOO_MANY_REQUESTS);
+    }
 
     if (this.turnstileService.isEnabled()) {
       const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
@@ -240,13 +266,54 @@ export class AuthService {
       include: { profile: true },
     });
 
-    if (!user || user.deletedAt) {
+    if (!user || user.deletedAt || !user.passwordHash) {
+      throw new UnauthorizedException(t.auth.invalidCredentials);
+    }
+
+    if (user.globalRole === GlobalRole.ADMIN && mode !== 'web') {
       throw new UnauthorizedException(t.auth.invalidCredentials);
     }
 
     const isPasswordValid = await this.comparePassword(dto.password, user.passwordHash);
     if (!isPasswordValid) {
       throw new UnauthorizedException(t.auth.invalidCredentials);
+    }
+    if (user.suspendedAt) {
+      if (dto.appeal) {
+        const id = `appeal-${this.hashToken(`${user.id}:${user.suspendedAt.getTime()}`).slice(0, 40)}`;
+        try {
+          await this.prisma.supportCase.upsert({
+            where: { id },
+            update: {},
+            create: {
+              id, userId: user.id, kind: 'HELP', subject: t.auth.appealTitle,
+              messages: { create: { actorId: user.id, staff: false, body: dto.appeal } },
+            },
+          });
+        } catch (error) {
+          // A concurrent retry may have created the same request.
+          if (!(await this.prisma.supportCase.findUnique({ where: { id }, select: { id: true } }))) throw error;
+        }
+        throw new UnauthorizedException({ message: t.auth.appealReceived, code: 'ACCOUNT_APPEAL_RECEIVED' });
+      }
+      throw new UnauthorizedException({ message: t.auth.accountSuspended, code: 'ACCOUNT_SUSPENDED' });
+    }
+
+    if (user.globalRole === GlobalRole.ADMIN) {
+      if (!user.isActivated) throw new UnauthorizedException(t.auth.invalidCredentials);
+      const secret = this.configService.get<string>('JWT_ACCESS_SECRET');
+      if (!secret || secret.trim().length < 32) throw new ServiceUnavailableException();
+      const expiresIn = 900;
+      const sessionId = crypto.randomUUID();
+      const accessToken = await this.jwtService.signAsync({
+        sub: user.id,
+        email: user.email,
+        globalRole: user.globalRole,
+        sessionRevision: user.sessionsValidAfter?.getTime(),
+        adminPortal: true,
+      }, { secret, expiresIn, jwtid: sessionId });
+      await this.redis.getClient().set(`admin:session:${sessionId}`, user.id, 'EX', expiresIn);
+      return { admin: true as const, accessToken, expiresIn };
     }
 
     if (!user.isActivated) {
@@ -257,10 +324,19 @@ export class AuthService {
       });
     }
 
+    return this.issueUserSession(user, userAgent, ipAddress);
+  }
+
+  async issueUserSession(
+    user: User & { profile: UserProfile | null },
+    userAgent?: string,
+    ipAddress?: string,
+  ): Promise<AuthResponseData> {
     const tokens = await this.generateTokens({
       sub: user.id,
       email: user.email,
       globalRole: user.globalRole,
+      sessionRevision: user.sessionsValidAfter?.getTime(),
     });
 
     await this.storeRefreshToken(user.id, tokens.refreshToken, userAgent, ipAddress);
@@ -298,32 +374,12 @@ export class AuthService {
       include: { profile: true },
     });
 
-    if (!user) {
+    if (!user || user.deletedAt || user.suspendedAt || user.globalRole === GlobalRole.ADMIN) {
       throw new BadRequestException(t.auth.userNotFound);
     }
 
     if (user.isActivated) {
-      const tokens = await this.generateTokens({
-        sub: user.id,
-        email: user.email,
-        globalRole: user.globalRole,
-      });
-      await this.storeRefreshToken(user.id, tokens.refreshToken, userAgent, ipAddress);
-      return {
-        user: {
-          id: user.id,
-          email: user.email,
-          globalRole: user.globalRole as GlobalRole,
-          profile: user.profile
-            ? {
-                ...user.profile,
-                dateOfBirth: user.profile.dateOfBirth?.toISOString() || null,
-                updatedAt: user.profile.updatedAt.toISOString(),
-              }
-            : null,
-        },
-        tokens,
-      };
+      throw new BadRequestException(t.auth.otpExpiredOrNotFound);
     }
 
     const otpKey = `otp:verify:${email}`;
@@ -363,6 +419,7 @@ export class AuthService {
       sub: updatedUser.id,
       email: updatedUser.email,
       globalRole: updatedUser.globalRole,
+      sessionRevision: updatedUser.sessionsValidAfter?.getTime(),
     });
 
     await this.storeRefreshToken(updatedUser.id, tokens.refreshToken, userAgent, ipAddress);
@@ -392,6 +449,9 @@ export class AuthService {
     locale: Locale = 'vi',
   ): Promise<{ message: string }> {
     const t = locales[locale] || locales.vi;
+    if (!this.mailService.isConfigured()) {
+      throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
+    }
     const email = dto.email.toLowerCase();
     const type = dto.type || 'VERIFICATION';
     const cooldownKey = `otp:cooldown:${type}:${email}`;
@@ -424,13 +484,11 @@ export class AuthService {
     await this.redis.del(attemptKey); // Reset attempts
     await this.redis.set(cooldownKey, '1', 60); // 60s cooldown
 
-    if (type === 'VERIFICATION') {
-      await this.mailService.sendOtpVerification(email, otp, user.profile?.displayName, locale);
-    } else {
-      await this.mailService.sendPasswordResetOtp(email, otp, user.profile?.displayName, locale);
-    }
+    const delivered = type === 'VERIFICATION'
+      ? await this.mailService.sendOtpVerification(email, otp, user.profile?.displayName, locale)
+      : await this.mailService.sendPasswordResetOtp(email, otp, user.profile?.displayName, locale);
 
-    return { message: t.auth.resendSuccessNotice };
+    return { message: delivered ? t.auth.resendSuccessNotice : t.auth.resendGenericNotice };
   }
 
   /**
@@ -441,6 +499,9 @@ export class AuthService {
     locale: Locale = 'vi',
   ): Promise<{ message: string }> {
     const t = locales[locale] || locales.vi;
+    if (!this.mailService.isConfigured()) {
+      throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
+    }
 
     if (this.turnstileService.isEnabled()) {
       const isHuman = await this.turnstileService.validateToken(dto.turnstileToken);
@@ -611,7 +672,7 @@ export class AuthService {
     const t = locales[locale] || locales.vi;
     const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') || 'default-refresh-secret-32-chars-minimum-key';
 
-    let payload: { sub: string; email: string; globalRole: string };
+    let payload: { sub: string; email: string; globalRole: string; sessionRevision?: number };
     try {
       payload = await this.jwtService.verifyAsync(dto.refreshToken, { secret: refreshSecret });
     } catch {
@@ -647,7 +708,8 @@ export class AuthService {
       include: { profile: true },
     });
 
-    if (!user || !user.isActivated || user.deletedAt) {
+    if (!user || !user.isActivated || user.deletedAt || user.suspendedAt ||
+        (user.sessionsValidAfter && payload.sessionRevision !== user.sessionsValidAfter.getTime())) {
       throw new UnauthorizedException(t.auth.accountInactiveOrNotFound);
     }
 
@@ -655,6 +717,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       globalRole: user.globalRole,
+      sessionRevision: user.sessionsValidAfter?.getTime(),
     });
 
     await this.storeRefreshToken(user.id, newTokens.refreshToken, userAgent, ipAddress);

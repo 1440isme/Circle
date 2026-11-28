@@ -1,3 +1,5 @@
+import * as ImagePicker from 'expo-image-picker';
+import { uploadMobileMedia } from '../../services/storage-upload.service';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -143,13 +145,25 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
     }
   };
 
+  const pickAvatar = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsEditing: true, aspect: [1, 1] });
+      if (!result.canceled && result.assets[0]) setAvatarUrl(result.assets[0].uri);
+    } catch {
+      setFormError(t.storage.uploadFailed);
+    }
+  };
+
   const handleSaveAvatar = async () => {
     setFormError(null);
     setSaveSuccess(null);
     try {
       setIsSubmitting(true);
+      const url = avatarUrl.trim();
+      const savedUrl = /^(file|content):/.test(url)
+        ? (await uploadMobileMedia({ folder: 'avatars', uri: url })).publicUrl : url;
       await updateProfile({
-        avatarUrl: avatarUrl.trim() || null,
+        avatarUrl: savedUrl || null,
       });
       setSaveSuccess(t.auth.avatarUpdatedSuccess);
       setTimeout(() => {
@@ -283,6 +297,9 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
               </TouchableOpacity>
             </View>
 
+            <TouchableOpacity accessibilityRole="button" disabled={isSubmitting} onPress={pickAvatar}>
+              <Text style={{ color: colors.primary, paddingVertical: 8 }}>{t.auth.uploadAvatarBtn}</Text>
+            </TouchableOpacity>
             {showCustomUrlInput && (
               <View style={styles.customUrlBox}>
                 <TextInput

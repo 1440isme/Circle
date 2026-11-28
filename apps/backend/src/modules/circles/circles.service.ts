@@ -26,6 +26,7 @@ import {
 } from '@circle/shared';
 import { NotificationType, SelectableFriendItem } from '@circle/types';
 
+import { ModerationService, reportSchema } from '../moderation/moderation.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
 
 @Injectable()
@@ -33,6 +34,7 @@ export class CirclesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly moderation: ModerationService,
     @Optional()
     @Inject(forwardRef(() => ChatGateway))
     private readonly chatGateway?: ChatGateway,
@@ -188,6 +190,7 @@ export class CirclesService {
 
     // Perform atomic creation of Circle, CircleMembers, and #general Channel
     const newCircle = await this.prisma.$transaction(async (tx) => {
+      const creator = await tx.user.findUnique({ where: { id: userId }, select: { growthCampaignId: true } });
       const circle = await tx.circle.create({
         data: {
           name: circleName,
@@ -196,6 +199,7 @@ export class CirclesService {
           isPrivate: input.isPrivate ?? false,
           maxMembers,
           inviteCode,
+          ...(creator?.growthCampaignId && { growthCampaignId: creator.growthCampaignId }),
         },
       });
 
@@ -1392,38 +1396,22 @@ export class CirclesService {
     input: CreateReportInput,
     locale: Locale = 'vi',
   ) {
-    const t = locales[locale] || locales.vi;
-    const circle = await this.prisma.circle.findUnique({
-      where: { id: circleId },
-      include: {
-        members: { where: { userId } },
-      },
+    const reasons: Record<string, string> = { threat: 'THREAT', harassment: 'HARASSMENT', spam: 'SPAM', privacy: 'PRIVACY' };
+    const reason = reasons[input.reason.toLowerCase()] ?? 'OTHER';
+    const parsed = reportSchema.safeParse({
+      kind: input.targetType === 'USER' ? 'USER' : 'CIRCLE',
+      targetId: input.targetType === 'USER' ? input.targetUserId : circleId,
+      circleId,
+      reason,
+      note: [reason === 'OTHER' ? input.reason : null, input.details].filter(Boolean).join('\n').slice(0, 1000),
     });
-
-    if (!circle || circle.deletedAt !== null) {
-      throw new NotFoundException(t.circle.notFound);
-    }
-
-    if (!circle.members || circle.members.length === 0) {
-      throw new ForbiddenException(t.chat.notCircleMember || 'Bạn không phải là thành viên của Vòng tròn này');
-    }
-
-    const report = await this.prisma.circleReport.create({
-      data: {
-        reporterId: userId,
-        circleId,
-        targetUserId: input.targetUserId || null,
-        targetType: input.targetType === 'USER' ? 'USER' : 'CIRCLE',
-        reason: input.reason,
-        details: input.details || null,
-      },
-    });
-
+    if (!parsed.success) throw new BadRequestException();
+    const data = await this.moderation.report(userId, parsed.data);
     return {
       success: true,
       statusCode: 201,
-      message: t.circle.reportSubmittedSuccess || 'Đã gửi báo cáo thành công!',
-      data: { id: report.id },
+      message: locales[locale].circle.reportSubmittedSuccess,
+      data,
     };
   }
 }

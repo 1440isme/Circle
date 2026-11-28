@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
-import { ShieldCheck, RefreshCw } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -34,7 +34,8 @@ interface TurnstileWidgetProps {
 }
 
 const TURNSTILE_SCRIPT_ID = 'cf-turnstile-script';
-const DEFAULT_TEST_SITE_KEY = '1x00000000000000000000AA'; // Cloudflare official Always Pass test key
+const configuredSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+const siteKey = configuredSiteKey && !/^[123]x?0{15,}/i.test(configuredSiteKey) ? configuredSiteKey : undefined;
 
 export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   onVerify,
@@ -50,12 +51,9 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   const [scriptLoaded, setScriptLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
 
-  const siteKey =
-    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || DEFAULT_TEST_SITE_KEY;
-
   // 1. Load Cloudflare Turnstile script
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!siteKey || typeof window === 'undefined') return;
 
     if (window.turnstile) {
       setScriptLoaded(true);
@@ -89,7 +87,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 
   // 2. Render widget when container and script are ready
   useEffect(() => {
-    if (!scriptLoaded || !containerRef.current || !window.turnstile) return;
+    if (!siteKey || !scriptLoaded || !containerRef.current || !window.turnstile) return;
 
     // Clean up previous widget instance if re-rendering (e.g. theme switch)
     if (widgetIdRef.current) {
@@ -133,7 +131,9 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
         widgetIdRef.current = null;
       }
     };
-  }, [scriptLoaded, siteKey, resolvedTheme, onVerify, onError, onExpire]);
+  }, [scriptLoaded, resolvedTheme, onVerify, onError, onExpire]);
+
+  if (!siteKey) return null;
 
   return (
     <div className={`my-2 flex flex-col items-center justify-center ${className}`}>
