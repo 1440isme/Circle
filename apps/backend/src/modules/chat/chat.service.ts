@@ -14,6 +14,7 @@ import {
   ReactMessageInput,
   MessagePaginationInput,
   ClearChatInput,
+  parseCircleAttachment,
   Locale,
   locales,
 } from '@circle/shared';
@@ -331,6 +332,10 @@ export class ChatService {
     }
 
     const member = await this.ensureCircleMembership(userId, channel.circleId, locale);
+    const attachment = parseCircleAttachment(dto.fileUrl);
+    if (attachment && attachment.circleId !== channel.circleId) {
+      throw new ForbiddenException(t.chat.notCircleMember);
+    }
 
     if (dto.replyToId) {
       const replyTarget = await this.prisma.message.findFirst({

@@ -148,6 +148,7 @@ export const MomentsTray: React.FC<MomentsTrayProps> = ({ circleId }) => {
       />
 
       <StoryViewerModal
+        circleId={targetCircleId}
         moments={moments}
         initialIndex={selectedStoryIndex ?? 0}
         isOpen={selectedStoryIndex !== null}

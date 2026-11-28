@@ -35,6 +35,38 @@ services:
     networks:
       - circle-network
 
+  turn:
+    image: coturn/coturn:4.19.1-alpine
+    container_name: circle-turn
+    profiles: [lan-turn]
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:-}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -n "$$TURN_AUTH_SECRET"
+        exec turnserver -n "$$@" --static-auth-secret="$$TURN_AUTH_SECRET"
+      - circle-turn
+      - --log-file=stdout
+      - --no-tls
+      - --no-multicast-peers
+      - --realm=circle.lan
+      - --fingerprint
+      - --listening-ip=${TURN_LAN_IP:-127.0.0.1}
+      - --relay-ip=${TURN_LAN_IP:-127.0.0.1}
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49259
+      - --use-auth-secret
+      - --denied-peer-ip=0.0.0.0-255.255.255.255
+      - --allowed-peer-ip=${TURN_LAN_IP:-127.0.0.1}
+      - --total-quota=40
+      - --unauthorized-ratelimit=enforce
+      - --max-bps=1000000
+
+
 volumes:
   circle_pgdata:
     name: circle_pgdata

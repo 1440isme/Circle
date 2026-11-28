@@ -1,9 +1,14 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { StorageService } from './storage.service';
 
 describe('StorageService', () => {
   let service: StorageService;
+  let localRoot: string;
+  let config: ConfigService;
 
   const mockConfig: Record<string, string> = {
     CLOUDFLARE_R2_ACCOUNT_ID: 'test-account-id',
@@ -15,20 +20,31 @@ describe('StorageService', () => {
   };
 
   beforeEach(async () => {
+    localRoot = mkdtempSync(join(tmpdir(), 'circle-storage-'));
+    config = {
+      get: jest.fn((key: string, defaultVal?: string) => {
+        const settings: Record<string, string> = {
+          ...mockConfig,
+          STORAGE_LOCAL_PATH: localRoot,
+          STORAGE_LOCAL_CAPACITY_BYTES: '55',
+        };
+        return settings[key] ?? defaultVal;
+      }),
+    } as unknown as ConfigService;
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         StorageService,
         {
           provide: ConfigService,
-          useValue: {
-            get: jest.fn((key: string, defaultVal?: string) => mockConfig[key] ?? defaultVal),
-          },
+          useValue: config,
         },
       ],
     }).compile();
 
     service = module.get<StorageService>(StorageService);
   });
+
+  afterEach(() => rmSync(localRoot, { recursive: true, force: true }));
 
   it('should be defined', () => {
     expect(service).toBeDefined();
@@ -83,7 +99,7 @@ describe('StorageService', () => {
     });
   });
 
-  describe('Direct Upload & Local Buffer Store', () => {
+  describe('Persistent local uploads', () => {
     it('should save and retrieve local binary buffers', async () => {
       const buffer = Buffer.from('mock image binary data');
       const res = await service.saveDirectUpload(
@@ -97,10 +113,33 @@ describe('StorageService', () => {
       expect(res.publicUrl).toBeDefined();
       expect(res.fileSize).toBe(buffer.length);
 
-      const retrieved = service.getLocalBuffer(res.key);
-      expect(retrieved).not.toBeNull();
-      expect(retrieved?.buffer.toString()).toBe('mock image binary data');
+      const retrieved = service.getLocalFile(res.key);
+      expect(retrieved?.size).toBe(buffer.length);
+      expect(retrieved && readFileSync(retrieved.path)).toEqual(buffer);
       expect(retrieved?.contentType).toBe('application/pdf');
+      expect(res.publicUrl).toContain('/storage/raw/');
+    });
+
+    it('enforces the live capacity before writing even after a backend restart', async () => {
+      await service.saveDirectUpload('user_abc', 'attachments', 'first.pdf', 'application/pdf', Buffer.alloc(25));
+      const restarted = new StorageService(config);
+      await expect(restarted.saveDirectUpload(
+        'user_abc', 'attachments', 'over.pdf', 'application/pdf', Buffer.alloc(1),
+      )).rejects.toMatchObject({ status: 429 });
+    });
+
+    it('preserves existing files when an upload reuses their key', async () => {
+      const original = Buffer.from('original');
+      const uploaded = await service.saveDirectUpload('user_abc', 'attachments', 'first.pdf', 'application/pdf', original);
+      await expect(service.saveDirectUpload(
+        'user_abc', 'attachments', 'first.pdf', 'application/pdf', Buffer.from('changed'), uploaded.key,
+      )).rejects.toMatchObject({ status: 409 });
+      const file = service.getLocalFile(uploaded.key);
+      expect(file && readFileSync(file.path)).toEqual(original);
+    });
+
+    it('rejects a local read that does not match a media path', () => {
+      expect(service.getLocalFile('attachments/../unauthorized.txt')).toBeNull();
     });
   });
 });

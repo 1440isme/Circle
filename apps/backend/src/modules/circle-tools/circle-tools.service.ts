@@ -86,6 +86,7 @@ export const DEFAULT_FOUR_WHEELS_DATA = [
   },
 ];
 
+import { ImageKitStorageService, parsePrivateMedia } from '../storage/imagekit-storage.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
 
 @Injectable()
@@ -99,6 +100,7 @@ export class CircleToolsService {
     @Inject(forwardRef(() => ChatGateway))
     private readonly chatGateway?: ChatGateway,
     @Optional() private readonly notificationEvents?: NotificationEventsService,
+    @Optional() private readonly imageKit?: ImageKitStorageService,
   ) {}
 
   /**
@@ -141,10 +143,18 @@ export class CircleToolsService {
   // 1. SHARED ALBUM (UC14)
   // ===========================================================================
 
+  private albumPhotoUrl(url: string, circleId: string): string {
+    const ref = parsePrivateMedia(url);
+    if (ref?.folder === 'albums' && ref.scope === circleId) {
+      return this.imageKit?.signPrivateMedia(url) ?? url;
+    }
+    return this.imageKit?.signCircleAttachment(url, circleId) ?? url;
+  }
+
   async getAlbums(circleId: string, userId: string) {
     await this.getMemberOrThrow(circleId, userId);
 
-    return this.prisma.sharedAlbum.findMany({
+    const albums = await this.prisma.sharedAlbum.findMany({
       where: { circleId },
       include: {
         photos: {
@@ -166,6 +176,10 @@ export class CircleToolsService {
       },
       orderBy: { updatedAt: 'desc' },
     });
+    return albums.map((album) => ({
+      ...album,
+      photos: album.photos.map((photo) => ({ ...photo, fileUrl: this.albumPhotoUrl(photo.fileUrl, circleId) })),
+    }));
   }
 
   async getAlbumById(circleId: string, albumId: string, userId: string) {
@@ -207,7 +221,10 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy album trong vòng tròn này');
     }
 
-    return album;
+    return {
+      ...album,
+      photos: album.photos.map((photo) => ({ ...photo, fileUrl: this.albumPhotoUrl(photo.fileUrl, circleId) })),
+    };
   }
 
   async createAlbum(circleId: string, userId: string, dto: CreateSharedAlbumDto) {
@@ -295,6 +312,13 @@ export class CircleToolsService {
       throw new BadRequestException('Danh sách ảnh không được để trống');
     }
 
+    for (const photo of dto.photos) {
+      const ref = parsePrivateMedia(photo.fileUrl);
+      if (ref && (ref.folder !== 'albums' || ref.scope !== circleId)) {
+        throw new ForbiddenException();
+      }
+    }
+
     const createdPhotos = await this.prisma.$transaction(async (tx) => {
       const records = [];
       for (const p of dto.photos) {
@@ -330,7 +354,7 @@ export class CircleToolsService {
       return records;
     });
 
-    return createdPhotos;
+    return createdPhotos.map((photo) => ({ ...photo, fileUrl: this.albumPhotoUrl(photo.fileUrl, circleId) }));
   }
 
   async deletePhoto(circleId: string, photoId: string, userId: string) {
@@ -411,10 +435,20 @@ export class CircleToolsService {
 
     for (const m of messages) {
       if (m.type === 'FILE' && m.fileUrl) {
-        if (isMediaFile(m.fileUrl)) {
+        let fileUrl = this.albumPhotoUrl(m.fileUrl, circleId);
+        const mainUrl = m.fileUrl.split('#pip=')[0]!;
+        if (this.imageKit && parsePrivateMedia(mainUrl)?.folder === 'moments') {
+          try {
+            fileUrl = await this.imageKit.resolveMomentMedia(userId, circleId, m.fileUrl, 'vi');
+          } catch (error) {
+            if (error instanceof NotFoundException || error instanceof ForbiddenException) continue;
+            throw error;
+          }
+        }
+        if (isMediaFile(mainUrl)) {
           media.push({
             id: m.id,
-            fileUrl: m.fileUrl,
+            fileUrl,
             fileName: m.fileName,
             caption: m.content || undefined,
             createdAt: m.sentAt.toISOString(),
@@ -425,7 +459,7 @@ export class CircleToolsService {
           const ext = m.fileName?.split('.').pop()?.toUpperCase() || 'FILE';
           files.push({
             id: m.id,
-            fileUrl: m.fileUrl,
+            fileUrl,
             fileName: m.fileName || 'Tài liệu',
             fileSize: m.fileSize,
             extension: ext,

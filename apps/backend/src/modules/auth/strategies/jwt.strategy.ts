@@ -8,6 +8,9 @@ export interface JwtPayload {
   sub: string;
   email: string;
   globalRole: string;
+  sessionRevision?: number;
+  adminPortal?: boolean;
+  jti?: string;
 }
 
 @Injectable()
@@ -29,7 +32,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       include: { profile: true },
     });
 
-    if (!user || !user.isActivated || user.deletedAt) {
+    if (!user || !user.isActivated || user.deletedAt || user.suspendedAt ||
+        (user.sessionsValidAfter && payload.sessionRevision !== user.sessionsValidAfter.getTime())) {
       throw new UnauthorizedException('User account is inactive or not found');
     }
 
@@ -38,6 +42,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       email: user.email,
       globalRole: user.globalRole,
       profile: user.profile,
+      adminPortal: payload.adminPortal === true,
+      adminSessionId: payload.jti,
     };
   }
 }

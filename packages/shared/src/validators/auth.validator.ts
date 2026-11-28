@@ -48,6 +48,7 @@ export function createAuthSchemas(locale: Locale = 'vi') {
       .string()
       .min(1, v.passwordRequired),
     turnstileToken: z.string().optional(),
+    appeal: z.string().trim().min(1).max(1000).optional(),
   });
 
   const registerDtoSchema = z.object({
@@ -63,6 +64,7 @@ export function createAuthSchemas(locale: Locale = 'vi') {
       .email(v.emailInvalid)
       .toLowerCase(),
     password: strongPasswordSchema,
+    campaignCode: z.string().trim().toLowerCase().regex(/^[a-f0-9]{10}$/).optional(),
     turnstileToken: z.string().optional(),
   });
 

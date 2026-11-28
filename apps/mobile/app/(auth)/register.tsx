@@ -9,7 +9,7 @@ import {
   Platform,
   TextInput,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
@@ -34,6 +34,7 @@ import { PasswordComplexityChecklist } from '../../src/components/auth/PasswordC
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { campaign } = useLocalSearchParams<{ campaign?: string }>();
   const insets = useSafeAreaInsets();
   const { colors } = useThemeStore();
   const { t, locale } = useLanguageStore();
@@ -99,6 +100,7 @@ export default function RegisterScreen() {
           displayName: validation.data.displayName,
           email: validation.data.email,
           password: validation.data.password,
+          ...(typeof campaign === 'string' && /^[a-f0-9]{10}$/.test(campaign) && { campaignCode: campaign }),
         }),
         skipAuth: true,
       });

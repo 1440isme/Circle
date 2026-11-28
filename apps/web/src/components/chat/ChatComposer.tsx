@@ -24,10 +24,12 @@ import {
   Camera,
 } from 'lucide-react';
 import { MessageEntity, MessageType } from '@circle/types';
-import { getRichReplyPreviewData } from '@circle/shared';
+import { getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useUploadMedia } from '../../hooks/use-upload-media';
+import { useCircleAttachment } from '../../hooks/use-circle-attachment';
+import { useAuthStore } from '../../stores/auth.store';
 import { createPreviewUrl, revokePreviewUrl } from '../../lib/image-optimizer';
 import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
@@ -63,7 +65,6 @@ interface ChatComposerProps {
 }
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '🎉', '🔥', '✨', '👏', '😍', '🚀', '💡', '💯', '🙌'];
-const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
 
 export const ChatComposer: React.FC<ChatComposerProps> = ({
   circleId,
@@ -86,6 +87,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   reportTyping,
 }) => {
   const t = useLanguageStore((s) => s.t);
+  const userId = useAuthStore((state) => state.user?.id);
+  const replyAttachment = useCircleAttachment(getRichReplyPreviewData(replyingMessage, t).thumbnailUrl, userId, circleId);
   const [isLiveWheelSetupOpen, setIsLiveWheelSetupOpen] = useState(false);
   const [content, setContent] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -247,7 +250,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > MAX_FILE_SIZE_BYTES) {
+    if (file.size > MAX_STORAGE_FILE_BYTES) {
       setComposerNotice(t.chat.fileSizeLimit);
       e.target.value = '';
       return;
@@ -375,9 +378,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       }
 
       if (attachedFile) {
-        // Upload to Cloudflare R2 / Storage first (with automatic client-side optimization)
         const uploadRes = await uploadMedia({
           folder: 'attachments',
+          circleId,
           file: attachedFile.file,
           fileName: attachedFile.file.name,
         });
@@ -554,9 +557,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         return (
           <div className="mb-2 flex items-center justify-between rounded-xl chat-composer-reply-banner px-3 py-1.5 text-xs border animate-in fade-in duration-150">
             <div className="flex items-center gap-2 truncate min-w-0 flex-1">
-              {preview.thumbnailUrl ? (
+              {replyAttachment.url ? (
                 <img
-                  src={preview.thumbnailUrl}
+                  src={replyAttachment.url}
                   alt="preview"
                   className="w-6 h-6 rounded-md object-cover shrink-0 border border-black/10 dark:border-white/10"
                 />

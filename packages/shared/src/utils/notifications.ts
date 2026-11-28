@@ -6,9 +6,30 @@ type NotificationMetadata = {
   channelId?: string;
   eventStart?: string;
   mention?: boolean;
+  accountStatus?: 'suspended' | 'restored';
+  reason?: string;
+  supportEvent?: 'reopened' | 'responseNotice' | 'RESOLVED';
+  moderationEvent?: 'result' | 'reason';
 };
 
 export function getNotificationText(type: string, data: NotificationMetadata, locale: Locale) {
+  if (type === 'SYSTEM' && data.accountStatus && typeof data.reason === 'string') {
+    const t = locales[locale].admin;
+    return {
+      title: data.accountStatus === 'suspended' ? t.accountSuspended : t.accountRestored,
+      content: t.accountStatusReason.replace('{reason}', () => data.reason ?? ''),
+    };
+  }
+
+  if (type === 'SYSTEM' && data.supportEvent) {
+    const t = locales[locale].support;
+    return { title: t.title, content: t[data.supportEvent] };
+  }
+  if (type === 'SYSTEM' && data.moderationEvent) {
+    const t = locales[locale].moderation;
+    return { title: t.title, content: data.moderationEvent === 'result' ? t.resultNotice : data.reason ?? '' };
+  }
+
   const templates = locales[locale].notificationsCenter.events;
   const key = type === 'CHAT_MESSAGE' && data.mention ? 'CHAT_MENTION' : type;
   const template = templates[key as keyof typeof templates];

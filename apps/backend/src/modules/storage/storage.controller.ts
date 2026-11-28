@@ -4,6 +4,8 @@ import {
   Get,
   Body,
   Headers,
+  Header,
+  Param,
   Req,
   Res,
   NotFoundException,
@@ -12,16 +14,23 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import { StorageService } from './storage.service';
+import { ImageKitStorageService } from './imagekit-storage.service';
 import { PresignedUploadDto, DirectUploadDto } from './dto/storage.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { Locale, locales } from '@circle/shared';
+import { directUploadSchema, locales, MAX_STORAGE_FILE_BYTES, presignedUploadSchema, resolveLocale } from '@circle/shared';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { ApiResponse, PresignedUploadResponse, DirectUploadResponse } from '@circle/types';
 
 @Controller('storage')
 export class StorageController {
-  constructor(private readonly storageService: StorageService) {}
+  constructor(
+    private readonly storageService: StorageService,
+    private readonly imageKit: ImageKitStorageService,
+  ) {}
 
   /**
    * POST /api/v1/storage/presigned-url — Generate presigned upload URL for Cloudflare R2
@@ -30,11 +39,13 @@ export class StorageController {
   @HttpCode(HttpStatus.OK)
   async getPresignedUrl(
     @CurrentUser('id') userId: string,
-    @Body() dto: PresignedUploadDto,
+    @Body(new ZodValidationPipe(presignedUploadSchema)) dto: PresignedUploadDto,
     @Headers('accept-language') acceptLanguage?: string,
   ): Promise<ApiResponse<PresignedUploadResponse>> {
-    const locale: Locale = acceptLanguage?.startsWith('en') ? 'en' : 'vi';
-    const result = await this.storageService.getPresignedUploadUrl(userId, dto, locale);
+    const locale = resolveLocale(undefined, acceptLanguage);
+    const useImageKit = this.imageKit.enabled;
+    if (useImageKit && (dto.folder === 'attachments' || dto.folder === 'albums')) await this.imageKit.checkMembership(userId, dto.circleId, locale);
+    const result = await this.storageService.getPresignedUploadUrl(userId, dto, locale, useImageKit);
 
     return {
       success: true,
@@ -51,10 +62,10 @@ export class StorageController {
   @HttpCode(HttpStatus.CREATED)
   async directUpload(
     @CurrentUser('id') userId: string,
-    @Body() dto: DirectUploadDto,
+    @Body(new ZodValidationPipe(directUploadSchema)) dto: DirectUploadDto,
     @Headers('accept-language') acceptLanguage?: string,
   ): Promise<ApiResponse<DirectUploadResponse>> {
-    const locale: Locale = acceptLanguage?.startsWith('en') ? 'en' : 'vi';
+    const locale = resolveLocale(undefined, acceptLanguage);
     const t = locales[locale] || locales.vi;
 
     if (!dto.base64Data) {
@@ -67,18 +78,25 @@ export class StorageController {
       : dto.base64Data.replace(/^data:[^;]+;base64,/, '');
     const buffer = Buffer.from(base64Clean, 'base64');
 
-    if (buffer.length > 25 * 1024 * 1024) {
+    if (buffer.length === 0) {
+      throw new BadRequestException(t.storage.invalidFileType);
+    }
+
+    if (buffer.length > MAX_STORAGE_FILE_BYTES) {
       throw new BadRequestException(t.storage.fileTooLarge);
     }
 
-    const result = await this.storageService.saveDirectUpload(
-      userId,
-      dto.folder,
-      dto.fileName,
-      dto.contentType,
-      buffer,
-      dto.key,
-    );
+    const result = this.imageKit.enabled
+      ? await this.imageKit.upload(userId, dto, buffer, locale)
+      : await this.storageService.saveDirectUpload(
+        userId,
+        dto.folder,
+        dto.fileName,
+        dto.contentType,
+        buffer,
+        dto.key,
+        locale,
+      );
 
     return {
       success: true,
@@ -89,43 +107,83 @@ export class StorageController {
     };
   }
 
+  @Post('moment-delivery/:circleId')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'private, no-store')
+  async getMomentDelivery(
+    @CurrentUser('id') userId: string,
+    @Param('circleId') circleId: string,
+    @Body('photoUrl') photoUrl: unknown,
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<ApiResponse<{ url: string }>> {
+    if (typeof photoUrl !== 'string' || photoUrl.length > 2048) throw new BadRequestException();
+    const url = await this.imageKit.resolveMomentMedia(
+      userId, circleId, photoUrl, resolveLocale(undefined, acceptLanguage),
+    );
+    return { success: true, statusCode: HttpStatus.OK, data: { url }, timestamp: new Date().toISOString() };
+  }
+
+  @Get('circle-attachments/:circleId/:objectName')
+  @Header('Cache-Control', 'private, no-store')
+  async getCircleAttachment(
+    @CurrentUser('id') userId: string,
+    @Param('circleId') circleId: string,
+    @Param('objectName') objectName: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<ApiResponse<{ url: string }>> {
+    const url = await this.imageKit.getDeliveryUrl(
+      userId, circleId, objectName, resolveLocale(undefined, acceptLanguage),
+    );
+    return { success: true, statusCode: HttpStatus.OK, data: { url }, timestamp: new Date().toISOString() };
+  }
+
   /**
    * GET /api/v1/storage/raw/* — Serve raw media buffer for local fallback mode
    */
   @Public()
   @Get('raw/*')
-  getRawMedia(@Req() req: Request, @Res() res: Response) {
-    const rawKey = (req.params as any)[0] || (req.params as any)['0'] || req.url.split('/storage/raw/')[1] || '';
-    const decodedKey = decodeURIComponent(rawKey.replace(/^\/+/, ''));
-    const item = this.storageService.getLocalBuffer(decodedKey);
-    if (!item) {
-      throw new NotFoundException('Media file not found');
+  async getRawMedia(@Req() req: Request, @Res() res: Response) {
+    const key = req.params[0] ?? '';
+    const file = this.storageService.getLocalFile(key);
+    if (!file) throw new NotFoundException('Media file not found');
+
+    const inlineType = /^(?:image\/(?:avif|gif|heic|jpeg|png|webp)|video\/(?:mp4|webm|quicktime)|audio\/(?:aac|mpeg|mp4|ogg|wav|webm))$/;
+    const contentType = file.contentType.split(';')[0]?.trim().toLowerCase() ?? '';
+    const inline = inlineType.test(contentType);
+    res.setHeader('Content-Type', inline ? contentType : 'application/octet-stream');
+    if (!inline) res.setHeader('Content-Disposition', 'attachment');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+
+    let start = 0;
+    let end = file.size - 1;
+    if (req.headers.range) {
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+      if (range) {
+        if (range[1]) {
+          start = Number(range[1]);
+          if (range[2]) end = Math.min(Number(range[2]), end);
+        } else if (range[2]) {
+          start = Math.max(0, file.size - Number(range[2]));
+        }
+      }
+      if (!range || (!range[1] && !range[2]) || start > end || !Number.isSafeInteger(start)) {
+        res.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE);
+        res.setHeader('Content-Range', `bytes */${file.size}`);
+        res.end();
+        return;
+      }
+      res.status(HttpStatus.PARTIAL_CONTENT);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${file.size}`);
     }
 
-    const totalSize = item.buffer.length;
-    const range = req.headers.range;
-
-    if (range) {
-      const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0] || '0', 10) || 0;
-      const end = parts[1] ? parseInt(parts[1], 10) : totalSize - 1;
-      const chunksize = end - start + 1;
-      const chunk = item.buffer.subarray(start, end + 1);
-
-      res.status(HttpStatus.PARTIAL_CONTENT);
-      res.setHeader('Content-Range', `bytes ${start}-${end}/${totalSize}`);
-      res.setHeader('Accept-Ranges', 'bytes');
-      res.setHeader('Content-Length', chunksize);
-      res.setHeader('Content-Type', item.contentType);
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      res.send(chunk);
+    res.setHeader('Content-Length', Math.max(0, end - start + 1));
+    if (req.method === 'HEAD' || file.size === 0) {
+      res.end();
       return;
     }
 
-    res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Content-Length', totalSize);
-    res.setHeader('Content-Type', item.contentType);
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    res.send(item.buffer);
+    await pipeline(createReadStream(file.path, { start, end }), res);
   }
 }

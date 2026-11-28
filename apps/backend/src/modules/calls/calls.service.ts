@@ -1,3 +1,4 @@
+import { createHmac, randomUUID } from 'node:crypto';
 import {
   Injectable,
   NotFoundException,
@@ -37,12 +38,21 @@ export class CallsService {
       this.configService.get<string>('STUN_SERVER_URL') ||
       'stun:stun.l.google.com:19302';
     const turnUrl = this.configService.get<string>('TURN_SERVER_URL');
+    const turnSecret = this.configService.get<string>('TURN_AUTH_SECRET');
     const turnUsername = this.configService.get<string>('TURN_USERNAME');
     const turnCredential = this.configService.get<string>('TURN_CREDENTIAL');
 
     const iceServers: IceServerConfig[] = [{ urls: stunUrl }];
 
-    if (turnUrl && turnUsername && turnCredential) {
+    if (turnUrl && turnSecret) {
+      const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+      const username = `${expiresAt}:${randomUUID()}`;
+      iceServers.push({
+        urls: turnUrl,
+        username,
+        credential: createHmac('sha1', turnSecret).update(username).digest('base64'),
+      });
+    } else if (turnUrl && turnUsername && turnCredential) {
       iceServers.push({
         urls: turnUrl,
         username: turnUsername,

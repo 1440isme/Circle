@@ -1,7 +1,9 @@
 'use client';
 
+import { ReportDialog } from '../moderation/ReportDialog';
 import React, { useState, useEffect, useRef } from 'react';
 import {
+  Flag,
   X,
   ChevronLeft,
   ChevronRight,
@@ -31,6 +33,7 @@ import { parseMomentPhotos } from '@/lib/moment-photos';
 interface StoryViewerModalProps {
   moments: MomentEntity[];
   initialIndex?: number;
+  circleId?: string;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -48,6 +51,7 @@ const STORY_VIEWER_CORNERS: Record<number, string> = {
 export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   moments,
   initialIndex = 0,
+  circleId,
   isOpen,
   onClose,
 }) => {
@@ -73,7 +77,9 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   const [targetCircleId, setTargetCircleId] = useState<string>('');
   const [replySuccess, setReplySuccess] = useState(false);
 
+  const [reportedMoment, setReportedMoment] = useState<{ circleId: string; targetId: string }>();
   const currentMoment = moments[currentIndex];
+  const reportCircleId = circleId || currentMoment?.visibilities?.find((visibility) => visibility.circleId === activeCircle?.id)?.circleId || currentMoment?.visibilities?.[0]?.circleId;
   const isAuthor = currentMoment?.authorId === user?.id;
 
   const { mainUrl, pipUrl, cornerIndex: defaultCorner } = parseMomentPhotos(currentMoment?.photoUrl);
@@ -251,6 +257,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md animate-fade-in select-none"
       onClick={onClose}
     >
+      {reportedMoment && <ReportDialog key={reportedMoment.targetId} target={{ kind: 'MOMENT', ...reportedMoment }} onClose={() => setReportedMoment(undefined)} />}
       {/* Main Story Container */}
       <div
         className="relative w-full max-w-md h-[88vh] max-h-[780px] bg-circle-dark-surface rounded-3xl overflow-hidden shadow-2xl border border-white/10 flex flex-col justify-between"
@@ -322,6 +329,10 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
                 {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
               </button>
 
+              {!isAuthor && reportCircleId && <button type="button" aria-label={t.moderation.report} title={t.moderation.report} className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-circle-primary" onClick={() => {
+                setIsPaused(true);
+                setReportedMoment({ circleId: reportCircleId, targetId: currentMoment.id });
+              }}><Flag className="h-4 w-4" aria-hidden="true" /></button>}
               {/* Author Delete (Inline Confirm) */}
               {isAuthor && (
                 confirmDelete ? (

@@ -395,7 +395,7 @@ export function MobileNotificationCenterModal({
                         ]}
                         numberOfLines={1}
                       >
-                        {(item.metadata?.circleId ? getNotificationText(item.type, item.metadata, locale)?.title : null) ?? item.title}
+                        {((item.metadata?.circleId || item.metadata?.accountStatus || item.metadata?.supportEvent || item.metadata?.moderationEvent) ? getNotificationText(item.type, item.metadata, locale)?.title : null) ?? item.title}
                       </Text>
                       <View style={styles.metaRow}>
                         <Text style={[styles.timeText, { color: colors.subtle }]}>
@@ -409,7 +409,7 @@ export function MobileNotificationCenterModal({
                       style={[styles.notifBody, { color: colors.subtle }]}
                       numberOfLines={2}
                     >
-                      {(item.metadata?.circleId ? getNotificationText(item.type, item.metadata, locale)?.content : null) ?? item.content}
+                      {((item.metadata?.circleId || item.metadata?.accountStatus || item.metadata?.supportEvent || item.metadata?.moderationEvent) ? getNotificationText(item.type, item.metadata, locale)?.content : null) ?? item.content}
                     </Text>
                   </View>
 

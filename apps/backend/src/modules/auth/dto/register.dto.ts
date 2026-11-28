@@ -5,4 +5,5 @@ export class RegisterDto implements RegisterDtoInput {
   email!: string;
   password!: string;
   turnstileToken?: string;
+  campaignCode?: string;
 }

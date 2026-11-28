@@ -93,6 +93,15 @@ export interface AuthUserData {
   profile?: UserProfileEntity | null;
 }
 
+export type GoogleLoginPlatform = 'web' | 'mobile';
+
+export interface GoogleLoginStart {
+  url: string;
+  proof: string;
+}
+
+export type GoogleLoginResult = AuthResponseData | { requiresPassword: true };
+
 export interface AuthResponseData {
   user: AuthUserData;
   tokens: AuthTokens;
@@ -1401,3 +1410,32 @@ export interface NotificationSocketCountPayload {
 }
 
 
+
+export type SupportKind = 'HELP' | 'FEEDBACK';
+export type SupportStatus = 'OPEN' | 'WAITING_USER' | 'RESOLVED';
+export interface SupportCaseSummary {
+  id: string;
+  kind: SupportKind;
+  status: SupportStatus;
+  subject: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface SupportConversation extends SupportCaseSummary {
+  userId?: string;
+  assigneeId?: string | null;
+  messages: { id: string; body: string; staff: boolean; createdAt: string; actorId?: string }[];
+  hasOlder: boolean;
+}
+export interface SupportDirectory {
+  items: SupportCaseSummary[];
+  hasNext: boolean;
+}
+
+export type ModerationKind = 'MESSAGE' | 'MOMENT' | 'USER' | 'CIRCLE';
+export type ModerationStatus = 'OPEN' | 'REVIEWING' | 'NEEDS_EVIDENCE' | 'RESOLVED' | 'DISMISSED';
+export type ModerationReason = 'HARASSMENT' | 'THREAT' | 'SPAM' | 'PRIVACY' | 'OTHER';
+export interface ReportTarget { kind: ModerationKind; circleId: string; targetId: string }
+export interface ReportEvidence { id: string; content?: string | null; mediaUrl?: string | null; fileName?: string | null; createdAt?: string }
+export interface ReportPreview { snapshot: ReportEvidence; nearby: ReportEvidence[]; fingerprint: string }
+export interface ModerationSummary { id: string; kind: ModerationKind; status: ModerationStatus; createdAt: string; closedAt?: string | null; circleId?: string; _count?: { reports: number }; urgent?: boolean }

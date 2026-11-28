@@ -58,20 +58,26 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         'default-access-secret-32-chars-minimum-key';
       const payload = await this.jwtService.verifyAsync(token, { secret });
       const userId = payload.sub;
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          isActivated: true,
+          deletedAt: true,
+          suspendedAt: true,
+          sessionsValidAfter: true,
+          profile: { select: { displayName: true } },
+        },
+      });
+      if (!user || !user.isActivated || user.deletedAt || user.suspendedAt ||
+          (user.sessionsValidAfter && payload.sessionRevision !== user.sessionsValidAfter.getTime()) ||
+          payload.adminPortal) {
+        client.disconnect();
+        return;
+      }
 
       client.data.user = payload;
       client.data.userId = userId;
-
-      // Resolve user display name for presence and typing indicators safely
-      try {
-        const userProfile = await this.prisma.userProfile.findUnique({
-          where: { userId },
-          select: { displayName: true },
-        });
-        client.data.displayName = userProfile?.displayName || payload.email?.split('@')[0] || 'Thành viên';
-      } catch {
-        client.data.displayName = payload.email?.split('@')[0] || 'Thành viên';
-      }
+      client.data.displayName = user.profile?.displayName || payload.email?.split('@')[0] || 'Thành viên';
 
       // Join personal room
       client.join(`user:${userId}`);
