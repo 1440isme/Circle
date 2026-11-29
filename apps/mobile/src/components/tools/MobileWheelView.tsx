@@ -1,19 +1,18 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   Modal,
   Alert,
   Animated,
   Easing,
-  Platform,
   useWindowDimensions,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, G, Circle, Rect, Text as SvgText } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -29,7 +28,6 @@ import {
   Shuffle,
   RotateCcw,
   ArrowDownAZ,
-  ArrowLeft,
   BookmarkCheck,
   Check,
   Share2,
@@ -50,6 +48,7 @@ import { getSocket } from '../../services/socket';
 import { useAuthStore } from '../../stores/auth.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 
 interface MobileWheelViewProps {
   circleId: string;
@@ -927,79 +926,44 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
 
   return (
     <View style={styles.container}>
-      {/* Floating Header Bar: Back Button, Title Label, and Action Icons */}
-      <View style={[styles.floatingHeaderArea, { top: floatingToolbarTop }]} pointerEvents="box-none">
-        {/* Left: Back Button (icon only) + Tên vòng quay dạng label (không khung) */}
-        <View style={styles.headerLeftGroup} pointerEvents="box-none">
-          {onBack && (
-            <TouchableOpacity
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              onPress={onBack}
-              style={styles.floatingPillIconBtn}
-              accessibilityLabel={t.common.back}
-            >
-              <ArrowLeft size={16} color={colors.text} />
-            </TouchableOpacity>
-          )}
-
-          <Text
-            style={styles.headerTitleLabelText}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {t.nav?.luckyWheel || t.luckyWheel?.title || 'Vòng quay may mắn'}
-          </Text>
-        </View>
-
-        {/* Right: Results, Add Wheel & Spin All Buttons (Icon only) */}
-        <View style={styles.floatingRightActions}>
+      <MobileUtilityHeader
+        title={t.nav.luckyWheel}
+        onBack={onBack}
+        top={floatingToolbarTop}
+        containerStyle={{ left: 16, right: 16, gap: 8 }}
+      >
           {/* Nút Kết Quả Nhanh */}
-          <TouchableOpacity
-            style={[
-              styles.floatingPillIconBtn,
-              activeTab === 'results' && styles.floatingPillIconBtnActiveResults,
-            ]}
+          <MobileUtilityIconButton
             onPress={() => {
               setActiveTab((prev) => (prev === 'results' ? (activeWheelId || wheels[0]?.id || 'wheel') : 'results'));
             }}
-            activeOpacity={0.8}
             accessibilityLabel={t.luckyWheel.resultsTab}
+            selected={activeTab === 'results'}
           >
-            <Trophy size={16} color={activeTab === 'results' ? '#FFFFFF' : '#F59E0B'} />
-          </TouchableOpacity>
+            <Trophy size={16} color={activeTab === 'results' ? colors.primary : colors.subtle} />
+          </MobileUtilityIconButton>
 
           {/* Nút Thêm Vòng Quay */}
-          <TouchableOpacity
-            style={[
-              styles.floatingPillIconBtn,
-              (wheels.length >= 4 || isAnySpinning) && { opacity: 0.4 },
-            ]}
+          <MobileUtilityIconButton
             disabled={wheels.length >= 4 || isAnySpinning}
             onPress={handleAddDefaultWheel}
-            activeOpacity={0.8}
             accessibilityLabel={t.luckyWheel.addWheel}
           >
-            <Plus size={16} color={isDark ? colors.primary : '#0D9488'} />
-          </TouchableOpacity>
+            <Plus size={16} color={colors.primary} />
+          </MobileUtilityIconButton>
 
           {/* Nút Quay Tất Cả */}
           {wheels.length > 0 && (
-            <TouchableOpacity
-              style={[
-                styles.floatingPillPrimaryIconBtn,
-                isAnySpinning && { opacity: 0.5 },
-              ]}
+            <MobileUtilityIconButton
               disabled={isAnySpinning}
               onPress={handleSpinAll}
-              activeOpacity={0.8}
+              primary
               accessibilityLabel={t.luckyWheel.spinAll}
             >
-              <RotateCw size={15} color="#FFFFFF" />
-            </TouchableOpacity>
+              <RotateCw size={15} color={colors.onPrimary} />
+            </MobileUtilityIconButton>
           )}
-        </View>
-      </View>
+      </MobileUtilityHeader>
 
       <ScrollView
         ref={scrollViewRef}
@@ -1652,65 +1616,6 @@ function createStyles(colors: any, isDark: boolean) {
     backgroundColor: colors.canvas,
     position: 'relative',
   },
-  floatingHeaderArea: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    zIndex: 25,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headerLeftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-    marginRight: 8,
-  },
-  headerTitleLabelText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
-    flexShrink: 1,
-  },
-  floatingRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  floatingPillIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: isDark ? colors.elevated : 'rgba(255, 255, 255, 0.94)',
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    shadowColor: '#000',
-    shadowOpacity: isDark ? 0.3 : 0.08,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 5,
-    elevation: 3,
-  },
-  floatingPillIconBtnActiveResults: {
-    backgroundColor: '#F59E0B',
-    borderColor: '#D97706',
-  },
-  floatingPillPrimaryIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.25,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 5,
-    elevation: 3,
-  },
   floatingPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1804,7 +1709,7 @@ function createStyles(colors: any, isDark: boolean) {
   },
   mobileWheelCardItem: {
     padding: 16,
-    borderRadius: 18,
+    borderRadius: webUserRadius.surface,
     backgroundColor: isDark ? colors.surface : '#FFFFFF',
     borderWidth: 1,
     borderColor: colors.hairline,
@@ -1868,7 +1773,7 @@ function createStyles(colors: any, isDark: boolean) {
     width: '90%',
     maxWidth: 360,
     backgroundColor: isDark ? colors.elevated : '#FFFFFF',
-    borderRadius: 24,
+    borderRadius: webUserRadius.surface,
     padding: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -1897,7 +1802,7 @@ function createStyles(colors: any, isDark: boolean) {
   mobileCreateModalInput: {
     borderWidth: 1,
     borderColor: colors.hairline,
-    borderRadius: 12,
+    borderRadius: webUserRadius.button,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
@@ -2477,7 +2382,7 @@ function createStyles(colors: any, isDark: boolean) {
     width: '100%',
     backgroundColor: isDark ? colors.surface : '#F9FAFB',
     padding: 10,
-    borderRadius: 12,
+    borderRadius: webUserRadius.surface,
     marginTop: 10,
   },
   saveFolderLabel: {
@@ -2534,7 +2439,7 @@ function createStyles(colors: any, isDark: boolean) {
   },
   folderCard: {
     backgroundColor: isDark ? colors.surface : '#F9FAFB',
-    borderRadius: 10,
+    borderRadius: webUserRadius.surface,
     padding: 10,
     marginBottom: 8,
     borderWidth: 1,

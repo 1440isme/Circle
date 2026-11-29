@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
 import {
   View,
-  TextInput,
-  Text,
   TouchableOpacity,
   StyleSheet,
   TextInputProps,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useLanguageStore } from '../../stores/language.store';
+import { webUserRadius } from '../ui/control-styles';
 
 interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
   icon?: React.ReactElement | null;
   isPassword?: boolean;
+  labelAction?: React.ReactNode;
 }
 
 export const Input: React.FC<InputProps> = ({
@@ -22,32 +24,39 @@ export const Input: React.FC<InputProps> = ({
   error,
   icon,
   isPassword = false,
+  labelAction,
   style,
   placeholder,
   value,
+  onFocus,
+  onBlur,
   ...props
 }) => {
   const { colors } = useThemeStore();
+  const t = useLanguageStore((state) => state.t);
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(!isPassword);
 
   return (
     <View style={styles.container}>
       {label ? (
-        <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+        <View style={styles.labelRow}>
+          <Text style={[styles.label, { color: colors.subtle }]}>{label}</Text>
+          <>{labelAction}</>
+        </View>
       ) : null}
 
       <View
         style={[
           styles.inputWrapper,
           {
-            backgroundColor: colors.surface,
+            backgroundColor: isFocused ? colors.elevated : colors.canvas,
             borderColor: error
               ? colors.coral
               : isFocused
               ? colors.primary
               : colors.hairline,
-            borderWidth: isFocused || error ? 1.5 : 1,
+            borderWidth: 1,
           },
         ]}
       >
@@ -67,8 +76,14 @@ export const Input: React.FC<InputProps> = ({
             placeholder={isPassword ? undefined : placeholder}
             placeholderTextColor={colors.subtle}
             secureTextEntry={isPassword && !showPassword}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
+            onFocus={(event) => {
+              setIsFocused(true);
+              onFocus?.(event);
+            }}
+            onBlur={(event) => {
+              setIsFocused(false);
+              onBlur?.(event);
+            }}
             value={value}
             style={[
               styles.input,
@@ -83,6 +98,8 @@ export const Input: React.FC<InputProps> = ({
           <TouchableOpacity
             style={styles.eyeButton}
             onPress={() => setShowPassword(!showPassword)}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? t.auth.hidePassword : t.auth.showPassword}
           >
             {showPassword ? (
               <EyeOff size={18} color={colors.subtle} />
@@ -105,23 +122,26 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     width: '100%',
   },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
+  labelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 6,
-    letterSpacing: 0.2,
+    gap: 4,
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
   inputWrapper: {
-    height: 50,
-    borderRadius: 16,
+    height: 48,
+    borderRadius: webUserRadius.surface,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
   },
   iconContainer: {
     marginRight: 10,

@@ -181,6 +181,20 @@ describe('GoogleAuthService', () => {
     expect(auth.issueUserSession).toHaveBeenCalledWith(expect.objectContaining({ profile }), undefined, '127.0.0.1');
   });
 
+  it('signs in an existing Google-only account without a password hash', async () => {
+    store.set(resultKey, JSON.stringify(loginIdentity));
+    const googleOnlyUser = { ...user, googleSubject: subject, passwordHash: null };
+    prisma.user.findUnique.mockResolvedValue(googleOnlyUser);
+
+    await expect(service.finish(providerProof, undefined, undefined, '127.0.0.1', 'en')).resolves.toBe(session);
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { googleSubject: subject },
+      include: { profile: true },
+    });
+    expect(auth.comparePassword).not.toHaveBeenCalled();
+    expect(auth.issueUserSession).toHaveBeenCalledWith(googleOnlyUser, undefined, '127.0.0.1');
+  });
+
   it('requires the existing CIRCLE password before linking', async () => {
     store.set(resultKey, JSON.stringify(loginIdentity));
     prisma.user.findUnique.mockImplementation(async ({ where }) => where.email ? user : null);

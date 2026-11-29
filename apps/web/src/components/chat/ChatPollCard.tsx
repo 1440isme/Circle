@@ -9,6 +9,7 @@ import { usePollDetailQuery, useVotePollMutation, TOOLS_KEYS } from '../../hooks
 import { playReactionPopSound } from '../../utils/sound-effects';
 import { getSocket } from '../../lib/socket';
 import { ApiError } from '../../lib/api';
+import { ChatActivityCard } from './ChatActivityCard';
 
 interface ChatPollCardProps {
   circleId: string;
@@ -121,39 +122,66 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
     }
   };
 
-  return (
-    <div
-      className={`flex flex-col gap-2.5 py-0.5 min-w-[240px] max-w-[340px] select-none text-left`}
-    >
-      {/* Question */}
-      <div className="space-y-1">
-        <div className="flex items-center gap-1.5 flex-wrap pb-0.5">
-          {isClosed && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 font-semibold text-[10px]">
-              <Lock className="w-2.5 h-2.5" />
-              {t.collab.pollClosedBadge || 'Đã kết thúc'}
-            </span>
+  const activityLogs = !isDeleted && voteLogs.length > 0 ? (
+    <div className="flex flex-col items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted">
+      {(isExpandedLogs ? voteLogs : [voteLogs[voteLogs.length - 1]]).map((log) => (
+        <div key={log.id} className="flex max-w-full items-center justify-center gap-1.5">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-circle-primary opacity-80" />
+          <span className="truncate">{log.text}</span>
+        </div>
+      ))}
+      {voteLogs.length > 1 && (
+        <button
+          type="button"
+          onClick={() => setIsExpandedLogs(!isExpandedLogs)}
+          className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold text-circle-primary transition-colors hover:bg-circle-primary/10 active:scale-95 dark:text-circle-dark-primary"
+        >
+          <span>
+            {isExpandedLogs
+              ? (t.common.collapse || 'Thu gọn')
+              : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length - 1)) || `Xem thêm (${voteLogs.length - 1})`)}
+          </span>
+          {isExpandedLogs ? (
+            <ChevronUp className="h-2.5 w-2.5" />
+          ) : (
+            <ChevronDown className="h-2.5 w-2.5" />
           )}
+        </button>
+      )}
+    </div>
+  ) : undefined;
+
+  return (
+    <ChatActivityCard
+      id={`message-poll-${pollId}`}
+      title={question}
+      status={
+        <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${
+          isClosed || isDeleted
+            ? 'bg-circle-wash text-circle-slate dark:bg-circle-dark-wash dark:text-circle-dark-muted'
+            : 'bg-circle-primary/10 text-circle-primary dark:text-circle-dark-primary'
+        }`}>
+          {isClosed || isDeleted ? t.collab.pollClosedBadge : t.collab.pollOpenBadge}
+        </span>
+      }
+      footer={activityLogs}
+    >
+      <div className="flex flex-col gap-2.5 select-none text-left">
+        {(poll?.isMultipleChoice || poll?.isAnonymous) && (
+          <div className="flex flex-wrap items-center gap-1.5">
           {poll?.isMultipleChoice && (
             <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold text-[10px]">
-              {t.collab.pollIsMultipleChoice || 'Nhiều lựa chọn'}
+              {t.collab.pollIsMultipleChoice}
             </span>
           )}
           {poll?.isAnonymous && (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px]">
               <Lock className="w-2.5 h-2.5" />
-              {t.collab.pollIsAnonymous || 'Ẩn danh'}
+              {t.collab.pollIsAnonymous}
             </span>
           )}
-        </div>
-        <h4
-          className={`text-sm font-bold leading-snug ${
-            isSenderMe ? 'text-current' : 'text-circle-charcoal dark:text-circle-dark-text'
-          }`}
-        >
-          {question}
-        </h4>
-      </div>
+          </div>
+        )}
 
       {(isDeleted || isError) && (
         <p className="text-[11px] italic text-circle-slate dark:text-circle-dark-muted">
@@ -233,40 +261,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
           {t.collab.pollSubmitVote}
         </button>
       )}
-
-      {/* Inline Activity Logs for Votes */}
-      {!isDeleted && voteLogs.length > 0 && (
-        <div className="pt-2 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60 flex flex-col items-center gap-1 text-center select-none">
-          {(isExpandedLogs ? voteLogs : [voteLogs[voteLogs.length - 1]]).map((log) => (
-            <div
-              key={log.id}
-              className="flex items-center justify-center gap-1.5 text-[11px] text-circle-slate dark:text-circle-dark-muted font-medium"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-circle-primary shrink-0 opacity-80" />
-              <span className="truncate">{log.text}</span>
-            </div>
-          ))}
-
-          {voteLogs.length > 1 && (
-            <button
-              type="button"
-              onClick={() => setIsExpandedLogs(!isExpandedLogs)}
-              className="inline-flex items-center gap-1 mt-0.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-circle-primary dark:text-circle-dark-primary bg-circle-primary/10 hover:bg-circle-primary/15 transition-all cursor-pointer active:scale-95"
-            >
-              <span>
-                {isExpandedLogs
-                  ? (t.common.collapse || 'Thu gọn')
-                  : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length)) || `Xem thêm (${voteLogs.length})`)}
-              </span>
-              {isExpandedLogs ? (
-                <ChevronUp className="w-2.5 h-2.5" />
-              ) : (
-                <ChevronDown className="w-2.5 h-2.5" />
-              )}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+      </div>
+    </ChatActivityCard>
   );
 };

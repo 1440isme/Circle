@@ -2,17 +2,19 @@ import React from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
   type ViewProps,
 } from 'react-native';
+import { Text } from './UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, AlertTriangle, Trash2, Info } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
+
+import { mobileIconButtonStyle, mobileIconHitSlop, mobileControlStyles, webUserRadius } from './control-styles';
 
 export interface MobileConfirmModalProps {
   visible: boolean;
@@ -60,34 +62,9 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
     await onConfirm();
   };
 
-  const renderIcon = () => {
-    if (icon) return icon;
-    if (variant === 'danger') {
-      return (
-        <View style={[styles.iconWrap, { backgroundColor: 'rgba(239, 68, 68, 0.12)' }]}>
-          <Trash2 size={20} color="#EF4444" />
-        </View>
-      );
-    }
-    if (variant === 'warning') {
-      return (
-        <View style={[styles.iconWrap, { backgroundColor: 'rgba(245, 158, 11, 0.12)' }]}>
-          <AlertTriangle size={20} color="#F59E0B" />
-        </View>
-      );
-    }
-    return (
-      <View style={[styles.iconWrap, { backgroundColor: 'rgba(84, 180, 166, 0.12)' }]}>
-        <Info size={20} color={colors.primary} />
-      </View>
-    );
-  };
-
-  const getConfirmBg = () => {
-    if (variant === 'danger') return '#DC2626';
-    if (variant === 'warning') return '#D97706';
-    return colors.primary;
-  };
+  const confirmColor = variant === 'danger' ? colors.danger : variant === 'warning' ? colors.warning : colors.primary;
+  const confirmTextColor = variant === 'danger' ? (isDark ? colors.onPrimary : colors.elevated) : colors.onPrimary;
+  const Icon = variant === 'danger' ? Trash2 : variant === 'warning' ? AlertTriangle : Info;
 
   return (
     <Modal
@@ -104,19 +81,24 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
         />
 
         <View
+          accessibilityViewIsModal
           style={[
             styles.card,
             {
-              backgroundColor: isDark ? colors.elevated : colors.surface,
+              backgroundColor: colors.sheetBg,
               borderColor: colors.hairline,
               paddingBottom: Math.max(insets.bottom, 20),
             },
           ]}
         >
           {/* Header */}
-          <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
+          <View style={styles.headerRow}>
             <View style={styles.headerTitleWrap}>
-              {renderIcon()}
+              {icon ?? (
+                <View style={[styles.iconTile, { backgroundColor: `${confirmColor}1A` }]}>
+                  <Icon size={20} color={confirmColor} />
+                </View>
+              )}
               <View style={{ flex: 1 }}>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>
                   {title}
@@ -127,8 +109,10 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
               activeOpacity={0.7}
               onPress={onClose}
               disabled={isLoading}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+              accessibilityRole="button"
+              accessibilityLabel={t.common.close}
+              style={mobileIconButtonStyle(colors)}
+              hitSlop={mobileIconHitSlop}
             >
               <X size={16} color={colors.subtle} />
             </TouchableOpacity>
@@ -151,9 +135,10 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
               activeOpacity={0.7}
               disabled={isLoading}
               onPress={onClose}
-              style={[styles.cancelBtn, { borderColor: colors.hairline }]}
+              accessibilityRole="button"
+              style={mobileControlStyles.actionButton}
             >
-              <Text style={[styles.cancelBtnText, { color: colors.text }]}>
+              <Text style={[styles.cancelBtnText, { color: colors.subtle }]}>
                 {cancelLabel || t.common.cancel}
               </Text>
             </TouchableOpacity>
@@ -162,12 +147,17 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
               activeOpacity={0.8}
               disabled={isLoading || confirmDisabled}
               onPress={handleConfirmPress}
-              style={[styles.confirmBtn, { backgroundColor: getConfirmBg() }]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isLoading || confirmDisabled }}
+              style={[
+                mobileControlStyles.actionButton,
+                { backgroundColor: confirmColor, opacity: isLoading || confirmDisabled ? 0.55 : 1 },
+              ]}
             >
               {isLoading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={confirmTextColor} />
               ) : (
-                <Text style={styles.confirmBtnText}>
+                <Text style={[styles.confirmBtnText, { color: confirmTextColor }]}>
                   {confirmLabel || t.common.confirm}
                 </Text>
               )}
@@ -182,7 +172,7 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: 'rgba(0, 0, 0, 0.60)',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -196,11 +186,11 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 380,
-    borderRadius: 24,
+    maxWidth: 384,
+    borderRadius: webUserRadius.dialog,
     borderWidth: 1,
-    paddingTop: 18,
-    paddingHorizontal: 18,
+    paddingTop: 24,
+    paddingHorizontal: 24,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
@@ -209,10 +199,9 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    paddingBottom: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 16,
     gap: 12,
   },
   headerTitleWrap: {
@@ -221,10 +210,10 @@ const styles = StyleSheet.create({
     gap: 12,
     flex: 1,
   },
-  iconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+  iconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: webUserRadius.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -233,15 +222,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.2,
   },
-  closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   body: {
-    paddingVertical: 14,
+    paddingBottom: 16,
   },
   descriptionText: {
     fontSize: 13,
@@ -255,29 +237,12 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 8,
   },
-  cancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   cancelBtnText: {
     fontSize: 13,
     fontWeight: '600',
   },
-  confirmBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 90,
-  },
   confirmBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
 });

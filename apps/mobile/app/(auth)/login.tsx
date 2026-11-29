@@ -1,21 +1,20 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TextInput,
   Image,
 } from 'react-native';
+import { Text } from '../../src/components/ui/UserTypography';
 import { useQuery } from '@tanstack/react-query';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { parse } from 'expo-linking';
 import { useRouter } from 'expo-router';
-import { Mail, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react-native';
+import { ArrowRight, Mail, Lock, AlertCircle } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createAuthSchemas, getFirstZodError } from '@circle/shared';
 import { useThemeStore } from '../../src/stores/theme.store';
@@ -25,17 +24,19 @@ import { ApiError, mobileApiRequest } from '../../src/services/api';
 import type { AuthResponseData, GoogleLoginResult, GoogleLoginStart } from '@circle/types';
 import { Button } from '../../src/components/common/Button';
 import { HeaderControls } from '../../src/components/common/HeaderControls';
+import { Input } from '../../src/components/common/Input';
+import { AuthCard, authCardContentStyle } from '../../src/components/auth/AuthCard';
+import { webUserRadius } from '../../src/components/ui/control-styles';
 
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useThemeStore();
+  const { colors, resolvedTheme } = useThemeStore();
   const { t, locale } = useLanguageStore();
   const setAuth = useAuthStore((s) => s.setAuth);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -155,145 +156,87 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={[styles.container, { backgroundColor: colors.canvas }]}
     >
-      {/* Top Header */}
       <View style={[styles.topBar, { paddingTop: insets.top + 12 }]}>
         <View style={styles.brandRow}>
           <View style={[styles.brandBadge, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.brandBadgeText, { color: colors.onPrimary }]}>C</Text>
+            <Text style={[styles.brandBadgeText, { color: colors.charcoal }]}>C</Text>
           </View>
-          <Text style={[styles.brandTitle, { color: colors.text }]}>{t.common.appName}</Text>
+          <View style={styles.brandCopy}>
+            <Text style={[styles.brandTitle, { color: colors.text }]}>{t.common.appName}</Text>
+            <Text numberOfLines={2} style={[styles.brandTagline, { color: colors.subtle }]}>
+              {t.auth.brandTagline}
+            </Text>
+          </View>
         </View>
         <HeaderControls />
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[authCardContentStyle, { paddingBottom: Math.max(16, insets.bottom) }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Welcome Prompt */}
-        <View style={styles.promptSection}>
-          <Text style={[styles.mainPrompt, { color: colors.text }]}>
+        <AuthCard>
+          <Text accessibilityRole="header" style={[styles.mainPrompt, { color: colors.text }]}>
             {t.auth.welcomeBack}
           </Text>
-        </View>
 
-        {/* API Error Banner */}
-        {apiError ? (
-          <View
-            accessibilityRole="alert"
-            style={[
-              styles.errorBanner,
-              { backgroundColor: `${colors.coral}15`, borderColor: `${colors.coral}30` },
-            ]}
-          >
-            <AlertCircle size={16} color={colors.coral} />
-            <Text style={[styles.errorBannerText, { color: colors.coral }]}>
-              {apiError}
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Form Fields - Seamless Native Inputs */}
-        <View style={styles.formContainer}>
-          {googleProof && (
-            <Text style={[styles.linkPrompt, { color: colors.text }]}>{t.auth.googleLinkPassword}</Text>
+          {apiError && (
+            <View
+              accessibilityRole="alert"
+              style={[styles.errorBanner, { backgroundColor: `${colors.coral}1A`, borderColor: `${colors.coral}4D` }]}
+            >
+              <AlertCircle size={16} color={colors.coral} />
+              <Text style={[styles.errorBannerText, { color: colors.text }]}>{apiError}</Text>
+            </View>
           )}
-          {!googleProof && <View
-            style={[
-              styles.nativeInputWrapper,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <Mail size={20} color={colors.subtle} />
-            <View style={styles.inputInner}>
-              {!email ? (
-                <Text
-                  pointerEvents="none"
-                  style={[styles.placeholderOverlay, { color: colors.subtle }]}
-                >
-                  {t.auth.emailPlaceholder}
-                </Text>
-              ) : null}
-              <TextInput
-                style={[styles.nativeTextInput, { color: colors.text }]}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="next"
-              />
-            </View>
-          </View>}
 
-          {/* Password Input */}
-          <View
-            style={[
-              styles.nativeInputWrapper,
-              {
-                marginTop: 12,
-                backgroundColor: colors.surface,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <Lock size={20} color={colors.subtle} />
-            <View style={styles.inputInner}>
-              {!password ? (
-                <Text
-                  pointerEvents="none"
-                  style={[styles.placeholderOverlay, { color: colors.subtle }]}
-                >
-                  {t.auth.passwordPlaceholder}
-                </Text>
-              ) : null}
-              <TextInput
-                style={[styles.nativeTextInput, { color: colors.text }]}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                returnKeyType="done"
-                accessibilityLabel={googleProof ? t.auth.googleLinkPassword : t.auth.passwordPlaceholder}
-                editable={!googleLoading}
-                onSubmitEditing={googleProof ? handleGoogleLink : handleLogin}
-              />
-            </View>
-            <TouchableOpacity
-              onPress={() => setShowPassword(!showPassword)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              {showPassword ? (
-                <EyeOff size={18} color={colors.subtle} />
-              ) : (
-                <Eye size={18} color={colors.subtle} />
-              )}
-            </TouchableOpacity>
-          </View>
+          {!googleProof && (
+            <Input
+              label={t.auth.email}
+              accessibilityLabel={t.auth.email}
+              placeholder={t.auth.emailPlaceholder}
+              icon={<Mail size={16} color={colors.subtle} />}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="next"
+            />
+          )}
+          <Input
+            isPassword
+            label={googleProof ? t.auth.googleLinkPassword : t.auth.password}
+            accessibilityLabel={t.auth.password}
+            placeholder={t.auth.passwordPlaceholder}
+            icon={<Lock size={16} color={colors.subtle} />}
+            value={password}
+            onChangeText={setPassword}
+            autoComplete="current-password"
+            autoCapitalize="none"
+            returnKeyType="done"
+            editable={!googleLoading}
+            onSubmitEditing={googleProof ? handleGoogleLink : handleLogin}
+            labelAction={!googleProof ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => router.push('/(auth)/forgot-password')}
+                style={styles.linkTarget}
+                hitSlop={4}
+              >
+                <Text style={[styles.forgotText, { color: colors.sage }]}>{t.auth.forgotPassword}</Text>
+              </TouchableOpacity>
+            ) : undefined}
+          />
 
-          {/* Forgot Password Row */}
-          {!googleProof && <View style={styles.optionsRow}>
-            <TouchableOpacity
-              onPress={() => router.push('/(auth)/forgot-password')}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.forgotText, { color: colors.sage }]}>
-                {t.auth.forgotPassword}
-              </Text>
-            </TouchableOpacity>
-          </View>}
-
-          {/* Login Button */}
           <Button
             title={googleProof ? t.auth.googleLink : t.auth.login}
             onPress={googleProof ? handleGoogleLink : handleLogin}
             loading={loading || Boolean(googleProof && googleLoading)}
             disabled={googleLoading || Boolean(googleProof && !password)}
-            style={{ marginTop: 8 }}
+            trailingIcon={<ArrowRight size={16} color={resolvedTheme === 'dark' ? colors.onPrimary : colors.primary} />}
           />
           {googleProof ? (
             <Button title={t.common.cancel} variant="ghost" disabled={googleLoading} onPress={() => {
@@ -315,7 +258,7 @@ export default function LoginScreen() {
                 disabled={loading || googleStatus.isPending || googleUnavailable}
                 loading={googleLoading}
                 icon={<Image source={require('../../assets/google-g.png')} style={styles.googleIcon} resizeMode="contain" accessible={false} />}
-                style={{ marginTop: 8, borderColor: colors.hairline, backgroundColor: colors.surface }}
+                style={{ borderColor: colors.hairline, backgroundColor: resolvedTheme === 'dark' ? colors.surface : colors.canvas }}
                 textStyle={{ color: googleUnavailable ? colors.subtle : colors.text }}
               />
               {googleUnavailable && (
@@ -325,186 +268,72 @@ export default function LoginScreen() {
               )}
             </>
           )}
-        </View>
-      </ScrollView>
 
-      {/* Bottom Footer - Link to Register */}
-      <View
-        style={[
-          styles.bottomBar,
-          {
-            backgroundColor: colors.canvas,
-            paddingBottom: Math.max(insets.bottom + 10, 20),
-          },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => router.push('/(auth)/register')}
-          style={styles.registerLinkRow}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.linkSubText, { color: colors.subtle }]}>
-            {t.auth.noAccount}{' '}
-          </Text>
-          <Text style={[styles.linkHighlight, { color: colors.sage }]}>
-            {t.auth.signUpNow}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            onPress={() => router.push('/(auth)/register')}
+            style={[styles.registerLinkRow, { borderColor: colors.hairline }]}
+            accessibilityRole="link"
+          >
+            <Text style={[styles.linkSubText, { color: colors.subtle }]}>
+              {t.auth.noAccount}{' '}
+              <Text style={[styles.linkHighlight, { color: colors.sage }]}>{t.auth.signUpNow}</Text>
+            </Text>
+          </TouchableOpacity>
+        </AuthCard>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'ios' ? 56 : 40,
+    paddingHorizontal: 24,
     paddingBottom: 12,
+    gap: 8,
+    minHeight: 80,
   },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  brandRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  brandCopy: { flex: 1 },
   brandBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: webUserRadius.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandBadgeText: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  brandTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 24,
-  },
-  promptSection: {
-    marginBottom: 24,
-  },
+  brandBadgeText: { fontSize: 20, fontWeight: '700' },
+  brandTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
+  brandTagline: { fontSize: 10, fontWeight: '600', letterSpacing: 0.7, textTransform: 'uppercase' },
   mainPrompt: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-    lineHeight: 34,
-    marginBottom: 6,
-  },
-  subPrompt: {
-    fontSize: 14,
-    lineHeight: 20,
+    marginBottom: 32,
+    fontSize: 24,
+    fontWeight: '700',
+    lineHeight: 32,
+    letterSpacing: -0.5,
+    textAlign: 'center',
   },
   errorBanner: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 14,
+    alignItems: 'flex-start',
+    gap: 12,
+    padding: 14,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
-    marginBottom: 16,
+    marginBottom: 24,
   },
-  errorBannerText: {
-    fontSize: 13,
-    fontWeight: '600',
-    flex: 1,
-  },
-  linkPrompt: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  loginDivider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 12,
-  },
-  dividerLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-  },
-  dividerLabel: {
-    fontSize: 12,
-  },
-  googleStatus: {
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  googleIcon: {
-    width: 20,
-    height: 20,
-  },
-  formContainer: {
-    gap: 4,
-  },
-  nativeInputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 56,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  inputInner: {
-    flex: 1,
-    height: '100%',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  placeholderOverlay: {
-    position: 'absolute',
-    left: 0,
-    fontSize: 16,
-    fontWeight: '500',
-    letterSpacing: 0,
-  },
-  nativeTextInput: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '500',
-    letterSpacing: 0,
-    padding: 0,
-  },
-  optionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    marginVertical: 12,
-    paddingHorizontal: 2,
-  },
-  forgotText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  bottomBar: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
-  },
-  registerLinkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  linkSubText: {
-    fontSize: 13,
-  },
-  linkHighlight: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
+  errorBannerText: { fontSize: 12, flex: 1 },
+  linkTarget: { minHeight: 22, justifyContent: 'center' },
+  forgotText: { fontSize: 12, fontWeight: '500' },
+  loginDivider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, marginBottom: 12 },
+  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth },
+  dividerLabel: { fontSize: 12 },
+  googleStatus: { fontSize: 12, textAlign: 'center', marginTop: 6 },
+  googleIcon: { width: 18, height: 18 },
+  registerLinkRow: { borderTopWidth: 1, marginTop: 32, paddingTop: 24, alignItems: 'center' },
+  linkSubText: { fontSize: 12, textAlign: 'center' },
+  linkHighlight: { fontWeight: '600' },
 });

@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TextInput,
   ActivityIndicator,
 } from 'react-native';
+import { Text, TextInput } from '../../src/components/ui/UserTypography';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, RefreshCw, CheckCircle2, AlertCircle, Mail } from 'lucide-react-native';
@@ -20,6 +19,7 @@ import { useAuthStore } from '../../src/stores/auth.store';
 import { mobileApiRequest } from '../../src/services/api';
 import { AuthResponseData } from '@circle/types';
 import { Button } from '../../src/components/common/Button';
+import { AuthCard, authCardContentStyle } from '../../src/components/auth/AuthCard';
 import { HeaderControls } from '../../src/components/common/HeaderControls';
 
 export default function VerifyOtpScreen() {
@@ -144,142 +144,144 @@ export default function VerifyOtpScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={authCardContentStyle}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Prompt Section */}
-        <View style={styles.promptSection}>
-          <Text style={[styles.mainPrompt, { color: colors.text }]}>
-            {t.auth.verifyOtpTitle}
-          </Text>
-          <Text style={[styles.subPrompt, { color: colors.subtle }]}>
-            {t.auth.verifyOtpSubtitle}
-          </Text>
-          <View
-            style={[
-              styles.emailBadge,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <Mail size={16} color={colors.sage} />
-            <Text style={[styles.emailBadgeText, { color: colors.text }]}>
-              {email}
+        <AuthCard>
+          {/* Prompt Section */}
+          <View style={styles.promptSection}>
+            <Text style={[styles.mainPrompt, { color: colors.text }]}>
+              {t.auth.verifyOtpTitle}
             </Text>
-          </View>
-        </View>
-
-        {/* Notifications */}
-        {apiError ? (
-          <View
-            style={[
-              styles.alertBanner,
-              { backgroundColor: `${colors.coral}15`, borderColor: `${colors.coral}30` },
-            ]}
-          >
-            <AlertCircle size={16} color={colors.coral} />
-            <Text style={[styles.alertText, { color: colors.coral }]}>
-              {apiError}
+            <Text style={[styles.subPrompt, { color: colors.subtle }]}>
+              {t.auth.verifyOtpSubtitle}
             </Text>
+            <View
+              style={[
+                styles.emailBadge,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.hairline,
+                },
+              ]}
+            >
+              <Mail size={16} color={colors.sage} />
+              <Text style={[styles.emailBadgeText, { color: colors.text }]}>
+                {email}
+              </Text>
+            </View>
           </View>
-        ) : null}
 
-        {successMsg ? (
-          <View
-            style={[
-              styles.alertBanner,
-              { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}30` },
-            ]}
-          >
-            <CheckCircle2 size={16} color={colors.sage} />
-            <Text style={[styles.alertText, { color: colors.sage }]}>
-              {successMsg}
-            </Text>
-          </View>
-        ) : null}
+          {/* Notifications */}
+          {apiError ? (
+            <View
+              style={[
+                styles.alertBanner,
+                { backgroundColor: `${colors.coral}15`, borderColor: `${colors.coral}30` },
+              ]}
+            >
+              <AlertCircle size={16} color={colors.coral} />
+              <Text style={[styles.alertText, { color: colors.coral }]}>
+                {apiError}
+              </Text>
+            </View>
+          ) : null}
 
-        {/* 6 Native Rounded Cells */}
-        <View style={styles.pinSection}>
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => pinInputRef.current?.focus()}
-            style={styles.pinCellsRow}
-          >
-            {[0, 1, 2, 3, 4, 5].map((index) => {
-              const digit = otp[index] || '';
-              const isCurrent = otp.length === index;
-              return (
-                <View
-                  key={index}
-                  style={[
-                    styles.pinCell,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: isCurrent
-                        ? colors.primary
-                        : digit
-                        ? colors.primary
-                        : colors.hairline,
-                    },
-                  ]}
-                >
-                  <Text
+          {successMsg ? (
+            <View
+              style={[
+                styles.alertBanner,
+                { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}30` },
+              ]}
+            >
+              <CheckCircle2 size={16} color={colors.sage} />
+              <Text style={[styles.alertText, { color: colors.sage }]}>
+                {successMsg}
+              </Text>
+            </View>
+          ) : null}
+
+          {/* 6 Native Rounded Cells */}
+          <View style={styles.pinSection}>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => pinInputRef.current?.focus()}
+              style={styles.pinCellsRow}
+            >
+              {[0, 1, 2, 3, 4, 5].map((index) => {
+                const digit = otp[index] || '';
+                const isCurrent = otp.length === index;
+                return (
+                  <View
+                    key={index}
                     style={[
-                      styles.pinCellText,
-                      { color: digit ? colors.text : colors.subtle },
+                      styles.pinCell,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: isCurrent
+                          ? colors.primary
+                          : digit
+                          ? colors.primary
+                          : colors.hairline,
+                      },
                     ]}
                   >
-                    {digit || '·'}
-                  </Text>
-                </View>
-              );
-            })}
-          </TouchableOpacity>
-
-          <TextInput
-            ref={pinInputRef}
-            style={styles.hiddenPinInput}
-            value={otp}
-            onChangeText={handleOtpChange}
-            keyboardType="number-pad"
-            maxLength={6}
-            autoFocus
-            textContentType="oneTimeCode"
-            caretHidden
-          />
-
-          <Text style={[styles.hintText, { color: colors.subtle }]}>
-            {t.auth.checkYourInbox}
-          </Text>
-        </View>
-
-        {/* Resend OTP Row */}
-        <View style={styles.resendSection}>
-          {cooldown > 0 ? (
-            <Text style={[styles.countdownText, { color: colors.subtle }]}>
-              {t.auth.resendCountdown} ({cooldown}s)
-            </Text>
-          ) : (
-            <TouchableOpacity
-              onPress={handleResend}
-              disabled={resending}
-              style={styles.resendBtn}
-              activeOpacity={0.7}
-            >
-              {resending ? (
-                <ActivityIndicator size="small" color={colors.sage} />
-              ) : (
-                <RefreshCw size={14} color={colors.sage} />
-              )}
-              <Text style={[styles.resendText, { color: colors.sage }]}>
-                {t.auth.resendCode}
-              </Text>
+                    <Text
+                      style={[
+                        styles.pinCellText,
+                        { color: digit ? colors.text : colors.subtle },
+                      ]}
+                    >
+                      {digit || '·'}
+                    </Text>
+                  </View>
+                );
+              })}
             </TouchableOpacity>
-          )}
-        </View>
+
+            <TextInput
+              ref={pinInputRef}
+              style={styles.hiddenPinInput}
+              value={otp}
+              onChangeText={handleOtpChange}
+              keyboardType="number-pad"
+              maxLength={6}
+              autoFocus
+              textContentType="oneTimeCode"
+              caretHidden
+            />
+
+            <Text style={[styles.hintText, { color: colors.subtle }]}>
+              {t.auth.checkYourInbox}
+            </Text>
+          </View>
+
+          {/* Resend OTP Row */}
+          <View style={styles.resendSection}>
+            {cooldown > 0 ? (
+              <Text style={[styles.countdownText, { color: colors.subtle }]}>
+                {t.auth.resendCountdown} ({cooldown}s)
+              </Text>
+            ) : (
+              <TouchableOpacity
+                onPress={handleResend}
+                disabled={resending}
+                style={styles.resendBtn}
+                activeOpacity={0.7}
+              >
+                {resending ? (
+                  <ActivityIndicator size="small" color={colors.sage} />
+                ) : (
+                  <RefreshCw size={14} color={colors.sage} />
+                )}
+                <Text style={[styles.resendText, { color: colors.sage }]}>
+                  {t.auth.resendCode}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </AuthCard>
       </ScrollView>
 
       {/* Floating Bottom Button */}
@@ -322,20 +324,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 24,
-  },
   promptSection: {
     marginBottom: 20,
   },
   mainPrompt: {
-    fontSize: 28,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '700',
     letterSpacing: -0.8,
-    lineHeight: 34,
+    lineHeight: 32,
     marginBottom: 6,
+    textAlign: 'center',
   },
   subPrompt: {
     fontSize: 14,

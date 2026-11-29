@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TextInput,
   ActivityIndicator,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -29,6 +28,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { mobileApiRequest } from '../../services/api';
 import { Button } from '../common/Button';
+import { AuthCard, authCardContentStyle } from './AuthCard';
 import { HeaderControls } from '../common/HeaderControls';
 import { PasswordComplexityChecklist } from './PasswordComplexityChecklist';
 
@@ -264,312 +264,314 @@ export function PasswordRecoveryWizard({
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={authCardContentStyle}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Step Badge */}
-        <View style={[styles.stepBadge, { backgroundColor: colors.wash }]}>
-          <Sparkles size={12} color={colors.sage} />
-          <Text style={[styles.stepBadgeText, { color: colors.sage }]}>
-            {step === 1
-              ? t.auth.recoveryStep1Badge
-              : step === 2
-              ? t.auth.recoveryStep2Badge
-              : t.auth.recoveryStep3Badge}
-          </Text>
-        </View>
-
-        {/* Error Notification */}
-        {apiError ? (
-          <View
-            style={[
-              styles.banner,
-              { backgroundColor: `${colors.coral}15`, borderColor: `${colors.coral}30` },
-            ]}
-          >
-            <AlertCircle size={16} color={colors.coral} />
-            <Text style={[styles.bannerText, { color: colors.coral }]}>
-              {apiError}
+        <AuthCard>
+          {/* Step Badge */}
+          <View style={[styles.stepBadge, { backgroundColor: colors.wash }]}>
+            <Sparkles size={12} color={colors.sage} />
+            <Text style={[styles.stepBadgeText, { color: colors.sage }]}>
+              {step === 1
+                ? t.auth.recoveryStep1Badge
+                : step === 2
+                ? t.auth.recoveryStep2Badge
+                : t.auth.recoveryStep3Badge}
             </Text>
           </View>
-        ) : null}
 
-        {/* Success Notification */}
-        {successMsg ? (
-          <View
-            style={[
-              styles.banner,
-              { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}30` },
-            ]}
-          >
-            <CheckCircle2 size={16} color={colors.sage} />
-            <Text style={[styles.bannerText, { color: colors.sage }]}>
-              {successMsg}
-            </Text>
-          </View>
-        ) : null}
-
-        {/* ---------------- STEP 1: EMAIL ---------------- */}
-        {step === 1 && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.mainPrompt, { color: colors.text }]}>
-              {t.auth.recoveryEmailPrompt}
-            </Text>
-            <Text style={[styles.subPrompt, { color: colors.subtle }]}>
-              {t.auth.recoveryEmailSubPrompt}
-            </Text>
-
+          {/* Error Notification */}
+          {apiError ? (
             <View
               style={[
-                styles.nativeInputWrapper,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: isEmailValid ? colors.primary : colors.hairline,
-                },
+                styles.banner,
+                { backgroundColor: `${colors.coral}15`, borderColor: `${colors.coral}30` },
               ]}
             >
-              <Mail size={20} color={isEmailValid ? colors.primary : colors.subtle} />
-              <View style={styles.inputInner}>
-                {!email ? (
-                  <Text
-                    pointerEvents="none"
-                    style={[styles.placeholderOverlay, { color: colors.subtle }]}
-                  >
-                    {t.auth.emailPlaceholder}
-                  </Text>
-                ) : null}
-                <TextInput
-                  style={[styles.nativeTextInput, { color: colors.text }]}
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoFocus
-                  returnKeyType="next"
-                  onSubmitEditing={isEmailValid ? handleRequestOtp : undefined}
-                />
-              </View>
-              {isEmailValid ? (
-                <CheckCircle2 size={18} color={colors.primary} />
-              ) : null}
-            </View>
-          </View>
-        )}
-
-        {/* ---------------- STEP 2: OTP (6 discrete cells, 0 stretched text) ---------------- */}
-        {step === 2 && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.mainPrompt, { color: colors.text }]}>
-              {t.auth.recoveryOtpPrompt}
-            </Text>
-            <Text style={[styles.subPrompt, { color: colors.subtle }]}>
-              {t.auth.recoveryOtpSubPrompt}
-            </Text>
-
-            <View
-              style={[
-                styles.emailBadge,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.hairline,
-                },
-              ]}
-            >
-              <Mail size={16} color={colors.sage} />
-              <Text style={[styles.emailBadgeText, { color: colors.text }]}>
-                {email}
+              <AlertCircle size={16} color={colors.coral} />
+              <Text style={[styles.bannerText, { color: colors.coral }]}>
+                {apiError}
               </Text>
             </View>
+          ) : null}
 
-            <View style={styles.pinSection}>
-              {/* 6 Native Rounded Cells */}
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={() => pinInputRef.current?.focus()}
-                style={styles.pinCellsRow}
+          {/* Success Notification */}
+          {successMsg ? (
+            <View
+              style={[
+                styles.banner,
+                { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}30` },
+              ]}
+            >
+              <CheckCircle2 size={16} color={colors.sage} />
+              <Text style={[styles.bannerText, { color: colors.sage }]}>
+                {successMsg}
+              </Text>
+            </View>
+          ) : null}
+
+          {/* ---------------- STEP 1: EMAIL ---------------- */}
+          {step === 1 && (
+            <View style={styles.stepContent}>
+              <Text style={[styles.mainPrompt, { color: colors.text }]}>
+                {t.auth.recoveryEmailPrompt}
+              </Text>
+              <Text style={[styles.subPrompt, { color: colors.subtle }]}>
+                {t.auth.recoveryEmailSubPrompt}
+              </Text>
+
+              <View
+                style={[
+                  styles.nativeInputWrapper,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: isEmailValid ? colors.primary : colors.hairline,
+                  },
+                ]}
               >
-                {[0, 1, 2, 3, 4, 5].map((index) => {
-                  const digit = otp[index] || '';
-                  const isCurrent = otp.length === index;
-                  return (
-                    <View
-                      key={index}
-                      style={[
-                        styles.pinCell,
-                        {
-                          backgroundColor: colors.surface,
-                          borderColor: isCurrent
-                            ? colors.primary
-                            : digit
-                            ? colors.primary
-                            : colors.hairline,
-                        },
-                      ]}
+                <Mail size={20} color={isEmailValid ? colors.primary : colors.subtle} />
+                <View style={styles.inputInner}>
+                  {!email ? (
+                    <Text
+                      pointerEvents="none"
+                      style={[styles.placeholderOverlay, { color: colors.subtle }]}
                     >
-                      <Text
+                      {t.auth.emailPlaceholder}
+                    </Text>
+                  ) : null}
+                  <TextInput
+                    style={[styles.nativeTextInput, { color: colors.text }]}
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoFocus
+                    returnKeyType="next"
+                    onSubmitEditing={isEmailValid ? handleRequestOtp : undefined}
+                  />
+                </View>
+                {isEmailValid ? (
+                  <CheckCircle2 size={18} color={colors.primary} />
+                ) : null}
+              </View>
+            </View>
+          )}
+
+          {/* ---------------- STEP 2: OTP (6 discrete cells, 0 stretched text) ---------------- */}
+          {step === 2 && (
+            <View style={styles.stepContent}>
+              <Text style={[styles.mainPrompt, { color: colors.text }]}>
+                {t.auth.recoveryOtpPrompt}
+              </Text>
+              <Text style={[styles.subPrompt, { color: colors.subtle }]}>
+                {t.auth.recoveryOtpSubPrompt}
+              </Text>
+
+              <View
+                style={[
+                  styles.emailBadge,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.hairline,
+                  },
+                ]}
+              >
+                <Mail size={16} color={colors.sage} />
+                <Text style={[styles.emailBadgeText, { color: colors.text }]}>
+                  {email}
+                </Text>
+              </View>
+
+              <View style={styles.pinSection}>
+                {/* 6 Native Rounded Cells */}
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() => pinInputRef.current?.focus()}
+                  style={styles.pinCellsRow}
+                >
+                  {[0, 1, 2, 3, 4, 5].map((index) => {
+                    const digit = otp[index] || '';
+                    const isCurrent = otp.length === index;
+                    return (
+                      <View
+                        key={index}
                         style={[
-                          styles.pinCellText,
+                          styles.pinCell,
                           {
-                            color: digit ? colors.text : colors.subtle,
+                            backgroundColor: colors.surface,
+                            borderColor: isCurrent
+                              ? colors.primary
+                              : digit
+                              ? colors.primary
+                              : colors.hairline,
                           },
                         ]}
                       >
-                        {digit || '·'}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </TouchableOpacity>
-
-              {/* Hidden Input capturing keyboard strokes & autofill */}
-              <TextInput
-                ref={pinInputRef}
-                style={styles.hiddenPinInput}
-                value={otp}
-                onChangeText={handleOtpChange}
-                keyboardType="number-pad"
-                maxLength={6}
-                autoFocus
-                textContentType="oneTimeCode"
-                caretHidden
-              />
-
-              <Text style={[styles.hintText, { color: colors.subtle }]}>
-                {t.auth.checkYourInbox}
-              </Text>
-            </View>
-
-            {/* Resend OTP Row */}
-            <View style={styles.resendSection}>
-              {cooldown > 0 ? (
-                <Text style={[styles.countdownText, { color: colors.subtle }]}>
-                  {t.auth.resendCountdown} ({cooldown}s)
-                </Text>
-              ) : (
-                <TouchableOpacity
-                  onPress={handleResendOtp}
-                  disabled={resending}
-                  style={styles.resendBtn}
-                  activeOpacity={0.7}
-                >
-                  {resending ? (
-                    <ActivityIndicator size="small" color={colors.sage} />
-                  ) : (
-                    <RefreshCw size={14} color={colors.sage} />
-                  )}
-                  <Text style={[styles.resendText, { color: colors.sage }]}>
-                    {t.auth.resendCode}
-                  </Text>
+                        <Text
+                          style={[
+                            styles.pinCellText,
+                            {
+                              color: digit ? colors.text : colors.subtle,
+                            },
+                          ]}
+                        >
+                          {digit || '·'}
+                        </Text>
+                      </View>
+                    );
+                  })}
                 </TouchableOpacity>
-              )}
-            </View>
-          </View>
-        )}
 
-        {/* ---------------- STEP 3: NEW PASSWORD ---------------- */}
-        {step === 3 && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.mainPrompt, { color: colors.text }]}>
-              {t.auth.recoveryPasswordPrompt}
-            </Text>
-            <Text style={[styles.subPrompt, { color: colors.subtle }]}>
-              {t.auth.recoveryPasswordSubPrompt}
-            </Text>
-
-            {/* New Password input */}
-            <View
-              style={[
-                styles.nativeInputWrapper,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: passwordReqs.minLength ? colors.primary : colors.hairline,
-                },
-              ]}
-            >
-              <Lock size={20} color={passwordReqs.minLength ? colors.primary : colors.subtle} />
-              <View style={styles.inputInner}>
-                {!newPassword ? (
-                  <Text
-                    pointerEvents="none"
-                    style={[styles.placeholderOverlay, { color: colors.subtle }]}
-                  >
-                    {t.auth.newPasswordPlaceholder}
-                  </Text>
-                ) : null}
+                {/* Hidden Input capturing keyboard strokes & autofill */}
                 <TextInput
-                  style={[styles.nativeTextInput, { color: colors.text }]}
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                  secureTextEntry={!showNewPassword}
-                  autoCapitalize="none"
+                  ref={pinInputRef}
+                  style={styles.hiddenPinInput}
+                  value={otp}
+                  onChangeText={handleOtpChange}
+                  keyboardType="number-pad"
+                  maxLength={6}
                   autoFocus
+                  textContentType="oneTimeCode"
+                  caretHidden
                 />
-              </View>
-              <TouchableOpacity
-                onPress={() => setShowNewPassword(!showNewPassword)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                {showNewPassword ? (
-                  <EyeOff size={18} color={colors.subtle} />
-                ) : (
-                  <Eye size={18} color={colors.subtle} />
-                )}
-              </TouchableOpacity>
-            </View>
 
-            {/* Confirm New Password input */}
-            <View
-              style={[
-                styles.nativeInputWrapper,
-                {
-                  marginTop: 12,
-                  backgroundColor: colors.surface,
-                  borderColor: isPasswordMatching ? colors.primary : colors.hairline,
-                },
-              ]}
-            >
-              <Lock size={20} color={isPasswordMatching ? colors.primary : colors.subtle} />
-              <View style={styles.inputInner}>
-                {!confirmPassword ? (
-                  <Text
-                    pointerEvents="none"
-                    style={[styles.placeholderOverlay, { color: colors.subtle }]}
-                  >
-                    {t.auth.confirmNewPasswordPlaceholder}
+                <Text style={[styles.hintText, { color: colors.subtle }]}>
+                  {t.auth.checkYourInbox}
+                </Text>
+              </View>
+
+              {/* Resend OTP Row */}
+              <View style={styles.resendSection}>
+                {cooldown > 0 ? (
+                  <Text style={[styles.countdownText, { color: colors.subtle }]}>
+                    {t.auth.resendCountdown} ({cooldown}s)
                   </Text>
-                ) : null}
-                <TextInput
-                  style={[styles.nativeTextInput, { color: colors.text }]}
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  secureTextEntry={!showConfirmPassword}
-                  autoCapitalize="none"
-                  returnKeyType="done"
-                  onSubmitEditing={isStep3Valid ? handleFinalReset : undefined}
-                />
-              </View>
-              <TouchableOpacity
-                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                {showConfirmPassword ? (
-                  <EyeOff size={18} color={colors.subtle} />
                 ) : (
-                  <Eye size={18} color={colors.subtle} />
+                  <TouchableOpacity
+                    onPress={handleResendOtp}
+                    disabled={resending}
+                    style={styles.resendBtn}
+                    activeOpacity={0.7}
+                  >
+                    {resending ? (
+                      <ActivityIndicator size="small" color={colors.sage} />
+                    ) : (
+                      <RefreshCw size={14} color={colors.sage} />
+                    )}
+                    <Text style={[styles.resendText, { color: colors.sage }]}>
+                      {t.auth.resendCode}
+                    </Text>
+                  </TouchableOpacity>
                 )}
-              </TouchableOpacity>
+              </View>
             </View>
+          )}
 
-            {/* Realtime Password Complexity Checklist */}
-            <PasswordComplexityChecklist
-              password={newPassword}
-              confirmPassword={confirmPassword}
-              showMatch={true}
-            />
-          </View>
-        )}
+          {/* ---------------- STEP 3: NEW PASSWORD ---------------- */}
+          {step === 3 && (
+            <View style={styles.stepContent}>
+              <Text style={[styles.mainPrompt, { color: colors.text }]}>
+                {t.auth.recoveryPasswordPrompt}
+              </Text>
+              <Text style={[styles.subPrompt, { color: colors.subtle }]}>
+                {t.auth.recoveryPasswordSubPrompt}
+              </Text>
+
+              {/* New Password input */}
+              <View
+                style={[
+                  styles.nativeInputWrapper,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: passwordReqs.minLength ? colors.primary : colors.hairline,
+                  },
+                ]}
+              >
+                <Lock size={20} color={passwordReqs.minLength ? colors.primary : colors.subtle} />
+                <View style={styles.inputInner}>
+                  {!newPassword ? (
+                    <Text
+                      pointerEvents="none"
+                      style={[styles.placeholderOverlay, { color: colors.subtle }]}
+                    >
+                      {t.auth.newPasswordPlaceholder}
+                    </Text>
+                  ) : null}
+                  <TextInput
+                    style={[styles.nativeTextInput, { color: colors.text }]}
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    secureTextEntry={!showNewPassword}
+                    autoCapitalize="none"
+                    autoFocus
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={() => setShowNewPassword(!showNewPassword)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  {showNewPassword ? (
+                    <EyeOff size={18} color={colors.subtle} />
+                  ) : (
+                    <Eye size={18} color={colors.subtle} />
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Confirm New Password input */}
+              <View
+                style={[
+                  styles.nativeInputWrapper,
+                  {
+                    marginTop: 12,
+                    backgroundColor: colors.surface,
+                    borderColor: isPasswordMatching ? colors.primary : colors.hairline,
+                  },
+                ]}
+              >
+                <Lock size={20} color={isPasswordMatching ? colors.primary : colors.subtle} />
+                <View style={styles.inputInner}>
+                  {!confirmPassword ? (
+                    <Text
+                      pointerEvents="none"
+                      style={[styles.placeholderOverlay, { color: colors.subtle }]}
+                    >
+                      {t.auth.confirmNewPasswordPlaceholder}
+                    </Text>
+                  ) : null}
+                  <TextInput
+                    style={[styles.nativeTextInput, { color: colors.text }]}
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry={!showConfirmPassword}
+                    autoCapitalize="none"
+                    returnKeyType="done"
+                    onSubmitEditing={isStep3Valid ? handleFinalReset : undefined}
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff size={18} color={colors.subtle} />
+                  ) : (
+                    <Eye size={18} color={colors.subtle} />
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Realtime Password Complexity Checklist */}
+              <PasswordComplexityChecklist
+                password={newPassword}
+                confirmPassword={confirmPassword}
+                showMatch={true}
+              />
+            </View>
+          )}
+        </AuthCard>
       </ScrollView>
 
       {/* Floating Bottom Navigation CTA */}
@@ -694,11 +696,6 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
   },
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 24,
-  },
   stepBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -732,10 +729,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   mainPrompt: {
-    fontSize: 26,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '700',
     letterSpacing: -0.6,
     lineHeight: 32,
+    textAlign: 'center',
   },
   subPrompt: {
     fontSize: 14,
