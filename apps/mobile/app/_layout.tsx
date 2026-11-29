@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   View,
-  Text,
   ActivityIndicator,
   StyleSheet,
   TouchableOpacity,
   Platform,
 } from 'react-native';
+import { Text, UserTypographyContext } from '../src/components/ui/UserTypography';
+import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { BlurView } from 'expo-blur';
@@ -20,11 +22,16 @@ import { useLanguageStore } from '../src/stores/language.store';
 import { useCircleStore } from '../src/stores/circle.store';
 import { getGlassTheme } from '../src/constants/glass-theme';
 import { getMobileSocket } from '../src/services/socket';
+import { isNativeCircleCallSupported } from '../src/hooks/use-native-circle-call';
 import {
   isBiometricUnlockEnabled,
   authenticateWithBiometrics,
 } from '../src/services/biometric.service';
 import { initPushNotifications, markNotificationAsReadApi } from '../src/services/notifications.service';
+import { JoinCircleModal } from '../src/components/circle/JoinCircleModal';
+import { CreateCircleModal } from '../src/components/circle/CreateCircleModal';
+import { CircleManagementModal } from '../src/components/circle/CircleManagementModal';
+import { CircleSwitcherModal } from '../src/components/circle/CircleSwitcherModal';
 import { openMobileNotification } from '../src/services/notification-navigation';
 
 const queryClient = new QueryClient({
@@ -55,7 +62,6 @@ function RootNavigator() {
   const { user, isAuthenticated, isLoading, initAuth, logout } = useAuthStore();
   const { colors, resolvedTheme, uiStyle, initTheme } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
-  const activeCircleId = useCircleStore((s) => s.activeCircleId);
   const setActiveCircleId = useCircleStore((s) => s.setActiveCircleId);
 
   const isDark = resolvedTheme === 'dark';
@@ -106,11 +112,7 @@ function RootNavigator() {
 
     const handleIncomingCall = (payload: GlobalIncomingCallPayload) => {
       if (!payload?.circleId || payload.caller?.userId === user.id) return;
-      const inCurrentCircle =
-        segments[0] === 'circle' && useCircleStore.getState().activeCircleId === payload.circleId;
-      if (!inCurrentCircle) {
-        setGlobalIncomingCall(payload);
-      }
+      if (payload.callSessionId) setGlobalIncomingCall(payload);
     };
 
     const handleCallEnded = (payload: { callSessionId?: string; circleId?: string }) => {
@@ -140,18 +142,7 @@ function RootNavigator() {
         activeSocket.off('call:ended', handleCallEnded);
       }
     };
-  }, [isAuthenticated, isLoading, isBiometricLocked, user?.id, segments]);
-
-  // Clear global call banner if user navigated into that circle workspace
-  useEffect(() => {
-    if (
-      globalIncomingCall &&
-      segments[0] === 'circle' &&
-      activeCircleId === globalIncomingCall.circleId
-    ) {
-      setGlobalIncomingCall(null);
-    }
-  }, [segments, activeCircleId, globalIncomingCall]);
+  }, [isAuthenticated, isLoading, isBiometricLocked, user?.id]);
 
   // Check biometric unlock state upon authentication
   useEffect(() => {
@@ -262,12 +253,16 @@ function RootNavigator() {
 
   const handleAcceptGlobalCall = () => {
     if (!globalIncomingCall) return;
-    const targetCircleId = globalIncomingCall.circleId;
+    if (!isNativeCircleCallSupported()) {
+      Alert.alert(t.common.appName, t.calls.nativeCallBuildRequired);
+      return;
+    }
+    const { circleId, callSessionId } = globalIncomingCall;
     setGlobalIncomingCall(null);
-    setActiveCircleId(targetCircleId);
+    setActiveCircleId(circleId);
     router.push({
-      pathname: '/circle/[id]' as any,
-      params: { id: targetCircleId, openCall: '1' },
+      pathname: '/circle/[id]',
+      params: { id: circleId, joinCallId: callSessionId },
     });
   };
 
@@ -284,7 +279,16 @@ function RootNavigator() {
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="circle/[id]" />
+        <Stack.Screen name="notifications" />
       </Stack>
+      {isAuthenticated && (
+        <>
+          <CircleManagementModal />
+          <CircleSwitcherModal />
+          <CreateCircleModal />
+          <JoinCircleModal />
+        </>
+      )}
 
       {globalIncomingCall ? (
         <View
@@ -363,10 +367,14 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const [hasInter] = useFonts({ Inter: require('../assets/fonts/Inter-Variable.ttf') });
+
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <RootNavigator />
+        <UserTypographyContext.Provider value={hasInter}>
+          <RootNavigator />
+        </UserTypographyContext.Provider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

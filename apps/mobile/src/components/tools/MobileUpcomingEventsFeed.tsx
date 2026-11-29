@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   RefreshControl,
   Image,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
 import {
   CalendarDays,

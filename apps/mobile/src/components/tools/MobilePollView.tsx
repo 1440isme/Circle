@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   Modal,
   KeyboardAvoidingView,
   Platform,
   Switch,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
@@ -32,22 +32,33 @@ import {
   deletePollApi,
 } from '../../services/circle-tools.service';
 import { getMobileSocket } from '../../services/socket';
-import { GroupPollEntity, UpdatePollInput } from '@circle/types';
+import { GroupPollEntity, MessageType, UpdatePollInput } from '@circle/types';
 import { formatPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { useSendMessageMutation } from '../../hooks/use-circle-queries';
+import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 
 interface MobilePollViewProps {
   notificationPollId?: string;
   circleId: string;
+  channelId?: string | null;
+  onBack?: () => void;
   onRegisterBack?: (handler: (() => boolean) | null) => void;
 }
 
-export const MobilePollView: React.FC<MobilePollViewProps> = ({ circleId, onRegisterBack, notificationPollId }) => {
+export const MobilePollView: React.FC<MobilePollViewProps> = ({
+  circleId,
+  channelId,
+  onBack,
+  onRegisterBack,
+  notificationPollId,
+}) => {
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const { t, locale } = useLanguageStore();
+  const sendMessageMutation = useSendMessageMutation(channelId ?? null);
   const insets = useSafeAreaInsets();
   const dateLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
   const topClearance = Math.max(insets.top + 52, Platform.OS === 'ios' ? 74 : 64);
@@ -246,6 +257,10 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({ circleId, onRegi
       setFormError(t.collab.pollInvalidDeadline);
       return;
     }
+    if (!editingPoll && !channelId) {
+      setFormError(t.collab.pollChatUnavailable);
+      return;
+    }
     try {
       setIsCreating(true);
       if (editingPoll) {
@@ -268,13 +283,28 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({ circleId, onRegi
         }
         await updatePollApi(circleId, editingPoll.poll.id, input);
       } else {
-        await createPollApi(circleId, {
+        const createdPoll = await createPollApi(circleId, {
           question: question.trim(),
           options: validOptions,
           deadline: parsedDeadline?.toISOString(),
           isMultipleChoice,
           isAnonymous,
         });
+        setPolls((current) => [createdPoll, ...current.filter((poll) => poll.id !== createdPoll.id)]);
+        try {
+          await sendMessageMutation.mutateAsync({
+            content: `[GROUP_POLL]:${JSON.stringify({
+              pollId: createdPoll.id,
+              question: createdPoll.question,
+              options: createdPoll.options.map((option) => option.optionText),
+            })}`,
+            type: MessageType.TEXT,
+          });
+        } catch {
+          setIsCreateModalOpen(false);
+          showNotice(t.collab.pollCreatedChatShareFailed, 'error');
+          return;
+        }
       }
       setIsCreateModalOpen(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -329,6 +359,11 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({ circleId, onRegi
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
+      <MobileUtilityHeader
+        title={t.collab.pollTitle}
+        onBack={onBack}
+        top={Math.max(insets.top + 8, 16)}
+      />
       {statusNotice ? (
         <View pointerEvents="box-none" style={[styles.noticeWrapper, { top: topClearance + 4 }]}>
           <View
@@ -1091,7 +1126,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       fontWeight: '700',
     },
     pollCard: {
-      borderRadius: 16,
+      borderRadius: webUserRadius.surface,
       padding: 16,
       borderWidth: 1,
     },
@@ -1109,7 +1144,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
     activeBadge: {
       paddingHorizontal: 8,
       paddingVertical: 3,
-      borderRadius: 6,
+      borderRadius: webUserRadius.capsule,
     },
     activeBadgeText: {
       fontSize: 10,
@@ -1121,7 +1156,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       gap: 4,
       paddingHorizontal: 8,
       paddingVertical: 3,
-      borderRadius: 6,
+      borderRadius: webUserRadius.capsule,
     },
     closedBadgeText: {
       fontSize: 10,
@@ -1195,7 +1230,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
     optionCard: {
       position: 'relative',
       borderWidth: 1,
-      borderRadius: 12,
+      borderRadius: webUserRadius.surface,
       overflow: 'hidden',
     },
     optionProgressFill: {
@@ -1256,7 +1291,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       padding: 20,
     },
     modalCard: {
-      borderRadius: 16,
+      borderRadius: webUserRadius.surface,
       borderWidth: 1,
       padding: 20,
       width: '100%',

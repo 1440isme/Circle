@@ -1,22 +1,19 @@
 import { MobileMyReports } from '../moderation/MobileMyReports';
+import { webUserRadius } from '../ui/control-styles';
 import React, { useState } from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  TextInput,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  X,
-  ArrowLeft,
   ChevronRight,
   Palette,
   Laptop,
@@ -43,7 +40,6 @@ import { checkPasswordRequirements } from '@circle/shared';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { getGlassTheme } from '../../constants/glass-theme';
 import {
   useSessionsQuery,
   useRevokeSessionMutation,
@@ -53,6 +49,7 @@ import {
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 
 import { MobileSupportPanel } from '../support/MobileSupportPanel';
+import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 
 export type SystemSettingsSubView = 'root' | 'appearance' | 'security' | 'sessions' | 'language' | 'help';
 
@@ -67,9 +64,7 @@ export function SystemSettingsModal({
   onClose,
   defaultTab = 'appearance',
 }: SystemSettingsModalProps) {
-  const { colors, theme, resolvedTheme, uiStyle } = useThemeStore();
-  const isDark = resolvedTheme === 'dark';
-  const glassTheme = getGlassTheme(isDark, uiStyle);
+  const { colors, theme, uiStyle } = useThemeStore();
   const insets = useSafeAreaInsets();
   const { locale, t } = useLanguageStore();
   const { logout } = useAuthStore();
@@ -132,39 +127,18 @@ export function SystemSettingsModal({
   const modalSheetContent = (
     <>
       {/* Header Bar */}
-      <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
-        {currentView !== 'root' ? (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => setCurrentView('root')}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            style={[styles.headerIconBtn, { backgroundColor: colors.wash }]}
-            accessibilityLabel={t.common.back}
-          >
-            <ArrowLeft size={18} color={colors.text} />
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 32 }} />
-        )}
-
-        <Text style={[styles.headerTitle, { color: colors.text }]}>
-          {getSubHeaderTitle()}
-        </Text>
-
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={onClose}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={[styles.headerIconBtn, { backgroundColor: colors.wash }]}
-          accessibilityLabel={t.common.close}
-        >
-          <X size={18} color={colors.text} />
-        </TouchableOpacity>
-      </View>
+      <MobileUtilityHeader
+        title={getSubHeaderTitle()}
+        onBack={currentView !== 'root' ? () => setCurrentView('root') : undefined}
+        onClose={onClose}
+        position="relative"
+        containerStyle={[styles.headerRow, { borderBottomColor: colors.hairline }]}
+      />
 
       {/* LEVEL 1: ROOT SETTINGS MENU */}
       {currentView === 'root' && (
         <ScrollView
+          style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.rootMenuContent,
@@ -346,35 +320,16 @@ export function SystemSettingsModal({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}
       >
-        {uiStyle === 'glass' ? (
-          <BlurView
-            intensity={glassTheme.blur.intensity}
-            tint={glassTheme.blur.tint}
-            {...edgePan.panHandlers}
-            style={[
-              styles.sheetContainer,
-              {
-                backgroundColor: glassTheme.colors.glassBgSheet,
-                borderColor: glassTheme.colors.glassBorder,
-              },
-            ]}
-          >
-            {modalSheetContent}
-          </BlurView>
-        ) : (
-          <View
-            {...edgePan.panHandlers}
-            style={[
-              styles.sheetContainer,
-              {
-                backgroundColor: glassTheme.colors.glassBgSheet,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            {modalSheetContent}
-          </View>
-        )}
+        <View
+          {...edgePan.panHandlers}
+          accessibilityViewIsModal
+          style={[
+            styles.sheetContainer,
+            { backgroundColor: colors.canvas, borderColor: colors.hairline },
+          ]}
+        >
+          {modalSheetContent}
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -534,6 +489,7 @@ export function SystemSettingsSubViewContent({
       {/* SUBVIEW - APPEARANCE */}
       {subView === 'appearance' && (
         <ScrollView
+          style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.subViewContent,
@@ -600,6 +556,7 @@ export function SystemSettingsSubViewContent({
       {/* SUBVIEW - SECURITY */}
       {subView === 'security' && (
         <ScrollView
+          style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
@@ -786,6 +743,7 @@ export function SystemSettingsSubViewContent({
       {/* SUBVIEW - SESSIONS */}
       {subView === 'sessions' && (
         <ScrollView
+          style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.subViewContent,
@@ -979,6 +937,7 @@ export function SystemSettingsSubViewContent({
       {/* SUBVIEW - LANGUAGE */}
       {subView === 'language' && (
         <ScrollView
+          style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.subViewContent,
@@ -1028,6 +987,7 @@ export function SystemSettingsSubViewContent({
       {/* SUBVIEW - HELP & ABOUT */}
       {subView === 'help' && (
         <ScrollView
+          style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.subViewContent,
@@ -1105,16 +1065,13 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     width: '100%',
-    maxWidth: 480,
-    maxHeight: '88%',
-    borderRadius: 24,
+    maxWidth: 896,
+    height: 620,
+    maxHeight: '92%',
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
-    shadowRadius: 24,
-    elevation: 8,
+
   },
   headerRow: {
     flexDirection: 'row',
@@ -1128,13 +1085,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
   },
-  headerIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   rootMenuContent: {
     padding: 16,
     gap: 12,
@@ -1144,7 +1094,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   menuCard: {
-    borderRadius: 18,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -1192,7 +1142,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   cardGroup: {
-    borderRadius: 18,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     overflow: 'hidden',
   },

@@ -37,7 +37,8 @@
       "expo-secure-store",
       "expo-camera",
       "expo-dual-camera",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

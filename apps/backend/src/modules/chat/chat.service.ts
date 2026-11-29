@@ -18,7 +18,7 @@ import {
   Locale,
   locales,
 } from '@circle/shared';
-import { MessageType } from '@prisma/client';
+import { MessageType, Prisma } from '@prisma/client';
 import {
   ApiResponse,
   MessageEntity,
@@ -880,17 +880,14 @@ export class ChatService {
     const limit = Math.min(Number(dto.limit) || 20, 50);
     const query = dto.q.trim();
 
-    const searchWhere: any = {
+    const searchWhere: Prisma.MessageWhereInput = {
       channelId,
       deletedAt: null,
       content: {
         contains: query,
         mode: 'insensitive',
       },
-      NOT: [
-        { content: { startsWith: '[CALL_SUMMARY]:' } },
-        { type: 'CALL_SUMMARY' as any },
-      ],
+      NOT: { content: { startsWith: '[CALL_SUMMARY]:' } },
     };
     if (member.clearedChatAt) {
       searchWhere.sentAt = { gt: member.clearedChatAt };

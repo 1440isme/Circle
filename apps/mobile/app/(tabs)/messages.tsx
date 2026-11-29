@@ -1,20 +1,23 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
   Platform,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
-import { MessageSquare, ShieldCheck, ChevronRight, Hash } from 'lucide-react-native';
+import { Text } from '../../src/components/ui/UserTypography';
+import { AlertCircle, Hash, KeyRound, MessageSquare, Plus, ChevronRight } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../src/stores/theme.store';
 import { useLanguageStore } from '../../src/stores/language.store';
 import { useCircleStore } from '../../src/stores/circle.store';
-import { useMyCirclesQuery } from '../../src/hooks/use-circle-queries';
+import { useMyCirclesQuery, type CircleListItem } from '../../src/hooks/use-circle-queries';
 import { HeaderControls } from '../../src/components/common/HeaderControls';
+import { Button } from '../../src/components/common/Button';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -28,10 +31,18 @@ export default function MessagesTab() {
   const { colors } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
 
-  const { data: circles = [] } = useMyCirclesQuery();
+  const {
+    data: circles = [],
+    isError,
+    isLoading,
+    isRefetching,
+    refetch,
+  } = useMyCirclesQuery();
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
+  const setCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
+  const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
 
-  const handleOpenCircle = (circle: any) => {
+  const handleOpenCircle = (circle: CircleListItem) => {
     setActiveCircle(circle);
     router.push({
       pathname: '/circle/[id]' as any,
@@ -46,14 +57,9 @@ export default function MessagesTab() {
         style={[styles.headerBar, { paddingTop: insets.top + 8 }]}
         pointerEvents="box-none"
       >
-        <View>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {t.nav.chatChannels}
-          </Text>
-          <Text style={[styles.headerSubtitle, { color: colors.subtle }]}>
-            {t.home.circleFeedTitle}
-          </Text>
-        </View>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>
+          {t.nav.chatChannels}
+        </Text>
         <HeaderControls />
       </View>
 
@@ -62,9 +68,35 @@ export default function MessagesTab() {
           styles.content,
           { paddingTop: insets.top + 68 },
         ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => void refetch()}
+            tintColor={colors.primary}
+          />
+        }
         showsVerticalScrollIndicator={false}
       >
-        {circles.length === 0 ? (
+        {isLoading ? (
+          <View style={styles.stateContainer}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={[styles.stateText, { color: colors.subtle }]}>
+              {t.circle.loadingCircles}
+            </Text>
+          </View>
+        ) : isError ? (
+          <View style={styles.stateContainer}>
+            <AlertCircle size={28} color={colors.danger} />
+            <Text style={[styles.stateText, { color: colors.text }]}>
+              {t.home.chatListLoadError}
+            </Text>
+            <Button
+              title={t.common.retry}
+              onPress={() => void refetch()}
+              variant="outline"
+            />
+          </View>
+        ) : circles.length === 0 ? (
           <View
             style={[
               styles.emptyBox,
@@ -76,78 +108,84 @@ export default function MessagesTab() {
           >
             <MessageSquare size={36} color={colors.sage} />
             <Text style={[styles.title, { color: colors.text }]}>
-              {t.home.feedEmptyTitle}
+              {t.home.emptyCirclesTitle}
             </Text>
             <Text style={[styles.desc, { color: colors.subtle }]}>
-              {t.home.feedEmptyDesc}
+              {t.home.emptyCirclesDesc}
             </Text>
-            <View
-              style={[
-                styles.badge,
-                { backgroundColor: colors.wash, borderColor: colors.hairline },
-              ]}
-            >
-              <ShieldCheck size={14} color={colors.sage} />
-              <Text style={[styles.badgeText, { color: colors.sage }]}>
-                {t.common.dualTokenSecurity}
-              </Text>
+            <View style={styles.emptyActions}>
+              <Button
+                title={t.home.createCircleBtn}
+                onPress={() => setCreateModalVisible(true)}
+                icon={<Plus size={16} color={colors.elevated} />}
+                style={styles.actionButton}
+              />
+              <Button
+                title={t.home.joinWithCodeBtn}
+                onPress={() => setJoinModalVisible(true)}
+                variant="outline"
+                icon={<KeyRound size={16} color={colors.sage} />}
+                style={styles.actionButton}
+              />
             </View>
           </View>
         ) : (
           <View style={styles.circlesList}>
-            {circles.map((circle) => {
-              const channels = circle.channels || [
-                { id: '1', name: t.circle.generalChannelName, topic: t.circle.generalChannelTopic },
-              ];
-
-              return (
-                <TouchableOpacity
-                  key={circle.id}
-                  activeOpacity={0.8}
-                  onPress={() => handleOpenCircle(circle)}
-                  style={[
-                    styles.circleItemCard,
-                    { backgroundColor: colors.surface, borderColor: colors.hairline },
-                  ]}
-                >
-                  <View style={styles.circleHeaderRow}>
-                    <View style={[styles.avatarBox, { backgroundColor: colors.primary }]}>
-                      <Text style={[styles.avatarText, { color: colors.onPrimary }]}>
-                        {getInitials(circle.name)}
-                      </Text>
-                    </View>
-                    <View style={styles.circleInfo}>
-                      <Text numberOfLines={1} style={[styles.circleName, { color: colors.text }]}>
-                        {circle.name}
-                      </Text>
-                      <Text style={[styles.circleHandle, { color: colors.subtle }]}>
-                        @{circle.handle} ·{' '}
-                        {t.home.circleMembersCount.replace(
-                          '{count}',
-                          String(circle.memberCount || 1),
-                        )}
-                      </Text>
-                    </View>
-                    <ChevronRight size={18} color={colors.subtle} />
+            {circles.map((circle) => (
+              <TouchableOpacity
+                key={circle.id}
+                activeOpacity={0.8}
+                onPress={() => handleOpenCircle(circle)}
+                accessibilityRole="button"
+                accessibilityLabel={circle.name}
+                style={[
+                  styles.circleItemCard,
+                  { backgroundColor: colors.surface, borderColor: colors.hairline },
+                ]}
+              >
+                <View style={styles.circleHeaderRow}>
+                  <View style={[styles.avatarBox, { backgroundColor: colors.primary }]}>
+                    <Text style={[styles.avatarText, { color: colors.onPrimary }]}>
+                      {getInitials(circle.name)}
+                    </Text>
                   </View>
+                  <View style={styles.circleInfo}>
+                    <Text numberOfLines={1} style={[styles.circleName, { color: colors.text }]}>
+                      {circle.name}
+                    </Text>
+                    <Text style={[styles.circleHandle, { color: colors.subtle }]}>
+                      @{circle.handle} ·{' '}
+                      {t.home.circleMembersCount.replace(
+                        '{count}',
+                        String(circle.memberCount),
+                      )}
+                    </Text>
+                  </View>
+                  <ChevronRight size={18} color={colors.subtle} />
+                </View>
 
-                  {/* Channel previews */}
+                {circle.channels.length > 0 && (
                   <View style={[styles.channelsList, { borderTopColor: colors.hairline }]}>
-                    {channels.map((chan) => (
-                      <View key={chan.id} style={styles.channelRow}>
+                    {circle.channels.map((channel) => (
+                      <View key={channel.id} style={styles.channelRow}>
                         <Hash size={14} color={colors.sage} />
                         <Text style={[styles.channelName, { color: colors.text }]}>
-                          {chan.name}
+                          {channel.name}
                         </Text>
-                        <Text numberOfLines={1} style={[styles.channelTopic, { color: colors.subtle }]}>
-                          · {chan.topic || t.circle.generalChannelTopic}
-                        </Text>
+                        {channel.topic && (
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.channelTopic, { color: colors.subtle }]}
+                          >
+                            {channel.topic}
+                          </Text>
+                        )}
                       </View>
                     ))}
                   </View>
-                </TouchableOpacity>
-              );
-            })}
+                )}
+              </TouchableOpacity>
+            ))}
           </View>
         )}
       </ScrollView>
@@ -171,11 +209,30 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
-  headerSubtitle: { fontSize: 12, fontWeight: '500', marginTop: 2 },
   content: {
     padding: 20,
     paddingTop: Platform.OS === 'ios' ? 104 : 88,
     paddingBottom: 110,
+  },
+  stateContainer: {
+    minHeight: 320,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    gap: 14,
+  },
+  stateText: {
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  emptyActions: {
+    width: '100%',
+    gap: 10,
+    marginTop: 4,
+  },
+  actionButton: {
+    width: '100%',
+    minHeight: 48,
   },
   emptyBox: {
     borderRadius: 28,
@@ -187,16 +244,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 16, fontWeight: '700', marginBottom: 6, textAlign: 'center' },
   desc: { fontSize: 13, textAlign: 'center', lineHeight: 18, marginBottom: 16 },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  badgeText: { fontSize: 11, fontWeight: '600' },
   circlesList: {
     gap: 14,
   },

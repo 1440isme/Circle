@@ -7535,3 +7535,41 @@
 - **AI Errors / Hallucinations Found:** None recorded.
 - **Commit:** Pending
 - **PR:** Pending
+
+## AI-0231: Improve Mobile Circle Navigation and Native Call Entry
+
+- **Date:** 2026-11-29 11:16:28
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** No issue number provided.
+- **Purpose:** Shorten the path from Overview to group chat, align shared mobile controls with CIRCLE's design, and restore incoming-call routing and native media.
+- **Prompt Summary:** Keep cross-Circle Overview and direct chat entry, audit mobile functionality, and update the active branch from the latest remote develop before continuing.
+- **Files Affected:** Mobile Overview, tabs, root navigator, Circle workspace, chat and call stages, shared mobile controls and dialogs, call hooks, shared VI/EN localization, authentication regression tests, site map, and chat capability reference.
+- **AI-Generated Portion:** Mobile navigation and design changes, single ownership of shared Circle dialogs, native media and signaling integration, OAuth-only regression coverage, and documentation.
+- **Human Modifications:** The developer approved the navigation model and specified the existing work branch, up-to-date develop baseline, and current Frosted-Flat design.
+- **Verification Method:** Shared package builds, mobile TypeScript check, Android and iOS Expo bundles, Web production build, and Expo Router smoke checks for chat, Circle switching, Calendar destinations, and incoming calls. Backend build passed and all 265 tests across 15 suites passed. Backend watch started with local PostgreSQL and Redis on port 4107 and returned the expected unauthenticated HTTP 401. The local mobile Google status reported disabled because the mobile OAuth redirect URI was missing. Native device UI, OAuth provider sign-in, push delivery, and two-device media were not exercised.
+- **Official Source Checked:** Local Expo Router, React Native Modal, react-native-webrtc interfaces, and CIRCLE playbooks.
+- **Security & License Check:** Existing member-scoped Circle and call entry points are reused. No dependencies added. Repository secret check passed.
+- **AI Errors / Hallucinations Found:** The initial branch used a stale local develop reference, causing the generated Prisma Client to disagree with the password login code. The existing feature branch was updated to freshly fetched develop at `53c467e`. Existing password-hash handling was retained and covered by tests for password and Google-only sign-in. Expo Go later reported a native emitter error because opening an idle Circle evaluated WebRTC. The call stage now mounts only for an active session, and WebRTC is loaded lazily after checking the native module. A mocked hook check verified idle, unsupported, and supported runtimes.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0232: Apply Web User Design Patterns to CIRCLE Mobile
+
+- **Date:** 2026-11-29 12:23:55
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** No issue number provided.
+- **Purpose:** Align native account and Circle screens with the current Web User design system.
+- **Prompt Summary:** Treat the responsive Web User interface as the visual reference for the mobile app.
+- **Files Affected:** Mobile typography, auth screens and controls, workspace and chat headers, notifications, profile and Circle settings, shared dialogs, tool cards, call controls, Inter font assets and license, and bilingual accessibility strings.
+- **AI-Generated Portion:** Native styles and component changes mapped to the existing Web User components.
+- **Human Modifications:** The user identified incorrect shapes and specified Web User as the source of truth.
+- **Verification Method:** Mobile TypeScript, Android and iOS Expo bundling, Web production build, backend build, and 265 backend tests. The bundled Inter font version was compared with the Web User font asset, and glyph coverage includes Vietnamese. Native device visual comparison is pending.
+- **Official Source Checked:** Repository Web User Header, ChannelChatView, authentication pages, settings, profile, notification popover, and shared UI dialogs. Packaged SIL Open Font License for Inter.
+- **Security & License Check:** No changes to the backend or Admin interface for this design pass. The mobile Expo Font dependency declares the version already installed in the workspace. Repository secret check passed.
+- **AI Errors / Hallucinations Found:** The first typecheck caught a native ScrollView ref type and a mismatch between the workspace's ReactNode definitions. Both were corrected and typecheck passed.
+- **Commit:** Pending
+- **PR:** Pending

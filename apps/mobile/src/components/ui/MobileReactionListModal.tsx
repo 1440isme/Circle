@@ -2,12 +2,12 @@ import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   Image as RNImage,
 } from 'react-native';
+import { Text } from './UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Smile } from 'lucide-react-native';
 import { Emoji } from './Emoji';

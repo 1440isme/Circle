@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
   Keyboard,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { MapPin, X, Search } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { searchLocationsUnified, sanitizeLocationQuery, UnifiedLocationItem } from '@circle/shared';

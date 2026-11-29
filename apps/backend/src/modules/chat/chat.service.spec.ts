@@ -585,6 +585,13 @@ describe('ChatService — Module 4 Realtime Group Messaging', () => {
       expect(res.success).toBe(true);
       expect(res.data.messages).toHaveLength(1);
       expect(res.data.messages[0]!.content).toContain('đồ án');
+      expect(mockPrisma.message.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            NOT: { content: { startsWith: '[CALL_SUMMARY]:' } },
+          }),
+        }),
+      );
     });
   });
 
