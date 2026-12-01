@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   Image,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   Modal,
   FlatList,
@@ -16,12 +15,12 @@ import {
   Linking,
   Alert,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import {
   FolderOpen,
-  ArrowLeft,
   Plus,
   Trash2,
   X,
@@ -61,6 +60,7 @@ import { uploadMobileMedia } from '../../services/storage-upload.service';
 import { SharedAlbumEntity, PhotoEntity, MediaHubResponse } from '@circle/types';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 import { copyTextSafe } from '../../utils/clipboard';
 
 interface MobileAlbumsViewProps {
@@ -1036,35 +1036,18 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             gap: 8,
           }}
         >
-          {/* Row 1: Back + Album Title + Search Icon + Filter + Thêm ảnh + 3 Dots (More) */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {/* Back button */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              onPress={() => {
-                setIsConfirmingDeleteAlbum(false);
-                setIsSelectionMode(false);
-                setSelectedPhotoIds(new Set());
-                setSelectedAlbum(null);
-                loadAlbums();
-              }}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
-              accessibilityLabel={t.common.back}
-            >
-              <ArrowLeft size={16} color={colors.text} />
-            </TouchableOpacity>
-
-            {/* Album Title (display only, rename is inside 3 dots menu) */}
-            <View style={{ flex: 1, minWidth: 0, paddingHorizontal: 4 }}>
-              <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>
-                {selectedAlbum.albumTitle}
-              </Text>
-            </View>
-
+          <MobileUtilityHeader
+            title={selectedAlbum.albumTitle}
+            position="relative"
+            onBack={() => {
+              setIsConfirmingDeleteAlbum(false);
+              setIsSelectionMode(false);
+              setSelectedPhotoIds(new Set());
+              setSelectedAlbum(null);
+              loadAlbums();
+            }}
+            containerStyle={{ gap: 6 }}
+          >
             {/* ScanSearch Icon: Tìm kiếm bằng hình ảnh trong album */}
             <TouchableOpacity
               activeOpacity={0.8}
@@ -1127,7 +1110,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             >
               <MoreVertical size={16} color={colors.text} />
             </TouchableOpacity>
-          </View>
+          </MobileUtilityHeader>
         </View>
 
         {/* Inline 2-step Confirm Bar for Deleting Album */}
@@ -1876,32 +1859,18 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           gap: 8,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {/* Clean Back Button (< icon only, NO 'Tiện ích nhóm' text!) */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => onBack?.()}
-            style={[
-              styles.headerIconBtn,
-              { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-            ]}
-            accessibilityLabel={t.common.back}
-          >
-            <ArrowLeft size={16} color={colors.text} />
-          </TouchableOpacity>
-
-          {/* TAB TITLE: CÓ TÊN GẦN NÚT QUAY LẠI CHO CẢ 3 TAB */}
-          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>
-              {activeTab === 'media'
-                ? t.collab.tabMedia
-                : activeTab === 'links'
-                ? t.collab.tabLinks
-                : t.collab.tabFiles}
-            </Text>
-          </View>
-
+        <MobileUtilityHeader
+          title={
+            activeTab === 'media'
+              ? t.collab.tabMedia
+              : activeTab === 'links'
+              ? t.collab.tabLinks
+              : t.collab.tabFiles
+          }
+          position="relative"
+          onBack={() => onBack?.()}
+          containerStyle={{ gap: 6 }}
+        >
           {/* TAB MEDIA: ScanSearch Icon */}
           {activeTab === 'media' && (
             <TouchableOpacity
@@ -1954,7 +1923,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           >
             <Filter size={15} color={hasActiveFilters ? colors.onPrimary : colors.subtle} />
           </TouchableOpacity>
-        </View>
+        </MobileUtilityHeader>
 
         {/* Row 2: Expandable Search Bar in Media Hub (khi nào ấn vào icon tìm kiếm mới mở rộng ra) */}
         {(activeTab === 'links' || activeTab === 'files') && isHubSearchOpen && (
@@ -3036,7 +3005,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       width: photoSize,
       height: photoSize,
       margin: 3,
-      borderRadius: 10,
+      borderRadius: webUserRadius.button,
       overflow: 'hidden',
       backgroundColor: colors.wash,
     },
@@ -3102,7 +3071,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : 'rgba(220, 38, 38, 0.08)',
       borderWidth: 1,
       borderColor: '#DC2626',
-      borderRadius: 10,
+      borderRadius: webUserRadius.button,
       paddingHorizontal: 12,
       paddingVertical: 8,
       marginBottom: 12,
@@ -3123,7 +3092,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
     },
     input: {
       borderWidth: 1,
-      borderRadius: 10,
+      borderRadius: webUserRadius.button,
       paddingHorizontal: 12,
       paddingVertical: 8,
       fontSize: 13,
@@ -3146,7 +3115,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
     submitBtn: {
       paddingHorizontal: 16,
       paddingVertical: 9,
-      borderRadius: 10,
+      borderRadius: webUserRadius.button,
       minWidth: 100,
       alignItems: 'center',
       justifyContent: 'center',
@@ -3334,7 +3303,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       alignItems: 'center',
       gap: 12,
       padding: 12,
-      borderRadius: 16,
+      borderRadius: webUserRadius.surface,
       borderWidth: 1,
       marginBottom: 10,
     },

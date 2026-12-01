@@ -7,7 +7,6 @@ import {
   Clock,
   MapPin,
   Bell,
-  Users,
   Check,
   HelpCircle,
   Lock,
@@ -36,6 +35,7 @@ import {
   serializeRecurrence,
   RecurrenceConfig,
 } from '../tools/calendar-recurrence';
+import { ChatActivityCard } from './ChatActivityCard';
 
 export interface CalendarEventChatEmbedProps {
   eventData: CalendarEventMessagePayload;
@@ -265,17 +265,14 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
 
   // Compute RSVP interaction logs
   const rsvpLogs = useMemo(() => {
-    const list: Array<{ id: string; text: string }> = [];
+    const list: Array<{
+      id: string;
+      text: string;
+      userId?: string;
+      actorName: string;
+      status: EventRsvpStatus;
+    }> = [];
     const name = eventData.eventTitle || t.collab.calendarEventFallback || 'lịch hẹn';
-
-    // Creator / initial created log
-    const creator = isSenderMe ? (t.collab.meLabel || 'Bạn') : (eventData.creatorName || senderDisplayName || t.collab.memberDefault || 'Thành viên');
-    list.push({
-      id: 'created',
-      text: isSenderMe
-        ? (t.collab.eventCreatedLogMe || 'Bạn đã tạo lịch hẹn "{title}"').replace('{title}', name)
-        : (t.collab.eventCreatedLog || '{creator} đã tạo lịch hẹn "{title}"').replace('{creator}', creator).replace('{title}', name),
-    });
 
     const userRsvps = rsvps?.userRsvps || [];
     userRsvps.forEach((u: any, idx: number) => {
@@ -298,12 +295,29 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
       list.push({
         id: `${u.userId || idx}-${u.status}`,
         text,
+        userId: u.userId,
+        actorName: actor,
+        status: u.status,
       });
     });
 
     return list;
-  }, [rsvps?.userRsvps, eventData.eventTitle, eventData.creatorName, isSenderMe, currentUserId, senderDisplayName, t]);
+  }, [rsvps?.userRsvps, eventData.eventTitle, isSenderMe, currentUserId, t]);
 
+  const visibleRsvpLogs = rsvpLogs.filter((log) => {
+    if (lastAction.type !== 'RSVP_UPDATED' || log.status !== lastAction.rsvpStatus) {
+      return true;
+    }
+
+    if (lastAction.actorUserId) {
+      return log.userId !== lastAction.actorUserId;
+    }
+
+    const actorName = lastAction.actorName === 'Bạn'
+      ? t.collab.meLabel || 'Bạn'
+      : lastAction.actorName;
+    return log.actorName !== actorName;
+  });
   const myRsvp = useMemo(() => {
     const found = rsvps?.userRsvps?.find((u) => u.userId && u.userId === currentUserId)?.status;
     if (found) return found;
@@ -468,117 +482,72 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     eventData.eventTitle,
   ]);
 
-  // Chỉ có thẻ gốc (CREATED / REMINDER) mới hiển thị thẻ sự kiện.
-  // Các thông báo hệ thống phụ (UPDATED, CANCELLED, DELETED) sẽ chỉ hiển thị dòng text thông báo duy nhất.
+  const eventLogs = [
+    ...visibleRsvpLogs,
+    { id: 'latest-event-activity', text: systemMessageText },
+  ];
+  const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(-1);
+
+  // Secondary event activity is already recorded in the event card footer.
   const showCard =
     (eventData.action === 'CREATED' || eventData.action === 'REMINDER') &&
     eventData.latestAction !== 'DELETED';
 
   if (!showCard) {
-    return (
-      <div className="w-full flex items-center justify-center my-2 select-none">
-        <div className="flex items-center justify-center gap-1.5 text-xs text-circle-slate dark:text-circle-dark-muted font-medium">
-          <span>{systemMessageText}</span>
-          <span className="opacity-60">…</span>
-          <button
-            type="button"
-            onClick={handleOpenCalendar}
-            className="text-circle-primary dark:text-circle-dark-primary font-bold hover:underline cursor-pointer transition-colors"
-          >
-            Xem
-          </button>
-        </div>
-      </div>
-    );
+    return null;
   }
+
+  const eventStatus = (
+    <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${
+      isCancelled || isEnded
+        ? 'bg-circle-wash text-circle-slate dark:bg-circle-dark-wash dark:text-circle-dark-muted'
+        : 'bg-circle-primary/10 text-circle-primary dark:text-circle-dark-primary'
+    }`}>
+      {isCancelled
+        ? t.collab.eventCancelledTag
+        : isEnded
+        ? t.collab.eventStatusEnded
+        : isHappeningNow
+        ? t.collab.eventStatusOngoing
+        : t.collab.eventStatusUpcoming}
+    </span>
+  );
+  const activityLogs = (
+    <div className="flex w-full flex-col items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted">
+      {displayedEventLogs.map((log) => (
+        <div key={log.id} className="flex max-w-full items-center justify-center gap-1.5">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-circle-primary opacity-80" />
+          <span className="truncate">{log.text}</span>
+        </div>
+      ))}
+      {eventLogs.length > 1 && (
+        <button
+          type="button"
+          onClick={() => setIsExpandedLogs(!isExpandedLogs)}
+          className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold text-circle-primary transition-colors hover:bg-circle-primary/10 active:scale-95 dark:text-circle-dark-primary"
+        >
+          <span>
+            {isExpandedLogs
+              ? (t.common.collapse || 'Thu gọn')
+              : (t.common.viewMoreCount?.replace('{count}', String(eventLogs.length - 1)) || `Xem thêm (${eventLogs.length - 1})`)}
+          </span>
+          {isExpandedLogs ? (
+            <ChevronUp className="h-2.5 w-2.5" />
+          ) : (
+            <ChevronDown className="h-2.5 w-2.5" />
+          )}
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className="w-full max-w-sm mx-auto transition-all select-text">
-      {/* 1. Dòng thông báo hệ thống nằm phía trên thẻ (System Message động) */}
-      <div className="flex items-center justify-center gap-1.5 text-xs text-circle-slate dark:text-circle-dark-muted mb-2 font-medium select-none">
-        <span>{systemMessageText}</span>
-        <span className="opacity-60">…</span>
-        <button
-          type="button"
-          onClick={handleOpenCalendar}
-          className="text-circle-primary dark:text-circle-dark-primary font-bold hover:underline cursor-pointer transition-colors"
-        >
-          Xem
-        </button>
-      </div>
-
-      {/* Thẻ sự kiện - Cấu trúc và Style chuẩn theo Live Wheel Embed Card */}
-      <div className="w-full rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-white via-emerald-50/30 to-teal-50/20 dark:from-circle-dark-surface dark:via-circle-dark-card dark:to-emerald-950/20 p-4 shadow-lg shadow-emerald-500/5 transition-all hover:border-emerald-500/50">
-        {/* Top Header Card */}
-        <div className="flex items-center justify-between pb-3 border-b border-circle-hairline/80 dark:border-circle-dark-hairline gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <CalendarDays className="w-4.5 h-4.5" />
-            </div>
-            <h4
-              title={eventData.eventTitle}
-              className={`text-sm font-black text-circle-charcoal dark:text-circle-dark-text tracking-tight truncate ${
-                isCancelled ? 'line-through text-rose-500/80 dark:text-rose-400/80' : ''
-              }`}
-            >
-              {eventData.eventTitle}
-            </h4>
-          </div>
-
-          {isCancelled ? (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 shrink-0">
-              {locale === 'vi' ? 'Đã hủy' : 'Cancelled'}
-            </span>
-          ) : isEnded ? (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-circle-wash dark:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted border border-circle-hairline/60 shrink-0">
-              {locale === 'vi' ? 'Đã kết thúc' : 'Ended'}
-            </span>
-          ) : isHappeningNow ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{locale === 'vi' ? 'Đang diễn ra' : 'HAPPENING'}</span>
-            </span>
-          ) : (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20 shrink-0">
-              {locale === 'vi' ? 'Sắp tới' : 'Upcoming'}
-            </span>
-          )}
-        </div>
-
-        {/* Creator Info */}
-        <div className="py-3 flex items-center gap-2.5">
-          {senderAvatarUrl || (eventData as any)?.creatorAvatar ? (
-            <img
-              src={senderAvatarUrl || (eventData as any)?.creatorAvatar || ''}
-              alt={senderDisplayName || eventData.creatorName}
-              className="w-9 h-9 rounded-full object-cover border border-circle-hairline dark:border-circle-dark-hairline shrink-0"
-            />
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
-              {(senderDisplayName || eventData.creatorName)?.charAt(0) || 'U'}
-            </div>
-          )}
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-circle-slate dark:text-circle-dark-muted leading-tight truncate">
-              <span className="font-bold text-circle-charcoal dark:text-circle-dark-text">
-                {senderDisplayName || eventData.creatorName}
-              </span>{' '}
-              {locale === 'vi' ? 'đã tạo lịch hẹn cho nhóm' : 'created an event for the circle'}
-            </p>
-            <div className="flex items-center gap-1.5 mt-1 text-[11px] text-circle-slate dark:text-circle-dark-muted font-medium">
-              <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>
-                {yesUsers.length > 0
-                  ? locale === 'vi'
-                    ? `${yesUsers.length} người tham gia`
-                    : `${yesUsers.length} participants`
-                  : locale === 'vi'
-                  ? 'Chưa có người tham gia'
-                  : 'No participants yet'}
-              </span>
-            </div>
-          </div>
-        </div>
+      <ChatActivityCard
+        title={eventData.eventTitle || t.collab.calendarEventFallback}
+        status={eventStatus}
+        footer={activityLogs}
+      >
 
         {/* Event Details: Time & Location & Note */}
         <div className="pb-3 space-y-2">
@@ -715,41 +684,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
             <ArrowRight className="w-4 h-4 ml-0.5" />
           </button>
         )}
-      </div>
-
-      {/* Inline Activity Logs for RSVP changes */}
-      {rsvpLogs.length > 0 && (
-        <div className="mt-2.5 flex flex-col items-center gap-1 text-center select-none">
-          {(isExpandedLogs ? rsvpLogs : [rsvpLogs[rsvpLogs.length - 1]]).map((log) => (
-            <div
-              key={log.id}
-              className="flex items-center justify-center gap-1.5 text-[11px] text-circle-slate dark:text-circle-dark-muted font-medium"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 opacity-80" />
-              <span>{log.text}</span>
-            </div>
-          ))}
-
-          {rsvpLogs.length > 1 && (
-            <button
-              type="button"
-              onClick={() => setIsExpandedLogs(!isExpandedLogs)}
-              className="inline-flex items-center gap-1 mt-0.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-circle-primary dark:text-circle-dark-primary bg-circle-primary/10 hover:bg-circle-primary/15 transition-all cursor-pointer active:scale-95"
-            >
-              <span>
-                {isExpandedLogs
-                  ? (t.common.collapse || 'Thu gọn')
-                  : (t.common.viewMoreCount?.replace('{count}', String(rsvpLogs.length)) || `Xem thêm (${rsvpLogs.length})`)}
-              </span>
-              {isExpandedLogs ? (
-                <ChevronUp className="w-2.5 h-2.5" />
-              ) : (
-                <ChevronDown className="w-2.5 h-2.5" />
-              )}
-            </button>
-          )}
-        </div>
-      )}
+      </ChatActivityCard>
 
       {/* ===================================================================
           MODAL XÁC NHẬN PHẠM VI BÌNH CHỌN CHO SỰ KIỆN LẶP LẠI

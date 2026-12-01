@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator, DeviceEventEmitter } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Image, ActivityIndicator, DeviceEventEmitter } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import { Compass, Users, ArrowRight } from 'lucide-react-native';
 import { LiveWheelMessagePayload, LiveWheelSession } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { joinLiveWheelApi } from '../../services/circle-tools.service';
+import { MobileChatActivityCard } from './MobileChatActivityCard';
 
 export interface MobileLiveWheelChatEmbedProps {
   content: string;
@@ -16,12 +18,10 @@ export interface MobileLiveWheelChatEmbedProps {
 export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> = ({
   content,
   circleId,
-  isSenderMe = false,
   onOpenLiveWheel,
 }) => {
-  const { colors, resolvedTheme } = useThemeStore();
-  const isDark = resolvedTheme === 'dark';
-  const { locale } = useLanguageStore();
+  const { colors } = useThemeStore();
+  const { locale, t } = useLanguageStore();
 
   const [isJoining, setIsJoining] = useState(false);
 
@@ -59,121 +59,52 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
     }
   };
 
-  return (
-    <View
+  const title = payload.wheelTitle || (locale === 'vi' ? 'Vòng quay ngẫu nhiên' : 'Random Wheel');
+  const status = (
+    <Text
       style={[
-        styles.cardContainer,
+        styles.status,
         {
-          backgroundColor: isDark ? colors.elevated : '#FFFFFF',
-          borderColor: isFinished
-            ? (isDark ? '#334155' : '#E2E8F0')
-            : (isDark ? `${colors.primary}50` : '#99F6E4'),
+          color: isFinished ? colors.subtle : colors.primary,
+          backgroundColor: isFinished ? colors.wash : `${colors.primary}18`,
         },
       ]}
     >
-      {/* Header */}
-      <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
-        <View style={styles.headerLeft}>
-          <View
-            style={[
-              styles.iconBox,
-              {
-                backgroundColor: isFinished
-                  ? (isDark ? '#334155' : '#F1F5F9')
-                  : `${colors.primary}20`,
-              },
-            ]}
-          >
-            <Compass
-              size={18}
-              color={isFinished ? (isDark ? '#64748B' : '#94A3B8') : colors.primary}
-            />
-          </View>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {payload.wheelTitle || (locale === 'vi' ? 'Vòng quay ngẫu nhiên' : 'Random Wheel')}
+      {isFinished ? t.collab.pollClosedBadge : t.collab.liveBadge}
+    </Text>
+  );
+  const activityLog = (
+    <View style={styles.creatorRow}>
+      {payload.creatorAvatar ? (
+        <Image source={{ uri: payload.creatorAvatar }} style={styles.avatar} />
+      ) : (
+        <View style={[styles.avatarFallback, { backgroundColor: `${colors.primary}20` }]}>
+          <Text style={[styles.avatarFallbackText, { color: colors.primary }]}>
+            {payload.creatorName?.charAt(0) || 'U'}
           </Text>
         </View>
+      )}
+      <Text style={[styles.creatorText, { color: colors.subtle }]}>
+        <Text style={[styles.creatorNameBold, { color: colors.text }]}>{payload.creatorName}</Text>{' '}
+        {locale === 'vi' ? 'đã mở phiên vòng quay ngẫu nhiên' : 'started a random wheel session'}
+      </Text>
+    </View>
+  );
 
-        {isFinished ? (
-          <View
-            style={[
-              styles.tagBadge,
-              {
-                backgroundColor: isDark ? '#334155' : '#F1F5F9',
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.tagBadgeText,
-                { color: isDark ? '#94A3B8' : '#64748B' },
-              ]}
-            >
-              {locale === 'vi' ? 'Đã kết thúc' : 'Ended'}
-            </Text>
-          </View>
-        ) : (
-          <View
-            style={[
-              styles.tagBadge,
-              {
-                backgroundColor: `${colors.primary}15`,
-              },
-            ]}
-          >
-            <View
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: '#10B981',
-                marginRight: 4,
-              }}
-            />
-            <Text
-              style={[
-                styles.tagBadgeText,
-                { color: colors.primary },
-              ]}
-            >
-              LIVE
-            </Text>
-          </View>
-        )}
+  return (
+    <MobileChatActivityCard title={title} status={status} footer={activityLog}>
+      <View style={styles.participantsRow}>
+        <Users size={13} color={colors.primary} />
+        <Text style={[styles.participantsCountText, { color: colors.subtle }]}>
+          {participantsCount > 0
+            ? locale === 'vi'
+              ? `${participantsCount} người đang tham gia`
+              : `${participantsCount} participants`
+            : locale === 'vi'
+            ? 'Chưa có người tham gia'
+            : 'No participants'}
+        </Text>
       </View>
-
-      {/* Creator Info */}
-      <View style={styles.creatorRow}>
-        {payload.creatorAvatar ? (
-          <Image source={{ uri: payload.creatorAvatar }} style={styles.avatar} />
-        ) : (
-          <View style={[styles.avatarFallback, { backgroundColor: `${colors.primary}25` }]}>
-            <Text style={[styles.avatarFallbackText, { color: colors.primary }]}>
-              {payload.creatorName?.charAt(0) || 'U'}
-            </Text>
-          </View>
-        )}
-        <View style={styles.creatorTextCol}>
-          <Text style={[styles.creatorText, { color: colors.text }]}>
-            <Text style={styles.creatorNameBold}>{payload.creatorName}</Text>{' '}
-            {locale === 'vi' ? 'đã mở phiên vòng quay ngẫu nhiên' : 'started a random wheel session'}
-          </Text>
-          <View style={styles.participantsRow}>
-            <Users size={12} color={colors.primary} />
-            <Text style={[styles.participantsCountText, { color: colors.subtle }]}>
-              {participantsCount > 0
-                ? locale === 'vi'
-                  ? `${participantsCount} người đang tham gia`
-                  : `${participantsCount} participants`
-                : locale === 'vi'
-                ? 'Chưa có người tham gia'
-                : 'No participants'}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Avatars Stack */}
       {participantsCount > 0 && (
         <View style={styles.avatarStackRow}>
           {participants.slice(0, 5).map((p, idx) => (
@@ -182,8 +113,8 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
               style={[
                 styles.stackedAvatar,
                 {
-                  borderColor: isDark ? colors.elevated : '#FFFFFF',
-                  backgroundColor: `${colors.primary}30`,
+                  borderColor: colors.surface,
+                  backgroundColor: `${colors.primary}20`,
                 },
               ]}
             >
@@ -203,8 +134,6 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
           )}
         </View>
       )}
-
-      {/* Join Button */}
       <TouchableOpacity
         activeOpacity={0.85}
         disabled={isJoining || isFinished}
@@ -212,130 +141,77 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
         style={[
           styles.joinBtn,
           {
-            backgroundColor: isFinished
-              ? (isDark ? '#334155' : '#E2E8F0')
-              : colors.primary,
+            backgroundColor: isFinished ? colors.wash : colors.primary,
           },
         ]}
       >
         {isJoining ? (
-          <ActivityIndicator size="small" color="#FFFFFF" />
+          <ActivityIndicator size="small" color={colors.onPrimary} />
         ) : (
           <>
-            <Compass
-              size={15}
-              color={isFinished ? (isDark ? '#94A3B8' : '#64748B') : '#FFFFFF'}
-            />
+            <Compass size={15} color={isFinished ? colors.subtle : colors.onPrimary} />
             <Text
               style={[
                 styles.joinBtnText,
-                { color: isFinished ? (isDark ? '#94A3B8' : '#64748B') : '#FFFFFF' },
+                { color: isFinished ? colors.subtle : colors.onPrimary },
               ]}
             >
               {isFinished
                 ? (locale === 'vi' ? 'Phiên đã kết thúc' : 'Stage Closed')
                 : (locale === 'vi' ? 'Tham gia vòng quay' : 'Join Wheel')}
             </Text>
-            {!isFinished && <ArrowRight size={14} color="#FFFFFF" />}
+            {!isFinished && <ArrowRight size={14} color={colors.onPrimary} />}
           </>
         )}
       </TouchableOpacity>
-    </View>
+    </MobileChatActivityCard>
   );
 };
 
 const styles = StyleSheet.create({
-  cardContainer: {
-    width: '100%',
-    maxWidth: 320,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    padding: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-    marginVertical: 4,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  headerSubtitle: {
-    fontSize: 9.5,
+  status: {
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    fontSize: 10,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-  },
-  tagBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 10,
-  },
-  tagBadgeText: {
-    fontSize: 9.5,
-    fontWeight: 'bold',
   },
   creatorRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
+    justifyContent: 'center',
+    gap: 8,
+    width: '100%',
   },
   avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
   },
   avatarFallback: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarFallbackText: {
-    fontSize: 13,
+    fontSize: 10,
     fontWeight: 'bold',
   },
-  creatorTextCol: {
-    flex: 1,
-  },
   creatorText: {
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 10.5,
+    lineHeight: 15,
+    flexShrink: 1,
   },
   creatorNameBold: {
-    fontWeight: '800',
+    fontWeight: '700',
   },
   participantsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
+    gap: 6,
   },
   participantsCountText: {
     fontSize: 10.5,
@@ -344,7 +220,7 @@ const styles = StyleSheet.create({
   avatarStackRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingBottom: 10,
+    paddingVertical: 2,
   },
   stackedAvatar: {
     width: 24,
@@ -374,18 +250,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
+    minHeight: 44,
+    paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
+    borderRadius: 12,
   },
   joinBtnText: {
-    color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
 });

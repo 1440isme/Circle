@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReportEvidence, ReportPreview, ReportTarget, ModerationReason } from '@circle/types';
 import { mobileApiRequest, resolveMobileMediaUrl } from '../../services/api';
