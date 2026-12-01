@@ -7538,14 +7538,41 @@
 
 ## AI-0231: Improve Mobile Circle Navigation and Native Call Entry
 
-- **Date:** 2026-11-29 11:16:28
+- **Date:** 2026-11-29 11:16:28 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
-- **Related Issue:** No issue number provided.
+- **Related Issue:** #137 (Parent Epic: #64)
 - **Purpose:** Shorten the path from Overview to group chat, align shared mobile controls with CIRCLE's design, and restore incoming-call routing and native media.
 - **Prompt Summary:** Keep cross-Circle Overview and direct chat entry, audit mobile functionality, and update the active branch from the latest remote develop before continuing.
-- **Files Affected:** Mobile Overview, tabs, root navigator, Circle workspace, chat and call stages, shared mobile controls and dialogs, call hooks, shared VI/EN localization, authentication regression tests, site map, and chat capability reference.
+- **Files Affected:**
+  - `apps/mobile/app/(tabs)/_layout.tsx`
+  - `apps/mobile/app/(tabs)/index.tsx`
+  - `apps/mobile/app/(tabs)/circles.tsx`
+  - `apps/mobile/app/(tabs)/messages.tsx`
+  - `apps/mobile/app/(tabs)/create.tsx`
+  - `apps/mobile/app/_layout.tsx`
+  - `apps/mobile/app/circle/[id].tsx`
+  - `apps/mobile/src/components/common/MobilePillNavigation.tsx`
+  - `apps/mobile/src/components/common/MobileUtilityHeader.tsx`
+  - `apps/mobile/src/components/common/HeaderControls.tsx`
+  - `apps/mobile/src/components/common/Button.tsx`
+  - `apps/mobile/src/components/common/Input.tsx`
+  - `apps/mobile/src/components/circle/CircleSwitcherModal.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/call/MobileCallStageModal.tsx`
+  - `apps/mobile/src/hooks/use-call-queries.ts`
+  - `apps/mobile/src/hooks/use-native-circle-call.ts`
+  - `apps/mobile/src/stores/circle.store.ts`
+  - `apps/backend/src/modules/auth/auth.service.spec.ts`
+  - `apps/backend/src/modules/auth/google-auth.service.spec.ts`
+  - `apps/backend/src/modules/chat/chat.service.ts`
+  - `apps/backend/src/modules/chat/chat.service.spec.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `.agents/SITEMAP.md`
+  - `docs/capabilities/chat-messaging.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Mobile navigation and design changes, single ownership of shared Circle dialogs, native media and signaling integration, OAuth-only regression coverage, and documentation.
 - **Human Modifications:** The developer approved the navigation model and specified the existing work branch, up-to-date develop baseline, and current Frosted-Flat design.
 - **Verification Method:** Shared package builds, mobile TypeScript check, Android and iOS Expo bundles, Web production build, and Expo Router smoke checks for chat, Circle switching, Calendar destinations, and incoming calls. Backend build passed and all 265 tests across 15 suites passed. Backend watch started with local PostgreSQL and Redis on port 4107 and returned the expected unauthenticated HTTP 401. The local mobile Google status reported disabled because the mobile OAuth redirect URI was missing. Native device UI, OAuth provider sign-in, push delivery, and two-device media were not exercised.
@@ -7555,16 +7582,73 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0232: Apply Web User Design Patterns to CIRCLE Mobile
 
-- **Date:** 2026-11-29 12:23:55
+- **Date:** 2026-11-29 12:23:55 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
-- **Related Issue:** No issue number provided.
+- **Related Issue:** #137 (Parent Epic: #64)
 - **Purpose:** Align native account and Circle screens with the current Web User design system.
 - **Prompt Summary:** Treat the responsive Web User interface as the visual reference for the mobile app.
-- **Files Affected:** Mobile typography, auth screens and controls, workspace and chat headers, notifications, profile and Circle settings, shared dialogs, tool cards, call controls, Inter font assets and license, and bilingual accessibility strings.
+- **Files Affected:**
+  - `apps/mobile/src/components/ui/UserTypography.tsx`
+  - `apps/mobile/src/components/ui/control-styles.ts`
+  - `apps/mobile/app/(auth)/login.tsx`
+  - `apps/mobile/app/(auth)/register.tsx`
+  - `apps/mobile/app/(auth)/verify-otp.tsx`
+  - `apps/mobile/src/components/auth/AuthCard.tsx`
+  - `apps/mobile/src/components/auth/PasswordComplexityChecklist.tsx`
+  - `apps/mobile/src/components/auth/PasswordRecoveryWizard.tsx`
+  - `apps/mobile/app/notifications.tsx`
+  - `apps/mobile/src/components/notifications/MobileNotificationCenterModal.tsx`
+  - `apps/mobile/src/services/notifications.service.ts`
+  - `apps/mobile/app/(tabs)/profile.tsx`
+  - `apps/mobile/src/components/profile/EditProfileModal.tsx`
+  - `apps/mobile/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `apps/mobile/src/components/circle/CircleManagementModal.tsx`
+  - `apps/mobile/src/components/circle/CreateCircleModal.tsx`
+  - `apps/mobile/src/components/circle/JoinCircleModal.tsx`
+  - `apps/mobile/src/components/chat/MobileChatActivityCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileChatLocationCard.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPlanningCard.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`
+  - `apps/mobile/src/components/chat/MobileLiveWheelChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileLiveWheelOverlay.tsx`
+  - `apps/mobile/src/components/chat/MobileLiveWheelPickerModal.tsx`
+  - `apps/mobile/src/components/chat/PinnedMessagesModal.tsx`
+  - `apps/mobile/src/components/chat/SearchMessagesModal.tsx`
+  - `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+  - `apps/mobile/src/components/tools/MobileAnonymousView.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/tools/MobileLocationSearchInput.tsx`
+  - `apps/mobile/src/components/tools/MobileLocationView.tsx`
+  - `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/tools/MobileUpcomingEventsFeed.tsx`
+  - `apps/mobile/src/components/tools/MobileWheelView.tsx`
+  - `apps/mobile/src/components/moment/MomentHistoryView.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `apps/mobile/src/components/moderation/MobileMyReports.tsx`
+  - `apps/mobile/src/components/moderation/MobileReportDialog.tsx`
+  - `apps/mobile/app/support.tsx`
+  - `apps/mobile/src/components/support/MobileSupportPanel.tsx`
+  - `apps/mobile/src/components/ui/Emoji.tsx`
+  - `apps/mobile/src/components/ui/FullEmojiPickerModal.tsx`
+  - `apps/mobile/src/components/ui/MobileActionChoiceModal.tsx`
+  - `apps/mobile/src/components/ui/MobileConfirmModal.tsx`
+  - `apps/mobile/src/components/ui/MobileReactionListModal.tsx`
+  - `apps/mobile/assets/fonts/Inter-Variable.ttf`
+  - `apps/mobile/assets/fonts/Inter-LICENSE.txt`
+  - `apps/mobile/package.json`
+  - `docs/capabilities/notifications.md`
+  - `docs/ai-usage/log.md`
+  - Web User chat and settings components, mobile app configuration, and remaining shared dialogs
 - **AI-Generated Portion:** Native styles and component changes mapped to the existing Web User components.
 - **Human Modifications:** The user identified incorrect shapes and specified Web User as the source of truth.
 - **Verification Method:** Mobile TypeScript, Android and iOS Expo bundling, Web production build, backend build, and 265 backend tests. The bundled Inter font version was compared with the Web User font asset, and glyph coverage includes Vietnamese. Native device visual comparison is pending.
@@ -7573,3 +7657,5 @@
 - **AI Errors / Hallucinations Found:** The first typecheck caught a native ScrollView ref type and a mismatch between the workspace's ReactNode definitions. Both were corrected and typecheck passed.
 - **Commit:** Pending
 - **PR:** Pending
+
+---
