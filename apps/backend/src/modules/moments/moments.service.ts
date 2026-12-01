@@ -18,6 +18,48 @@ import { MomentEntity, MessageEntity } from '@circle/types';
 import { ImageKitStorageService, mapMomentMedia, parsePrivateMedia } from '../storage/imagekit-storage.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
 
+const MOMENT_INCLUDE = {
+  author: {
+    select: {
+      id: true,
+      email: true,
+      profile: {
+        select: {
+          displayName: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  },
+  visibilities: {
+    include: {
+      circle: {
+        select: {
+          id: true,
+          name: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  },
+  reactions: {
+    orderBy: { createdAt: 'desc' as const },
+    include: {
+      user: {
+        select: {
+          id: true,
+          profile: {
+            select: {
+              displayName: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
 @Injectable()
 export class MomentsService {
   constructor(
@@ -158,43 +200,30 @@ export class MomentsService {
           create: dto.circleIds.map((circleId) => ({ circleId })),
         },
       },
-      include: {
-        author: {
-          select: {
-            id: true,
-            email: true,
-            profile: {
-              select: {
-                displayName: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        visibilities: {
-          include: {
-            circle: {
-              select: {
-                id: true,
-                name: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        reactions: true,
-      },
+      include: MOMENT_INCLUDE,
     });
 
     await this.notificationEvents?.notifyMoment(userId, moment.id, dto.circleIds);
 
-    return this.transformMoments([moment], userId)[0]!;
+    const formatted = this.transformMoments([moment], userId)[0]!;
+    this.chatGateway.broadcastMomentNew?.(dto.circleIds, formatted);
+
+    return formatted;
+  }
+
+  private resolvePageLimit(limit?: number): number {
+    if (!limit || !Number.isFinite(limit)) return 50;
+    return Math.min(Math.max(Math.trunc(limit), 1), 50);
   }
 
   /**
    * GET /api/v1/moments/feed — Get aggregated moments feed from all Circles user belongs to
    */
-  async getFeed(userId: string, _locale: Locale = 'vi'): Promise<MomentEntity[]> {
+  async getFeed(
+    userId: string,
+    _locale: Locale = 'vi',
+    pagination?: { cursor?: string; limit?: number },
+  ): Promise<MomentEntity[]> {
     // 1. Get all circles user is currently a member of
     const memberships = await this.prisma.circleMember.findMany({
       where: { userId },
@@ -205,6 +234,9 @@ export class MomentsService {
     if (circleIds.length === 0) {
       return [];
     }
+
+    const take = this.resolvePageLimit(pagination?.limit);
+    const cursor = pagination?.cursor?.trim();
 
     // 2. Fetch moments visible to at least one of user's circles
     const moments = await this.prisma.moment.findMany({
@@ -217,48 +249,9 @@ export class MomentsService {
         },
       },
       orderBy: { createdAt: 'desc' },
-      take: 50,
-      include: {
-        author: {
-          select: {
-            id: true,
-            email: true,
-            profile: {
-              select: {
-                displayName: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        visibilities: {
-          include: {
-            circle: {
-              select: {
-                id: true,
-                name: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        reactions: {
-          orderBy: { createdAt: 'desc' },
-          include: {
-            user: {
-              select: {
-                id: true,
-                profile: {
-                  select: {
-                    displayName: true,
-                    avatarUrl: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
+      take,
+      ...(cursor && { skip: 1, cursor: { id: cursor } }),
+      include: MOMENT_INCLUDE,
     });
 
     return this.transformMoments(moments, userId);
@@ -267,54 +260,22 @@ export class MomentsService {
   /**
    * GET /api/v1/moments/me — Get user's personal moments archive/history (Owner moments)
    */
-  async getMyMoments(userId: string): Promise<MomentEntity[]> {
+  async getMyMoments(
+    userId: string,
+    pagination?: { cursor?: string; limit?: number },
+  ): Promise<MomentEntity[]> {
+    const take = this.resolvePageLimit(pagination?.limit);
+    const cursor = pagination?.cursor?.trim();
+
     const moments = await this.prisma.moment.findMany({
       where: {
         authorId: userId,
         deletedAt: null,
       },
       orderBy: { createdAt: 'desc' },
-      include: {
-        author: {
-          select: {
-            id: true,
-            email: true,
-            profile: {
-              select: {
-                displayName: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        visibilities: {
-          include: {
-            circle: {
-              select: {
-                id: true,
-                name: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        reactions: {
-          orderBy: { createdAt: 'desc' },
-          include: {
-            user: {
-              select: {
-                id: true,
-                profile: {
-                  select: {
-                    displayName: true,
-                    avatarUrl: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
+      take,
+      ...(cursor && { skip: 1, cursor: { id: cursor } }),
+      include: MOMENT_INCLUDE,
     });
 
     return this.transformMoments(moments, userId);
@@ -323,7 +284,12 @@ export class MomentsService {
   /**
    * GET /api/v1/moments/circle/:circleId — Get moments shared within a specific Circle
    */
-  async getByCircle(userId: string, circleId: string, locale: Locale = 'vi'): Promise<MomentEntity[]> {
+  async getByCircle(
+    userId: string,
+    circleId: string,
+    locale: Locale = 'vi',
+    pagination?: { cursor?: string; limit?: number },
+  ): Promise<MomentEntity[]> {
     const dict = locales[locale] || locales.vi;
 
     // Verify user is a member of this Circle
@@ -336,6 +302,9 @@ export class MomentsService {
       throw new ForbiddenException(dict.circle.privateForbidden);
     }
 
+    const take = this.resolvePageLimit(pagination?.limit);
+    const cursor = pagination?.cursor?.trim();
+
     const moments = await this.prisma.moment.findMany({
       where: {
         deletedAt: null,
@@ -344,48 +313,9 @@ export class MomentsService {
         },
       },
       orderBy: { createdAt: 'desc' },
-      take: 50,
-      include: {
-        author: {
-          select: {
-            id: true,
-            email: true,
-            profile: {
-              select: {
-                displayName: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        visibilities: {
-          include: {
-            circle: {
-              select: {
-                id: true,
-                name: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        reactions: {
-          orderBy: { createdAt: 'desc' },
-          include: {
-            user: {
-              select: {
-                id: true,
-                profile: {
-                  select: {
-                    displayName: true,
-                    avatarUrl: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
+      take,
+      ...(cursor && { skip: 1, cursor: { id: cursor } }),
+      include: MOMENT_INCLUDE,
     });
 
     return this.transformMoments(moments, userId);
@@ -410,16 +340,12 @@ export class MomentsService {
     });
 
     if (!moment || moment.deletedAt) {
-      throw new NotFoundException(dict.auth.userNotFound);
+      throw new NotFoundException(dict.moments.momentNotFound);
     }
 
     // Author cannot react to their own moment
     if (moment.authorId === userId) {
-      throw new ForbiddenException(
-        locale === 'vi'
-          ? 'Người đăng bài không thể tự thả cảm xúc cho khoảnh khắc của chính mình'
-          : 'Authors cannot react to their own moments',
-      );
+      throw new ForbiddenException(dict.moments.cannotReactOwnMoment);
     }
 
     // Verify user has access to this moment (member of at least one visible circle)
@@ -456,19 +382,16 @@ export class MomentsService {
 
       if (matchSame) {
         // Tapped same emoji -> toggled off
-        return { reacted: false, emoji };
-      } else {
-        // Tapped different emoji -> switch to new emoji
-        await this.prisma.momentReaction.create({
-          data: {
-            momentId,
-            userId,
-            emoji,
-          },
+        this.chatGateway.broadcastMomentReaction?.(circleIds, {
+          momentId,
+          userId,
+          emoji,
+          reacted: false,
         });
-        return { reacted: true, emoji };
+        return { reacted: false, emoji };
       }
-    } else {
+
+      // Tapped different emoji -> switch to new emoji
       await this.prisma.momentReaction.create({
         data: {
           momentId,
@@ -476,8 +399,29 @@ export class MomentsService {
           emoji,
         },
       });
+      this.chatGateway.broadcastMomentReaction?.(circleIds, {
+        momentId,
+        userId,
+        emoji,
+        reacted: true,
+      });
       return { reacted: true, emoji };
     }
+
+    await this.prisma.momentReaction.create({
+      data: {
+        momentId,
+        userId,
+        emoji,
+      },
+    });
+    this.chatGateway.broadcastMomentReaction?.(circleIds, {
+      momentId,
+      userId,
+      emoji,
+      reacted: true,
+    });
+    return { reacted: true, emoji };
   }
 
   /**
@@ -488,10 +432,13 @@ export class MomentsService {
 
     const moment = await this.prisma.moment.findUnique({
       where: { id: momentId },
+      include: {
+        visibilities: { select: { circleId: true } },
+      },
     });
 
     if (!moment || moment.deletedAt) {
-      throw new NotFoundException(dict.auth.userNotFound);
+      throw new NotFoundException(dict.moments.momentNotFound);
     }
 
     if (moment.authorId !== userId) {
@@ -502,6 +449,11 @@ export class MomentsService {
       where: { id: momentId },
       data: { deletedAt: new Date() },
     });
+
+    const circleIds = Array.isArray(moment.visibilities)
+      ? moment.visibilities.map((v) => v.circleId)
+      : [];
+    this.chatGateway.broadcastMomentDeleted?.(circleIds, momentId);
 
     return { success: true };
   }
@@ -587,7 +539,7 @@ export class MomentsService {
       moment.author?.profile?.displayName || moment.author?.email?.split('@')[0] || 'User';
     const momentAuthorAvatar = moment.author?.profile?.avatarUrl || null;
     const quoteTitle = moment.caption
-      ? `Khoảnh khắc: "${moment.caption}"`
+      ? dict.moments.quoteMomentCaption.replace('{caption}', moment.caption)
       : dict.moments.quoteMomentAuthor.replace('{author}', momentAuthorName);
 
     const momentMetadata = JSON.stringify({

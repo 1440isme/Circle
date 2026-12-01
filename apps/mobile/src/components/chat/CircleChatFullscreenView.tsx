@@ -163,6 +163,7 @@ import { MobileCreatePollModal } from './MobileCreatePollModal';
 import { MobileLiveWheelPickerModal } from './MobileLiveWheelPickerModal';
 import { MobileLiveWheelOverlay } from './MobileLiveWheelOverlay';
 import { MobileLiveWheelChatEmbed } from './MobileLiveWheelChatEmbed';
+import { MobileCreateEventModal } from './MobileCreateEventModal';
 import * as Location from 'expo-location';
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -1792,6 +1793,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [isFullEmojiModalVisible, setIsFullEmojiModalVisible] = useState(false);
   const [targetReactMessageId, setTargetReactMessageId] = useState<string | null>(null);
   const [isCreatePollModalVisible, setIsCreatePollModalVisible] = useState(false);
+  const [isCreateEventModalVisible, setIsCreateEventModalVisible] = useState(false);
   const [isLiveWheelPickerVisible, setIsLiveWheelPickerVisible] = useState(false);
   const [isLocatingChat, setIsLocatingChat] = useState(false);
 
@@ -3289,6 +3291,28 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     activeOpacity={0.75}
                     onPress={() => {
                       setIsPlusMenuOpen(false);
+                      setIsCreateEventModalVisible(true);
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 12,
+                      minHeight: 46,
+                      paddingHorizontal: 14,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.hairline,
+                    }}
+                  >
+                    <Calendar size={18} color={colors.sage} />
+                    <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
+                      {t.collab?.createEventTitle || 'Tạo sự kiện mới'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setIsPlusMenuOpen(false);
                       setIsCreatePollModalVisible(true);
                     }}
                     style={{
@@ -4406,6 +4430,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             type: MessageType.TEXT,
           });
         }}
+      />
+      <MobileCreateEventModal
+        visible={isCreateEventModalVisible}
+        onClose={() => setIsCreateEventModalVisible(false)}
+        circleId={circleId}
       />
 
     </View>

@@ -381,8 +381,8 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
       {/* Input box trigger hiển thị dd/mm/yyyy HH:mm */}
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full flex items-center justify-between rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas px-2.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text focus:outline-hidden focus:ring-1 focus:ring-circle-sage cursor-pointer select-none transition-all ${
-          isOpen ? 'ring-1 ring-circle-sage border-circle-sage' : 'hover:border-circle-sage/60'
+        className={`w-full flex items-center justify-between rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-2.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text focus:outline-none cursor-pointer select-none transition-all ${
+          isOpen ? 'border-circle-primary/70 ring-1 ring-circle-primary/20' : 'hover:border-circle-primary/50'
         } ${className}`}
       >
         <span

@@ -48,12 +48,23 @@ export function computePlanningSheetSummary(
     const title = (c.columnTitle || '').toLowerCase();
     return (
       title.includes('tiền') ||
-      title.includes('chi') ||
+      title.includes('đã chi') ||
+      title.includes('chi phí') ||
+      title === 'chi' ||
       title.includes('amount') ||
+      title.includes('cost') ||
+      title.includes('expense amount') ||
       title.includes('giá') ||
       title.includes('phí')
     );
   });
+  const summaryCurrencyCols =
+    templateType === 'trip'
+      ? currencyCols.filter((column) => {
+          const title = column.columnTitle.toLowerCase();
+          return title.includes('dự kiến') || title.includes('estimated');
+        })
+      : currencyCols;
   const checkboxCols = columns.filter((c) => {
     if (c.columnType === 'checkbox') return true;
     const title = (c.columnTitle || '').toLowerCase();
@@ -66,10 +77,10 @@ export function computePlanningSheetSummary(
   });
 
   let totalVnd = 0;
-  let hasCurrency = currencyCols.length > 0;
+  const hasCurrency = summaryCurrencyCols.length > 0;
 
   if (hasCurrency) {
-    const curColIds = new Set(currencyCols.map((c) => c.id));
+    const curColIds = new Set(summaryCurrencyCols.map((c) => c.id));
     rows.forEach((row) => {
       row.cells.forEach((cell) => {
         if (curColIds.has(cell.columnId)) {
@@ -116,13 +127,20 @@ export function computePlanningSheetSummary(
   const completionPercent =
     totalCheckboxes > 0 ? Math.round((completedCheckboxes / totalCheckboxes) * 100) : undefined;
 
-  const validMemberCount = Math.max(1, memberCount);
-  const splitPerPerson = hasCurrency ? Math.round(totalVnd / validMemberCount) : undefined;
+  const validMemberCount = Number.isFinite(memberCount) ? Math.max(0, Math.floor(memberCount)) : 0;
+  const splitPerPerson = hasCurrency
+    ? validMemberCount > 0
+      ? Math.round(totalVnd / validMemberCount)
+      : 0
+    : undefined;
 
   // Generate concise summary text
   let summaryText = '';
   if (hasCurrency && totalVnd > 0) {
-    summaryText = `Tổng chi: ${formatVnd(totalVnd)} • ${formatVnd(splitPerPerson || 0)}/người`;
+    summaryText =
+      templateType === 'trip'
+        ? `Dự kiến: ${formatVnd(totalVnd)} • ${formatVnd(splitPerPerson || 0)}/người`
+        : `Tổng chi: ${formatVnd(totalVnd)} • ${formatVnd(splitPerPerson || 0)}/người`;
   } else if (hasCheckboxes && totalCheckboxes > 0) {
     summaryText = `Hoàn thành ${completedCheckboxes}/${totalCheckboxes} (${completionPercent}%)`;
   } else {

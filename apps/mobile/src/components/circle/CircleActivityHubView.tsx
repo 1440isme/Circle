@@ -51,7 +51,6 @@ export type ToolKey =
   | 'planning'
   | 'location'
   | 'poll'
-  | 'wheel'
   | 'anonymous';
 
 interface CircleActivityHubViewProps {
@@ -658,7 +657,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
               <Calendar size={18} color={colors.sage} />
             </View>
             <Text style={[styles.toolGridLabel, { color: colors.text }]}>
-              {locale === 'vi' ? 'Lịch hẹn' : 'Calendar'}
+              {locale === 'vi' ? 'Lịch nhóm' : 'Calendar'}
             </Text>
           </TouchableOpacity>
 

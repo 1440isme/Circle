@@ -662,6 +662,7 @@ export function useCalendarEventsQuery(
   circleId: string | null,
   month?: number,
   year?: number,
+  options?: { enabled?: boolean },
 ) {
   return useQuery({
     queryKey: TOOLS_KEYS.calendar(circleId || '', month, year),
@@ -676,7 +677,7 @@ export function useCalendarEventsQuery(
       );
       return res.data;
     },
-    enabled: !!circleId,
+    enabled: !!circleId && (options?.enabled ?? true),
   });
 }
 

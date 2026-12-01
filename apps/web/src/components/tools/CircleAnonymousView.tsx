@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Heart,
   Plus,
@@ -62,41 +62,41 @@ const THEMES: ThemeConfig[] = [
     id: 'sunset',
     name: 'Hoàng hôn',
     bgGradient:
-      'bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/70 dark:from-[#2A1B12] dark:via-[#332014] dark:to-[#26160E] border-amber-200/80 dark:border-amber-500/35',
-    textColor: 'text-amber-950 dark:text-amber-100',
-    tagColor: 'bg-amber-500/15 text-amber-900 dark:bg-amber-400/20 dark:text-amber-200',
+      'bg-gradient-to-br from-amber-100 via-orange-50 to-amber-100 border-amber-200/90 shadow-xs',
+    textColor: 'text-amber-950',
+    tagColor: 'bg-amber-500/20 text-amber-900',
   },
   {
     id: 'ocean',
     name: 'Đại dương',
     bgGradient:
-      'bg-gradient-to-br from-sky-50 via-cyan-50 to-blue-100/70 dark:from-[#0E2333] dark:via-[#132C3F] dark:to-[#0C1E2B] border-sky-200/80 dark:border-sky-500/35',
-    textColor: 'text-sky-950 dark:text-sky-100',
-    tagColor: 'bg-sky-500/15 text-sky-900 dark:bg-sky-400/20 dark:text-sky-200',
+      'bg-gradient-to-br from-sky-100 via-cyan-50 to-blue-100 border-sky-200/90 shadow-xs',
+    textColor: 'text-sky-950',
+    tagColor: 'bg-sky-500/20 text-sky-900',
   },
   {
     id: 'lavender',
     name: 'Oải hương',
     bgGradient:
-      'bg-gradient-to-br from-purple-50 via-fuchsia-50 to-indigo-100/70 dark:from-[#231533] dark:via-[#2C1A3F] dark:to-[#1E112B] border-purple-200/80 dark:border-purple-500/35',
-    textColor: 'text-purple-950 dark:text-purple-100',
-    tagColor: 'bg-purple-500/15 text-purple-900 dark:bg-purple-400/20 dark:text-purple-200',
+      'bg-gradient-to-br from-purple-100 via-fuchsia-50 to-indigo-100 border-purple-200/90 shadow-xs',
+    textColor: 'text-purple-950',
+    tagColor: 'bg-purple-500/20 text-purple-900',
   },
   {
     id: 'rose',
     name: 'Hoa hồng',
     bgGradient:
-      'bg-gradient-to-br from-pink-50 via-rose-50 to-red-100/70 dark:from-[#2E141E] dark:via-[#381824] dark:to-[#261018] border-pink-200/80 dark:border-pink-500/35',
-    textColor: 'text-pink-950 dark:text-pink-100',
-    tagColor: 'bg-pink-500/15 text-pink-900 dark:bg-pink-400/20 dark:text-pink-200',
+      'bg-gradient-to-br from-pink-100 via-rose-50 to-red-100 border-pink-200/90 shadow-xs',
+    textColor: 'text-pink-950',
+    tagColor: 'bg-pink-500/20 text-pink-900',
   },
   {
     id: 'mint',
     name: 'Bạc hà',
     bgGradient:
-      'bg-gradient-to-br from-emerald-50 via-teal-50 to-emerald-100/70 dark:from-[#0E261E] dark:via-[#133026] dark:to-[#0B2019] border-emerald-200/80 dark:border-emerald-500/35',
-    textColor: 'text-emerald-950 dark:text-emerald-100',
-    tagColor: 'bg-emerald-500/15 text-emerald-900 dark:bg-emerald-400/20 dark:text-emerald-200',
+      'bg-gradient-to-br from-emerald-100 via-teal-50 to-green-100 border-emerald-200/90 shadow-xs',
+    textColor: 'text-emerald-950',
+    tagColor: 'bg-emerald-500/20 text-emerald-900',
   },
 ];
 
@@ -156,6 +156,34 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
   const [selectedTheme, setSelectedTheme] = useState('sunset');
   const [fullEmojiTargetPostId, setFullEmojiTargetPostId] = useState<string | null>(null);
   const [deletePostId, setDeletePostId] = useState<string | null>(null);
+  const [hoveredReactionPostId, setHoveredReactionPostId] = useState<string | null>(null);
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleReactionMouseEnter = (postId: string) => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+    setHoveredReactionPostId(postId);
+  };
+
+  const handleReactionMouseLeave = () => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+    }
+    // Giữ cảm xúc nổi lên trong 1.5s trước khi ẩn
+    hoverTimeoutRef.current = setTimeout(() => {
+      setHoveredReactionPostId(null);
+    }, 1500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimeoutRef.current) {
+        clearTimeout(hoverTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const { data: posts = [], isLoading } = useAnonymousPostsQuery(circleId);
   const createMutation = useCreateAnonymousPostMutation(circleId);
@@ -321,7 +349,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                         <button
                           type="button"
                           onClick={() => setDeletePostId(post.id)}
-                          className="p-1 text-circle-slate dark:text-circle-dark-muted hover:text-red-500 dark:hover:text-red-400 transition-colors opacity-60 hover:opacity-100"
+                          className="p-1 text-black/40 hover:text-red-500 transition-colors opacity-60 hover:opacity-100"
                           title={t.collab.anonymousRemoveTooltip}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -329,7 +357,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                       </div>
 
                       <div className="flex gap-2 min-w-0">
-                        <Quote className="h-4 w-4 opacity-30 shrink-0 mt-0.5" />
+                        <Quote className="h-4 w-4 opacity-30 shrink-0 mt-0.5 text-black/40" />
                         <p
                           className={`text-xs font-medium leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word] min-w-0 flex-1 ${theme.textColor}`}
                         >
@@ -339,91 +367,122 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                     </div>
 
                     {/* Chân thiệp: Đẩy phần thả reaction xuống góc trái thay cho text "Điều muốn nói", góc phải là ngày giờ */}
-                    <div className="mt-3 pt-2.5 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2">
+                    <div className="mt-3 pt-2.5 border-t border-black/10 flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        {(post.reactions || []).map((rx) => (
-                          <button
-                            key={rx.emoji}
-                            type="button"
-                            onClick={() => handleToggleReaction(post.id, rx.emoji)}
-                            className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                              rx.userReacted
-                                ? 'bg-circle-primary/15 dark:bg-circle-primary/25 border-circle-primary/40 text-circle-primary dark:text-circle-primary shadow-2xs scale-105'
-                                : 'bg-white/80 dark:bg-circle-dark-surface/80 border-black/10 dark:border-white/10 text-circle-slate dark:text-circle-dark-muted hover:border-black/25 dark:hover:border-white/25'
-                            }`}
-                            title={locale === 'vi' ? `Biểu cảm ${rx.emoji}` : `React ${rx.emoji}`}
-                          >
-                            <Emoji emoji={rx.emoji} size={13} />
-                            <span className="text-[10px] font-bold">{rx.count}</span>
-                          </button>
-                        ))}
+                        {(() => {
+                          const myReaction = post.reactions?.find((r) => r.userReacted);
+                          const isHovered = hoveredReactionPostId === post.id;
+                          const otherReactions = (post.reactions || []).filter(
+                            (rx) => rx.emoji !== myReaction?.emoji && !rx.userReacted
+                          );
 
-                        {/* Nút phản hồi: Thay thế icon đã chọn vào vị trí trái tim, Hover ra floating quick reaction toolbar */}
-                        <div className="relative group/react flex items-center">
-                          {(() => {
-                            const myReaction = post.reactions?.find((r) => r.userReacted);
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleReaction(post.id, myReaction ? myReaction.emoji : '❤️')}
-                                className={`flex items-center justify-center h-6 w-6 rounded-full border transition-all cursor-pointer ${
-                                  myReaction
-                                    ? 'bg-circle-primary/15 dark:bg-circle-primary/25 border-circle-primary/50 text-circle-primary dark:text-circle-primary shadow-2xs scale-105'
-                                    : 'bg-white/80 dark:bg-circle-dark-surface/80 border-black/10 dark:border-white/10 text-circle-slate dark:text-circle-dark-muted hover:text-rose-500 hover:border-rose-400/50 hover:scale-110 active:scale-95'
-                                }`}
-                                title={
-                                  myReaction
-                                    ? (locale === 'vi' ? `Đã thả ${myReaction.emoji} (Click để gỡ)` : `Reacted ${myReaction.emoji} (Click to remove)`)
-                                    : (locale === 'vi' ? 'Thả tim (Click để thích, di chuột để chọn biểu cảm)' : 'Heart (Click to react, hover for more)')
-                                }
+                          return (
+                            <>
+                              {/* Nút phản hồi CHÍNH (ở vị trí trái tim): Rê chuột sẽ ấy cảm xúc lên (1-2s), ấn thả thì thay thế vào trái tim này, ko viền nền xanh */}
+                              <div
+                                className="relative flex items-center"
+                                onMouseEnter={() => handleReactionMouseEnter(post.id)}
+                                onMouseLeave={handleReactionMouseLeave}
                               >
-                                {myReaction ? (
-                                  <Emoji emoji={myReaction.emoji} size={14} />
-                                ) : (
-                                  <Heart className="h-3.5 w-3.5" />
-                                )}
-                              </button>
-                            );
-                          })()}
-
-                          {/* Quick Emoji Toolbar khi hover (nổi trên nút tim) */}
-                          <div className="absolute bottom-full left-0 mb-1.5 hidden group-hover/react:flex items-center gap-0.5 p-1 rounded-full border border-black/10 dark:border-white/10 bg-white/95 dark:bg-circle-dark-surface/95 backdrop-blur-md shadow-lg z-30 pointer-events-auto">
-                            {PROMINENT_QUICK_EMOJIS.map((em) => {
-                              const isSelected = post.reactions?.some((r) => r.emoji === em && r.userReacted);
-                              return (
                                 <button
-                                  key={em}
                                   type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleToggleReaction(post.id, em);
+                                  onClick={() => {
+                                    setHoveredReactionPostId(null);
+                                    handleToggleReaction(post.id, myReaction ? myReaction.emoji : '❤️');
                                   }}
-                                  className={`flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-transform hover:scale-125 active:scale-95 cursor-pointer ${
-                                    isSelected ? 'scale-110 bg-black/5 dark:bg-white/10' : ''
+                                  className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                                    myReaction
+                                      ? 'bg-white/90 border-black/15 shadow-2xs text-slate-800 scale-105'
+                                      : 'bg-white/80 border-black/10 text-slate-600 hover:text-rose-500 hover:border-rose-400/50 hover:scale-105 active:scale-95'
                                   }`}
-                                  title={locale === 'vi' ? `Thả ${em}` : `React ${em}`}
+                                  title={
+                                    myReaction
+                                      ? (locale === 'vi' ? `Đã thả ${myReaction.emoji} (Click để gỡ)` : `Reacted ${myReaction.emoji} (Click to remove)`)
+                                      : (locale === 'vi' ? 'Thả tim (Click để thích, rê chuột để chọn biểu cảm)' : 'Heart (Click to react, hover for more)')
+                                  }
                                 >
-                                  <Emoji emoji={em} size={15} />
+                                  {myReaction ? (
+                                    <>
+                                      <Emoji emoji={myReaction.emoji} size={14} />
+                                      {myReaction.count > 0 && (
+                                        <span className="text-[10px] font-bold text-slate-700">
+                                          {myReaction.count}
+                                        </span>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <Heart className="h-3.5 w-3.5" />
+                                  )}
                                 </button>
-                              );
-                            })}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setFullEmojiTargetPostId(post.id);
-                              }}
-                              className="flex h-6 w-6 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:bg-black/5 dark:hover:bg-white/10 hover:text-circle-charcoal dark:hover:text-white transition-colors cursor-pointer"
-                              title={t.emoji.addOtherEmoji}
-                            >
-                              <Smile className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
+
+                                {/* Quick Emoji Toolbar khi hover (nổi trên nút tim, giữ 1.5s mượt mà) */}
+                                {isHovered && (
+                                  <div
+                                    className="absolute bottom-full left-0 mb-2 flex items-center gap-0.5 p-1 rounded-full border border-black/10 bg-white/95 backdrop-blur-md shadow-lg z-30 pointer-events-auto animate-in fade-in slide-in-from-bottom-2 duration-150 before:absolute before:-bottom-2.5 before:left-0 before:right-0 before:h-3"
+                                    onMouseEnter={() => {
+                                      if (hoverTimeoutRef.current) {
+                                        clearTimeout(hoverTimeoutRef.current);
+                                        hoverTimeoutRef.current = null;
+                                      }
+                                    }}
+                                    onMouseLeave={handleReactionMouseLeave}
+                                  >
+                                    {PROMINENT_QUICK_EMOJIS.map((em) => {
+                                      const isSelected = myReaction?.emoji === em;
+                                      return (
+                                        <button
+                                          key={em}
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setHoveredReactionPostId(null);
+                                            handleToggleReaction(post.id, em);
+                                          }}
+                                          className={`flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/5 transition-transform hover:scale-125 active:scale-95 cursor-pointer ${
+                                            isSelected ? 'scale-110 bg-black/10' : ''
+                                          }`}
+                                          title={locale === 'vi' ? `Thả ${em}` : `React ${em}`}
+                                        >
+                                          <Emoji emoji={em} size={15} />
+                                        </button>
+                                      );
+                                    })}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setHoveredReactionPostId(null);
+                                        setFullEmojiTargetPostId(post.id);
+                                      }}
+                                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-600 hover:bg-black/5 hover:text-black transition-colors cursor-pointer"
+                                      title={t.emoji.addOtherEmoji}
+                                    >
+                                      <Smile className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Các reactions khác của thành viên khác */}
+                              {otherReactions.map((rx) => (
+                                <button
+                                  key={rx.emoji}
+                                  type="button"
+                                  onClick={() => handleToggleReaction(post.id, rx.emoji)}
+                                  className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-all cursor-pointer bg-white/80 border-black/10 text-slate-700 hover:border-black/25"
+                                  title={locale === 'vi' ? `Biểu cảm ${rx.emoji}` : `React ${rx.emoji}`}
+                                >
+                                  <Emoji emoji={rx.emoji} size={13} />
+                                  <span className="text-[10px] font-bold">{rx.count}</span>
+                                </button>
+                              ))}
+                            </>
+                          );
+                        })()}
                       </div>
 
                       {/* Góc phải: Thời gian đăng */}
-                      <span className="text-[10px] opacity-70 font-medium tracking-tight shrink-0">
+                      <span className="text-[10px] text-black/60 font-medium tracking-tight shrink-0">
                         {formatPostDate(post.postedAt)}
                       </span>
                     </div>
@@ -507,7 +566,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder={t.collab.anonymousContentExample}
-                  className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 text-xs text-circle-charcoal dark:text-circle-dark-text focus:outline-hidden focus:ring-1 focus:ring-circle-sage"
+                  className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 text-xs text-circle-charcoal dark:text-circle-dark-text focus:outline-none focus:ring-1 focus:ring-circle-primary"
                 />
                 <div className="text-right text-[10px] text-circle-slate dark:text-circle-dark-muted mt-1">
                   {t.collab.anonymousCharCount.replace('{count}', String(content.length))}

@@ -30,7 +30,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { CameraView, CameraType, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
-import { VideoView, useVideoPlayer } from 'expo-video';
 import * as Location from 'expo-location';
 import { File, Paths, Directory } from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
@@ -76,6 +75,8 @@ import {
   Smile,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useQueryClient } from '@tanstack/react-query';
+import { getMobileSocket } from '../../services/socket';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
@@ -94,7 +95,9 @@ import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
 import { MomentHistoryView, resolveMomentLocation } from './MomentHistoryView';
-import { PROMINENT_QUICK_EMOJIS } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, parseMomentPhotoParts } from '@circle/shared';
+import { styles } from './moments.styles';
+import { MomentVideoPlayer } from './MomentVideoPlayer';
 
 
 const isExpoGo =
@@ -177,28 +180,10 @@ export function getCompositeBrandingPosition(cornerIdx: number = 1) {
 }
 
 export function parseMomentPhotos(rawUrl?: string | null): { mainUrl: string; pipUrl: string | null; cornerIndex: number } {
-  if (!rawUrl) return { mainUrl: '', pipUrl: null, cornerIndex: 0 };
-  let mainPart = rawUrl;
-  let pipUrl: string | null = null;
-  let cornerIndex = 0;
-
-  if (rawUrl.includes('#pip=')) {
-    const parts = rawUrl.split('#pip=');
-    mainPart = parts[0] || '';
-    const pipPart = decodeURIComponent(parts[1] || '');
-    let pip = pipPart;
-    if (pipPart.includes('#corner=')) {
-      const pipSplit = pipPart.split('#corner=');
-      pip = pipSplit[0] || '';
-      cornerIndex = parseInt(pipSplit[1] || '0', 10) || 0;
-    }
-    pip = pip.split('#')[0] || '';
-    pipUrl = resolveMobileMediaUrl(pip) || null;
-  }
-  mainPart = mainPart.split('#')[0] || '';
+  const { mainPart, pipPart, cornerIndex } = parseMomentPhotoParts(rawUrl);
   return {
     mainUrl: resolveMobileMediaUrl(mainPart),
-    pipUrl,
+    pipUrl: pipPart ? resolveMobileMediaUrl(pipPart) : null,
     cornerIndex,
   };
 }
@@ -214,7 +199,7 @@ export function formatMomentRelativeTime(dateInput?: string | Date | null, local
 
   const tMoments = useLanguageStore.getState().t?.moments;
 
-  // Vừa xong / just now
+  // Vá»«a xong / just now
   if (diffSec < 60 && diffSec >= -10) {
     return tMoments?.justNow || '';
   }
@@ -222,7 +207,7 @@ export function formatMomentRelativeTime(dateInput?: string | Date | null, local
   const diffMin = Math.floor(diffSec / 60);
   const diffHour = Math.floor(diffMin / 60);
 
-  // Cùng ngày hôm nay
+  // CÃ¹ng ngÃ y hÃ´m nay
   const isSameDay = date.toDateString() === now.toDateString();
 
   if (isSameDay) {
@@ -232,7 +217,7 @@ export function formatMomentRelativeTime(dateInput?: string | Date | null, local
     return (tMoments?.hoursAgoShort || '{h}h').replace('{h}', String(diffHour));
   }
 
-  // Khác ngày hôm nay: format theo locale hệ thống
+  // KhÃ¡c ngÃ y hÃ´m nay: format theo locale há»‡ thá»‘ng
   const dateLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
   const isSameYear = date.toDateString() === now.toDateString() ? true : date.getFullYear() === now.getFullYear();
   if (isSameYear) {
@@ -246,34 +231,6 @@ function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
-
-interface MomentVideoPlayerProps {
-  uri: string;
-  isMuted?: boolean;
-  style?: any;
-}
-
-const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({ uri, isMuted = true, style }) => {
-  const player = useVideoPlayer(uri, (p: any) => {
-    p.loop = true;
-    p.muted = isMuted;
-    p.play();
-  });
-
-  useEffect(() => {
-    player.muted = isMuted;
-  }, [player, isMuted]);
-
-  return (
-    <VideoView
-      player={player}
-      style={style}
-      contentFit="cover"
-      nativeControls={false}
-    />
-  );
-});
-MomentVideoPlayer.displayName = 'MomentVideoPlayer';
 
 export interface MomentFeedPipViewProps {
   pipUrl: string;
@@ -609,7 +566,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
           </TouchableOpacity>}
         </View>
 
-        {/* 1:1 Rounded Square Photo / Video with In-photo Caption Overlay & Dual View PiP (Nhấn giữ để mở tùy chọn) */}
+        {/* 1:1 Rounded Square Photo / Video with In-photo Caption Overlay & Dual View PiP (Nháº¥n giá»¯ Ä‘á»ƒ má»Ÿ tÃ¹y chá»n) */}
         <TouchableOpacity
           activeOpacity={1}
           delayLongPress={220}
@@ -628,7 +585,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
             </View>
           )}
 
-          {/* Khung nổi Dual View PiP trong Feed: Khởi tạo đúng góc khi chụp và hỗ trợ người xem vuốt 4 góc & chạm đổi trước/sau */}
+          {/* Khung ná»•i Dual View PiP trong Feed: Khá»Ÿi táº¡o Ä‘Ãºng gÃ³c khi chá»¥p vÃ  há»— trá»£ ngÆ°á»i xem vuá»‘t 4 gÃ³c & cháº¡m Ä‘á»•i trÆ°á»›c/sau */}
           {displayPip && (
             <MomentFeedPipView
               key={`${m.id}-${isSwapped ? 'swapped' : 'normal'}`}
@@ -643,7 +600,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
             />
           )}
 
-          {/* Chú thích của khoảnh khắc (co theo độ dài chữ, tối đa 2 dòng, nổi trên PiP) */}
+          {/* ChÃº thÃ­ch cá»§a khoáº£nh kháº¯c (co theo Ä‘á»™ dÃ i chá»¯, tá»‘i Ä‘a 2 dÃ²ng, ná»•i trÃªn PiP) */}
           {m.caption && !isReplyingThisMoment ? (
             <View style={styles.photoCaptionContainer} pointerEvents="none">
               <View style={styles.photoCaptionPill}>
@@ -654,7 +611,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
             </View>
           ) : null}
 
-          {/* Ô nhập phản hồi trực tiếp trên ảnh */}
+          {/* Ã” nháº­p pháº£n há»“i trá»±c tiáº¿p trÃªn áº£nh */}
           {isReplyingThisMoment && (
             <View style={styles.feedReplyOverlay} pointerEvents="box-none">
               <View style={styles.feedReplyPill}>
@@ -766,7 +723,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
                     );
                   })}
 
-                  {/* Vòng tròn +N nếu có trên 5 cảm xúc */}
+                  {/* VÃ²ng trÃ²n +N náº¿u cÃ³ trÃªn 5 cáº£m xÃºc */}
                   {m.reactions.length > 5 && (
                     <View
                       style={[
@@ -879,6 +836,34 @@ export function MomentsView({
     };
   }, []);
 
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    let isMounted = true;
+    let sockInstance: any = null;
+    const handleMomentRealtime = () => {
+      if (isMounted) {
+        queryClient.invalidateQueries({ queryKey: ['moments'] });
+      }
+    };
+
+    getMobileSocket().then((sock) => {
+      if (!isMounted || !sock) return;
+      sockInstance = sock;
+      sock.on('moment:new', handleMomentRealtime);
+      sock.on('moment:deleted', handleMomentRealtime);
+      sock.on('moment:reaction', handleMomentRealtime);
+    });
+
+    return () => {
+      isMounted = false;
+      if (sockInstance) {
+        sockInstance.off('moment:new', handleMomentRealtime);
+        sockInstance.off('moment:deleted', handleMomentRealtime);
+        sockInstance.off('moment:reaction', handleMomentRealtime);
+      }
+    };
+  }, [queryClient]);
+
   const flatListRef = useRef<FlatList<FeedItem>>(null);
   const cameraRef = useRef<CameraView>(null);
   const stableContainerHeightRef = useRef<number>(windowHeight - 170);
@@ -894,7 +879,7 @@ export function MomentsView({
     const showSub = Keyboard.addListener(showEvent, (e) => {
       isKeyboardOpenRef.current = true;
       setIsKeyboardVisible(true);
-      // Nâng nhẹ ảnh và khung chụp lên trên khi bàn phím mở để không bị che khuất ô nhập tin nhắn
+      // NÃ¢ng nháº¹ áº£nh vÃ  khung chá»¥p lÃªn trÃªn khi bÃ n phÃ­m má»Ÿ Ä‘á»ƒ khÃ´ng bá»‹ che khuáº¥t Ã´ nháº­p tin nháº¯n
       Animated.timing(keyboardShiftAnim, {
         toValue: -90,
         duration: e?.duration || 250,
@@ -905,7 +890,7 @@ export function MomentsView({
     const hideSub = Keyboard.addListener(hideEvent, (e) => {
       isKeyboardOpenRef.current = false;
       setIsKeyboardVisible(false);
-      // Trả ảnh và khung chụp về vị trí ban đầu
+      // Tráº£ áº£nh vÃ  khung chá»¥p vá» vá»‹ trÃ­ ban Ä‘áº§u
       Animated.timing(keyboardShiftAnim, {
         toValue: 0,
         duration: e?.duration || 200,
@@ -932,7 +917,7 @@ export function MomentsView({
   const pressStartTimeRef = useRef<number>(0);
   const longPressTriggeredRef = useRef<boolean>(false);
   const [capturedMediaType, setCapturedMediaType] = useState<'IMAGE' | 'VIDEO'>('IMAGE');
-  // Hybrid Dual-Photo Export State & Ref (dùng ghép 1 ảnh duy nhất khi Lưu / Chia sẻ)
+  // Hybrid Dual-Photo Export State & Ref (dÃ¹ng ghÃ©p 1 áº£nh duy nháº¥t khi LÆ°u / Chia sáº»)
   const [exportingCompositeData, setExportingCompositeData] = useState<{
     mainUri: string;
     pipUri?: string | null;
@@ -1005,13 +990,13 @@ export function MomentsView({
     });
   };
 
-  // Member Filter State (Trang 1..N: Lọc theo mọi người hoặc từng thành viên)
+  // Member Filter State (Trang 1..N: Lá»c theo má»i ngÆ°á»i hoáº·c tá»«ng thÃ nh viÃªn)
   const [internalMemberId, setInternalMemberId] = useState<string | 'all'>('all');
   const selectedMemberId = controlledMemberId !== undefined ? controlledMemberId : internalMemberId;
   const setSelectedMemberId = onSelectMemberId || setInternalMemberId;
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState<boolean>(false);
 
-  // Grid View Mode State (Chế độ xem lưới tất cả khoảnh khắc)
+  // Grid View Mode State (Cháº¿ Ä‘á»™ xem lÆ°á»›i táº¥t cáº£ khoáº£nh kháº¯c)
   const [isGridViewActive, setIsGridViewActive] = useState<boolean>(false);
   const [reportMomentId, setReportMomentId] = useState<string>();
   const [selectedMomentForAction, setSelectedMomentForAction] = useState<any | null>(null);
@@ -1060,29 +1045,29 @@ export function MomentsView({
 
   const canUseNativeConcurrent = hasNativeDualCam && isHardwareConcurrentSupported;
   // Zoom camera:
-  // Cam trước: Dưới 1x (< 0.04) là góc rộng toàn cảm biến (dạng khung icon), 0.06 tương ứng chuẩn 1.0x (đỡ gần, tự nhiên), phóng đại lên tới 5x (0.85)
-  // Cam sau: 0.00 tương ứng 0.5x (siêu rộng), 0.12 tương ứng 1.0x, 0.95 tương ứng 5.0x
-  const [cameraZoom, setCameraZoom] = useState<number>(0.06); // Mặc định ở 1x (0.06) cho cam trước
+  // Cam trÆ°á»›c: DÆ°á»›i 1x (< 0.04) lÃ  gÃ³c rá»™ng toÃ n cáº£m biáº¿n (dáº¡ng khung icon), 0.06 tÆ°Æ¡ng á»©ng chuáº©n 1.0x (Ä‘á»¡ gáº§n, tá»± nhiÃªn), phÃ³ng Ä‘áº¡i lÃªn tá»›i 5x (0.85)
+  // Cam sau: 0.00 tÆ°Æ¡ng á»©ng 0.5x (siÃªu rá»™ng), 0.12 tÆ°Æ¡ng á»©ng 1.0x, 0.95 tÆ°Æ¡ng á»©ng 5.0x
+  const [cameraZoom, setCameraZoom] = useState<number>(0.06); // Máº·c Ä‘á»‹nh á»Ÿ 1x (0.06) cho cam trÆ°á»›c
   const [isPinchingCamera, setIsPinchingCamera] = useState<boolean>(false);
   const pinchStartDistanceRef = useRef<number | null>(null);
   const pinchStartZoomRef = useRef<number>(0.0);
   const [availableLenses, setAvailableLenses] = useState<string[]>([]);
 
-  // Hiển thị giá trị tiêu cự thực tế góc trên bên phải chạy theo độ zoom của cam:
-  // - Cam trước: dưới 1x là dạng khung icon (góc rộng hơn), từ 1x trở lên ghi số bình thường (1x, 1.5x, 2x...)
-  // - Cam sau: ghi số bình thường (0.5x, 1x, 2x...)
+  // Hiá»ƒn thá»‹ giÃ¡ trá»‹ tiÃªu cá»± thá»±c táº¿ gÃ³c trÃªn bÃªn pháº£i cháº¡y theo Ä‘á»™ zoom cá»§a cam:
+  // - Cam trÆ°á»›c: dÆ°á»›i 1x lÃ  dáº¡ng khung icon (gÃ³c rá»™ng hÆ¡n), tá»« 1x trá»Ÿ lÃªn ghi sá»‘ bÃ¬nh thÆ°á»ng (1x, 1.5x, 2x...)
+  // - Cam sau: ghi sá»‘ bÃ¬nh thÆ°á»ng (0.5x, 1x, 2x...)
   const displayZoomText = (() => {
     if (cameraFacing === 'front') {
-      // Dưới 1x (< 0.04): là góc rộng hơn (hiển thị biểu tượng khung)
+      // DÆ°á»›i 1x (< 0.04): lÃ  gÃ³c rá»™ng hÆ¡n (hiá»ƒn thá»‹ biá»ƒu tÆ°á»£ng khung)
       if (cameraZoom < 0.04) return '';
-      // Từ 1x trở lên:
+      // Tá»« 1x trá»Ÿ lÃªn:
       const factor = 1.0 + ((cameraZoom - 0.06) / (0.85 - 0.06)) * 4.0;
       if (Math.abs(factor - 1.0) < 0.08) return '1x';
       if (Math.abs(factor - 2.0) < 0.08) return '2x';
       return `${factor.toFixed(1)}x`;
     }
 
-    // Cam sau: 0.00 tương ứng 0.5x (siêu rộng), 0.12 tương ứng 1.0x, 0.95 tương ứng 5.0x
+    // Cam sau: 0.00 tÆ°Æ¡ng á»©ng 0.5x (siÃªu rá»™ng), 0.12 tÆ°Æ¡ng á»©ng 1.0x, 0.95 tÆ°Æ¡ng á»©ng 5.0x
     if (cameraZoom <= 0.02) return '0.5x';
     let factor = 1.0;
     if (cameraZoom < 0.12) {
@@ -1095,8 +1080,8 @@ export function MomentsView({
     return `${factor.toFixed(1)}x`;
   })();
 
-  // PanResponder bắt cử chỉ 2 ngón tay (Pinch to zoom) trên toàn bộ khung ngắm camera
-  // Khử rung sai số (deadband/smoothing) và giới hạn độ zoom tối đa an toàn [0, 0.90]
+  // PanResponder báº¯t cá»­ chá»‰ 2 ngÃ³n tay (Pinch to zoom) trÃªn toÃ n bá»™ khung ngáº¯m camera
+  // Khá»­ rung sai sá»‘ (deadband/smoothing) vÃ  giá»›i háº¡n Ä‘á»™ zoom tá»‘i Ä‘a an toÃ n [0, 0.90]
   const cameraPinchPanResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: (evt) => evt.nativeEvent.touches.length === 2,
@@ -1119,10 +1104,10 @@ export function MomentsView({
           const dy = touches[0].pageY - touches[1].pageY;
           const currentDistance = Math.sqrt(dx * dx + dy * dy);
           const ratio = currentDistance / pinchStartDistanceRef.current;
-          // Khử rung sai số nhỏ dưới 2% để chuyển động êm ái
+          // Khá»­ rung sai sá»‘ nhá» dÆ°á»›i 2% Ä‘á»ƒ chuyá»ƒn Ä‘á»™ng Ãªm Ã¡i
           if (Math.abs(ratio - 1) < 0.02) return;
           const delta = (ratio - 1) * 0.32;
-          // Giới hạn độ zoom tối đa an toàn [0, 0.90] giúp phóng to thu nhỏ mượt mà
+          // Giá»›i háº¡n Ä‘á»™ zoom tá»‘i Ä‘a an toÃ n [0, 0.90] giÃºp phÃ³ng to thu nhá» mÆ°á»£t mÃ 
           const nextZoom = Math.max(0, Math.min(pinchStartZoomRef.current + delta, 0.90));
           setCameraZoom(nextZoom);
         }
@@ -1141,7 +1126,7 @@ export function MomentsView({
   // Layout calculations: full container height (synchronized with unified 2-layer parent header)
   const listHeight = Math.max(containerHeight, 300);
 
-  // Bố cục khung ảnh to tràn viền sát lề (chỉ chừa 6px mỗi mép)
+  // Bá»‘ cá»¥c khung áº£nh to trÃ n viá»n sÃ¡t lá» (chá»‰ chá»«a 6px má»—i mÃ©p)
   const momentCardWidth = windowWidth - 12;
   const momentFrameSize = Math.min(
     momentCardWidth,
@@ -1236,19 +1221,19 @@ export function MomentsView({
   const cameraFacingRef = useRef<CameraType>(cameraFacing);
   cameraFacingRef.current = cameraFacing;
 
-  // Tính toán 4 góc trong phạm vi khung ảnh momentFrameSize
+  // TÃ­nh toÃ¡n 4 gÃ³c trong pháº¡m vi khung áº£nh momentFrameSize
   const getPipCornerCoords = (cornerIdx: number) => {
     const margin = 14;
     const maxOffset = Math.max(momentFrameSize - PIP_SIZE - margin, margin);
     switch (cornerIdx % 4) {
       case 0:
-        return { x: margin, y: margin }; // Góc trên - trái
+        return { x: margin, y: margin }; // GÃ³c trÃªn - trÃ¡i
       case 1:
-        return { x: maxOffset, y: margin }; // Góc trên - phải
+        return { x: maxOffset, y: margin }; // GÃ³c trÃªn - pháº£i
       case 2:
-        return { x: maxOffset, y: maxOffset }; // Góc dưới - phải
+        return { x: maxOffset, y: maxOffset }; // GÃ³c dÆ°á»›i - pháº£i
       case 3:
-        return { x: margin, y: maxOffset }; // Góc dưới - trái
+        return { x: margin, y: maxOffset }; // GÃ³c dÆ°á»›i - trÃ¡i
       default:
         return { x: margin, y: margin };
     }
@@ -1277,7 +1262,7 @@ export function MomentsView({
 
   const pipDragOriginRef = useRef({ x: 0, y: 0 });
 
-  // PanResponder cho khung PIP (Chạm nhanh: hoán đổi trước/sau; Nhấn giữ 180ms hoặc vuốt ngón tay: nhấc lên kéo thả 4 góc)
+  // PanResponder cho khung PIP (Cháº¡m nhanh: hoÃ¡n Ä‘á»•i trÆ°á»›c/sau; Nháº¥n giá»¯ 180ms hoáº·c vuá»‘t ngÃ³n tay: nháº¥c lÃªn kÃ©o tháº£ 4 gÃ³c)
   const pipSwipePanResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -1293,7 +1278,7 @@ export function MomentsView({
         (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
         isPipPickedUpRef.current = false;
         pipDragOriginRef.current = { x: 0, y: 0 };
-        // Lấy toạ độ xuất phát chính xác từ góc hiện tại
+        // Láº¥y toáº¡ Ä‘á»™ xuáº¥t phÃ¡t chÃ­nh xÃ¡c tá»« gÃ³c hiá»‡n táº¡i
         const startPos = getPipCornerCoords(pipCornerIndexRef.current);
         currentPipCoordRef.current = startPos;
         pipPan.stopAnimation((value) => {
@@ -1314,7 +1299,7 @@ export function MomentsView({
         }, 180);
       },
       onPanResponderMove: (_, gestureState) => {
-        // Nhấc khung ảnh nổi lên êm ái khi phát hiện vuốt ngón tay
+        // Nháº¥c khung áº£nh ná»•i lÃªn Ãªm Ã¡i khi phÃ¡t hiá»‡n vuá»‘t ngÃ³n tay
         if (!isPipPickedUpRef.current && (Math.abs(gestureState.dx) > 3 || Math.abs(gestureState.dy) > 3)) {
           isPipPickedUpRef.current = true;
           pipDragOriginRef.current = { x: gestureState.dx, y: gestureState.dy };
@@ -1349,7 +1334,7 @@ export function MomentsView({
 
         const movedDistance = Math.hypot(gestureState.dx, gestureState.dy);
         if (!isPipPickedUpRef.current || movedDistance < 8) {
-          // Chạm nhanh: Ngay lập tức đổi camera (live) hoặc hoán đổi ảnh trước/sau (sau khi chụp)
+          // Cháº¡m nhanh: Ngay láº­p tá»©c Ä‘á»•i camera (live) hoáº·c hoÃ¡n Ä‘á»•i áº£nh trÆ°á»›c/sau (sau khi chá»¥p)
           isPipPickedUpRef.current = false;
           try { Vibration.vibrate(15); } catch {}
           Animated.spring(pipScale, {
@@ -1369,7 +1354,7 @@ export function MomentsView({
           return;
         }
 
-        // Đã kéo thả nhấc lên: Snap êm ái vào góc gần nhất trong cả 4 góc (khoảng cách Euclidean)
+        // ÄÃ£ kÃ©o tháº£ nháº¥c lÃªn: Snap Ãªm Ã¡i vÃ o gÃ³c gáº§n nháº¥t trong cáº£ 4 gÃ³c (khoáº£ng cÃ¡ch Euclidean)
         isPipPickedUpRef.current = false;
         const margin = 14;
         const maxOffset = Math.max(momentFrameSize - PIP_SIZE - margin, margin);
@@ -1395,7 +1380,7 @@ export function MomentsView({
           }
         });
 
-        // Nếu có lực vẩy mạnh (velocity) theo phương X hoặc Y, ưu tiên hất theo hướng đó
+        // Náº¿u cÃ³ lá»±c váº©y máº¡nh (velocity) theo phÆ°Æ¡ng X hoáº·c Y, Æ°u tiÃªn háº¥t theo hÆ°á»›ng Ä‘Ã³
         const mid = (margin + maxOffset) / 2;
         if (gestureState.vx > 0.4) {
           closestCorner = currentY > mid ? 2 : 1;
@@ -1428,7 +1413,7 @@ export function MomentsView({
   const [captionText, setCaptionText] = useState<string>('');
   const [replyingToAuthor, setReplyingToAuthor] = useState<string | null>(null);
 
-  // Giới hạn cứng nội dung độ dài chữ tối đa 2 dòng (80 ký tự)
+  // Giá»›i háº¡n cá»©ng ná»™i dung Ä‘á»™ dÃ i chá»¯ tá»‘i Ä‘a 2 dÃ²ng (80 kÃ½ tá»±)
   const maxCaptionLength = replyingToAuthor
     ? Math.max(30, 80 - (replyingToAuthor.length + 11))
     : 80;
@@ -1445,10 +1430,10 @@ export function MomentsView({
     setCaptionText(sanitized);
   };
   const [swappedMoments, setSwappedMoments] = useState<Record<string, boolean>>({});
-  // Lưu góc PIP người xem đã tự chỉnh cho từng khoảnh khắc (momentId -> cornerIndex)
+  // LÆ°u gÃ³c PIP ngÆ°á»i xem Ä‘Ã£ tá»± chá»‰nh cho tá»«ng khoáº£nh kháº¯c (momentId -> cornerIndex)
   const [viewerPipCorners, setViewerPipCorners] = useState<Record<string, number>>({});
 
-  // Chat Reply Inline State (thay thế popup cầu kì bằng thanh nhập trực tiếp trên ảnh)
+  // Chat Reply Inline State (thay tháº¿ popup cáº§u kÃ¬ báº±ng thanh nháº­p trá»±c tiáº¿p trÃªn áº£nh)
   const [activeReplyMomentId, setActiveReplyMomentId] = useState<string | null>(null);
   const [activeReplyAuthorName, setActiveReplyAuthorName] = useState<string>('');
   const [chatReplyText, setChatReplyText] = useState<string>('');
@@ -1461,7 +1446,7 @@ export function MomentsView({
 
 
 
-  // Lọc moments theo thành viên được chọn và loại bỏ các khoảnh khắc người dùng đã xóa/ẩn khỏi bên mình
+  // Lá»c moments theo thÃ nh viÃªn Ä‘Æ°á»£c chá»n vÃ  loáº¡i bá» cÃ¡c khoáº£nh kháº¯c ngÆ°á»i dÃ¹ng Ä‘Ã£ xÃ³a/áº©n khá»i bÃªn mÃ¬nh
   const filteredMoments = useMemo(() => {
     const list = selectedMemberId === 'all'
       ? moments
@@ -1475,7 +1460,7 @@ export function MomentsView({
     return list.filter((m: any) => !hiddenMomentIds.has(m.id));
   }, [moments, selectedMemberId, hiddenMomentIds]);
 
-  // Tên thành viên đang được lọc
+  // TÃªn thÃ nh viÃªn Ä‘ang Ä‘Æ°á»£c lá»c
   const selectedMember: any = members.find(
     (mb: any) =>
       mb.userId === selectedMemberId ||
@@ -1491,10 +1476,10 @@ export function MomentsView({
         selectedMember?.user?.email?.split('@')[0] ||
         t.moments.defaultAuthorName;
 
-  // Ảnh gần nhất cho nút cuộn xuống Lịch sử
+  // áº¢nh gáº§n nháº¥t cho nÃºt cuá»™n xuá»‘ng Lá»‹ch sá»­
   const latestMomentPhoto = moments[0]?.photoUrl || moments[0]?.imageUrl || null;
 
-  // Real Camera Shutter Action (100% Realtime, Instant & Không bị giật nhảy cam)
+  // Real Camera Shutter Action (100% Realtime, Instant & KhÃ´ng bá»‹ giáº­t nháº£y cam)
   const handleSnapPhoto = async () => {
     if (!isActive) return;
     if (!permission?.granted) {
@@ -1509,7 +1494,7 @@ export function MomentsView({
       setIsTakingPhoto(true);
 
       if (isDualMode && canUseNativeConcurrent && takeDualPictureAsync) {
-        // Dual Mode trên thiết bị có hỗ trợ concurrent camera thật (MultiCam):
+        // Dual Mode trÃªn thiáº¿t bá»‹ cÃ³ há»— trá»£ concurrent camera tháº­t (MultiCam):
         try {
           if (flashMode && cameraFacing === 'front') {
             setIsScreenFlashing(true);
@@ -1533,12 +1518,12 @@ export function MomentsView({
       }
 
       if (isDualMode && cameraRef.current) {
-        // Dual Mode (Fallback): Chụp kép 2 camera thật liên tiếp (Sequential Dual Shot)
+        // Dual Mode (Fallback): Chá»¥p kÃ©p 2 camera tháº­t liÃªn tiáº¿p (Sequential Dual Shot)
         if (flashMode && cameraFacing === 'front') {
           setIsScreenFlashing(true);
           await new Promise((r) => setTimeout(r, 350));
         }
-        // 1. Chụp bức ảnh 1 từ camera chính
+        // 1. Chá»¥p bá»©c áº£nh 1 tá»« camera chÃ­nh
         const shot1 = await cameraRef.current.takePictureAsync({
           quality: 0.78,
           exif: false,
@@ -1552,11 +1537,11 @@ export function MomentsView({
           throw new Error(t.moments.cameraCaptureError);
         }
 
-        // 2. Lật sang camera đối diện để chụp bức ảnh 2
+        // 2. Láº­t sang camera Ä‘á»‘i diá»‡n Ä‘á»ƒ chá»¥p bá»©c áº£nh 2
         const secondFacing: CameraType = cameraFacing === 'front' ? 'back' : 'front';
         setCameraFacing(secondFacing);
 
-        // Đợi native camera session khởi tạo góc thứ 2
+        // Äá»£i native camera session khá»Ÿi táº¡o gÃ³c thá»© 2
         await new Promise((resolve) => setTimeout(resolve, 500));
 
         let shot2Url = shot1Url;
@@ -1577,17 +1562,17 @@ export function MomentsView({
           console.warn('Shot 2 capture error:', e);
         }
 
-        // 3. Khôi phục lại hướng camera ban đầu
+        // 3. KhÃ´i phá»¥c láº¡i hÆ°á»›ng camera ban Ä‘áº§u
         setCameraFacing(cameraFacing);
 
-        // 4. Lưu cả 2 ảnh CHỤP THẬT từ 2 camera của máy
+        // 4. LÆ°u cáº£ 2 áº£nh CHá»¤P THáº¬T tá»« 2 camera cá»§a mÃ¡y
         setCapturedPhotoUrl(shot1Url);
         setDualPipPhotoUrl(shot2Url);
         setCapturedMediaType('IMAGE');
       } else if (cameraRef.current) {
-        // Normal Mode: Chụp bằng expo-camera
+        // Normal Mode: Chá»¥p báº±ng expo-camera
         if (flashMode && cameraFacing === 'front') {
-          // Bật Screen Flash (sáng màn hình) 350ms để cảm biến thu sáng mặt
+          // Báº­t Screen Flash (sÃ¡ng mÃ n hÃ¬nh) 350ms Ä‘á»ƒ cáº£m biáº¿n thu sÃ¡ng máº·t
           setIsScreenFlashing(true);
           await new Promise((r) => setTimeout(r, 350));
         }
@@ -1621,7 +1606,7 @@ export function MomentsView({
     }
   };
 
-  // Dừng quay GIF
+  // Dá»«ng quay GIF
   const handleStopRecording = () => {
     if (!isRecordingRef.current) return;
     if (recordingTimerRef.current) {
@@ -1637,7 +1622,7 @@ export function MomentsView({
     }
   };
 
-  // Bắt đầu quay GIF 5s khi giữ nút tròn (khoá khi đang bật Dual Cam)
+  // Báº¯t Ä‘áº§u quay GIF 5s khi giá»¯ nÃºt trÃ²n (khoÃ¡ khi Ä‘ang báº­t Dual Cam)
   const handleStartRecording = async () => {
     if (isRecordingRef.current || isDualMode) return;
 
@@ -1696,8 +1681,8 @@ export function MomentsView({
   const handleFlipCamera = () => {
     setCameraFacing((prev) => {
       const next = prev === 'front' ? 'back' : 'front';
-      // Cam trước: mặc định ở 1x (0.06)
-      // Cam sau: mặc định ở 1x (0.12)
+      // Cam trÆ°á»›c: máº·c Ä‘á»‹nh á»Ÿ 1x (0.06)
+      // Cam sau: máº·c Ä‘á»‹nh á»Ÿ 1x (0.12)
       setCameraZoom(next === 'front' ? 0.06 : 0.12);
       return next;
     });
@@ -1712,12 +1697,12 @@ export function MomentsView({
       Vibration.vibrate(15);
     } catch {}
     if (cameraFacing === 'front') {
-      // Cam trước:
-      // - Nếu đang ở góc rộng < 1x (dưới 1x là dạng khung): bấm chuyển lên 1x (0.06 - ghi số '1x')
-      // - Nếu đang ở 1x trở lên: bấm chuyển xuống góc rộng hơn (0.0 - dạng khung)
+      // Cam trÆ°á»›c:
+      // - Náº¿u Ä‘ang á»Ÿ gÃ³c rá»™ng < 1x (dÆ°á»›i 1x lÃ  dáº¡ng khung): báº¥m chuyá»ƒn lÃªn 1x (0.06 - ghi sá»‘ '1x')
+      // - Náº¿u Ä‘ang á»Ÿ 1x trá»Ÿ lÃªn: báº¥m chuyá»ƒn xuá»‘ng gÃ³c rá»™ng hÆ¡n (0.0 - dáº¡ng khung)
       setCameraZoom((prev) => (prev < 0.04 ? 0.06 : 0.0));
     } else {
-      // Cam sau: toggle giữa góc siêu rộng 0.5x (0.0) và chuẩn 1x (0.12)
+      // Cam sau: toggle giá»¯a gÃ³c siÃªu rá»™ng 0.5x (0.0) vÃ  chuáº©n 1x (0.12)
       setCameraZoom((prev) => (prev <= 0.05 ? 0.12 : 0.0));
     }
   };
@@ -1915,7 +1900,7 @@ export function MomentsView({
       }))),
   ], [filteredMoments]);
 
-  // Active Moment / Photo Resolution for Action Menu (Hỗ trợ nhấn giữ ảnh bất kỳ hoặc ảnh trang hiện tại)
+  // Active Moment / Photo Resolution for Action Menu (Há»— trá»£ nháº¥n giá»¯ áº£nh báº¥t ká»³ hoáº·c áº£nh trang hiá»‡n táº¡i)
   const currentFeedItem = feedItems[currentPageIndex] || feedItems[0];
   const targetActionMoment = selectedMomentForAction || (currentFeedItem.type === 'moment' ? currentFeedItem.data : null);
 
@@ -1967,7 +1952,7 @@ export function MomentsView({
     const resolvedMainUrl = resolveMobileMediaUrl(rawMainUrl);
     const resolvedPipUrl = rawPipUrl ? resolveMobileMediaUrl(rawPipUrl) : null;
 
-    // Helper an toàn: Nếu đã là URI cục bộ file:// thì dùng luôn; nếu là URL mạng thì tải về với idempotent: true
+    // Helper an toÃ n: Náº¿u Ä‘Ã£ lÃ  URI cá»¥c bá»™ file:// thÃ¬ dÃ¹ng luÃ´n; náº¿u lÃ  URL máº¡ng thÃ¬ táº£i vá» vá»›i idempotent: true
     const ensureLocalFileUri = async (url: string, prefix: string): Promise<string> => {
       if (!url) return '';
       if (url.startsWith('file://')) {
@@ -1984,12 +1969,12 @@ export function MomentsView({
       return await ensureLocalFileUri(resolvedMainUrl, 'moment_video');
     }
 
-    // Nếu không có ảnh phụ PiP (Ảnh đơn): tải ảnh chính về lưu/chia sẻ ngay
+    // Náº¿u khÃ´ng cÃ³ áº£nh phá»¥ PiP (áº¢nh Ä‘Æ¡n): táº£i áº£nh chÃ­nh vá» lÆ°u/chia sáº» ngay
     if (!resolvedPipUrl || resolvedPipUrl === resolvedMainUrl) {
       return await ensureLocalFileUri(resolvedMainUrl, 'moment_single');
     }
 
-    // Nếu là ảnh Dual (có cả ảnh trước và sau): Ghép thành 1 ảnh duy nhất (Hybrid export)
+    // Náº¿u lÃ  áº£nh Dual (cÃ³ cáº£ áº£nh trÆ°á»›c vÃ  sau): GhÃ©p thÃ nh 1 áº£nh duy nháº¥t (Hybrid export)
     const [localMainUri, localPipUri] = await Promise.all([
       ensureLocalFileUri(resolvedMainUrl, 'moment_main'),
       ensureLocalFileUri(resolvedPipUrl, 'moment_pip'),
@@ -2000,7 +1985,7 @@ export function MomentsView({
 
     const waitForImagesPromise = new Promise<void>((resolve) => {
       compositeResolveRef.current = resolve;
-      // Timeout an toàn phòng trường hợp mạng hoặc render trễ (tối đa 2.5s)
+      // Timeout an toÃ n phÃ²ng trÆ°á»ng há»£p máº¡ng hoáº·c render trá»… (tá»‘i Ä‘a 2.5s)
       setTimeout(resolve, 2500);
     });
 
@@ -2011,9 +1996,9 @@ export function MomentsView({
       caption,
     });
 
-    // Đợi 2 ảnh nạp và giải mã hoàn toàn vào GPU
+    // Äá»£i 2 áº£nh náº¡p vÃ  giáº£i mÃ£ hoÃ n toÃ n vÃ o GPU
     await waitForImagesPromise;
-    // Chờ 1 nhịp ngắn (120ms) để buffer vẽ native của iOS/Android hoàn tất
+    // Chá» 1 nhá»‹p ngáº¯n (120ms) Ä‘á»ƒ buffer váº½ native cá»§a iOS/Android hoÃ n táº¥t
     await new Promise((r) => setTimeout(r, 120));
 
     try {
@@ -2081,14 +2066,14 @@ export function MomentsView({
       const exportUri = await prepareExportImageUri();
       if (!exportUri) return;
 
-      // 1. Xin quyền truy cập Thư viện ảnh nếu cần
+      // 1. Xin quyá»n truy cáº­p ThÆ° viá»‡n áº£nh náº¿u cáº§n
       const { status } = await MediaLibrary.requestPermissionsAsync(true);
       if (status !== 'granted') {
         showStatusNotice(t.moments.libraryPermissionMsg, 'error');
         return;
       }
 
-      // 2. Lưu chính thức vào Thư viện ảnh / Gallery của thiết bị
+      // 2. LÆ°u chÃ­nh thá»©c vÃ o ThÆ° viá»‡n áº£nh / Gallery cá»§a thiáº¿t bá»‹
       if (MediaLibrary.Asset && typeof MediaLibrary.Asset.create === 'function') {
         await MediaLibrary.Asset.create(exportUri);
       } else if (typeof (MediaLibrary as any).createAssetAsync === 'function') {
@@ -2219,7 +2204,7 @@ export function MomentsView({
               </View>
             )}
 
-            {/* Moment 1:1 Viewfinder Window (To sát viền, hỗ trợ zoom bằng 2 ngón tay) */}
+            {/* Moment 1:1 Viewfinder Window (To sÃ¡t viá»n, há»— trá»£ zoom báº±ng 2 ngÃ³n tay) */}
             <View
               {...cameraPinchPanResponder.panHandlers}
               style={[
@@ -2239,7 +2224,7 @@ export function MomentsView({
                   ) : (
                     <RNImage source={{ uri: capturedPhotoUrl }} style={styles.momentWindowImage} resizeMode="cover" />
                   )}
-                  {/* Nếu chụp ở chế độ Dual Cam, hiển thị ảnh PiP tại đúng góc đã chọn lúc chụp, hỗ trợ vuốt đổi góc và chạm đổi trước/sau */}
+                  {/* Náº¿u chá»¥p á»Ÿ cháº¿ Ä‘á»™ Dual Cam, hiá»ƒn thá»‹ áº£nh PiP táº¡i Ä‘Ãºng gÃ³c Ä‘Ã£ chá»n lÃºc chá»¥p, há»— trá»£ vuá»‘t Ä‘á»•i gÃ³c vÃ  cháº¡m Ä‘á»•i trÆ°á»›c/sau */}
                   {dualPipPhotoUrl && capturedMediaType !== 'VIDEO' && (
                     <Animated.View
                       {...pipSwipePanResponder.panHandlers}
@@ -2289,11 +2274,11 @@ export function MomentsView({
               ) : permission?.granted ? (
                 <>
                   {isDualMode && canUseNativeConcurrent ? (
-                    /* Dual Mode trên Development Build có hỗ trợ hardware concurrent: Live thật đồng thời cả 2 camera bằng expo-dual-camera */
+                    /* Dual Mode trÃªn Development Build cÃ³ há»— trá»£ hardware concurrent: Live tháº­t Ä‘á»“ng thá»i cáº£ 2 camera báº±ng expo-dual-camera */
                     <>
                       {cameraFacing === 'back' ? (
                         <>
-                          {/* Khung lớn chính: Camera sau Live */}
+                          {/* Khung lá»›n chÃ­nh: Camera sau Live */}
                           <DualCameraBackView
                             style={StyleSheet.absoluteFill}
                             lens={cameraZoom <= 0.05 ? 'ultraWide' : 'wide'}
@@ -2301,7 +2286,7 @@ export function MomentsView({
                             flash={flashMode ? 'on' : 'off'}
                             enableTorch={false}
                           />
-                          {/* Khung PiP nổi vuông: Camera trước Live, vuốt để chạy 4 góc, chạm để đổi camera */}
+                          {/* Khung PiP ná»•i vuÃ´ng: Camera trÆ°á»›c Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                           <Animated.View
                             {...pipSwipePanResponder.panHandlers}
                             style={[
@@ -2323,13 +2308,13 @@ export function MomentsView({
                         </>
                       ) : (
                         <>
-                          {/* Khung lớn chính: Camera trước Live */}
+                          {/* Khung lá»›n chÃ­nh: Camera trÆ°á»›c Live */}
                           <DualCameraFrontView
                             style={StyleSheet.absoluteFill}
                             mirror={true}
                             zoom={cameraZoom}
                           />
-                          {/* Khung PiP nổi vuông: Camera sau Live, vuốt để chạy 4 góc, chạm để đổi camera */}
+                          {/* Khung PiP ná»•i vuÃ´ng: Camera sau Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                           <Animated.View
                             {...pipSwipePanResponder.panHandlers}
                             style={[
@@ -2356,7 +2341,7 @@ export function MomentsView({
                       )}
                     </>
                   ) : (
-                    /* Normal Mode HOẶC Dual Mode khi không có native dual cam */
+                    /* Normal Mode HOáº¶C Dual Mode khi khÃ´ng cÃ³ native dual cam */
                     <>
                       <View style={StyleSheet.absoluteFill}>
                         <CameraView
@@ -2402,7 +2387,7 @@ export function MomentsView({
                         />
                       )}
 
-                      {/* Khi bật Dual Mode: Hiển thị khung PiP vuông, vuốt để chạy 4 góc, chạm để đổi camera */}
+                      {/* Khi báº­t Dual Mode: Hiá»ƒn thá»‹ khung PiP vuÃ´ng, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                       {isDualMode && (
                         <Animated.View
                           {...pipSwipePanResponder.panHandlers}
@@ -2466,7 +2451,7 @@ export function MomentsView({
                       )}
                     </TouchableOpacity>
 
-                    {/* Nút Zoom theo tiêu cự: Cam trước dưới 1x là dạng khung (góc rộng), từ 1x trở lên ghi số */}
+                    {/* NÃºt Zoom theo tiÃªu cá»±: Cam trÆ°á»›c dÆ°á»›i 1x lÃ  dáº¡ng khung (gÃ³c rá»™ng), tá»« 1x trá»Ÿ lÃªn ghi sá»‘ */}
                     <TouchableOpacity
                       activeOpacity={0.8}
                       onPress={handleToggleZoom}
@@ -2489,7 +2474,7 @@ export function MomentsView({
                 </>
               )}
 
-              {/* Caption Overlay on Captured Photo (Giới hạn cứng tối đa 2 dòng / 80 ký tự) */}
+              {/* Caption Overlay on Captured Photo (Giá»›i háº¡n cá»©ng tá»‘i Ä‘a 2 dÃ²ng / 80 kÃ½ tá»±) */}
               {capturedPhotoUrl && (
                 <View style={styles.capturedCaptionOverlay} pointerEvents="box-none">
                   <View style={styles.captionInputPill}>
@@ -2553,7 +2538,7 @@ export function MomentsView({
                 </View>
               ) : (
                 <View style={styles.shutterControlsBar}>
-                  {/* Left Button: Nút bật/tắt Hiển thị song song (Dual View) */}
+                  {/* Left Button: NÃºt báº­t/táº¯t Hiá»ƒn thá»‹ song song (Dual View) */}
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={handleToggleDualMode}
@@ -2654,7 +2639,7 @@ export function MomentsView({
                     </View>
                   </TouchableOpacity>
 
-                  {/* Right Button: Nút chuyển đổi Camera Trước / Sau (RefreshCw) */}
+                  {/* Right Button: NÃºt chuyá»ƒn Ä‘á»•i Camera TrÆ°á»›c / Sau (RefreshCw) */}
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={handleFlipCamera}
@@ -2674,7 +2659,7 @@ export function MomentsView({
               )}
             </View>
 
-            {/* Nút xem Lịch sử có ảnh mini + chữ "Lịch sử" + mũi tên xuống (ghi trực tiếp không khung viền) */}
+            {/* NÃºt xem Lá»‹ch sá»­ cÃ³ áº£nh mini + chá»¯ "Lá»‹ch sá»­" + mÅ©i tÃªn xuá»‘ng (ghi trá»±c tiáº¿p khÃ´ng khung viá»n) */}
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={() => setIsHistoryViewActive(true)}
@@ -2731,7 +2716,7 @@ export function MomentsView({
       );
     }
 
-    // Single Moment Snap Card (1 card per page, To sát viền)
+    // Single Moment Snap Card (1 card per page, To sÃ¡t viá»n)
     const m = item.data;
     return (
       <MomentFeedCardItem
@@ -2865,7 +2850,7 @@ export function MomentsView({
           </View>
         </View>
       )}
-      {/* Khung ghép ảnh Dual chạy ngầm hoàn toàn phía sau UI (100% silent, không hiển thị bất kỳ động tác giả hay popup nào lên màn hình) */}
+      {/* Khung ghÃ©p áº£nh Dual cháº¡y ngáº§m hoÃ n toÃ n phÃ­a sau UI (100% silent, khÃ´ng hiá»ƒn thá»‹ báº¥t ká»³ Ä‘á»™ng tÃ¡c giáº£ hay popup nÃ o lÃªn mÃ n hÃ¬nh) */}
       {exportingCompositeData && (
         <View
           style={styles.silentCompositeWrapper}
@@ -2916,7 +2901,7 @@ export function MomentsView({
       )}
 
       {/* =========================================================================
-          NỘI DUNG CHÍNH: LỊCH SỬ KHOẢNH KHẮC (INLINE) HOẶC CHẾ ĐỘ XEM LƯỚI HOẶC SNAP PAGING FEED
+          Ná»˜I DUNG CHÃNH: Lá»ŠCH Sá»¬ KHOáº¢NH KHáº®C (INLINE) HOáº¶C CHáº¾ Äá»˜ XEM LÆ¯á»šI HOáº¶C SNAP PAGING FEED
          ========================================================================= */}
       {isHistoryViewActive ? (
         <MomentHistoryView
@@ -2929,7 +2914,7 @@ export function MomentsView({
           hideInternalHeader={true}
         />
       ) : isGridViewActive ? (
-        /* CHẾ ĐỘ XEM LƯỚI TẤT CẢ KHOẢNH KHẮC TRONG NHÓM (CHUẨN 3 CỘT ĐỀU NHAU) */
+        /* CHáº¾ Äá»˜ XEM LÆ¯á»šI Táº¤T Cáº¢ KHOáº¢NH KHáº®C TRONG NHÃ“M (CHUáº¨N 3 Cá»˜T Äá»€U NHAU) */
         <FlatList
           key="moments-grid-3-col"
           data={filteredMoments}
@@ -2975,7 +2960,7 @@ export function MomentsView({
                 activeOpacity={0.85}
                 delayLongPress={220}
                 onPress={() => {
-                  // Nhấn để nhảy tới vị trí ảnh trong Feed
+                  // Nháº¥n Ä‘á»ƒ nháº£y tá»›i vá»‹ trÃ­ áº£nh trong Feed
                   const feedIdx = feedItems.findIndex((fi) => fi.type === 'moment' && fi.data?.id === item.id);
                   setIsGridViewActive(false);
                   if (feedIdx >= 0) {
@@ -3006,7 +2991,7 @@ export function MomentsView({
                   </View>
                 )}
 
-                {/* Khung PiP thu nhỏ hiển thị ảnh góc chụp thứ 2 nếu là ảnh chụp kép Dual Cam */}
+                {/* Khung PiP thu nhá» hiá»ƒn thá»‹ áº£nh gÃ³c chá»¥p thá»© 2 náº¿u lÃ  áº£nh chá»¥p kÃ©p Dual Cam */}
                 {pipUrl && (
                   <View
                     style={[
@@ -3023,7 +3008,7 @@ export function MomentsView({
                   </View>
                 )}
 
-                {/* Tên tác giả ở góc dưới (đã bỏ thời gian theo yêu cầu) */}
+                {/* TÃªn tÃ¡c giáº£ á»Ÿ gÃ³c dÆ°á»›i (Ä‘Ã£ bá» thá»i gian theo yÃªu cáº§u) */}
                 <View style={styles.gridItemFooter}>
                   <Text numberOfLines={1} style={styles.gridItemAuthorText}>
                     {authorDisplay}
@@ -3058,11 +3043,11 @@ export function MomentsView({
       )}
 
       {/* =========================================================================
-          CỐ ĐỊNH THANH ĐIỀU KHIỂN DOCK PHÍA DƯỚI (FIXED BOTTOM DOCK)
-          - Nút bên trái: "Lịch sử" (History)
-          - Nút chính giữa: Cố định kích thước (Trang 0: Home, Trang >= 1: Camera)
-          - Nút bên phải: "Tùy chọn chia sẻ & Quản lý ảnh" (Share / Action Button)
-          - Tự động ẩn khi mở bàn phím để không bị đẩy lên trên
+          Cá» Äá»ŠNH THANH ÄIá»€U KHIá»‚N DOCK PHÃA DÆ¯á»šI (FIXED BOTTOM DOCK)
+          - NÃºt bÃªn trÃ¡i: "Lá»‹ch sá»­" (History)
+          - NÃºt chÃ­nh giá»¯a: Cá»‘ Ä‘á»‹nh kÃ­ch thÆ°á»›c (Trang 0: Home, Trang >= 1: Camera)
+          - NÃºt bÃªn pháº£i: "TÃ¹y chá»n chia sáº» & Quáº£n lÃ½ áº£nh" (Share / Action Button)
+          - Tá»± Ä‘á»™ng áº©n khi má»Ÿ bÃ n phÃ­m Ä‘á»ƒ khÃ´ng bá»‹ Ä‘áº©y lÃªn trÃªn
          ========================================================================= */}
       {!isKeyboardVisible && (
         <View
@@ -3075,7 +3060,7 @@ export function MomentsView({
           {(() => {
             const dockContent = (
               <>
-                {/* Nút bên trái: Lịch sử (Icon Calendar, không text) */}
+                {/* NÃºt bÃªn trÃ¡i: Lá»‹ch sá»­ (Icon Calendar, khÃ´ng text) */}
                 <TouchableOpacity
                   activeOpacity={0.8}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -3095,7 +3080,7 @@ export function MomentsView({
                   />
                 </TouchableOpacity>
 
-                {/* Nút chính giữa: Cố định kích thước. Nếu đang xem Lịch sử hoặc Xem Lưới -> bấm để quay lại Camera */}
+                {/* NÃºt chÃ­nh giá»¯a: Cá»‘ Ä‘á»‹nh kÃ­ch thÆ°á»›c. Náº¿u Ä‘ang xem Lá»‹ch sá»­ hoáº·c Xem LÆ°á»›i -> báº¥m Ä‘á»ƒ quay láº¡i Camera */}
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={
@@ -3124,7 +3109,7 @@ export function MomentsView({
                   </View>
                 </TouchableOpacity>
 
-                {/* Nút bên phải: Chế độ xem lưới (LayoutGrid, không text) */}
+                {/* NÃºt bÃªn pháº£i: Cháº¿ Ä‘á»™ xem lÆ°á»›i (LayoutGrid, khÃ´ng text) */}
                 <TouchableOpacity
                   activeOpacity={0.8}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -3189,7 +3174,7 @@ export function MomentsView({
       )}
 
       {/* =========================================================================
-          ACTION MENU MODAL (POPOVER / BOTTOM SHEET) GẮN LIỀN VỚI ẢNH ĐANG HIỂN THỊ
+          ACTION MENU MODAL (POPOVER / BOTTOM SHEET) Gáº®N LIá»€N Vá»šI áº¢NH ÄANG HIá»‚N THá»Š
          ========================================================================= */}
       <Modal
         visible={isActionMenuOpen}
@@ -3327,7 +3312,7 @@ export function MomentsView({
                 </View>
               </View>
             ) : (
-              /* Action Items List: Chia sẻ, Lưu, Xoá */
+              /* Action Items List: Chia sáº», LÆ°u, XoÃ¡ */
               <View style={styles.actionList}>
                 {circleId && targetActionMoment && (targetActionMoment.authorId || targetActionMoment.author?.id || targetActionMoment.userId) !== user?.id && (
                   <TouchableOpacity accessibilityRole="button" style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.hairline }]} onPress={() => {
@@ -3355,7 +3340,7 @@ export function MomentsView({
                   </View>
                 </TouchableOpacity>
 
-                {/* Option 2: Lưu */}
+                {/* Option 2: LÆ°u */}
                 <TouchableOpacity
                   activeOpacity={0.75}
                   disabled={isActionProcessing}
@@ -3372,7 +3357,7 @@ export function MomentsView({
                   </View>
                 </TouchableOpacity>
 
-                {/* Option 3: Xoá */}
+                {/* Option 3: XoÃ¡ */}
                 <TouchableOpacity
                   activeOpacity={0.75}
                   disabled={isActionProcessing}
@@ -3398,7 +3383,7 @@ export function MomentsView({
         </TouchableOpacity>
       </Modal>
 
-      {/* Screen Flash: Chớp sáng trắng toàn màn hình khi chụp camera trước (dùng Modal để vượt qua SurfaceView camera trên Android) */}
+      {/* Screen Flash: Chá»›p sÃ¡ng tráº¯ng toÃ n mÃ n hÃ¬nh khi chá»¥p camera trÆ°á»›c (dÃ¹ng Modal Ä‘á»ƒ vÆ°á»£t qua SurfaceView camera trÃªn Android) */}
       <Modal
         visible={isScreenFlashing}
         transparent={true}
@@ -3438,1243 +3423,3 @@ export function MomentsView({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  fixedTopHeader: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 4,
-    zIndex: 20,
-  },
-  friendsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: 18,
-    maxWidth: '75%',
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 6,
-  },
-  friendsPillText: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  inlineDropdownWrapper: {
-    position: 'absolute',
-    top: 40,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 50,
-    alignItems: 'center',
-  },
-  inlineDropdownMenu: {
-    width: 260,
-    borderRadius: 20,
-    borderWidth: 1.2,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 12,
-  },
-  dropdownItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    borderBottomWidth: 0.5,
-  },
-  dropdownAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  dropdownAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  dropdownAvatarText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  dropdownItemTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  dropdownItemSub: {
-    fontSize: 10,
-    marginTop: 1,
-  },
-  replyingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  replyingBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  pageContainer: {
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: 14,
-    paddingBottom: 72,
-  },
-  cameraContent: {
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    width: '100%',
-  },
-  momentWindow: {
-    borderRadius: 28,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  momentWindowImage: {
-    width: '100%',
-    height: '100%',
-  },
-  cameraPermissionBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    backgroundColor: '#18181B',
-    gap: 10,
-  },
-  cameraPermissionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  cameraPermissionSub: {
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 17,
-  },
-  cameraPermissionBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-    marginTop: 8,
-  },
-  cameraPermissionBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  galleryFallbackBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    marginTop: 2,
-  },
-  galleryFallbackText: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontWeight: '500',
-  },
-  cornerGuide: {
-    position: 'absolute',
-    width: 20,
-    height: 20,
-    borderWidth: 2.5,
-  },
-  cornerTopLeft: {
-    top: 14,
-    left: 14,
-    borderRightWidth: 0,
-    borderBottomWidth: 0,
-    borderTopLeftRadius: 8,
-  },
-  cornerTopRight: {
-    top: 14,
-    right: 14,
-    borderLeftWidth: 0,
-    borderBottomWidth: 0,
-    borderTopRightRadius: 8,
-  },
-  cornerBottomLeft: {
-    bottom: 14,
-    left: 14,
-    borderRightWidth: 0,
-    borderTopWidth: 0,
-    borderBottomLeftRadius: 8,
-  },
-  cornerBottomRight: {
-    bottom: 14,
-    right: 14,
-    borderLeftWidth: 0,
-    borderBottomWidth: 0,
-    borderTopRightRadius: 8,
-  },
-  cameraInnerTopBar: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    right: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    zIndex: 35,
-    elevation: 20,
-  },
-  cameraMiniBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cameraModePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  cameraModePillText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  zoomBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  pipFloatingBox: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: 92,
-    height: 92,
-    borderRadius: 18,
-    borderWidth: 2.5,
-    overflow: 'hidden',
-    backgroundColor: 'transparent',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 6,
-    zIndex: 10,
-  },
-    pipFloatingImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 15.5,
-  },
-  pipFloatingBoxFeed: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    width: 92,
-    height: 92,
-    borderRadius: 18,
-    borderWidth: 2.5,
-    overflow: 'hidden',
-    backgroundColor: 'transparent',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 8,
-    zIndex: 15,
-  },
-  pipTypeBadge: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  pipTypeBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  pipFlipBtn: {
-    position: 'absolute',
-    bottom: 6,
-    right: 6,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pipFlipBtnText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  pipSwapOverlay: {
-    position: 'absolute',
-    bottom: 4,
-    left: 4,
-    right: 4,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    borderRadius: 8,
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  pipCornerTag: {
-    position: 'absolute',
-    bottom: 4,
-    left: 4,
-    right: 4,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    borderRadius: 8,
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pipBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  capturedCaptionOverlay: {
-    position: 'absolute',
-    bottom: 16,
-    left: 16,
-    right: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 35,
-    elevation: 20,
-  },
-  captionInputPill: {
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 180,
-    maxWidth: '92%',
-    alignSelf: 'center',
-  },
-  captionTextInput: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '500',
-    textAlign: 'center',
-    width: '100%',
-    maxHeight: 46,
-  },
-  captionLimitCounter: {
-    color: 'rgba(255, 255, 255, 0.6)',
-    fontSize: 10,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  fixedControlsArea: {
-    minHeight: 94,
-    marginTop: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-  },
-  svgProgressContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recordingStopSquare: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    backgroundColor: '#FFFFFF',
-  },
-  shutterControlsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 32,
-  },
-  sideControlBtn: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 1.2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 5,
-    elevation: 4,
-  },
-  momentMainShutterOuter: {
-    width: SHUTTER_SIZE,
-    height: SHUTTER_SIZE,
-    borderRadius: SHUTTER_SIZE / 2,
-    borderWidth: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 12,
-  },
-  momentMainShutterInner: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reviewActionsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  reviewActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    height: 48,
-    borderRadius: 16,
-    borderWidth: 1,
-    justifyContent: 'center',
-  },
-  reviewBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  sendMomentBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 48,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 6,
-  },
-  sendMomentBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  historyCueBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    marginTop: 10,
-  },
-  historyCueThumb: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  historyCueText: {
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  momentFeedCard: {
-    borderRadius: 26,
-    borderWidth: 1.2,
-    padding: 8,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-  momentFeedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    gap: 8,
-  },
-  momentFeedAuthor: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  authorAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  authorAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  authorAvatarText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  authorDisplayName: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  momentTimeText: {
-    fontSize: 11,
-  },
-  pageIndexBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  pageIndexText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  momentPhotoFrame: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: 20,
-    overflow: 'hidden',
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  momentPhotoImage: {
-    width: '100%',
-    height: '100%',
-  },
-  feedGifBadge: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  feedGifBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  noPhotoPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  photoCaptionContainer: {
-    position: 'absolute',
-    bottom: 12,
-    left: 14,
-    right: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 25,
-    elevation: 15,
-  },
-  photoCaptionPill: {
-    maxWidth: '92%',
-    alignSelf: 'center',
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  photoCaptionText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-    textAlign: 'center',
-  },
-  feedReplyOverlay: {
-    position: 'absolute',
-    bottom: 12,
-    left: 12,
-    right: 12,
-    zIndex: 40,
-    elevation: 25,
-  },
-  feedReplyPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
-    borderRadius: 22,
-    paddingLeft: 14,
-    paddingRight: 6,
-    paddingVertical: 4,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    gap: 8,
-  },
-  feedReplyTextInput: {
-    flex: 1,
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '500',
-    paddingVertical: 4,
-  },
-  feedReplySendBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  momentFeedFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    borderTopWidth: 1,
-    gap: 8,
-    paddingHorizontal: 2,
-  },
-  replyIconOnlyBtn: {
-    padding: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  replyWithPhotoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  replyWithPhotoText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  reactionEmojisBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  reactionMiniPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  reactionEmojiText: {
-    fontSize: 15,
-  },
-  reactionCountText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  authorReactorsBtn: {
-    paddingVertical: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  authorAvatarStack: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  authorStackItem: {
-    position: 'relative',
-  },
-  authorStackAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  authorStackAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  authorStackAvatarText: {
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  authorStackEmojiBadge: {
-    position: 'absolute',
-    bottom: -3,
-    right: -3,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  authorStackEmojiText: {
-    fontSize: 8,
-  },
-  authorReactorsCountText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  authorNoReactionsText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  reactorsBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'flex-end',
-  },
-  reactorsSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    maxHeight: '80%',
-    paddingBottom: 24,
-  },
-  reactorsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  reactorsTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  reactorsCountBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  reactorsCountBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  reactorsCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reactorsFilterRow: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  reactorsFilterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  reactorsFilterChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  reactorsList: {
-    maxHeight: 380,
-  },
-  reactorItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  reactorItemAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  reactorItemAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  reactorItemAvatarText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  reactorItemAvatarEmoji: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reactorItemName: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  reactorItemTime: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  reactorEmojiPill: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyHistoryBox: {
-    padding: 32,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    gap: 10,
-  },
-  emptyHistoryTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  emptyHistoryDesc: {
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 16,
-  },
-  firstSnapBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 14,
-    marginTop: 4,
-  },
-  firstSnapBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  floatingDockContainer: {
-    position: 'absolute',
-    bottom: 12,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  floatingDockShell: {
-    borderRadius: 30,
-    borderWidth: 1.2,
-    overflow: 'hidden',
-    width: 270,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 10,
-  },
-  floatingDockBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingVertical: 6,
-    borderRadius: 30,
-    borderWidth: 1.2,
-    width: 270,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 10,
-  },
-  statusNoticeWrapper: {
-    position: 'absolute',
-    top: 10,
-    left: 14,
-    right: 14,
-    zIndex: 60,
-    alignItems: 'center',
-  },
-  statusNoticeBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  statusNoticeText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  actionConfirmCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 14,
-    gap: 8,
-  },
-  actionConfirmTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  actionConfirmDesc: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  actionConfirmBtnsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
-  },
-  actionConfirmCancelBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionConfirmCancelText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  actionConfirmDangerBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionConfirmDangerText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  dockIconBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-  },
-  gridContainer: {
-    flex: 1,
-  },
-  gridContentContainer: {
-    paddingHorizontal: 4,
-    paddingTop: 4,
-  },
-  gridItemCell: {
-    flex: 1 / 3,
-    aspectRatio: 1,
-    margin: 3,
-    borderRadius: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-    position: 'relative',
-  },
-  gridItemPhoto: {
-    width: '100%',
-    height: '100%',
-  },
-  gridItemPipWindow: {
-    position: 'absolute',
-    width: '32%',
-    height: '32%',
-    borderRadius: 6,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 3,
-  },
-  gridItemPipPhoto: {
-    width: '100%',
-    height: '100%',
-  },
-  gridItemFooter: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    paddingHorizontal: 5,
-    paddingVertical: 3,
-  },
-  gridItemAuthorText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  gridEmptyBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 24,
-    gap: 10,
-  },
-  gridEmptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  gridEmptyDesc: {
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 18,
-    maxWidth: 280,
-  },
-  gridEmptySnapBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    marginTop: 8,
-  },
-  gridEmptySnapBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  dockBtnLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  dockCenterBtnOuter: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 3.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  dockCenterBtnInner: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionModalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  actionModalSheet: {
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    borderTopWidth: 1.2,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-    gap: 14,
-  },
-  actionSheetHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-  },
-  actionSheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(150,150,150,0.15)',
-  },
-  actionHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  actionHeaderThumb: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-  },
-  actionSheetTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  actionSheetSub: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  actionCloseBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionList: {
-    gap: 10,
-  },
-  actionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 12,
-    borderRadius: 18,
-    borderWidth: 1,
-  },
-  actionIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionItemInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  actionItemTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  actionItemDesc: {
-    fontSize: 11,
-  },
-  silentCompositeWrapper: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: 0,
-    height: 0,
-    overflow: 'hidden',
-    zIndex: -9999,
-    elevation: -9999,
-  },
-  compositeCaptureFrame: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    backgroundColor: '#000000',
-    overflow: 'hidden',
-  },
-  compositeMainImage: {
-    resizeMode: 'cover',
-  },
-  compositePipContainer: {
-    position: 'absolute',
-    width: 92,
-    height: 92,
-    borderRadius: 18,
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  compositePipImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  compositeCaptionWrapper: {
-    position: 'absolute',
-    bottom: 12,
-    left: 14,
-    right: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compositeCaptionPill: {
-    maxWidth: '92%',
-    alignSelf: 'center',
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compositeCaptionText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-    textAlign: 'center',
-  },
-});

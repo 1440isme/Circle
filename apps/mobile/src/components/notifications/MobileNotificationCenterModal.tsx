@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { openMobileNotification } from '../../services/notification-navigation';
 import {
   X,
@@ -27,6 +28,9 @@ import { getNotificationText } from '@circle/shared';
 import { NotificationEntity, NotificationType } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { useCircleStore } from '../../stores/circle.store';
+import { CIRCLE_KEYS } from '../../hooks/use-circle-queries';
+import { mobileApiRequest } from '../../services/api';
 import {
   getNotificationsApi,
   markNotificationAsReadApi,
@@ -50,7 +54,11 @@ export function MobileNotificationCenterModal({
 }: MobileNotificationCenterModalProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { locale, t: { notificationsCenter: t } } = useLanguageStore();
+  const queryClient = useQueryClient();
+  const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
+  const [isJoiningInvite, setIsJoiningInvite] = useState<string | null>(null);
+  const { locale, t: rootT } = useLanguageStore();
+  const t = rootT.notificationsCenter;
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
 
@@ -178,8 +186,38 @@ export function MobileNotificationCenterModal({
     }
   };
 
+  const handleJoinFromInvite = async (item: NotificationEntity) => {
+    const inviteCode = item.metadata?.inviteCode as string | undefined;
+    if (!inviteCode) return;
+    setIsJoiningInvite(item.id);
+    try {
+      const res = await mobileApiRequest<any>('/circles/join', {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode }),
+      });
+      await queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+      if (!item.isRead) void handleMarkAsRead(item);
+      onClose();
+      if (res?.data?.id) {
+        setActiveCircle(res.data);
+        router.push({
+          pathname: '/circle/[id]',
+          params: { id: res.data.id, tab: 'chat' },
+        });
+      }
+    } catch (err) {
+      console.error('Failed to join from invite:', err);
+    } finally {
+      setIsJoiningInvite(null);
+    }
+  };
+
   // Tap handler: read and navigate
   const handleItemPress = (item: NotificationEntity) => {
+    if (item.type === NotificationType.CIRCLE_INVITE && item.metadata?.inviteCode) {
+      void handleJoinFromInvite(item);
+      return;
+    }
     if (!item.isRead) {
       void handleMarkAsRead(item);
     }
@@ -411,6 +449,32 @@ export function MobileNotificationCenterModal({
                     >
                       {((item.metadata?.circleId || item.metadata?.accountStatus || item.metadata?.supportEvent || item.metadata?.moderationEvent) ? getNotificationText(item.type, item.metadata, locale)?.content : null) ?? item.content}
                     </Text>
+
+                    {item.type === NotificationType.CIRCLE_INVITE && item.metadata?.inviteCode ? (
+                      <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center' }}>
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={() => handleJoinFromInvite(item)}
+                          disabled={isJoiningInvite === item.id}
+                          style={{
+                            paddingHorizontal: 14,
+                            paddingVertical: 6,
+                            borderRadius: 16,
+                            backgroundColor: colors.primary,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          {isJoiningInvite === item.id && (
+                            <ActivityIndicator size="small" color={colors.onPrimary} />
+                          )}
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.onPrimary }}>
+                            {rootT.circle.joinCircleBtn || 'Tham gia'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : null}
                   </View>
 
                   {/* Delete Action Button */}

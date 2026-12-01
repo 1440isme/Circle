@@ -165,6 +165,20 @@ body {
   height: 6px;
 }
 
+/* Prevent browser default black focus outline glitch before custom focus ring */
+*:focus,
+*:focus-visible,
+button:focus,
+button:focus-visible,
+input:focus,
+input:focus-visible,
+select:focus,
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+  outline: none !important;
+}
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }

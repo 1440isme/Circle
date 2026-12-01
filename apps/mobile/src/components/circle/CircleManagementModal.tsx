@@ -99,6 +99,9 @@ const AVATAR_PRESETS = [
   'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80',
 ];
 
+const getRecentSearchesKey = (userId?: string) =>
+  userId ? `circle_recent_user_searches_${userId}` : 'circle_recent_user_searches';
+
 export function CircleManagementModal() {
   const {
     colors,
@@ -185,15 +188,17 @@ export function CircleManagementModal() {
 
   useEffect(() => {
     if (isAddFriendsOpen) {
-      getStorageItem('circle_recent_user_searches').then((raw) => {
+      getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
         if (raw) {
           try {
             setAddMemberRecentUsers(JSON.parse(raw));
           } catch {}
+        } else {
+          setAddMemberRecentUsers([]);
         }
       });
     }
-  }, [isAddFriendsOpen]);
+  }, [isAddFriendsOpen, user?.id]);
 
   useEffect(() => {
     const q = friendSearch.trim();
@@ -581,7 +586,7 @@ export function CircleManagementModal() {
         return prev.filter((id) => id !== friendId);
       } else {
         if (userObj) {
-          getStorageItem('circle_recent_user_searches').then((raw) => {
+          getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
             let list: PublicUserEntity[] = [];
             if (raw) {
               try {
@@ -589,7 +594,7 @@ export function CircleManagementModal() {
               } catch {}
             }
             const updated = [userObj, ...list.filter((u) => u.id !== userObj.id)].slice(0, 8);
-            setStorageItem('circle_recent_user_searches', JSON.stringify(updated));
+            setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
             setAddMemberRecentUsers(updated);
           });
         }

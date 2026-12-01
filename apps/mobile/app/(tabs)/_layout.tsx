@@ -29,6 +29,7 @@ import { useLanguageStore } from '../../src/stores/language.store';
 import { useCircleStore } from '../../src/stores/circle.store';
 import { useMyCirclesQuery } from '../../src/hooks/use-circle-queries';
 import { getGlassTheme } from '../../src/constants/glass-theme';
+import { AddCircleModal } from '../../src/components/circle/AddCircleModal';
 import { CreateCircleModal } from '../../src/components/circle/CreateCircleModal';
 import { JoinCircleModal } from '../../src/components/circle/JoinCircleModal';
 import { CircleManagementModal } from '../../src/components/circle/CircleManagementModal';
@@ -208,6 +209,7 @@ export default function TabsLayout() {
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
   const setCircleCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
+  const setAddCircleModalVisible = useCircleStore((s) => s.setAddCircleModalVisible);
   const { data: myCircles = [] } = useMyCirclesQuery();
 
   const isDark = resolvedTheme === 'dark';
@@ -489,7 +491,7 @@ export default function TabsLayout() {
                 </View>
               </TouchableOpacity>
 
-              {/* Option 3: Tạo Vòng tròn mới */}
+              {/* Option 3: Thêm Vòng tròn */}
               <TouchableOpacity
                 style={[styles.optionItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
                 activeOpacity={0.8}
@@ -497,16 +499,16 @@ export default function TabsLayout() {
                   setSheetNotice(null);
                   setIsPickingCircle(false);
                   setCreateModalVisible(false);
-                  setCircleCreateModalVisible(true);
+                  setAddCircleModalVisible(true);
                 }}
               >
                 <Sparkles size={24} color={colors.warning} />
                 <View style={styles.optionContent}>
                   <Text style={[styles.optionTitle, { color: colors.text }]}>
-                    {t.composer.newCircleTitle}
+                    {t.circle.addCircleTitle}
                   </Text>
                   <Text style={[styles.optionDesc, { color: colors.subtle }]}>
-                    {t.composer.newCircleDesc}
+                    {t.circle.addCircleSubtitle}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -535,6 +537,7 @@ export default function TabsLayout() {
       </Modal>
 
       {/* Circle Core & Governance Modals */}
+      <AddCircleModal />
       <CreateCircleModal />
       <JoinCircleModal />
       <CircleManagementModal />

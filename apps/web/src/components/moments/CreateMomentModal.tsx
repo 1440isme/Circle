@@ -5,7 +5,6 @@ import {
   X,
   Camera,
   Video,
-  RotateCcw,
   FlipHorizontal,
   Send,
   AlertTriangle,
@@ -30,7 +29,7 @@ interface CreateMomentModalProps {
 
 type CaptureMode = 'PHOTO' | 'VIDEO';
 
-const MAX_GIF_SECONDS = 5;
+const MAX_RECORDING_SECONDS = 5;
 
 export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   isOpen,
@@ -74,30 +73,88 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const wasOpenRef = useRef(false);
 
   // Form states
   const [caption, setCaption] = useState('');
   const [selectedCircleIds, setSelectedCircleIds] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showCirclePicker, setShowCirclePicker] = useState(false);
 
-  // Sync selected circles on open
+  // Geolocation & reverse geocoded address
+  const [locationData, setLocationData] = useState<{
+    latitude?: number;
+    longitude?: number;
+    locationName?: string;
+    address?: string;
+  } | null>(null);
+
+  // Sync selected circles & fetch geolocation only on open transition
   useEffect(() => {
-    if (isOpen) {
-      if (effectiveCircle) {
-        setSelectedCircleIds([effectiveCircle.id]);
-      } else if (myCircles.length > 0) {
-        setSelectedCircleIds(myCircles.map((c) => c.id));
-      }
-      setCapturedMedia(null);
-      setCaption('');
-      setErrorMessage(null);
-      setCameraError(null);
-      setMode('PHOTO');
-      setFacingMode('user');
-      setIsMirrored(true);
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened) return;
+
+    if (effectiveCircle) {
+      setSelectedCircleIds([effectiveCircle.id]);
+    } else if (myCircles.length > 0) {
+      setSelectedCircleIds(myCircles.map((c) => c.id));
     }
-  }, [isOpen, effectiveCircle, myCircles]);
+    setCapturedMedia(null);
+    setCaption('');
+    setErrorMessage(null);
+    setCameraError(null);
+    setMode('PHOTO');
+    setFacingMode('user');
+    setIsMirrored(true);
+    setShowCirclePicker(false);
+
+    setLocationData(null);
+
+    // Auto capture user's geolocation and reverse geocode via internal 4-tier fallback API
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const coordsFallback = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+          try {
+            const res = await fetch(`/api/locations/reverse?lat=${lat}&lon=${lng}`);
+            if (res.ok) {
+              const data = await res.json();
+              const locationName = data.name?.trim() || t.moments.capturedLocation;
+              const fullAddress = data.address?.trim() || coordsFallback;
+              setLocationData({
+                latitude: lat,
+                longitude: lng,
+                locationName,
+                address: fullAddress,
+              });
+            } else {
+              setLocationData({
+                latitude: lat,
+                longitude: lng,
+                locationName: t.moments.capturedLocation,
+                address: coordsFallback,
+              });
+            }
+          } catch {
+            setLocationData({
+              latitude: lat,
+              longitude: lng,
+              locationName: t.moments.capturedLocation,
+              address: coordsFallback,
+            });
+          }
+        },
+        (err) => {
+          console.warn('Geolocation access ignored or denied:', err);
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+      );
+    }
+  }, [isOpen, effectiveCircle, myCircles, t.moments.capturedLocation]);
 
   // Stop camera tracks helper
   const stopCameraStream = useCallback(() => {
@@ -172,27 +229,26 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
     };
   }, [isOpen, capturedMedia, startCamera, stopCameraStream]);
 
+  // Cleanly close modal, release camera and any object URL
+  const handleClose = useCallback(() => {
+    if (capturedMedia?.previewUrl) {
+      URL.revokeObjectURL(capturedMedia.previewUrl);
+    }
+    stopCameraStream();
+    onClose();
+  }, [capturedMedia, stopCameraStream, onClose]);
+
   // Escape key closes modal safely
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        stopCameraStream();
-        onClose();
+        handleClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, stopCameraStream, onClose]);
-
-  // Handle Switch Camera (Front / Back)
-  const handleToggleFacingMode = () => {
-    setFacingMode((prev) => {
-      const next = prev === 'user' ? 'environment' : 'user';
-      setIsMirrored(next === 'user');
-      return next;
-    });
-  };
+  }, [isOpen, handleClose]);
 
   // Toggle Mirroring manually
   const handleToggleMirror = () => {
@@ -203,24 +259,30 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   // CAPTURE ACTIONS
   // =========================================================================
 
-  // 1. Take Snapshot Photo
+  // 1. Take Snapshot Photo (Cropped 1:1 Square)
   const handleTakePhoto = () => {
     const video = videoRef.current;
     if (!video || !isCameraReady) return;
 
+    const vw = video.videoWidth || 720;
+    const vh = video.videoHeight || 720;
+    const size = Math.min(vw, vh);
+    const sx = (vw - size) / 2;
+    const sy = (vh - size) / 2;
+
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 720;
-    canvas.height = video.videoHeight || 960;
+    canvas.width = size;
+    canvas.height = size;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     // Flip horizontal if isMirrored
     if (isMirrored) {
-      ctx.translate(canvas.width, 0);
+      ctx.translate(size, 0);
       ctx.scale(-1, 1);
     }
 
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, sx, sy, size, size, 0, 0, size, size);
     canvas.toBlob(
       (blob) => {
         if (!blob) return;
@@ -237,7 +299,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
     );
   };
 
-  // 2. Start Video Recording
+  // 2. Start Video Recording (Cropped 1:1 Square)
   const handleStartRecording = () => {
     const stream = streamRef.current;
     const video = videoRef.current;
@@ -258,11 +320,17 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
     try {
       let streamToRecord = stream;
 
-      // If mirrored preview, record through a mirrored canvas stream so WYSIWYG
-      if (isMirrored && video) {
+      // Center-crop video stream to 1:1 square canvas stream so recorded video is strictly 1:1 square
+      if (video) {
+        const vw = video.videoWidth || 720;
+        const vh = video.videoHeight || 720;
+        const size = Math.min(vw, vh);
+        const sx = (vw - size) / 2;
+        const sy = (vh - size) / 2;
+
         const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth || 720;
-        canvas.height = video.videoHeight || 1280;
+        canvas.width = size;
+        canvas.height = size;
         const ctx = canvas.getContext('2d');
 
         if (ctx && typeof canvas.captureStream === 'function') {
@@ -270,13 +338,14 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
           const canvasStream = canvas.captureStream(fps);
           canvasStreamRef.current = canvasStream;
 
-          // 5s GIF is completely silent (no audio tracks needed)
           const drawLoop = () => {
             if (ctx && video) {
               ctx.save();
-              ctx.translate(canvas.width, 0);
-              ctx.scale(-1, 1);
-              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              if (isMirrored) {
+                ctx.translate(size, 0);
+                ctx.scale(-1, 1);
+              }
+              ctx.drawImage(video, sx, sy, size, size, 0, 0, size, size);
               ctx.restore();
             }
             animFrameRef.current = requestAnimationFrame(drawLoop);
@@ -288,7 +357,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
       }
 
       const recorderOptions: MediaRecorderOptions = {
-        videoBitsPerSecond: 1000000, // 1 Mbps for ultra-lightweight 5s GIF
+        videoBitsPerSecond: 1000000, // 1 Mbps for ultra-lightweight 5s short video
       };
       if (mimeType) {
         recorderOptions.mimeType = mimeType;
@@ -328,12 +397,12 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
       setIsRecording(true);
       setRecordingSeconds(0);
 
-      // Countdown timer up to MAX_GIF_SECONDS (5s)
+      // Auto-stop timer up to MAX_RECORDING_SECONDS (5s)
       recordingTimerRef.current = setInterval(() => {
         setRecordingSeconds((prev) => {
-          if (prev >= MAX_GIF_SECONDS - 1) {
+          if (prev >= MAX_RECORDING_SECONDS - 1) {
             handleStopRecording();
-            return MAX_GIF_SECONDS;
+            return MAX_RECORDING_SECONDS;
           }
           return prev + 1;
         });
@@ -457,6 +526,10 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
         mediaType: capturedMedia.type,
         caption: finalCaption,
         circleIds: selectedCircleIds,
+        latitude: locationData?.latitude,
+        longitude: locationData?.longitude,
+        locationName: locationData?.locationName,
+        address: locationData?.address,
       });
 
       if (capturedMedia.previewUrl) {
@@ -478,305 +551,380 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in select-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
-          stopCameraStream();
-          onClose();
+          handleClose();
         }
       }}
     >
-      <div
-        className="relative w-full max-w-lg bg-circle-dark-surface text-white rounded-3xl overflow-hidden shadow-2xl border border-white/10 flex flex-col max-h-[92vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Header */}
-        <div className="flex items-center justify-between p-4 border-b border-white/10 shrink-0">
-          <div className="flex items-center gap-2.5">
-            {mode === 'PHOTO' ? (
-              <Camera className="h-5 w-5 text-circle-dark-primary shrink-0" />
-            ) : (
-              <Video className="h-5 w-5 text-circle-dark-primary shrink-0" />
-            )}
-            <div>
-              <h3 className="text-sm font-bold text-white">
-                {capturedMedia ? t.moments.createTitle : t.moments.captureTitle}
-              </h3>
-              <p className="text-[11px] text-white/60">
-                {capturedMedia ? t.moments.createSubtitle : t.moments.captureSubtitle}
-              </p>
-            </div>
-          </div>
+      {/* Style for 5s circular video recording progress */}
+      <style>{`
+        @keyframes momentCircularProgress {
+          from { stroke-dashoffset: 238.76; }
+          to { stroke-dashoffset: 0; }
+        }
+      `}</style>
 
-          <button
-            type="button"
-            onClick={() => {
-              stopCameraStream();
-              onClose();
-            }}
-            aria-label={t.common.close}
-            title={t.common.close}
-            className="p-1.5 rounded-full text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+      {/* VIEW 1: CAMERA VIEWFINDER - Seamless Square 1:1 Card, Matching Feed Dimensions */}
+      {!capturedMedia ? (
+        <div
+          style={{ maxWidth: 'min(100%, calc(100vh - 170px))' }}
+          className="relative w-full max-w-lg aspect-square bg-black rounded-3xl overflow-hidden shadow-2xl flex flex-col items-center justify-center animate-scale-in"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Live Camera Video Feed */}
+          <video
+            ref={videoRef}
+            playsInline
+            autoPlay
+            muted
+            className={`w-full h-full object-cover transition-opacity duration-300 ${
+              isCameraReady ? 'opacity-100' : 'opacity-0'
+            } ${isMirrored ? 'scale-x-[-1]' : ''}`}
+          />
 
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* CAMERA VIEWFINDER (When no media captured yet) */}
-          {!capturedMedia && (
-            <div className="space-y-4">
-              {/* Mode Switcher Tabs */}
-              <div className="flex items-center justify-center gap-2 bg-black/40 p-1 rounded-2xl w-fit mx-auto border border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setMode('PHOTO')}
-                  disabled={isRecording}
-                  className={`flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                    mode === 'PHOTO'
-                      ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
-                      : 'text-white/70 hover:text-white'
-                  }`}
-                >
-                  <Camera className="h-3.5 w-3.5" />
-                  <span>{t.moments.modePhoto}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('VIDEO')}
-                  disabled={isRecording}
-                  className={`flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                    mode === 'VIDEO'
-                      ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
-                      : 'text-white/70 hover:text-white'
-                  }`}
-                >
-                  <Video className="h-3.5 w-3.5" />
-                  <span>{t.moments.modeVideo}</span>
-                </button>
-              </div>
-
-              {/* Viewfinder Screen */}
-              <div className="relative aspect-[3/4] max-h-[460px] w-full mx-auto rounded-3xl overflow-hidden bg-black border border-white/15 shadow-inner flex items-center justify-center">
-                {/* Live Camera Video Feed */}
-                <video
-                  ref={videoRef}
-                  playsInline
-                  autoPlay
-                  muted
-                  className={`w-full h-full object-cover transition-opacity duration-300 ${
-                    isCameraReady ? 'opacity-100' : 'opacity-0'
-                  } ${isMirrored ? 'scale-x-[-1]' : ''}`}
-                />
-
-                {/* Replying Badge when replying with photo */}
-                {replyingToAuthor && (
-                  <div className="absolute top-3 inset-x-3 flex justify-center z-20 pointer-events-none">
-                    <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-500/50 text-amber-300 rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto">
-                      <MessageCircle className="h-3.5 w-3.5 text-amber-400" />
-                      <span>{t.moments.replyToAuthorPrefix.replace('{author}', replyingToAuthor)}</span>
-                      {onClearReplyingToAuthor && (
-                        <button
-                          type="button"
-                          onClick={onClearReplyingToAuthor}
-                          className="p-0.5 hover:bg-white/20 rounded-full ml-1 transition-colors"
-                          title={t.moments.cancelReply}
-                          aria-label={t.moments.cancelReply}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Camera Permission / Error Fallback - Bare Icon Invariant */}
-                {cameraError && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center bg-black/90 z-20">
-                    <AlertTriangle className="h-9 w-9 text-amber-400" />
-                    <p className="text-xs text-white/90 max-w-xs leading-relaxed">{cameraError}</p>
-                    <button
-                      type="button"
-                      onClick={startCamera}
-                      className="flex items-center gap-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white px-4 py-2 text-xs font-semibold transition-colors mt-2"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span>{t.moments.retryCamera}</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Viewfinder Overlay Controls */}
-                {isCameraReady && !cameraError && (
-                  <>
-                    <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
-                      {/* Mirror Toggle Button */}
-                      <button
-                        type="button"
-                        onClick={handleToggleMirror}
-                        className={`h-10 w-10 rounded-full flex items-center justify-center backdrop-blur-md border border-white/20 transition-all active:scale-95 ${
-                          isMirrored
-                            ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
-                            : 'bg-black/50 text-white hover:bg-black/70'
-                        }`}
-                        title={t.moments.flipHorizontal}
-                        aria-label={t.moments.flipHorizontal}
-                      >
-                        <FlipHorizontal className="h-4 w-4" />
-                      </button>
-
-                      {/* Switch Facing Mode Button */}
-                      <button
-                        type="button"
-                        onClick={handleToggleFacingMode}
-                        className="h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center backdrop-blur-md border border-white/20 hover:bg-black/70 transition-all active:scale-95"
-                        title={t.moments.switchCamera}
-                        aria-label={t.moments.switchCamera}
-                      >
-                        <RotateCcw className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    {/* Recording Time Pill */}
-                    {isRecording && (
-                      <div className="absolute top-4 left-4 z-10 flex items-center gap-2 rounded-full bg-rose-500/90 text-white px-3.5 py-1 text-xs font-mono font-bold shadow-md animate-pulse">
-                        <span className="h-2.5 w-2.5 rounded-full bg-white" />
-                        <span>
-                          {t.moments.recordingTime.replace(
-                            '{time}',
-                            `${recordingSeconds}/${MAX_GIF_SECONDS}`,
-                          )}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Bottom Shutter Controls */}
-                    <div className="absolute bottom-6 inset-x-0 flex items-center justify-center z-10">
-                      {mode === 'PHOTO' ? (
-                        <button
-                          type="button"
-                          onClick={handleTakePhoto}
-                          aria-label={t.moments.takePhoto}
-                          title={t.moments.takePhoto}
-                          className="h-18 w-18 rounded-full border-4 border-white bg-white/20 flex items-center justify-center p-1.5 shadow-2xl hover:scale-105 active:scale-95 transition-all group"
-                        >
-                          <div className="h-full w-full rounded-full bg-white group-hover:bg-circle-primary transition-colors" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={isRecording ? handleStopRecording : handleStartRecording}
-                          aria-label={isRecording ? t.moments.stopRecording : t.moments.startRecording}
-                          title={isRecording ? t.moments.stopRecording : t.moments.startRecording}
-                          className={`h-18 w-18 rounded-full border-4 flex items-center justify-center p-1.5 shadow-2xl transition-all ${
-                            isRecording
-                              ? 'border-rose-500 bg-rose-500/20 scale-105'
-                              : 'border-white bg-white/20 hover:scale-105'
-                          }`}
-                        >
-                          <div
-                            className={`transition-all ${
-                              isRecording
-                                ? 'h-6 w-6 rounded-md bg-rose-500'
-                                : 'h-full w-full rounded-full bg-rose-500 hover:bg-rose-400'
-                            }`}
-                          />
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* CAPTURED MEDIA REVIEW & PRIVACY SELECTION */}
-          {capturedMedia && (
-            <form onSubmit={handleSubmit} className="space-y-4 animate-fade-in">
-              {/* Media Preview Container */}
-              <div className="relative aspect-[3/4] max-h-[360px] w-full mx-auto rounded-3xl overflow-hidden bg-black border border-white/20 shadow-lg flex items-center justify-center">
-                {capturedMedia.type === 'IMAGE' ? (
-                  <img
-                    src={capturedMedia.previewUrl}
-                    alt={t.moments.title}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <video
-                    src={capturedMedia.previewUrl}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
-                )}
-
-                {/* Badge Type */}
-                <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-white/20 flex items-center gap-1 text-white">
-                  {capturedMedia.type === 'VIDEO' ? (
-                    <>
-                      <Video className="h-3 w-3 text-rose-400" />
-                      <span>{t.moments.videoBadge}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Camera className="h-3 w-3 text-circle-dark-primary" />
-                      <span>{t.moments.photoBadge}</span>
-                    </>
-                  )}
-                </div>
-
-                {/* Retake Button */}
-                <button
-                  type="button"
-                  onClick={handleRetake}
-                  className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/70 hover:bg-black text-white px-3.5 py-1.5 text-xs font-semibold backdrop-blur-md border border-white/20 shadow-md transition-all active:scale-95"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>{t.moments.retake}</span>
-                </button>
-
-                {/* Flip Photo Button */}
-                {capturedMedia.type === 'IMAGE' && (
-                  <button
-                    type="button"
-                    onClick={handleFlipPhoto}
-                    className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-black/70 hover:bg-black text-white px-3.5 py-1.5 text-xs font-semibold backdrop-blur-md border border-white/20 shadow-md transition-all active:scale-95"
-                    title={t.moments.flipHorizontal}
-                  >
-                    <FlipHorizontal className="h-3.5 w-3.5" />
-                    <span>{t.moments.flipHorizontal}</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Replying Badge */}
-              {replyingToAuthor && (
-                <div className="flex items-center justify-between px-3 py-1.5 bg-amber-500/20 border border-amber-500/40 text-amber-300 rounded-2xl text-xs font-semibold">
-                  <div className="flex items-center gap-1.5">
-                    <MessageCircle className="h-3.5 w-3.5 text-amber-400" />
-                    <span>{t.moments.replyToAuthorPrefix.replace('{author}', replyingToAuthor)}</span>
-                  </div>
+          {/* Top Floating Glass Bar: Reply Badge, Mode Switcher & Controls */}
+          <div className="absolute top-4 inset-x-4 z-20 flex items-center justify-between pointer-events-none">
+            {/* Left: Replying Badge if active */}
+            <div className="flex items-center min-w-0">
+              {replyingToAuthor ? (
+                <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/30 border border-amber-500/50 text-amber-300 rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto truncate">
+                  <MessageCircle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span className="truncate">{t.moments.replyToAuthorPrefix.replace('{author}', replyingToAuthor)}</span>
                   {onClearReplyingToAuthor && (
                     <button
                       type="button"
                       onClick={onClearReplyingToAuthor}
-                      className="p-1 hover:bg-white/20 rounded-full transition-colors text-white/80 hover:text-white"
+                      className="p-0.5 hover:bg-white/20 rounded-full ml-1 transition-colors shrink-0"
                       title={t.moments.cancelReply}
+                      aria-label={t.moments.cancelReply}
                     >
                       <X className="h-3 w-3" />
                     </button>
                   )}
                 </div>
+              ) : (
+                <div className="w-9" />
+              )}
+            </div>
+
+            {/* Center: Mode Switcher Tabs (Bare icons, floating glass pill, equal h-8 w-8 buttons) */}
+            <div className="flex items-center gap-1 bg-black/40 backdrop-blur-md p-1 rounded-full border border-white/20 shadow-lg pointer-events-auto">
+              <button
+                type="button"
+                onClick={() => setMode('PHOTO')}
+                disabled={isRecording}
+                aria-label={t.moments.modePhoto}
+                title={t.moments.modePhoto}
+                className={`h-8 w-8 rounded-full flex items-center justify-center transition-all active:scale-90 ${
+                  mode === 'PHOTO'
+                    ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
+                    : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <Camera className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('VIDEO')}
+                disabled={isRecording}
+                aria-label={t.moments.modeVideo}
+                title={t.moments.modeVideo}
+                className={`h-8 w-8 rounded-full flex items-center justify-center transition-all active:scale-90 ${
+                  mode === 'VIDEO'
+                    ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
+                    : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <Video className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Right: Mirror Toggle & Close Buttons */}
+            <div className="flex items-center gap-2 pointer-events-auto">
+              {isCameraReady && !cameraError && (
+                <button
+                  type="button"
+                  onClick={handleToggleMirror}
+                  className={`h-9 w-9 rounded-full flex items-center justify-center backdrop-blur-md border border-white/20 transition-all active:scale-95 shadow-md ${
+                    isMirrored
+                      ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
+                      : 'bg-black/40 text-white hover:bg-black/60'
+                  }`}
+                  title={t.moments.flipHorizontal}
+                  aria-label={t.moments.flipHorizontal}
+                >
+                  <FlipHorizontal className="h-4 w-4" />
+                </button>
               )}
 
-              {/* Caption Input */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-white/70">
-                  <label htmlFor="caption" className="font-medium">
-                    {t.moments.captionLabel}
-                  </label>
-                  <span>{caption.length}/80</span>
-                </div>
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label={t.common.close}
+                title={t.common.close}
+                className="h-9 w-9 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-all active:scale-95 shadow-md"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Camera Permission / Error Fallback */}
+          {cameraError && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center bg-black/90 z-20">
+              <AlertTriangle className="h-9 w-9 text-amber-400" />
+              <p className="text-xs text-white/90 max-w-xs leading-relaxed">{cameraError}</p>
+              <button
+                type="button"
+                onClick={startCamera}
+                className="flex items-center gap-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white px-4 py-2 text-xs font-semibold transition-colors mt-2"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>{t.moments.retryCamera}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Bottom Shutter Controls - Unified: Ring 1 (System Green #10B981) and Ring 2 (White), exactly equal dimensions */}
+          {isCameraReady && !cameraError && (
+            <div className="absolute bottom-6 inset-x-0 flex items-center justify-center z-20">
+              {mode === 'PHOTO' ? (
+                <button
+                  type="button"
+                  onClick={handleTakePhoto}
+                  aria-label={t.moments.takePhoto}
+                  title={t.moments.takePhoto}
+                  className="relative h-20 w-20 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform group cursor-pointer"
+                >
+                  {/* Outer Ring 1: System Green Ring (identical 80x80 size with 4px border) */}
+                  <svg
+                    className="absolute inset-0 h-full w-full pointer-events-none"
+                    viewBox="0 0 80 80"
+                  >
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r="38"
+                      fill="none"
+                      stroke="#10B981"
+                      strokeWidth="4"
+                      className="text-circle-primary dark:text-circle-dark-primary stroke-current"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 rounded-full bg-circle-primary/10 dark:bg-circle-dark-primary/10 pointer-events-none" />
+
+                  {/* Inner Ring 2: White circle (identical h-13 w-13 size) */}
+                  <div className="h-13 w-13 rounded-full bg-white group-hover:bg-white/90 shadow-md transition-colors z-10" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={isRecording ? handleStopRecording : handleStartRecording}
+                  aria-label={isRecording ? t.moments.stopRecording : t.moments.startRecording}
+                  title={isRecording ? t.moments.stopRecording : t.moments.startRecording}
+                  className="relative h-20 w-20 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+                >
+                  {/* Outer Ring 1: System Green Circular Progress Ring (identical 80x80 size with 4px border) */}
+                  <svg
+                    className="absolute inset-0 h-full w-full -rotate-90 pointer-events-none"
+                    viewBox="0 0 80 80"
+                  >
+                    {/* Base track */}
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r="38"
+                      fill="none"
+                      stroke="#10B981"
+                      strokeWidth="4"
+                      opacity={isRecording ? 0.3 : 1}
+                      className="text-circle-primary dark:text-circle-dark-primary stroke-current"
+                    />
+                    {/* 5s Circular Progress when recording */}
+                    {isRecording && (
+                      <circle
+                        cx="40"
+                        cy="40"
+                        r="38"
+                        fill="none"
+                        stroke="#10B981"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeDasharray="238.76"
+                        style={{
+                          strokeDashoffset: '238.76',
+                          animation: `momentCircularProgress ${MAX_RECORDING_SECONDS}s linear forwards`,
+                        }}
+                        className="text-circle-primary dark:text-circle-dark-primary stroke-current"
+                      />
+                    )}
+                  </svg>
+                  <div className="absolute inset-0 rounded-full bg-circle-primary/10 dark:bg-circle-dark-primary/10 pointer-events-none" />
+
+                  {/* Inner Ring 2: White Shutter Indicator (identical h-13 w-13 size) */}
+                  <div
+                    className={`transition-all duration-200 flex items-center justify-center z-10 ${
+                      isRecording
+                        ? 'h-6 w-6 rounded-md bg-white shadow-md animate-pulse'
+                        : 'h-13 w-13 rounded-full bg-white hover:bg-white/90 shadow-md'
+                    }`}
+                  />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* VIEW 2: CAPTURED MEDIA REVIEW & SUBMIT - Frameless 1:1 Canvas, Controls Directly On Photo */
+        <div
+          style={{ maxWidth: 'min(100%, calc(100vh - 170px))' }}
+          className="relative w-full max-w-lg aspect-square bg-black rounded-3xl overflow-hidden shadow-2xl flex flex-col items-center justify-center animate-scale-in select-none"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Media Preview (Photo or Video) */}
+          {capturedMedia.type === 'IMAGE' ? (
+            <img
+              src={capturedMedia.previewUrl}
+              alt={t.moments.title}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <video
+              src={capturedMedia.previewUrl}
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="w-full h-full object-cover"
+            />
+          )}
+
+          {/* Top Floating Controls Bar */}
+          <div className="absolute top-4 inset-x-4 z-20 flex items-center justify-between pointer-events-none">
+            {/* Left: Retake & Flip Photo buttons (Bare icons only) */}
+            <div className="flex items-center gap-2 pointer-events-auto">
+              <button
+                type="button"
+                onClick={handleRetake}
+                aria-label={t.moments.retake}
+                title={t.moments.retake}
+                className="h-9 w-9 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md transition-all active:scale-95 shadow-md cursor-pointer"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </button>
+
+              {capturedMedia.type === 'IMAGE' && (
+                <button
+                  type="button"
+                  onClick={handleFlipPhoto}
+                  aria-label={t.moments.flipHorizontal}
+                  title={t.moments.flipHorizontal}
+                  className="h-9 w-9 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md transition-all active:scale-95 shadow-md cursor-pointer"
+                >
+                  <FlipHorizontal className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Center: Replying Badge if active */}
+            {replyingToAuthor && (
+              <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/30 text-amber-300 rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto">
+                <MessageCircle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <span className="truncate max-w-[150px]">{t.moments.replyToAuthorPrefix.replace('{author}', replyingToAuthor)}</span>
+                {onClearReplyingToAuthor && (
+                  <button
+                    type="button"
+                    onClick={onClearReplyingToAuthor}
+                    className="p-0.5 hover:bg-white/20 rounded-full ml-1 transition-colors shrink-0"
+                    title={t.moments.cancelReply}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Right: Floating Close Button (Dấu X) */}
+            <button
+              type="button"
+              onClick={handleClose}
+              className="h-9 w-9 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md transition-all active:scale-95 shadow-md pointer-events-auto cursor-pointer"
+              aria-label={t.common.close}
+              title={t.common.close}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Gradient Overlay for Text Readability */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none z-10" />
+
+          {/* Floating Circle Picker (if on Hub with multiple circles) */}
+          {!effectiveCircle && myCircles.length > 1 && (
+            <div className="absolute bottom-16 inset-x-4 z-20 flex justify-start pointer-events-auto">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowCirclePicker((prev) => !prev)}
+                  className="flex items-center gap-1.5 px-3 py-1 bg-black/50 hover:bg-black/70 text-white rounded-full text-xs font-semibold backdrop-blur-md shadow-md cursor-pointer"
+                >
+                  <CheckSquare className="h-3 w-3 text-circle-primary" />
+                  <span>
+                    {selectedCircleIds.length === myCircles.length
+                      ? t.moments.selectAll
+                      : `${selectedCircleIds.length}/${myCircles.length}`}
+                  </span>
+                </button>
+
+                {showCirclePicker && (
+                  <div className="absolute bottom-full mb-2 left-0 w-64 max-h-48 overflow-y-auto bg-black/90 backdrop-blur-md rounded-2xl p-2 shadow-2xl space-y-1 z-30 custom-scrollbar border border-white/10">
+                    <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-white/70">
+                      <span>{t.moments.selectCirclesLabel}</span>
+                      <button
+                        type="button"
+                        onClick={handleSelectAllCircles}
+                        className="text-circle-primary hover:underline text-[10px]"
+                      >
+                        {selectedCircleIds.length === myCircles.length
+                          ? t.moments.deselectAll
+                          : t.moments.selectAll}
+                      </button>
+                    </div>
+                    {myCircles.map((circle) => {
+                      const isChecked = selectedCircleIds.includes(circle.id);
+                      return (
+                        <div
+                          key={circle.id}
+                          onClick={() => handleToggleCircle(circle.id)}
+                          className={`flex items-center justify-between p-2 rounded-xl cursor-pointer text-xs transition-colors ${
+                            isChecked ? 'bg-circle-primary/20 text-white' : 'text-white/70 hover:bg-white/10'
+                          }`}
+                        >
+                          <span className="truncate">{circle.name}</span>
+                          {isChecked && <CheckSquare className="h-3.5 w-3.5 text-circle-primary shrink-0" />}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Floating Error Toast */}
+          {errorMessage && (
+            <div className="absolute top-16 inset-x-4 z-30 flex justify-center pointer-events-none animate-fade-in">
+              <div className="flex items-center gap-2 rounded-2xl bg-rose-500/90 text-white px-4 py-2 text-xs font-medium shadow-xl backdrop-blur-md">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Floating Bar on Photo: Caption Input + Send Button Icon */}
+          <div className="absolute bottom-4 inset-x-4 z-20 pointer-events-auto">
+            <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
+              {/* Caption Input Pill */}
+              <div className="flex-1 bg-black/50 hover:bg-black/65 focus-within:bg-black/80 backdrop-blur-md rounded-full px-4 py-2.5 shadow-xl transition-all flex items-center gap-2 border border-white/10 focus-within:border-circle-primary">
                 <input
                   id="caption"
                   type="text"
@@ -784,104 +932,33 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
                   value={caption}
                   onChange={(e) => setCaption(e.target.value.slice(0, 80))}
                   placeholder={t.moments.captionPlaceholder}
-                  className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs sm:text-sm text-white placeholder:text-white/40 focus:border-circle-primary focus:outline-none transition-colors"
+                  className="w-full bg-transparent text-xs sm:text-sm font-semibold text-white placeholder:text-white/60 focus:outline-none"
                 />
+                {caption.length > 0 && (
+                  <span className="text-[10px] text-white/50 shrink-0 font-mono">
+                    {caption.length}/80
+                  </span>
+                )}
               </div>
 
-              {/* Circle-Based Privacy: Auto-bound when inside a Circle (no prompt shown), or Checklist when on Hub */}
-              {effectiveCircle ? null : (
-                /* When in Global Hub: Checklist to choose which Circles to share with */
-                <div className="space-y-2 pt-2 border-t border-white/10">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <label className="text-xs font-bold text-white block">
-                        {t.moments.selectCirclesLabel}
-                      </label>
-                    </div>
-                    {myCircles.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={handleSelectAllCircles}
-                        className="text-[11px] font-semibold text-circle-primary hover:underline"
-                      >
-                        {selectedCircleIds.length === myCircles.length
-                          ? t.moments.deselectAll
-                          : t.moments.selectAll}
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Circles List Checklist */}
-                  <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1 no-scrollbar">
-                    {myCircles.map((circle) => {
-                      const isChecked = selectedCircleIds.includes(circle.id);
-                      return (
-                        <div
-                          key={circle.id}
-                          onClick={() => handleToggleCircle(circle.id)}
-                          className={`flex items-center justify-between p-2.5 rounded-2xl cursor-pointer transition-all border ${
-                            isChecked
-                              ? 'bg-circle-primary/20 border-circle-primary text-white'
-                              : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="h-7 w-7 rounded-xl bg-white/10 flex items-center justify-center font-bold text-xs uppercase text-circle-primary shrink-0">
-                              {circle.name.slice(0, 2)}
-                            </div>
-                            <div className="truncate">
-                              <h5 className="text-xs font-semibold truncate">{circle.name}</h5>
-                              <p className="text-[10px] text-white/50 font-mono">@{circle.handle}</p>
-                            </div>
-                          </div>
-
-                          <div>
-                            {isChecked ? (
-                              <CheckSquare className="h-4 w-4 text-circle-primary" />
-                            ) : (
-                              <Square className="h-4 w-4 text-white/40" />
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Error Message */}
-              {errorMessage && (
-                <div className="flex items-center gap-2 rounded-2xl bg-rose-500/20 border border-rose-500/40 p-3 text-xs text-rose-300">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopCameraStream();
-                    onClose();
-                  }}
-                  className="rounded-full px-4 py-2 text-xs font-semibold text-white/70 hover:text-white transition-colors"
-                >
-                  {t.common.cancel}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || isUploading || createMomentMutation.isPending || selectedCircleIds.length === 0}
-                  className="flex items-center gap-2 rounded-full bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas px-6 py-2.5 text-xs sm:text-sm font-bold shadow-lg hover:bg-circle-sage hover:text-white dark:hover:text-white transition-all active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <Send className="h-4 w-4" />
-                  <span>{isSubmitting || isUploading || createMomentMutation.isPending ? t.moments.submitting : t.moments.submitShare}</span>
-                </button>
-              </div>
+              {/* Send Button (Only Icon, placed directly on photo) */}
+              <button
+                type="submit"
+                disabled={isSubmitting || isUploading || createMomentMutation.isPending || selectedCircleIds.length === 0}
+                aria-label={t.moments.submitShare}
+                title={t.moments.submitShare}
+                className="h-10 w-10 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-white flex items-center justify-center shadow-xl transition-all active:scale-95 disabled:opacity-50 shrink-0 cursor-pointer"
+              >
+                {isSubmitting || isUploading || createMomentMutation.isPending ? (
+                  <RefreshCw className="h-4 w-4 animate-spin text-white" />
+                ) : (
+                  <Send className="h-4 w-4 ml-0.5" />
+                )}
+              </button>
             </form>
-          )}
+          </div>
         </div>
+        )}
       </div>
-    </div>
   );
 };

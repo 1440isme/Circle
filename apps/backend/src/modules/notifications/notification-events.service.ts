@@ -45,6 +45,46 @@ export class NotificationEventsService {
     }
   }
 
+  async notifyCircleInvite(actorId: string, circleId: string, userIds: readonly string[], inviteCode: string): Promise<void> {
+    try {
+      const circle = await this.prisma.circle.findFirst({
+        where: { id: circleId, deletedAt: null },
+        select: { name: true },
+      });
+      if (!circle) return;
+
+      const targetUserIds = userIds.filter((id) => id !== actorId);
+      if (!targetUserIds.length) return;
+
+      const metadata = {
+        circleId,
+        circleName: circle.name,
+        inviteCode,
+      };
+      const text = getNotificationText(NotificationType.CIRCLE_INVITE, metadata, 'vi');
+      const title = text?.title || 'Lời mời tham gia Vòng tròn';
+      const content = text?.content || `Bạn nhận được lời mời tham gia ${circle.name}.`;
+
+      await Promise.allSettled(
+        targetUserIds.map((targetUserId) =>
+          this.notifications.createNotification({
+            userId: targetUserId,
+            type: NotificationType.CIRCLE_INVITE,
+            title,
+            content,
+            targetType: 'circle',
+            targetId: circleId,
+            metadata,
+            deepLink: `/circles?joinCode=${inviteCode}`,
+            sendPush: true,
+          }),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Could not dispatch CIRCLE_INVITE notifications`, error instanceof Error ? error.stack : undefined);
+    }
+  }
+
   async notifyCircle(event: CircleNotification, notified?: Set<string>): Promise<void> {
     try {
       const circle = await this.prisma.circle.findFirst({

@@ -71,7 +71,6 @@ import { MobileCallStageModal } from '../../src/components/call/MobileCallStageM
 
 import { MobileAlbumsView } from '../../src/components/tools/MobileAlbumsView';
 import { MobileCalendarView } from '../../src/components/tools/MobileCalendarView';
-import { MobileWheelView } from '../../src/components/tools/MobileWheelView';
 import { MobileAnonymousView } from '../../src/components/tools/MobileAnonymousView';
 import { MobilePlanningView } from '../../src/components/tools/MobilePlanningView';
 import { MobileLocationView } from '../../src/components/tools/MobileLocationView';
@@ -588,7 +587,7 @@ export default function CircleWorkspaceScreen() {
                 <Calendar size={20} color={colors.text} />
                 <View style={styles.toolInfo}>
                   <Text style={[styles.toolTitle, { color: colors.text }]}>
-                    {locale === 'vi' ? 'Lịch hẹn' : 'Calendar'}
+                    {locale === 'vi' ? 'Lịch nhóm' : 'Calendar'}
                   </Text>
                 </View>
                 <ChevronRight size={16} color={colors.subtle} />
@@ -639,22 +638,7 @@ export default function CircleWorkspaceScreen() {
                 <ChevronRight size={16} color={colors.subtle} />
               </TouchableOpacity>
 
-              {/* Tool 7: Wheel */}
-              <TouchableOpacity
-                activeOpacity={0.6}
-                onPress={() => setSelectedTool('wheel')}
-                style={[styles.toolRow, { borderBottomColor: colors.hairline }]}
-              >
-                <Sparkles size={20} color={colors.text} />
-                <View style={styles.toolInfo}>
-                  <Text style={[styles.toolTitle, { color: colors.text }]}>
-                    {locale === 'vi' ? 'Vòng quay' : 'Wheel'}
-                  </Text>
-                </View>
-                <ChevronRight size={16} color={colors.subtle} />
-              </TouchableOpacity>
-
-              {/* Tool 8: Anonymous Mailbox */}
+              {/* Tool 7: Anonymous Mailbox */}
               <TouchableOpacity
                 activeOpacity={0.6}
                 onPress={() => setSelectedTool('anonymous')}
@@ -808,7 +792,7 @@ export default function CircleWorkspaceScreen() {
       >
         <View style={{ flex: 1, backgroundColor: colors.canvas }} {...toolEdgePan.panHandlers}>
           {selectedTool !== 'album' && selectedTool !== 'calendar' &&
-            selectedTool !== 'wheel' && selectedTool !== 'anonymous' && (
+            selectedTool !== 'anonymous' && (
             <View
               pointerEvents="box-none"
               style={{
@@ -872,14 +856,6 @@ export default function CircleWorkspaceScreen() {
               <MobilePollView
                 circleId={circleId}
                 notificationPollId={tool === 'poll' ? toolTargetId : undefined}
-                onRegisterBack={(handler) => {
-                  toolSubLevelBackRef.current = handler;
-                }}
-              />
-            ) : selectedTool === 'wheel' ? (
-              <MobileWheelView
-                circleId={circleId}
-                onBack={handleHierarchicalBack}
                 onRegisterBack={(handler) => {
                   toolSubLevelBackRef.current = handler;
                 }}

@@ -207,6 +207,10 @@ export const PresenceRail: React.FC = () => {
   const initials = getInitials(displayName);
   const roleLabel = user?.globalRole === 'ADMIN' ? t.auth.admin : t.auth.member;
 
+  if (!activeCircle) {
+    return null;
+  }
+
   return (
     <aside className="hidden lg:flex w-72 2xl:w-76 shrink-0 flex-col gap-4 bg-white dark:bg-circle-dark-surface p-3 pt-16 min-[1680px]:pt-3 h-full overflow-y-auto transition-colors border-l border-circle-hairline/60 dark:border-circle-dark-hairline/60">
 

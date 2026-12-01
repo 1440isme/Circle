@@ -23,7 +23,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
   value,
   onChange,
   onSelectCoords,
-  placeholder = 'Tìm địa điểm trên bản đồ hoặc dán link Google Meet / Google Maps...',
+  placeholder = 'Thêm địa điểm trên bản đồ hoặc link họp online...',
   showMapButton = true,
 }) => {
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
@@ -146,7 +146,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
               setIsFocused(false);
             }}
             placeholder={placeholder}
-            className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas pl-3.5 pr-8 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text focus:outline-hidden focus:ring-1 focus:ring-circle-primary focus:border-circle-primary"
+            className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas pl-3.5 pr-8 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 transition-all"
           />
           <div className="absolute right-2.5 top-2.5 flex items-center gap-1">
             {isSearching && (
@@ -160,7 +160,8 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
                   setSuggestions([]);
                   setShowSuggestions(false);
                 }}
-                className="text-circle-slate hover:text-circle-charcoal dark:hover:text-circle-dark-text transition-colors"
+                className="text-circle-slate hover:text-circle-charcoal dark:hover:text-circle-dark-text transition-colors cursor-pointer"
+                title="Xóa địa điểm"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -179,7 +180,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
               setShowSuggestions(false);
               setIsMapModalOpen(true);
             }}
-            className="flex items-center gap-1.5 rounded-full border border-circle-primary/30 bg-circle-primary/10 hover:bg-circle-primary/20 px-3.5 py-2 text-xs font-bold text-circle-sage dark:text-circle-dark-primary transition-all shrink-0 active:scale-95 shadow-2xs cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl border border-circle-primary/30 bg-circle-primary/10 hover:bg-circle-primary/15 active:bg-circle-primary/20 px-3.5 py-2 text-xs font-bold text-circle-primary dark:text-circle-dark-primary transition-all shrink-0 active:scale-95 shadow-2xs cursor-pointer focus:outline-none"
             title="Mở bản đồ tìm kiếm và ghim vị trí"
           >
             <Map className="h-3.5 w-3.5" />

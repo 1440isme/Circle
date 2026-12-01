@@ -24,7 +24,6 @@ import { useLanguageStore } from '../../stores/language.store';
 import {
   useRespondEventRsvpMutation,
   useUpdateCalendarEventMutation,
-  useCreateCalendarEventMutation,
 } from '../../hooks/use-circle-tools';
 import { getSocket } from '../../lib/socket';
 import { EventLocationDisplay } from '../tools/EventLocationDisplay';
@@ -35,7 +34,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
-} from '../tools/calendar-recurrence';
+} from '@circle/shared';
 
 export interface CalendarEventChatEmbedProps {
   eventData: CalendarEventMessagePayload;
@@ -104,7 +103,6 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
 
   const rsvpMutation = useRespondEventRsvpMutation(activeCircleId || '');
   const updateMutation = useUpdateCalendarEventMutation(activeCircleId || '');
-  const createMutation = useCreateCalendarEventMutation(activeCircleId || '');
 
   // "Phản hồi tham gia sẽ được tạo lúc đầu" (COL-09)
   // Ensure creator RSVP is always created and initialized as YES (1 Tham gia)
@@ -361,13 +359,13 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     try {
       if (isRecurring && scope === 'this') {
         const occKey = formatDateKey(startDate);
-        const currentExcluded = recurrenceConfig?.excludedDates || [];
-        const nextExcluded = currentExcluded.includes(occKey)
-          ? currentExcluded
-          : [...currentExcluded, occKey];
+        const exceptions = { ...(recurrenceConfig?.exceptions || {}) };
+        exceptions[occKey] = {
+          ...(exceptions[occKey] || { originalDate: occKey }),
+        };
         const updatedParentRecurrence: RecurrenceConfig = {
           ...(recurrenceConfig!),
-          excludedDates: nextExcluded,
+          exceptions,
         };
         const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
 
@@ -376,27 +374,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           input: { description: updatedParentDesc },
         });
 
-        const standaloneConfig: RecurrenceConfig = {
-          ...(recurrenceConfig!),
-          frequency: 'none',
-          endType: 'never',
-          endDate: null,
-          isCustom: false,
-        };
-        const standaloneDesc = serializeRecurrence(standaloneConfig, cleanDesc);
-        const evEnd = eventData.endTime ? new Date(eventData.endTime) : startDate;
-
-        const created = await createMutation.mutateAsync({
-          eventTitle: eventData.eventTitle,
-          description: standaloneDesc,
-          location: eventData.location || undefined,
-          startTime: startDate.toISOString(),
-          endTime: evEnd.toISOString(),
-          reminderTime: eventData.reminderTime || undefined,
-          isRecurrenceSplit: true,
-        } as any);
-
-        await rsvpMutation.mutateAsync({ eventId: created.id, status });
+        await handleRsvp(status);
       } else {
         await handleRsvp(status);
       }

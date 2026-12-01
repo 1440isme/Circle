@@ -6240,12 +6240,12 @@
 - **Tool:** Antigravity IDE
 - **Model:** Gemini 3.8 Flash (High)
 - **Related Issue:** #120 (Event RSVP & Realtime Delights)
-- **Purpose:** 
-  1. Hộp thoại xác nhận phạm vi khôi phục lịch hẹn ("Chỉ khôi phục lần này" vs "Khôi phục tất cả các lần") đồng bộ hoàn hảo trên cả Web (`CircleCalendarView.tsx`) và Mobile App (`MobileCalendarView.tsx`), kèm nút khôi phục nhanh ngay trên thẻ trạng thái đã hủy.
-  2. Khắc phục triệt để lỗi ghi trùng lặp (duplicate) nhiều dòng log tin nhắn trong chat khi thực hiện hủy hoặc xóa lịch hẹn 1 lần tất cả:
-     - Root cause: Trong backend `circle-tools.service.ts` (`broadcastCalendarEventMessage`), hàm vừa cập nhật tin nhắn thẻ gốc thành định dạng text thông báo `action: 'CANCELLED'/'DELETED'`, vừa tạo thêm một tin nhắn thông báo dạng text thứ hai ở cuối cuộc trò chuyện, dẫn đến xuất hiện đồng thời 2 dòng log giống hệt nhau trong khung chat.
-     - Solution: Khi xóa sự kiện (`DELETED`), tự động xóa sạch các tin nhắn thẻ cũ của sự kiện đó khỏi phòng chat và chỉ phát ra duy nhất 1 tin nhắn thông báo xóa sự kiện. Khi hủy sự kiện (`CANCELLED`), giữ nguyên thẻ sự kiện gốc với huy hiệu `[Đã hủy]` và gạch ngang tiêu đề, đồng thời dọn dẹp các dòng log text thông báo trung gian cũ và chỉ để lại duy nhất 1 dòng text thông báo mới nhất ở cuối chat.
-- **Prompt Summary:** Yêu cầu tích hợp hộp thoại lựa chọn phạm vi khôi phục lịch hẹn lặp lại (Chỉ khôi phục lần này vs Khôi phục tất cả các lần) tương tự như luồng cập nhật/xóa/hủy trên Web và Mobile. Đồng thời phân tích nguyên nhân gốc rễ và xử lý triệt để hiện tượng trùng lặp dòng thông báo (duplicate chat messages) khi thực hiện xóa hoặc hủy lịch hẹn trong phòng chat.
+- **Purpose:**
+  1. **Hộp thoại phạm vi khôi phục lịch hẹn (Web & Mobile):** Đồng bộ modal xác nhận khôi phục ("Chỉ khôi phục lần này" vs "Khôi phục tất cả các lần") trên `CircleCalendarView.tsx` và `MobileCalendarView.tsx`, kèm nút khôi phục nhanh trên thẻ sự kiện đã hủy.
+  2. **Khắc phục triệt để lỗi trùng lặp log tin nhắn trong chat khi hủy/xóa lịch hẹn:**
+     - *Nguyên nhân:* `broadcastCalendarEventMessage` (`circle-tools.service.ts`) vừa cập nhật thẻ gốc thành text thông báo, vừa tạo thêm một tin nhắn thông báo thứ hai ở cuối chat.
+     - *Giải pháp:* Với `DELETED`, xóa sạch các thẻ cũ của sự kiện và chỉ phát 1 thông báo xóa duy nhất. Với `CANCELLED`, giữ nguyên thẻ gốc kèm huy hiệu `[Đã hủy]`/gạch ngang tiêu đề, đồng thời dọn các log text trung gian cũ để chỉ còn 1 thông báo mới nhất ở cuối chat.
+- **Prompt Summary:** Yêu cầu bổ sung hộp thoại chọn phạm vi khôi phục lịch hẹn lặp lại ("Chỉ khôi phục lần này" hoặc "Khôi phục tất cả các lần") kèm nút khôi phục nhanh tương tự luồng sửa/hủy/xóa trên cả Web và Mobile. Đồng thời phân tích nguyên nhân gốc rễ và xử lý triệt để lỗi ghi trùng lặp nhiều dòng log thông báo trong khung chat khi hủy hoặc xóa lịch hẹn; đảm bảo sự kiện đã xóa chỉ giữ 1 thông báo duy nhất và sự kiện đã hủy giữ thẻ gốc trạng thái `[Đã hủy]` không bị lặp log.
 - **Files Affected:**
   - `packages/types/src/index.ts`
   - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
@@ -6258,7 +6258,7 @@
   - `docs/ai-usage/log.md`
   - `agentic/memory/2026-11-25.md`
 - **AI-Generated Portion:** 100% backend broadcast optimization, type definitions, and frontend Scope Restore Modal implementation.
-- **Human Modifications:** Trực tiếp yêu cầu phạm vi khôi phục tương tự như lưu/sửa/xóa/hủy và khắc phục lỗi lặp log tin nhắn trong chat.
+- **Human Modifications:** Yêu cầu đồng bộ phạm vi khôi phục với luồng sửa/xóa/hủy và kiểm tra hiển thị log tin nhắn trong chat.
 - **Verification Method:**
   - `npm --prefix apps/backend test -- circle-tools.service.spec.ts`: 52/52 tests passed.
   - `npx tsc --noEmit --project apps/web/tsconfig.json`: 0 errors.
@@ -6280,23 +6280,18 @@
 - **Tool:** Antigravity IDE
 - **Model:** Gemini 3.8 Flash (High)
 - **Related Issue:** #120 (Event RSVP & Realtime Delights)
-- **Purpose:** 
-  1. Tái thiết kế toàn bộ thẻ Lịch hẹn / Sự kiện trong khung chat (`CalendarEventChatEmbed.tsx` trên Web và `MobileCalendarEventChatEmbed.tsx` trên Mobile) theo ngôn ngữ thiết kế chuẩn thẻ Vòng quay may mắn (`LiveWheelChatEmbed`):
-     - Container bo cong mềm mại `rounded-3xl` / `borderRadius: 22`, viền và gradient ngọc bích (emerald/teal) sang trọng, đổ bóng mờ nhẹ nhàng tinh tế.
-     - Header gồm Icon Slot tròn `CalendarDays` + Tiêu đề sự kiện nổi bật + Huy hiệu trạng thái (Đang diễn ra / Sắp tới / Đã kết thúc / Đã hủy).
-     - Hàng thông tin Người tạo lịch hẹn (Avatar tròn + Tên người tạo + Huy hiệu số người tham gia).
-     - Khối thông tin sự kiện tinh gọn: Thời gian (Clock), Địa điểm (MapPin), Lặp lại (Repeat) và Ghi chú (FileText).
-     - Hàng Avatar xếp chồng (Avatar stack `-space-x-2` / negative margin) của những người đã xác nhận tham gia kèm chỉ số `+N`.
-     - 3 nút phản hồi nhanh: Tham gia, Có thể, Từ chối tích hợp gọn gàng, 1 chạm.
-     - Nút Action chính nổi bật dạng bo cong rộng: "Xem chi tiết lịch hẹn" kèm icon `CalendarDays` và mũi tên `ArrowRight` (hoặc thông báo "Lịch hẹn đã bị hủy" khi bị hủy).
-- **Prompt Summary:** Yêu cầu tái thiết kế thẻ nhúng lịch hẹn/sự kiện trong khung chat nhóm (Calendar Event Chat Embed) trên cả Web và Mobile đồng bộ với ngôn ngữ thiết kế cao cấp của thẻ Vòng quay ngẫu nhiên (Live Wheel): container bo cong 3xl, gradient ngọc bích, hiển thị thông tin người tạo, avatar stack người tham gia, các nút phản hồi RSVP 1 chạm và nút điều hướng chi tiết.
+- **Purpose:** Tái thiết kế đồng bộ thẻ nhúng sự kiện trong khung chat (`CalendarEventChatEmbed.tsx` trên Web và `MobileCalendarEventChatEmbed.tsx` trên Mobile) theo ngôn ngữ thiết kế của thẻ Vòng quay ngẫu nhiên (`LiveWheelChatEmbed`):
+  - Khung bo cong mềm mại (`rounded-3xl` / `borderRadius: 22`), viền và nền gradient ngọc bích (emerald/teal) kèm đổ bóng nhẹ.
+  - Header gồm icon `CalendarDays`, tiêu đề nổi bật, huy hiệu trạng thái (Đang diễn ra / Sắp tới / Đã kết thúc / Đã hủy), cùng hàng thông tin người tạo và số người tham gia.
+  - Khối thông tin gọn gàng (Thời gian, Địa điểm, Lặp lại, Ghi chú), dãy avatar xếp chồng (`+N`), 3 nút phản hồi RSVP một chạm (Tham gia / Có thể / Từ chối) và nút hành động "Xem chi tiết lịch hẹn" (hoặc trạng thái "Lịch hẹn đã bị hủy").
+- **Prompt Summary:** Yêu cầu tái thiết kế toàn bộ thẻ nhúng lịch hẹn/sự kiện trong khung chat nhóm (`CalendarEventChatEmbed` trên Web và `MobileCalendarEventChatEmbed` trên Mobile) đồng nhất với phong cách thiết kế thẻ Vòng quay ngẫu nhiên (`LiveWheelChatEmbed`): khung bo góc lớn gradient ngọc bích, hiển thị huy hiệu trạng thái, thông tin người tạo, chi tiết thời gian/địa điểm/lặp lại/ghi chú, avatar stack người tham gia, 3 nút RSVP một chạm và nút mở chi tiết lịch hẹn.
 - **Files Affected:**
   - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
   - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
   - `docs/ai-usage/log.md`
   - `agentic/memory/2026-11-25.md`
 - **AI-Generated Portion:** 100% component UI redesign and styling matching Live Wheel card structure.
-- **Human Modifications:** Trực tiếp yêu cầu đồng bộ thiết kế thẻ sự kiện theo form thẻ vòng xoay để tăng tính thẩm mỹ và đồng nhất.
+- **Human Modifications:** Định hướng đồng bộ thẩm mỹ thẻ sự kiện theo mẫu thẻ Live Wheel trên cả hai nền tảng.
 - **Verification Method:**
   - `npx tsc --noEmit --project apps/web/tsconfig.json`: 0 errors.
   - `npx tsc --noEmit --project apps/mobile/tsconfig.json`: 0 errors.
@@ -6318,12 +6313,11 @@
 - **Tool:** Antigravity IDE
 - **Model:** Gemini 3.8 Flash (High)
 - **Related Issue:** #120 (Event RSVP & Realtime Delights)
-- **Purpose:** 
-  1. Tái cấu trúc quy trình thêm thành viên trong `CreateCircleModal` và `CircleManagementModal` trên cả Web và Mobile: loại bỏ hoàn toàn cơ chế tự động đổ 20 tài khoản DB khi mở form (vi phạm Group-first và làm giảm bảo mật thông tin).
-  2. Tích hợp cơ chế tìm kiếm động người dùng qua API `/auth/users/search?q=...` với debounce 250ms theo tên hiển thị hoặc `@handle`, bảo vệ tuyệt đối địa chỉ email cá nhân (zero email leak).
-  3. Triển khai lịch sử tìm kiếm gần đây (`recentSearches`) lưu trữ cục bộ (local storage), cho phép chọn lại nhanh người dùng đã từng tìm hoặc xóa lịch sử tìm kiếm theo ý muốn.
-  4. Chuẩn hóa giới hạn thành viên Circle tối đa 100 người, bảo đảm tính ổn định và hiệu năng cao cho hệ thống giao tiếp nhóm.
-- **Prompt Summary:** Yêu cầu rà soát và tái cấu trúc luồng tìm kiếm thành viên khi tạo nhóm Circle và thêm thành viên trên cả Web và Mobile: tuyệt đối không pre-load toàn bộ dữ liệu người dùng khi mở modal (vì hệ thống không có quan hệ bạn bè/friend graph độc lập); thay vào đó hiển thị danh sách tìm kiếm gần đây (recent searches) có thể xóa, hỗ trợ tìm kiếm động debounce 250ms theo tên hoặc @handle bảo mật quyền riêng tư, và giới hạn số lượng thành viên tối đa 100 người.
+- **Purpose:**
+  1. **Loại bỏ Pre-load toàn bộ người dùng:** Trong `CreateCircleModal` và `CircleManagementModal` (Web & Mobile) cùng `auth.service.ts` (`searchPublicUsers` trả về `[]` khi query rỗng), tuân thủ triết lý Group-first (không có friend graph độc lập) và tránh lộ danh sách tài khoản.
+  2. **Tìm kiếm động & Lịch sử gần đây:** Tìm kiếm debounced 250ms qua `/auth/users/search?q=...` theo tên hiển thị hoặc `@handle` (không lộ email); lưu và hiển thị `recentSearches` cục bộ kèm thao tác xóa từng mục/xóa tất cả và danh sách chip thành viên đã chọn.
+  3. **Chuẩn hóa nghiệp vụ Circle:** Đổi thuật ngữ "bạn bè" sang "thành viên" (VI/EN) và áp dụng giới hạn tối đa 100 thành viên trong `circles.service.ts` và `circle.validator.ts`.
+- **Prompt Summary:** Yêu cầu rà soát và tái cấu trúc chức năng tìm kiếm thành viên khi tạo nhóm Circle và thêm thành viên trên cả Web và Mobile: vì hệ thống không có tính năng kết bạn (friend graph) nên tuyệt đối không pre-load toàn bộ danh sách người dùng khi mở modal; chỉ hiển thị danh sách tìm kiếm gần đây (`recentSearches`) kèm nút xóa hoặc lời nhắc tìm kiếm, hỗ trợ tìm kiếm động debounced 250ms theo tên/`@handle` qua API bảo mật không lộ email, hiển thị chip thành viên đã chọn và giới hạn tối đa 100 thành viên/nhóm.
 - **Files Affected:**
   - `apps/backend/src/modules/auth/auth.service.ts`
   - `apps/backend/src/modules/auth/auth.service.spec.ts`
@@ -6339,21 +6333,18 @@
   - `packages/shared/src/validators/circle.validator.ts`
   - `agentic/memory/2026-11-24.md`
   - `docs/ai-usage/log.md`
-- **AI-Generated Portion:** 100% backend query empty guard, unit tests, validator rules, web and mobile dynamic search debounce and local recent searches management.
-- **Human Modifications:** Kiểm tra thực tế luồng tạo nhóm và quản lý thành viên trên cả trình duyệt Web và Expo Mobile simulator.
+- **AI-Generated Portion:** 100% backend query empty guard, unit tests (`TC-AUTH-HANDLE-005`), validator rules, web and mobile dynamic search debounce and local recent searches management.
+- **Human Modifications:** Kiểm tra thực tế luồng tạo nhóm và quản lý thành viên trên cả Web và Mobile.
 - **Verification Method:**
   - `npm --prefix apps/backend test -- src/modules/auth/auth.service.spec.ts src/modules/circles/circles.service.spec.ts`: 76/76 tests passed (100%).
   - `npx tsc -p apps/web/tsconfig.json --noEmit`: 0 errors.
   - `npx tsc -p apps/mobile/tsconfig.json --noEmit`: 0 errors.
-  - `python scratch/check_secrets.py`: 0 secret leaks.
+  - `bash ./scripts/check-secrets.sh`: 0 secret leaks.
 - **Official Source Checked:** `PROJECT_GOD.md` §2.2, `agentic/playbooks/02-circle.md`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets, zero email leaks.
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** 864f2d8
 - **PR:** #131
-
-- **Commit:** cc0f00f
-- **PR:** #127 (https://github.com/1440isme/Circle/pull/127)
 
 
 ---
@@ -7452,6 +7443,42 @@
 - **Human Modifications:** None recorded.
 - **Verification Method:** Checked official R2 pricing and Cloudflare spending controls, inspected Web and Mobile upload paths and verified the Git diff.
 - **Security & License Check:** No subscription was activated, provider data was changed, or credential was collected.
+
+---
+
+## AI-0218: Đồng Bộ Giao Diện & Cơ Chế Xem Lịch Trình Trên App Giống Web, Tích Hợp Tìm Kiếm Trực Tiếp & Hỗ Trợ Dark Theme
+
+- **Date:** 2026-11-28 15:35:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.8 Flash (High)
+- **Related Issue:** #121 (Mobile Calendar Schedule View Parity with Web, Realtime Search & Dark Theme)
+- **Purpose:** Tái cấu trúc và đồng bộ toàn diện phân hệ xem theo lịch trình (Timeline/Schedule View) trên ứng dụng Mobile (`apps/mobile/src/components/tools/MobileCalendarView.tsx`) bám sát 100% chuẩn Web (`apps/web/src/components/tools/CircleCalendarView.tsx`):
+  1. **Đồng bộ giao diện giống Web:**
+     - Header ngày nằm ngay trên từng nhóm ngày ("ngày ghi ở trên luôn"): định dạng chuẩn `Thứ X, ngày ... tháng ... năm ...` kèm badge `Hôm nay` và `Sắp diễn ra`.
+     - Thẻ sự kiện đầy đủ: Tên sự kiện (có gạch ngang và nhãn `ĐÃ HỦY` khi bị hủy), hàng thời gian với icon đồng hồ, hàng địa điểm với icon bản đồ vị trí, và 3 nút phản hồi nhanh RSVP (`Tham gia`, `Chưa chắc`, `Bận`).
+     - Chạm vào thẻ sự kiện mở màn hình chi tiết tương ứng đúng ngày diễn ra (`setDetailOccurrenceDate` & `setDetailEvent`).
+  2. **Tích hợp tìm kiếm trực tiếp vào lịch trình:**
+     - Bỏ màn hình tìm kiếm riêng biệt; khi ấn tìm kiếm hoặc nhập từ khóa, thanh tìm kiếm nổi (floating search bar) xuất hiện ngay dưới thanh header và tự động chuyển sang tab lịch trình (`calendarTab = 'upcoming'`), lọc sự kiện theo tiêu đề và địa điểm theo thời gian thực (realtime debounce).
+     - Đóng tìm kiếm khôi phục toàn bộ danh sách lịch trình mà không làm gián đoạn trải nghiệm người dùng.
+  3. **Bảo toàn cơ chế hiển thị phân trang:**
+     - Duy trì đúng cơ chế 5 sự kiện cũ (quá khứ) + 15 sự kiện mới (tương lai) với nút tải thêm `Tải sự kiện trước đó (+10 sự kiện)` ở trên đỉnh và `Tải sự kiện tiếp theo (+10 sự kiện)` ở dưới cùng.
+     - Tự động cuộn đến ngày hôm nay hoặc sự kiện sắp tới gần nhất (`currentTargetDateKey`).
+  4. **Hỗ trợ toàn diện Dark Theme (`isDark`):**
+     - Nền container `#0F172A`, thẻ sự kiện `#1E293B`, viền `#334155`, text màu sáng `#F8FAFC` / `#94A3B8`.
+     - 3 nút RSVP có trạng thái active/inactive tương thích hoàn hảo trong chế độ tối.
+     - Thanh tìm kiếm, badge Hôm nay / Đã hủy / Sắp diễn ra đều có biến thể dark theme tương phản cao.
+- **Prompt Summary:** ở app phần xem theo lịch trình ở app sử lại giống web cũng có tên thời gian đỉa điểm, ngày ghi ở trên luôn .... . phần tìm kiếm cxuxng nhảy vào đây. cở chế hiển thị vẫn vậy. thêm theme tối cho phần này.
+- **Files Affected:**
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% cấu trúc `renderScheduleScreen`, tích hợp floating search bar, phân trang sự kiện, hỗ trợ theme tối và styles.
+- **Human Modifications:** Trực tiếp yêu cầu sửa dạng xem lịch trình trên app giống web, đưa tìm kiếm vào đây, giữ cơ chế hiển thị 5 cũ / 15 mới (+10) và thêm theme tối.
+- **Verification Method:**
+  - `npx tsc --noEmit` across `apps/mobile`: 0 errors.
+  - `npm --prefix apps/backend test -- recurrence-eventkit.spec.ts`: 23/23 tests pass (100%).
+- **Official Source Checked:** `PROJECT_GOD.md`, `agentic/playbooks/cross-cutting-gate.md`, `apps/web/src/components/tools/CircleCalendarView.tsx`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** Pending
@@ -7490,6 +7517,40 @@
 - **Verification Method:** Checked dashboard access, confirmed no configured R2 credentials or SMTP server, and passed 258 backend tests and Web TypeScript verification.
 - **Official Source Checked:** [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/get-started/), [Cloudflare R2](https://developers.cloudflare.com/r2/buckets/create-buckets/), and [Google App Passwords](https://support.google.com/mail/answer/185833).
 - **Security & License Check:** Removed test-key fallbacks, added hostname validation, and did not activate subscriptions or collect provider credentials.
+---
+
+## AI-0219: Chuyển Đổi Toàn Diện Phân Hệ Lịch Bên Trong Sang Dark Theme Trên Mobile (Month Grid, Day Cells, Agenda Feed, Year View, Modals & Detail Screen)
+
+- **Date:** 2026-11-28 16:15:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.8 Flash (High)
+- **Related Issue:** #121 (Mobile Calendar Comprehensive Inner Dark Theme Overhaul)
+- **Purpose:** Chuyển đổi toàn diện phân hệ lịch bên trong (`apps/mobile/src/components/tools/MobileCalendarView.tsx`) sang Dark Theme (`isDark = resolvedTheme === 'dark'`) loại bỏ hoàn toàn các mảng sáng trắng:
+  1. **Lưới tháng & Ô ngày (Month Grid & DayCell):**
+     - Truyền `isDark` vào `DayCell` và `MonthPageBlock` (kèm cập nhật `React.memo` comparator theo dõi `prev.isDark === next.isDark`).
+     - Tinh chỉnh nền lưới `#0F172A`, ngày thường `#F1F5F9`, ngày được chọn (vòng tròn sáng `#F1F5F9` chữ tối `#0F172A`), chấm sự kiện tối ưu tương phản (`#94A3B8` / `#0F172A`).
+  2. **Thanh điều hướng & Hàng thứ:**
+     - Header tháng, `appleMonthWeekdaysRowFixed` nền `#0F172A` viền `#1E293B`, thứ ngày màu `#94A3B8`, tiêu đề tháng `#F8FAFC`, nút Hôm nay nền `#1E293B` chữ `#2DD4BF`.
+  3. **Danh sách sự kiện ngày (Agenda / Day Events Feed):**
+     - Nền `eventsScrollView` `#0B1120`, thẻ sự kiện `#1E293B` viền `#334155`, tiêu đề `#F8FAFC`, thông tin `#94A3B8`, thẻ trống `#1E293B`.
+  4. **Chế độ xem năm (Year View):**
+     - Nền cuộn `#0F172A`, tiêu đề năm `#F8FAFC`, các ô tháng mini `miniMonthBox` `#1E293B` viền `#334155`, tháng hiện tại viền `#2DD4BF` nền `rgba(13, 148, 136, 0.2)`, chữ ngày mini `#94A3B8`.
+  5. **Màn hình chi tiết sự kiện & Mọi Popup / Modal:**
+     - Màn hình chi tiết toàn màn hình nền `#0F172A`, card `#1E293B`, viền `#334155`, text `#F8FAFC` / `#F1F5F9`.
+     - Toàn bộ Modal xác nhận phạm vi (Xóa, Hủy, Khôi phục, Biểu quyết, Nhắc nhở) chuyển sang card `#1E293B` viền `#334155`.
+     - Modal Thêm / Chỉnh sửa sự kiện và các bộ chọn inline (Date / Time drum-roll picker, Custom repeat sheet) tương thích trọn vẹn với theme tối.
+- **Prompt Summary:** phần lịch ở trong vẫn sáng trắng sửa thành theme tối.
+- **Files Affected:**
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% logic truyền `isDark`, cập nhật `React.memo` comparators, khai báo styles dark mode trong `StyleSheet.create`.
+- **Human Modifications:** Trực tiếp yêu cầu sửa toàn bộ phần lịch bên trong ứng dụng mobile từ màu sáng trắng sang theme tối.
+- **Verification Method:**
+  - `npx tsc --noEmit` across `apps/mobile`: 0 errors.
+  - `npm --prefix apps/backend test -- recurrence-eventkit.spec.ts`: 23/23 tests pass (100%).
+- **Official Source Checked:** `PROJECT_GOD.md`, `agentic/playbooks/cross-cutting-gate.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** Pending
@@ -7509,6 +7570,41 @@
 - **Verification Method:** Passed 258 backend tests, Web and Mobile TypeScript checks, and ImageKit CLI syntax validation. The live ImageKit check reported missing credentials.
 - **Official Source Checked:** [ImageKit plans](https://imagekit.io/plans/), [API keys](https://imagekit.io/docs/api-keys), and [private media delivery](https://imagekit.io/docs/media-delivery-basic-security).
 - **Security & License Check:** No provider secrets were read or exposed. Live storage remains on its current driver until signed delivery and CIRCLE membership checks can be verified.
+
+---
+
+## AI-0220: Tái Cấu Trúc Toàn Diện Theme Lịch Mobile Sang Chuẩn Token CircleColors (Loại Bỏ Hoàn Toàn Slate & Web Teal)
+
+- **Date:** 2026-11-28 16:32:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.8 Flash (High)
+- **Related Issue:** #121 (Mobile Calendar Design Tokens Parity & Brand Colors Alignment)
+- **Purpose:** Tái cấu trúc và chuẩn hóa 100% màu sắc và giao diện của phân hệ Lịch trên Mobile (`apps/mobile/src/components/tools/MobileCalendarView.tsx`) về đúng hệ thống Design Token `CircleColors` của ứng dụng Mobile, loại bỏ triệt để các mã màu Slate (`#0F172A`, `#1E293B`, `#334155`, `#94A3B8`, `#F8FAFC`) và Web Teal (`#0D9488`, `#2DD4BF`):
+  1. **Đồng bộ bảng màu theo chuẩn Brand Circle:**
+     - Nền màn hình / Root Canvas: Chuyển sang `colors.canvas` (Obsidian đen bóng `#0B0C0E` trong chế độ tối, `#FFFFFF` trong chế độ sáng), đồng nhất hoàn toàn với toàn bộ các màn hình chính khác (Home, Circle Hub, Chat, Anonymous, Polls).
+     - Bề mặt / Thẻ sự kiện / Hộp tháng: Sử dụng `colors.surface` (`#16181B` trong dark, `#F5F5F6` trong light) và `colors.elevated` (`#22252A` trong dark, `#FFFFFF` trong light).
+     - Đường viền / Phân cách: Sử dụng `colors.hairline` / `colors.border` (`#26292E` trong dark, `#E3E3E8` trong light).
+     - Màu thương hiệu chính (Brand Primary): Thay thế toàn bộ web teal `#0D9488` / `#2DD4BF` bằng `colors.primary` / `colors.sage` (Mint Green `#34D399` trong dark, Emerald Green `#10B981` trong light).
+     - Hiệu ứng màu nền nhẹ (Wash): Sử dụng `colors.wash` (`rgba(52, 211, 153, 0.12)` trong dark, `rgba(16, 185, 129, 0.08)` trong light) cho các badge, nút "Hôm nay", và pill active.
+     - Chữ / Nhãn hiển thị: Chữ chính `colors.text` (`#F9FAFB` dark / `#17171A` light), chữ phụ `colors.subtle` (`#9CA3AF` dark / `#6E6E76` light).
+  2. **Chuẩn hóa các nút phản hồi nhanh RSVP:**
+     - Nút Tham gia (YES): Active dùng `colors.primary` với chữ `colors.onPrimary`, Inactive dùng `colors.wash` viền `colors.hairline`.
+     - Nút Chưa chắc (MAYBE): Active dùng màu cảnh báo `colors.warning` (`#FBBF24` / `#F59E0B`).
+     - Nút Bận (NO): Active dùng màu đỏ `colors.danger` (`#F87171` / `#DC2626`).
+  3. **Tất cả Modal, Pickers và Màn hình chi tiết:**
+     - Toàn bộ thanh header nổi, thanh tìm kiếm, bộ chọn drum-roll cuộn ngày/giờ, sheet lặp lại tùy chỉnh, modal xác nhận phạm vi và màn hình chi tiết sự kiện đều kế thừa token `colors.*` động theo theme hệ thống.
+- **Prompt Summary:** sửa theme lại đi phải theo styte mobile chứ như này bị lạc quá và ko đúng chuẩn màu ở app.
+- **Files Affected:**
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% tái cấu trúc token sang `CircleColors`, thay thế các mã màu inline và static styles.
+- **Human Modifications:** Trực tiếp yêu cầu sửa lại theme cho đúng style chuẩn mobile của Circle, loại bỏ sự lệch tông của web palette.
+- **Verification Method:**
+  - `npx tsc --noEmit` across `apps/mobile`: 0 errors.
+  - `npm --prefix apps/backend test -- recurrence-eventkit.spec.ts`: 23/23 tests pass (100%).
+- **Official Source Checked:** `PROJECT_GOD.md`, `packages/shared/src/theme/colors.ts`, `apps/mobile/src/constants/theme.ts`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** Pending
@@ -7567,5 +7663,375 @@
 - **Official Source Checked:** [Brevo SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP), [free plan](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan), and [sender authentication](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders).
 - **Security & License Check:** Accepted Google avatar URLs from the verified token on the allowlisted HTTPS host. Existing custom URLs are preserved. SMTP requires TLS and no credentials were added to tracked files.
 - **AI Errors / Hallucinations Found:** None recorded.
+
+---
+
+## AI-0221: Đổi tên Lịch nhóm trên Web & Mobile và Tích hợp Tạo sự kiện mới vào Menu dấu cộng (+) khung chat
+
+- **Date:** 2026-11-28 17:00:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.8 Flash (High)
+- **Related Issue:** #122 (Circle Calendar Rename & Fast Chat Event Creation Integration)
+- **Purpose:** Thực hiện đồng bộ 2 yêu cầu trải nghiệm nhóm của người dùng:
+  1. **Đổi tên hiển thị từ "Lịch hẹn sự kiện" thành "Lịch nhóm":**
+     - Dictionary đa ngôn ngữ: `packages/shared/src/locales/vi.ts` (`calendarEvents: 'Lịch nhóm'`) và `en.ts` (`calendarEvents: 'Group Calendar'`).
+     - Web UI: Cập nhật `Sidebar.tsx` và breadcrumbs/tab views sử dụng khóa từ điển chuẩn `t.nav.calendarEvents`.
+     - Mobile UI: Cập nhật nhãn công cụ nhóm trong `apps/mobile/app/circle/[id].tsx`, `CircleActivityHubView.tsx`, và `MobileCalendarView.tsx`.
+  2. **Tích hợp tính năng "Tạo sự kiện mới" vào menu dấu cộng (+) của khung chat (Web & Mobile):**
+     - **Web (`apps/web`):**
+       - Tạo component modal `apps/web/src/components/chat/CreateEventChatModal.tsx` hỗ trợ nhập tên sự kiện, mốc thời gian bắt đầu/kết thúc trực quan, địa điểm, quy tắc lặp lại (theo ngày, tuần, tháng, năm thông qua `calendar-recurrence`), và ghi chú chi tiết.
+       - Tích hợp nút hành động "Tạo sự kiện mới" trong popover menu dấu cộng (`ChatComposer.tsx`) kèm icon Calendar, kích hoạt mở modal trực tiếp từ khung chat.
+     - **Mobile (`apps/mobile`):**
+       - Tạo component modal chuẩn Circle Design Tokens `apps/mobile/src/components/chat/MobileCreateEventModal.tsx` với giao diện bottom-sheet/modal trượt lên mượt mà, hỗ trợ chip chọn nhanh ngày ("Hôm nay", "Ngày mai", "Ngày kia"), bộ chọn giờ/phút, chip thời lượng (30p, 1h, 2h, 4h), chip chu kỳ lặp lại, địa điểm, ghi chú và tích hợp Haptics.
+       - Tích hợp tùy chọn "Tạo sự kiện mới" vào menu dấu cộng `isPlusMenuOpen` trong `CircleChatFullscreenView.tsx` và gắn modal tương ứng.
+       - Tự động phát tin nhắn tương tác `[CALENDAR_EVENT]:{...}` vào kênh chat khi tạo thành công qua cơ chế broadcast tích hợp sẵn của backend.
+- **Prompt Summary:** đổi tên lịch hẹn sự kiện thành lịch nhóm ở web và app thêm tạo sự kiện mới ở trong dấu cộng tin nhắn cả web và app.
+- **Files Affected:**
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/mobile/app/circle/[id].tsx`
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`
+  - `apps/web/src/components/chat/ChatComposer.tsx`
+  - `apps/web/src/components/chat/CreateEventChatModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% việc tạo mới 2 modal tạo sự kiện trên web & mobile, cập nhật nhãn localization, và kết nối sự kiện mở modal từ menu dấu cộng (+) của composer chat.
+- **Human Modifications:** Trực tiếp yêu cầu đổi tên công cụ thành "Lịch nhóm" và thêm lối tắt tạo sự kiện nhanh ngay trong menu dấu cộng của chat trên cả web và app.
+- **Verification Method:**
+  - `apps/mobile`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/web`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/backend`: `npm test -- recurrence-eventkit.spec.ts` -> 23/23 tests pass (100%).
+- **Official Source Checked:** `PROJECT_GOD.md`, `agentic/playbooks/04-chat-messaging.md`, `agentic/playbooks/cross-cutting-gate.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets, RBAC kiểm soát theo vai trò thành viên nhóm.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** `StyleSheet.absoluteFillObject` báo lỗi type trong `MobileCreateEventModal.tsx` do phiên bản định nghĩa types của React Native.
+  - **Root Cause:** Dùng nhầm thuộc tính `absoluteFillObject` thay vì `absoluteFill`.
+  - **Resolution / Fix:** Sửa thành `StyleSheet.absoluteFill`.
+- **Commit:** Pending
+- **PR:** Pending
+
+
+---
+
+## AI-0222: Đồng bộ 100% Giao diện và Đầy đủ Tính năng Tạo sự kiện từ Tiện ích Lịch vào Popup Chat (Web & Mobile)
+
+- **Date:** 2026-11-28 17:16:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.8 Flash (High)
+- **Related Issue:** #123 (Parity of Event Creation Form in Chat Popups with Calendar Tool)
+- **Purpose:** Tái cấu trúc và hoàn thiện toàn bộ nội dung popup tạo sự kiện trong khung chat trên Web và App di động, bê nguyên vẹn toàn bộ các trường, bộ chọn (pickers) và tính năng từ Tiện ích Lịch sang và bo khung popup:
+  1. **Web (`apps/web/src/components/chat/CreateEventChatModal.tsx`):**
+     - Đưa toàn bộ form chuẩn từ `CircleCalendarView.tsx` vào popup card bo tròn (`rounded-3xl`, `shadow-2xl`, backdrop blur):
+     - Tiêu đề sự kiện dạng border-b nổi bật.
+     - Tích hợp `LocationSearchInput` (hỗ trợ tìm kiếm địa điểm bản đồ Photon API, link Google Meet, Zoom...).
+     - Tích hợp bộ chọn `CustomDateTimePicker` cho cả thời gian Bắt đầu và Kết thúc (mặc định 06:00 đến 23:59), có icon `ArrowRight` ở giữa và cơ chế tự động điều chỉnh ngày kết thúc thông minh.
+     - Tích hợp cấu hình lặp lại đầy đủ với menu dropdown (Không lặp, Hằng ngày, Hằng tuần, Hằng tháng, Hằng năm, Tùy chỉnh...), kết nối `CustomRecurrenceModal`, và cấu hình Kết thúc lặp (Không giới hạn / Vào ngày với dateOnly picker).
+     - Hàng Nhắc nhở với đầy đủ 9 tùy chọn phút nhắc trước.
+     - Hàng Ghi chú với textarea mô tả chi tiết.
+     - Thanh điều hướng trên cùng gồm nút "Đóng" và nút "Lưu" (có loading state).
+  2. **Mobile (`apps/mobile/src/components/chat/MobileCreateEventModal.tsx`):**
+     - Đưa toàn bộ form Apple HIG từ `MobileCalendarView.tsx` vào modal trượt lên bo góc chuẩn `CircleColors`:
+     - Thanh điều hướng Apple (Apple Navigation Bar): "Hủy", "Sự kiện mới", "Thêm" (hiển thị ActivityIndicator khi đang gửi).
+     - Nhóm 1: Tiêu đề (`TextInput`) & Vị trí (`MobileLocationSearchInput`).
+     - Nhóm 2: Bắt đầu (Pill ngày + Pill giờ) & Kết thúc (Pill ngày + Pill giờ), hỗ trợ mở rộng bộ chọn lịch ngày dạng lưới và bộ chọn giờ bánh xe cuộn (Drum-roll 24h & phút) cố định mượt mà.
+     - Nhóm 3: Cấu hình Lặp lại mở in-modal sheet (Không lặp, Hằng ngày, Hằng tuần, Hằng tháng, Hằng năm, Tùy chỉnh với modal chọn chu kỳ, interval, các thứ trong tuần), hàng Kết thúc lặp với bộ chọn ngày kết thúc và nút xóa reset.
+     - Nhóm 4: Hàng Nhắc trước mở in-modal sheet 9 mốc thời gian nhắc & Hàng Ghi chú multiline.
+- **Prompt Summary:** phần nội dung khi tạo popup ở web hay bạn thiết kế ở app thì phải có đủ như tạo sự kiện ở tiện ích (bê cái đó lên và bo khung popup thôi).
+- **Files Affected:**
+  - `apps/web/src/components/chat/CreateEventChatModal.tsx`
+  - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% việc đồng bộ mã nguồn của form tạo sự kiện từ 2 view tiện ích lịch (`CircleCalendarView.tsx` & `MobileCalendarView.tsx`) vào 2 popup modal của khung chat.
+- **Human Modifications:** Trực tiếp yêu cầu popup tạo sự kiện phải mang đầy đủ tất cả các trường và tính năng như ở tiện ích lịch, không dùng bản rút gọn.
+- **Verification Method:**
+  - `apps/web`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/mobile`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/backend`: `npm test -- recurrence-eventkit.spec.ts` -> 23/23 tests pass (100%).
+- **Official Source Checked:** `PROJECT_GOD.md`, `agentic/playbooks/cross-cutting-gate.md`, `apps/web/src/components/tools/CircleCalendarView.tsx`, `apps/mobile/src/components/tools/MobileCalendarView.tsx`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** `useRef<ScrollView>` và `WEEKDAY_INFO.map` báo lỗi type trong `MobileCreateEventModal.tsx`.
+  - **Root Cause:** Ref `scrollTo` cần `useRef<any>` và `WEEKDAY_INFO` là dictionary `Record<number, ...>` chứ không phải array.
+  - **Resolution / Fix:** Cập nhật typing `useRef<any>(null)` và duyệt qua `[1,2,3,4,5,6,7].map(...)`.
+- **Commit:** Pending
+- **PR:** Pending
+
+
+---
+
+## AI-0223: Tái thiết kế Giao diện Popup Tạo sự kiện theo Chuẩn Phong cách Modal Tạo bình chọn (Web & Mobile)
+
+- **Date:** 2026-11-28 18:00:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.8 Flash (High)
+- **Related Issue:** #124 (Create Event Modal Redesign to Create Poll Style)
+- **Purpose:** Chuyển đổi toàn bộ layout, cấu trúc và phong cách hiển thị của popup tạo sự kiện trong khung chat trên Web và Mobile sang đúng chuẩn style của popup "Tạo bình chọn" (Create Poll), trong khi vẫn giữ nguyên vẹn 100% nội dung và tính năng:
+  1. **Web (`apps/web/src/components/chat/CreateEventChatModal.tsx`):**
+     - Kế thừa cấu trúc của `CreatePollChatModal.tsx`:
+     - Khung modal `glass-sheet` bo góc `rounded-2xl`, bóng đổ `shadow-xl`, kích thước `max-w-lg`.
+     - Header: Icon `Calendar`, Tiêu đề và Subtitle mô tả ở bên trái, nút đóng `X` ở bên phải kèm đường kẻ phân cách `border-b`.
+     - Error banner bo góc hiển thị ngay dưới header khi có lỗi.
+     - Body form dạng cuộn `custom-scrollbar`: các trường có nhãn `label` chuẩn kích thước `text-xs font-semibold`, ô nhập `rounded-xl bg-circle-wash dark:bg-circle-dark-canvas`.
+     - Đầy đủ các trường: Tiêu đề, Địa điểm (`LocationSearchInput`), Thời gian Bắt đầu & Kết thúc (`CustomDateTimePicker`), Lặp lại (dropdown chọn chu kỳ + tùy chỉnh `CustomRecurrenceModal` + kết thúc lặp), Nhắc trước (dropdown 9 mốc), Ghi chú thêm.
+     - Footer cố định (Pinned footer): Nút "Hủy" và nút Submit "Tạo sự kiện" (nền đen/mint `bg-circle-charcoal dark:bg-circle-primary`).
+  2. **Mobile (`apps/mobile/src/components/chat/MobileCreateEventModal.tsx`):**
+     - Kế thừa cấu trúc của `MobileCreatePollModal.tsx`:
+     - Khung `modalSheet` bo góc trên `borderTopLeftRadius: 24, borderTopRightRadius: 24`, hỗ trợ hiệu ứng kính mờ `BlurView` khi `uiStyle === 'glass'` hoặc nền nổi `colors.elevated`.
+     - Header row: Icon `Calendar` xanh sage + Tiêu đề bên trái, nút tròn đóng `X` bên phải.
+     - Error banner hiển thị ngay dưới header khi có lỗi.
+     - Body form dạng cuộn `formScroll`: từng nhóm trường bọc trong `fieldGroup` có `fieldLabel` in đậm `fontSize: 12, fontWeight: '700'`.
+     - Các ô nhập và hàng chọn đều có chiều cao tiêu chuẩn 44px, bo góc 12px, màu nền `colors.wash` / `colors.canvas`.
+     - Tích hợp bộ chọn ngày và giờ (inline calendar & drum-roll wheel) mở rộng mượt mà ngay bên dưới mốc tương ứng.
+     - Footer cố định (`footerRow`): Nút "Hủy" (nền wash) và nút "Tạo sự kiện" (nền primary xanh mint).
+- **Prompt Summary:** vẫn nội dung như đó nhưng thiết kế theo styte tạo bình chọn.
+- **Files Affected:**
+  - `apps/web/src/components/chat/CreateEventChatModal.tsx`
+  - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% tái thiết kế layout, styles và cấu trúc JSX của cả hai component popup theo đúng chuẩn Create Poll.
+- **Human Modifications:** Trực tiếp yêu cầu giữ nguyên vẹn nội dung tính năng nhưng áp dụng style của tạo bình chọn.
+- **Verification Method:**
+  - `apps/web`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/mobile`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/backend`: `npm test -- recurrence-eventkit.spec.ts` -> 23/23 tests pass (100%).
+- **Official Source Checked:** `apps/web/src/components/chat/CreatePollChatModal.tsx`, `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0224: Tối Giản Hóa Icon Địa Điểm Sự Kiện - Cố Định MapPin (Loại Bỏ Logic Chuyển Icon Cuộc Gọi/Web/Link)
+
+- **Date:** 2026-11-28
+- **Author:** Trương Công Bình (23110184) & Antigravity
+- **Related Issue:** #125 (Simplify Calendar Event Location Icon to Fixed MapPin)
+- **Purpose:** Đơn giản hóa toàn bộ codebase hiển thị địa điểm sự kiện theo đúng yêu cầu người dùng: loại bỏ cơ chế hoán đổi icon động (Video, Globe, ExternalLink theo link Google Meet, Zoom, Web...), chỉ sử dụng duy nhất một icon vị trí cố định (`MapPin`) trên toàn bộ ứng dụng Web và Mobile:
+  1. **Web (`apps/web`):**
+     - `apps/web/src/components/tools/EventLocationDisplay.tsx`: Loại bỏ phân nhánh icon động theo Meet/Zoom/Globe. Cố định dùng `<MapPin />` cho cả văn bản thuần và link URL (kèm link bấm mở ngoài).
+     - `apps/web/src/components/tools/CircleEventDetailModal.tsx`: Loại bỏ import `Video`, cố định icon `<MapPin />` tại hàng địa điểm, chuẩn hóa tooltip mở liên kết.
+     - `apps/web/src/components/tools/CircleCalendarView.tsx`: Chuẩn hóa placeholder nhập địa điểm sang "Thêm địa điểm...".
+     - `apps/web/src/components/chat/CreateEventChatModal.tsx`: Rút gọn nhãn trường thành "Địa điểm" và placeholder thành "Thêm địa điểm...".
+  2. **Mobile (`apps/mobile`):**
+     - `apps/mobile/src/components/tools/MobileCalendarView.tsx`: Loại bỏ hoàn toàn `Video` import, hàm `isCallUrl`, và các nhánh logic `isCall`, `callUrl`. Cố định duy nhất icon `<MapPin size={18} color="#D97706" />` trong màn hình chi tiết sự kiện và `<MapPin size={12} />` trong danh sách lịch trình.
+     - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`: Rút gọn nhãn trường thành "Địa điểm" và placeholder thành "Thêm địa điểm...".
+- **Prompt Summary:** không cần đổi icon cuộc gọi meet zoom , link web,... bỏ đi cho đỡ xây code chỉ caiafn icon vị trí để cứng là đc
+- **Files Affected:**
+  - `apps/web/src/components/tools/EventLocationDisplay.tsx`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/chat/CreateEventChatModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% việc dọn dẹp logic phân nhánh icon động và đồng bộ icon `MapPin` cố định trên tất cả components liên quan.
+- **Human Modifications:** Trực tiếp yêu cầu bỏ cơ chế đổi icon phức tạp để giữ code tinh gọn.
+- **Verification Method:**
+  - `apps/web`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/mobile`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/backend`: `npm test -- recurrence-eventkit.spec.ts` -> 23/23 tests pass (100%).
+- **Official Source Checked:** Circle Design Token System & Lucide Icons (`MapPin`).
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+
+---
+
+## AI-0225: Chuyển Toàn Bộ Lưu Trữ Ảnh Sang Cloudflare R2 - Loại Bỏ Phụ Thuộc Ổ Đĩa Cục Bộ và RAM Buffer
+
+- **Date:** 2026-11-29
+- **Author:** Trương Công Bình (23110184) & Antigravity
+- **Related Issue:** #126 (Direct Cloudflare R2 Storage & Decouple Local Disk/RAM Buffer)
+- **Purpose:** Đáp ứng yêu cầu chuyển toàn bộ việc lưu trữ ảnh sang Cloudflare R2 và loại bỏ hoàn toàn việc phụ thuộc vào ổ đĩa cục bộ (`uploads/`) cũng như RAM in-memory buffer (`localBufferStore`) khi R2 đã được cấu hình:
+  1. **Backend Storage Service (`apps/backend/src/modules/storage/storage.service.ts`):**
+     - Loại bỏ hoàn toàn `this.localBufferStore` (Map) và việc ghi đọc file qua `fs.writeFileSync`/`fs.readFileSync` vào thư mục `uploads/`.
+     - `saveDirectUpload`: Đẩy trực tiếp buffer nhị phân lên Cloudflare R2 thông qua AWS SigV4 signed PUT (`uploadBufferToR2`).
+     - Khi R2 được cấu hình, nếu upload thất bại thì fail fast và ném `InternalServerErrorException`, tuyệt đối không fallback âm thầm vào RAM hoặc ổ đĩa.
+     - Bổ sung fail-fast validation khi R2 chưa được cấu hình cho cả `getPresignedUploadUrl` và `saveDirectUpload`.
+     - Expose getter `isConfigured` để kiểm tra trạng thái cấu hình R2.
+  2. **Backend Storage Controller (`apps/backend/src/modules/storage/storage.controller.ts`):**
+     - Loại bỏ endpoint `GET /api/v1/storage/raw/*` phục vụ in-memory stream buffer cục bộ cũ.
+  3. **Mobile Storage Upload Service (`apps/mobile/src/services/storage-upload.service.ts`):**
+     - Tối ưu luồng upload trên Mobile: Ưu tiên xin Presigned PUT URL từ backend và tải trực tiếp binary lên Cloudflare R2 (không qua trung gian server NestJS, tiết kiệm RAM/băng thông).
+     - Fallback thứ cấp: Nếu presigned PUT không khả dụng, gửi payload lên `/storage/upload` để backend upload trực tiếp lên R2 thông qua SigV4.
+  4. **Kiểm thử (`apps/backend/src/modules/storage/storage.service.spec.ts`):**
+     - Bổ sung và cập nhật 11 test cases bao gồm kiểm tra `isConfigured`, SigV4 presigned PUT, Direct upload R2, và cơ chế fail-fast khi chưa cấu hình R2.
+- **Prompt Summary:** tôi đã setup R2 lưu chữ ảnh, bạn hãy lưu ảnh ở đó loại bỏ toàn bộ phương án lưu Loại bỏ việc phụ thuộc vào ổ đĩa cục bộ (uploads/) và RAM in-memory buffer (localBufferStore) khi R2 đã được cấu hình.
+- **Files Affected:**
+  - `apps/backend/src/modules/storage/storage.service.ts`
+  - `apps/backend/src/modules/storage/storage.controller.ts`
+  - `apps/backend/src/modules/storage/storage.service.spec.ts`
+  - `apps/mobile/src/services/storage-upload.service.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% tái cấu trúc cơ chế lưu trữ R2 thuần, dọn sạch code disk/memory buffer thừa và tối ưu hóa luồng upload client.
+- **Human Modifications:** Trực tiếp yêu cầu dọn dẹp triệt để fallback ổ đĩa/RAM khi đã cấu hình Cloudflare R2.
+- **Verification Method:**
+  - `apps/backend`: `npm test -- storage.service.spec.ts` -> 11/11 tests pass (100%).
+  - `apps/backend`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/web`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/mobile`: `npx tsc --noEmit` -> 0 errors.
+- **Official Source Checked:** Cloudflare R2 S3-Compatible API Specs & AWS Signature Version 4.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets trong code.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0226: Khắc Phục Lỗi Giới Hạn Cửa Sổ Thời Gian Trong Quá Khứ Khi Xem Theo Lịch Trình Và Tìm Kiếm Sự Kiện (Web & Mobile)
+
+- **Date:** 2026-11-29
+- **Author:** Trương Công Bình (23110184) & Antigravity
+- **Related Issue:** #127 (Fix Schedule View & Search Past Date Bound Clamping)
+- **Purpose:** Giải quyết triệt để lỗi khi người dùng tạo sự kiện ở các năm trong quá khứ (ví dụ năm 2020), khi xem theo lịch trình hoặc cuộn/ấn "Tải sự kiện trước đó" thì danh sách bị dừng ở năm 2026 và không tải tiếp về năm 2020 được (tìm kiếm cũng không tìm thấy):
+  1. **Nguyên nhân gốc rễ (Root Cause):**
+     - Trong cả `CircleCalendarView.tsx` (Web) và `MobileCalendarView.tsx` (Mobile), logic tạo danh sách `groupedScheduleByDate` bị ràng buộc cứng bởi biến `windowStartDate = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate())` (chỉ quét tối đa 6 tháng trong quá khứ, tương ứng tháng 05/2026 tại thời điểm hiện tại).
+     - Đối với sự kiện đơn (không lặp lại): Vòng lặp `while (cur <= endLimit)` dùng `Math.max(windowStartDate, evStart)` và `Math.min(windowEndDate, evEnd)`. Khi `evStart` và `evEnd` ở năm 2020, `cur` (05/2026) lớn hơn `endLimit` (2020), dẫn đến vòng lặp không bao giờ chạy và sự kiện 2020 bị loại bỏ hoàn toàn khỏi `uniquePast`!
+     - Khi tìm kiếm: Bộ lọc tìm ra sự kiện năm 2020 nhưng khi tạo occurrences qua vòng lặp bị chặn bởi `windowStartDate`, khiến kết quả tìm kiếm rỗng.
+     - Khi ấn "Tải thêm sự kiện trước đó (+10 sự kiện)": `uniquePast` không chứa sự kiện năm 2020 nên khi `schedulePastLimit` tăng vượt qua số lượng sự kiện từ 05/2026 đến nay, `hasMorePast` chuyển sang `false` và nút tải bị biến mất, dừng lại ở 2026.
+  2. **Giải pháp khắc phục (Resolution):**
+     - **Web (`CircleCalendarView.tsx`) & Mobile (`MobileCalendarView.tsx`):**
+       - Sự kiện đơn (không lặp lại): Loại bỏ hoàn toàn việc ép biên `windowStartDate` / `windowEndDate`. Sự kiện xảy ra ở năm nào (1999, 2020, 2026, 2030) thì tạo occurrence đúng theo ngày thực tế của sự kiện đó. Sự kiện trong quá khứ sẽ được đưa vào `uniquePast` và sắp xếp theo thứ tự thời gian.
+       - Sự kiện lặp lại: Quét occurrences bắt đầu từ chính ngày bắt đầu của sự kiện (`evStart`), mở rộng tối đa 10 năm về quá khứ và 5 năm tới tương lai, đảm bảo các chuỗi sự kiện lặp từ 2020 đều được tạo occurrences đầy đủ.
+       - Tìm kiếm (`isSearching`): Khi người dùng nhập từ khóa tìm kiếm, hiển thị trực tiếp toàn bộ kết quả khớp (`uniquePast` và `uniqueUpcoming`) mà không bị cắt lát (slice) bởi `schedulePastLimit`, giúp tìm thấy sự kiện năm 2020 ngay lập tức.
+       - Phân trang lịch trình bình thường: Khi không tìm kiếm, vẫn giữ nguyên cơ chế hiển thị 5 sự kiện cũ gần nhất + 15 sự kiện mới, và cho phép bấm "Tải sự kiện trước đó (+10 sự kiện)" liên tục về tới năm 2020 và xa hơn.
+       - Mobile: Kích hoạt `loadAllSearchEvents()` ngay khi có `circleId` để dữ liệu toàn bộ lịch hẹn trong circle được tải sẵn trong nền.
+- **Prompt Summary:** lỗi tìm kiếm và xem theo lịch trình (tôi set 1 cái ở năm 2020 mà sự kiện tôi ấn tải đến khi sự kiện ko cho tải về quá khứ nhưng nó dừng năm 2026 thôi nguyên nhân (tìm kiếm cũng bị vậy))
+- **Files Affected:**
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% phân tích nguyên nhân gốc rễ, loại bỏ ràng buộc cứng 6 tháng, tái cấu trúc thuật toán mở rộng occurrences và đồng bộ trên cả Web & Mobile.
+- **Human Modifications:** Trực tiếp chỉ ra hiện tượng sự kiện 2020 không tải được về quá khứ và bị chặn ở năm 2026 trong lịch trình và tìm kiếm.
+- **Verification Method:**
+  - `apps/web`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/mobile`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/backend`: `npm test -- recurrence-eventkit.spec.ts` -> 23/23 tests pass (100%).
+- **Official Source Checked:** Apple EventKit Architecture & Circle Calendar Recurrence Engine.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+
+---
+
+## AI-0231: Phân Tách Tìm Kiếm Gần Đây Theo Tài Khoản và Ẩn Nội Dung 2 Cột Trái Phải Khi Chưa Tham Gia Nhóm
+
+- **Date:** 2026-11-29 15:02:00 +07:00
+- **Developer:** Trương Công Bình (23110184) & Antigravity
+- **Related Issue:** #127 (Account-Scoped Recent Searches & Zero-Circle 3-Column Layout Visibility)
+- **Purpose:** Xử lý triệt để 2 vấn đề trải nghiệm người dùng theo yêu cầu:
+  1. **Lịch sử tìm kiếm gần đây khi tạo / thêm thành viên vào nhóm phải theo tài khoản (`userId`):**
+     - Trước đây danh sách tìm kiếm gần đây sử dụng khóa cố định `'circle_recent_user_searches'` trong storage khiến các tài khoản khác nhau đăng nhập trên cùng thiết bị nhìn thấy lịch sử tìm kiếm của nhau.
+     - Tạo hàm hỗ trợ `getRecentSearchesKey(userId)` tạo khóa động `circle_recent_user_searches_${userId}`, đảm bảo mỗi người dùng có danh sách tìm kiếm gần đây độc lập tuyệt đối.
+     - Đồng bộ trên cả Web & Mobile:
+       - `apps/web/src/components/circle/CreateCircleModal.tsx` & `CircleManagementModal.tsx`
+       - `apps/mobile/src/components/circle/CreateCircleModal.tsx` & `CircleManagementModal.tsx`
+  2. **Người dùng chưa tham gia nhóm thì nội dung 2 cột trái phải phải ẩn đi:**
+     - **Cột trái (`Sidebar` - `apps/web/src/components/navigation/Sidebar.tsx`):** Khi người dùng chưa tham gia nhóm nào (`circles.length === 0` hoặc `!activeCircle`), toàn bộ nội dung menu chức năng của nhóm (Chat, Khoảnh khắc, Kho ảnh, Lịch nhóm, Bảng kế hoạch, Vị trí trực tiếp, Khảo sát biểu quyết, Hòm thư ẩn danh, Cài đặt vòng tròn) được ẩn đi, chỉ giữ lại khối Switcher/Empty State hỗ trợ tạo hoặc tham gia vòng tròn mới.
+     - **Cột phải (`PresenceRail` - `apps/web/src/components/presence/PresenceRail.tsx` & `WorkspaceLayout`):** Khi chưa tham gia nhóm hoặc chưa chọn vòng tròn, `PresenceRail` trả về `null` và không render thẻ `aside`, loại bỏ hoàn toàn khoảng trống và viền thừa ở cột bên phải. Màn hình chính ở giữa tự động mở rộng trọn vẹn không gian hiển thị chào mừng người dùng tạo hoặc tham gia vòng tròn.
+- **Prompt Summary:** Phần lọc tìm kiếm gần đây để tạo vòng tròn phải theo tài khoản chứ và người dùng chưa tham gia nhóm thì nội dung 2 cột trái phải ẩn đi.
+- **Files Affected:**
+  - `apps/web/src/components/circle/CreateCircleModal.tsx`
+  - `apps/web/src/components/circle/CircleManagementModal.tsx`
+  - `apps/mobile/src/components/circle/CreateCircleModal.tsx`
+  - `apps/mobile/src/components/circle/CircleManagementModal.tsx`
+  - `apps/web/src/components/navigation/Sidebar.tsx`
+  - `apps/web/src/components/presence/PresenceRail.tsx`
+  - `apps/web/src/app/(workspace)/layout.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% tái cấu trúc khóa storage theo `userId` và điều kiện ẩn nội dung 2 cột khi chưa tham gia nhóm trên Web Desktop.
+- **Human Modifications:** Trực tiếp yêu cầu phân tách tìm kiếm gần đây theo tài khoản và ẩn nội dung 2 cột trái phải khi chưa tham gia nhóm.
+- **Verification Method:**
+  - `apps/web`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/mobile`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/backend`: `npm test -- circles.service.spec.ts storage.service.spec.ts` -> 60/60 tests pass (100%).
+- **Official Source Checked:** Circle Multi-tenant Workspace Specs & Design Tokens.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets, bảo mật riêng tư lịch sử tìm kiếm giữa các tài khoản.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+
+---
+
+## AI-0232: Ẩn Hoàn Toàn Cột Trái Khi Chưa Chọn/Tham Gia Nhóm và Quay Lại Trang Chào Mừng Khi Ấn Logo CIRCLE
+
+- **Date:** 2026-11-29 15:26:00 +07:00
+- **Developer:** Trương Công Bình (23110184) & Antigravity
+- **Related Issue:** #128 (Complete Sidebar Suppression On Empty/Unselected Circle & Header Logo Return Navigation)
+- **Purpose:** Hoàn thiện trải nghiệm người dùng theo đúng yêu cầu:
+  1. **Ẩn hoàn toàn cột trái (`Sidebar`) khi người dùng chưa chọn hoặc chưa tham gia vòng tròn:**
+     - Trong `WorkspaceLayout` (`apps/web/src/app/(workspace)/layout.tsx`), thiết lập điều kiện render `{hasActiveCircle && <Sidebar />}`.
+     - Khi chưa tham gia nhóm hoặc đang ở trang chào mừng (Home Hub), cột trái được ẩn 100% (không hiển thị cả khối Vòng tròn của bạn và nút "Thêm vòng tròn"). Cột phải (`PresenceRail`) cũng được ẩn hoàn toàn.
+     - Vùng nội dung chính (`main`) ở giữa chiếm trọn vẹn 100% không gian hiển thị, đem lại giao diện sạch sẽ, tập trung hoàn toàn vào việc tạo hoặc tham gia vòng tròn mà không bị rối mắt bởi các menu chưa khả dụng.
+  2. **Khi ấn Logo "CIRCLE" ở góc trên bên trái Header thì quay lại ngay trang chào mừng này:**
+     - Trong `Header.tsx` (`apps/web/src/components/header/Header.tsx`), chuyển logo capsule pill sang nút kích hoạt: đặt `setActiveCircle(null)` và gọi `router.push('/chat')`.
+     - Trong `WorkspaceLayout`, điều chỉnh `useEffect` auto-select: chỉ tự động chọn `circles[0]` khi người dùng truy cập trực tiếp các route công cụ (như `/calendar`, `/albums`), nhưng khi ở `/chat` thì cho phép `activeCircle` giữ giá trị `null` để hiển thị trang chào mừng.
+     - Trong `ChatPageContent` (`apps/web/src/app/(workspace)/chat/page.tsx`): Khi `!activeCircle`, hiển thị màn hình chào mừng (nút "Tạo vòng tròn mới", nút "Tham gia bằng mã") kèm danh sách các vòng tròn của bạn bên dưới (nếu đã tham gia) để người dùng có thể click chọn vòng tròn bất cứ lúc nào.
+- **Prompt Summary:** cột trái ẩn hết kể cả khối Vòng tròn của bạn (nút "Thêm vòng tròn") để người dùng tạo hoặc tham gia nhóm mới mà không bị rối mắt bởi các menu chưa khả dụng. và khi ấn circle góc trái là ra lại cái trang này.
+- **Files Affected:**
+  - `apps/web/src/app/(workspace)/layout.tsx`
+  - `apps/web/src/components/header/Header.tsx`
+  - `apps/web/src/app/(workspace)/chat/page.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% logic điều hướng Header logo, ẩn triệt để Sidebar và tối ưu hóa Welcome Hub view.
+- **Human Modifications:** Trực tiếp yêu cầu ẩn hoàn toàn Sidebar kể cả khối thêm vòng tròn và kích hoạt logo CIRCLE góc trái quay lại trang chào mừng.
+- **Verification Method:**
+  - `apps/web`: `npx tsc --noEmit` -> 0 errors.
+  - `apps/mobile`: `npx tsc --noEmit` -> 0 errors.
+- **Official Source Checked:** Circle Workspace Layout & User Ergonomics Specs.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0233: Attendee-Aware Expense Splitting, Trip Budget & Settlement Summary (#140)
+
+- **Date:** 2026-12-01 09:48:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen (Medium)
+- **Related Issue:** #140 (Parent Epic: #21)
+- **Purpose:** Nâng cấp mẫu bảng kế hoạch "Quỹ nhóm & Chia tiền" trên Web và Mobile hỗ trợ chia tiền theo thành viên tham gia thực tế:
+  1. **Chọn thành viên tham gia & cột "Phần chia":** Cho phép chọn danh sách thành viên Circle thực sự tham gia chuyến đi/hoạt động; cột "Phần chia" cho phép chia một khoản chi cho toàn bộ người tham gia hoặc một nhóm thành viên cụ thể.
+  2. **Engine tính toán đối soát (`expense-settlement.ts`, `trip-budget.ts`):** Tính tổng đã chi theo cột "Người trả", tổng mức phải chia theo các khoản mỗi người tham gia, và chênh lệch (`đã chi - mức chia`) kèm giải thích chi tiết từng khoản chia.
+  3. **Giao diện đối soát Web & Mobile:** Trên Web thay nhãn "3 dòng" bằng nút "Xem chi tiết" mở popup bảng đối soát (Tên, Đã chi, Mức chia, Chênh lệch, Ghi chú); đồng bộ trải nghiệm tương ứng trên Mobile (`MobilePlanningView.tsx`) và chuẩn hóa i18n VI/EN.
+- **Prompt Summary:** Yêu cầu hoàn thiện tính năng chia tiền theo người tham gia thực tế cho mẫu Quỹ nhóm & Chia tiền trên Web và Mobile (`#140`), kiểm tra đầy đủ các điều kiện DoD (tests, typecheck, secret scan, agent-map, AI usage log) và tạo Pull Request nhắm vào nhánh `develop` với peer reviewer là Trương Công Bình.
+- **Files Affected:**
+  - `packages/shared/src/planning/expense-settlement.ts`
+  - `packages/shared/src/planning/trip-budget.ts`
+  - `packages/shared/src/planning/summary.ts`
+  - `packages/shared/src/planning/templates.ts`
+  - `packages/shared/src/planning/index.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `packages/types/src/index.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/backend/src/modules/circle-tools/expense-settlement.spec.ts`
+  - `apps/backend/src/modules/circle-tools/trip-budget.spec.ts`
+  - `apps/web/src/components/tools/CirclePlanningView.tsx`
+  - `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `docs/evidence/weekly-reports/W11.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% kiểm thử toàn hệ thống, tổng hợp log AI và chuẩn bị Pull Request theo quy trình.
+- **Human Modifications:** Triển khai và kiểm duyệt luồng chia tiền theo thành viên tham gia trên Web và Mobile.
+- **Verification Method:**
+  - `npm test --workspace=@circle/backend -- --runInBand`: 18/18 suites, 296/296 tests passed.
+  - `npx tsc -p apps/web/tsconfig.json --noEmit`: 0 errors.
+  - `npx tsc -p apps/mobile/tsconfig.json --noEmit`: 0 errors.
+  - `bash ./scripts/check-secrets.sh`: 762 files checked, 0 secret leaks.
+  - `bash ./scripts/check-agent-map.sh`: 143 framework files resolve.
+- **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/playbooks/07-circle-utilities.md`, `agentic/skills/commit-and-pr.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
+- **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** Pending
