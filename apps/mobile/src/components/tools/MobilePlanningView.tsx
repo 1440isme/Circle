@@ -384,10 +384,11 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
             settlementSheet,
             expenseMembers,
             getExpenseParticipantIds(settlementSheet.metadata, expenseMembers),
+            t.collab.unassignedMember,
             currentUserId,
           )
         : [],
-    [settlementSheet, expenseMembers, currentUserId],
+    [settlementSheet, expenseMembers, currentUserId, t.collab.unassignedMember],
   );
 
   // Use the selected Circle participants for all planning summaries.
@@ -1322,6 +1323,10 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                                   unassigned: t.collab.unassignedMember,
                                 },
                                 currentUserId,
+                                selectedSheet?.templateType === 'expense' &&
+                                  (isExpensePayerColumn(col) || isExpenseSplitColumn(col))
+                                  ? activeExpenseParticipantIds
+                                  : undefined,
                               )
                             : cell?.cellValue || t.collab.unassignedMember;
 
@@ -1636,6 +1641,10 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                                   unassigned: t.collab.unassignedMember,
                                 },
                                 currentUserId,
+                                selectedSheet?.templateType === 'expense' &&
+                                  (isExpensePayerColumn(col) || isExpenseSplitColumn(col))
+                                  ? activeExpenseParticipantIds
+                                  : undefined,
                               )
                             : cell?.cellValue || t.collab.unassignedMember;
 
