@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
-import { KeyRound, X, AlertCircle } from 'lucide-react-native';
+import { X, AlertCircle } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -29,6 +29,7 @@ export function JoinCircleModal() {
 
   const visible = useCircleStore((s) => s.joinModalVisible);
   const setVisible = useCircleStore((s) => s.setJoinModalVisible);
+  const setCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
 
   const [inviteCode, setInviteCode] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -107,10 +108,9 @@ export function JoinCircleModal() {
             },
           ]}
         >
-          {/* Header (Bare Icon Invariant) */}
+          {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <KeyRound size={22} color={colors.sage} />
               <View style={styles.headerTextGroup}>
                 <Text style={[styles.title, { color: colors.text }]}>
                   {t.circle.joinModalTitle}
@@ -176,15 +176,18 @@ export function JoinCircleModal() {
           {/* Action buttons */}
           <View style={styles.footer}>
             <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleClose}
-              style={[
-                styles.cancelBtn,
-                { backgroundColor: colors.wash, borderColor: colors.hairline },
-              ]}
+              activeOpacity={0.7}
+              onPress={() => {
+                handleClose();
+                setCreateModalVisible(true);
+              }}
+              style={styles.switchLinkBtn}
             >
-              <Text style={[styles.cancelBtnText, { color: colors.text }]}>
-                {t.common.cancel}
+              <Text style={[styles.switchLinkText, { color: colors.subtle }]}>
+                {t.circle.dontHaveCircleYet}{' '}
+                <Text style={{ color: colors.sage, fontWeight: '700' }}>
+                  {t.nav.createCircle}
+                </Text>
               </Text>
             </TouchableOpacity>
 
@@ -318,23 +321,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   footer: {
-    flexDirection: 'row',
     gap: 12,
   },
-  cancelBtn: {
-    flex: 1,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
+  switchLinkBtn: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 4,
   },
-  cancelBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
+  switchLinkText: {
+    fontSize: 12,
   },
   submitBtn: {
-    flex: 1.4,
+    width: '100%',
     height: 46,
     borderRadius: 23,
     alignItems: 'center',

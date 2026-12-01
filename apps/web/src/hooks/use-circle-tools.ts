@@ -546,6 +546,7 @@ export function useCloseLiveWheelMutation(circleId: string) {
     onSuccess: () => {
       queryClient.setQueryData(['tools', 'wheels', 'live-active', circleId], null);
       queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
+      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
@@ -661,6 +662,7 @@ export function useCalendarEventsQuery(
   circleId: string | null,
   month?: number,
   year?: number,
+  options?: { enabled?: boolean },
 ) {
   return useQuery({
     queryKey: TOOLS_KEYS.calendar(circleId || '', month, year),
@@ -675,7 +677,7 @@ export function useCalendarEventsQuery(
       );
       return res.data;
     },
-    enabled: !!circleId,
+    enabled: !!circleId && (options?.enabled ?? true),
   });
 }
 

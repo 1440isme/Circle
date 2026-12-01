@@ -29,8 +29,13 @@ import { useThemeStore } from '../../src/stores/theme.store';
 import { useLanguageStore } from '../../src/stores/language.store';
 import { useCircleStore } from '../../src/stores/circle.store';
 import { useMyCirclesQuery } from '../../src/hooks/use-circle-queries';
-import { mobileIconButtonStyle, mobileControlStyles } from '../../src/components/ui/control-styles';
 import { MobilePillNavigation } from '../../src/components/common/MobilePillNavigation';
+import { mobileControlStyles, mobileIconButtonStyle } from '../../src/components/ui/control-styles';
+import { getGlassTheme } from '../../src/constants/glass-theme';
+import { AddCircleModal } from '../../src/components/circle/AddCircleModal';
+import { CreateCircleModal } from '../../src/components/circle/CreateCircleModal';
+import { JoinCircleModal } from '../../src/components/circle/JoinCircleModal';
+import { CircleManagementModal } from '../../src/components/circle/CircleManagementModal';
 
 interface CustomTabBarProps {
   state?: any;
@@ -136,8 +141,9 @@ export default function TabsLayout() {
   const pendingCircleAction = useRef<(() => void) | null>(null);
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
-  const setCircleCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
   const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
+  const setCircleCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
+  const setAddCircleModalVisible = useCircleStore((s) => s.setAddCircleModalVisible);
   const { data: myCircles = [] } = useMyCirclesQuery();
 
   const targetCircle = myCircles.find(({ id }) => id === activeCircle?.id) ?? myCircles[0];
@@ -423,6 +429,11 @@ export default function TabsLayout() {
         </View>
       </Modal>
 
+      {/* Circle Core & Governance Modals */}
+      <AddCircleModal />
+      <CreateCircleModal />
+      <JoinCircleModal />
+      <CircleManagementModal />
     </>
   );
 }

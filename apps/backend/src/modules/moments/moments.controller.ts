@@ -5,6 +5,7 @@ import {
   Delete,
   Param,
   Body,
+  Query,
   UseGuards,
   Headers,
   HttpCode,
@@ -49,19 +50,31 @@ export class MomentsController {
    */
   @Get('me')
   @HttpCode(HttpStatus.OK)
-  async getMyMoments(@CurrentUser() user: AuthUserData) {
-    return this.momentsService.getMyMoments(user.id);
+  async getMyMoments(
+    @CurrentUser() user: AuthUserData,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.momentsService.getMyMoments(user.id, {
+      cursor,
+      limit: limit ? Number(limit) : undefined,
+    });
   }
 
   @Get('feed')
   @HttpCode(HttpStatus.OK)
   async getFeed(
     @CurrentUser() user: AuthUserData,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    return this.momentsService.getFeed(user.id, locale);
+    return this.momentsService.getFeed(user.id, locale, {
+      cursor,
+      limit: limit ? Number(limit) : undefined,
+    });
   }
 
   /**
@@ -72,11 +85,16 @@ export class MomentsController {
   async getByCircle(
     @CurrentUser() user: AuthUserData,
     @Param('circleId') circleId: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    return this.momentsService.getByCircle(user.id, circleId, locale);
+    return this.momentsService.getByCircle(user.id, circleId, locale, {
+      cursor,
+      limit: limit ? Number(limit) : undefined,
+    });
   }
 
   /**

@@ -10,29 +10,35 @@ export const MOMENT_KEYS = {
   circle: (circleId: string) => [...MOMENT_KEYS.all, 'circle', circleId] as const,
 };
 
+function unwrapMomentList(res: unknown): MomentEntity[] {
+  if (Array.isArray(res)) return res as MomentEntity[];
+  if (res && typeof res === 'object' && Array.isArray((res as { data?: unknown }).data)) {
+    return (res as { data: MomentEntity[] }).data;
+  }
+  return [];
+}
+
+function unwrapPayload<T>(res: unknown): T {
+  if (res && typeof res === 'object' && 'data' in res) {
+    return (res as { data: T }).data;
+  }
+  return res as T;
+}
+
 export function useMyMomentsQuery() {
   return useQuery({
     queryKey: MOMENT_KEYS.me(),
-    queryFn: async () => {
-      const res = await apiRequest<any>('/moments/me');
-      if (Array.isArray(res)) return res as MomentEntity[];
-      if (res && Array.isArray(res.data)) return res.data as MomentEntity[];
-      return [];
-    },
+    queryFn: async () => unwrapMomentList(await apiRequest<MomentEntity[]>('/moments/me')),
     staleTime: 1000 * 30,
   });
 }
 
-export function useMomentsFeedQuery() {
+export function useMomentsFeedQuery(enabled: boolean = true) {
   return useQuery({
     queryKey: MOMENT_KEYS.feed(),
-    queryFn: async () => {
-      const res = await apiRequest<any>('/moments/feed');
-      if (Array.isArray(res)) return res as MomentEntity[];
-      if (res && Array.isArray(res.data)) return res.data as MomentEntity[];
-      return [];
-    },
-    staleTime: 1000 * 30, // 30 seconds
+    queryFn: async () => unwrapMomentList(await apiRequest<MomentEntity[]>('/moments/feed')),
+    enabled,
+    staleTime: 1000 * 30,
   });
 }
 
@@ -41,10 +47,7 @@ export function useCircleMomentsQuery(circleId: string | null) {
     queryKey: MOMENT_KEYS.circle(circleId || ''),
     queryFn: async () => {
       if (!circleId) return [];
-      const res = await apiRequest<any>(`/moments/circle/${circleId}`);
-      if (Array.isArray(res)) return res as MomentEntity[];
-      if (res && Array.isArray(res.data)) return res.data as MomentEntity[];
-      return [];
+      return unwrapMomentList(await apiRequest<MomentEntity[]>(`/moments/circle/${circleId}`));
     },
     enabled: Boolean(circleId),
     staleTime: 1000 * 30,
@@ -56,11 +59,11 @@ export function useCreateMomentMutation() {
 
   return useMutation({
     mutationFn: async (input: CreateMomentInput) => {
-      const res = await apiRequest<any>('/moments', {
+      const res = await apiRequest<MomentEntity>('/moments', {
         method: 'POST',
         body: JSON.stringify(input),
       });
-      return (res?.data ?? res) as MomentEntity;
+      return unwrapPayload<MomentEntity>(res);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
@@ -80,7 +83,7 @@ export function useReactMomentMutation() {
           body: JSON.stringify({ emoji } as ReactMomentInput),
         },
       );
-      return res.data;
+      return unwrapPayload<{ reacted: boolean; emoji: string }>(res);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
@@ -96,7 +99,7 @@ export function useDeleteMomentMutation() {
       const res = await apiRequest<{ success: boolean }>(`/moments/${momentId}`, {
         method: 'DELETE',
       });
-      return res.data;
+      return unwrapPayload<{ success: boolean }>(res);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
@@ -117,11 +120,11 @@ export function useReplyMomentMutation() {
       message: string;
       circleId: string;
     }) => {
-      const res = await apiRequest<any>(`/moments/${momentId}/reply`, {
+      const res = await apiRequest<unknown>(`/moments/${momentId}/reply`, {
         method: 'POST',
         body: JSON.stringify({ message, circleId }),
       });
-      return res?.data ?? res;
+      return unwrapPayload(res);
     },
     onSuccess: () => {
       // Invalidate chat messages cache so if user navigates to chat, it displays immediately

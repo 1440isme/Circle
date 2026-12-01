@@ -49,7 +49,7 @@ import {
   MessageEntity,
   NotificationType,
 } from '@circle/types';
-import { computePlanningSheetSummary, PLANNING_TEMPLATES } from '@circle/shared';
+import { computePlanningSheetSummary, getPlanningTemplate } from '@circle/shared';
 import { ChatGateway } from '../chat/chat.gateway';
 
 export const PASTEL_WHEEL_COLORS = [
@@ -436,7 +436,8 @@ export class CircleToolsService {
     for (const m of messages) {
       if (m.type === 'FILE' && m.fileUrl) {
         let fileUrl = this.albumPhotoUrl(m.fileUrl, circleId);
-        const mainUrl = m.fileUrl.split('#pip=')[0]!;
+        const isForcedFile = m.fileUrl.includes('#asFile=1');
+        const mainUrl = m.fileUrl.split('#pip=')[0]!.split('#asFile=1')[0]!;
         if (this.imageKit && parsePrivateMedia(mainUrl)?.folder === 'moments') {
           try {
             fileUrl = await this.imageKit.resolveMomentMedia(userId, circleId, m.fileUrl, 'vi');
@@ -445,9 +446,11 @@ export class CircleToolsService {
             throw error;
           }
         }
-        if (isMediaFile(mainUrl)) {
+        if (!isForcedFile && isMediaFile(mainUrl)) {
           media.push({
             id: m.id,
+            messageId: m.id,
+            channelId: m.channelId,
             fileUrl,
             fileName: m.fileName,
             caption: m.content || undefined,
@@ -459,6 +462,8 @@ export class CircleToolsService {
           const ext = m.fileName?.split('.').pop()?.toUpperCase() || 'FILE';
           files.push({
             id: m.id,
+            messageId: m.id,
+            channelId: m.channelId,
             fileUrl,
             fileName: m.fileName || 'Tài liệu',
             fileSize: m.fileSize,
@@ -469,16 +474,20 @@ export class CircleToolsService {
         }
       }
 
-      if (m.content) {
+      if (m.content && !m.content.startsWith('[')) {
         const matches = m.content.match(linkRegex);
         if (matches) {
           for (let i = 0; i < matches.length; i++) {
-            const rawUrl = matches[i];
+            const matchItem = matches[i];
+            if (!matchItem) continue;
+            const rawUrl = matchItem.trim().replace(/[.,;:)\]}"']+$/, '');
             if (rawUrl) {
               try {
                 const parsed = new URL(rawUrl);
                 links.push({
                   id: `${m.id}-${i}`,
+                  messageId: m.id,
+                  channelId: m.channelId,
                   url: rawUrl,
                   domain: parsed.hostname.replace(/^www\./, ''),
                   sentAt: m.sentAt.toISOString(),
@@ -1409,6 +1418,23 @@ export class CircleToolsService {
     let session = await this.getActiveLiveWheel(circleId, userId);
 
     if (!session) {
+      // Nếu phiên gần nhất đã được đánh dấu là finished, không tự ý hồi sinh
+      try {
+        const lastMsg = await this.prisma.message.findFirst({
+          where: {
+            channel: { circleId },
+            content: { startsWith: '[LIVE_WHEEL]:' },
+          },
+          orderBy: { sentAt: 'desc' },
+        });
+        if (lastMsg && lastMsg.content) {
+          const payload = JSON.parse(lastMsg.content.replace('[LIVE_WHEEL]:', ''));
+          if (payload.stageStatus === 'finished') {
+            return null;
+          }
+        }
+      } catch {}
+
       const wheels = await this.ensureFourWheels(circleId);
       const fourWheels = wheels.slice(0, 4);
       const wheelsList: LiveWheelItem[] = fourWheels.map((w, idx) => ({
@@ -2004,7 +2030,7 @@ export class CircleToolsService {
           content: { startsWith: '[LIVE_WHEEL]:' },
         },
         orderBy: { sentAt: 'desc' },
-        take: 5,
+        take: 10,
       });
       for (const msg of activeMsgs) {
         if (msg.content) {
@@ -2012,10 +2038,30 @@ export class CircleToolsService {
             const payload = JSON.parse(msg.content.replace('[LIVE_WHEEL]:', ''));
             if (payload.stageStatus !== 'finished') {
               payload.stageStatus = 'finished';
-              await this.prisma.message.update({
+              const updatedMsg = await this.prisma.message.update({
                 where: { id: msg.id },
                 data: { content: `[LIVE_WHEEL]:${JSON.stringify(payload)}` },
+                include: {
+                  sender: {
+                    include: {
+                      user: { include: { profile: true } },
+                    },
+                  },
+                  reactions: {
+                    include: {
+                      member: {
+                        include: {
+                          user: { include: { profile: true } },
+                        },
+                      },
+                    },
+                  },
+                  pinnedRecord: true,
+                },
               });
+              if (this.chatGateway && updatedMsg) {
+                this.chatGateway.broadcastMessageUpdated(msg.channelId, updatedMsg);
+              }
             }
           } catch {}
         }
@@ -2294,11 +2340,20 @@ export class CircleToolsService {
     });
 
     return posts.map((post) => {
+      // Guard: Ensure user has at most 1 reaction marked as userReacted: true
+      let userReactedEmoji: string | null = null;
+      for (const r of post.reactions || []) {
+        if (r.userId === userId) {
+          userReactedEmoji = r.emoji;
+          break;
+        }
+      }
+
       const map = new Map<string, { count: number; userReacted: boolean }>();
       for (const r of post.reactions || []) {
         const cur = map.get(r.emoji) || { count: 0, userReacted: false };
         cur.count++;
-        if (r.userId === userId) {
+        if (r.userId === userId && r.emoji === userReactedEmoji) {
           cur.userReacted = true;
         }
         map.set(r.emoji, cur);
@@ -2335,7 +2390,7 @@ export class CircleToolsService {
 
     const cleanEmoji = emoji.trim();
 
-    const existing = await this.prisma.anonymousPostReaction.findUnique({
+    const existingSameEmoji = await this.prisma.anonymousPostReaction.findUnique({
       where: {
         postId_userId_emoji: {
           postId,
@@ -2345,11 +2400,23 @@ export class CircleToolsService {
       },
     });
 
-    if (existing) {
+    let action: 'ADDED' | 'REMOVED' = 'ADDED';
+
+    if (existingSameEmoji) {
       await this.prisma.anonymousPostReaction.delete({
-        where: { id: existing.id },
+        where: { id: existingSameEmoji.id },
       });
+      action = 'REMOVED';
     } else {
+      // Quy tắc: 1 người chỉ thả 1 cái (tối đa 1 biểu cảm trên mỗi bài thiệp).
+      // Khi chọn biểu cảm mới (ví dụ từ ❤️ sang 🔥), biểu cảm cũ tự động được gỡ và thay thế bằng biểu cảm mới.
+      await this.prisma.anonymousPostReaction.deleteMany({
+        where: {
+          postId,
+          userId,
+        },
+      });
+
       await this.prisma.anonymousPostReaction.create({
         data: {
           postId,
@@ -2357,6 +2424,7 @@ export class CircleToolsService {
           emoji: cleanEmoji,
         },
       });
+      action = 'ADDED';
     }
 
     const allReactions = await this.prisma.anonymousPostReaction.findMany({
@@ -2380,14 +2448,15 @@ export class CircleToolsService {
         circleId,
         reactions: reactionSummary,
         toggledEmoji: cleanEmoji,
-        action: existing ? 'REMOVED' : 'ADDED',
+        action,
+        userId,
       });
     }
 
     return {
       postId,
       reactions: reactionSummary,
-      userReacted: !existing,
+      userReacted: !existingSameEmoji,
       toggledEmoji: cleanEmoji,
     };
   }
@@ -2443,6 +2512,37 @@ export class CircleToolsService {
   // 4. GROUP CALENDAR & REMINDERS (UC17)
   // ===========================================================================
 
+  private static readonly CALENDAR_EVENT_INCLUDE = {
+    creator: {
+      include: {
+        user: {
+          include: {
+            profile: true,
+          },
+        },
+      },
+    },
+    rsvps: {
+      include: {
+        user: {
+          include: {
+            profile: true,
+          },
+        },
+      },
+    },
+  } as const;
+
+  private assertCalendarEventEditor(
+    event: { createdById: string },
+    member: { id: string; role: string },
+    forbiddenMessage: string,
+  ) {
+    if (event.createdById !== member.id && member.role !== 'OWNER') {
+      throw new ForbiddenException(forbiddenMessage);
+    }
+  }
+
   async getCalendarEvents(circleId: string, userId: string, month?: number, year?: number) {
     await this.getMemberOrThrow(circleId, userId);
 
@@ -2478,26 +2578,7 @@ export class CircleToolsService {
         circleId,
         ...dateFilter,
       },
-      include: {
-        creator: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-        rsvps: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-      },
+      include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
       orderBy: { startTime: 'asc' },
     });
   }
@@ -2538,26 +2619,7 @@ export class CircleToolsService {
           },
         },
       },
-      include: {
-        creator: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-        rsvps: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-      },
+      include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
 
     const broadcastAction = (dto as any)?.isRecurrenceSplit ? 'UPDATED' : 'CREATED';
@@ -2586,9 +2648,11 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
 
-    if (event.createdById !== member.id && member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ người tạo hoặc chủ vòng tròn mới có quyền sửa sự kiện');
-    }
+    this.assertCalendarEventEditor(
+      event,
+      member,
+      'Chỉ người tạo hoặc chủ vòng tròn mới có quyền sửa sự kiện',
+    );
 
     if (dto.startTime) {
       const start = new Date(dto.startTime);
@@ -2630,26 +2694,7 @@ export class CircleToolsService {
             : undefined,
         isCancelled: dto.isCancelled !== undefined ? dto.isCancelled : undefined,
       },
-      include: {
-        creator: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-        rsvps: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-      },
+      include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
 
     await this.broadcastCalendarEventMessage(circleId, member, updatedEvent, 'UPDATED');
@@ -2666,35 +2711,18 @@ export class CircleToolsService {
 
     const event = await this.prisma.calendarEvent.findFirst({
       where: { id: eventId, circleId },
-      include: {
-        creator: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-        rsvps: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-      },
+      include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
 
     if (!event) {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
 
-    if (event.createdById !== member.id && member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ người tạo hoặc chủ vòng tròn mới có quyền hủy sự kiện');
-    }
+    this.assertCalendarEventEditor(
+      event,
+      member,
+      'Chỉ người tạo hoặc chủ vòng tròn mới có quyền hủy sự kiện',
+    );
 
     if (event.isCancelled) {
       return event;
@@ -2703,26 +2731,7 @@ export class CircleToolsService {
     const updatedEvent = await this.prisma.calendarEvent.update({
       where: { id: eventId },
       data: { isCancelled: true },
-      include: {
-        creator: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-        rsvps: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-      },
+      include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
 
     // Broadcast cancellation announcement to circle chat
@@ -2739,35 +2748,18 @@ export class CircleToolsService {
 
     const event = await this.prisma.calendarEvent.findFirst({
       where: { id: eventId, circleId },
-      include: {
-        creator: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-        rsvps: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-      },
+      include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
 
     if (!event) {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
 
-    if (event.createdById !== member.id && member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ người tạo hoặc chủ vòng tròn mới có quyền xóa sự kiện');
-    }
+    this.assertCalendarEventEditor(
+      event,
+      member,
+      'Chỉ người tạo hoặc chủ vòng tròn mới có quyền xóa sự kiện',
+    );
 
     // Broadcast cancellation announcement to circle chat before deleting
     await this.broadcastCalendarEventMessage(circleId, member, event, 'DELETED');
@@ -2836,26 +2828,7 @@ export class CircleToolsService {
 
     const updatedEvent = await this.prisma.calendarEvent.findUnique({
       where: { id: eventId },
-      include: {
-        creator: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-        rsvps: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-      },
+      include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
 
     if (updatedEvent) {
@@ -3028,26 +3001,7 @@ export class CircleToolsService {
       },
       orderBy: { startTime: 'asc' },
       take: limit,
-      include: {
-        creator: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-        rsvps: {
-          include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
-          },
-        },
-      },
+      include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
   }
 
@@ -3516,7 +3470,8 @@ export class CircleToolsService {
     let parsedColumns: ColDef[] = [];
     const templateType = dto.templateType || 'custom';
     let defaultInitialRows: Array<Record<number, string> | string[]> = [];
-    const tpl = PLANNING_TEMPLATES[templateType] || PLANNING_TEMPLATES['custom'];
+    const templateLocale = dto.locale === 'en' ? 'en' : 'vi';
+    const tpl = getPlanningTemplate(templateType, templateLocale);
 
     if (dto.columns && dto.columns.length > 0) {
       parsedColumns = dto.columns.map((col, idx) => {

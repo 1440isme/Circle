@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Text } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
+import { MobileChatActivityCard } from './MobileChatActivityCard';
 import {
   Clock,
   MapPin,
@@ -31,7 +32,6 @@ import { useLanguageStore } from '../../stores/language.store';
 import {
   respondCalendarEventRsvpApi,
   updateCalendarEventApi,
-  createCalendarEventApi,
 } from '../../services/circle-tools.service';
 import { EventRsvpStatus } from '@circle/types';
 import {
@@ -40,8 +40,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
-} from '../tools/MobileCalendarView';
-import { MobileChatActivityCard } from './MobileChatActivityCard';
+} from '@circle/shared';
 
 interface CalendarEmbedData {
   id?: string;
@@ -462,39 +461,18 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       if (isRecurring && scope === 'this') {
         setIsSubmitting(true);
         const occKey = formatDateKey(startDate);
-        const currentExcluded = recurrenceConfig?.excludedDates || [];
-        const nextExcluded = currentExcluded.includes(occKey)
-          ? currentExcluded
-          : [...currentExcluded, occKey];
+        const exceptions = { ...(recurrenceConfig?.exceptions || {}) };
+        exceptions[occKey] = {
+          ...(exceptions[occKey] || { originalDate: occKey }),
+        };
         const updatedParentRecurrence: RecurrenceConfig = {
           ...(recurrenceConfig!),
-          excludedDates: nextExcluded,
+          exceptions,
         };
         const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
 
         await updateCalendarEventApi(circleId, eventId, { description: updatedParentDesc });
-
-        const standaloneConfig: RecurrenceConfig = {
-          ...(recurrenceConfig!),
-          frequency: 'none',
-          endType: 'never',
-          endDate: null,
-          isCustom: false,
-        };
-        const standaloneDesc = serializeRecurrence(standaloneConfig, cleanDesc);
-        const evEnd = data.endTime ? new Date(data.endTime) : startDate;
-
-        const created = await createCalendarEventApi(circleId, {
-          eventTitle: data.eventTitle || data.title || 'Sự kiện',
-          description: standaloneDesc,
-          location: data.location || undefined,
-          startTime: startDate.toISOString(),
-          endTime: evEnd.toISOString(),
-          reminderTime: data.reminderTime || undefined,
-          isRecurrenceSplit: true,
-        } as any);
-
-        await respondCalendarEventRsvpApi(circleId, created.id, { status });
+        await executeVote(status);
       } else {
         await executeVote(status);
       }

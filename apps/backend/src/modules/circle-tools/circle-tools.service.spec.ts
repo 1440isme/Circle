@@ -91,6 +91,7 @@ describe('CircleToolsService', () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         delete: jest.fn(),
+        deleteMany: jest.fn(),
         findMany: jest.fn(),
       },
       calendarEvent: {
@@ -744,17 +745,61 @@ describe('CircleToolsService', () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
       mockPrisma.anonymousPost.findFirst.mockResolvedValue({ id: 'post-1', circleId: 'circle-1' });
       mockPrisma.anonymousPostReaction.findUnique.mockResolvedValue(null);
+      mockPrisma.anonymousPostReaction.deleteMany.mockResolvedValue({ count: 0 });
       mockPrisma.anonymousPostReaction.create.mockResolvedValue({ id: 'rx-1', postId: 'post-1', userId: 'user-1', emoji: '❤️' });
       mockPrisma.anonymousPostReaction.findMany.mockResolvedValue([
         { emoji: '❤️', userId: 'user-1' },
       ]);
 
       const res = await service.toggleAnonymousPostReaction('circle-1', 'post-1', 'user-1', '❤️');
+      expect(mockPrisma.anonymousPostReaction.deleteMany).toHaveBeenCalledWith({
+        where: { postId: 'post-1', userId: 'user-1' },
+      });
       expect(res.userReacted).toBe(true);
       expect(res.reactions).toEqual([{ emoji: '❤️', count: 1 }]);
       expect(mockChatGateway.broadcastAnonymousPostReaction).toHaveBeenCalledWith(
         'circle-1',
         expect.objectContaining({ postId: 'post-1', action: 'ADDED' })
+      );
+    });
+
+    it('should enforce 1 reaction per user: remove old reaction when choosing a new emoji', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.anonymousPost.findFirst.mockResolvedValue({ id: 'post-1', circleId: 'circle-1' });
+      // User doesn't have 🔥 yet, but previously had ❤️
+      mockPrisma.anonymousPostReaction.findUnique.mockResolvedValue(null);
+      mockPrisma.anonymousPostReaction.deleteMany.mockResolvedValue({ count: 1 });
+      mockPrisma.anonymousPostReaction.create.mockResolvedValue({ id: 'rx-2', postId: 'post-1', userId: 'user-1', emoji: '🔥' });
+      mockPrisma.anonymousPostReaction.findMany.mockResolvedValue([
+        { emoji: '🔥', userId: 'user-1' },
+      ]);
+
+      const res = await service.toggleAnonymousPostReaction('circle-1', 'post-1', 'user-1', '🔥');
+      expect(mockPrisma.anonymousPostReaction.deleteMany).toHaveBeenCalledWith({
+        where: { postId: 'post-1', userId: 'user-1' },
+      });
+      expect(res.userReacted).toBe(true);
+      expect(res.toggledEmoji).toBe('🔥');
+      expect(res.reactions).toEqual([{ emoji: '🔥', count: 1 }]);
+    });
+
+    it('should unreact when clicking the currently active emoji', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.anonymousPost.findFirst.mockResolvedValue({ id: 'post-1', circleId: 'circle-1' });
+      // User already has ❤️
+      mockPrisma.anonymousPostReaction.findUnique.mockResolvedValue({ id: 'rx-1', postId: 'post-1', userId: 'user-1', emoji: '❤️' });
+      mockPrisma.anonymousPostReaction.delete.mockResolvedValue({ id: 'rx-1' });
+      mockPrisma.anonymousPostReaction.findMany.mockResolvedValue([]);
+
+      const res = await service.toggleAnonymousPostReaction('circle-1', 'post-1', 'user-1', '❤️');
+      expect(mockPrisma.anonymousPostReaction.delete).toHaveBeenCalledWith({
+        where: { id: 'rx-1' },
+      });
+      expect(res.userReacted).toBe(false);
+      expect(res.reactions).toEqual([]);
+      expect(mockChatGateway.broadcastAnonymousPostReaction).toHaveBeenCalledWith(
+        'circle-1',
+        expect.objectContaining({ postId: 'post-1', action: 'REMOVED' })
       );
     });
   });
@@ -1042,6 +1087,62 @@ it('should throw BadRequestException if event has already started when respondin
   // ===========================================================================
   describe('Planning Sheet (UC18)', () => {
     const member = { id: 'mem-1', circleId: 'circle-1', userId: 'user-1', role: 'MEMBER' };
+
+    it.each([
+      {
+        locale: 'vi' as const,
+        dateColumn: 'Ngày',
+        otherDateColumn: 'Date',
+        location: 'TP.HCM → Vũng Tàu',
+      },
+      {
+        locale: 'en' as const,
+        dateColumn: 'Date',
+        otherDateColumn: 'Ngày',
+        location: 'Ho Chi Minh City → Vung Tau',
+      },
+    ])('creates localized template content for $locale', async ({
+      locale,
+      dateColumn,
+      otherDateColumn,
+      location,
+    }) => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.planningSheet.create.mockResolvedValue({
+        id: 'sheet-1',
+        title: 'Activity Itinerary',
+      });
+      mockPrisma.sheetColumn.create.mockResolvedValue({ id: 'col-1' });
+      mockPrisma.sheetRow.create.mockResolvedValue({ id: 'row-1' });
+      mockPrisma.sheetCell.create.mockResolvedValue({ id: 'cell-1' });
+      mockPrisma.planningSheet.findFirst.mockResolvedValue({
+        id: 'sheet-1',
+        title: 'Activity Itinerary',
+        columns: [],
+        rows: [],
+      });
+
+      await service.createPlanningSheet('circle-1', 'user-1', {
+        title: 'Activity Itinerary',
+        templateType: 'trip',
+        locale,
+      });
+
+      const columnTitles = mockPrisma.sheetColumn.create.mock.calls.map(
+        (call: [{ data: { columnTitle: string } }]) => call[0].data.columnTitle,
+      );
+      const cellValues = mockPrisma.sheetCell.create.mock.calls.map(
+        (call: [{ data: { cellValue: string } }]) => call[0].data.cellValue,
+      );
+
+      expect(columnTitles).toContain(dateColumn);
+      expect(columnTitles).not.toContain(otherDateColumn);
+      expect(cellValues).toContain(location);
+      expect(cellValues).toContain('450000');
+      expect([...columnTitles, ...cellValues].every(
+        (value: string) => !value.includes(' / '),
+      )).toBe(true);
+    });
 
     it('should create planning sheet with columns and initial cells', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);

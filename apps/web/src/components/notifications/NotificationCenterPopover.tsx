@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   CheckCheck,
@@ -17,7 +18,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { getNotificationText, getCircleNotificationDestination } from '@circle/shared';
-import { NotificationEntity, NotificationType } from '@circle/types';
+import { NotificationEntity, NotificationType, CircleEntity } from '@circle/types';
 import { apiRequest } from '@/lib/api';
 import type { CircleListItem } from '@/hooks/use-circle-queries';
 import { useCircleStore } from '@/stores/circle.store';
@@ -39,7 +40,10 @@ export function NotificationCenterPopover({
   onUnreadCountChange,
 }: NotificationCenterPopoverProps) {
   const router = useRouter();
-  const { locale, t: { notificationsCenter: t } } = useLanguageStore();
+  const queryClient = useQueryClient();
+  const [isJoiningInvite, setIsJoiningInvite] = useState<string | null>(null);
+  const { locale, t: rootT } = useLanguageStore();
+  const t = rootT.notificationsCenter;
 
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [notifications, setNotifications] = useState<NotificationEntity[]>([]);
@@ -180,9 +184,49 @@ export function NotificationCenterPopover({
     }
   };
 
+  const handleJoinFromInvite = async (item: NotificationEntity) => {
+    const inviteCode = item.metadata?.inviteCode as string | undefined;
+    if (!inviteCode) return;
+    setIsJoiningInvite(item.id);
+    try {
+      const { data: circle } = await apiRequest<CircleEntity>('/circles/join', {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode }),
+      });
+      await queryClient.invalidateQueries({ queryKey: ['my-circles'] });
+      if (!item.isRead) void handleMarkAsRead(item);
+      if (circle?.id) {
+        useCircleStore.getState().setActiveCircle(circle);
+        router.push('/chat');
+      }
+      onClose();
+    } catch (err) {
+      console.error('Failed to join circle from invite:', err);
+    } finally {
+      setIsJoiningInvite(null);
+    }
+  };
+
   // Click handler: mark read and deep link
   const handleNotificationClick = async (item: NotificationEntity) => {
     setNavigationError(false);
+    if (item.type === NotificationType.CIRCLE_INVITE && item.metadata?.inviteCode) {
+      try {
+        const { data } = await apiRequest<CircleListItem[]>('/circles');
+        const circle = data.find((entry) => entry.id === item.metadata?.circleId);
+        if (circle) {
+          useCircleStore.getState().setActiveCircle(circle);
+          router.push('/chat');
+          if (!item.isRead) void handleMarkAsRead(item);
+          onClose();
+          return;
+        }
+      } catch {
+        // Not a member yet, proceed to join
+      }
+      void handleJoinFromInvite(item);
+      return;
+    }
     const target = getCircleNotificationDestination(item);
     if (target) {
       try {
@@ -389,6 +433,23 @@ export function NotificationCenterPopover({
                 <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5 line-clamp-2 leading-relaxed">
                   {((item.metadata?.circleId || item.metadata?.accountStatus || item.metadata?.supportEvent || item.metadata?.moderationEvent) ? getNotificationText(item.type, item.metadata, locale)?.content : null) ?? item.content}
                 </p>
+
+                {item.type === NotificationType.CIRCLE_INVITE && item.metadata?.inviteCode && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleJoinFromInvite(item);
+                      }}
+                      disabled={isJoiningInvite === item.id}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-circle-primary text-circle-charcoal text-xs font-bold shadow-2xs hover:brightness-105 active:scale-95 transition-all disabled:opacity-50"
+                    >
+                      {isJoiningInvite === item.id && <Loader2 className="h-3 w-3 animate-spin" />}
+                      <span>{rootT.circle?.joinCircleBtn || 'Tham gia'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Actions on hover (Delete) */}

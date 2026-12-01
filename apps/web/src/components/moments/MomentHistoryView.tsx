@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   X,
   Calendar,
@@ -14,6 +14,7 @@ import {
   FolderPlus,
   Check,
   AlertCircle,
+  Video,
 } from 'lucide-react';
 import { useCircleStore } from '@/stores/circle.store';
 import { useAlbumsQuery, useAddPhotosMutation } from '@/hooks/use-circle-tools';
@@ -22,6 +23,11 @@ import { useLanguageStore } from '@/stores/language.store';
 import { useThemeStore } from '@/stores/theme.store';
 import { useMyMomentsQuery, useDeleteMomentMutation } from '@/hooks/use-moment-queries';
 import { MomentEntity } from '@circle/types';
+import {
+  isMomentVideoUrl,
+  getMomentOsmTileUrl,
+  resolveMomentLocationData,
+} from '@circle/shared';
 import { parseMomentPhotos } from '@/lib/moment-photos';
 import dynamic from 'next/dynamic';
 
@@ -70,17 +76,6 @@ interface MapClusterPin {
   moments: any[];
 }
 
-const VIETNAM_LOCATIONS = [
-  { name: 'ĐH Sư Phạm Kỹ Thuật (HCMUTE)', address: 'Thủ Đức, TP. Hồ Chí Minh', lat: 10.8505, lng: 106.7719 },
-  { name: 'Phố đi bộ Nguyễn Huệ & Chợ Bến Thành', address: 'Quận 1, TP. Hồ Chí Minh', lat: 10.7745, lng: 106.7035 },
-  { name: 'Landmark 81 & Central Park', address: 'Bình Thạnh, TP. Hồ Chí Minh', lat: 10.795, lng: 106.7219 },
-  { name: 'Hồ Bán Nguyệt & Cầu Ánh Sao', address: 'Quận 7, TP. Hồ Chí Minh', lat: 10.7292, lng: 106.7196 },
-  { name: 'Hồ Xuân Hương & Lâm Viên', address: 'TP. Đà Lạt, Lâm Đồng', lat: 11.9404, lng: 108.4583 },
-  { name: 'Bãi Trước & Ngọn Hải Đăng', address: 'TP. Vũng Tàu, Bà Rịa - Vũng Tàu', lat: 10.346, lng: 107.0843 },
-  { name: 'Hồ Gươm & Phố Cổ Hà Nội', address: 'Hoàn Kiếm, Hà Nội', lat: 21.0285, lng: 105.8542 },
-  { name: 'Phố Cổ Hội An & Sông Hoài', address: 'Hội An, Quảng Nam', lat: 15.8801, lng: 108.338 },
-];
-
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
 export function getOsmTileUrl(
@@ -94,89 +89,21 @@ export function getOsmTileUrl(
       ? forceDark
       : typeof document !== 'undefined' &&
         document.documentElement.classList.contains('dark');
-
-  if (MAPBOX_TOKEN) {
-    const style = isDark ? 'dark-v11' : 'streets-v12';
-    return `https://api.mapbox.com/styles/v1/mapbox/${style}/static/pin-s-camera+3b82f6(${lng},${lat})/${lng},${lat},${zoom},0/400x200@2x?access_token=${MAPBOX_TOKEN}`;
-  }
-  const n = Math.pow(2, zoom);
-  const x = Math.floor(((lng + 180) / 360) * n);
-  const latRad = (lat * Math.PI) / 180;
-  const y = Math.floor(((1 - Math.asinh(Math.tan(latRad)) / Math.PI) / 2) * n);
-  const cartoStyle = isDark ? 'dark_all' : 'light_all';
-  return `https://a.basemaps.cartocdn.com/${cartoStyle}/${zoom}/${x}/${y}@2x.png`;
+  return getMomentOsmTileUrl(lat, lng, zoom, isDark, MAPBOX_TOKEN);
 }
 
 export function resolveMomentLocation(
   m: any,
-  fallbackIndex: number = 0,
+  _fallbackIndex: number = 0,
   forceDark?: boolean,
   fallbackCapturedLabel: string = '',
 ) {
-  if (!m) {
-    const p = VIETNAM_LOCATIONS[0]!;
-    return {
-      id: 'default',
-      name: p.name,
-      address: p.address,
-      lat: p.lat,
-      lng: p.lng,
-      staticMapUrl: getOsmTileUrl(p.lat, p.lng, 15, forceDark),
-    };
-  }
-
-  // 1. Direct persistent DB fields
-  if (
-    m.latitude != null &&
-    m.longitude != null &&
-    !isNaN(Number(m.latitude)) &&
-    !isNaN(Number(m.longitude))
-  ) {
-    const lat = Number(m.latitude);
-    const lng = Number(m.longitude);
-    const name = m.locationName?.trim() || m.address?.trim() || fallbackCapturedLabel;
-    const address = m.address?.trim() || m.locationName?.trim() || 'Vietnam';
-    return {
-      id: m.id || 'loc',
-      name,
-      address,
-      lat,
-      lng,
-      staticMapUrl: getOsmTileUrl(lat, lng, 15, forceDark),
-    };
-  }
-
-  // 2. Hash params inside photoUrl
-  const rawUrl = m.photoUrl || m.imageUrl || m.mediaUrl || '';
-  const latMatch = rawUrl.match(/#lat=([\d.-]+)/);
-  const lngMatch = rawUrl.match(/#lng=([\d.-]+)/);
-  const locMatch = rawUrl.match(/#loc=([^#]+)/);
-  const addrMatch = rawUrl.match(/#addr=([^#]+)/);
-
-  if (latMatch && lngMatch) {
-    const lat = parseFloat(latMatch[1]!);
-    const lng = parseFloat(lngMatch[1]!);
-    const name = locMatch ? decodeURIComponent(locMatch[1]!) : fallbackCapturedLabel;
-    const address = addrMatch ? decodeURIComponent(addrMatch[1]!) : 'Vietnam';
-    return {
-      id: m.id || 'loc',
-      name,
-      address,
-      lat,
-      lng,
-      staticMapUrl: getOsmTileUrl(lat, lng, 15, forceDark),
-    };
-  }
-
-  const p = VIETNAM_LOCATIONS[fallbackIndex % VIETNAM_LOCATIONS.length]!;
-  return {
-    id: m.id || `loc-${fallbackIndex}`,
-    name: m.locationName || p.name,
-    address: m.address || p.address,
-    lat: p.lat,
-    lng: p.lng,
-    staticMapUrl: getOsmTileUrl(p.lat, p.lng, 15, forceDark),
-  };
+  const isDark =
+    forceDark !== undefined
+      ? forceDark
+      : typeof document !== 'undefined' &&
+        document.documentElement.classList.contains('dark');
+  return resolveMomentLocationData(m, isDark, fallbackCapturedLabel, MAPBOX_TOKEN);
 }
 
 function normalizeMoment(raw: any) {
@@ -191,6 +118,7 @@ function normalizeMoment(raw: any) {
   const validDate = isNaN(dateObj.getTime()) ? new Date() : dateObj;
 
   const { mainUrl, pipUrl, cornerIndex } = parseMomentPhotos(photoUrl);
+  const isVideo = isMomentVideoUrl(photoUrl, it.mediaType);
 
   return {
     ...it,
@@ -199,6 +127,7 @@ function normalizeMoment(raw: any) {
     mainUrl,
     pipUrl,
     cornerIndex,
+    mediaType: isVideo ? 'VIDEO' : (it.mediaType || 'IMAGE'),
     dateObj: validDate,
     createdAt: validDate.toISOString(),
     caption: it.caption || '',
@@ -230,6 +159,9 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   const [lightboxSwapped, setLightboxSwapped] = useState<boolean>(false);
   const [confirmDeleteLightbox, setConfirmDeleteLightbox] = useState<boolean>(false);
   const [lightboxError, setLightboxError] = useState<string | null>(null);
+
+  // Month elements ref for auto-scrolling to the current month
+  const monthRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   // Queries & Mutations
   const { data: myServerMoments = [] } = useMyMomentsQuery();
@@ -320,7 +252,8 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       monthKeysSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
     });
 
-    const sortedMonthKeys = Array.from(monthKeysSet).sort((a, b) => b.localeCompare(a));
+    // Sort months chronologically ascending (Tháng 9 -> Tháng 10 -> Tháng 11 -> Tháng 12; newest at bottom)
+    const sortedMonthKeys = Array.from(monthKeysSet).sort((a, b) => a.localeCompare(b));
 
     return sortedMonthKeys.map((key) => {
       const [yStr, mStr] = key.split('-');
@@ -381,19 +314,22 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
     });
   }, [myMoments, latestStreakKeysSet, t.moments.monthYearFormat]);
 
-  // Assign location coordinates to moments
+  // Assign location coordinates only to moments that have real GPS metadata
   const momentsWithLocations: MomentLocation[] = useMemo(() => {
-    return myMoments.map((m, index) => {
+    const result: MomentLocation[] = [];
+    myMoments.forEach((m, index) => {
       const loc = resolveMomentLocation(m, index, isDark, t.moments.capturedLocation);
-      return {
+      if (!loc) return;
+      result.push({
         id: m.id,
         moment: m,
         name: loc.name,
         address: loc.address,
         lat: loc.lat,
         lng: loc.lng,
-      };
+      });
     });
+    return result;
   }, [myMoments, isDark, t.moments.capturedLocation]);
 
   // Filtered moments on map by month
@@ -440,80 +376,20 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
     return Array.from(map.values());
   }, [mapFilteredLocations]);
 
-  // Fallback demo clusters if no geotagged moments yet
-  const effectiveClusters = useMemo<MapClusterPin[]>(() => {
-    if (clusters.length > 0) return clusters;
-    return [
-      {
-        id: 'cluster-hcmute',
-        name: 'ĐH Sư Phạm Kỹ Thuật (HCMUTE)',
-        address: '1 Võ Văn Ngân, Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh',
-        lat: 10.8505,
-        lng: 106.7719,
-        thumbUrl: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=300',
-        count: 3,
-        moments: [
-          {
-            id: 'demo-moment-1',
-            photoUrl: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800',
-            caption: 'Khuôn viên trường ĐH Sư Phạm Kỹ Thuật TP.HCM ✨',
-            createdAt: new Date().toISOString(),
-          },
-        ],
-      },
-      {
-        id: 'cluster-q1',
-        name: 'Phố đi bộ Nguyễn Huệ & Chợ Bến Thành',
-        address: 'Bến Nghé, Quận 1, TP. Hồ Chí Minh',
-        lat: 10.7745,
-        lng: 106.7035,
-        thumbUrl: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=300',
-        count: 2,
-        moments: [
-          {
-            id: 'demo-moment-2',
-            photoUrl: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=800',
-            caption: 'Dạo phố đi bộ Sài Gòn cuối tuần 🌆',
-            createdAt: new Date(Date.now() - 86400000).toISOString(),
-          },
-        ],
-      },
-      {
-        id: 'cluster-dalat',
-        name: 'Hồ Xuân Hương & Lâm Viên',
-        address: 'Phường 10, TP. Đà Lạt, Lâm Đồng',
-        lat: 11.9404,
-        lng: 108.4583,
-        thumbUrl: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=300',
-        count: 4,
-        moments: [
-          {
-            id: 'demo-moment-3',
-            photoUrl: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=800',
-            caption: 'Không khí se lạnh và hoa Đà Lạt nở rộ 🌸',
-            createdAt: new Date(Date.now() - 172800000).toISOString(),
-          },
-        ],
-      },
-      {
-        id: 'cluster-landmark',
-        name: 'Landmark 81 & Central Park',
-        address: '208 Nguyễn Hữu Cảnh, Bình Thạnh, TP. Hồ Chí Minh',
-        lat: 10.795,
-        lng: 106.7219,
-        thumbUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=300',
-        count: 1,
-        moments: [
-          {
-            id: 'demo-moment-4',
-            photoUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800',
-            caption: 'Hoàng hôn bên sông Sài Gòn 🌅',
-            createdAt: new Date(Date.now() - 259200000).toISOString(),
-          },
-        ],
-      },
-    ];
-  }, [clusters]);
+  // Auto-scroll to the current month when in 'month' view
+  useEffect(() => {
+    if (viewMode === 'month') {
+      const now = new Date();
+      const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const targetEl = monthRefs.current[currentMonthKey];
+      if (targetEl) {
+        const timer = setTimeout(() => {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 150);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [viewMode, monthlyCalendars]);
 
   // Handle keyboard navigation in Lightbox
   useEffect(() => {
@@ -656,6 +532,10 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
             {monthlyCalendars.map((cal) => (
               <div
                 key={cal.key}
+                ref={(el) => {
+                  monthRefs.current[cal.key] = el;
+                }}
+                id={`month-${cal.key}`}
                 className="bg-white dark:bg-circle-dark-surface rounded-3xl p-5 sm:p-6 border border-circle-hairline dark:border-circle-dark-hairline shadow-sm"
               >
                 {/* Month Card Header */}
@@ -703,6 +583,11 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                     const mainUrl = latestPhoto?.mainUrl;
                     const isMultiple = dayItem.moments.length > 1;
                     const isPartOfStreak = Boolean(dayItem.isPartOfStreak);
+                    const isVideoDay =
+                      latestPhoto?.mediaType === 'VIDEO' ||
+                      mainUrl?.endsWith('.webm') ||
+                      mainUrl?.endsWith('.mp4') ||
+                      mainUrl?.includes('/video/');
 
                     if (!hasPhotos) {
                       return (
@@ -729,7 +614,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                           />
                         )}
 
-                        {/* Foreground Top Photo Thumbnail */}
+                        {/* Foreground Top Photo/Video Thumbnail */}
                         <button
                           type="button"
                           onClick={() => {
@@ -746,12 +631,23 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                           }`}
                         >
                           {mainUrl ? (
-                            <img
-                              src={mainUrl}
-                              alt=""
-                              className="w-full h-full object-cover"
-                              loading="lazy"
-                            />
+                            isVideoDay ? (
+                              <video
+                                src={mainUrl}
+                                autoPlay
+                                loop
+                                muted
+                                playsInline
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <img
+                                src={mainUrl}
+                                alt=""
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            )
                           ) : (
                             <div className="w-full h-full flex items-center justify-center bg-circle-wash dark:bg-circle-dark-canvas text-circle-slate dark:text-circle-dark-muted">
                               <ImageIcon className="h-4 w-4" />
@@ -760,14 +656,21 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
 
                           {/* Streak Flame Indicator at Top Left */}
                           {isPartOfStreak && (
-                            <div className="absolute top-1 left-1 p-0.5 rounded-full bg-circle-primary text-circle-charcoal shadow-xs">
+                            <div className="absolute top-1 left-1 p-0.5 rounded-full bg-circle-primary text-circle-charcoal shadow-xs z-10">
                               <Flame className="h-2.5 w-2.5 fill-circle-charcoal" />
+                            </div>
+                          )}
+
+                          {/* Video Indicator Badge at Bottom Right */}
+                          {isVideoDay && (
+                            <div className="absolute bottom-1 right-1 p-1 rounded-md bg-black/60 text-white pointer-events-none z-10">
+                              <Video className="h-2.5 w-2.5 text-white" />
                             </div>
                           )}
 
                           {/* Multiple Photos Badge */}
                           {isMultiple && (
-                            <div className="absolute top-1 right-1 px-1 py-0.5 rounded-md bg-black/75 text-[9px] font-extrabold text-white leading-none">
+                            <div className="absolute top-1 right-1 px-1 py-0.5 rounded-md bg-black/75 text-[9px] font-extrabold text-white leading-none z-10">
                               +{dayItem.moments.length}
                             </div>
                           )}
@@ -833,7 +736,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
           {/* Native Leaflet Map */}
           <div className="flex-1 w-full min-h-[480px] h-full relative overflow-hidden" style={{ minHeight: '480px', height: '100%' }}>
             <MomentPlacesMap
-              clusters={effectiveClusters}
+              clusters={clusters}
               selectedCluster={activeCluster}
               onSelectCluster={setActiveCluster}
               onViewClusterMoments={(clusterMoments) => {
@@ -845,6 +748,14 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
               }}
               locale={locale}
             />
+            {clusters.length === 0 && (
+              <div className="pointer-events-none absolute top-4 left-4 z-20">
+                <div className="glass px-3.5 py-2 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline flex items-center gap-2 text-xs font-medium text-circle-slate dark:text-circle-dark-muted shadow-md">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t.moments.noLocationMoments}</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -969,6 +880,15 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
               const { mainUrl, pipUrl } = parseMomentPhotos(currentMoment.photoUrl);
               const displayMain = lightboxSwapped ? pipUrl || mainUrl : mainUrl;
               const displayPip = lightboxSwapped ? mainUrl : pipUrl;
+              const isMainVideo =
+                currentMoment.mediaType === 'VIDEO' ||
+                displayMain?.endsWith('.webm') ||
+                displayMain?.endsWith('.mp4') ||
+                displayMain?.includes('/video/');
+              const isPipVideo =
+                displayPip?.endsWith('.webm') ||
+                displayPip?.endsWith('.mp4') ||
+                displayPip?.includes('/video/');
               const locInfo = resolveMomentLocation(
                 currentMoment,
                 activePhotoIndex,
@@ -979,11 +899,22 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
               return (
                 <div className="w-full flex flex-col items-center space-y-3">
                   <div className="relative aspect-square w-full rounded-3xl overflow-hidden bg-black shadow-2xl border border-white/10">
-                    <img
-                      src={displayMain}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
+                    {isMainVideo ? (
+                      <video
+                        src={displayMain}
+                        autoPlay
+                        loop
+                        playsInline
+                        controls
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <img
+                        src={displayMain}
+                        alt=""
+                        className="w-full h-full object-cover"
+                      />
+                    )}
 
                     {/* Dual PiP Floating Window */}
                     {displayPip && (
@@ -994,11 +925,22 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                         title={t.moments.swapPhotoTitle}
                         aria-label={t.moments.swapPhotoTitle}
                       >
-                        <img
-                          src={displayPip}
-                          alt=""
-                          className="w-full h-full object-cover"
-                        />
+                        {isPipVideo ? (
+                          <video
+                            src={displayPip}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <img
+                            src={displayPip}
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        )}
                       </button>
                     )}
 
@@ -1050,25 +992,32 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                   </div>
 
                   {/* Location Card at Bottom of Media */}
-                  <div className="w-full flex items-center gap-3 p-3 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 text-white">
-                    <img
-                      src={locInfo.staticMapUrl}
-                      alt=""
-                      className="h-11 w-11 rounded-xl object-cover shrink-0 border border-white/20"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 font-bold text-xs truncate">
-                        <MapPin className="h-3.5 w-3.5 text-circle-dark-primary shrink-0" />
-                        <span className="truncate">{locInfo.name}</span>
+                  {locInfo ? (
+                    <div className="w-full flex items-center gap-3 p-3 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 text-white">
+                      <img
+                        src={locInfo.staticMapUrl}
+                        alt=""
+                        className="h-11 w-11 rounded-xl object-cover shrink-0 border border-white/20"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 font-bold text-xs truncate">
+                          <MapPin className="h-3.5 w-3.5 text-circle-dark-primary shrink-0" />
+                          <span className="truncate">{locInfo.name}</span>
+                        </div>
+                        <p className="text-[11px] text-white/70 truncate mt-0.5">
+                          {locInfo.address}
+                        </p>
                       </div>
-                      <p className="text-[11px] text-white/70 truncate mt-0.5">
-                        {locInfo.address}
-                      </p>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 text-white/70 text-xs">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t.moments.noLocationData}</span>
+                    </div>
+                  )}
                 </div>
               );
             })()}

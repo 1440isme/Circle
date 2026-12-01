@@ -12,6 +12,7 @@ export const JoinCircleModal: React.FC = () => {
   const locale = useLanguageStore((s) => s.locale);
   const isJoinModalOpen = useCircleStore((s) => s.isJoinModalOpen);
   const setJoinModalOpen = useCircleStore((s) => s.setJoinModalOpen);
+  const setCreateModalOpen = useCircleStore((s) => s.setCreateModalOpen);
 
   const [inviteCode, setInviteCode] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -91,18 +92,13 @@ export const JoinCircleModal: React.FC = () => {
         aria-labelledby="join-modal-title"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 mb-5">
-          <div className="flex items-center gap-3">
-            <KeyRound className="h-5 w-5 text-circle-sage dark:text-circle-dark-primary shrink-0" />
-            <div>
-              <h2
-                id="join-modal-title"
-                className="text-lg font-bold text-circle-charcoal dark:text-circle-dark-text"
-              >
-                {t.circle.joinModalTitle}
-              </h2>
-            </div>
-          </div>
+        <div className="flex items-center justify-between gap-4 mb-5">
+          <h2
+            id="join-modal-title"
+            className="text-lg font-bold text-circle-charcoal dark:text-circle-dark-text"
+          >
+            {t.circle.joinModalTitle}
+          </h2>
           <button
             type="button"
             onClick={handleClose}
@@ -166,30 +162,33 @@ export const JoinCircleModal: React.FC = () => {
                 }`}
               />
             </div>
-            {fieldError ? (
+            {fieldError && (
               <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 pl-1">
                 {fieldError}
-              </p>
-            ) : (
-              <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted pl-1">
-                {t.circle.joinModalHint}
               </p>
             )}
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
             <button
               type="button"
-              onClick={handleClose}
-              className="rounded-full border border-circle-hairline dark:border-circle-dark-hairline px-5 py-2 text-xs font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-dark-text transition-colors"
+              onClick={() => {
+                handleClose();
+                setCreateModalOpen(true);
+              }}
+              className="text-xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary font-medium hover:underline transition-colors"
             >
-              {t.common.cancel}
+              {t.circle.dontHaveCircleYet}{' '}
+              <span className="font-semibold text-circle-sage dark:text-circle-primary">
+                {t.nav.createCircle}
+              </span>
             </button>
+
             <button
               type="submit"
               disabled={joinCircleMutation.isPending || !inviteCode.trim()}
-              className="flex items-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-6 py-2 text-xs font-semibold text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-white transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-6 py-2.5 text-xs font-semibold text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-white transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               {joinCircleMutation.isPending && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

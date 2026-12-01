@@ -89,6 +89,9 @@ const AVATAR_PRESETS = [
 type TabType = 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports';
 type MembersSubTab = 'roster' | 'requests';
 
+const getRecentSearchesKey = (userId?: string) =>
+  userId ? `circle_recent_user_searches_${userId}` : 'circle_recent_user_searches';
+
 export const CircleManagementModal: React.FC = () => {
   const { user } = useAuth();
   const t = useLanguageStore((s) => s.t);
@@ -264,11 +267,11 @@ export const CircleManagementModal: React.FC = () => {
   useEffect(() => {
     if (isAddMemberOpen && typeof window !== 'undefined') {
       try {
-        const raw = localStorage.getItem('circle_recent_user_searches');
+        const raw = localStorage.getItem(getRecentSearchesKey(user?.id));
         setAddMemberRecentUsers(raw ? JSON.parse(raw) : []);
       } catch {}
     }
-  }, [isAddMemberOpen]);
+  }, [isAddMemberOpen, user?.id]);
 
   useEffect(() => {
     const q = friendSearch.trim();
@@ -547,10 +550,10 @@ export const CircleManagementModal: React.FC = () => {
       } else {
         if (userObj && typeof window !== 'undefined') {
           try {
-            const raw = localStorage.getItem('circle_recent_user_searches');
+            const raw = localStorage.getItem(getRecentSearchesKey(user?.id));
             const current: PublicUserEntity[] = raw ? JSON.parse(raw) : [];
             const updated = [userObj, ...current.filter((u) => u.id !== userObj.id)].slice(0, 8);
-            localStorage.setItem('circle_recent_user_searches', JSON.stringify(updated));
+            localStorage.setItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
             setAddMemberRecentUsers(updated);
           } catch {}
         }

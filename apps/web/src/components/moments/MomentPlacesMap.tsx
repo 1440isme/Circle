@@ -9,6 +9,15 @@ import { useThemeStore } from '@/stores/theme.store';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function resolveTileConfig(isDark: boolean) {
   if (MAPBOX_TOKEN) {
     const mapboxStyle = isDark ? 'dark-v11' : 'streets-v12';
@@ -175,10 +184,12 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
       const badgeHtml =
         cluster.count > 1 ? `<span class="photo-pin-badge">+${cluster.count}</span>` : '';
 
+      const safeThumbUrl = escapeHtmlAttr(cluster.thumbUrl || '');
+      const safeId = escapeHtmlAttr(cluster.id);
       const html = `
-        <div class="photo-pin-marker" id="pin-${cluster.id}">
+        <div class="photo-pin-marker" id="pin-${safeId}">
           <div class="photo-pin-bubble">
-            <img class="photo-pin-img" src="${cluster.thumbUrl}" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'48\\' height=\\'48\\'><rect width=\\'48\\' height=\\'48\\' fill=\\'%2364748b\\'/></svg>'" />
+            <img class="photo-pin-img" src="${safeThumbUrl}" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'48\\' height=\\'48\\'><rect width=\\'48\\' height=\\'48\\' fill=\\'%2364748b\\'/></svg>'" />
             ${badgeHtml}
           </div>
           <div class="photo-pin-tail"></div>

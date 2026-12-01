@@ -10,7 +10,7 @@ import {
   NthWeekdayOrder,
   formatRecurrenceSummary,
   getDefaultWeeklyDays,
-} from './calendar-recurrence';
+} from '@circle/shared';
 
 interface CustomRecurrenceModalProps {
   isOpen: boolean;
@@ -148,7 +148,7 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                     interval: isNaN(val) ? 1 : Math.max(1, Math.min(99, val)),
                   }));
                 }}
-                className="w-12 text-center text-xs font-bold text-circle-charcoal dark:text-circle-dark-text bg-transparent outline-hidden"
+                className="w-12 text-center text-xs font-bold text-circle-charcoal dark:text-circle-dark-text bg-transparent outline-none focus:outline-none"
               />
               <button
                 type="button"

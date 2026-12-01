@@ -6,7 +6,6 @@ import {
   MessageSquare,
   Image as ImageIcon,
   Calendar,
-  Compass,
   FileSpreadsheet,
   HelpCircle,
   Settings,
@@ -15,6 +14,7 @@ import {
   Check,
   ChevronDown,
   Link2,
+  KeyRound,
   Camera,
   MapPin,
   Vote,
@@ -65,6 +65,8 @@ export const Sidebar: React.FC = () => {
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
   const setCreateModalOpen = useCircleStore((s) => s.setCreateModalOpen);
+  const setJoinModalOpen = useCircleStore((s) => s.setJoinModalOpen);
+  const setAddCircleModalOpen = useCircleStore((s) => s.setAddCircleModalOpen);
   const setManageModalOpen = useCircleStore((s) => s.setManageModalOpen);
   const activeCircleView = useCircleStore((s) => s.activeCircleView);
   const setActiveCircleView = useCircleStore((s) => s.setActiveCircleView);
@@ -131,11 +133,11 @@ export const Sidebar: React.FC = () => {
               type="button"
               onClick={() => {
                 setMobileDrawerOpen(false);
-                setCreateModalOpen(true);
+                setAddCircleModalOpen(true);
               }}
               className="flex h-7 w-7 items-center justify-center rounded-lg bg-circle-canvas dark:bg-circle-dark-canvas text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-sage dark:hover:text-circle-primary transition-colors"
-              title={t.nav.createCircle}
-              aria-label={t.nav.createCircle}
+              title={t.circle.addCircleTitle}
+              aria-label={t.circle.addCircleTitle}
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
@@ -204,7 +206,7 @@ export const Sidebar: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="pt-1.5 mt-1 border-t border-circle-hairline dark:border-circle-dark-hairline">
+                <div className="pt-1.5 mt-1 border-t border-circle-hairline dark:border-circle-dark-hairline space-y-0.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -216,6 +218,18 @@ export const Sidebar: React.FC = () => {
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{t.home.createCircleBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDropdownOpen(false);
+                      setMobileDrawerOpen(false);
+                      setJoinModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary transition-colors"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    <span>{t.home.joinWithCodeBtn}</span>
                   </button>
                 </div>
               </div>
@@ -239,102 +253,100 @@ export const Sidebar: React.FC = () => {
               type="button"
               onClick={() => {
                 setMobileDrawerOpen(false);
-                setCreateModalOpen(true);
+                setAddCircleModalOpen(true);
               }}
               className="w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-1.5 text-xs font-medium text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-sage hover:text-white dark:hover:text-white transition-all active:scale-98"
             >
-              {t.home.createCircleBtn}
+              {t.circle.addCircleTitle}
             </button>
           </div>
         )}
       </div>
 
       {/* Intimate Circle Navigation: Single Chat & Moments */}
-      <div className="flex flex-col gap-1">
-        <NavItem
-          icon={<MessageSquare className="h-4 w-4" />}
-          label={t.chat.title}
-          active={pathname === '/chat' || (pathname === '/' && activeCircleView === 'chat')}
-          onClick={() => {
-            const defaultChannel = (activeCircle as any)?.channels?.[0];
-            if (defaultChannel) {
-              setActiveChannelId(defaultChannel.id);
-            }
-            navigateTo('chat');
-          }}
-        />
-        <NavItem
-          icon={<Camera className="h-4 w-4" />}
-          label={t.moments.momentWidgetTitle}
-          active={pathname === '/moments'}
-          onClick={() => navigateTo('moments')}
-        />
-      </div>
+      {Boolean(activeCircle && circles.length > 0) && (
+        <>
+          <div className="flex flex-col gap-1">
+            <NavItem
+              icon={<MessageSquare className="h-4 w-4" />}
+              label={t.chat.title}
+              active={pathname === '/chat' || (pathname === '/' && activeCircleView === 'chat')}
+              onClick={() => {
+                const defaultChannel = (activeCircle as any)?.channels?.[0];
+                if (defaultChannel) {
+                  setActiveChannelId(defaultChannel.id);
+                }
+                navigateTo('chat');
+              }}
+            />
+            <NavItem
+              icon={<Camera className="h-4 w-4" />}
+              label={t.moments.momentWidgetTitle}
+              active={pathname === '/moments'}
+              onClick={() => navigateTo('moments')}
+            />
+          </div>
 
-      {/* Divider line between navigation and group utilities */}
-      <div className="border-t border-circle-hairline/80 dark:border-circle-dark-hairline/80 my-1 mx-1" />
+          {/* Divider line between navigation and group utilities */}
+          <div className="border-t border-circle-hairline/80 dark:border-circle-dark-hairline/80 my-1 mx-1" />
 
-      {/* Group Tools & Utilities */}
-      <div className="flex flex-col gap-1 pt-1">
-        <span className="px-3 text-xs font-semibold tracking-wider text-circle-slate dark:text-circle-dark-muted uppercase mb-1">
-          {t.nav.groupTools}
-        </span>
-        <NavItem
-          icon={<ImageIcon className="h-4 w-4" />}
-          label={t.nav.photoAlbum}
-          active={pathname === '/albums'}
-          onClick={() => navigateTo('albums')}
-        />
-        <NavItem
-          icon={<Calendar className="h-4 w-4" />}
-          label={t.nav.calendarEvents}
-          active={pathname === '/calendar'}
-          onClick={() => navigateTo('calendar')}
-        />
-        <NavItem
-          icon={<FileSpreadsheet className="h-4 w-4" />}
-          label={t.nav.planningSheet}
-          active={pathname === '/planning'}
-          onClick={() => navigateTo('planning')}
-        />
-        <NavItem
-          icon={<MapPin className="h-4 w-4" />}
-          label={t.nav.liveLocation}
-          active={pathname === '/location'}
-          onClick={() => navigateTo('location')}
-        />
-        <NavItem
-          icon={<Vote className="h-4 w-4" />}
-          label={t.nav.groupPoll}
-          active={pathname === '/polls'}
-          onClick={() => navigateTo('polls')}
-        />
-        <NavItem
-          icon={<Compass className="h-4 w-4" />}
-          label={t.nav.luckyWheel}
-          active={pathname === '/wheel'}
-          onClick={() => navigateTo('wheel')}
-        />
-        <NavItem
-          icon={<HelpCircle className="h-4 w-4" />}
-          label={t.nav.reflectionMailbox}
-          active={pathname === '/anonymous'}
-          onClick={() => navigateTo('anonymous')}
-        />
-      </div>
+          {/* Group Tools & Utilities */}
+          <div className="flex flex-col gap-1 pt-1">
+            <span className="px-3 text-xs font-semibold tracking-wider text-circle-slate dark:text-circle-dark-muted uppercase mb-1">
+              {t.nav.groupTools}
+            </span>
+            <NavItem
+              icon={<ImageIcon className="h-4 w-4" />}
+              label={t.nav.photoAlbum}
+              active={pathname === '/albums'}
+              onClick={() => navigateTo('albums')}
+            />
+            <NavItem
+              icon={<Calendar className="h-4 w-4" />}
+              label={t.nav.calendarEvents}
+              active={pathname === '/calendar'}
+              onClick={() => navigateTo('calendar')}
+            />
+            <NavItem
+              icon={<FileSpreadsheet className="h-4 w-4" />}
+              label={t.nav.planningSheet}
+              active={pathname === '/planning'}
+              onClick={() => navigateTo('planning')}
+            />
+            <NavItem
+              icon={<MapPin className="h-4 w-4" />}
+              label={t.nav.liveLocation}
+              active={pathname === '/location'}
+              onClick={() => navigateTo('location')}
+            />
+            <NavItem
+              icon={<Vote className="h-4 w-4" />}
+              label={t.nav.groupPoll}
+              active={pathname === '/polls'}
+              onClick={() => navigateTo('polls')}
+            />
+            <NavItem
+              icon={<HelpCircle className="h-4 w-4" />}
+              label={t.nav.reflectionMailbox}
+              active={pathname === '/anonymous'}
+              onClick={() => navigateTo('anonymous')}
+            />
+          </div>
 
-      {/* Circle Settings */}
-      <div className="mt-auto pt-3">
-        <NavItem
-          icon={<Settings className="h-4 w-4" />}
-          label={t.nav.circleSettings}
-          onClick={() => {
-            if (activeCircle) {
-              setManageModalOpen(true, 'chatInfo');
-            }
-          }}
-        />
-      </div>
+          {/* Circle Settings */}
+          <div className="mt-auto pt-3">
+            <NavItem
+              icon={<Settings className="h-4 w-4" />}
+              label={t.nav.circleSettings}
+              onClick={() => {
+                if (activeCircle) {
+                  setManageModalOpen(true, 'chatInfo');
+                }
+              }}
+            />
+          </div>
+        </>
+      )}
     </>
   );
 

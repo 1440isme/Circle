@@ -118,9 +118,11 @@ export function getRichReplyPreviewData(
 
   // 6. Media / File attachment
   if (msg.fileUrl) {
+    const isForcedFile = msg.fileUrl.includes('#asFile=1');
+    const cleanUrl = msg.fileUrl.split('#')[0] || msg.fileUrl;
     const imageExtension = /\.(jpg|jpeg|png|webp|gif|heic|heif|avif)(\?.*)?$/i;
-    const isImage = imageExtension.test(msg.fileUrl) || String(msg.type) === 'IMAGE' ||
-      (String(msg.type) === 'FILE' && !parseCircleAttachment(msg.fileUrl));
+    const isImage = !isForcedFile && (imageExtension.test(cleanUrl) || String(msg.type) === 'IMAGE' ||
+      (String(msg.type) === 'FILE' && !parseCircleAttachment(msg.fileUrl)));
     return {
       kind: isImage ? 'image' : 'file',
       title: msg.fileName || (isImage ? t.chat.imageAttachment : t.chat.fileDownload),

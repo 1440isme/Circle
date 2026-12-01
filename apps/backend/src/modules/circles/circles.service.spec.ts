@@ -233,8 +233,8 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       expect(result.success).toBe(true);
       expect(result.statusCode).toBe(201);
       expect(result.data.name).toBe('Nhóm K23');
-      expect(result.data.memberCount).toBe(3); // Owner + 2 friends
-      expect(mockCircleMemberCreate).toHaveBeenCalledTimes(3);
+      expect(result.data.memberCount).toBe(1); // Owner only initially; friends receive invites
+      expect(mockCircleMemberCreate).toHaveBeenCalledTimes(1);
     });
 
     it('TC-CIRCLE-002: should throw ConflictException (409) if handle is already taken', async () => {

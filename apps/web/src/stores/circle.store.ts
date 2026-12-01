@@ -6,6 +6,7 @@ interface CircleState {
   activeCircle: CircleEntity | null;
   activeCircleView: string; // 'general' | 'moments' | string
   activeChannelId: string | null;
+  isAddCircleModalOpen: boolean;
   isCreateModalOpen: boolean;
   isJoinModalOpen: boolean;
   isManageModalOpen: boolean;
@@ -17,6 +18,7 @@ interface CircleState {
   setActiveCircle: (circle: CircleEntity | null) => void;
   setActiveCircleView: (view: string) => void;
   setActiveChannelId: (id: string | null) => void;
+  setAddCircleModalOpen: (open: boolean) => void;
   setCreateModalOpen: (open: boolean) => void;
   setJoinModalOpen: (open: boolean) => void;
   setMobileDrawerOpen: (open: boolean) => void;
@@ -33,6 +35,8 @@ interface CircleState {
   setNotificationPollId: (pollId: string | null) => void;
   notificationMessageId: string | null;
   setNotificationMessageId: (messageId: string | null) => void;
+  notificationChannelId: string | null;
+  setNotificationChannelId: (channelId: string | null) => void;
   targetPollId: string | null;
   setTargetPollId: (pollId: string | null) => void;
   activePlanningSheetId: string | null;
@@ -46,6 +50,7 @@ export const useCircleStore = create<CircleState>((set) => ({
   activeChannelId: null,
   activeCallStageSession: null,
   setActiveCallStageSession: (session) => set({ activeCallStageSession: session }),
+  isAddCircleModalOpen: false,
   isCreateModalOpen: false,
   isJoinModalOpen: false,
   isManageModalOpen: false,
@@ -58,6 +63,8 @@ export const useCircleStore = create<CircleState>((set) => ({
   setNotificationPollId: (pollId) => set({ notificationPollId: pollId }),
   notificationMessageId: null,
   setNotificationMessageId: (messageId) => set({ notificationMessageId: messageId }),
+  notificationChannelId: null,
+  setNotificationChannelId: (channelId) => set({ notificationChannelId: channelId }),
   targetPollId: null,
   setTargetPollId: (pollId) => set({ targetPollId: pollId }),
   activePlanningSheetId: null,
@@ -94,6 +101,7 @@ export const useCircleStore = create<CircleState>((set) => ({
   },
   setActiveCircleView: (view) => set({ activeCircleView: view, isMobileDrawerOpen: false }),
   setActiveChannelId: (id) => set({ activeChannelId: id }),
+  setAddCircleModalOpen: (open) => set({ isAddCircleModalOpen: open }),
   setCreateModalOpen: (open) => set({ isCreateModalOpen: open }),
   setJoinModalOpen: (open) => set({ isJoinModalOpen: open }),
   setMobileDrawerOpen: (open) => set({ isMobileDrawerOpen: open }),

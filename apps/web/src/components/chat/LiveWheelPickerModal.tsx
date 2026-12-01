@@ -374,7 +374,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="relative w-full max-w-xl rounded-3xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl p-5 sm:p-6 flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="relative w-full max-w-xl rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl p-5 sm:p-6 flex flex-col max-h-[90vh] overflow-hidden">
         {/* ============================================================== */}
         {/* HEADER                                                         */}
         {/* ============================================================== */}
@@ -415,10 +415,10 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                 key={wheel.id}
                 type="button"
                 onClick={() => setActiveWheelId(wheel.id)}
-                className={`flex items-center justify-center w-28 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`flex items-center justify-center w-28 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-circle-primary text-white shadow-xs font-bold'
-                    : 'bg-circle-wash/60 dark:bg-circle-dark-wash/40 text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-charcoal dark:hover:text-circle-dark-text'
+                    ? 'bg-circle-primary text-white border-circle-primary shadow-xs font-bold'
+                    : 'bg-white dark:bg-circle-dark-canvas border-transparent text-circle-slate dark:text-circle-dark-muted hover:border-circle-primary hover:text-circle-primary hover:bg-circle-primary/5 shadow-2xs'
                 }`}
                 title={wheel.title}
               >
@@ -506,7 +506,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                     onChange={(e) => handleOptionsChange(e.target.value)}
                     placeholder={t.luckyWheel.optionsPlaceholder}
                     rows={6}
-                    className="w-full flex-1 min-h-[140px] p-2.5 text-xs rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/50 dark:placeholder:text-circle-dark-muted/50 focus:outline-none focus:ring-1 focus:ring-circle-primary resize-none font-mono"
+                    className="w-full flex-1 min-h-[140px] p-2.5 text-xs rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/50 dark:placeholder:text-circle-dark-muted/50 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 resize-none font-mono transition-all"
                   />
                   <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
                     {t.luckyWheel.optionsHint}
@@ -518,7 +518,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                   <button
                     type="button"
                     onClick={handleShuffle}
-                    className="flex items-center justify-center py-1.5 px-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text transition-all active:scale-95 cursor-pointer"
+                    className="flex items-center justify-center py-1.5 px-2 rounded-xl border border-transparent bg-white dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-primary/5 hover:text-circle-primary text-circle-charcoal dark:text-circle-dark-text shadow-2xs transition-all active:scale-95 cursor-pointer"
                     title={t.luckyWheel.shuffleOptions}
                   >
                     <Shuffle className="w-4 h-4 text-circle-sage dark:text-circle-primary" />
@@ -527,7 +527,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                   <button
                     type="button"
                     onClick={handleSortAZ}
-                    className="flex items-center justify-center py-1.5 px-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text transition-all active:scale-95 cursor-pointer"
+                    className="flex items-center justify-center py-1.5 px-2 rounded-xl border border-transparent bg-white dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-primary/5 hover:text-circle-primary text-circle-charcoal dark:text-circle-dark-text shadow-2xs transition-all active:scale-95 cursor-pointer"
                     title={t.luckyWheel.sortAZ}
                   >
                     <ArrowDownAZ className="w-4 h-4 text-indigo-500" />
@@ -536,10 +536,10 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                   <button
                     type="button"
                     onClick={handleSaveAsInitial}
-                    className={`flex items-center justify-center py-1.5 px-2 rounded-xl border transition-all active:scale-95 cursor-pointer ${
+                    className={`flex items-center justify-center py-1.5 px-2 rounded-xl border transition-all active:scale-95 cursor-pointer shadow-2xs ${
                       saveInitialFeedback
-                        ? 'border-circle-primary bg-circle-wash dark:bg-circle-dark-wash text-circle-primary'
-                        : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
+                        ? 'border-circle-primary bg-circle-primary/10 text-circle-primary font-bold'
+                        : 'border-transparent bg-white dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-primary/5 text-circle-charcoal dark:text-circle-dark-text'
                     }`}
                     title={t.luckyWheel.saveAsInitial}
                   >
@@ -553,7 +553,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="flex items-center justify-center py-1.5 px-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text transition-all active:scale-95 cursor-pointer"
+                    className="flex items-center justify-center py-1.5 px-2 rounded-xl border border-transparent bg-white dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-primary/5 hover:text-circle-primary text-circle-charcoal dark:text-circle-dark-text shadow-2xs transition-all active:scale-95 cursor-pointer"
                     title={t.luckyWheel.resetOptions}
                   >
                     <RotateCcw className="w-4 h-4 text-amber-500" />
@@ -584,7 +584,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
             type="button"
             onClick={handleAddDefaultWheel}
             disabled={wheels.length >= 4 || createWheelMutation.isPending}
-            className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-xs font-bold text-circle-charcoal dark:text-circle-dark-text disabled:opacity-40 transition-all active:scale-95 cursor-pointer shrink-0"
+            className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-transparent bg-white dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-primary/5 hover:text-circle-primary text-xs font-bold text-circle-charcoal dark:text-circle-dark-text disabled:opacity-40 transition-all active:scale-95 cursor-pointer shrink-0 shadow-2xs"
             title={wheels.length >= 4 ? t.luckyWheel.maxWheelsBadge : undefined}
           >
             <Plus className="w-4 h-4 text-circle-sage dark:text-circle-primary" />

@@ -493,7 +493,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
                 }
               }}
               placeholder="Tìm địa điểm trên bản đồ: Landmark 81, Hồ Con Rùa, SPKT..."
-              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface pl-3.5 pr-8 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 focus:outline-hidden focus:ring-1 focus:ring-circle-primary focus:border-circle-primary"
+              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface pl-3.5 pr-8 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/60 focus:outline-none focus:border-circle-primary transition-all"
             />
             <div className="absolute right-2.5 top-2.5 flex items-center gap-1">
               {isSearching && (

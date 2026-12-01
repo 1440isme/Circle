@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { isMomentVideoUrl } from '@circle/shared';
 import { useLanguageStore } from '@/stores/language.store';
 
 export interface MomentPipViewProps {
@@ -43,10 +44,7 @@ export const MomentPipView: React.FC<MomentPipViewProps> = ({
     setCurrentCorner(initialCornerIndex % 4);
   }, [initialCornerIndex]);
 
-  const isVideo =
-    pipUrl.includes('.webm') ||
-    pipUrl.includes('.mp4') ||
-    pipUrl.startsWith('data:video/');
+  const isVideo = isMomentVideoUrl(pipUrl);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
