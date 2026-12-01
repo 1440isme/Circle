@@ -267,7 +267,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
   };
 
   return (
-    <div className="relative flex-1 flex flex-col h-full bg-white dark:bg-circle-dark-bg overflow-hidden">
+    <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
       {/* Floating Pill Controls (Full gần sát lề như lịch hẹn sự kiện) */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-20 flex items-center justify-end px-4 md:px-6">
         <button
@@ -304,7 +304,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
             <Loader2 className="w-8 h-8 animate-spin text-circle-sage dark:text-circle-dark-primary" />
           </div>
         ) : polls.length === 0 ? (
-          <div className="h-80 max-w-3xl mx-auto flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-circle-hairline dark:border-circle-dark-border rounded-3xl bg-circle-canvas/50 dark:bg-circle-dark-surface/30">
+          <div className="h-80 max-w-3xl mx-auto flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-circle-hairline dark:border-circle-dark-border rounded-3xl bg-white/70 dark:bg-circle-dark-canvas/70">
             <Vote className="w-9 h-9 text-circle-sage dark:text-circle-dark-primary opacity-75 mb-3" />
             <h3 className="text-base font-bold text-circle-charcoal dark:text-circle-dark-text mb-1">
               {t.collab.pollEmptyTitle}
@@ -340,7 +340,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                 <div
                   key={poll.id}
                   id={`notification-poll-${poll.id}`}
-                  className="rounded-3xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-surface p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                  className="rounded-3xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-canvas p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
                 >
                   <div>
                     {/* Header Row */}
@@ -462,7 +462,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                             className={`w-full text-left relative overflow-hidden rounded-2xl border p-3.5 transition-all ${
                               isSelected
                                 ? 'border-circle-sage dark:border-circle-dark-primary bg-circle-primary/10 dark:bg-circle-dark-primary/10 shadow-sm'
-                                : 'border-circle-hairline dark:border-circle-dark-border hover:border-circle-sage/50 dark:hover:border-circle-dark-hover bg-circle-canvas/50 dark:bg-circle-dark-bg/50'
+                                : 'border-circle-hairline dark:border-circle-dark-border hover:border-circle-sage/50 dark:hover:border-circle-dark-hover bg-circle-wash/60 dark:bg-circle-dark-surface/60'
                             } ${isClosed ? 'cursor-default' : 'cursor-pointer'}`}
                           >
                             {/* Animated Percentage Fill Bar */}

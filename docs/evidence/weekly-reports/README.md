@@ -6,7 +6,7 @@ Weekly engineering reports (W01 to W19) demonstrating continuous progress for Ru
 
 ---
 
-## Danh sách Báo cáo theo Tuần (W01 – W10)
+## Danh sách Báo cáo theo Tuần (W01 – W11)
 
 | Tập tin | Giai đoạn | Nội dung trọng tâm | Trạng thái |
 | :--- | :--- | :--- | :---: |
@@ -20,3 +20,4 @@ Weekly engineering reports (W01 to W19) demonstrating continuous progress for Ru
 | [`W08.md`](./W08.md) | Tuần 08 (05/10 – 11/10/2026) | WebRTC Calling, Signaling Gateway, Coturn STUN/TURN, E2E Playwright | ✅ Đã lưu kho sẵn sàng |
 | [`W09.md`](./W09.md) | Tuần 09 (12/10 – 18/10/2026) | Module 7.1: Shared Album, Lịch & RSVP, Vòng xoay, "Điều muốn nói" | ✅ Đã lưu kho sẵn sàng |
 | [`W10.md`](./W10.md) | Tuần 10 (19/10 – 25/10/2026) | Module 7.2: Planning Sheet, Live Location, Group Poll, E2E Tests | ✅ Đã lưu kho sẵn sàng |
+| [`W11.md`](./W11.md) | Tuần 11 (26/10 – 01/11/2026) | Chuẩn hóa UI/UX Tokens & Dark Mode, Sound/Haptic, Mapbox Engine, Khởi động M9 Admin | ✅ Đã lưu kho sẵn sàng |

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertTriangle, Info, Trash2, Loader2 } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
 
@@ -44,7 +45,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, isLoading, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const renderIcon = () => {
     if (icon) return icon;
@@ -84,10 +85,11 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     await onConfirm();
   };
 
-  return (
+  return createPortal(
     <div
       onClick={(e) => e.target === e.currentTarget && !isLoading && onClose()}
-      className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
+      style={{ zIndex: 2147483647 }}
       role="dialog"
       aria-modal="true"
     >
@@ -140,6 +142,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

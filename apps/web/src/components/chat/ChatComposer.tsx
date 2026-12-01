@@ -24,7 +24,7 @@ import {
   Camera,
 } from 'lucide-react';
 import { MessageEntity, MessageType } from '@circle/types';
-import { getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES } from '@circle/shared';
+import { getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, AS_FILE_FRAGMENT } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useUploadMedia } from '../../hooks/use-upload-media';
@@ -34,6 +34,7 @@ import { createPreviewUrl, revokePreviewUrl } from '../../lib/image-optimizer';
 import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { CreatePollChatModal } from './CreatePollChatModal';
+import { CreateEventChatModal } from './CreateEventChatModal';
 import { LiveWheelPickerModal } from './LiveWheelPickerModal';
 
 interface ChatComposerProps {
@@ -95,6 +96,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
   const [isCreatePollOpen, setIsCreatePollOpen] = useState(false);
+  const [isCreateEventOpen, setIsCreateEventOpen] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [composerNotice, setComposerNotice] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -261,7 +263,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     }
 
     const previewUrl = createPreviewUrl(file);
-    const isImage = file.type.startsWith('image/');
+    const isImage = isImageOnly && file.type.startsWith('image/');
 
     setAttachedFile({
       file,
@@ -388,7 +390,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         await onSendMessage({
           content: trimmed || undefined,
           type: MessageType.FILE,
-          fileUrl: uploadRes.publicUrl,
+          fileUrl: !attachedFile.isImage
+            ? `${uploadRes.publicUrl}${AS_FILE_FRAGMENT}`
+            : uploadRes.publicUrl,
           fileName: attachedFile.file.name,
           fileSize: attachedFile.file.size,
           replyToId: replyingMessage?.id,
@@ -698,10 +702,10 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             <button
               type="button"
               onClick={() => setIsPlusMenuOpen(!isPlusMenuOpen)}
-              className={`flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] transition-all shrink-0 active:scale-95 ${
+              className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all shrink-0 active:scale-95 ${
                 isPlusMenuOpen
-                  ? 'border-circle-primary bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas'
-                  : 'border-circle-slate/35 dark:border-circle-dark-hairline text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text hover:border-circle-charcoal/50 hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
+                  ? 'border-circle-primary bg-circle-primary text-white shadow-2xs'
+                  : 'border-transparent bg-white/60 dark:bg-circle-dark-surface/60 text-circle-slate dark:text-circle-dark-muted hover:text-circle-primary dark:hover:text-circle-dark-primary hover:border-circle-primary hover:bg-circle-primary/10'
               }`}
               title={t.chat.attachFile}
             >
@@ -710,17 +714,17 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
             {/* Attachment / Action Popover Menu */}
             {isPlusMenuOpen && (
-              <div className="absolute bottom-full left-0 mb-3 w-56 rounded-2xl glass p-1.5 shadow-xl animate-in zoom-in-95 duration-150 z-30 flex flex-col gap-0.5">
+              <div className="absolute bottom-full left-0 mb-3 w-56 rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline p-1.5 shadow-xl animate-in zoom-in-95 duration-150 z-30 flex flex-col gap-1">
                 <button
                   type="button"
                   onClick={() => {
                     setIsPlusMenuOpen(false);
                     fileInputRef.current?.click();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors text-left group"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text bg-white dark:bg-circle-dark-surface border border-transparent hover:border-circle-primary hover:bg-circle-primary/5 dark:hover:border-circle-primary dark:hover:bg-circle-primary/10 transition-all text-left group cursor-pointer active:scale-[0.98]"
                 >
-                  <FileText className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-charcoal dark:group-hover:text-white shrink-0 transition-colors" />
-                  <span>{t.chat.attachFile}</span>
+                  <FileText className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary shrink-0 transition-colors" />
+                  <span className="group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary transition-colors">{t.chat.attachFile}</span>
                 </button>
 
                 {circleId && (
@@ -729,12 +733,24 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                       type="button"
                       onClick={() => {
                         setIsPlusMenuOpen(false);
+                        setIsCreateEventOpen(true);
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text bg-white dark:bg-circle-dark-surface border border-transparent hover:border-circle-primary hover:bg-circle-primary/5 dark:hover:border-circle-primary dark:hover:bg-circle-primary/10 transition-all text-left group cursor-pointer active:scale-[0.98]"
+                    >
+                      <Calendar className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary shrink-0 transition-colors" />
+                      <span className="group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary transition-colors">{t.collab.createEventTitle || 'Tạo sự kiện mới'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPlusMenuOpen(false);
                         setIsCreatePollOpen(true);
                       }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors text-left group"
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text bg-white dark:bg-circle-dark-surface border border-transparent hover:border-circle-primary hover:bg-circle-primary/5 dark:hover:border-circle-primary dark:hover:bg-circle-primary/10 transition-all text-left group cursor-pointer active:scale-[0.98]"
                     >
-                      <Vote className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-charcoal dark:group-hover:text-white shrink-0 transition-colors" />
-                      <span>{t.collab.createPoll}</span>
+                      <Vote className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary shrink-0 transition-colors" />
+                      <span className="group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary transition-colors">{t.collab.createPoll}</span>
                     </button>
 
                     <button
@@ -743,10 +759,10 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                         setIsPlusMenuOpen(false);
                         setIsLiveWheelSetupOpen(true);
                       }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors text-left group"
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text bg-white dark:bg-circle-dark-surface border border-transparent hover:border-circle-primary hover:bg-circle-primary/5 dark:hover:border-circle-primary dark:hover:bg-circle-primary/10 transition-all text-left group cursor-pointer active:scale-[0.98]"
                     >
-                      <Compass className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-charcoal dark:group-hover:text-white shrink-0 transition-colors" />
-                      <span>
+                      <Compass className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary shrink-0 transition-colors" />
+                      <span className="group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary transition-colors">
                         {t.luckyWheel.createRandomWheel}
                       </span>
                     </button>
@@ -757,14 +773,14 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                   type="button"
                   disabled={isLocating}
                   onClick={handleSendLocation}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors text-left group disabled:opacity-50"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text bg-white dark:bg-circle-dark-surface border border-transparent hover:border-circle-primary hover:bg-circle-primary/5 dark:hover:border-circle-primary dark:hover:bg-circle-primary/10 transition-all text-left group disabled:opacity-50 cursor-pointer active:scale-[0.98]"
                 >
                   {isLocating ? (
                     <Loader2 className="w-4 h-4 animate-spin text-circle-slate shrink-0" />
                   ) : (
-                    <MapPin className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-charcoal dark:group-hover:text-white shrink-0 transition-colors" />
+                    <MapPin className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary shrink-0 transition-colors" />
                   )}
-                  <span>{isLocating ? t.collab.locationRetrieving : t.collab.sendStaticLocation}</span>
+                  <span className="group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary transition-colors">{isLocating ? t.collab.locationRetrieving : t.collab.sendStaticLocation}</span>
                 </button>
               </div>
             )}
@@ -844,6 +860,11 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
       {circleId && (
         <>
+          <CreateEventChatModal
+            isOpen={isCreateEventOpen}
+            onClose={() => setIsCreateEventOpen(false)}
+            circleId={circleId}
+          />
           <CreatePollChatModal
             isOpen={isCreatePollOpen}
             onClose={() => setIsCreatePollOpen(false)}

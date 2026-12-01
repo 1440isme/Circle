@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X,
-  Users,
   AlertCircle,
   Loader2,
   Check,
@@ -16,52 +15,56 @@ import { PublicUserEntity } from '@circle/types';
 import { useCreateCircleMutation } from '../../hooks/use-circle-queries';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
+import { useAuth } from '../../context/AuthContext';
 import { searchPublicUsersApi } from '../../lib/auth';
 
-const RECENT_SEARCHES_KEY = 'circle_recent_user_searches';
+const getRecentSearchesKey = (userId?: string) =>
+  userId ? `circle_recent_user_searches_${userId}` : 'circle_recent_user_searches';
 
-function getLocalRecentSearches(): PublicUserEntity[] {
+function getLocalRecentSearches(userId?: string): PublicUserEntity[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
+    const raw = localStorage.getItem(getRecentSearchesKey(userId));
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 }
 
-function saveLocalRecentUser(user: PublicUserEntity) {
+function saveLocalRecentUser(user: PublicUserEntity, userId?: string) {
   if (typeof window === 'undefined') return;
   try {
-    const current = getLocalRecentSearches().filter((u) => u.id !== user.id);
+    const current = getLocalRecentSearches(userId).filter((u) => u.id !== user.id);
     const updated = [user, ...current].slice(0, 8);
-    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
+    localStorage.setItem(getRecentSearchesKey(userId), JSON.stringify(updated));
   } catch {}
 }
 
-function removeLocalRecentUser(userId: string): PublicUserEntity[] {
+function removeLocalRecentUser(targetUserId: string, userId?: string): PublicUserEntity[] {
   if (typeof window === 'undefined') return [];
   try {
-    const updated = getLocalRecentSearches().filter((u) => u.id !== userId);
-    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
+    const updated = getLocalRecentSearches(userId).filter((u) => u.id !== targetUserId);
+    localStorage.setItem(getRecentSearchesKey(userId), JSON.stringify(updated));
     return updated;
   } catch {
     return [];
   }
 }
 
-function clearLocalRecentSearches() {
+function clearLocalRecentSearches(userId?: string) {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.removeItem(RECENT_SEARCHES_KEY);
+    localStorage.removeItem(getRecentSearchesKey(userId));
   } catch {}
 }
 
 export const CreateCircleModal: React.FC = () => {
+  const { user } = useAuth();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const isCreateModalOpen = useCircleStore((s) => s.isCreateModalOpen);
   const setCreateModalOpen = useCircleStore((s) => s.setCreateModalOpen);
+  const setJoinModalOpen = useCircleStore((s) => s.setJoinModalOpen);
 
   const [name, setName] = useState('');
   const [selectedUsers, setSelectedUsers] = useState<PublicUserEntity[]>([]);
@@ -91,9 +94,9 @@ export const CreateCircleModal: React.FC = () => {
 
   useEffect(() => {
     if (isCreateModalOpen) {
-      setRecentUsers(getLocalRecentSearches());
+      setRecentUsers(getLocalRecentSearches(user?.id));
     }
-  }, [isCreateModalOpen]);
+  }, [isCreateModalOpen, user?.id]);
 
   useEffect(() => {
     const query = friendSearch.trim();
@@ -137,19 +140,19 @@ export const CreateCircleModal: React.FC = () => {
     return null;
   }
 
-  const handleToggleUser = (user: PublicUserEntity) => {
+  const handleToggleUser = (targetUser: PublicUserEntity) => {
     setSelectedUsers((prev) => {
-      const exists = prev.some((u) => u.id === user.id);
+      const exists = prev.some((u) => u.id === targetUser.id);
       if (exists) {
-        return prev.filter((u) => u.id !== user.id);
+        return prev.filter((u) => u.id !== targetUser.id);
       } else {
         if (prev.length >= 99) {
           setServerError('Vòng tròn đạt giới hạn tối đa 100 thành viên');
           return prev;
         }
-        saveLocalRecentUser(user);
-        setRecentUsers(getLocalRecentSearches());
-        return [...prev, user];
+        saveLocalRecentUser(targetUser, user?.id);
+        setRecentUsers(getLocalRecentSearches(user?.id));
+        return [...prev, targetUser];
       }
     });
     if (fieldErrors.name) {
@@ -161,15 +164,15 @@ export const CreateCircleModal: React.FC = () => {
     setSelectedUsers((prev) => prev.filter((u) => u.id !== userId));
   };
 
-  const handleRemoveRecent = (e: React.MouseEvent, userId: string) => {
+  const handleRemoveRecent = (e: React.MouseEvent, targetUserId: string) => {
     e.stopPropagation();
-    const updated = removeLocalRecentUser(userId);
+    const updated = removeLocalRecentUser(targetUserId, user?.id);
     setRecentUsers(updated);
   };
 
   const handleClearAllRecent = (e: React.MouseEvent) => {
     e.stopPropagation();
-    clearLocalRecentSearches();
+    clearLocalRecentSearches(user?.id);
     setRecentUsers([]);
   };
 
@@ -226,20 +229,12 @@ export const CreateCircleModal: React.FC = () => {
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-circle-hairline dark:border-circle-dark-hairline">
-          <div className="flex items-center gap-3">
-            <Users className="h-5 w-5 text-circle-sage dark:text-circle-dark-primary shrink-0" />
-            <div>
-              <h3
-                id="create-circle-title"
-                className="text-lg font-bold text-circle-charcoal dark:text-circle-dark-text"
-              >
-                {t.circle.createTitle}
-              </h3>
-              <p className="text-xs text-circle-slate dark:text-circle-dark-muted">
-                {t.circle.createSubtitle}
-              </p>
-            </div>
-          </div>
+          <h3
+            id="create-circle-title"
+            className="text-lg font-bold text-circle-charcoal dark:text-circle-dark-text"
+          >
+            {t.circle.createTitle}
+          </h3>
           <button
             type="button"
             onClick={handleClose}
@@ -293,6 +288,28 @@ export const CreateCircleModal: React.FC = () => {
                 {fieldErrors.name}
               </p>
             ) : null}
+          </div>
+
+          {/* Cần trưởng nhóm phê duyệt Toggle Switch */}
+          <div className="flex items-center justify-between gap-4 p-3.5 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/50 dark:bg-circle-dark-canvas/50">
+            <div className="min-w-0 flex-1">
+              <h4 className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
+                {t.circle.requireApprovalTitle}
+              </h4>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsPrivate(!isPrivate)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                isPrivate ? 'bg-circle-primary' : 'bg-gray-300 dark:bg-gray-700'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                  isPrivate ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
           </div>
 
           {/* Field 2: Select Members Section */}
@@ -499,41 +516,23 @@ export const CreateCircleModal: React.FC = () => {
             </div>
           </div>
 
-          {/* Cần trưởng nhóm phê duyệt Toggle Switch */}
-          <div className="flex items-center justify-between gap-4 p-3.5 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/50 dark:bg-circle-dark-canvas/50">
-            <div className="min-w-0 flex-1">
-              <h4 className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
-                {t.circle.requireApprovalTitle}
-              </h4>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsPrivate(!isPrivate)}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                isPrivate ? 'bg-circle-primary' : 'bg-gray-300 dark:bg-gray-700'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  isPrivate ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
-
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
             <button
               type="button"
-              onClick={handleClose}
-              className="rounded-full border border-circle-hairline dark:border-circle-dark-hairline px-4 py-2 text-xs font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-dark-text transition-colors"
+              onClick={() => {
+                handleClose();
+                setJoinModalOpen(true);
+              }}
+              className="text-xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary font-medium hover:underline transition-colors"
             >
-              {t.common.cancel}
+              {t.circle.alreadyHaveInviteCode} <span className="font-semibold text-circle-sage dark:text-circle-primary">{t.home.joinWithCodeBtn}</span>
             </button>
+
             <button
               type="submit"
               disabled={createCircleMutation.isPending || !canSubmit}
-              className="flex items-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-5 py-2 text-xs font-semibold text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-white transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-6 py-2.5 text-xs font-semibold text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-white transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               {createCircleMutation.isPending && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -1,11 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Compass, Users, ArrowRight } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ChatActivityCard } from './ChatActivityCard';
 import { LiveWheelMessagePayload, LiveWheelSession } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useJoinLiveWheelMutation } from '../../hooks/use-circle-tools';
-import { ChatActivityCard } from './ChatActivityCard';
+import { getSocket } from '../../lib/socket';
 
 export interface LiveWheelChatEmbedProps {
   payload: LiveWheelMessagePayload;
@@ -18,9 +20,39 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
   circleId,
 }) => {
   const { locale, t } = useLanguageStore();
+  const queryClient = useQueryClient();
   const joinMutation = useJoinLiveWheelMutation(circleId);
 
-  const isFinished = payload.stageStatus === 'finished';
+  const [isSessionClosed, setIsSessionClosed] = useState(payload.stageStatus === 'finished');
+
+  // Lắng nghe sự kiện đóng phòng quay realtime qua Socket.IO
+  useEffect(() => {
+    if (payload.stageStatus === 'finished') {
+      setIsSessionClosed(true);
+      return;
+    }
+
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleStageClosed = (data?: any) => {
+      if (!data || !data.circleId || data.circleId === circleId) {
+        setIsSessionClosed(true);
+        queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
+        queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
+      }
+    };
+
+    socket.on('circle:live-wheel:closed', handleStageClosed);
+    socket.on('circle:live-wheel:stage-closed', handleStageClosed);
+
+    return () => {
+      socket.off('circle:live-wheel:closed', handleStageClosed);
+      socket.off('circle:live-wheel:stage-closed', handleStageClosed);
+    };
+  }, [circleId, payload.stageStatus, queryClient]);
+
+  const isFinished = payload.stageStatus === 'finished' || isSessionClosed;
 
   const handleJoin = async () => {
     if (isFinished) return;

@@ -137,6 +137,7 @@ export class RespondEventRsvpDto implements RespondEventRsvpInput {
 export class CreatePlanningSheetDto implements CreatePlanningSheetInput {
   title: string;
   templateType?: string;
+  locale?: 'vi' | 'en';
   columns?: Array<string | { columnTitle: string; columnType?: string; columnConfig?: Record<string, unknown> }>;
   initialRows?: Array<Record<string | number, string>>;
   initialRowCount?: number;

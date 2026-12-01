@@ -15,7 +15,6 @@ import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Users,
   X,
   Globe,
   Lock,
@@ -28,6 +27,7 @@ import {
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
+import { useAuthStore } from '../../stores/auth.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useCreateCircleMutation } from '../../hooks/use-circle-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
@@ -35,6 +35,9 @@ import { createCircleSchemas } from '@circle/shared';
 import { PublicUserEntity } from '@circle/types';
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { searchPublicUsersApi } from '../../services/api';
+
+const getRecentSearchesKey = (userId?: string) =>
+  userId ? `circle_recent_user_searches_${userId}` : 'circle_recent_user_searches';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -44,6 +47,7 @@ function getInitials(name: string): string {
 
 export function CreateCircleModal() {
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
+  const user = useAuthStore((s) => s.user);
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const isDark = resolvedTheme === 'dark';
@@ -52,6 +56,7 @@ export function CreateCircleModal() {
 
   const visible = useCircleStore((s) => s.createModalVisible);
   const setVisible = useCircleStore((s) => s.setCreateModalVisible);
+  const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
 
   const [name, setName] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
@@ -82,15 +87,17 @@ export function CreateCircleModal() {
 
   useEffect(() => {
     if (visible) {
-      getStorageItem('circle_recent_user_searches').then((raw) => {
+      getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
         if (raw) {
           try {
             setRecentUsers(JSON.parse(raw));
           } catch {}
+        } else {
+          setRecentUsers([]);
         }
       });
     }
-  }, [visible]);
+  }, [visible, user?.id]);
 
   useEffect(() => {
     const q = friendSearch.trim();
@@ -118,28 +125,28 @@ export function CreateCircleModal() {
     };
   }, [friendSearch]);
 
-  const handleToggleUser = (user: PublicUserEntity) => {
+  const handleToggleUser = (targetUser: PublicUserEntity) => {
     setSelectedUsers((prev) => {
-      const exists = prev.some((u) => u.id === user.id);
+      const exists = prev.some((u) => u.id === targetUser.id);
       if (exists) {
-        return prev.filter((u) => u.id !== user.id);
+        return prev.filter((u) => u.id !== targetUser.id);
       } else {
         if (prev.length >= 99) {
           setServerError(locale === 'vi' ? 'Bạn chỉ có thể chọn tối đa 99 thành viên' : 'You can select up to 99 members');
           return prev;
         }
-        getStorageItem('circle_recent_user_searches').then((raw) => {
+        getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
           let list: PublicUserEntity[] = [];
           if (raw) {
             try {
               list = JSON.parse(raw);
             } catch {}
           }
-          const updated = [user, ...list.filter((u) => u.id !== user.id)].slice(0, 8);
-          setStorageItem('circle_recent_user_searches', JSON.stringify(updated));
+          const updated = [targetUser, ...list.filter((u) => u.id !== targetUser.id)].slice(0, 8);
+          setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
           setRecentUsers(updated);
         });
-        return [...prev, user];
+        return [...prev, targetUser];
       }
     });
     if (fieldErrors.name) {
@@ -154,12 +161,12 @@ export function CreateCircleModal() {
   const handleRemoveRecent = (userId: string) => {
     const updated = recentUsers.filter((u) => u.id !== userId);
     setRecentUsers(updated);
-    setStorageItem('circle_recent_user_searches', JSON.stringify(updated));
+    setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
   };
 
   const handleClearAllRecent = () => {
     setRecentUsers([]);
-    setStorageItem('circle_recent_user_searches', JSON.stringify([]));
+    setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify([]));
   };
 
   const selectedFriendIds = selectedUsers.map((u) => u.id);
@@ -229,16 +236,15 @@ export function CreateCircleModal() {
             },
           ]}
         >
-          {/* Header (Bare Icon Invariant) */}
+          {/* Sheet Handle */}
+          <View style={[styles.sheetHandle, { backgroundColor: colors.hairline }]} />
+
+          {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <Users size={22} color={colors.sage} />
               <View style={styles.headerTextGroup}>
                 <Text style={[styles.title, { color: colors.text }]}>
                   {t.circle.createTitle}
-                </Text>
-                <Text style={[styles.subtitle, { color: colors.subtle }]}>
-                  {t.circle.createSubtitle}
                 </Text>
               </View>
             </View>
@@ -611,15 +617,18 @@ export function CreateCircleModal() {
           {/* Action Buttons */}
           <View style={styles.footer}>
             <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleClose}
-              style={[
-                styles.cancelBtn,
-                { backgroundColor: colors.wash, borderColor: colors.hairline },
-              ]}
+              activeOpacity={0.7}
+              onPress={() => {
+                handleClose();
+                setJoinModalVisible(true);
+              }}
+              style={styles.switchLinkBtn}
             >
-              <Text style={[styles.cancelBtnText, { color: colors.text }]}>
-                {t.common.cancel}
+              <Text style={[styles.switchLinkText, { color: colors.subtle }]}>
+                {t.circle.alreadyHaveInviteCode}{' '}
+                <Text style={{ color: colors.sage, fontWeight: '700' }}>
+                  {t.home.joinWithCodeBtn}
+                </Text>
               </Text>
             </TouchableOpacity>
 
@@ -898,24 +907,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   footer: {
-    flexDirection: 'row',
     gap: 12,
     paddingTop: 16,
   },
-  cancelBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
+  switchLinkBtn: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 4,
   },
-  cancelBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
+  switchLinkText: {
+    fontSize: 12,
   },
   submitBtn: {
-    flex: 1.5,
+    width: '100%',
     height: 48,
     borderRadius: 24,
     alignItems: 'center',

@@ -499,6 +499,30 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
+  broadcastMomentNew(circleIds: readonly string[], moment: any) {
+    if (!this.server) return;
+    for (const circleId of new Set(circleIds)) {
+      this.server.to(`circle:${circleId}`).emit('moment:new', moment);
+    }
+  }
+
+  broadcastMomentDeleted(circleIds: readonly string[], momentId: string) {
+    if (!this.server) return;
+    for (const circleId of new Set(circleIds)) {
+      this.server.to(`circle:${circleId}`).emit('moment:deleted', { momentId });
+    }
+  }
+
+  broadcastMomentReaction(
+    circleIds: readonly string[],
+    payload: { momentId: string; userId: string; emoji: string; reacted: boolean },
+  ) {
+    if (!this.server) return;
+    for (const circleId of new Set(circleIds)) {
+      this.server.to(`circle:${circleId}`).emit('moment:reaction', payload);
+    }
+  }
+
   /**
    * Send realtime notification to specific user
    */

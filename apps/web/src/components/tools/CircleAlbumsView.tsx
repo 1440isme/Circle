@@ -27,8 +27,16 @@ import {
   Pencil,
   CheckSquare,
   ChevronRight,
+  MoreVertical,
+  MessageSquare,
+  EyeOff,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLanguageStore } from '../../stores/language.store';
+import { useCircleStore } from '../../stores/circle.store';
+import { apiRequest } from '../../lib/api';
+import { MediaPreviewModal, downloadFileToDevice } from '../ui/MediaPreviewModal';
 import {
   useAlbumsQuery,
   useAlbumDetailQuery,
@@ -38,6 +46,7 @@ import {
   useAddPhotosMutation,
   useDeletePhotoMutation,
   useMediaHubQuery,
+  TOOLS_KEYS,
 } from '../../hooks/use-circle-tools';
 import { useUploadMedia } from '../../hooks/use-upload-media';
 import { PhotoEntity } from '@circle/types';
@@ -57,6 +66,126 @@ export type FileTypeFilter =
   | 'CANVA'
   | 'ARCHIVES'
   | 'OTHER';
+
+// =========================================================================
+// SUBCOMPONENT: MEDIA ITEM ACTION MENU (3-DOTS POPUP)
+// =========================================================================
+interface MediaItemActionMenuProps {
+  type: 'media' | 'link' | 'file';
+  onCopy?: () => void;
+  onViewOriginal: () => void;
+  onDownload?: () => void;
+  onDeleteForMe: () => void;
+  onRecall: () => void;
+  onClose: () => void;
+  t: any;
+}
+
+const MediaItemActionMenu: React.FC<MediaItemActionMenuProps> = ({
+  type,
+  onCopy,
+  onViewOriginal,
+  onDownload,
+  onDeleteForMe,
+  onRecall,
+  onClose,
+  t,
+}) => {
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [onClose]);
+
+  return (
+    <div
+      ref={menuRef}
+      onClick={(e) => e.stopPropagation()}
+      className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl backdrop-blur-2xl py-1.5 z-40 flex flex-col text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text animate-in fade-in zoom-in-95 duration-150"
+    >
+      {/* 1. Sao chép (Ẩn hoàn toàn với file) */}
+      {type !== 'file' && onCopy && (
+        <button
+          type="button"
+          onClick={() => {
+            onCopy();
+            onClose();
+          }}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-left transition-colors cursor-pointer"
+        >
+          <Copy className="h-4 w-4 text-circle-slate dark:text-circle-dark-muted shrink-0" />
+          <span>
+            {type === 'link'
+              ? t.collab.actionCopyLink || 'Sao chép liên kết'
+              : t.collab.actionCopy || 'Sao chép'}
+          </span>
+        </button>
+      )}
+
+      {/* 2. Xem tin nhắn gốc */}
+      <button
+        type="button"
+        onClick={() => {
+          onViewOriginal();
+          onClose();
+        }}
+        className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-left transition-colors cursor-pointer"
+      >
+        <MessageSquare className="h-4 w-4 text-circle-slate dark:text-circle-dark-muted shrink-0" />
+        <span>{t.collab.actionViewOriginalMessage}</span>
+      </button>
+
+      {/* 3. Lưu về máy (Chỉ cho media và file) */}
+      {(type === 'media' || type === 'file') && onDownload && (
+        <button
+          type="button"
+          onClick={() => {
+            onDownload();
+            onClose();
+          }}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-left transition-colors cursor-pointer"
+        >
+          <Download className="h-4 w-4 text-circle-slate dark:text-circle-dark-muted shrink-0" />
+          <span>{t.collab.actionSaveToDevice}</span>
+        </button>
+      )}
+
+      <div className="my-1 border-t border-circle-hairline dark:border-circle-dark-hairline" />
+
+      {/* 4. Xoá ở phía tôi */}
+      <button
+        type="button"
+        onClick={() => {
+          onDeleteForMe();
+          onClose();
+        }}
+        className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-left text-circle-charcoal dark:text-circle-dark-text transition-colors cursor-pointer"
+      >
+        <EyeOff className="h-4 w-4 text-circle-slate dark:text-circle-dark-muted shrink-0" />
+        <span>{t.collab.actionDeleteForMe}</span>
+      </button>
+
+      {/* 5. Thu hồi */}
+      <button
+        type="button"
+        onClick={() => {
+          onRecall();
+          onClose();
+        }}
+        className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-left transition-colors cursor-pointer"
+      >
+        <Trash2 className="h-4 w-4 text-rose-500 shrink-0" />
+        <span>{t.collab.actionRecall}</span>
+      </button>
+    </div>
+  );
+};
 
 // =========================================================================
 // SUBCOMPONENT: FILE TYPE FILTER POPOVER
@@ -651,8 +780,30 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
 };
 
 export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) => {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
+  const setNotificationMessageId = useCircleStore((s) => s.setNotificationMessageId);
+  const setActiveChannelId = useCircleStore((s) => s.setActiveChannelId);
+
+  // 3-dots dropdown menu state
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
+  // Hidden items for "Xoá ở phía tôi"
+  const [hiddenItemIds, setHiddenItemIds] = useState<Set<string>>(() => {
+    if (typeof window === 'undefined') return new Set();
+    try {
+      const stored = localStorage.getItem(`circle_mediahub_hidden_${circleId}`);
+      if (stored) return new Set(JSON.parse(stored));
+    } catch {}
+    return new Set();
+  });
+
+  // Modals for Delete For Me and Recall
+  const [pendingDeleteForMeItem, setPendingDeleteForMeItem] = useState<{ id: string; messageId?: string | null } | null>(null);
+  const [pendingRecallItem, setPendingRecallItem] = useState<{ id: string; messageId?: string | null } | null>(null);
+  const [isRecalling, setIsRecalling] = useState(false);
 
   const [activeTab, setActiveTab] = useState<HubTab>('media');
   const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
@@ -698,7 +849,16 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   const [confirmDeletePhotoId, setConfirmDeletePhotoId] = useState<string | null>(null);
   const [brokenCovers, setBrokenCovers] = useState<Record<string, boolean>>({});
 
+  const [failedUploadFiles, setFailedUploadFiles] = useState<File[]>([]);
+  const [isUploadingBatch, setIsUploadingBatch] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [previewHubFile, setPreviewHubFile] = useState<{
+    url: string;
+    fileName?: string | null;
+    fileSize?: number | null;
+  } | null>(null);
 
   const { data: albums = [], isLoading: isLoadingAlbums } = useAlbumsQuery(circleId);
   const { data: albumDetail, isLoading: isLoadingDetail } = useAlbumDetailQuery(
@@ -844,6 +1004,12 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
   const filteredMediaItems = useMemo(() => {
     const result = mediaItems.filter((item) => {
+      if (
+        hiddenItemIds.has(item.id) ||
+        (item.messageId && hiddenItemIds.has(item.messageId))
+      ) {
+        return false;
+      }
       if (selectedSenderId !== 'ALL' && item.uploader?.user?.id !== selectedSenderId) {
         return false;
       }
@@ -857,10 +1023,16 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       const timeB = new Date(b.createdAt || '').getTime();
       return timeB - timeA;
     });
-  }, [mediaItems, selectedSenderId, dateFrom, dateTo]);
+  }, [mediaItems, selectedSenderId, dateFrom, dateTo, hiddenItemIds]);
 
   const filteredLinkItems = useMemo(() => {
     const result = linkItems.filter((item) => {
+      if (
+        hiddenItemIds.has(item.id) ||
+        (item.messageId && hiddenItemIds.has(item.messageId))
+      ) {
+        return false;
+      }
       if (selectedSenderId !== 'ALL' && item.sender?.user?.id !== selectedSenderId) {
         return false;
       }
@@ -881,10 +1053,16 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       const timeB = new Date(b.sentAt).getTime();
       return timeB - timeA;
     });
-  }, [linkItems, selectedSenderId, searchQuery, dateFrom, dateTo]);
+  }, [linkItems, selectedSenderId, searchQuery, dateFrom, dateTo, hiddenItemIds]);
 
   const filteredFileItems = useMemo(() => {
     const result = fileItems.filter((item) => {
+      if (
+        hiddenItemIds.has(item.id) ||
+        (item.messageId && hiddenItemIds.has(item.messageId))
+      ) {
+        return false;
+      }
       if (selectedSenderId !== 'ALL' && item.sender?.user?.id !== selectedSenderId) {
         return false;
       }
@@ -950,7 +1128,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       const timeB = new Date(b.sentAt).getTime();
       return timeB - timeA;
     });
-  }, [fileItems, selectedSenderId, selectedFileType, searchQuery, dateFrom, dateTo]);
+  }, [fileItems, selectedSenderId, selectedFileType, searchQuery, dateFrom, dateTo, hiddenItemIds]);
 
   const createAlbumMutation = useCreateAlbumMutation(circleId);
   const updateAlbumMutation = useUpdateAlbumMutation(circleId);
@@ -967,12 +1145,15 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       !isEditingAlbumTitle &&
       !selectedPhoto &&
       !isMediaSelectMode &&
-      !isAlbumSelectMode
+      !isAlbumSelectMode &&
+      !openMenuId
     )
       return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (selectedPhoto) {
+        if (openMenuId) {
+          setOpenMenuId(null);
+        } else if (selectedPhoto) {
           setSelectedPhoto(null);
           setConfirmDeletePhotoId(null);
         } else if (isConfirmDeleteAlbumOpen) {
@@ -1000,7 +1181,41 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     selectedPhoto,
     isMediaSelectMode,
     isAlbumSelectMode,
+    openMenuId,
   ]);
+
+  // Horizontal Scroll for Albums Carousel (Hỗ trợ người dùng chuột máy tính)
+  const albumScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const checkAlbumScroll = () => {
+    const el = albumScrollRef.current;
+    if (!el) return;
+    const hasScrollableOverflow = el.scrollWidth > el.clientWidth + 4;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(
+      hasScrollableOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+    );
+  };
+
+  const handleScrollAlbums = (direction: 'left' | 'right') => {
+    const el = albumScrollRef.current;
+    if (!el) return;
+    const scrollAmount = Math.max(el.clientWidth * 0.75, 260);
+    el.scrollBy({
+      left: direction === 'left' ? -scrollAmount : scrollAmount,
+      behavior: 'smooth',
+    });
+    setTimeout(checkAlbumScroll, 350);
+  };
+
+  useEffect(() => {
+    checkAlbumScroll();
+    const handleResize = () => checkAlbumScroll();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [filteredAlbums]);
 
   const handleCreateAlbum = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1022,41 +1237,81 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     }
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0 || !selectedAlbumId) return;
+  const handleUploadFiles = async (filesToUpload: File[]) => {
+    if (!filesToUpload || filesToUpload.length === 0 || !selectedAlbumId) return;
 
     setAlbumError(null);
-    try {
-      const uploadedPhotos: { fileUrl: string; caption?: string }[] = [];
+    setIsUploadingBatch(true);
+    setUploadProgress({ completed: 0, total: filesToUpload.length });
 
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        if (file) {
+    const failed: File[] = [];
+    let completedCount = 0;
+    const poolLimit = 3;
+    let cursor = 0;
+
+    const runWorker = async () => {
+      while (cursor < filesToUpload.length) {
+        const index = cursor++;
+        const file = filesToUpload[index];
+        if (!file) continue;
+
+        try {
           const res = await uploadMedia({
             folder: 'albums',
             circleId,
             file,
           });
           if (res?.publicUrl) {
-            uploadedPhotos.push({
-              fileUrl: res.publicUrl,
-              caption: file.name.replace(/\.[^/.]+$/, ''),
+            // Progressive commit: lưu ngay vào album để người dùng thấy ảnh xuất hiện tức thì
+            await addPhotosMutation.mutateAsync({
+              photos: [
+                {
+                  fileUrl: res.publicUrl,
+                  caption: file.name.replace(/\.[^/.]+$/, ''),
+                },
+              ],
             });
+          } else {
+            failed.push(file);
           }
+        } catch (err) {
+          console.error('Error uploading photo:', file.name, err);
+          failed.push(file);
+        } finally {
+          completedCount++;
+          setUploadProgress({ completed: completedCount, total: filesToUpload.length });
         }
       }
+    };
 
-      if (uploadedPhotos.length > 0) {
-        await addPhotosMutation.mutateAsync({ photos: uploadedPhotos });
-      }
-    } catch (err: any) {
-      setAlbumError(err?.message || t.collab.uploadPhotoAlbumError);
-    } finally {
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+    const workers = Array.from(
+      { length: Math.min(poolLimit, filesToUpload.length) },
+      () => runWorker(),
+    );
+
+    await Promise.allSettled(workers);
+
+    setFailedUploadFiles(failed);
+    setIsUploadingBatch(false);
+    setUploadProgress(null);
+
+    if (failed.length > 0) {
+      setAlbumError(
+        locale === 'vi'
+          ? `Đã hoàn tất tải lên một phần. Có ${failed.length} ảnh gặp lỗi mạng.`
+          : `Partially uploaded. ${failed.length} photos encountered network issues.`,
+      );
     }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0 || !selectedAlbumId) return;
+    const filesArray = Array.from(files);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    await handleUploadFiles(filesArray);
   };
 
   const handleDeleteAlbum = async (albumId: string) => {
@@ -1224,11 +1479,154 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
   const handleCopyLink = async (id: string, url: string) => {
     try {
-      await navigator.clipboard.writeText(url);
+      const cleanUrl = url.trim().replace(/[.,;:)\]}"']+$/, '');
+      await navigator.clipboard.writeText(cleanUrl);
       setCopiedLinkId(id);
-      setTimeout(() => setCopiedLinkId(null), 2000);
+      setImageSearchNotice(t.collab.copyLinkSuccess || 'Đã sao chép liên kết!');
+      setTimeout(() => {
+        setCopiedLinkId(null);
+        setImageSearchNotice(null);
+      }, 2000);
     } catch (err) {
       console.error('Failed to copy link:', err);
+    }
+  };
+
+  const handleCopyMedia = async (url: string) => {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      let pngBlob = blob;
+      if (blob.type !== 'image/png') {
+        pngBlob = await new Promise<Blob>((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          const objectUrl = URL.createObjectURL(blob);
+          img.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth || img.width;
+            canvas.height = img.naturalHeight || img.height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(blob);
+              return;
+            }
+            ctx.drawImage(img, 0, 0);
+            canvas.toBlob((b) => resolve(b || blob), 'image/png');
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(blob);
+          };
+          img.src = objectUrl;
+        });
+      }
+
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard && navigator.clipboard.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'image/png': pngBlob,
+          }),
+        ]);
+        setImageSearchNotice(t.collab.copyImageSuccess || 'Đã sao chép ảnh vào clipboard!');
+        setTimeout(() => setImageSearchNotice(null), 2500);
+        return;
+      }
+
+      await navigator.clipboard.writeText(url);
+      setImageSearchNotice(t.collab.copyLinkSuccess || 'Đã sao chép liên kết!');
+      setTimeout(() => setImageSearchNotice(null), 2500);
+    } catch (err) {
+      console.warn('Failed to copy image blob, fallback to text:', err);
+      try {
+        await navigator.clipboard.writeText(url);
+        setImageSearchNotice(t.collab.copyLinkSuccess || 'Đã sao chép liên kết!');
+        setTimeout(() => setImageSearchNotice(null), 2500);
+      } catch (e) {
+        console.error('Failed to copy:', e);
+      }
+    }
+  };
+
+  const handleViewOriginalMessage = (
+    channelId?: string | null,
+    messageId?: string | null,
+  ) => {
+    if (!messageId) return;
+    if (circleId) {
+      useCircleStore.getState().setActiveCircleId(circleId);
+    }
+    const params = new URLSearchParams();
+    if (channelId) params.set('channelId', channelId);
+    params.set('messageId', messageId);
+    router.push(`/chat?${params.toString()}`);
+  };
+
+  const handleDownloadFile = async (url: string, fileName?: string | null) => {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fileName || url.split('/').pop() || 'download';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(url, '_blank');
+    }
+  };
+
+  const handleExecuteDeleteForMe = () => {
+    if (!pendingDeleteForMeItem) return;
+    const { id, messageId } = pendingDeleteForMeItem;
+    setHiddenItemIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      if (messageId) next.add(messageId);
+      try {
+        localStorage.setItem(
+          `circle_mediahub_hidden_${circleId}`,
+          JSON.stringify(Array.from(next)),
+        );
+      } catch {}
+      return next;
+    });
+    setPendingDeleteForMeItem(null);
+    setImageSearchNotice(t.collab.deleteForMeNotice);
+    setTimeout(() => setImageSearchNotice(null), 3000);
+  };
+
+  const handleExecuteRecall = async () => {
+    if (!pendingRecallItem) return;
+    const msgId = pendingRecallItem.messageId || pendingRecallItem.id.split('-')[0];
+    try {
+      setIsRecalling(true);
+      await apiRequest(`/messages/${msgId}`, { method: 'DELETE' });
+      setHiddenItemIds((prev) => {
+        const next = new Set(prev);
+        next.add(pendingRecallItem.id);
+        if (msgId) next.add(msgId);
+        try {
+          localStorage.setItem(
+            `circle_mediahub_hidden_${circleId}`,
+            JSON.stringify(Array.from(next)),
+          );
+        } catch {}
+        return next;
+      });
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.mediaHub(circleId) });
+      setImageSearchNotice(t.collab.recallSuccessNotice);
+      setTimeout(() => setImageSearchNotice(null), 3000);
+    } catch (err: any) {
+      setAlbumError(err?.message || 'Không thể thu hồi');
+      setTimeout(() => setAlbumError(null), 4000);
+    } finally {
+      setIsRecalling(false);
+      setPendingRecallItem(null);
     }
   };
 
@@ -1350,14 +1748,18 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               {/* 5. Nút Tải ảnh lên */}
               <button
                 type="button"
-                disabled={isUploading || addPhotosMutation.isPending}
+                disabled={isUploadingBatch || isUploading || addPhotosMutation.isPending}
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm border border-white/20 transition-all disabled:opacity-50 active:scale-95 cursor-pointer"
               >
-                {isUploading || addPhotosMutation.isPending ? (
+                {isUploadingBatch || isUploading || addPhotosMutation.isPending ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>{t.common.uploading}</span>
+                    <span>
+                      {uploadProgress
+                        ? `${t.common.uploading} (${uploadProgress.completed}/${uploadProgress.total})`
+                        : t.common.uploading}
+                    </span>
                   </>
                 ) : (
                   <>
@@ -1378,6 +1780,70 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               </button>
             </div>
           </div>
+
+          {/* Upload Progress Bar */}
+          {uploadProgress && (
+            <div className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-circle-primary/10 border border-circle-primary/20 text-xs font-semibold text-circle-primary max-w-4xl w-full backdrop-blur-md">
+              <div className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                <span>
+                  {locale === 'vi'
+                    ? `Đang xử lý tải lên (${uploadProgress.completed}/${uploadProgress.total} ảnh)...`
+                    : `Uploading photos (${uploadProgress.completed}/${uploadProgress.total})...`}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Failed Uploads Retry Banner */}
+          {failedUploadFiles.length > 0 && !uploadProgress && (
+            <div className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-xs font-medium text-amber-800 dark:text-amber-300 max-w-4xl w-full backdrop-blur-md">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  {locale === 'vi'
+                    ? `Có ${failedUploadFiles.length} ảnh tải lên thất bại do mạng gián đoạn.`
+                    : `${failedUploadFiles.length} photos failed to upload due to network disruption.`}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleUploadFiles(failedUploadFiles)}
+                  className="px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
+                >
+                  {locale === 'vi'
+                    ? `Thử lại (${failedUploadFiles.length} ảnh)`
+                    : `Retry (${failedUploadFiles.length})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFailedUploadFiles([])}
+                  className="p-1 rounded-full hover:bg-amber-500/20 text-amber-700 dark:text-amber-400"
+                  title={t.common.dismiss}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {imageSearchNotice && (
+            <div className="pointer-events-auto flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-circle-primary/10 border border-circle-primary/20 text-xs font-medium text-circle-primary max-w-4xl w-full backdrop-blur-md">
+              <div className="flex items-center gap-2">
+                <Camera className="h-3.5 w-3.5 shrink-0" />
+                <span>{imageSearchNotice}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImageSearchNotice(null)}
+                className="p-0.5 rounded-full hover:bg-circle-primary/20"
+                title={t.common.close}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           {albumError && (
             <div className="pointer-events-auto flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-400 max-w-4xl w-full backdrop-blur-md">
@@ -1485,7 +1951,11 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                             toggleAlbumPhotoSelect(photo.id);
                           } else {
                             setConfirmDeletePhotoId(null);
-                            setSelectedPhoto(photo);
+                            setPreviewHubFile({
+                              url: photo.fileUrl,
+                              fileName: photo.caption || t.collab.albumPhotoFallback,
+                              fileSize: null,
+                            });
                           }
                         }}
                         className="group relative aspect-square rounded-2xl overflow-hidden bg-circle-wash dark:bg-circle-dark-wash cursor-pointer border border-circle-hairline/80 dark:border-circle-dark-hairline/80 shadow-2xs hover:shadow-md transition-all hover:border-circle-primary/50"
@@ -1772,6 +2242,19 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             </div>
           </div>
         )}
+
+        <MediaPreviewModal
+          isOpen={Boolean(previewHubFile)}
+          onClose={() => setPreviewHubFile(null)}
+          url={previewHubFile?.url ?? null}
+          fileName={previewHubFile?.fileName}
+          fileSize={previewHubFile?.fileSize}
+          onDownload={async () => {
+            if (previewHubFile?.url) {
+              await downloadFileToDevice(previewHubFile.url, previewHubFile.fileName);
+            }
+          }}
+        />
       </div>
     );
   }
@@ -2000,8 +2483,24 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                   <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
                 </div>
               ) : (
-                <div className="relative w-full">
-                  <div className="flex items-center gap-3.5 overflow-x-auto pb-3 pt-1 scrollbar-none scroll-smooth">
+                <div className="relative w-full group/albumCarousel">
+                  {/* Floating Left Arrow (Mũi tên ở đầu bên trái) */}
+                  {canScrollLeft && (
+                    <button
+                      type="button"
+                      onClick={() => handleScrollAlbums('left')}
+                      aria-label="Cuộn sang trái"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline/90 dark:border-circle-dark-hairline shadow-lg flex items-center justify-center text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:scale-110 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                  )}
+
+                  <div
+                    ref={albumScrollRef}
+                    onScroll={checkAlbumScroll}
+                    className="flex items-center gap-3.5 overflow-x-auto pb-3 pt-1 scrollbar-none scroll-smooth"
+                  >
                     {/* First card: Quick Create Album card (only shown when 0 albums) */}
                     {filteredAlbums.length === 0 && (
                       <button
@@ -2084,6 +2583,18 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                       );
                     })}
                   </div>
+
+                  {/* Floating Right Arrow (Mũi tên ở đầu bên phải) */}
+                  {canScrollRight && (
+                    <button
+                      type="button"
+                      onClick={() => handleScrollAlbums('right')}
+                      aria-label="Cuộn sang phải"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline/90 dark:border-circle-dark-hairline shadow-lg flex items-center justify-center text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:scale-110 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -2146,17 +2657,35 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                           if (isMediaSelectMode) {
                             toggleMediaSelect(item.id);
                           } else {
-                            setSelectedPhoto(item as any);
+                            setPreviewHubFile({
+                              url: item.fileUrl,
+                              fileName: item.fileName || 'circle-photo.jpg',
+                              fileSize: (item as any).fileSize ?? null,
+                            });
                           }
                         }}
-                        className="group relative aspect-square rounded-2xl overflow-hidden bg-circle-wash dark:bg-circle-dark-wash cursor-pointer border border-circle-hairline/80 dark:border-circle-dark-hairline/80 shadow-2xs hover:shadow-md transition-all hover:border-circle-primary/50"
+                        className={`group relative aspect-square rounded-2xl bg-circle-wash dark:bg-circle-dark-wash cursor-pointer border border-circle-hairline/80 dark:border-circle-dark-hairline/80 shadow-2xs hover:shadow-md transition-all hover:border-circle-primary/50 ${
+                          openMenuId === item.id ? 'z-30' : ''
+                        }`}
                       >
-                        <img
-                          src={item.fileUrl}
-                          alt="Media"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          loading="lazy"
-                        />
+                        <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
+                          <img
+                            src={item.fileUrl}
+                            alt="Media"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            loading="lazy"
+                          />
+                          {/* Hover/Hold bottom strip: "Tạo bởi [Tên]" on left, date on right, same font */}
+                          <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-200 flex items-center justify-between text-[10px] text-white/90">
+                            <span className="truncate max-w-[62%] font-medium drop-shadow-xs">
+                              {t.collab.pollCreatedBy.replace('{name}', senderName)}
+                            </span>
+                            <span className="shrink-0 text-white/75 drop-shadow-xs">
+                              {new Date(item.createdAt).toLocaleDateString(dateLocale)}
+                            </span>
+                          </div>
+                        </div>
+
                         {/* Top-left: Default state - only sender round avatar */}
                         <div className="absolute top-2 left-2 z-10 flex items-center pointer-events-none">
                           {senderAvatar ? (
@@ -2189,15 +2718,48 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                           </div>
                         )}
 
-                        {/* Hover/Hold bottom strip: "Tạo bởi [Tên]" on left, date on right, same font */}
-                        <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-200 pointer-events-none flex items-center justify-between text-[10px] text-white/90">
-                          <span className="truncate max-w-[62%] font-medium drop-shadow-xs">
-                            {t.collab.pollCreatedBy.replace('{name}', senderName)}
-                          </span>
-                          <span className="shrink-0 text-white/75 drop-shadow-xs">
-                            {new Date(item.createdAt).toLocaleDateString(dateLocale)}
-                          </span>
-                        </div>
+                        {/* Top-right: 3-dots action button on hover (when not in select mode) */}
+                        {!isMediaSelectMode && (
+                          <div
+                            className="absolute top-2 right-2 z-20"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenMenuId(openMenuId === item.id ? null : item.id)
+                              }
+                              className={`h-7 w-7 rounded-full bg-black/60 hover:bg-black/85 text-white backdrop-blur-md flex items-center justify-center transition-all shadow-md active:scale-95 cursor-pointer ${
+                                openMenuId === item.id
+                                  ? 'opacity-100'
+                                  : 'opacity-0 group-hover:opacity-100'
+                              }`}
+                              title={t.collab.moreOptions}
+                            >
+                              <MoreVertical className="h-3.5 w-3.5" />
+                            </button>
+
+                            {openMenuId === item.id && (
+                              <MediaItemActionMenu
+                                type="media"
+                                onCopy={() => handleCopyMedia(item.fileUrl)}
+                                onViewOriginal={() =>
+                                  handleViewOriginalMessage(
+                                    item.channelId,
+                                    item.messageId || item.id,
+                                  )
+                                }
+                                onDownload={() =>
+                                  handleDownloadFile(item.fileUrl, item.fileName)
+                                }
+                                onDeleteForMe={() => setPendingDeleteForMeItem(item)}
+                                onRecall={() => setPendingRecallItem(item)}
+                                onClose={() => setOpenMenuId(null)}
+                                t={t}
+                              />
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -2256,30 +2818,41 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     </div>
 
                     <div
-                      className="flex items-center gap-1.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="flex items-center gap-1.5 shrink-0 relative"
                       onClick={(e) => e.stopPropagation()}
                     >
+                      {/* 3-dots action button on hover */}
                       <button
                         type="button"
-                        onClick={() => handleCopyLink(link.id, link.url)}
-                        className="p-1.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text transition-colors cursor-pointer"
-                        title={copiedLinkId === link.id ? t.collab.copyLinkSuccess : t.collab.copyLinkAction}
+                        onClick={() =>
+                          setOpenMenuId(openMenuId === link.id ? null : link.id)
+                        }
+                        className={`p-1.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text transition-all cursor-pointer ${
+                          openMenuId === link.id
+                            ? 'opacity-100 bg-circle-wash dark:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text'
+                            : 'opacity-0 group-hover:opacity-100'
+                        }`}
+                        title={t.collab.moreOptions}
                       >
-                        {copiedLinkId === link.id ? (
-                          <Check className="h-4 w-4 text-emerald-500" />
-                        ) : (
-                          <Copy className="h-4 w-4" />
-                        )}
+                        <MoreVertical className="h-4 w-4" />
                       </button>
-                      <a
-                        href={link.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-1.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-primary transition-colors cursor-pointer"
-                        title={t.collab.openLinkAction}
-                      >
-                        <ExternalLink className="h-4 w-4" />
-                      </a>
+
+                      {openMenuId === link.id && (
+                        <MediaItemActionMenu
+                          type="link"
+                          onCopy={() => handleCopyLink(link.id, link.url)}
+                          onViewOriginal={() =>
+                            handleViewOriginalMessage(
+                              link.channelId,
+                              link.messageId || link.id.split('-')[0],
+                            )
+                          }
+                          onDeleteForMe={() => setPendingDeleteForMeItem(link)}
+                          onRecall={() => setPendingRecallItem(link)}
+                          onClose={() => setOpenMenuId(null)}
+                          t={t}
+                        />
+                      )}
                     </div>
                   </div>
                 ))}
@@ -2312,7 +2885,13 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 {filteredFileItems.map((file) => (
                   <div
                     key={file.id}
-                    onClick={() => window.open(file.fileUrl, '_blank')}
+                    onClick={() =>
+                      setPreviewHubFile({
+                        url: file.fileUrl,
+                        fileName: file.fileName,
+                        fileSize: file.fileSize,
+                      })
+                    }
                     className="group flex items-center justify-between gap-4 py-3.5 px-3 hover:bg-circle-wash/60 dark:hover:bg-circle-dark-wash/50 transition-colors cursor-pointer rounded-lg"
                   >
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
@@ -2342,19 +2921,43 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     </div>
 
                     <div
-                      className="flex items-center gap-1.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="flex items-center gap-1.5 shrink-0 relative"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <a
-                        href={file.fileUrl}
-                        download={file.fileName}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-1.5 rounded-full hover:bg-circle-primary hover:text-white text-circle-slate dark:text-circle-dark-muted transition-all cursor-pointer"
-                        title={t.collab.downloadFileAction}
+                      {/* 3-dots action button on hover */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenMenuId(openMenuId === file.id ? null : file.id)
+                        }
+                        className={`p-1.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text transition-all cursor-pointer ${
+                          openMenuId === file.id
+                            ? 'opacity-100 bg-circle-wash dark:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text'
+                            : 'opacity-0 group-hover:opacity-100'
+                        }`}
+                        title={t.collab.moreOptions}
                       >
-                        <Download className="h-4 w-4" />
-                      </a>
+                        <MoreVertical className="h-4 w-4" />
+                      </button>
+
+                      {openMenuId === file.id && (
+                        <MediaItemActionMenu
+                          type="file"
+                          onViewOriginal={() =>
+                            handleViewOriginalMessage(
+                              file.channelId,
+                              file.messageId || file.id,
+                            )
+                          }
+                          onDownload={() =>
+                            handleDownloadFile(file.fileUrl, file.fileName)
+                          }
+                          onDeleteForMe={() => setPendingDeleteForMeItem(file)}
+                          onRecall={() => setPendingRecallItem(file)}
+                          onClose={() => setOpenMenuId(null)}
+                          t={t}
+                        />
+                      )}
                     </div>
                   </div>
                 ))}
@@ -2501,6 +3104,42 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         confirmLabel={t.common.delete}
         variant="danger"
         isLoading={isDeletingPhotos}
+      />
+
+      {/* Confirm Modal for Delete For Me (Xoá ở phía tôi) */}
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteForMeItem)}
+        onClose={() => setPendingDeleteForMeItem(null)}
+        onConfirm={handleExecuteDeleteForMe}
+        title={t.collab.deleteForMeConfirmTitle}
+        description={t.collab.deleteForMeConfirmDesc}
+        confirmLabel={t.collab.actionDeleteForMe}
+        variant="warning"
+      />
+
+      {/* Confirm Modal for Recall (Thu hồi) */}
+      <ConfirmModal
+        isOpen={Boolean(pendingRecallItem)}
+        onClose={() => setPendingRecallItem(null)}
+        onConfirm={handleExecuteRecall}
+        title={t.collab.recallConfirmTitle}
+        description={t.collab.recallConfirmDesc}
+        confirmLabel={t.collab.actionRecall}
+        variant="danger"
+        isLoading={isRecalling}
+      />
+
+      <MediaPreviewModal
+        isOpen={Boolean(previewHubFile)}
+        onClose={() => setPreviewHubFile(null)}
+        url={previewHubFile?.url ?? null}
+        fileName={previewHubFile?.fileName}
+        fileSize={previewHubFile?.fileSize}
+        onDownload={async () => {
+          if (previewHubFile?.url) {
+            await downloadFileToDevice(previewHubFile.url, previewHubFile.fileName);
+          }
+        }}
       />
     </div>
   );

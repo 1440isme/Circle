@@ -31,11 +31,17 @@ import {
   FileSpreadsheet,
   Camera,
   Image as ImageIcon,
+  Globe,
+  ExternalLink,
+  Loader2,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { apiRequest } from '../../lib/api';
+import { MediaPreviewModal, downloadFileToDevice } from '../ui/MediaPreviewModal';
 import { MessageEntity, MessageType, CalendarEventMessagePayload } from '@circle/types';
 import { CalendarEventChatEmbed } from './CalendarEventChatEmbed';
 import { LiveWheelChatEmbed } from './LiveWheelChatEmbed';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData, AS_FILE_FRAGMENT } from '@circle/shared';
 import { useCircleAttachment } from '../../hooks/use-circle-attachment';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -100,8 +106,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const activeCircleId = useCircleStore((s) => s.activeCircleId);
   const attachment = useCircleAttachment(message.fileUrl, currentUserId, activeCircleId ?? undefined);
   const [showTimestamp, setShowTimestamp] = useState(false);
-  const [isImageModalOpen, setIsImageModalOpen] = useState(false);
-  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [previewMedia, setPreviewMedia] = useState<{
+    url: string;
+    fileName?: string | null;
+    fileSize?: number | null;
+  } | null>(null);
+  const [isDownloadingFile, setIsDownloadingFile] = useState(false);
   const [isFullEmojiOpen, setIsFullEmojiOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -115,20 +125,15 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const isSpecialSystem = isSpecialSystemMessage(message) || Boolean(message.content?.startsWith('[CALL_SUMMARY]:'));
 
   useEffect(() => {
-    if (!isImageModalOpen && !isMenuOpen) return;
+    if (!isMenuOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isImageModalOpen) {
-          setIsImageModalOpen(false);
-          setPreviewImageUrl(null);
-        } else if (isMenuOpen) {
-          setIsMenuOpen(false);
-        }
+        setIsMenuOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isImageModalOpen, isMenuOpen]);
+  }, [isMenuOpen]);
 
   const handleCopyMessage = () => {
     if (message.content) {
@@ -194,24 +199,42 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   const fileUrlStr = message.fileUrl || '';
   const [attachmentActionError, setAttachmentActionError] = useState(false);
-  const openAttachment = async (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!attachment.privateAttachment) return;
-    event.preventDefault();
-    const tab = window.open('about:blank', '_blank');
-    if (tab) tab.opener = null;
+  const handleOpenPreview = async () => {
     try {
       const url = await attachment.resolve();
       if (!url) throw new Error(t.chat.fileLoadError);
-      if (tab) tab.location.replace(url);
-      else window.location.assign(url);
+      setPreviewMedia({
+        url,
+        fileName: message.fileName,
+        fileSize: message.fileSize,
+      });
       setAttachmentActionError(false);
     } catch {
-      tab?.close();
       setAttachmentActionError(true);
     }
   };
+  const handleDirectDownload = async (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (isDownloadingFile) return;
+    setIsDownloadingFile(true);
+    try {
+      const url = await attachment.resolve();
+      if (!url) throw new Error(t.chat.fileLoadError);
+      await downloadFileToDevice(
+        url,
+        message.fileName || (isImageAttachment ? 'circle-photo.jpg' : 'download'),
+      );
+      setAttachmentActionError(false);
+    } catch {
+      setAttachmentActionError(true);
+    } finally {
+      setIsDownloadingFile(false);
+    }
+  };
+  const isForcedFile = fileUrlStr.includes(AS_FILE_FRAGMENT);
   const cleanFileUrl = fileUrlStr.split('#')[0].split('?')[0];
   const isImageAttachment =
+    !isForcedFile &&
     message.type === MessageType.FILE &&
     Boolean(message.fileUrl) &&
     (isMomentReply ||
@@ -268,7 +291,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   }
 
   const isImageMessage = Boolean(isImageAttachment || isMomentReply);
-  const isBorderlessMessage = isLocationPin || isImageMessage;
+  const isFileMessage = Boolean(
+    message.type === MessageType.FILE && !isImageAttachment && !isMomentReply && message.fileUrl,
+  );
   const isCallSummary = message.content?.startsWith('[CALL_SUMMARY]:');
   let callSummaryData: {
     callType: 'AUDIO' | 'VIDEO';
@@ -290,6 +315,67 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
       liveWheelData = JSON.parse(message.content!.replace('[LIVE_WHEEL]:', ''));
     } catch {}
   }
+
+  const isBorderlessMessage = isLocationPin || isImageMessage || isFileMessage;
+
+  const firstLinkUrl = React.useMemo(() => {
+    if (
+      message.type !== MessageType.TEXT ||
+      message.deletedAt ||
+      isCalendarEvent ||
+      isGroupPoll ||
+      isPlanningSheet ||
+      isLocationPin ||
+      isCallSummary ||
+      isLiveWheel ||
+      message.fileUrl ||
+      !message.content
+    ) {
+      return null;
+    }
+    const match = message.content.match(/(?:https?:\/\/|www\.)[^\s<]+/i);
+    if (!match?.[0]) return null;
+    const cleaned = match[0].replace(/[.,;:!?'"\]]+$/, '');
+    return cleaned.startsWith('http') ? cleaned : `https://${cleaned}`;
+  }, [
+    message.type,
+    message.deletedAt,
+    message.fileUrl,
+    message.content,
+    isCalendarEvent,
+    isGroupPoll,
+    isPlanningSheet,
+    isLocationPin,
+    isCallSummary,
+    isLiveWheel,
+  ]);
+
+  const { data: linkPreview } = useQuery<{
+    url: string;
+    domain: string;
+    title?: string;
+    description?: string;
+    image?: string;
+    siteName?: string;
+  } | null>({
+    queryKey: ['link-preview', firstLinkUrl],
+    queryFn: async () => {
+      if (!firstLinkUrl) return null;
+      const res = await apiRequest<{
+        url: string;
+        domain: string;
+        title?: string;
+        description?: string;
+        image?: string;
+        siteName?: string;
+      } | null>(`/chat/link-preview?url=${encodeURIComponent(firstLinkUrl)}`);
+      return res.data ?? null;
+    },
+    enabled: Boolean(firstLinkUrl),
+    staleTime: 15 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    retry: false,
+  });
 
   const isRecalled = Boolean(message.deletedAt);
   const hasPreviousContent = Boolean(message.previousContent);
@@ -316,9 +402,34 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
       : t.calls.durationMinutes.replace('{min}', String(m));
   };
 
-  const renderContentWithMentions = (text: string) => {
-    const parts = text.split(/(@[a-zA-Z0-9_\.\u00C0-\u024F\u1EA0-\u1EF9]+)/g);
+  const renderContentWithMentions = (text: string, isBorderlessText = false) => {
+    const tokenRegex = /((?:https?:\/\/|www\.)[^\s<]+|@[a-zA-Z0-9_\.\u00C0-\u024F\u1EA0-\u1EF9]+)/g;
+    const parts = text.split(tokenRegex);
     return parts.map((part, i) => {
+      if (!part) return null;
+      if (/^(?:https?:\/\/|www\.)/i.test(part)) {
+        const cleanUrl = part.replace(/[.,;:!?'"\]]+$/, '');
+        const trailing = part.slice(cleanUrl.length);
+        const href = cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`;
+        return (
+          <React.Fragment key={i}>
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className={`underline underline-offset-2 font-medium break-all transition-opacity hover:opacity-80 ${
+                isBorderlessText || !isSenderMe
+                  ? 'text-circle-primary dark:text-circle-dark-primary'
+                  : 'text-current'
+              }`}
+            >
+              {cleanUrl}
+            </a>
+            {trailing}
+          </React.Fragment>
+        );
+      }
       if (part.startsWith('@') && part.length > 1) {
         return (
           <span
@@ -658,7 +769,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           ) : message.content ? (
             <div
               className={`text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed font-normal ${
-                isImageMessage
+                isImageMessage || isFileMessage
                   ? `px-3.5 py-1.5 mb-1.5 rounded-2xl shadow-xs ${isSenderMe ? 'msg-bubble-me' : 'msg-bubble-other'}`
                   : isMomentReply
                   ? 'px-2 pt-1 pb-1 font-medium'
@@ -666,6 +777,47 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               }`}
             >
               {renderContentWithMentions(message.content)}
+              {linkPreview && (linkPreview.title || linkPreview.description || linkPreview.image) && (
+                <a
+                  href={linkPreview.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className={`mt-2 block overflow-hidden rounded-xl border transition-all hover:opacity-95 ${
+                    isSenderMe
+                      ? 'bg-black/10 dark:bg-white/10 border-black/10 dark:border-white/15'
+                      : 'bg-circle-canvas/80 dark:bg-circle-dark-canvas border-circle-hairline dark:border-circle-dark-border'
+                  }`}
+                >
+                  {linkPreview.image && (
+                    <div className="w-full max-h-40 overflow-hidden bg-black/5 dark:bg-white/5">
+                      <img
+                        src={linkPreview.image}
+                        alt={linkPreview.title || linkPreview.domain}
+                        loading="lazy"
+                        className="w-full h-36 object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="p-2.5 space-y-1">
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-75">
+                      <Globe className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{linkPreview.siteName || linkPreview.domain}</span>
+                      <ExternalLink className="h-2.5 w-2.5 shrink-0 ml-auto" />
+                    </div>
+                    {linkPreview.title && (
+                      <p className="text-xs font-bold line-clamp-2 leading-snug">
+                        {linkPreview.title}
+                      </p>
+                    )}
+                    {linkPreview.description && (
+                      <p className="text-[11px] opacity-80 line-clamp-2 leading-snug">
+                        {linkPreview.description}
+                      </p>
+                    )}
+                  </div>
+                </a>
+              )}
             </div>
           ) : null}
 
@@ -680,18 +832,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             <div className={message.content ? 'mt-1.5' : ''} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
-                onClick={async () => {
-                  try {
-                    const url = await attachment.resolve();
-                    if (!url) return;
-                    setPreviewImageUrl(url);
-                    setIsImageModalOpen(true);
-                    setAttachmentActionError(false);
-                  } catch {
-                    setAttachmentActionError(true);
-                  }
-                }}
-                className="group/img relative max-w-sm overflow-hidden rounded-2xl border border-white/20 dark:border-black/20 shadow-sm hover:opacity-95 transition-opacity block"
+                onClick={handleOpenPreview}
+                className="group/img relative max-w-sm overflow-hidden rounded-2xl border border-white/20 dark:border-black/20 shadow-sm hover:opacity-95 transition-opacity block cursor-pointer"
               >
                 <img
                   src={attachment.url}
@@ -703,95 +845,68 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             </div>
           )}
 
-          {/* Lightbox Modal (Portaled to document.body to avoid transform/scale containment traps) */}
-          {isImageModalOpen &&
-            typeof document !== 'undefined' &&
-            createPortal(
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4 animate-in fade-in duration-150"
-                onClick={() => {
-                  setIsImageModalOpen(false);
-                  setPreviewImageUrl(null);
-                }}
-              >
-                <div
-                  className="absolute top-4 right-4 flex items-center gap-2 z-10"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <a
-                    href={previewImageUrl || attachment.url}
-                    onClick={openAttachment}
-                    download={message.fileName || 'circle-photo.jpg'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={t.chat.downloadImage}
-                    title={t.chat.downloadImage}
-                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer"
-                  >
-                    <Download className="h-5 w-5" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsImageModalOpen(false);
-                      setPreviewImageUrl(null);
-                    }}
-                    aria-label={t.common.close}
-                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-                <img
-                  src={previewImageUrl || attachment.url}
-                  alt={message.fileName || 'Attachment'}
-                  onClick={(e) => e.stopPropagation()}
-                  className="max-h-[90vh] max-w-[90vw] object-contain rounded-2xl shadow-2xl select-none"
-                />
-              </div>,
-              document.body,
-            )}
-
           {/* Attachment: Document / Generic File */}
           {message.type === MessageType.FILE && !isImageAttachment && message.fileUrl && (
             <div
-              onClick={(e) => e.stopPropagation()}
-              className={`mt-2 inline-flex items-center gap-3 rounded-xl p-2.5 max-w-sm shadow-sm ${
-                isSenderMe
-                  ? 'bg-black/5 dark:bg-white/10 text-current border border-black/10 dark:border-white/10'
-                  : 'bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text'
-              }`}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenPreview();
+              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleOpenPreview();
+                }
+              }}
+              className={`${message.content ? 'mt-1.5' : ''} inline-flex items-center gap-3 rounded-2xl p-3 max-w-sm shadow-sm bg-white dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-border text-circle-charcoal dark:text-circle-dark-text hover:border-circle-primary/50 transition-all cursor-pointer text-left active:scale-[0.99]`}
             >
-              <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                  isSenderMe
-                    ? 'bg-black/10 dark:bg-white/15 text-current'
-                    : 'bg-black/5 dark:bg-white/5 text-circle-slate dark:text-circle-dark-muted'
-                }`}
-              >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-circle-primary/10 text-circle-primary dark:text-circle-dark-primary">
                 <FileText className="h-4 w-4" />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold truncate">
                   {message.fileName || 'File'}
                 </p>
-                <p className="text-[10px] opacity-75">
+                <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
                   {formatFileSize(message.fileSize)}
                 </p>
               </div>
-              <a
-                href={attachment.url || '#'}
-                onClick={openAttachment}
-                download={message.fileName || 'download'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 hover:bg-black/15 dark:hover:bg-white/30 text-current transition-colors"
+              <button
+                type="button"
+                onClick={handleDirectDownload}
+                disabled={isDownloadingFile}
+                aria-label={t.chat.fileDownload}
                 title={t.chat.fileDownload}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-circle-wash dark:bg-circle-dark-surface hover:bg-circle-primary/15 text-circle-charcoal dark:text-circle-dark-text hover:text-circle-primary transition-colors cursor-pointer disabled:opacity-60"
               >
-                <Download className="h-3.5 w-3.5" />
-              </a>
+                {isDownloadingFile ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+              </button>
             </div>
           )}
+
+          {/* Unified Embedded Media & File Preview Modal */}
+          <MediaPreviewModal
+            isOpen={Boolean(previewMedia)}
+            onClose={() => setPreviewMedia(null)}
+            url={previewMedia?.url ?? null}
+            fileName={previewMedia?.fileName}
+            fileSize={previewMedia?.fileSize}
+            onDownload={async () => {
+              if (previewMedia?.url) {
+                await downloadFileToDevice(
+                  previewMedia.url,
+                  previewMedia.fileName || (isImageAttachment ? 'circle-photo.jpg' : 'download'),
+                );
+              }
+            }}
+          />
 
           {/* Overlapping Reaction Badge (Bottom-Right Corner, High-Quality Vector Emojis, No Counts, Flat) */}
           {hasReactions && (

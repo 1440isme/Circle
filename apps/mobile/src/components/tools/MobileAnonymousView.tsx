@@ -49,94 +49,48 @@ interface MobileThemeColors {
   tagText: string;
 }
 
-const THEME_PRESETS: Record<string, { light: MobileThemeColors; dark: MobileThemeColors }> = {
+const THEME_PRESETS: Record<string, MobileThemeColors> = {
   sunset: {
-    light: {
-      bg: '#FEF3C7',
-      border: '#FDE68A',
-      text: '#78350F',
-      tagBg: '#FDE68A',
-      tagText: '#92400E',
-    },
-    dark: {
-      bg: '#2A1B12',
-      border: 'rgba(245, 158, 11, 0.35)',
-      text: '#FEF3C7',
-      tagBg: 'rgba(245, 158, 11, 0.20)',
-      tagText: '#FDE68A',
-    },
+    bg: '#FEF3C7',
+    border: '#FDE68A',
+    text: '#78350F',
+    tagBg: '#FDE68A',
+    tagText: '#92400E',
   },
   ocean: {
-    light: {
-      bg: '#E0F2FE',
-      border: '#BAE6FD',
-      text: '#0C4A6E',
-      tagBg: '#BAE6FD',
-      tagText: '#0369A1',
-    },
-    dark: {
-      bg: '#0E2333',
-      border: 'rgba(14, 165, 233, 0.35)',
-      text: '#E0F2FE',
-      tagBg: 'rgba(14, 165, 233, 0.20)',
-      tagText: '#BAE6FD',
-    },
+    bg: '#E0F2FE',
+    border: '#BAE6FD',
+    text: '#0C4A6E',
+    tagBg: '#BAE6FD',
+    tagText: '#0369A1',
   },
   lavender: {
-    light: {
-      bg: '#F3E8FF',
-      border: '#E9D5FF',
-      text: '#581C87',
-      tagBg: '#E9D5FF',
-      tagText: '#7E22CE',
-    },
-    dark: {
-      bg: '#231533',
-      border: 'rgba(168, 85, 247, 0.35)',
-      text: '#F3E8FF',
-      tagBg: 'rgba(168, 85, 247, 0.20)',
-      tagText: '#E9D5FF',
-    },
+    bg: '#F3E8FF',
+    border: '#E9D5FF',
+    text: '#581C87',
+    tagBg: '#E9D5FF',
+    tagText: '#7E22CE',
   },
   rose: {
-    light: {
-      bg: '#FFE4E6',
-      border: '#FECDD3',
-      text: '#881337',
-      tagBg: '#FECDD3',
-      tagText: '#BE123C',
-    },
-    dark: {
-      bg: '#2E141E',
-      border: 'rgba(244, 63, 94, 0.35)',
-      text: '#FFE4E6',
-      tagBg: 'rgba(244, 63, 94, 0.20)',
-      tagText: '#FECDD3',
-    },
+    bg: '#FFE4E6',
+    border: '#FECDD3',
+    text: '#881337',
+    tagBg: '#FECDD3',
+    tagText: '#BE123C',
   },
   mint: {
-    light: {
-      bg: '#D1FAE5',
-      border: '#A7F3D0',
-      text: '#064E3B',
-      tagBg: '#A7F3D0',
-      tagText: '#047857',
-    },
-    dark: {
-      bg: '#0E261E',
-      border: 'rgba(16, 185, 129, 0.35)',
-      text: '#D1FAE5',
-      tagBg: 'rgba(16, 185, 129, 0.20)',
-      tagText: '#A7F3D0',
-    },
+    bg: '#D1FAE5',
+    border: '#A7F3D0',
+    text: '#064E3B',
+    tagBg: '#A7F3D0',
+    tagText: '#047857',
   },
 };
 
 const THEME_IDS = ['sunset', 'ocean', 'lavender', 'rose', 'mint'];
 
-const getMobileTheme = (id?: string | null, isDark?: boolean): MobileThemeColors => {
-  const preset = THEME_PRESETS[id || 'sunset'] || THEME_PRESETS.sunset!;
-  return isDark ? preset.dark : preset.light;
+const getMobileTheme = (id?: string | null): MobileThemeColors => {
+  return THEME_PRESETS[id || 'sunset'] || THEME_PRESETS.sunset!;
 };
 
 const getThemeName = (id: string, t: any): string => {
@@ -355,7 +309,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
         ) : posts.length > 0 ? (
           <View style={{ gap: 12 }}>
             {posts.map((post) => {
-              const th = getMobileTheme(post.cardTheme, isDark);
+              const th = getMobileTheme(post.cardTheme);
               return (
                 <View
                   key={post.id}
@@ -375,7 +329,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                       onPress={() => handleDeletePost(post.id)}
                       accessibilityLabel={t.collab.anonymousRemoveTooltip}
                     >
-                      <Trash2 size={14} color={isDark ? '#94A3B8' : '#94A3B8'} />
+                      <Trash2 size={14} color="#64748B" />
                     </TouchableOpacity>
                   </View>
 
@@ -384,88 +338,88 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                   </Text>
 
                   {/* Chân thiệp: Đẩy phần thả icon xuống góc trái (bỏ text Điều muốn nói), góc phải là ngày giờ */}
-                  <View style={[styles.cardFooter, { borderTopColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)' }]}>
+                  <View style={[styles.cardFooter, { borderTopColor: 'rgba(0, 0, 0, 0.08)' }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flex: 1 }}>
-                      {(post.reactions || []).map((rx) => (
-                        <TouchableOpacity
-                          key={rx.emoji}
-                          activeOpacity={0.7}
-                          onPress={() => handleToggleReaction(post.id, rx.emoji)}
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 3,
-                            paddingHorizontal: 7,
-                            paddingVertical: 2,
-                            borderRadius: 12,
-                            backgroundColor: rx.userReacted
-                              ? (isDark ? 'rgba(13, 148, 136, 0.28)' : 'rgba(13, 148, 136, 0.18)')
-                              : (isDark ? 'rgba(30, 41, 59, 0.85)' : 'rgba(255, 255, 255, 0.75)'),
-                            borderWidth: 1,
-                            borderColor: rx.userReacted
-                              ? '#0D9488'
-                              : (isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)'),
-                          }}
-                        >
-                          <Text style={{ fontSize: 12 }}>{rx.emoji}</Text>
-                          <Text
-                            style={{
-                              fontSize: 10,
-                              fontWeight: '700',
-                              color: rx.userReacted ? '#0D9488' : (isDark ? '#94A3B8' : '#64748B'),
-                            }}
-                          >
-                            {rx.count}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-
-                      {/* Nút Phản hồi: Thay thế icon đã chọn vào vị trí trái tim, Long Press = mở quick reaction sheet/popup */}
                       {(() => {
                         const myReaction = post.reactions?.find((r) => r.userReacted);
+                        const otherReactions = (post.reactions || []).filter(
+                          (rx) => rx.emoji !== myReaction?.emoji && !rx.userReacted
+                        );
+
                         return (
-                          <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={() => handleToggleReaction(post.id, myReaction ? myReaction.emoji : '❤️')}
-                            onLongPress={() => {
-                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                              setActiveQuickReactionPostId(post.id);
-                            }}
-                            delayLongPress={250}
-                            style={{
-                              width: 28,
-                              height: 28,
-                              borderRadius: 14,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              backgroundColor: myReaction
-                                ? (isDark ? 'rgba(13, 148, 136, 0.28)' : 'rgba(13, 148, 136, 0.18)')
-                                : (isDark ? 'rgba(30, 41, 59, 0.85)' : 'rgba(255, 255, 255, 0.75)'),
-                              borderWidth: 1,
-                              borderColor: myReaction
-                                ? '#0D9488'
-                                : (isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.08)'),
-                            }}
-                            accessibilityLabel={
-                              myReaction
-                                ? `Đã thả ${myReaction.emoji} (Chạm để gỡ)`
-                                : 'Thả tim (Nhấn giữ để chọn biểu cảm)'
-                            }
-                          >
-                            {myReaction ? (
-                              <Text style={{ fontSize: 14 }}>{myReaction.emoji}</Text>
-                            ) : (
-                              <Heart
-                                size={13}
-                                color={isDark ? '#94A3B8' : '#64748B'}
-                              />
-                            )}
-                          </TouchableOpacity>
+                          <>
+                            {/* Nút Phản hồi chính: Thay thế icon đã chọn vào vị trí trái tim, ko viền nền xanh */}
+                            <TouchableOpacity
+                              activeOpacity={0.7}
+                              onPress={() => handleToggleReaction(post.id, myReaction ? myReaction.emoji : '❤️')}
+                              onLongPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                setActiveQuickReactionPostId(post.id);
+                              }}
+                              delayLongPress={250}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 3,
+                                paddingHorizontal: myReaction ? 8 : 0,
+                                width: myReaction ? undefined : 28,
+                                height: 28,
+                                borderRadius: 14,
+                                justifyContent: 'center',
+                                backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                                borderWidth: 1,
+                                borderColor: 'rgba(0, 0, 0, 0.12)',
+                              }}
+                              accessibilityLabel={
+                                myReaction
+                                  ? `Đã thả ${myReaction.emoji} (Chạm để gỡ)`
+                                  : 'Thả tim (Nhấn giữ để chọn biểu cảm)'
+                              }
+                            >
+                              {myReaction ? (
+                                <>
+                                  <Text style={{ fontSize: 13 }}>{myReaction.emoji}</Text>
+                                  {myReaction.count > 0 && (
+                                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>
+                                      {myReaction.count}
+                                    </Text>
+                                  )}
+                                </>
+                              ) : (
+                                <Heart size={14} color="#64748B" />
+                              )}
+                            </TouchableOpacity>
+
+                            {/* Các reactions khác của thành viên khác */}
+                            {otherReactions.map((rx) => (
+                              <TouchableOpacity
+                                key={rx.emoji}
+                                activeOpacity={0.7}
+                                onPress={() => handleToggleReaction(post.id, rx.emoji)}
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 3,
+                                  paddingHorizontal: 7,
+                                  paddingVertical: 2,
+                                  borderRadius: 12,
+                                  backgroundColor: 'rgba(255, 255, 255, 0.85)',
+                                  borderWidth: 1,
+                                  borderColor: 'rgba(0, 0, 0, 0.1)',
+                                }}
+                              >
+                                <Text style={{ fontSize: 12 }}>{rx.emoji}</Text>
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748B' }}>
+                                  {rx.count}
+                                </Text>
+                              </TouchableOpacity>
+                            ))}
+                          </>
                         );
                       })()}
                     </View>
 
-                    <Text style={[styles.footerText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                    <Text style={[styles.footerText, { color: '#64748B' }]}>
                       {formatPostDate(post.postedAt)}
                     </Text>
                   </View>
@@ -617,7 +571,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                 <Text style={[styles.label, { color: colors.subtle }]}>{t.collab.anonymousThemeLabel}</Text>
                 <View style={styles.themesRow}>
                   {THEME_IDS.map((id) => {
-                    const th = getMobileTheme(id, isDark);
+                    const th = getMobileTheme(id);
                     const isSelected = selectedTheme === id;
                     return (
                       <TouchableOpacity

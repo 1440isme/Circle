@@ -1,0 +1,349 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Download,
+  X,
+  FileText,
+  Loader2,
+  Music,
+  Image as ImageIcon,
+  Film,
+  FileSpreadsheet,
+} from 'lucide-react';
+import { useLanguageStore } from '../../stores/language.store';
+
+export async function downloadFileToDevice(url: string, fileName?: string | null) {
+  const safeName = fileName || 'download';
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Fetch failed');
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = safeName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  } catch {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = safeName;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+}
+
+function getExtension(fileName?: string | null, url?: string | null): string {
+  const fromName = fileName?.split('?')[0].split('#')[0].split('.').pop()?.toLowerCase();
+  if (fromName && fromName.length <= 10 && fileName?.includes('.')) {
+    return fromName;
+  }
+  const cleanUrl = url?.split('?')[0].split('#')[0] || '';
+  const fromUrl = cleanUrl.split('.').pop()?.toLowerCase();
+  return fromUrl && fromUrl.length <= 10 ? fromUrl : '';
+}
+
+type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'office' | 'text' | 'other';
+
+function detectPreviewKind(fileName?: string | null, url?: string | null): PreviewKind {
+  if (url?.startsWith('data:image/')) return 'image';
+  const ext = getExtension(fileName, url);
+  if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'avif', 'heic', 'heif', 'bmp'].includes(ext)) {
+    return 'image';
+  }
+  if (['mp4', 'webm', 'mov', 'm4v'].includes(ext)) {
+    return 'video';
+  }
+  if (['mp3', 'm4a', 'wav', 'ogg', 'aac'].includes(ext)) {
+    return 'audio';
+  }
+  if (ext === 'pdf') {
+    return 'pdf';
+  }
+  if (['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext)) {
+    return 'office';
+  }
+  if (['txt', 'csv', 'json', 'md', 'log'].includes(ext)) {
+    return 'text';
+  }
+  return 'other';
+}
+
+function formatBytes(bytes?: number | null): string {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+interface MediaPreviewModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  url: string | null;
+  fileName?: string | null;
+  fileSize?: number | null;
+  onDownload?: () => Promise<void> | void;
+  headerActions?: React.ReactNode;
+}
+
+export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
+  isOpen,
+  onClose,
+  url,
+  fileName,
+  fileSize,
+  onDownload,
+  headerActions,
+}) => {
+  const { t, locale } = useLanguageStore();
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [isFrameLoading, setIsFrameLoading] = useState(true);
+  const [textContent, setTextContent] = useState<string | null>(null);
+  const [textError, setTextError] = useState(false);
+
+  const kind = detectPreviewKind(fileName, url);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    setIsFrameLoading(true);
+    setTextContent(null);
+    setTextError(false);
+
+    if (!isOpen || !url || kind !== 'text') return;
+    let cancelled = false;
+    fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error('Failed');
+        return res.text();
+      })
+      .then((txt) => {
+        if (!cancelled) setTextContent(txt);
+      })
+      .catch(() => {
+        if (!cancelled) setTextError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, url, kind]);
+
+  if (!isOpen || !url || typeof document === 'undefined') return null;
+
+  const handleDownloadClick = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isDownloading) return;
+    setIsDownloading(true);
+    try {
+      if (onDownload) {
+        await onDownload();
+      } else {
+        await downloadFileToDevice(url, fileName);
+      }
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  const renderHeaderIcon = () => {
+    switch (kind) {
+      case 'image':
+        return <ImageIcon className="h-4 w-4 text-circle-primary shrink-0" />;
+      case 'video':
+        return <Film className="h-4 w-4 text-circle-primary shrink-0" />;
+      case 'audio':
+        return <Music className="h-4 w-4 text-circle-primary shrink-0" />;
+      case 'office':
+        return <FileSpreadsheet className="h-4 w-4 text-circle-primary shrink-0" />;
+      default:
+        return <FileText className="h-4 w-4 text-circle-primary shrink-0" />;
+    }
+  };
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/88 backdrop-blur-sm p-4 sm:p-6 animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      {/* Top Bar: File Name (no external URL) + Direct Download + Close */}
+      <div
+        className="w-full max-w-5xl flex items-center justify-between gap-3 mb-3 z-10"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2.5 min-w-0 px-3.5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-white">
+          {renderHeaderIcon()}
+          <span className="text-xs sm:text-sm font-semibold truncate max-w-[50vw] sm:max-w-md">
+            {fileName || (kind === 'image' ? 'Image' : 'File')}
+          </span>
+          {Boolean(fileSize) && (
+            <span className="text-[11px] text-white/65 shrink-0">
+              • {formatBytes(fileSize)}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {headerActions}
+          <button
+            type="button"
+            onClick={handleDownloadClick}
+            disabled={isDownloading}
+            aria-label={kind === 'image' ? t.chat.downloadImage : t.chat.fileDownload}
+            title={kind === 'image' ? t.chat.downloadImage : t.chat.fileDownload}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {isDownloading ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <Download className="h-5 w-5" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.common.close}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Embedded Preview Body */}
+      <div
+        className="relative flex-1 w-full max-w-5xl flex items-center justify-center min-h-0"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {kind === 'image' && (
+          <img
+            src={url}
+            alt={fileName || 'Attachment'}
+            className="max-h-[82vh] max-w-full object-contain rounded-2xl shadow-2xl select-none"
+          />
+        )}
+
+        {kind === 'video' && (
+          <video
+            src={url}
+            controls
+            autoPlay
+            playsInline
+            className="max-h-[82vh] max-w-full rounded-2xl shadow-2xl bg-black"
+          />
+        )}
+
+        {kind === 'audio' && (
+          <div className="w-full max-w-md rounded-2xl bg-circle-dark-canvas border border-white/10 p-6 shadow-2xl flex flex-col items-center gap-4 text-white">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-circle-primary/15 text-circle-primary">
+              <Music className="h-8 w-8" />
+            </div>
+            <p className="text-sm font-bold text-center break-all">{fileName || 'Audio'}</p>
+            <audio src={url} controls autoPlay className="w-full" />
+          </div>
+        )}
+
+        {(kind === 'pdf' || kind === 'office') && (
+          <div className="relative w-full h-[80vh] rounded-2xl overflow-hidden bg-white dark:bg-circle-dark-canvas border border-white/15 shadow-2xl">
+            {isFrameLoading && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-circle-dark-canvas/90 text-white z-10 pointer-events-none">
+                <Loader2 className="h-7 w-7 animate-spin text-circle-primary" />
+                <span className="text-xs text-white/75">
+                  {locale === 'vi' ? 'Đang tải bản xem trước...' : 'Loading preview...'}
+                </span>
+              </div>
+            )}
+            <iframe
+              src={
+                kind === 'office'
+                  ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`
+                  : url
+              }
+              title={fileName || 'Document preview'}
+              onLoad={() => setIsFrameLoading(false)}
+              className="w-full h-full border-0 bg-white"
+            />
+          </div>
+        )}
+
+        {kind === 'text' && (
+          <div className="w-full h-[80vh] rounded-2xl bg-circle-dark-canvas border border-white/15 shadow-2xl overflow-hidden flex flex-col">
+            {textContent !== null ? (
+              <pre className="flex-1 p-5 overflow-auto text-xs font-mono text-zinc-200 whitespace-pre-wrap break-words custom-scrollbar">
+                {textContent}
+              </pre>
+            ) : textError ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-white text-center">
+                <FileText className="h-10 w-10 text-circle-primary opacity-80" />
+                <p className="text-sm font-semibold">
+                  {locale === 'vi'
+                    ? 'Không thể hiển thị trực tiếp tệp văn bản này.'
+                    : 'Unable to preview this text file inline.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleDownloadClick}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-circle-primary hover:bg-circle-sage text-white text-xs font-bold cursor-pointer"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{locale === 'vi' ? 'Lưu về máy' : 'Download'}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex-1 flex items-center justify-center">
+                <Loader2 className="h-7 w-7 animate-spin text-circle-primary" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {kind === 'other' && (
+          <div className="w-full max-w-sm rounded-2xl bg-circle-dark-canvas border border-white/15 p-6 shadow-2xl flex flex-col items-center text-center gap-4 text-white">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-circle-primary/15 text-circle-primary">
+              <FileText className="h-8 w-8" />
+            </div>
+            <div className="min-w-0 w-full space-y-1">
+              <p className="text-sm font-bold break-all">{fileName || 'File'}</p>
+              {Boolean(fileSize) && (
+                <p className="text-xs text-white/65">{formatBytes(fileSize)}</p>
+              )}
+              <p className="text-xs text-white/55 pt-1">
+                {locale === 'vi'
+                  ? 'Định dạng tệp này không hỗ trợ xem trước trực tiếp.'
+                  : 'Inline preview is not supported for this file type.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadClick}
+              disabled={isDownloading}
+              className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-circle-primary hover:bg-circle-sage text-white text-xs font-bold shadow-sm transition-all active:scale-95 cursor-pointer"
+            >
+              {isDownloading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              <span>{locale === 'vi' ? 'Lưu về máy' : 'Download'}</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+};

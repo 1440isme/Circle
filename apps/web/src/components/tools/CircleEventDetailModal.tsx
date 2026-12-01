@@ -16,8 +16,7 @@ import {
   Ban,
   RotateCcw,
   Check,
-  Video,
-  AlignLeft,
+    AlignLeft,
   Loader2,
 } from 'lucide-react';
 import { CalendarEventEntity, EventRsvpStatus } from '@circle/types';
@@ -31,18 +30,19 @@ import {
   RecurrenceConfig,
   isEventCancelledOnDate,
   getNextOrPrevOccurrence,
-} from './calendar-recurrence';
+  getActiveStageForDate,
+  getNthOrderFromDate,
+} from '@circle/shared';
 import { useAuth } from '../../context/AuthContext';
 import {
   useRespondEventRsvpMutation,
   useUpdateCalendarEventMutation,
-  useCreateCalendarEventMutation,
 } from '../../hooks/use-circle-tools';
 import { parseEventLocation } from './EventLocationDisplay';
 
 interface CircleEventDetailModalProps {
   isOpen: boolean;
-  onClose: () => void;
+  onClose: (finalOccDate?: Date) => void;
   event: CalendarEventEntity | null;
   occurrenceDate: Date | null;
   circleId: string;
@@ -85,7 +85,6 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
 
   const rsvpMutation = useRespondEventRsvpMutation(circleId);
   const updateMutation = useUpdateCalendarEventMutation(circleId);
-  const createMutation = useCreateCalendarEventMutation(circleId);
 
   // Sync occurrence date when prop changes
   React.useEffect(() => {
@@ -102,9 +101,11 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   const isThisOccurrenceCancelled = isEventCancelledOnDate(event, currentOccDate);
   const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
 
-  // Time calculations
-  const evStart = new Date(event.startTime);
-  const evEnd = event.endTime ? new Date(event.endTime) : null;
+  // Time calculations using masterStartTime to preserve series boundary
+  const rawMasterStart = (event as any).masterStartTime || event.startTime;
+  const rawMasterEnd = (event as any).masterEndTime !== undefined ? (event as any).masterEndTime : event.endTime;
+  const evStart = new Date(rawMasterStart);
+  const evEnd = rawMasterEnd ? new Date(rawMasterEnd) : null;
 
   const occStartDate = new Date(currentOccDate);
   occStartDate.setHours(evStart.getHours(), evStart.getMinutes(), 0, 0);
@@ -117,17 +118,62 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
     occStartDate.getMonth() === occEndDate.getMonth() &&
     occStartDate.getDate() === occEndDate.getDate();
 
-  // Recurrence summary text: e.g. "Lặp lại hằng tuần vào T4"
+  // Determine active stage or rule at currentOccDate
+  const currentOccKey = formatDateKey(currentOccDate);
+  const activeStage = React.useMemo(() => {
+    if (!recurrenceConfig?.stages || recurrenceConfig.stages.length === 0) return null;
+    return getActiveStageForDate(recurrenceConfig.stages, currentOccKey, currentOccDate);
+  }, [recurrenceConfig, currentOccKey, currentOccDate]);
+
+  const activeRule = activeStage || recurrenceConfig;
+
+  // Recurrence summary text: dynamically reflects active stage/rule at currentOccDate
   const repeatSummaryText = (() => {
-    if (!recurrenceConfig) return '';
-    let cfg = recurrenceConfig;
-    if (cfg.frequency === 'weekly' && (!cfg.weeklyDays || cfg.weeklyDays.length === 0)) {
-      cfg = { ...cfg, weeklyDays: [getWeekdayNumber(evStart)] };
+    if (!activeRule || activeRule.frequency === 'none') {
+      if (recurrenceConfig && recurrenceConfig.frequency !== 'none') {
+        const raw = formatRecurrenceSummary(recurrenceConfig, false);
+        return raw.toLowerCase().startsWith('lặp lại')
+          ? raw
+          : `Lặp lại ${raw.charAt(0).toLowerCase() + raw.slice(1)}`;
+      }
+      return '';
     }
+    let cfg: RecurrenceConfig = {
+      ...recurrenceConfig!,
+      frequency: activeRule.frequency,
+      interval: activeRule.interval || 1,
+      weeklyDays: activeRule.weeklyDays && activeRule.weeklyDays.length > 0
+        ? activeRule.weeklyDays
+        : (activeRule.frequency === 'weekly' ? [getWeekdayNumber(currentOccDate)] : []),
+      monthlyType: activeRule.monthlyType || 'day_of_month',
+      monthlyDay: activeRule.monthlyDay || currentOccDate.getDate(),
+      monthlyNthOrder: activeRule.monthlyNthOrder || getNthOrderFromDate(currentOccDate),
+      monthlyNthWeekday: activeRule.monthlyNthWeekday || getWeekdayNumber(currentOccDate),
+      yearlyType: activeRule.yearlyType || 'specific_date',
+      yearlyDay: activeRule.yearlyDay || currentOccDate.getDate(),
+      yearlyMonth: activeRule.yearlyMonth || currentOccDate.getMonth() + 1,
+      yearlyNthOrder: activeRule.yearlyNthOrder || getNthOrderFromDate(currentOccDate),
+      yearlyNthWeekday: activeRule.yearlyNthWeekday || getWeekdayNumber(currentOccDate),
+      yearlyNthMonth: activeRule.yearlyNthMonth || currentOccDate.getMonth() + 1,
+    };
     const raw = formatRecurrenceSummary(cfg, false);
     return raw.toLowerCase().startsWith('lặp lại')
       ? raw
       : `Lặp lại ${raw.charAt(0).toLowerCase() + raw.slice(1)}`;
+  })();
+
+  const currentTitle = (() => {
+    const ex = recurrenceConfig?.exceptions?.[currentOccKey];
+    if (ex?.eventTitle) return ex.eventTitle;
+    if (activeStage?.eventTitle) return activeStage.eventTitle;
+    return (event as any).masterTitle || event.eventTitle;
+  })();
+
+  const currentLocation = (() => {
+    const ex = recurrenceConfig?.exceptions?.[currentOccKey];
+    if (ex?.location !== undefined) return ex.location;
+    if (activeStage?.location !== undefined) return activeStage.location;
+    return event.location;
   })();
 
   // Calculated diff minutes for quick select
@@ -181,25 +227,6 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
 
       if (isRecurring && scope === 'this') {
         const occKey = formatDateKey(currentOccDate);
-        const currentExcluded = recurrenceConfig?.excludedDates || [];
-        const nextExcluded = currentExcluded.includes(occKey)
-          ? currentExcluded
-          : [...currentExcluded, occKey];
-        const updatedParentRecurrence: RecurrenceConfig = {
-          ...(recurrenceConfig!),
-          excludedDates: nextExcluded,
-        };
-        const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
-
-        // 1. Exclude this occurrence from parent series
-        await updateMutation.mutateAsync({
-          eventId: event.id,
-          input: {
-            description: updatedParentDesc,
-          },
-        });
-
-        // 2. Create standalone non-recurring event for this occurrence
         let standaloneReminderIso: string | null = null;
         if (diffMins !== null) {
           const s = new Date(occStartDate);
@@ -207,89 +234,23 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           standaloneReminderIso = s.toISOString();
         }
 
-        const standaloneConfig: RecurrenceConfig = {
-          ...(recurrenceConfig!),
-          frequency: 'none',
-          endType: 'never',
-          endDate: null,
-          isCustom: false,
+        const exceptions = { ...(recurrenceConfig?.exceptions || {}) };
+        exceptions[occKey] = {
+          ...(exceptions[occKey] || { originalDate: occKey }),
+          reminderTime: standaloneReminderIso,
         };
-        const standaloneDesc = serializeRecurrence(standaloneConfig, cleanDesc);
+        const updatedParentRecurrence: RecurrenceConfig = {
+          ...(recurrenceConfig!),
+          exceptions,
+        };
+        const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
 
-        await createMutation.mutateAsync({
-          eventTitle: event.eventTitle,
-          description: standaloneDesc,
-          location: event.location || undefined,
-          startTime: occStartDate.toISOString(),
-          endTime: occEndDate.toISOString(),
-          reminderTime: standaloneReminderIso || undefined,
-          isRecurrenceSplit: true,
-        } as any);
-      } else if (isRecurring && scope === 'future') {
-        const splitDay = new Date(
-          occStartDate.getFullYear(),
-          occStartDate.getMonth(),
-          occStartDate.getDate(),
-        );
-        const evOriginalStartDay = new Date(
-          evStart.getFullYear(),
-          evStart.getMonth(),
-          evStart.getDate(),
-        );
-
-        let newReminderIso: string | null = null;
-        if (diffMins !== null) {
-          const s = new Date(occStartDate);
-          s.setMinutes(s.getMinutes() - diffMins);
-          newReminderIso = s.toISOString();
-        }
-
-        if (splitDay.getTime() > evOriginalStartDay.getTime()) {
-          const dayBefore = new Date(splitDay);
-          dayBefore.setDate(dayBefore.getDate() - 1);
-          dayBefore.setHours(23, 59, 59, 999);
-
-          const updatedParentRecurrence: RecurrenceConfig = {
-            ...(recurrenceConfig!),
-            endType: 'on_date',
-            endDate: dayBefore,
-          };
-          const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
-
-          // 1. Cập nhật sự kiện cũ: kết thúc lặp vào ngày trước splitDate
-          await updateMutation.mutateAsync({
-            eventId: event.id,
-            input: {
-              description: updatedParentDesc,
-            },
-          });
-
-          // 2. Tạo sự kiện mới bắt đầu từ occStartDate với chu kỳ lặp mới và reminderTime mới
-          const childConfig: RecurrenceConfig = {
-            ...(recurrenceConfig!),
-            excludedDates: [],
-            cancelledDates: [],
-          };
-          const childDesc = serializeRecurrence(childConfig, cleanDesc);
-
-          await createMutation.mutateAsync({
-            eventTitle: event.eventTitle,
-            description: childDesc,
-            location: event.location || undefined,
-            startTime: occStartDate.toISOString(),
-            endTime: occEndDate.toISOString(),
-            reminderTime: newReminderIso || undefined,
-            isRecurrenceSplit: true,
-          } as any);
-        } else {
-          // Trùng hoặc trước ngày bắt đầu ban đầu: cập nhật tất cả
-          await updateMutation.mutateAsync({
-            eventId: event.id,
-            input: {
-              reminderTime: newReminderIso,
-            },
-          });
-        }
+        await updateMutation.mutateAsync({
+          eventId: event.id,
+          input: {
+            description: updatedParentDesc,
+          },
+        });
       } else {
         // Apply to all (or standalone event)
         let newReminderIso: string | null = null;
@@ -316,7 +277,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   };
 
   // Location parsing
-  const parsedLocation = event.location ? parseEventLocation(event.location) : null;
+  const parsedLocation = currentLocation ? parseEventLocation(currentLocation) : null;
 
   // RSVP statistics
   const rsvps = event.rsvps || [];
@@ -352,17 +313,16 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
     try {
       if (isRecurring && scope === 'this') {
         const occKey = formatDateKey(currentOccDate);
-        const currentExcluded = recurrenceConfig?.excludedDates || [];
-        const nextExcluded = currentExcluded.includes(occKey)
-          ? currentExcluded
-          : [...currentExcluded, occKey];
+        const exceptions = { ...(recurrenceConfig?.exceptions || {}) };
+        exceptions[occKey] = {
+          ...(exceptions[occKey] || { originalDate: occKey }),
+        };
         const updatedParentRecurrence: RecurrenceConfig = {
           ...(recurrenceConfig!),
-          excludedDates: nextExcluded,
+          exceptions,
         };
         const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
 
-        // 1. Exclude this occurrence from parent series
         await updateMutation.mutateAsync({
           eventId: event.id,
           input: {
@@ -370,84 +330,8 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           },
         });
 
-        // 2. Create standalone event for this occurrence
-        const standaloneConfig: RecurrenceConfig = {
-          ...(recurrenceConfig!),
-          frequency: 'none',
-          endType: 'never',
-          endDate: null,
-          isCustom: false,
-        };
-        const standaloneDesc = serializeRecurrence(standaloneConfig, cleanDesc);
-
-        const created = await createMutation.mutateAsync({
-          eventTitle: event.eventTitle,
-          description: standaloneDesc,
-          location: event.location || undefined,
-          startTime: occStartDate.toISOString(),
-          endTime: occEndDate.toISOString(),
-          reminderTime: event.reminderTime || undefined,
-        });
-
-        // 3. Cast vote on newly created standalone event
-        await rsvpMutation.mutateAsync({ eventId: created.id, status });
-      } else if (isRecurring && scope === 'future') {
-        const splitDay = new Date(
-          occStartDate.getFullYear(),
-          occStartDate.getMonth(),
-          occStartDate.getDate(),
-        );
-        const evOriginalStartDay = new Date(
-          evStart.getFullYear(),
-          evStart.getMonth(),
-          evStart.getDate(),
-        );
-
-        if (splitDay.getTime() > evOriginalStartDay.getTime()) {
-          const dayBefore = new Date(splitDay);
-          dayBefore.setDate(dayBefore.getDate() - 1);
-          dayBefore.setHours(23, 59, 59, 999);
-
-          const updatedParentRecurrence: RecurrenceConfig = {
-            ...(recurrenceConfig!),
-            endType: 'on_date',
-            endDate: dayBefore,
-          };
-          const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
-
-          // 1. Cập nhật sự kiện cũ kết thúc trước splitDate
-          await updateMutation.mutateAsync({
-            eventId: event.id,
-            input: {
-              description: updatedParentDesc,
-            },
-          });
-
-          // 2. Tạo chuỗi sự kiện mới bắt đầu từ splitDate
-          const childConfig: RecurrenceConfig = {
-            ...(recurrenceConfig!),
-            excludedDates: [],
-            cancelledDates: [],
-          };
-          const childDesc = serializeRecurrence(childConfig, cleanDesc);
-
-          const created = await createMutation.mutateAsync({
-            eventTitle: event.eventTitle,
-            description: childDesc,
-            location: event.location || undefined,
-            startTime: occStartDate.toISOString(),
-            endTime: occEndDate.toISOString(),
-            reminderTime: event.reminderTime || undefined,
-          });
-
-          // 3. Cast vote on child event
-          await rsvpMutation.mutateAsync({ eventId: created.id, status });
-        } else {
-          // Trùng hoặc trước ngày bắt đầu ban đầu: cập nhật tất cả
-          await rsvpMutation.mutateAsync({ eventId: event.id, status });
-        }
+        await rsvpMutation.mutateAsync({ eventId: event.id, status });
       } else {
-        // Cập nhật tất cả các lần
         await rsvpMutation.mutateAsync({ eventId: event.id, status });
       }
     } catch (err: any) {
@@ -478,7 +362,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
     if (direction === 'prev' && isPrevDisabled) return;
     if (direction === 'next' && isNextDisabled) return;
 
-    const target = getNextOrPrevOccurrence(currentOccDate, recurrenceConfig, direction);
+    const target = getNextOrPrevOccurrence(currentOccDate, recurrenceConfig, direction, rawMasterStart);
     const targetDay = new Date(target.getFullYear(), target.getMonth(), target.getDate());
 
     if (direction === 'prev' && targetDay.getTime() < evStartDay.getTime()) {
@@ -518,7 +402,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           {/* Left: Nút Quay lại dạng ngày tháng năm - Floating Pill Button */}
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => onClose(currentOccDate)}
             className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
             title="Quay lại Lịch"
           >
@@ -609,7 +493,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 isThisOccurrenceCancelled ? 'line-through opacity-70 text-rose-700 dark:text-rose-400' : ''
               }`}
             >
-              {event.eventTitle}
+              {currentTitle}
             </h2>
             {isThisOccurrenceCancelled && (
               <span className="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
@@ -659,15 +543,11 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           </div>
         </div>
 
-        {/* 2. Hàng Địa điểm (Icon MapPin / Video - đồng bộ màu xanh hệ thống) */}
+        {/* 2. Hàng Địa điểm (Icon MapPin cố định chuẩn vị trí) */}
         {parsedLocation && parsedLocation.text && (
           <div className="flex items-start gap-4 pt-4 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60">
             <div className="h-9 w-9 rounded-xl bg-circle-primary/10 flex items-center justify-center text-circle-sage dark:text-circle-dark-primary shrink-0 mt-0.5">
-              {parsedLocation.category === 'meet' ? (
-                <Video className="h-5 w-5" />
-              ) : (
-                <MapPin className="h-5 w-5" />
-              )}
+              <MapPin className="h-5 w-5" />
             </div>
             <div className="flex-1 min-w-0">
               <a
@@ -678,7 +558,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group inline-flex items-center gap-1.5 text-sm font-bold text-circle-charcoal dark:text-circle-dark-text hover:text-circle-sage dark:hover:text-circle-dark-primary transition-colors"
-                title={parsedLocation.url ? 'Mở liên kết cuộc họp' : 'Xem địa chỉ trên Google Maps'}
+                title={parsedLocation.url ? 'Mở liên kết' : 'Xem địa chỉ trên Google Maps'}
               >
                 <span className="truncate group-hover:underline">{parsedLocation.text}</span>
                 <ExternalLink className="h-4 w-4 shrink-0 text-circle-slate group-hover:text-circle-sage dark:group-hover:text-circle-dark-primary transition-colors" />
@@ -849,7 +729,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
               value={currentReminderValue}
               disabled={isThisOccurrenceCancelled || isUpdatingReminder}
               onChange={(e) => handleReminderSelectChange(e.target.value)}
-              className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-surface px-3 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text focus:outline-hidden focus:ring-1 focus:ring-circle-sage cursor-pointer disabled:opacity-50"
+              className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-surface px-3 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text focus:outline-none focus:ring-1 focus:ring-circle-primary cursor-pointer disabled:opacity-50"
             >
               <option value="none">Không nhắc</option>
               <option value="0">Khi sự kiện diễn ra</option>

@@ -661,6 +661,8 @@ export interface AddPhotosInput {
 
 export interface MediaHubMediaItem {
   id: string;
+  messageId?: string | null;
+  channelId?: string | null;
   fileUrl: string;
   fileName?: string | null;
   caption?: string | null;
@@ -685,6 +687,8 @@ export interface MediaHubMediaItem {
 
 export interface MediaHubLinkItem {
   id: string;
+  messageId?: string | null;
+  channelId?: string | null;
   url: string;
   domain: string;
   title?: string;
@@ -706,6 +710,8 @@ export interface MediaHubLinkItem {
 
 export interface MediaHubFileItem {
   id: string;
+  messageId?: string | null;
+  channelId?: string | null;
   fileUrl: string;
   fileName: string;
   fileSize?: number | null;
@@ -1138,6 +1144,7 @@ export interface PlanningSheetEntity {
 export interface CreatePlanningSheetInput {
   title: string;
   templateType?: string;
+  locale?: 'vi' | 'en';
   columns?: Array<string | { columnTitle: string; columnType?: string; columnConfig?: Record<string, unknown> }>;
   initialRows?: Array<Record<string | number, string>>;
   initialRowCount?: number;

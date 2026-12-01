@@ -1050,17 +1050,19 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   };
 
   // ĐÓNG PHÒNG QUAY & TỰ ĐỘNG GỬI KẾT QUẢ VÀO TIN NHẮN CHAT
-  const handleCloseStage = async () => {
-    const confirmMsg =
-      resultLines.length > 0
-        ? (locale === 'vi'
-            ? 'Đóng phòng quay và tự động gửi kết quả vào tin nhắn nhóm?'
-            : 'Close wheel stage and auto-share results to group chat?')
-        : (locale === 'vi'
-            ? 'Bạn có chắc chắn muốn đóng phòng quay trực tiếp?'
-            : 'Are you sure you want to end this live wheel stage?');
+  const handleCloseStage = async (skipConfirm = false) => {
+    if (!skipConfirm) {
+      const confirmMsg =
+        resultLines.length > 0
+          ? (locale === 'vi'
+              ? 'Đóng phòng quay và tự động gửi kết quả vào tin nhắn nhóm?'
+              : 'Close wheel stage and auto-share results to group chat?')
+          : (locale === 'vi'
+              ? 'Bạn có chắc chắn muốn đóng phòng quay trực tiếp?'
+              : 'Are you sure you want to end this live wheel stage?');
 
-    if (!window.confirm(confirmMsg)) return;
+      if (!window.confirm(confirmMsg)) return;
+    }
 
     try {
       const formattedResults =
@@ -1081,6 +1083,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
         results: formattedResults,
       });
       queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
+      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     } catch (err: any) {
       alert(err?.response?.data?.message || err?.message || 'Không thể đóng phòng quay');
     }
@@ -1512,7 +1515,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
               {/* Nút Đóng phòng (Chủ phòng) */}
               <button
                 type="button"
-                onClick={handleCloseStage}
+                onClick={() => setConfirmLeaveModalOpen(true)}
                 disabled={closeLiveMutation.isPending}
                 className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 shadow-sm font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer shrink-0"
                 title={locale === 'vi' ? 'Đóng phòng quay và gửi kết quả vào chat' : 'Close stage & share results'}
@@ -2432,7 +2435,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     type="button"
                     onClick={async () => {
                       setConfirmLeaveModalOpen(false);
-                      await handleCloseStage();
+                      await handleCloseStage(true);
                     }}
                     disabled={closeLiveMutation.isPending}
                     className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"

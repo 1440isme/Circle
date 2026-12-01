@@ -122,7 +122,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        className="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl glass-sheet p-6 shadow-xl animate-in zoom-in-95 duration-150"
+        className="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline p-6 shadow-2xl animate-in zoom-in-95 duration-150"
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline mb-4 shrink-0">
@@ -189,7 +189,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
                     setQuestion(tpl.question);
                     setOptions([...tpl.options]);
                   }}
-                  className="px-2.5 py-1 rounded-full text-[11px] font-medium border border-circle-hairline dark:border-circle-dark-hairline bg-black/5 dark:bg-white/5 hover:bg-circle-primary/10 hover:border-circle-primary/30 hover:text-circle-primary transition-all active:scale-95"
+                  className="px-3 py-1.5 rounded-full text-[11px] font-medium border border-transparent bg-white dark:bg-circle-dark-canvas hover:border-circle-primary hover:text-circle-primary hover:bg-circle-primary/5 transition-all active:scale-95 shadow-2xs text-circle-charcoal dark:text-circle-dark-text cursor-pointer"
                 >
                   {tpl.label}
                 </button>
@@ -208,7 +208,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={t.collab.pollQuestionPlaceholder}
               autoFocus
-              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-wash dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 focus:outline-none focus:border-circle-primary transition-all"
+              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 transition-all"
             />
           </div>
 
@@ -225,7 +225,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
                     value={opt}
                     onChange={(e) => handleOptionChange(idx, e.target.value)}
                     placeholder={t.collab.pollOptionPlaceholder.replace('{index}', String(idx + 1))}
-                    className="flex-1 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-wash dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 focus:outline-none focus:border-circle-primary transition-all"
+                    className="flex-1 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 transition-all"
                   />
                   {options.length > 2 && (
                     <button
@@ -263,7 +263,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
                 type="datetime-local"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
-                className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-wash dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-circle-primary transition-all"
+                className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text [color-scheme:light] dark:[color-scheme:dark] hover:border-circle-primary/60 focus:outline-none focus:border-circle-primary transition-all"
               />
             </div>
           </div>
@@ -316,7 +316,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
             type="submit"
             form="create-poll-chat-form"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-dark-canvas hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-white transition-all shadow-xs disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-circle-primary hover:bg-circle-sage text-white transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             {isSubmitting ? (
               <>

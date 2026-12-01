@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Camera,
   Trash2,
@@ -15,14 +16,16 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useLanguageStore } from '@/stores/language.store';
 import { useCircleStore } from '@/stores/circle.store';
-import { PROMINENT_QUICK_EMOJIS } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isMomentVideoUrl } from '@circle/shared';
 import {
+  MOMENT_KEYS,
   useMomentsFeedQuery,
   useCircleMomentsQuery,
   useReactMomentMutation,
   useDeleteMomentMutation,
   useReplyMomentMutation,
 } from '@/hooks/use-moment-queries';
+import { getSocket } from '@/lib/socket';
 import { CreateMomentModal } from './CreateMomentModal';
 import { MomentReactorsModal } from './MomentReactorsModal';
 import { MomentPipView } from './MomentPipView';
@@ -61,7 +64,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
   };
 
   // Queries
-  const { data: feedMoments = [], isLoading: isLoadingFeed } = useMomentsFeedQuery();
+  const { data: feedMoments = [], isLoading: isLoadingFeed } = useMomentsFeedQuery(!targetCircleId);
   const { data: circleMoments = [], isLoading: isLoadingCircle } = useCircleMomentsQuery(
     targetCircleId || null,
   );
@@ -72,6 +75,26 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
   const reactMutation = useReactMomentMutation();
   const deleteMutation = useDeleteMomentMutation();
   const replyMutation = useReplyMomentMutation();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleMomentRealtime = () => {
+      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+    };
+
+    socket.on('moment:new', handleMomentRealtime);
+    socket.on('moment:deleted', handleMomentRealtime);
+    socket.on('moment:reaction', handleMomentRealtime);
+
+    return () => {
+      socket.off('moment:new', handleMomentRealtime);
+      socket.off('moment:deleted', handleMomentRealtime);
+      socket.off('moment:reaction', handleMomentRealtime);
+    };
+  }, [queryClient]);
 
   const [expandedReplyId, setExpandedReplyId] = useState<string | null>(null);
   const [replyTexts, setReplyTexts] = useState<Record<string, string>>({});
@@ -256,11 +279,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
             const displayPip = isSwapped ? mainUrl : pipUrl;
             const activeCornerIndex = viewerPipCorners[moment.id] ?? cornerIndex;
 
-            const isVideo =
-              moment.mediaType === 'VIDEO' ||
-              Boolean(displayMain?.includes('.webm')) ||
-              Boolean(displayMain?.includes('.mp4')) ||
-              Boolean(displayMain?.startsWith('data:video/'));
+            const isVideo = isMomentVideoUrl(displayMain, moment.mediaType);
 
             return (
               <article

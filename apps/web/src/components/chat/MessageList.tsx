@@ -106,15 +106,33 @@ export const MessageList: React.FC<MessageListProps> = ({
     return () => clearInterval(interval);
   }, [targetPollId, messages, setTargetPollId]);
 
+  const scrollToTargetElement = (el: HTMLElement, targetId: string) => {
+    const container = containerRef.current || (el.closest('.overflow-y-auto') as HTMLElement);
+    if (container) {
+      let offset = 0;
+      let curr: HTMLElement | null = el;
+      while (curr && curr !== container) {
+        offset += curr.offsetTop;
+        curr = curr.offsetParent as HTMLElement;
+      }
+      const targetScrollTop = offset - (container.clientHeight / 2) + (el.clientHeight / 2);
+      container.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' });
+    } else {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    setHighlightedMessageId(targetId);
+    el.classList.add('ring-2', 'ring-circle-primary', 'shadow-lg', 'transition-all');
+    setTimeout(() => {
+      el.classList.remove('ring-2', 'ring-circle-primary', 'shadow-lg');
+      setHighlightedMessageId((curr) => (curr === targetId ? null : curr));
+    }, 2500);
+  };
+
   const handleJumpToMessage = (targetId: string) => {
     if (!targetId) return;
     const element = document.getElementById(`message-${targetId}`);
     if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setHighlightedMessageId(targetId);
-      setTimeout(() => {
-        setHighlightedMessageId((curr) => (curr === targetId ? null : curr));
-      }, 1800);
+      scrollToTargetElement(element, targetId);
     } else if (onJumpToMessage) {
       onJumpToMessage(targetId);
     }
@@ -122,10 +140,22 @@ export const MessageList: React.FC<MessageListProps> = ({
 
   const hasTarget = messages.some((message) => message.id === targetMessageId);
   useEffect(() => {
-    if (!targetMessageId || !hasTarget) return;
-    const frame = requestAnimationFrame(() => handleJumpToMessage(targetMessageId));
-    return () => cancelAnimationFrame(frame);
-  }, [targetMessageId, hasTarget]);
+    if (!targetMessageId) return;
+
+    let attempts = 0;
+    const interval = setInterval(() => {
+      attempts++;
+      const el = document.getElementById(`message-${targetMessageId}`);
+      if (el) {
+        clearInterval(interval);
+        scrollToTargetElement(el, targetMessageId);
+      } else if (attempts >= 30) {
+        clearInterval(interval);
+      }
+    }, 80);
+
+    return () => clearInterval(interval);
+  }, [targetMessageId, messages]);
 
   const lastMessage = messages.length > 0 ? messages[messages.length - 1] : null;
   const lastMessageId = lastMessage ? lastMessage.id : null;
@@ -156,7 +186,7 @@ export const MessageList: React.FC<MessageListProps> = ({
 
   // Auto-scroll to bottom on first render or when a new message is appended at the bottom
   useEffect(() => {
-    if (messages.length === 0 || isHistoryContext || hasTarget) return;
+    if (messages.length === 0 || isHistoryContext || hasTarget || Boolean(targetMessageId)) return;
 
     const lastMsg = messages[messages.length - 1];
     const isSenderMe = Boolean(

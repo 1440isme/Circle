@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
 import { MessageSquare, Pin, Users, Hash, WifiOff, Phone, Video, Radio, PhoneCall, PhoneOff, Calendar, Search, X, Loader2, MoreVertical, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { MessageEntity, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, MessageType } from '@circle/types';
@@ -44,6 +44,7 @@ interface ChannelChatViewProps {
   channelName: string;
   channelTopic?: string | null;
   circleId: string;
+  initialTargetMessageId?: string | null;
 }
 
 export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
@@ -51,6 +52,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   channelName,
   channelTopic,
   circleId,
+  initialTargetMessageId,
 }) => {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -75,13 +77,28 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   const [isSocketConnected, setIsSocketConnected] = useState(true);
   const [jumpTarget, setJumpTarget] = useState<{ channelId: string; messageId: string } | null>(null);
   const notificationMessageId = useCircleStore((state) => state.notificationMessageId);
+  const notificationChannelId = useCircleStore((state) => state.notificationChannelId);
   const targetMessageId = jumpTarget?.channelId === channelId ? jumpTarget.messageId : null;
 
+  // Single Source of Truth: URL Route Param target message
+  const processedRouteMessageIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialTargetMessageId) return;
+    if (processedRouteMessageIdRef.current === initialTargetMessageId) return;
+
+    processedRouteMessageIdRef.current = initialTargetMessageId;
+    setJumpTarget({ channelId, messageId: initialTargetMessageId });
+  }, [channelId, initialTargetMessageId]);
+
+  // Fallback: Global store notification message
   useEffect(() => {
     if (!notificationMessageId) return;
+    if (notificationChannelId && notificationChannelId !== channelId) return;
+
     setJumpTarget({ channelId, messageId: notificationMessageId });
     useCircleStore.getState().setNotificationMessageId(null);
-  }, [channelId, notificationMessageId]);
+    useCircleStore.getState().setNotificationChannelId(null);
+  }, [channelId, notificationMessageId, notificationChannelId]);
 
   useEffect(() => {
     if (!isHeaderMenuOpen && !isSearchOpen && !pendingRecallId) return;

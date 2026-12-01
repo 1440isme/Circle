@@ -13,6 +13,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { ChatService } from './chat.service';
+import { fetchLinkPreview } from './link-preview.util';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthUserData } from '@circle/types';
@@ -208,5 +209,21 @@ export class ChatController {
   ) {
     const locale = resolveLocale(circleLocale, acceptLanguage);
     return this.chatService.clearChannelHistory(user.id, channelId, dto, locale);
+  }
+
+  /**
+   * GET /api/v1/chat/link-preview — Fetch safe OpenGraph preview for a URL in chat
+   */
+  @Get('chat/link-preview')
+  @HttpCode(HttpStatus.OK)
+  async getLinkPreview(@Query('url') url?: string) {
+    const data = url ? await fetchLinkPreview(url) : null;
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'OK',
+      data,
+      timestamp: new Date().toISOString(),
+    };
   }
 }

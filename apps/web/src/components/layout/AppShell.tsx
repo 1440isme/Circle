@@ -3,6 +3,7 @@
 import React from 'react';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 import { Header } from '@/components/header/Header';
+import { AddCircleModal } from '@/components/circle/AddCircleModal';
 import { CreateCircleModal } from '@/components/circle/CreateCircleModal';
 import { JoinCircleModal } from '@/components/circle/JoinCircleModal';
 import { CircleManagementModal } from '@/components/circle/CircleManagementModal';
@@ -24,6 +25,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         <div className="flex-1 flex w-full h-full min-h-0 overflow-hidden">
           {children}
         </div>
+        <AddCircleModal />
         <CreateCircleModal />
         <JoinCircleModal />
         <CircleManagementModal />

@@ -212,17 +212,6 @@ export class CirclesService {
         },
       });
 
-      // Assign selected friends as MEMBERs
-      for (const friendId of uniqueMemberIds) {
-        await tx.circleMember.create({
-          data: {
-            circleId: circle.id,
-            userId: friendId,
-            role: MemberRole.MEMBER,
-          },
-        });
-      }
-
       // Create default general text channel
       const defaultChannel = await tx.channel.create({
         data: {
@@ -239,12 +228,14 @@ export class CirclesService {
       };
     });
 
-    await this.invalidateMembershipCache(newCircle.id, [userId, ...uniqueMemberIds]);
+    await this.invalidateMembershipCache(newCircle.id, [userId]);
     if (uniqueMemberIds.length) {
-      await this.notificationEvents?.notifyCircle({
-        circleId: newCircle.id, actorId: userId, targetId: newCircle.id,
-        userIds: uniqueMemberIds, type: NotificationType.CIRCLE_INVITE,
-      });
+      await this.notificationEvents?.notifyCircleInvite(
+        userId,
+        newCircle.id,
+        uniqueMemberIds,
+        newCircle.inviteCode,
+      );
     }
 
     return {
@@ -254,7 +245,7 @@ export class CirclesService {
       data: {
         ...newCircle,
         role: MemberRole.OWNER,
-        memberCount: 1 + uniqueMemberIds.length,
+        memberCount: 1,
       },
     };
   }

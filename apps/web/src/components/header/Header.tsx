@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Bell, LogOut, User as UserIcon, Sliders, AtSign, Menu, Users, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCircleStore } from '../../stores/circle.store';
@@ -20,8 +21,10 @@ function getInitials(name: string): string {
 }
 
 export const Header: React.FC = () => {
+  const router = useRouter();
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const activeCircle = useCircleStore((s) => s.activeCircle);
+  const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
   const isMobileDrawerOpen = useCircleStore((s) => s.isMobileDrawerOpen);
   const setMobileDrawerOpen = useCircleStore((s) => s.setMobileDrawerOpen);
   const t = useLanguageStore((s) => s.t);
@@ -116,8 +119,12 @@ export const Header: React.FC = () => {
       <header className="pointer-events-none fixed top-0 left-0 right-0 z-40 flex items-center justify-between p-3 sm:p-3.5 w-full bg-transparent border-0 shadow-none transition-colors">
         {/* Top-Left: Floating Brand Capsule Pill + Mobile Sidebar Toggle */}
         <div className="pointer-events-auto flex items-center gap-2">
-          <Link
-            href="/chat"
+          <button
+            type="button"
+            onClick={() => {
+              setActiveCircle(null);
+              router.push('/chat');
+            }}
             className="inline-flex h-9 sm:h-10 items-center gap-2 pl-1 sm:pl-1.5 pr-3.5 sm:pr-4 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 shadow-xs hover:border-circle-slate dark:hover:border-circle-dark-muted transition-all select-none group active:scale-95"
             title={t.common.appName}
           >
@@ -127,7 +134,7 @@ export const Header: React.FC = () => {
             <span className="text-sm sm:text-[15px] font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text">
               {t.common.appName}
             </span>
-          </Link>
+          </button>
 
           {isAuthenticated && activeCircle && (
             <button
