@@ -1,7 +1,6 @@
 ﻿import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   useWindowDimensions,
@@ -11,6 +10,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import { WebView } from 'react-native-webview';
 import {
   X,

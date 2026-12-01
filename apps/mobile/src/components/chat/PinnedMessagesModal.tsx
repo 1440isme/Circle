@@ -2,12 +2,12 @@ import React from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   Image as RNImage,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Pin, Image as ImageIcon } from 'lucide-react-native';
 

@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../src/components/ui/UserTypography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MobileMyReports } from '../src/components/moderation/MobileMyReports';
 import { MobileSupportPanel } from '../src/components/support/MobileSupportPanel';

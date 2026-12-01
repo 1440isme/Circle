@@ -1,6 +1,7 @@
 import { Flag } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ModerationSummary } from '@circle/types';
 import { mobileApiRequest } from '../../services/api';

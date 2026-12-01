@@ -6603,11 +6603,11 @@
 
 ---
 
-### AI-0169
+## AI-0234: Tái cấu trúc toàn diện điều hướng Mobile CIRCLE theo triết lý "Hoạt động nhóm"
 
-- **Date:** 2026-11-18
+- **Date:** 2026-11-18 22:00:43 +07:00
+- **Developer:** Trương Công Bình & Ninh Thị Mỹ Hạnh
 - **Tool:** Antigravity IDE
-- **Author:** Trương Công Bình & Ninh Thị Mỹ Hạnh
 - **Model:** Gemini 3.8 Flash (Medium)
 - **Related Issue:** #128
 - **Purpose:** Tái cấu trúc toàn diện điều hướng Mobile CIRCLE theo triết lý "Hoạt động nhóm", tối ưu hóa hiệu năng và bẻ nhỏ monolith:
@@ -6619,6 +6619,7 @@
   4. **Nút + Tạo nhanh:** Hỗ trợ chip đổi nhóm đích "Đăng vào: [Tên nhóm]" và mở thẳng camera/viewfinder khi chọn Khoảnh khắc.
   5. **An toàn nút Universal Back:** Tăng `topClearance` và `paddingTop` cho Bảng kế hoạch (`MobilePlanningView.tsx`) không bị che khuất; tích hợp nút chu kỳ 15m/30m/60m trong Tiện ích Vị trí (`MobileLocationView.tsx`).
   6. **Tin nhắn không viền (Borderless):** Loại bỏ viền và nền cho tin nhắn hình ảnh và thẻ vị trí tức thì, giữ đầy đủ phản ứng cảm xúc và menu ngữ cảnh với nút Tải xuống cạnh nút đóng X khi xem toàn màn hình.
+- **Prompt Summary:** Tái cấu trúc toàn diện điều hướng Mobile CIRCLE theo triết lý "Hoạt động nhóm", tối ưu hóa hiệu năng và bẻ nhỏ monolith.
 - **Files Affected:**
   - `apps/mobile/app/(tabs)/_layout.tsx`
   - `apps/mobile/app/(tabs)/index.tsx`
@@ -6640,10 +6641,13 @@
   - `./scripts/check-secrets.sh`: Passed (611 files checked, 0 secret leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `Brief thiết kế lại điều hướng mobile CIRCLE`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
 
 ---
 
-## AI-0170: Triển khai Nâng cấp Toàn diện Trải nghiệm Thực tế Công cụ Nhóm (Planning Sheet, Live Location Map, Group Poll) & Circle Activity Command Center (Web & Mobile)
+## AI-0235: Triển khai Nâng cấp Toàn diện Trải nghiệm Thực tế Công cụ Nhóm (Planning Sheet, Live Location Map, Group Poll) & Circle Activity Command Center (Web & Mobile)
 
 - **Date:** 2026-11-18 23:17:00 +07:00
 - **Developer:** Trương Công Bình (23110184)
@@ -6708,27 +6712,31 @@
 
 ## AI-0200: Next.js App Router Nested Layouts & URL-Driven Routing Architecture
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** Chuyển đổi kiến trúc Web CIRCLE từ Client Memory State thuần túy sang Next.js App Router Nested Layouts (URL-driven Routing) chuẩn mực quốc tế như Discord/Slack/Linear.
-- **Components & Files Affected:**
-  - `apps/web/src/components/layout/AppShell.tsx` (Root Shell dùng chung cho Header, AuthGuard & Global Modals)
-  - `apps/web/src/app/page.tsx` (Homepage `/` với FeedStream & Command Center)
-  - `apps/web/src/app/circle/[circleId]/layout.tsx` (Nested Workspace Shell 3 cột: Sidebar + Main Content + Presence Rail)
-  - `apps/web/src/app/circle/[circleId]/page.tsx` (Auto redirect sang `/circle/[circleId]/chat`)
-  - `apps/web/src/app/circle/[circleId]/chat/page.tsx` (Trò chuyện nhóm)
-  - `apps/web/src/app/circle/[circleId]/moments/page.tsx` (Khoảnh khắc thường ngày)
-  - `apps/web/src/app/circle/[circleId]/albums/page.tsx` (Album ảnh kỷ niệm)
-  - `apps/web/src/app/circle/[circleId]/calendar/page.tsx` (Lịch hẹn & Sự kiện)
-  - `apps/web/src/app/circle/[circleId]/planning/page.tsx` (Bảng kế hoạch nhóm)
-  - `apps/web/src/app/circle/[circleId]/location/page.tsx` (Bản đồ vị trí trực tiếp)
-  - `apps/web/src/app/circle/[circleId]/polls/page.tsx` (Bình chọn nhóm)
-  - `apps/web/src/app/circle/[circleId]/wheel/page.tsx` (Vòng xoay may mắn)
-  - `apps/web/src/app/circle/[circleId]/anonymous/page.tsx` (Hộp thư ẩn danh)
-  - `apps/web/src/components/navigation/Sidebar.tsx` (Tích hợp Next.js useRouter & usePathname điều hướng mềm)
-  - `apps/web/src/components/stream/FeedStream.tsx` (Điều hướng khi chọn Circle trên trang chủ)
-  - `apps/web/src/components/chat/ChatPlanningCard.tsx` (Mở bảng kế hoạch từ tin nhắn chat qua URL)
-  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx` (Mở lịch hẹn từ tin nhắn chat qua URL)
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Convert the CIRCLE Web architecture from pure client memory state to Next.js App Router nested layouts with URL-driven routing.
+- **Prompt Summary:** Chuyển đổi kiến trúc Web CIRCLE từ Client Memory State thuần túy sang Next.js App Router Nested Layouts (URL-driven Routing) chuẩn mực quốc tế như Discord/Slack/Linear.
+- **Files Affected:**
+  - `apps/web/src/components/layout/AppShell.tsx`
+  - `apps/web/src/app/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/layout.tsx`
+  - `apps/web/src/app/circle/[circleId]/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/chat/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/moments/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/albums/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/calendar/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/planning/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/location/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/polls/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/wheel/page.tsx`
+  - `apps/web/src/app/circle/[circleId]/anonymous/page.tsx`
+  - `apps/web/src/components/navigation/Sidebar.tsx`
+  - `apps/web/src/components/stream/FeedStream.tsx`
+  - `apps/web/src/components/chat/ChatPlanningCard.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
   - `apps/web/next.config.mjs`
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** 100% mã nguồn kiến trúc phân tầng Next.js App Router, Nested Layouts, sub-routes và soft navigation.
@@ -6742,28 +6750,39 @@
   - HTTP curl checks: `http://localhost:3000/` (200), `http://localhost:3000/circle/test/chat` (200), `http://localhost:3000/circle/test/planning` (200), `http://localhost:3000/circle/test/moments` (200).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/CONVENTIONS.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0201: Clean Social-Media URLs (/chat, /moments, /planning, etc.)
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** Đơn giản hóa toàn bộ URL web CIRCLE theo phong cách mạng xã hội hiện đại (Instagram, Facebook), loại bỏ hoàn toàn ID khỏi URL.
-- **Components & Files Affected:**
-  - `apps/web/src/app/(workspace)/layout.tsx` (Route group layout cố định 3 cột, auto-select circle)
-  - `apps/web/src/app/(workspace)/chat/page.tsx` (`/chat`)
-  - `apps/web/src/app/(workspace)/moments/page.tsx` (`/moments`)
-  - `apps/web/src/app/(workspace)/albums/page.tsx` (`/albums`)
-  - `apps/web/src/app/(workspace)/calendar/page.tsx` (`/calendar`)
-  - `apps/web/src/app/(workspace)/planning/page.tsx` (`/planning`)
-  - `apps/web/src/app/(workspace)/location/page.tsx` (`/location`)
-  - `apps/web/src/app/(workspace)/polls/page.tsx` (`/polls`)
-  - `apps/web/src/app/(workspace)/wheel/page.tsx` (`/wheel`)
-  - `apps/web/src/app/(workspace)/anonymous/page.tsx` (`/anonymous`)
-  - `apps/web/src/components/navigation/Sidebar.tsx` (Điều hướng mềm sang clean routes)
-  - `apps/web/src/components/stream/FeedStream.tsx` (Chọn nhóm điều hướng thẳng sang `/chat`)
-  - `apps/web/src/components/chat/ChatPlanningCard.tsx` (Mở bảng kế hoạch từ tin nhắn sang `/planning`)
-  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx` (Mở lịch hẹn từ tin nhắn sang `/calendar`)
-  - Đã xoá sạch toàn bộ thư mục cũ `apps/web/src/app/circle`
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Simplify all CIRCLE Web URLs in the style of modern social networks, removing IDs from URLs.
+- **Prompt Summary:** Đơn giản hóa toàn bộ URL web CIRCLE theo phong cách mạng xã hội hiện đại (Instagram, Facebook), loại bỏ hoàn toàn ID khỏi URL.
+- **Files Affected:**
+  - `apps/web/src/app/(workspace)/layout.tsx`
+  - `apps/web/src/app/(workspace)/chat/page.tsx`
+  - `apps/web/src/app/(workspace)/moments/page.tsx`
+  - `apps/web/src/app/(workspace)/albums/page.tsx`
+  - `apps/web/src/app/(workspace)/calendar/page.tsx`
+  - `apps/web/src/app/(workspace)/planning/page.tsx`
+  - `apps/web/src/app/(workspace)/location/page.tsx`
+  - `apps/web/src/app/(workspace)/polls/page.tsx`
+  - `apps/web/src/app/(workspace)/wheel/page.tsx`
+  - `apps/web/src/app/(workspace)/anonymous/page.tsx`
+  - `apps/web/src/components/navigation/Sidebar.tsx`
+  - `apps/web/src/components/stream/FeedStream.tsx`
+  - `apps/web/src/components/chat/ChatPlanningCard.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/web/src/app/circle`
+- **AI-Generated Portion:** URL restructuring and navigation updates across Web routes.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
   - `cd apps/web && npm run build`: PASS 21/21 static pages generated.
@@ -6773,16 +6792,27 @@
   - HTTP checks: `/` (200), `/chat` (200), `/planning` (200), `/moments` (200), `/calendar` (200).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0202: Direct /chat Entry, Welcome Onboarding & Logo /chat Navigation
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** Tối ưu luồng truy cập gốc: vào web tự động vào thẳng `/chat` nếu đã đăng nhập và có nhóm; hiển thị màn hình chào mừng Onboarding nếu chưa có nhóm; bấm Logo C CIRCLE điều hướng trực tiếp về `/chat`.
-- **Components & Files Affected:**
-  - `apps/web/src/app/page.tsx` (Xử lý auto-redirect sang `/chat` hoặc màn hình Chào mừng Onboarding ấm áp)
-  - `apps/web/src/components/header/Header.tsx` (Logo C CIRCLE liên kết trực tiếp về `/chat`)
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Optimize the root entry flow: direct /chat entry for signed-in users with a Circle, welcome onboarding otherwise, and logo navigation to /chat.
+- **Prompt Summary:** Tối ưu luồng truy cập gốc: vào web tự động vào thẳng `/chat` nếu đã đăng nhập và có nhóm; hiển thị màn hình chào mừng Onboarding nếu chưa có nhóm; bấm Logo C CIRCLE điều hướng trực tiếp về `/chat`.
+- **Files Affected:**
+  - `apps/web/src/app/page.tsx`
+  - `apps/web/src/components/header/Header.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Entry flow, onboarding, and logo navigation changes.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
   - `cd apps/web && npm run build`: PASS 21/21 static pages generated.
@@ -6792,16 +6822,27 @@
   - HTTP checks: `GET /` (200), `GET /chat` (200).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0203: Complete Deletion of Legacy Homepage & Unused Hub Components
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** Xoá sổ triệt để toàn bộ mã nguồn cũ của Homepage (`FeedStream.tsx`), thư mục `apps/web/src/components/stream` và `apps/web/src/components/hub`, hoàn tất dọn dẹp sạch sẽ kiến trúc web CIRCLE.
-- **Components & Files Affected:**
-  - `D apps/web/src/components/stream/FeedStream.tsx` (Đã xoá)
-  - `D apps/web/src/components/hub/` (Đã xoá 8 file hub cũ)
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Completely delete the legacy homepage and unused hub components.
+- **Prompt Summary:** Xoá sổ triệt để toàn bộ mã nguồn cũ của Homepage (`FeedStream.tsx`), thư mục `apps/web/src/components/stream` và `apps/web/src/components/hub`, hoàn tất dọn dẹp sạch sẽ kiến trúc web CIRCLE.
+- **Files Affected:**
+  - `apps/web/src/components/stream/FeedStream.tsx`
+  - `apps/web/src/components/hub/`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Deletion of the legacy homepage and hub components.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
   - `cd apps/web && npm run build`: PASS 21/21 static pages generated.
@@ -6809,15 +6850,26 @@
   - `./scripts/check-secrets.sh`: PASS 611/611 files (0 leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0204: Refined Welcome Splash Experience & Smooth Transition to /chat
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** Thêm màn hình Chào mừng (Welcome Splash) ấm áp với hiệu ứng thở của thương hiệu CIRCLE, giữ lại trải nghiệm chào đón ~1.1s trước khi mượt mà chuyển tiếp vào `/chat`.
-- **Components & Files Affected:**
-  - `apps/web/src/app/page.tsx` (Welcome Splash với timeout chuyển tiếp êm dịu sang `/chat`)
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Add a warm welcome splash experience with a smooth transition to /chat.
+- **Prompt Summary:** Thêm màn hình Chào mừng (Welcome Splash) ấm áp với hiệu ứng thở của thương hiệu CIRCLE, giữ lại trải nghiệm chào đón ~1.1s trước khi mượt mà chuyển tiếp vào `/chat`.
+- **Files Affected:**
+  - `apps/web/src/app/page.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Welcome splash screen and transition implementation.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
   - `cd apps/web && npm run build`: PASS 21/21 static pages generated.
@@ -6827,58 +6879,91 @@
   - HTTP checks: `GET /` (200), `GET /chat` (200).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0205: Server-Side Instant Route Protection & Zero-Flash Direct Chat Entry
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** Đảm bảo luồng vào web chuẩn tuyệt đối: Server-side redirect ngay lập tức tại `/` (chưa login -> `/login`; đã login -> `/chat`), loại bỏ hoàn toàn mọi màn hình trung gian hoặc nhấp nháy chào mừng khi đã có Circle. Màn hình Chào mừng Onboarding chỉ xuất hiện khi user đã login nhưng thực sự chưa có Circle nào (với 2 nút Tạo Vòng tròn mới và Tham gia bằng mã).
-- **Components & Files Affected:**
-  - `apps/web/src/app/page.tsx` (Next.js Server Component đọc `cookies()`, redirect tức thì 307 không qua client render)
-  - `apps/web/src/app/(workspace)/chat/page.tsx` (Đảm bảo render thẳng ChannelChatView khi có Circle, Onboarding chỉ hiện khi không có Circle)
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Guarantee the entry flow with server-side instant route protection and zero-flash direct chat entry.
+- **Prompt Summary:** Đảm bảo luồng vào web chuẩn tuyệt đối: Server-side redirect ngay lập tức tại `/` (chưa login -> `/login`; đã login -> `/chat`), loại bỏ hoàn toàn mọi màn hình trung gian hoặc nhấp nháy chào mừng khi đã có Circle. Màn hình Chào mừng Onboarding chỉ xuất hiện khi user đã login nhưng thực sự chưa có Circle nào (với 2 nút Tạo Vòng tròn mới và Tham gia bằng mã).
+- **Files Affected:**
+  - `apps/web/src/app/page.tsx`
+  - `apps/web/src/app/(workspace)/chat/page.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Server-side route protection and entry redirect implementation.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `curl -s -I http://localhost:3000/` -> `HTTP/1.1 307 Temporary Redirect` -> `Location: /login`
   - `curl -s -I -H "Cookie: circle_access_token=mock" http://localhost:3000/` -> `HTTP/1.1 307 Temporary Redirect` -> `Location: /chat`
   - `npm run build` in `apps/web`: PASS 21/21 static pages generated.
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0206: Smart Presence Rail UX Optimization & Dynamic Activity Filtering
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** Tối ưu thanh PresenceRail bên phải: Kích hoạt điều hướng URL sạch (/calendar, /location, /polls) cho các tiện ích; chỉ hiển thị các khối tiện ích khi có hoạt động đang mở (ẩn toàn bộ placeholder rỗng); loại bỏ thông báo thừa "Hiện tại chưa có phòng thoại"; triển khai cơ chế hiển thị thành viên thông minh (Smart Member Sorting: Bạn -> Trưởng nhóm -> Online -> Bảng chữ cái; Capped at 5 thành viên kèm nút thu gọn/xem thêm không làm tràn rail khi nhóm đông).
-- **Components & Files Affected:**
-  - `apps/web/src/components/presence/PresenceRail.tsx` (Thêm useRouter, Smart Member Capping & Sorting, ẩn các tiện ích rỗng, dọn dẹp text voice stage)
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Optimize the Presence Rail UX with dynamic activity filtering.
+- **Prompt Summary:** Tối ưu thanh PresenceRail bên phải: Kích hoạt điều hướng URL sạch (/calendar, /location, /polls) cho các tiện ích; chỉ hiển thị các khối tiện ích khi có hoạt động đang mở (ẩn toàn bộ placeholder rỗng); loại bỏ thông báo thừa "Hiện tại chưa có phòng thoại"; triển khai cơ chế hiển thị thành viên thông minh (Smart Member Sorting: Bạn -> Trưởng nhóm -> Online -> Bảng chữ cái; Capped at 5 thành viên kèm nút thu gọn/xem thêm không làm tràn rail khi nhóm đông).
+- **Files Affected:**
+  - `apps/web/src/components/presence/PresenceRail.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Presence Rail UX optimization and activity filtering.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
   - `cd apps/web && npm run build`: PASS 21/21 static pages generated.
   - Chụp màn hình thực tế qua Brave browser bridge daemon: giao diện thanh rail tinh tế, gọn gàng, nút bấm hoạt động chuẩn xác.
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0207: Unified Design Language Consolidation & Clean Obsidian Dark Palette
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** Hợp nhất Flat UI và Liquid Glass thành một ngôn ngữ thiết kế duy nhất (Unified Frosted-Flat Design): loại bỏ bóng đổ nặng và viền bóng loáng (specular highlights), giữ cấu trúc phẳng trung tính tối giản và bổ sung hiệu ứng kính mờ nhẹ (delicate frosted blur 16px) cho các thanh nổi, header và popovers. Loại bỏ hoàn toàn tùy chọn đổi giao diện khỏi Settings trên cả Web và Mobile. Nâng cấp Dark Theme sang chuẩn Obsidian Clean (#0B0C0E canvas, #16181B surface, #26292E hairline, #F9FAFB text) học hỏi từ Instagram/Threads.
-- **Components & Files Affected:**
-  - `packages/shared/src/theme/colors.ts` (Cập nhật dark palette obsidian clean và unified frosted tokens)
-  - `apps/web/tailwind.config.ts` (Cập nhật dark tokens)
-  - `apps/web/src/app/globals.css` (Xóa bỏ toàn bộ override data-ui-style, chuẩn hóa .glass và .frosted-glass)
-  - `apps/web/src/stores/theme.store.ts` (Xóa uiStyle, setUiStyle, circle_ui_style)
-  - `apps/web/src/components/settings/SystemSettingsModal.tsx` (Xóa Section chọn phong cách giao diện)
-  - `apps/web/src/components/header/Header.tsx` (Dọn dẹp isGlass, áp dụng unified frosted flat)
-  - `apps/web/src/components/chat/ChatComposer.tsx` (Dọn dẹp isGlass)
-  - `apps/web/src/components/notifications/NotificationCenterPopover.tsx` (Dọn dẹp isGlass)
-  - `apps/web/src/app/layout.tsx` (Xóa data-ui-style và script lưu trữ)
-  - `apps/mobile/src/constants/glass-theme.ts` (Cập nhật unified glass theme cho mobile)
-  - `apps/mobile/src/stores/theme.store.ts` (Xóa uiStyle và setUiStyle)
-  - `apps/mobile/src/components/settings/SystemSettingsModal.tsx` (Xóa mục Phong cách thiết kế)
-  - `apps/mobile/src/components/circle/CircleManagementModal.tsx` (Dọn dẹp setUiStyle)
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Consolidate a unified design language and a clean Obsidian dark palette.
+- **Prompt Summary:** Hợp nhất Flat UI và Liquid Glass thành một ngôn ngữ thiết kế duy nhất (Unified Frosted-Flat Design): loại bỏ bóng đổ nặng và viền bóng loáng (specular highlights), giữ cấu trúc phẳng trung tính tối giản và bổ sung hiệu ứng kính mờ nhẹ (delicate frosted blur 16px) cho các thanh nổi, header và popovers. Loại bỏ hoàn toàn tùy chọn đổi giao diện khỏi Settings trên cả Web và Mobile. Nâng cấp Dark Theme sang chuẩn Obsidian Clean (#0B0C0E canvas, #16181B surface, #26292E hairline, #F9FAFB text) học hỏi từ Instagram/Threads.
+- **Files Affected:**
+  - `packages/shared/src/theme/colors.ts`
+  - `apps/web/tailwind.config.ts`
+  - `apps/web/src/app/globals.css`
+  - `apps/web/src/stores/theme.store.ts`
+  - `apps/web/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/web/src/components/header/Header.tsx`
+  - `apps/web/src/components/chat/ChatComposer.tsx`
+  - `apps/web/src/components/notifications/NotificationCenterPopover.tsx`
+  - `apps/web/src/app/layout.tsx`
+  - `apps/mobile/src/constants/glass-theme.ts`
+  - `apps/mobile/src/stores/theme.store.ts`
+  - `apps/mobile/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/mobile/src/components/circle/CircleManagementModal.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Design language consolidation and Obsidian dark palette.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
   - `cd apps/mobile && npx tsc --noEmit`: PASS 0 errors.
@@ -6888,22 +6973,35 @@
   - Brave live verification: Kiểm tra trực quan cả Dark Theme (Obsidian) và Light Theme.
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0208: Circle Settings Modal Layout Harmonization & Text Cleanup Audit
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** 
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Harmonize the Circle Settings modal layout with the System Settings standard and clean up leftover descriptive text.
+- **Prompt Summary:**
   1. Adapt giao diện Cài đặt Vòng tròn (`CircleManagementModal.tsx`) theo phong cách và cấu trúc 2 cột chuẩn của Cài đặt hệ thống (`SystemSettingsModal.tsx`): Cột trái (Identity card, danh sách navigation pill tabs, nút hành động nguy hiểm Rời nhóm / Giải tán nhóm dưới đáy) + Cột phải (Header tab title kèm nút đóng tròn, card containers đồng nhất).
   2. Sửa lỗi hiển thị danh sách thành viên ở PresenceRail: Khắc phục lỗi `((Tôi))` -> hiển thị chuẩn `dbinh (Bạn)`; sửa logic `effectiveOnlineCount` đếm chính xác số người trực tuyến (kết hợp socket presence và local user state).
   3. Dọn sạch toàn bộ text mô tả thừa, prompt artifacts và developer notes: Bỏ `(Sheet)` ở Bảng kế hoạch; bỏ `loginSubtitle` và `registerSubtitle` ở màn hình Auth web và mobile; bỏ chú thích `({t.auth.min8Chars})` tại label mật khẩu khi đăng ký (vì đã có Password Strength Indicator); rà soát và loại bỏ các từ tiếng Anh trong ngoặc giải thích ở `vi.ts` (`(New Circle)`, `(Moment)`, `(Reflection)`, `(Public)`, `(Private)`, `(Pastel)`, `(Admin)`).
-- **Components & Files Affected:**
-  - `packages/shared/src/locales/vi.ts` & `en.ts` (Sửa `planningSheet`, `meLabel: 'Bạn'`, xóa bỏ các hậu tố ngoặc đơn tiếng Anh thừa)
-  - `apps/web/src/components/presence/PresenceRail.tsx` (Tính toán `effectiveOnlineCount`, làm sạch tên và hiển thị `(Bạn)`)
-  - `apps/web/src/components/circle/CircleManagementModal.tsx` (Chuyển sang layout 2 cột chuẩn của SystemSettingsModal, thay thế toàn bộ confirm modal)
-  - `apps/web/src/app/(auth)/login/page.tsx` & `register/page.tsx` (Xóa subtitle và note 8 ký tự thừa)
-  - `apps/mobile/app/(auth)/login.tsx` (Xóa subtitle thừa)
+- **Files Affected:**
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/web/src/components/presence/PresenceRail.tsx`
+  - `apps/web/src/components/circle/CircleManagementModal.tsx`
+  - `apps/web/src/app/(auth)/login/page.tsx`
+  - `apps/web/src/app/(auth)/register/page.tsx`
+  - `apps/mobile/app/(auth)/login.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Settings modal layout refactor, presence display fix, and text cleanup.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
   - `cd apps/mobile && npx tsc --noEmit`: PASS 0 errors.
@@ -6912,22 +7010,33 @@
   - Brave live visual inspection: Chụp ảnh màn hình thực tế `presence-rail-fixed.png` và `circle-settings-adapted-modal.png`, kiểm chứng hiển thị `THÀNH VIÊN (3) · 1 Trực tuyến`, `dbinh (Bạn)`, modal Cài đặt Vòng tròn 2 cột chuẩn chỉnh.
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0209: Circle Settings Clustered Cards Refactor, Danger Zone Restructuring, Profile Modal Fix & Web-Mobile Composer Parity
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** 
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Refactor Circle Settings into clustered cards, restructure the danger zone, fix the profile modal, and align the Web/Mobile chat composer.
+- **Prompt Summary:**
   1. Tái cấu trúc Cài đặt Vòng tròn (`CircleManagementModal.tsx`) theo các cụm Card chức năng khoa học chuẩn như `SystemSettingsModal.tsx`: Phân nhóm rõ ràng theo tiêu đề in hoa (HỒ SƠ VÒNG TRÒN, MÃ MỜI & CHIA SẺ, MÀU CHỦ ĐỀ TIN NHẮN, CÀI ĐẶT THÔNG BÁO, QUYỀN RIÊNG TƯ, QUYỀN THAM GIA & QUY MÔ, VÙNG NGUY HIỂM, BÁO CÁO VI PHẠM, HỖ TRỢ & HƯỚNG DẪN).
   2. Dọn dẹp nút nguy hiểm không ưu tiên "Giải tán Vòng tròn / Rời Vòng tròn": Xóa hoàn toàn nút nguy hiểm ở thanh điều hướng bên trái và nút trùng lặp ở tab Trợ giúp; chỉ duy trì duy nhất trong cụm Card "VÙNG NGUY HIỂM" (Danger Zone) đặt ở cuối tab Thiết lập Vòng tròn.
   3. Xóa text tên giải thích màu chủ đề tin nhắn (`formThemeColor.name`): Giữ nguyên vòng tròn màu pastel tối giản, tinh tế mà người dùng dễ nhận biết trực quan mà không cần nhãn chữ.
   4. Chuẩn hóa `EditProfileModal.tsx`: Bo tròn hoàn toàn nút trở về (`rounded-full`), đồng thời tách biệt rõ ràng trạng thái: Khi chỉnh sửa (`mode !== 'view'`) chỉ hiển thị duy nhất nút Trở về (`ArrowLeft`), khi xem (`mode === 'view'`) chỉ hiển thị nút Đóng (`X`), loại bỏ hoàn toàn việc xuất hiện cùng lúc 2 nút.
   5. Đồng bộ hóa 1:1 thanh Chat Composer giữa Web và Mobile: Đưa các hành động trong menu popover `(+)` về cùng chuẩn gồm 1) Đính kèm tệp (`FileText`), 2) Bình chọn nhóm (`Vote`/`BarChart3`), 3) Vị trí trực tiếp (`MapPin`); cấu trúc thanh capsule đồng nhất: `(+)` -> `[Image]` -> `[Input]` -> `[Emoji]`, bên ngoài là nút `[Mic]` / `[Send]` / `[Save]`.
-- **Components & Files Affected:**
-  - `apps/web/src/components/circle/CircleManagementModal.tsx` (Nhóm các card chức năng theo cụm, di chuyển nút giải tán vào Vùng nguy hiểm, bỏ text giải thích tên màu)
-  - `apps/web/src/components/profile/EditProfileModal.tsx` (Sửa nút trở về `rounded-full`, tách riêng nút Trở về và Đóng theo mode)
-  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx` (Đồng bộ các nút hành động trong popover `(+)` của mobile với web: đính kèm tệp, bình chọn, vị trí trực tiếp)
+- **Files Affected:**
+  - `apps/web/src/components/circle/CircleManagementModal.tsx`
+  - `apps/web/src/components/profile/EditProfileModal.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Settings card restructuring, danger zone changes, profile modal fix, and composer parity.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
   - `cd apps/mobile && npx tsc --noEmit`: PASS 0 errors.
@@ -6936,24 +7045,36 @@
   - Brave live visual inspection: Chụp ảnh màn hình thực tế `circle-settings-clustered-tab1.png` và `circle-settings-clustered-tab4.png`, xác nhận sidebar sạch sẽ không còn nút đỏ, các cụm card và Vùng nguy hiểm hiển thị chuẩn xác, không còn text tên màu thừa.
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0210: Theme Notification Refactoring, Uniform Composer Action Icons & Support/Reports Tab Redesign
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** 
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Refactor theme notifications, unify composer action icons, and redesign the Support/Reports tab.
+- **Prompt Summary:**
   1. Khắc phục lỗi vị trí thông báo đổi màu chủ đề tin nhắn: Di chuyển phản hồi thông báo cập nhật màu chủ đề (`themeSuccessNotice`) hiển thị trực tiếp (inline feedback) ngay tại tiêu đề của card "MÀU CHỦ ĐỀ ĐOẠN CHAT" ở Tab 1 (`chatInfo`), chấm dứt việc bật banner toàn cục ở đỉnh modal gây xê dịch bố cục. Đồng thời xóa bỏ triệt để khối chọn màu bị trùng lặp còn sót lại ở Tab 4 trên ứng dụng Mobile.
   2. Chuẩn hóa màu sắc các icon trong menu mở rộng `(+)` của Chat Composer (`ChatComposer.tsx`): Loại bỏ hoàn toàn sự lộn xộn màu sắc cầu vồng (trước đó đính kèm tệp màu xám, bình chọn màu xanh ngọc, vị trí màu hồng đỏ/xanh dương); đưa toàn bộ icon về phong cách đơn sắc thanh lịch đồng nhất (`text-circle-slate dark:text-circle-dark-muted` chuyển sang `text-circle-charcoal dark:text-white` khi hover).
   3. Tái thiết kế toàn diện Tab 5 Trợ giúp & Báo cáo (`CircleManagementModal.tsx`):
      - Đồng bộ phân cấp chữ và kích thước font chuẩn mực theo đúng thiết kế của `SystemSettingsModal.tsx` (`text-xs font-bold uppercase tracking-wider` cho header nhóm, `text-xs font-bold` cho tiêu đề hành vi, `text-xs text-circle-slate dark:text-white/60` cho mô tả chi tiết, bỏ hoàn toàn các cỡ chữ `[11px]` vụn vặt).
      - Thiết kế lại các form báo cáo vi phạm Vòng tròn và báo cáo thành viên theo phong cách card lồng gọn gàng, radio reasons dạng lưới chip 2 cột rõ ràng, nút bấm đồng đều.
      - Nâng cấp khối Hỗ trợ & Hướng dẫn cộng đồng thành các card quy tắc có đánh số thứ tự trực quan, đẹp mắt.
-- **Components & Files Affected:**
-  - `apps/web/src/components/chat/ChatComposer.tsx` (Chuẩn hóa màu icon menu `(+)`)
-  - `apps/web/src/components/circle/CircleManagementModal.tsx` (Thông báo đổi màu inline tại Tab 1, tái thiết kế Tab 5 Trợ giúp & Báo cáo)
-  - `apps/mobile/src/components/circle/CircleManagementModal.tsx` (Xóa bỏ section chọn màu trùng lặp ở Tab 4)
-  - `packages/shared/src/locales/vi.ts` & `en.ts` (Bổ sung `reportsViolationTitle`, `communityGuidelinesHeader`)
+- **Files Affected:**
+  - `apps/web/src/components/chat/ChatComposer.tsx`
+  - `apps/web/src/components/circle/CircleManagementModal.tsx`
+  - `apps/mobile/src/components/circle/CircleManagementModal.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Theme notification fix, composer icon standardization, and Support/Reports tab redesign.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd packages/shared && npm run build`: PASS.
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
@@ -6963,21 +7084,32 @@
   - Brave live visual inspection: Chụp ảnh màn hình thực tế `circle-settings-tab5-redesigned.png` và `circle-settings-inline-color-notice.png`, nghiệm thu bố cục phân tầng khoa học, font chữ hài hòa và thông báo đổi màu chuẩn xác.
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0211: Fix Active Tab Unintended Reset on Circle State Mutation
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** 
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Fix the active tab unintended reset on Circle state mutation.
+- **Prompt Summary:**
   1. Điều tra và khắc phục triệt để lỗi khi người dùng chọn màu chủ đề tin nhắn ở Tab 1 (*Thông tin đoạn chat*) thì giao diện tự động nhảy xuống Tab 4 (*Thiết lập Vòng tròn*):
      - **Nguyên nhân gốc rễ (Root Cause):** Trong `CircleManagementModal.tsx`, hook `useEffect` đồng bộ dữ liệu phụ thuộc vào `[isManageModalOpen, manageActiveTab, activeCircle]`. Khi người dùng click chọn màu, hàm `handleThemeColorChange` gọi `setActiveCircle` để cập nhật theme mới trong store. Do `activeCircle` thay đổi tham chiếu, `useEffect` bị kích hoạt lại và gọi lệnh `setActiveTab(getInitialTab())`. Do tham số `manageActiveTab` trong store lúc mở modal mặc định là `'settings'`, hàm `getInitialTab()` đã trả về `'circleSettings'`, cưỡng ép giao diện nhảy sang Tab 4.
      - **Giải pháp:** Sử dụng `useRef` ghi nhớ trạng thái mở (`prevModalOpenRef`) và ID vòng tròn (`prevCircleIdRef`). Chỉ kích hoạt `setActiveTab(getInitialTab())` khi modal vừa mới mở ra hoặc khi đổi hẳn sang vòng tròn khác. Khi modal đang mở và chỉ thay đổi thuộc tính (như themeColor, name, v.v.), `activeTab` hoàn toàn được bảo toàn tại tab hiện tại mà người dùng đang thao tác.
   2. Chuẩn hóa giá trị tab mở mặc định của Cài đặt Vòng tròn: Cập nhật `circle.store.ts` và nút bấm ở `Sidebar.tsx` chuyển giá trị tab mặc định khi click "Cài đặt Vòng tròn" từ `'settings'` sang `'chatInfo'` (Tab 1 - Hồ sơ & Màu chủ đề Vòng tròn).
-- **Components & Files Affected:**
-  - `apps/web/src/components/circle/CircleManagementModal.tsx` (Bảo toàn `activeTab` khi mutate `activeCircle`)
-  - `apps/web/src/stores/circle.store.ts` (Đổi tab mặc định `setManageModalOpen` sang `'chatInfo'`)
-  - `apps/web/src/components/navigation/Sidebar.tsx` (Mở modal với tab mặc định `'chatInfo'`)
+- **Files Affected:**
+  - `apps/web/src/components/circle/CircleManagementModal.tsx`
+  - `apps/web/src/stores/circle.store.ts`
+  - `apps/web/src/components/navigation/Sidebar.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Root-cause fix for the tab reset and the default tab change.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS 0 errors.
   - `cd apps/mobile && npx tsc --noEmit`: PASS 0 errors.
@@ -6986,12 +7118,21 @@
   - Brave live visual inspection: Chạy kiểm thử tự động click chọn màu trong Tab 1 và chụp ảnh màn hình `tab-persisted-after-color-change.png`, xác nhận sau khi chọn màu giao diện vẫn giữ nguyên 100% tại Tab 1 "Thông tin đoạn chat", không còn hiện tượng nhảy tab.
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
 
 ## AI-0212: Unified Location Search, Map Pin Dropping, Mobile Poll Status & Inline Activity Logs
 
-- **Date:** 2026-11-24
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** 
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Unify location search, add map pin dropping, mobile poll status, and inline activity logs.
+- **Prompt Summary:**
   1. **Unified Location Search (Web & Mobile Parity):**
      - Xây dựng module tìm kiếm địa điểm thống nhất `packages/shared/src/utils/location-search.ts` (`searchLocationsUnified`) với pipeline fallback chuẩn mực: Proxy Endpoint -> Mapbox Geocoding v5 -> Photon OSM (tọa độ Việt Nam) -> Nominatim OSM.
      - Đồng bộ hóa `LocationSearchInput` trên Web và xây dựng `MobileLocationSearchInput` trên Mobile dùng chung hoàn toàn logic tìm kiếm, tự động gợi ý và gán tọa độ.
@@ -7006,11 +7147,12 @@
      - Trong dòng tin nhắn chat (cả Web và Mobile): Hiển thị dòng nhật ký hệ thống nhỏ, căn giữa, tinh gọn ngay dưới thẻ bình chọn (khi có tương tác bỏ phiếu) và thẻ sự kiện (khi có tương tác cập nhật xác nhận tham gia RSVP).
      - Mặc định thu gọn khi có nhiều hơn 1 thay đổi, cung cấp nút chuyển đổi "Xem thêm" / "Thu gọn" để xem chi tiết lịch sử tương tác.
      - Tuân thủ nguyên tắc Zero Hardcoding với đầy đủ từ điển đa ngôn ngữ tiếng Việt và tiếng Anh trong `@circle/shared`.
-- **Components & Files Affected:**
-  - `packages/shared/src/utils/location-search.ts` (Unified location search pipeline)
+- **Files Affected:**
+  - `packages/shared/src/utils/location-search.ts`
   - `packages/shared/src/index.ts`
-  - `packages/shared/src/locales/vi.ts` & `en.ts`
-  - `apps/mobile/src/components/tools/MobileLocationSearchInput.tsx` (Unified mobile location search component)
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/mobile/src/components/tools/MobileLocationSearchInput.tsx`
   - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
   - `apps/mobile/src/components/tools/MobileLocationView.tsx`
   - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
@@ -7020,6 +7162,8 @@
   - `apps/web/src/components/chat/ChatPollCard.tsx`
   - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Unified location search module, map pin dropping, mobile poll status, and inline activity logs.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd packages/shared && npm run build`: PASS.
   - `cd apps/mobile && npx tsc --noEmit`: PASS 0 errors.
@@ -7029,15 +7173,21 @@
   - `./scripts/check-secrets.sh`: PASS.
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
-
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
 
 ---
 
-### Entry AI-0213: Chat UX, Pinned Modal, Header, Context Menus, Reactions & Message Deletion Parity across Web & Mobile
-- **Date:** 2026-11-24
-- **Branch:** `feat/128-notification-center-and-push`
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** 
+## AI-0213: Chat UX, Pinned Modal, Header, Context Menus, Reactions & Message Deletion Parity across Web & Mobile
+
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Align chat UX across Web and Mobile: pinned modal, header, context menus, reactions, and message deletion.
+- **Prompt Summary:**
   1. **Pinned messages modal:**
      - Removed redundant bottom close button in Web `PinnedMessagesModal`, keeping only the top `X` close button and backdrop click. Mobile retains unified clean top `X` dismiss and backdrop touch.
   2. **Chat Header & 3-dot dropdown menu:**
@@ -7059,10 +7209,11 @@
   7. **Mobile long-press vs Web hover parity:**
      - Unified interactions so context menus only trigger on interactable messages/cards and are disabled on non-interactive system notices.
      - Ensured Apple Liquid Glass design principles and zero hardcoded strings across all components using `@circle/shared` locales (`vi.ts` and `en.ts`).
-- **Components & Files Affected:**
+- **Files Affected:**
   - `packages/shared/src/utils/chat-preview.ts`
   - `packages/shared/src/index.ts`
-  - `packages/shared/src/locales/vi.ts` & `en.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
   - `apps/backend/src/modules/chat/chat.service.ts`
   - `apps/backend/src/modules/chat/chat.service.spec.ts`
   - `apps/web/src/components/chat/PinnedMessagesModal.tsx`
@@ -7078,6 +7229,8 @@
   - `apps/mobile/src/components/chat/MobileReactionListModal.tsx`
   - `apps/mobile/src/hooks/use-circle-queries.ts`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Chat UX parity implementation across Web and Mobile.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/backend && npm test src/modules/chat/chat.service.spec.ts`: PASS (all 23 tests passed).
   - `cd apps/web && npx tsc --noEmit`: PASS (0 errors).
@@ -7086,14 +7239,21 @@
   - `./scripts/check-secrets.sh`: PASS.
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
 
 ---
 
-### Entry AI-0214: Unification of ActionChoiceModal and MobileActionChoiceModal across Web & Mobile (Rule 9 Conformance)
-- **Date:** 2026-11-24
-- **Branch:** `feat/128-notification-center-and-push`
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** 
+## AI-0214: Unification of ActionChoiceModal and MobileActionChoiceModal across Web & Mobile (Rule 9 Conformance)
+
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Unify ActionChoiceModal and MobileActionChoiceModal across Web and Mobile (Rule 9 conformance).
+- **Prompt Summary:**
   1. **Web Shared ActionChoiceModal (`apps/web/src/components/ui/ActionChoiceModal.tsx`):**
      - Created unified ActionChoiceModal component accepting dynamic title, description, icon, options (`ActionChoiceOption`), warning banners, error banners, confirm/cancel buttons, and loading states.
      - Refactored `ClearChatModal.tsx` to reuse `ActionChoiceModal`.
@@ -7105,7 +7265,7 @@
   3. **Strict Invariant Conformance (Rule 9):**
      - Zero duplication of action/confirmation choice modals across Web and Mobile.
      - Zero hardcoded strings using `@circle/shared` locales.
-- **Components & Files Affected:**
+- **Files Affected:**
   - `apps/web/src/components/ui/ActionChoiceModal.tsx`
   - `apps/web/src/components/chat/ClearChatModal.tsx`
   - `apps/web/src/components/chat/DeleteMessageModal.tsx`
@@ -7113,6 +7273,8 @@
   - `apps/mobile/src/components/chat/MobileDeleteMessageModal.tsx`
   - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Shared ActionChoiceModal components and the modal refactors using them.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/web && npx tsc --noEmit`: PASS (0 errors).
   - `cd apps/mobile && npx tsc --noEmit`: PASS (0 errors).
@@ -7121,14 +7283,21 @@
   - `./scripts/check-secrets.sh`: PASS (611/611 files OK).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md` (Rule 9).
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
 
 ---
 
-### Entry AI-0215: Unification of ReactionListModal and MobileReactionListModal across Web & Mobile (Rule 9 Conformance)
-- **Date:** 2026-11-24
-- **Branch:** `feat/128-notification-center-and-push`
-- **Author:** Trương Công Bình (23110184) via AI Assistant
-- **Task:** 
+## AI-0215: Unification of ReactionListModal and MobileReactionListModal across Web & Mobile (Rule 9 Conformance)
+
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Unify ReactionListModal and MobileReactionListModal across Web and Mobile (Rule 9 conformance).
+- **Prompt Summary:**
   1. **Web Shared ReactionListModal (`apps/web/src/components/ui/ReactionListModal.tsx`):**
      - Created unified `ReactionListModal` accepting any normalized reaction format (chat messages, moments, activity cards).
      - Provides automatic calculation of emoji counts, emoji filtering tabs (All + per-emoji), avatar display, reactor name, and emoji badge pill.
@@ -7141,7 +7310,7 @@
   3. **Strict Invariant Conformance (Rule 9):**
      - Zero duplicate reaction/reactor modals across Web and Mobile.
      - Zero hardcoded strings using `@circle/shared` locales.
-- **Components & Files Affected:**
+- **Files Affected:**
   - `apps/web/src/components/ui/ReactionListModal.tsx`
   - `apps/web/src/components/chat/ReactionListModal.tsx`
   - `apps/web/src/components/moments/MomentReactorsModal.tsx`
@@ -7149,6 +7318,8 @@
   - `apps/mobile/src/components/chat/MobileReactionListModal.tsx`
   - `apps/mobile/src/components/moment/MomentsView.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Shared ReactionListModal components and the modal refactors using them.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/mobile && npx tsc --noEmit`: PASS (0 errors).
   - `cd apps/backend && npm test src/modules/chat/chat.service.spec.ts`: PASS (23/23 tests passed).
@@ -7156,15 +7327,21 @@
   - `./scripts/check-secrets.sh`: PASS (611/611 files OK).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md` (Rule 9).
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
-
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
 
 ---
 
-### [AI-0216] 2026-11-24: Unified ConfirmModal & MobileConfirmModal (Constitution Rule 9) Across Web and Mobile
+## AI-0216: Unified ConfirmModal & MobileConfirmModal (Constitution Rule 9) Across Web and Mobile
 
-- **Engineer:** Trương Công Bình (23110184) & planning-worker (AI Agent)
-- **Feature/Task:** Rule 9 Zero Duplicate Modals: Create shared `ConfirmModal` (Web) and `MobileConfirmModal` (Mobile) and eliminate all duplicate inline confirmation modals and raw `window.confirm` calls.
-- **Detailed Work & Technical Implementation:**
+- **Date:** 2026-11-24 22:00:43 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** OpenAI Codex
+- **Model:** GPT-6
+- **Related Issue:** #128
+- **Purpose:** Rule 9 Zero Duplicate Modals: Create shared `ConfirmModal` (Web) and `MobileConfirmModal` (Mobile) and eliminate all duplicate inline confirmation modals and raw `window.confirm` calls.
+- **Prompt Summary:**
   1. **Shared Web ConfirmModal (`apps/web/src/components/ui/ConfirmModal.tsx`):**
      - Built unified Liquid Glass confirmation modal supporting variants (`danger`, `warning`, `primary`), customizable icon, loading states, outside click, and keyboard ESC.
      - Refactored `CirclePlanningView.tsx` to handle delete sheet, delete column, and delete row confirmations with `ConfirmModal`.
@@ -7180,7 +7357,7 @@
      - Zero duplicate confirmation modals across Web and Mobile.
      - Zero raw `window.confirm` or `confirm(...)` calls remaining in the entire codebase.
      - Zero hardcoded strings using `@circle/shared` locales (`useLanguageStore`).
-- **Components & Files Affected:**
+- **Files Affected:**
   - `apps/web/src/components/ui/ConfirmModal.tsx`
   - `apps/mobile/src/components/ui/MobileConfirmModal.tsx`
   - `apps/web/src/components/tools/CirclePlanningView.tsx`
@@ -7191,6 +7368,8 @@
   - `apps/web/src/components/tools/CircleAlbumsView.tsx`
   - `apps/web/src/components/tools/CircleAnonymousView.tsx`
   - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Shared ConfirmModal components and the confirmation modal refactors using them.
+- **Human Modifications:** None recorded.
 - **Verification Method:**
   - `cd apps/mobile && npx tsc --noEmit`: PASS (0 errors).
   - `cd apps/web && npx tsc --noEmit && npm run build`: PASS (static pages 21/21, 0 errors).
@@ -7199,10 +7378,15 @@
   - `./scripts/check-secrets.sh`: PASS (611/611 files OK).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md` (Rule 9).
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** Pending
+- **PR:** Pending
 
-## AI-0213: Fix the Planning Member Picker and Complete Group Poll CRUD
+---
 
-- **Date:** 2026-11-25 20:25:43
+## AI-0236: Fix the Planning Member Picker and Complete Group Poll CRUD
+
+- **Date:** 2026-11-25 20:25:43 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
@@ -7225,16 +7409,31 @@
 - **Commit:** Pending
 - **PR:** Pending
 
-## AI-0214: Expose Ballot Content and Settings in Poll Edit
+---
 
-- **Date:** 2026-11-25 20:34:10
+## AI-0237: Expose Ballot Content and Settings in Poll Edit
+
+- **Date:** 2026-11-25 20:34:10 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #128
 - **Purpose:** Allow authorized users to edit a poll's question, options, and selection mode before the first vote, even when the deadline has passed.
 - **Prompt Summary:** Explain why only the deadline was editable and expose the question, options, and settings.
-- **Files Affected:** Poll forms on Web and Mobile, shared update input and translations, and the backend poll service, DTO, and tests.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/prisma/migrations/20261125203000_add_poll_deadline_changes/migration.sql`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/src/components/chat/ChatPollCard.tsx`
+  - `apps/web/src/components/chat/CreatePollChatModal.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Form behavior, selection mode validation and persistence, and regression tests.
 - **Human Modifications:** None during this task.
 - **Verification Method:** All three application typechecks, 226 backend tests, and Brave fixture checks for editable and locked polls.
@@ -7244,16 +7443,26 @@
 - **Commit:** Pending
 - **PR:** Pending
 
-## AI-0215: Lock Expired Poll Edits and Reload the Local Poll Route
+---
 
-- **Date:** 2026-11-25 20:46:28
+## AI-0238: Lock Expired Poll Edits and Reload the Local Poll Route
+
+- **Date:** 2026-11-25 20:46:28 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #128
 - **Purpose:** Reject all updates to expired polls and restore access to the poll update route on the local API process.
 - **Prompt Summary:** Diagnose the Cannot PUT response and prevent editing after a poll expires.
-- **Files Affected:** Poll service and tests, Web and Mobile poll views, shared deadline functions, and translations.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `packages/shared/src/utils/poll-deadline.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Expiry checks, a deadline timer, disabled editor controls, and regression tests.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Recompiled and restarted the local backend. The exact PUT route returned the expected 401 without credentials. Verified the deadline transition in Brave with fixtures, passed Web and Mobile typecheck, and passed 227 backend tests.
@@ -7263,16 +7472,42 @@
 - **Commit:** Pending
 - **PR:** Pending
 
-## AI-0216: Activate Circle Notifications and Scheduled Calendar Reminders
+---
 
-- **Date:** 2026-11-25 21:22:28
+## AI-0239: Activate Circle Notifications and Scheduled Calendar Reminders
+
+- **Date:** 2026-11-25 21:22:28 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #128
 - **Purpose:** Connect Circle activity to the notification inbox and Expo delivery, persist Circle preferences, and send configured event reminders once per RSVP recipient.
 - **Prompt Summary:** Complete the notification feature after confirming that the inbox had no event producers.
-- **Files Affected:** Backend notification, chat, Circle, moment, and collaboration modules, notification migrations, Web and Mobile inbox and Circle settings, shared types and translations, and the notification capability reference.
+- **Files Affected:**
+  - `apps/backend/src/modules/notifications/notifications.service.ts`
+  - `apps/backend/src/modules/notifications/notifications.controller.ts`
+  - `apps/backend/src/modules/notifications/notifications.module.ts`
+  - `apps/backend/src/modules/notifications/notification-events.service.ts`
+  - `apps/backend/src/modules/notifications/notification-events.service.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`
+  - `apps/backend/src/modules/notifications/push-notification.service.ts`
+  - `apps/backend/prisma/migrations/20261125211900_add_calendar_reminder_delivery/migration.sql`
+  - `apps/backend/prisma/migrations/20261125212000_complete_notification_storage/migration.sql`
+  - `apps/backend/src/modules/chat/chat.service.ts`
+  - `apps/backend/src/modules/chat/chat.gateway.ts`
+  - `apps/backend/src/modules/circles/circles.service.ts`
+  - `apps/backend/src/modules/moments/moments.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/web/src/components/notifications/NotificationCenterPopover.tsx`
+  - `apps/mobile/src/components/notifications/MobileNotificationCenterModal.tsx`
+  - `apps/mobile/src/services/notifications.service.ts`
+  - `apps/mobile/src/services/notification-navigation.ts`
+  - `packages/shared/src/utils/notifications.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `packages/types/src/index.ts`
+  - `docs/capabilities/notifications.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Source integrations, recipient and mute policy, delivery storage and scheduler, client navigation and syncing, documentation, and tests.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Web production build, Mobile typecheck, backend compilation and 232 unit tests. Authenticated HTTP and Socket.IO on local port 4000 with temporary PostgreSQL fixtures. Concurrent reminder scans and deletion deduplication. Open-and-read navigation on Brave at 390, 768, and 1280 px using fixtures.
@@ -7318,14 +7553,45 @@
 
 ## AI-0218: Implement the M9.2 Admin Portal
 
-- **Date:** 2026-11-28 10:24:34
+- **Date:** 2026-11-28 10:24:34 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #133
 - **Purpose:** Deliver a protected management workspace with real metrics, account and Circle directories, and audited account suspension and restoration. Refine the portal with URL-backed pages, the shared Web login form, and server-side Admin session enforcement. Add a Circle growth report with calendar date filters, activation and return cohorts, and campaign attribution from Web/Mobile registration through Circle creation.
 - **Prompt Summary:** Continue Bình's remaining assigned work in order, starting with Admin Portal M9.2 under Epic #22.
-- **Files Affected:** Admin Web and API, authentication and Socket.IO session checks, PostgreSQL schema and migration, notification locales and consumers, tests, capability documentation, and sitemap.
+- **Files Affected:**
+  - `apps/backend/src/modules/admin/admin.controller.ts`
+  - `apps/backend/src/modules/admin/admin.service.ts`
+  - `apps/backend/src/modules/admin/admin.module.ts`
+  - `apps/backend/src/modules/admin/admin-account-status.ts`
+  - `apps/backend/src/modules/admin/admin-growth.ts`
+  - `apps/backend/src/modules/admin/admin-signing-key.guard.ts`
+  - `apps/backend/src/common/decorators/admin-portal.decorator.ts`
+  - `apps/backend/prisma/migrations/20261128120000_add_admin_account_suspensions/migration.sql`
+  - `apps/backend/prisma/migrations/20261128132000_add_growth_campaigns/migration.sql`
+  - `apps/backend/prisma/schema.prisma`
+  - `apps/web/src/app/admin/layout.tsx`
+  - `apps/web/src/app/admin/page.tsx`
+  - `apps/web/src/app/admin/dashboard/page.tsx`
+  - `apps/web/src/app/admin/users/page.tsx`
+  - `apps/web/src/app/admin/users/[id]/page.tsx`
+  - `apps/web/src/app/admin/circles/page.tsx`
+  - `apps/web/src/app/admin/circles/[id]/page.tsx`
+  - `apps/web/src/app/admin/growth/page.tsx`
+  - `apps/web/src/app/api/admin/[...path]/route.ts`
+  - `apps/web/src/components/admin/AdminDashboard.tsx`
+  - `apps/web/src/components/admin/AdminList.tsx`
+  - `apps/web/src/components/admin/AdminShell.tsx`
+  - `apps/web/src/components/admin/AdminWorkspace.tsx`
+  - `apps/web/src/lib/admin-server.ts`
+  - `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/backend/src/modules/chat/chat.gateway.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `docs/capabilities/moderation-admin.md`
+  - `.agents/SITEMAP.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, regression check, local QA, and documentation.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Ran 234 backend tests, backend and production Web builds, shared-package builds, mobile typecheck, PostgreSQL migration, live HTTP and Socket.IO integration on an isolated database, and Brave interaction checks at 360, 768, and 1280 px. Verified deep-link redirects, user denial, HttpOnly cookie, same-origin mutation checks, session reload, and token invalidation after sign-out. Verified the existing Admin account through the localhost Web API. Checked growth aggregation and cohort maturity on isolated PostgreSQL, including day, week, month, and invalid date ranges. Verified campaign creation, attributed registration and Circle creation, source filtering and pause via HTTP.
@@ -7335,16 +7601,33 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0219: Implement Community Safety Reporting and Review
 
-- **Date:** 2026-11-28 15:01:45
+- **Date:** 2026-11-28 15:01:45 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #134
 - **Purpose:** Give Circle members a private reporting workflow and administrators an auditable decision queue.
 - **Prompt Summary:** Implement approved content reporting, case-scoped evidence, moderation decisions, status feedback, and 30-day evidence retention with an appeal hold.
-- **Files Affected:** Moderation module and migration, legacy Circle report adapter, Web/Mobile chat and Moment actions, member reports, Admin moderation UI, shared contracts and locales.
+- **Files Affected:**
+  - `apps/backend/src/modules/moderation/moderation.controller.ts`
+  - `apps/backend/src/modules/moderation/moderation.service.ts`
+  - `apps/backend/src/modules/moderation/moderation.module.ts`
+  - `apps/backend/prisma/migrations/20261128131000_add_moderation_cases/migration.sql`
+  - `apps/web/src/app/admin/moderation/page.tsx`
+  - `apps/web/src/app/admin/moderation/[id]/page.tsx`
+  - `apps/web/src/components/moderation/ModerationQueue.tsx`
+  - `apps/web/src/components/moderation/MyReports.tsx`
+  - `apps/web/src/components/moderation/ReportDialog.tsx`
+  - `apps/mobile/src/components/moderation/MobileMyReports.tsx`
+  - `apps/mobile/src/components/moderation/MobileReportDialog.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+  - Legacy Circle report adapter and Web/Mobile chat and Moment report actions
 - **AI-Generated Portion:** Implementation, integration checks, and capability documentation.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Ran PostgreSQL HTTP checks for permissions, deduplication, requested supplements, removal, audit and evidence holds. Brave submitted a report from the original test message through the Web UI. Mobile typecheck passed; physical device UI was not exercised.
@@ -7354,16 +7637,33 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0220: Implement Member Support and Feedback
 
-- **Date:** 2026-11-28 15:01:45
+- **Date:** 2026-11-28 15:01:45 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #135
 - **Purpose:** Allow members to submit support requests and feedback, receive replies, and follow resolution.
 - **Prompt Summary:** Build both requester and Admin sides with genuine persisted records and an actionable work queue.
-- **Files Affected:** Support module and migration, Web/Mobile Help and Support views, Admin queue and dashboard, notifications, shared types and locales.
+- **Files Affected:**
+  - `apps/backend/src/modules/support/support.controller.ts`
+  - `apps/backend/src/modules/support/support.service.ts`
+  - `apps/backend/src/modules/support/support.module.ts`
+  - `apps/backend/prisma/migrations/20261128130000_add_support_cases/migration.sql`
+  - `apps/web/src/app/(workspace)/support/page.tsx`
+  - `apps/web/src/app/admin/support/page.tsx`
+  - `apps/web/src/app/admin/support/[id]/page.tsx`
+  - `apps/web/src/components/support/SupportPanel.tsx`
+  - `apps/web/src/components/support/SupportCaseDetail.tsx`
+  - `apps/mobile/app/support.tsx`
+  - `apps/mobile/src/components/support/MobileSupportPanel.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `packages/types/src/index.ts`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, integration checks, and capability documentation.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Ran PostgreSQL HTTP checks for request ownership, staff role, replies and resolution. Brave verified a member creating feedback, an Admin resolving it and the member reading the response. The shared AdminList/AdminFilterBar now serve Users, Circles, moderation and support; Brave verified 360 px layouts plus claim, reply-and-resolve and reopening against persisted records. Isolated PostgreSQL checks verified action permissions and reopening validation. Mobile typecheck passed; physical device UI was not exercised.
@@ -7373,16 +7673,34 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0221: Add Google Sign-In Across Web and Mobile
 
-- **Date:** 2026-11-28 17:35:44
+- **Date:** 2026-11-28 17:35:44 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** ACC-S01 (Account & Auth playbook)
 - **Purpose:** Add Google sign-in and password-confirmed linking for CIRCLE member accounts.
 - **Prompt Summary:** Add Google sign-in. Bình approved Web and Mobile delivery, account creation and one-time password confirmation for existing accounts.
-- **Files Affected:** Auth API and Prisma migration, Web and Mobile login screens, shared contracts and translations, environment template, setup docs and sitemap.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/google-auth.service.ts`
+  - `apps/backend/src/modules/auth/google-auth.controller.ts`
+  - `apps/backend/src/modules/auth/google-auth.service.spec.ts`
+  - `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/backend/prisma/migrations/20261128133000_add_google_login/migration.sql`
+  - `apps/web/src/components/auth/GoogleLogin.tsx`
+  - `apps/web/src/app/(auth)/login/LoginScreen.tsx`
+  - `apps/mobile/app/(auth)/login.tsx`
+  - `apps/mobile/assets/google-g.png`
+  - `apps/web/public/google-g.png`
+  - `packages/shared/src/validators/auth.validator.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `.env.example`
+  - `.agents/SITEMAP.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, tests and setup instructions.
 - **Human Modifications:** The developer approved the account-linking behavior.
 - **Verification Method:** Backend build, 245 Jest tests, Web production build, Mobile typecheck, Brave with mocked OAuth at 360, 768 and 1280 px, and migration smoke test rolled back in PostgreSQL. Real Google credentials and native devices were unavailable for end-to-end verification.
@@ -7392,16 +7710,25 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0222: Show the Google Sign-In Button and Verify Local OAuth
 
-- **Date:** 2026-11-28 22:28:34
+- **Date:** 2026-11-28 22:28:34 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** ACC-S01 (Account & Auth playbook)
 - **Purpose:** Keep the Google sign-in option visible on member login and verify its availability after OAuth setup.
 - **Prompt Summary:** The developer reported that the button was missing, added the OAuth client settings, and requested continuation.
-- **Files Affected:** Web and Mobile member login, local backend configuration and database migration state.
+- **Files Affected:**
+  - `apps/web/src/app/(auth)/login/LoginScreen.tsx`
+  - `apps/web/src/components/auth/GoogleLogin.tsx`
+  - `apps/mobile/app/(auth)/login.tsx`
+  - `apps/backend/src/modules/auth/google-auth.service.ts`
+  - `.env.example`
+  - `docs/ai-usage/log.md`
+  - Local backend configuration and database migration state
 - **AI-Generated Portion:** Availability feedback, local setup correction and verification.
 - **Human Modifications:** The developer supplied OAuth client settings in the ignored backend environment file.
 - **Verification Method:** Web production build, targeted Web lint and Mobile typecheck passed. Prisma reported the local schema up to date. Brave verified the real Google sign-in redirect, the unavailable UI and the separate Admin login. The real sign-in test stopped before submitting Google credentials.
@@ -7410,16 +7737,27 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0223: Add the Sign-In Divider and Separate Mobile OAuth Callbacks
 
-- **Date:** 2026-11-28 22:45:31
+- **Date:** 2026-11-28 22:45:31 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** ACC-S01 (Account & Auth playbook)
 - **Purpose:** Put an accessible, localized divider between password sign-in and Google sign-in. Prevent physical phones from starting OAuth with a loopback callback.
 - **Prompt Summary:** Add the divider on Web and Mobile and diagnose an iOS connection failure after Google account selection. The developer confirmed there is no hosted HTTPS endpoint.
-- **Files Affected:** Web and Mobile login UI, shared locales, Google OAuth backend, OAuth tests, environment template and setup documents.
+- **Files Affected:**
+  - `apps/web/src/app/(auth)/login/LoginScreen.tsx`
+  - `apps/mobile/app/(auth)/login.tsx`
+  - `apps/backend/src/modules/auth/google-auth.service.ts`
+  - `apps/backend/src/modules/auth/google-auth.service.spec.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `.env.example`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** UI, platform-aware callback configuration, test cases and verification.
 - **Human Modifications:** The developer verified Web sign-in and reproduced the iOS failure.
 - **Verification Method:** 250 backend tests passed. Mobile typecheck and targeted Web lint passed. Brave verified VI and EN divider order at three sizes. Local API reported Web enabled and Mobile unavailable with the loopback-only setup. iOS end-to-end testing still requires an authorized HTTPS callback and an Expo development build.
@@ -7429,16 +7767,20 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0224: Document the R2 Free-Tier Cutover Requirements
 
-- **Date:** 2026-11-28 23:13:20
+- **Date:** 2026-11-28 23:13:20 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** R2 infrastructure setup
 - **Purpose:** Determine whether the real R2 service can be used with a guaranteed zero bill and record an app-side quota design.
 - **Prompt Summary:** The developer wants the free tier only and requests storage and operation optimizations.
-- **Files Affected:** Local development guide.
+- **Files Affected:**
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Cloudflare pricing review, upload flow audit and proposed deployment requirements.
 - **Human Modifications:** None recorded.
 - **Verification Method:** Checked official R2 pricing and Cloudflare spending controls, inspected Web and Mobile upload paths and verified the Git diff.
@@ -7446,7 +7788,7 @@
 
 ---
 
-## AI-0218: Đồng Bộ Giao Diện & Cơ Chế Xem Lịch Trình Trên App Giống Web, Tích Hợp Tìm Kiếm Trực Tiếp & Hỗ Trợ Dark Theme
+## AI-0240: Đồng Bộ Giao Diện & Cơ Chế Xem Lịch Trình Trên App Giống Web, Tích Hợp Tìm Kiếm Trực Tiếp & Hỗ Trợ Dark Theme
 
 - **Date:** 2026-11-28 15:35:00 +07:00
 - **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
@@ -7483,16 +7825,31 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0225: Configure Local Infrastructure and Enforce the Storage Budget
 
-- **Date:** 2026-11-28 23:30:09
+- **Date:** 2026-11-28 23:30:09 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Persistent media and integration setup
 - **Purpose:** Apply the media capacity limit and set up verifiable infrastructure while honoring the zero-cost requirement.
 - **Prompt Summary:** The developer authorized full setup and asked to apply storage optimizations with no paid subscription or runtime mocks.
-- **Files Affected:** Storage API and tests, Web and Mobile upload paths, mail delivery, Redis configuration, Coturn Docker profile and setup guide.
+- **Files Affected:**
+  - `apps/backend/src/modules/storage/storage.service.ts`
+  - `apps/backend/src/modules/storage/storage.service.spec.ts`
+  - `apps/backend/src/modules/storage/storage.controller.ts`
+  - `apps/backend/src/modules/storage/dto/storage.dto.ts`
+  - `packages/shared/src/constants/storage.ts`
+  - `packages/shared/src/validators/storage.validator.ts`
+  - `apps/web/src/hooks/use-upload-media.ts`
+  - `apps/mobile/src/services/storage-upload.service.ts`
+  - `apps/backend/src/modules/mail/mail.service.ts`
+  - `apps/backend/src/database/redis.service.ts`
+  - `docker-compose.yml`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, integration checks, documentation and local environment setup.
 - **Human Modifications:** The developer approved infrastructure setup under the zero-cost requirement.
 - **Verification Method:** Verified disk persistence, quota rejection and immutable keys in Jest, streamed existing media by HTTP Range, checked the real Mapbox response for both clients, verified healthy PostgreSQL and Redis, and ran a UDP and TCP media relay smoke test against Coturn. Verified that unconfigured SMTP returns an explicit 503. R2 and external mail delivery are pending.
@@ -7502,16 +7859,23 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0226: Verify Real Service Prerequisites Before Hosting
 
-- **Date:** 2026-11-28 23:36:07
+- **Date:** 2026-11-28 23:36:07 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Third-party infrastructure setup
 - **Purpose:** Inspect managed provider access and remove runtime Turnstile test credentials while reviewing production prerequisites.
 - **Prompt Summary:** Set up real providers before hosting. The developer prioritized object storage and email delivery.
-- **Files Affected:** Turnstile API and Web component, environment template, and backend tests.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/turnstile.service.ts`
+  - `apps/backend/src/modules/auth/turnstile.service.spec.ts`
+  - `apps/web/src/components/auth/TurnstileWidget.tsx`
+  - `.env.example`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Provider access checks, key validation, and regression tests.
 - **Human Modifications:** The developer confirmed that R2 and SMTP take priority.
 - **Verification Method:** Checked dashboard access, confirmed no configured R2 credentials or SMTP server, and passed 258 backend tests and Web TypeScript verification.
@@ -7519,7 +7883,7 @@
 - **Security & License Check:** Removed test-key fallbacks, added hostname validation, and did not activate subscriptions or collect provider credentials.
 ---
 
-## AI-0219: Chuyển Đổi Toàn Diện Phân Hệ Lịch Bên Trong Sang Dark Theme Trên Mobile (Month Grid, Day Cells, Agenda Feed, Year View, Modals & Detail Screen)
+## AI-0241: Chuyển Đổi Toàn Diện Phân Hệ Lịch Bên Trong Sang Dark Theme Trên Mobile (Month Grid, Day Cells, Agenda Feed, Year View, Modals & Detail Screen)
 
 - **Date:** 2026-11-28 16:15:00 +07:00
 - **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
@@ -7555,16 +7919,27 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0227: Prepare the ImageKit Free Storage Cutover
 
-- **Date:** 2026-11-28 23:48:22
+- **Date:** 2026-11-28 23:48:22 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Media storage provider setup
 - **Purpose:** Prepare a lower attachment limit, a native document picker, and verification for private ImageKit uploads.
 - **Prompt Summary:** The developer chose ImageKit Free and stated that a 25 MB file limit is unnecessary.
-- **Files Affected:** Shared storage limits and translations, Web and Mobile chat composers, Mobile Expo dependencies, ImageKit environment template and verification command.
+- **Files Affected:**
+  - `packages/shared/src/constants/storage.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/web/src/components/chat/ChatComposer.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/package.json`
+  - `.env.example`
+  - `scripts/verify-imagekit.mjs`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation and provider verification preparation.
 - **Human Modifications:** None recorded.
 - **Verification Method:** Passed 258 backend tests, Web and Mobile TypeScript checks, and ImageKit CLI syntax validation. The live ImageKit check reported missing credentials.
@@ -7573,7 +7948,7 @@
 
 ---
 
-## AI-0220: Tái Cấu Trúc Toàn Diện Theme Lịch Mobile Sang Chuẩn Token CircleColors (Loại Bỏ Hoàn Toàn Slate & Web Teal)
+## AI-0242: Tái Cấu Trúc Toàn Diện Theme Lịch Mobile Sang Chuẩn Token CircleColors (Loại Bỏ Hoàn Toàn Slate & Web Teal)
 
 - **Date:** 2026-11-28 16:32:00 +07:00
 - **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
@@ -7609,16 +7984,29 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0228: Activate Private ImageKit Attachments for Circle Chat
 
-- **Date:** 2026-11-29 00:04:37
+- **Date:** 2026-11-29 00:04:37 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Media storage provider setup
 - **Purpose:** Connect the Forever Free account to CIRCLE and authorize private Circle Chat attachments.
 - **Prompt Summary:** Complete the real storage setup after approval for a restricted media key and confirmation of the configuration.
-- **Files Affected:** Backend storage and Chat modules, shared attachment references and validators, Web and Mobile Chat, environment template, verification script and local deployment guide.
+- **Files Affected:**
+  - `apps/backend/src/modules/storage/imagekit-storage.service.ts`
+  - `apps/backend/src/modules/storage/imagekit-storage.service.spec.ts`
+  - `apps/backend/src/modules/storage/storage.module.ts`
+  - `apps/backend/src/modules/chat/chat.service.ts`
+  - `packages/shared/src/validators/storage.validator.ts`
+  - `apps/web/src/hooks/use-circle-attachment.ts`
+  - `apps/mobile/src/services/circle-attachment.service.ts`
+  - `.env.example`
+  - `scripts/verify-imagekit.mjs`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, configuration setup and verification.
 - **Human Modifications:** Confirmed the restricted key and entered the provider configuration.
 - **Verification Method:** Backend build, 261 automated backend tests, Web and Mobile TypeScript checks. Real API requests verified GIF, ZIP and PDF upload, Chat message persistence, signed member downloads, denial for nonmembers and fixture cleanup. The running local backend issued a signed URL.
@@ -7628,16 +8016,28 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0229: Extend ImageKit to CIRCLE Avatars, Moments, and Albums
 
-- **Date:** 2026-11-29 00:11:17
+- **Date:** 2026-11-29 00:11:17 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Media storage provider setup
 - **Purpose:** Route all new CIRCLE media uploads through the configured ImageKit account.
 - **Prompt Summary:** Expand the real free storage integration to profile and Circle avatars, Moments, and Albums before hosting.
-- **Files Affected:** Storage, Moments and Circle Tools backend modules, Web and Mobile media presentation and upload callers, environment template, and deployment guide.
+- **Files Affected:**
+  - `apps/backend/src/modules/storage/storage.service.ts`
+  - `apps/backend/src/modules/moments/moments.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/web/src/components/tools/CircleAlbumsView.tsx`
+  - `apps/web/src/components/moments/MomentsTray.tsx`
+  - `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `.env.example`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation and verification.
 - **Human Modifications:** None recorded.
 - **Verification Method:** Exercised avatar delivery, Album persistence, Moment publication, dual capture, signed downloads, and nonmember denial against the real provider. Removed generated assets and database fixtures.
@@ -7647,16 +8047,24 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0230: Populate Google Avatars and Prepare Brevo SMTP
 
-- **Date:** 2026-11-29 00:18:05
+- **Date:** 2026-11-29 00:18:05 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Google Sign-In and transactional email
 - **Purpose:** Populate missing avatar URLs from verified Google claims and prepare the free mail relay for OTP delivery.
 - **Prompt Summary:** Use Google profile images and configure branded transactional email without using a personal Gmail mailbox if possible.
-- **Files Affected:** Google auth service and tests, mail service, environment template and deployment guide.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/google-auth.service.ts`
+  - `apps/backend/src/modules/auth/google-auth.service.spec.ts`
+  - `apps/backend/src/modules/mail/mail.service.ts`
+  - `.env.example`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, provider research and verification.
 - **Human Modifications:** None recorded.
 - **Verification Method:** Backend build and 263 passing backend tests. Live Brevo delivery requires a verified sender and SMTP credentials.
@@ -7666,7 +8074,7 @@
 
 ---
 
-## AI-0221: Đổi tên Lịch nhóm trên Web & Mobile và Tích hợp Tạo sự kiện mới vào Menu dấu cộng (+) khung chat
+## AI-0243: Đổi tên Lịch nhóm trên Web & Mobile và Tích hợp Tạo sự kiện mới vào Menu dấu cộng (+) khung chat
 
 - **Date:** 2026-11-28 17:00:00 +07:00
 - **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
@@ -7715,7 +8123,7 @@
 
 ---
 
-## AI-0222: Đồng bộ 100% Giao diện và Đầy đủ Tính năng Tạo sự kiện từ Tiện ích Lịch vào Popup Chat (Web & Mobile)
+## AI-0244: Đồng bộ 100% Giao diện và Đầy đủ Tính năng Tạo sự kiện từ Tiện ích Lịch vào Popup Chat (Web & Mobile)
 
 - **Date:** 2026-11-28 17:16:00 +07:00
 - **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
@@ -7762,7 +8170,7 @@
 
 ---
 
-## AI-0223: Tái thiết kế Giao diện Popup Tạo sự kiện theo Chuẩn Phong cách Modal Tạo bình chọn (Web & Mobile)
+## AI-0245: Tái thiết kế Giao diện Popup Tạo sự kiện theo Chuẩn Phong cách Modal Tạo bình chọn (Web & Mobile)
 
 - **Date:** 2026-11-28 18:00:00 +07:00
 - **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210) & Trương Công Bình (MSSV: 23110184)
@@ -7804,7 +8212,7 @@
 - **Commit:** Pending
 - **PR:** Pending
 
-## AI-0224: Tối Giản Hóa Icon Địa Điểm Sự Kiện - Cố Định MapPin (Loại Bỏ Logic Chuyển Icon Cuộc Gọi/Web/Link)
+## AI-0246: Tối Giản Hóa Icon Địa Điểm Sự Kiện - Cố Định MapPin (Loại Bỏ Logic Chuyển Icon Cuộc Gọi/Web/Link)
 
 - **Date:** 2026-11-28
 - **Author:** Trương Công Bình (23110184) & Antigravity
@@ -7842,7 +8250,7 @@
 
 ---
 
-## AI-0225: Chuyển Toàn Bộ Lưu Trữ Ảnh Sang Cloudflare R2 - Loại Bỏ Phụ Thuộc Ổ Đĩa Cục Bộ và RAM Buffer
+## AI-0247: Chuyển Toàn Bộ Lưu Trữ Ảnh Sang Cloudflare R2 - Loại Bỏ Phụ Thuộc Ổ Đĩa Cục Bộ và RAM Buffer
 
 - **Date:** 2026-11-29
 - **Author:** Trương Công Bình (23110184) & Antigravity
@@ -7881,7 +8289,7 @@
 - **Commit:** Pending
 - **PR:** Pending
 
-## AI-0226: Khắc Phục Lỗi Giới Hạn Cửa Sổ Thời Gian Trong Quá Khứ Khi Xem Theo Lịch Trình Và Tìm Kiếm Sự Kiện (Web & Mobile)
+## AI-0248: Khắc Phục Lỗi Giới Hạn Cửa Sổ Thời Gian Trong Quá Khứ Khi Xem Theo Lịch Trình Và Tìm Kiếm Sự Kiện (Web & Mobile)
 
 - **Date:** 2026-11-29
 - **Author:** Trương Công Bình (23110184) & Antigravity

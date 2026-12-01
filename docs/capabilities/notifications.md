@@ -10,7 +10,7 @@ Circle recipients are scoped to the event's Circle. Authors are excluded from ac
 
 ## Entry points
 
-The bell on Web and Mobile opens the inbox. Circle Settings controls chat notification level and temporary or indefinite push mute. Device permissions and an active registered Expo token are required for mobile push.
+The bell on Web opens the inbox; on Mobile it opens the full-page inbox at `app/notifications`. Circle Settings controls chat notification level and temporary or indefinite push mute. Device permissions and an active registered Expo token are required for mobile push.
 
 ## Events and destinations
 

@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
 import {
   Modal,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   ActivityIndicator,
   Switch,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -209,7 +209,7 @@ export function CreateCircleModal() {
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       onRequestClose={handleClose}
     >
       <KeyboardAvoidingView
@@ -251,7 +251,7 @@ export function CreateCircleModal() {
             <TouchableOpacity
               onPress={handleClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+              style={mobileIconButtonStyle(colors)}
               accessibilityLabel={t.common.close}
             >
               <X size={18} color={colors.subtle} />
@@ -669,17 +669,20 @@ export function CreateCircleModal() {
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 16,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
   sheetContainer: {
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    borderTopWidth: 1.2,
+    width: '100%',
+    maxWidth: 512,
+    borderRadius: webUserRadius.dialog,
+    borderWidth: 1,
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-    maxHeight: '88%',
+    maxHeight: '90%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.25,

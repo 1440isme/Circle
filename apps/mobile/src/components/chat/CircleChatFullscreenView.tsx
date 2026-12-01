@@ -2,12 +2,10 @@ import { MobileReportDialog } from '../moderation/MobileReportDialog';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
-  Text,
   Image as RNImage,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   Platform,
   Share,
@@ -22,6 +20,7 @@ import {
   NativeScrollEvent,
   BackHandler,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as Haptics from 'expo-haptics';
@@ -29,16 +28,13 @@ import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Flag,
-  ArrowLeft,
   BarChart3,
   Compass,
-  Settings,
   Phone,
   Video,
   Users,
   MessageSquare,
   Camera,
-  Layers,
   Crown,
   ShieldCheck,
   Globe,
@@ -74,7 +70,6 @@ import {
   ArrowUpCircle,
   RefreshCw,
   ChevronRight,
-  ChevronDown,
   Mic,
   PhoneCall,
   PhoneOff,
@@ -82,7 +77,6 @@ import {
   Trash2,
   Ban,
   EyeOff,
-  MoreVertical,
   Volume2,
   VolumeX,
   Copy,
@@ -96,6 +90,7 @@ import * as MediaLibrary from 'expo-media-library';
 import { editMessageApi, recallMessageApi, clearChannelHistoryApi } from '../../services/chat.service';
 import { respondEventRsvpApi } from '../../services/circle-tools.service';
 import { copyTextSafe } from '../../utils/clipboard';
+import { webUserRadius } from '../ui/control-styles';
 import { useThemeStore, MessageBubbleThemes, MessageTheme } from '../../stores/theme.store';
 import { useMobileSoundStore } from '../../stores/sound.store';
 import {
@@ -142,7 +137,6 @@ import { JoinCircleModal } from '../../components/circle/JoinCircleModal';
 import { PinnedMessagesModal } from './PinnedMessagesModal';
 import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
-import { MobileCallStageModal } from '../../components/call/MobileCallStageModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
 import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES } from '@circle/shared';
@@ -194,6 +188,16 @@ interface MobileMessageCluster {
   messages: any[];
 }
 
+function isCenteredChatActivityMessage(message: any): boolean {
+  const content = message?.content;
+  return (
+    typeof content === 'string' &&
+    (content.startsWith('[CALENDAR_EVENT]:') ||
+      content.startsWith('[GROUP_POLL]:') ||
+      content.startsWith('[LIVE_WHEEL]:'))
+  );
+}
+
 function buildMobileClusters(
   items: any[],
   currentUserId?: string,
@@ -231,6 +235,10 @@ function buildMobileClusters(
 
     const msgTime = new Date(msg.sentAt || msg.createdAt || Date.now()).getTime();
     const lastMsg = currentCluster?.messages[currentCluster.messages.length - 1];
+    const isActivityMessage = isCenteredChatActivityMessage(msg);
+    const lastIsActivityMessage = lastMsg
+      ? isCenteredChatActivityMessage(lastMsg)
+      : false;
     const lastMsgTime = lastMsg
       ? new Date(lastMsg.sentAt || lastMsg.createdAt || Date.now()).getTime()
       : 0;
@@ -238,6 +246,8 @@ function buildMobileClusters(
 
     if (
       currentCluster &&
+      !isActivityMessage &&
+      !lastIsActivityMessage &&
       currentCluster.senderUserId === senderUserId &&
       currentCluster.isSenderMe === isSenderMe &&
       isWithin3Min
@@ -255,6 +265,10 @@ function buildMobileClusters(
         isSenderMe,
         messages: [msg],
       };
+      if (isActivityMessage) {
+        clusters.push(currentCluster);
+        currentCluster = null;
+      }
     }
   });
 
@@ -635,6 +649,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     }
   }
 
+  const isLiveWheel = Boolean(
+    msg.content &&
+      typeof msg.content === 'string' &&
+      msg.content.startsWith('[LIVE_WHEEL]:'),
+  );
+
   let planningSheetData: any = null;
   const isPlanningSheet = Boolean(
     msg.content &&
@@ -769,27 +789,26 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
   if (isGroupPoll && groupPollData) {
     return (
       <View style={{ width: '100%', alignItems: 'center', marginVertical: 8, paddingHorizontal: 12 }}>
-        <View
-          style={{
-            width: '100%',
-            maxWidth: 340,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: colors.hairline,
-            backgroundColor: colors.surface,
-            padding: 12,
-            overflow: 'hidden',
-          }}
-        >
-          <MobileChatPollCard
-            circleId={circleId || ''}
-            pollId={groupPollData.pollId}
-            initialQuestion={groupPollData.question}
-            initialOptions={groupPollData.options}
-            isSenderMe={false}
-            senderTextColor={colors.text}
-          />
-        </View>
+        <MobileChatPollCard
+          circleId={circleId || ''}
+          pollId={groupPollData.pollId}
+          initialQuestion={groupPollData.question}
+          initialOptions={groupPollData.options}
+          isSenderMe={false}
+          senderTextColor={colors.text}
+        />
+      </View>
+    );
+  }
+
+  if (isLiveWheel) {
+    return (
+      <View style={{ width: '100%', alignItems: 'center', marginVertical: 8, paddingHorizontal: 12 }}>
+        <MobileLiveWheelChatEmbed
+          content={msg.content || ''}
+          circleId={msg.circleId || circleId || ''}
+          isSenderMe={isSenderMe}
+        />
       </View>
     );
   }
@@ -1642,8 +1661,10 @@ export interface CircleChatFullscreenViewProps {
   members?: any[];
   currentCircleMember?: any;
   currentCircleTheme?: string;
+  headerHeight: number;
+  isHeaderMenuOpen: boolean;
+  onHeaderMenuOpenChange: (open: boolean) => void;
   onClose: () => void;
-  onOpenManageModal?: () => void;
   onStartCall?: (type: 'audio' | 'video') => void;
   onOpenTool?: (tool: string) => void;
   onViewOnCalendar?: (eventId?: string) => void;
@@ -1658,8 +1679,10 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   members = [],
   currentCircleMember,
   currentCircleTheme = 'sage',
+  headerHeight,
+  isHeaderMenuOpen,
+  onHeaderMenuOpenChange,
   onClose,
-  onOpenManageModal,
   onStartCall,
   onOpenTool,
   onViewOnCalendar,
@@ -1682,7 +1705,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const clearChatRequested = useCircleStore((s) => s.clearChatRequested);
   const setClearChatRequested = useCircleStore((s) => s.setClearChatRequested);
   const openClearChat = undefined;
-  const headerHeight = insets.top + (Platform.OS === 'ios' ? 56 : 60);
   const currentChannel = circle?.channels?.find((c: any) => c.id === currentChannelId) || { name: channelName || t.chat.title };
 
   const handleStartCall = (type: 'audio' | 'video') => {
@@ -1787,7 +1809,15 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     });
   };
   const [activeTimestampMessageId, setActiveTimestampMessageId] = useState<string | null>(null);
-  const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
+  const pendingHeaderAction = useRef<(() => void) | null>(null);
+  const openAfterHeaderMenu = (open: () => void) => {
+    onHeaderMenuOpenChange(false);
+    if (Platform.OS === 'ios') {
+      pendingHeaderAction.current = open;
+    } else {
+      open();
+    }
+  };
   const [isPinnedModalVisible, setIsPinnedModalVisible] = useState(false);
   const [isSearchModalVisible, setIsSearchModalVisible] = useState(false);
   const [isFullEmojiModalVisible, setIsFullEmojiModalVisible] = useState(false);
@@ -2599,242 +2629,42 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
 
   return (
-    <View
+    <KeyboardAvoidingView
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: colors.canvas, zIndex: 90 },
+        { backgroundColor: colors.canvas, zIndex: 0 },
       ]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       {...edgePan.panHandlers}
     >
-      {/* Dedicated Chat Fullscreen Header */}
-      <View
-        style={[
-          styles.floatingHeaderWrapper,
-          {
-            paddingTop: insets.top + (Platform.OS === 'ios' ? 8 : 10),
-            paddingBottom: 10,
-            paddingHorizontal: 16,
-          },
-        ]}
-        pointerEvents="box-none"
-      >
-        {isGlass ? (
-          <BlurView
-            intensity={glassTheme.blur.intensity}
-            tint={glassTheme.blur.tint}
-            style={[
-              StyleSheet.absoluteFill,
-              styles.floatingHeaderBlur,
-              { backgroundColor: glassTheme.colors.glassBg },
-            ]}
-            pointerEvents="none"
-          />
-        ) : (
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: colors.surface,
-                borderBottomWidth: StyleSheet.hairlineWidth,
-                borderBottomColor: colors.hairline,
-              },
-            ]}
-            pointerEvents="none"
-          />
-        )}
-
-        <View style={styles.floatingNavRow} pointerEvents="box-none">
-          {/* Back Button to Workspace */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => {
-              triggerSelectionHaptic();
-              onClose();
-            }}
-            style={[
-              styles.floatingNavBtn,
-              {
-                backgroundColor: isGlass
-                  ? (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)')
-                  : colors.surface,
-                borderColor: isGlass
-                  ? (isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)')
-                  : colors.hairline,
-              },
-            ]}
-            accessibilityLabel={t.common.back}
-          >
-            <ArrowLeft size={18} color={colors.text} />
-          </TouchableOpacity>
-
-          {/* Center: Circle Avatar & Title Info */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={onOpenManageModal}
-            style={{ flex: 1, marginHorizontal: 8, alignItems: 'center' }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-              {circle?.avatarUrl ? (
-                <RNImage
-                  source={{ uri: circle.avatarUrl }}
-                  style={{ width: 28, height: 28, borderRadius: 14, marginRight: 8 }}
-                />
-              ) : (
-                <View
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 14,
-                    backgroundColor: colors.wash,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginRight: 8,
-                  }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>
-                    {getInitials(circle?.name || 'C')}
-                  </Text>
-                </View>
-              )}
-              <View style={{ alignItems: 'flex-start' }}>
-                <Text
-                  style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}
-                  numberOfLines={1}
-                >
-                  {circle?.name || t.chat.title}
-                </Text>
-                <Text style={{ fontSize: 11, color: colors.subtle, fontWeight: '500' }}>
-                  {members.length > 0 ? `${members.length} ${t.circle.membersCount || 'thành viên'}` : t.chat.title}
-                </Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-
-          {/* Right Action Icons */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {/* Search */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setIsSearchModalVisible(true);
-              }}
-              style={[
-                styles.headerActionCircleBtn,
-                {
-                  backgroundColor: isGlass
-                    ? (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)')
-                    : colors.surface,
-                  borderColor: isGlass
-                    ? (isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)')
-                    : colors.hairline,
-                },
-              ]}
-              accessibilityLabel={t.chat.searchInChannel}
-            >
-              <Search size={14} color={colors.text} />
-            </TouchableOpacity>
-
-            {/* Audio Call */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              onPress={() => onStartCall?.('audio')}
-              style={[
-                styles.headerActionCircleBtn,
-                {
-                  backgroundColor: isGlass
-                    ? (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)')
-                    : colors.surface,
-                  borderColor: isGlass
-                    ? (isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)')
-                    : colors.hairline,
-                },
-              ]}
-              accessibilityLabel={t.calls.startAudioCall}
-            >
-              <Phone size={14} color={colors.sage} />
-            </TouchableOpacity>
-
-            {/* Pin */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              onPress={() => {
-                triggerSelectionHaptic();
-                setIsPinnedModalVisible(true);
-              }}
-              style={[
-                styles.headerActionCircleBtn,
-                {
-                  backgroundColor: pinnedMessages.length > 0
-                    ? colors.wash
-                    : (isGlass
-                        ? (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)')
-                        : colors.surface),
-                  borderColor: pinnedMessages.length > 0
-                    ? colors.sage
-                    : (isGlass
-                        ? (isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)')
-                        : colors.hairline),
-                },
-              ]}
-              accessibilityLabel={t.chat.pinnedBadge}
-            >
-              <Pin
-                size={14}
-                color={pinnedMessages.length > 0 ? colors.sage : colors.text}
-                fill={pinnedMessages.length > 0 ? colors.sage : 'transparent'}
-              />
-            </TouchableOpacity>
-
-            {/* Header Options 3-Dot Menu */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              onPress={() => {
-                triggerSelectionHaptic();
-                setIsHeaderMenuOpen((prev) => !prev);
-              }}
-              style={[
-                styles.headerActionCircleBtn,
-                {
-                  backgroundColor: isHeaderMenuOpen
-                    ? colors.wash
-                    : (isGlass
-                        ? (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)')
-                        : colors.surface),
-                  borderColor: isGlass
-                    ? (isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)')
-                    : colors.hairline,
-                },
-              ]}
-              accessibilityLabel={t.chat.moreChatOptions}
-            >
-              <MoreVertical size={14} color={colors.text} />
-            </TouchableOpacity>
-          </View>
+      {!isSocketConnected && (
+        <View
+          style={[
+            styles.reconnectBanner,
+            {
+              position: 'absolute',
+              top: headerHeight,
+              left: 0,
+              right: 0,
+              zIndex: 50,
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+            },
+          ]}
+        >
+          <ActivityIndicator size="small" color={colors.danger} />
+          <Text style={[styles.reconnectText, { color: colors.danger }]}>
+            {t.chat.reconnecting}
+          </Text>
         </View>
-
-        {/* Network Reconnection Notice inside Chat */}
-        {!isSocketConnected && (
-          <View style={styles.reconnectBanner}>
-            <ActivityIndicator size="small" color={colors.danger} />
-            <Text style={[styles.reconnectText, { color: colors.danger }]}>
-              {t.chat.reconnecting}
-            </Text>
-          </View>
-        )}
-      </View>
+      )}
 
       {/* Floating Chat Notice Pill */}
       {chatNotice && (
         <View
           style={{
             position: 'absolute',
-            top: insets.top + (Platform.OS === 'ios' ? 64 : 68),
+            top: headerHeight + 8,
             left: 16,
             right: 16,
             zIndex: 80,
@@ -2890,7 +2720,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       )}
 
       {/* Chat Messages and Composer Area */}
-      <View style={{ flex: 1, paddingTop: insets.top + (Platform.OS === 'ios' ? 56 : 60) }}>
+      <View style={{ flex: 1 }}>
 
           <View
             ref={chatContainerRef}
@@ -3017,12 +2847,19 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   {/* Message Clusters in this Date Section */}
                   {section.clusters.map((cluster, clusterIdx) => {
                     const isSenderMe = cluster.isSenderMe;
+                    const isActivityCluster =
+                      cluster.messages.length === 1 &&
+                      isCenteredChatActivityMessage(cluster.messages[0]);
 
                     if (isSenderMe) {
                       return (
                         <View
                           key={`mobile-cluster-me-${sectionIdx}-${clusterIdx}`}
-                          style={[styles.clusterContainerMe]}
+                          style={
+                            isActivityCluster
+                              ? { width: '100%', alignItems: 'center', marginVertical: 8 }
+                              : styles.clusterContainerMe
+                          }
                         >
                           {cluster.messages.map((msg, msgIdx) => {
                             const isFirst = msgIdx === 0;
@@ -3039,7 +2876,10 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                                 ref={(node) => {
                                   if (msg.id) messageRefs.current[msg.id] = node;
                                 }}
-                                style={{ width: '100%', alignItems: 'flex-end' }}
+                                style={{
+                                  width: '100%',
+                                  alignItems: isActivityCluster ? 'center' : 'flex-end',
+                                }}
                               >
                                 <MobileSwipeMessageBubble
                                   circleId={circleId}
@@ -3101,10 +2941,21 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     return (
                       <View
                         key={`mobile-cluster-other-${sectionIdx}-${clusterIdx}`}
-                        style={{ width: '100%', marginVertical: 3 }}
+                        style={{
+                          width: '100%',
+                          alignItems: isActivityCluster ? 'center' : 'stretch',
+                          marginVertical: isActivityCluster ? 8 : 3,
+                        }}
                       >
-                        <View style={styles.clusterContainerOther}>
+                      <View
+                        style={
+                          isActivityCluster
+                            ? { width: '100%' }
+                            : styles.clusterContainerOther
+                        }
+                      >
                           {/* Avatar aligned with the bottom of the cluster */}
+                        {!isActivityCluster && (
                           <View style={[styles.senderAvatarBottom, { backgroundColor: colors.wash }]}>
                             {cluster.senderAvatarUrl ? (
                               <RNImage
@@ -3117,10 +2968,18 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                               </Text>
                             )}
                           </View>
+                        )}
 
                           {/* Messages Stack */}
-                          <View style={styles.clusterMessagesCol}>
+                        <View
+                          style={
+                            isActivityCluster
+                              ? { width: '100%' }
+                              : styles.clusterMessagesCol
+                          }
+                        >
                             {/* Sender Name once at the top of cluster */}
+                          {!isActivityCluster && (
                             <View style={styles.senderHeaderRow}>
                               <Text
                                 numberOfLines={1}
@@ -3129,6 +2988,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                                 {cluster.senderName}
                               </Text>
                             </View>
+                          )}
 
                             {cluster.messages.map((msg, msgIdx) => {
                               const isFirst = msgIdx === 0;
@@ -3145,7 +3005,10 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                                   ref={(node) => {
                                     if (msg.id) messageRefs.current[msg.id] = node;
                                   }}
-                                  style={{ width: '100%', alignItems: 'flex-start' }}
+                                  style={{
+                                    width: '100%',
+                                    alignItems: isActivityCluster ? 'center' : 'flex-start',
+                                  }}
                                 >
                                   <MobileSwipeMessageBubble
                                     circleId={circleId}
@@ -4254,59 +4117,98 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         visible={isHeaderMenuOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setIsHeaderMenuOpen(false)}
+        onRequestClose={() => onHeaderMenuOpenChange(false)}
+        onDismiss={() => {
+          const open = pendingHeaderAction.current;
+          pendingHeaderAction.current = null;
+          open?.();
+        }}
       >
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={() => setIsHeaderMenuOpen(false)}
-        >
+        <View style={StyleSheet.absoluteFill}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            accessible={false}
+            onPress={() => onHeaderMenuOpenChange(false)}
+          />
           <View
+            accessibilityViewIsModal
             style={{
               position: 'absolute',
-              top: insets.top + (Platform.OS === 'ios' ? 56 : 60),
+              top: headerHeight,
               right: 16,
               width: 220,
-              borderRadius: 18,
-              backgroundColor: isDark ? colors.elevated : colors.surface,
-              borderWidth: 1,
+              borderRadius: webUserRadius.surface,
+              backgroundColor: colors.sheetBg,
+              borderWidth: StyleSheet.hairlineWidth,
               borderColor: colors.hairline,
               padding: 6,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: isDark ? 0.35 : 0.12,
-              shadowRadius: 10,
-              elevation: 10,
             }}
           >
+            {onStartCall && (
+              <>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                  onPress={() => openAfterHeaderMenu(() => onStartCall('audio'))}
+                  style={styles.chatMenuItem}
+                >
+                  <Phone size={16} color={colors.subtle} />
+                  <Text style={[styles.chatMenuLabel, { color: colors.text }]}>
+                    {t.calls.startAudioCall}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                  onPress={() => openAfterHeaderMenu(() => onStartCall('video'))}
+                  style={styles.chatMenuItem}
+                >
+                  <Video size={16} color={colors.subtle} />
+                  <Text style={[styles.chatMenuLabel, { color: colors.text }]}>
+                    {t.calls.startVideoCall}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
             <TouchableOpacity
               activeOpacity={0.75}
-              onPress={() => {
-                setIsHeaderMenuOpen(false);
-                setIsClearChatModalOpen(true);
-              }}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                borderRadius: 12,
-              }}
+              accessibilityRole="button"
+              onPress={() => openAfterHeaderMenu(() => setIsSearchModalVisible(true))}
+              style={styles.chatMenuItem}
             >
-              <Trash2 size={16} color={colors.danger || '#EF4444'} />
+              <Search size={16} color={colors.subtle} />
+              <Text style={[styles.chatMenuLabel, { color: colors.text }]}>
+                {t.chat.searchInChannel}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              onPress={() => {
+                triggerSelectionHaptic();
+                openAfterHeaderMenu(() => setIsPinnedModalVisible(true));
+              }}
+              style={styles.chatMenuItem}
+            >
+              <Pin size={16} color={pinnedMessages.length > 0 ? colors.primary : colors.subtle} />
+              <Text style={[styles.chatMenuLabel, { color: colors.text }]}>
+                {t.chat.viewPinned}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => openAfterHeaderMenu(() => setIsClearChatModalOpen(true))}
+              style={styles.chatMenuItem}
+            >
+              <Trash2 size={16} color={colors.danger} />
               <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: '600',
-                  color: colors.danger || '#EF4444',
-                }}
+                style={[styles.chatMenuLabel, { color: colors.danger }]}
               >
                 {t.chat.clearChatAction}
               </Text>
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       <PinnedMessagesModal
@@ -4437,11 +4339,24 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         circleId={circleId}
       />
 
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
+  chatMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  chatMenuLabel: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '600',
+  },
   container: {
     flex: 1,
   },
@@ -4467,34 +4382,6 @@ const styles = StyleSheet.create({
   backBtnText: {
     fontSize: 14,
     fontWeight: '700',
-  },
-  floatingHeaderWrapper: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 50,
-    paddingTop: Platform.OS === 'ios' ? 52 : 36,
-    paddingBottom: 6,
-    overflow: 'hidden',
-  },
-  floatingHeaderBlur: {
-    borderBottomWidth: 0,
-  },
-  floatingNavRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 44,
-  },
-  floatingNavBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
   },
   floatingCenterTabs: {
     alignItems: 'center',
@@ -5833,14 +5720,6 @@ const styles = StyleSheet.create({
   switcherActionBtnSecondaryText: {
     fontSize: 13,
     fontWeight: '600',
-  },
-  headerActionCircleBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   incomingCallOverlay: {
     flex: 1,
