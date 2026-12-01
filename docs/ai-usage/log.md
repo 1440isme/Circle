@@ -7211,7 +7211,7 @@
 
 ## AI-0213: Fix the Planning Member Picker and Complete Group Poll CRUD
 
-- **Date:** 2026-11-25 20:25:43
+- **Date:** 2026-11-25 20:25:43 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
@@ -7234,16 +7234,31 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0214: Expose Ballot Content and Settings in Poll Edit
 
-- **Date:** 2026-11-25 20:34:10
+- **Date:** 2026-11-25 20:34:10 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #128
 - **Purpose:** Allow authorized users to edit a poll's question, options, and selection mode before the first vote, even when the deadline has passed.
 - **Prompt Summary:** Explain why only the deadline was editable and expose the question, options, and settings.
-- **Files Affected:** Poll forms on Web and Mobile, shared update input and translations, and the backend poll service, DTO, and tests.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/prisma/migrations/20261125203000_add_poll_deadline_changes/migration.sql`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/src/components/chat/ChatPollCard.tsx`
+  - `apps/web/src/components/chat/CreatePollChatModal.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Form behavior, selection mode validation and persistence, and regression tests.
 - **Human Modifications:** None during this task.
 - **Verification Method:** All three application typechecks, 226 backend tests, and Brave fixture checks for editable and locked polls.
@@ -7253,16 +7268,26 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0215: Lock Expired Poll Edits and Reload the Local Poll Route
 
-- **Date:** 2026-11-25 20:46:28
+- **Date:** 2026-11-25 20:46:28 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #128
 - **Purpose:** Reject all updates to expired polls and restore access to the poll update route on the local API process.
 - **Prompt Summary:** Diagnose the Cannot PUT response and prevent editing after a poll expires.
-- **Files Affected:** Poll service and tests, Web and Mobile poll views, shared deadline functions, and translations.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `packages/shared/src/utils/poll-deadline.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Expiry checks, a deadline timer, disabled editor controls, and regression tests.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Recompiled and restarted the local backend. The exact PUT route returned the expected 401 without credentials. Verified the deadline transition in Brave with fixtures, passed Web and Mobile typecheck, and passed 227 backend tests.
@@ -7272,16 +7297,42 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0216: Activate Circle Notifications and Scheduled Calendar Reminders
 
-- **Date:** 2026-11-25 21:22:28
+- **Date:** 2026-11-25 21:22:28 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #128
 - **Purpose:** Connect Circle activity to the notification inbox and Expo delivery, persist Circle preferences, and send configured event reminders once per RSVP recipient.
 - **Prompt Summary:** Complete the notification feature after confirming that the inbox had no event producers.
-- **Files Affected:** Backend notification, chat, Circle, moment, and collaboration modules, notification migrations, Web and Mobile inbox and Circle settings, shared types and translations, and the notification capability reference.
+- **Files Affected:**
+  - `apps/backend/src/modules/notifications/notifications.service.ts`
+  - `apps/backend/src/modules/notifications/notifications.controller.ts`
+  - `apps/backend/src/modules/notifications/notifications.module.ts`
+  - `apps/backend/src/modules/notifications/notification-events.service.ts`
+  - `apps/backend/src/modules/notifications/notification-events.service.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`
+  - `apps/backend/src/modules/notifications/push-notification.service.ts`
+  - `apps/backend/prisma/migrations/20261125211900_add_calendar_reminder_delivery/migration.sql`
+  - `apps/backend/prisma/migrations/20261125212000_complete_notification_storage/migration.sql`
+  - `apps/backend/src/modules/chat/chat.service.ts`
+  - `apps/backend/src/modules/chat/chat.gateway.ts`
+  - `apps/backend/src/modules/circles/circles.service.ts`
+  - `apps/backend/src/modules/moments/moments.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/web/src/components/notifications/NotificationCenterPopover.tsx`
+  - `apps/mobile/src/components/notifications/MobileNotificationCenterModal.tsx`
+  - `apps/mobile/src/services/notifications.service.ts`
+  - `apps/mobile/src/services/notification-navigation.ts`
+  - `packages/shared/src/utils/notifications.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `packages/types/src/index.ts`
+  - `docs/capabilities/notifications.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Source integrations, recipient and mute policy, delivery storage and scheduler, client navigation and syncing, documentation, and tests.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Web production build, Mobile typecheck, backend compilation and 232 unit tests. Authenticated HTTP and Socket.IO on local port 4000 with temporary PostgreSQL fixtures. Concurrent reminder scans and deletion deduplication. Open-and-read navigation on Brave at 390, 768, and 1280 px using fixtures.
@@ -7291,16 +7342,49 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0218: Implement the M9.2 Admin Portal
 
-- **Date:** 2026-11-28 10:24:34
+- **Date:** 2026-11-28 10:24:34 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #133
 - **Purpose:** Deliver a protected management workspace with real metrics, account and Circle directories, and audited account suspension and restoration. Refine the portal with URL-backed pages, the shared Web login form, and server-side Admin session enforcement. Add a Circle growth report with calendar date filters, activation and return cohorts, and campaign attribution from Web/Mobile registration through Circle creation.
 - **Prompt Summary:** Continue Bình's remaining assigned work in order, starting with Admin Portal M9.2 under Epic #22.
-- **Files Affected:** Admin Web and API, authentication and Socket.IO session checks, PostgreSQL schema and migration, notification locales and consumers, tests, capability documentation, and sitemap.
+- **Files Affected:**
+  - `apps/backend/src/modules/admin/admin.controller.ts`
+  - `apps/backend/src/modules/admin/admin.service.ts`
+  - `apps/backend/src/modules/admin/admin.module.ts`
+  - `apps/backend/src/modules/admin/admin-account-status.ts`
+  - `apps/backend/src/modules/admin/admin-growth.ts`
+  - `apps/backend/src/modules/admin/admin-signing-key.guard.ts`
+  - `apps/backend/src/common/decorators/admin-portal.decorator.ts`
+  - `apps/backend/prisma/migrations/20261128120000_add_admin_account_suspensions/migration.sql`
+  - `apps/backend/prisma/migrations/20261128132000_add_growth_campaigns/migration.sql`
+  - `apps/backend/prisma/schema.prisma`
+  - `apps/web/src/app/admin/layout.tsx`
+  - `apps/web/src/app/admin/page.tsx`
+  - `apps/web/src/app/admin/dashboard/page.tsx`
+  - `apps/web/src/app/admin/users/page.tsx`
+  - `apps/web/src/app/admin/users/[id]/page.tsx`
+  - `apps/web/src/app/admin/circles/page.tsx`
+  - `apps/web/src/app/admin/circles/[id]/page.tsx`
+  - `apps/web/src/app/admin/growth/page.tsx`
+  - `apps/web/src/app/api/admin/[...path]/route.ts`
+  - `apps/web/src/components/admin/AdminDashboard.tsx`
+  - `apps/web/src/components/admin/AdminList.tsx`
+  - `apps/web/src/components/admin/AdminShell.tsx`
+  - `apps/web/src/components/admin/AdminWorkspace.tsx`
+  - `apps/web/src/lib/admin-server.ts`
+  - `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/backend/src/modules/chat/chat.gateway.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `docs/capabilities/moderation-admin.md`
+  - `.agents/SITEMAP.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, regression check, local QA, and documentation.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Ran 234 backend tests, backend and production Web builds, shared-package builds, mobile typecheck, PostgreSQL migration, live HTTP and Socket.IO integration on an isolated database, and Brave interaction checks at 360, 768, and 1280 px. Verified deep-link redirects, user denial, HttpOnly cookie, same-origin mutation checks, session reload, and token invalidation after sign-out. Verified the existing Admin account through the localhost Web API. Checked growth aggregation and cohort maturity on isolated PostgreSQL, including day, week, month, and invalid date ranges. Verified campaign creation, attributed registration and Circle creation, source filtering and pause via HTTP.
@@ -7310,16 +7394,33 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0219: Implement Community Safety Reporting and Review
 
-- **Date:** 2026-11-28 15:01:45
+- **Date:** 2026-11-28 15:01:45 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #134
 - **Purpose:** Give Circle members a private reporting workflow and administrators an auditable decision queue.
 - **Prompt Summary:** Implement approved content reporting, case-scoped evidence, moderation decisions, status feedback, and 30-day evidence retention with an appeal hold.
-- **Files Affected:** Moderation module and migration, legacy Circle report adapter, Web/Mobile chat and Moment actions, member reports, Admin moderation UI, shared contracts and locales.
+- **Files Affected:**
+  - `apps/backend/src/modules/moderation/moderation.controller.ts`
+  - `apps/backend/src/modules/moderation/moderation.service.ts`
+  - `apps/backend/src/modules/moderation/moderation.module.ts`
+  - `apps/backend/prisma/migrations/20261128131000_add_moderation_cases/migration.sql`
+  - `apps/web/src/app/admin/moderation/page.tsx`
+  - `apps/web/src/app/admin/moderation/[id]/page.tsx`
+  - `apps/web/src/components/moderation/ModerationQueue.tsx`
+  - `apps/web/src/components/moderation/MyReports.tsx`
+  - `apps/web/src/components/moderation/ReportDialog.tsx`
+  - `apps/mobile/src/components/moderation/MobileMyReports.tsx`
+  - `apps/mobile/src/components/moderation/MobileReportDialog.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+  - Legacy Circle report adapter and Web/Mobile chat and Moment report actions
 - **AI-Generated Portion:** Implementation, integration checks, and capability documentation.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Ran PostgreSQL HTTP checks for permissions, deduplication, requested supplements, removal, audit and evidence holds. Brave submitted a report from the original test message through the Web UI. Mobile typecheck passed; physical device UI was not exercised.
@@ -7329,16 +7430,33 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0220: Implement Member Support and Feedback
 
-- **Date:** 2026-11-28 15:01:45
+- **Date:** 2026-11-28 15:01:45 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** #135
 - **Purpose:** Allow members to submit support requests and feedback, receive replies, and follow resolution.
 - **Prompt Summary:** Build both requester and Admin sides with genuine persisted records and an actionable work queue.
-- **Files Affected:** Support module and migration, Web/Mobile Help and Support views, Admin queue and dashboard, notifications, shared types and locales.
+- **Files Affected:**
+  - `apps/backend/src/modules/support/support.controller.ts`
+  - `apps/backend/src/modules/support/support.service.ts`
+  - `apps/backend/src/modules/support/support.module.ts`
+  - `apps/backend/prisma/migrations/20261128130000_add_support_cases/migration.sql`
+  - `apps/web/src/app/(workspace)/support/page.tsx`
+  - `apps/web/src/app/admin/support/page.tsx`
+  - `apps/web/src/app/admin/support/[id]/page.tsx`
+  - `apps/web/src/components/support/SupportPanel.tsx`
+  - `apps/web/src/components/support/SupportCaseDetail.tsx`
+  - `apps/mobile/app/support.tsx`
+  - `apps/mobile/src/components/support/MobileSupportPanel.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `packages/types/src/index.ts`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, integration checks, and capability documentation.
 - **Human Modifications:** None during this task.
 - **Verification Method:** Ran PostgreSQL HTTP checks for request ownership, staff role, replies and resolution. Brave verified a member creating feedback, an Admin resolving it and the member reading the response. The shared AdminList/AdminFilterBar now serve Users, Circles, moderation and support; Brave verified 360 px layouts plus claim, reply-and-resolve and reopening against persisted records. Isolated PostgreSQL checks verified action permissions and reopening validation. Mobile typecheck passed; physical device UI was not exercised.
@@ -7348,16 +7466,34 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0221: Add Google Sign-In Across Web and Mobile
 
-- **Date:** 2026-11-28 17:35:44
+- **Date:** 2026-11-28 17:35:44 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** ACC-S01 (Account & Auth playbook)
 - **Purpose:** Add Google sign-in and password-confirmed linking for CIRCLE member accounts.
 - **Prompt Summary:** Add Google sign-in. Bình approved Web and Mobile delivery, account creation and one-time password confirmation for existing accounts.
-- **Files Affected:** Auth API and Prisma migration, Web and Mobile login screens, shared contracts and translations, environment template, setup docs and sitemap.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/google-auth.service.ts`
+  - `apps/backend/src/modules/auth/google-auth.controller.ts`
+  - `apps/backend/src/modules/auth/google-auth.service.spec.ts`
+  - `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/backend/prisma/migrations/20261128133000_add_google_login/migration.sql`
+  - `apps/web/src/components/auth/GoogleLogin.tsx`
+  - `apps/web/src/app/(auth)/login/LoginScreen.tsx`
+  - `apps/mobile/app/(auth)/login.tsx`
+  - `apps/mobile/assets/google-g.png`
+  - `apps/web/public/google-g.png`
+  - `packages/shared/src/validators/auth.validator.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `.env.example`
+  - `.agents/SITEMAP.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, tests and setup instructions.
 - **Human Modifications:** The developer approved the account-linking behavior.
 - **Verification Method:** Backend build, 245 Jest tests, Web production build, Mobile typecheck, Brave with mocked OAuth at 360, 768 and 1280 px, and migration smoke test rolled back in PostgreSQL. Real Google credentials and native devices were unavailable for end-to-end verification.
@@ -7367,16 +7503,25 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0222: Show the Google Sign-In Button and Verify Local OAuth
 
-- **Date:** 2026-11-28 22:28:34
+- **Date:** 2026-11-28 22:28:34 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** ACC-S01 (Account & Auth playbook)
 - **Purpose:** Keep the Google sign-in option visible on member login and verify its availability after OAuth setup.
 - **Prompt Summary:** The developer reported that the button was missing, added the OAuth client settings, and requested continuation.
-- **Files Affected:** Web and Mobile member login, local backend configuration and database migration state.
+- **Files Affected:**
+  - `apps/web/src/app/(auth)/login/LoginScreen.tsx`
+  - `apps/web/src/components/auth/GoogleLogin.tsx`
+  - `apps/mobile/app/(auth)/login.tsx`
+  - `apps/backend/src/modules/auth/google-auth.service.ts`
+  - `.env.example`
+  - `docs/ai-usage/log.md`
+  - Local backend configuration and database migration state
 - **AI-Generated Portion:** Availability feedback, local setup correction and verification.
 - **Human Modifications:** The developer supplied OAuth client settings in the ignored backend environment file.
 - **Verification Method:** Web production build, targeted Web lint and Mobile typecheck passed. Prisma reported the local schema up to date. Brave verified the real Google sign-in redirect, the unavailable UI and the separate Admin login. The real sign-in test stopped before submitting Google credentials.
@@ -7385,16 +7530,27 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0223: Add the Sign-In Divider and Separate Mobile OAuth Callbacks
 
-- **Date:** 2026-11-28 22:45:31
+- **Date:** 2026-11-28 22:45:31 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** ACC-S01 (Account & Auth playbook)
 - **Purpose:** Put an accessible, localized divider between password sign-in and Google sign-in. Prevent physical phones from starting OAuth with a loopback callback.
 - **Prompt Summary:** Add the divider on Web and Mobile and diagnose an iOS connection failure after Google account selection. The developer confirmed there is no hosted HTTPS endpoint.
-- **Files Affected:** Web and Mobile login UI, shared locales, Google OAuth backend, OAuth tests, environment template and setup documents.
+- **Files Affected:**
+  - `apps/web/src/app/(auth)/login/LoginScreen.tsx`
+  - `apps/mobile/app/(auth)/login.tsx`
+  - `apps/backend/src/modules/auth/google-auth.service.ts`
+  - `apps/backend/src/modules/auth/google-auth.service.spec.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `.env.example`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** UI, platform-aware callback configuration, test cases and verification.
 - **Human Modifications:** The developer verified Web sign-in and reproduced the iOS failure.
 - **Verification Method:** 250 backend tests passed. Mobile typecheck and targeted Web lint passed. Brave verified VI and EN divider order at three sizes. Local API reported Web enabled and Mobile unavailable with the loopback-only setup. iOS end-to-end testing still requires an authorized HTTPS callback and an Expo development build.
@@ -7404,16 +7560,20 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0224: Document the R2 Free-Tier Cutover Requirements
 
-- **Date:** 2026-11-28 23:13:20
+- **Date:** 2026-11-28 23:13:20 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** R2 infrastructure setup
 - **Purpose:** Determine whether the real R2 service can be used with a guaranteed zero bill and record an app-side quota design.
 - **Prompt Summary:** The developer wants the free tier only and requests storage and operation optimizations.
-- **Files Affected:** Local development guide.
+- **Files Affected:**
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Cloudflare pricing review, upload flow audit and proposed deployment requirements.
 - **Human Modifications:** None recorded.
 - **Verification Method:** Checked official R2 pricing and Cloudflare spending controls, inspected Web and Mobile upload paths and verified the Git diff.
@@ -7422,16 +7582,31 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0225: Configure Local Infrastructure and Enforce the Storage Budget
 
-- **Date:** 2026-11-28 23:30:09
+- **Date:** 2026-11-28 23:30:09 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Persistent media and integration setup
 - **Purpose:** Apply the media capacity limit and set up verifiable infrastructure while honoring the zero-cost requirement.
 - **Prompt Summary:** The developer authorized full setup and asked to apply storage optimizations with no paid subscription or runtime mocks.
-- **Files Affected:** Storage API and tests, Web and Mobile upload paths, mail delivery, Redis configuration, Coturn Docker profile and setup guide.
+- **Files Affected:**
+  - `apps/backend/src/modules/storage/storage.service.ts`
+  - `apps/backend/src/modules/storage/storage.service.spec.ts`
+  - `apps/backend/src/modules/storage/storage.controller.ts`
+  - `apps/backend/src/modules/storage/dto/storage.dto.ts`
+  - `packages/shared/src/constants/storage.ts`
+  - `packages/shared/src/validators/storage.validator.ts`
+  - `apps/web/src/hooks/use-upload-media.ts`
+  - `apps/mobile/src/services/storage-upload.service.ts`
+  - `apps/backend/src/modules/mail/mail.service.ts`
+  - `apps/backend/src/database/redis.service.ts`
+  - `docker-compose.yml`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, integration checks, documentation and local environment setup.
 - **Human Modifications:** The developer approved infrastructure setup under the zero-cost requirement.
 - **Verification Method:** Verified disk persistence, quota rejection and immutable keys in Jest, streamed existing media by HTTP Range, checked the real Mapbox response for both clients, verified healthy PostgreSQL and Redis, and ran a UDP and TCP media relay smoke test against Coturn. Verified that unconfigured SMTP returns an explicit 503. R2 and external mail delivery are pending.
@@ -7441,16 +7616,23 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0226: Verify Real Service Prerequisites Before Hosting
 
-- **Date:** 2026-11-28 23:36:07
+- **Date:** 2026-11-28 23:36:07 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Third-party infrastructure setup
 - **Purpose:** Inspect managed provider access and remove runtime Turnstile test credentials while reviewing production prerequisites.
 - **Prompt Summary:** Set up real providers before hosting. The developer prioritized object storage and email delivery.
-- **Files Affected:** Turnstile API and Web component, environment template, and backend tests.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/turnstile.service.ts`
+  - `apps/backend/src/modules/auth/turnstile.service.spec.ts`
+  - `apps/web/src/components/auth/TurnstileWidget.tsx`
+  - `.env.example`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Provider access checks, key validation, and regression tests.
 - **Human Modifications:** The developer confirmed that R2 and SMTP take priority.
 - **Verification Method:** Checked dashboard access, confirmed no configured R2 credentials or SMTP server, and passed 258 backend tests and Web TypeScript verification.
@@ -7460,16 +7642,27 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0227: Prepare the ImageKit Free Storage Cutover
 
-- **Date:** 2026-11-28 23:48:22
+- **Date:** 2026-11-28 23:48:22 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Media storage provider setup
 - **Purpose:** Prepare a lower attachment limit, a native document picker, and verification for private ImageKit uploads.
 - **Prompt Summary:** The developer chose ImageKit Free and stated that a 25 MB file limit is unnecessary.
-- **Files Affected:** Shared storage limits and translations, Web and Mobile chat composers, Mobile Expo dependencies, ImageKit environment template and verification command.
+- **Files Affected:**
+  - `packages/shared/src/constants/storage.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/web/src/components/chat/ChatComposer.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/package.json`
+  - `.env.example`
+  - `scripts/verify-imagekit.mjs`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation and provider verification preparation.
 - **Human Modifications:** None recorded.
 - **Verification Method:** Passed 258 backend tests, Web and Mobile TypeScript checks, and ImageKit CLI syntax validation. The live ImageKit check reported missing credentials.
@@ -7479,16 +7672,29 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0228: Activate Private ImageKit Attachments for Circle Chat
 
-- **Date:** 2026-11-29 00:04:37
+- **Date:** 2026-11-29 00:04:37 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Media storage provider setup
 - **Purpose:** Connect the Forever Free account to CIRCLE and authorize private Circle Chat attachments.
 - **Prompt Summary:** Complete the real storage setup after approval for a restricted media key and confirmation of the configuration.
-- **Files Affected:** Backend storage and Chat modules, shared attachment references and validators, Web and Mobile Chat, environment template, verification script and local deployment guide.
+- **Files Affected:**
+  - `apps/backend/src/modules/storage/imagekit-storage.service.ts`
+  - `apps/backend/src/modules/storage/imagekit-storage.service.spec.ts`
+  - `apps/backend/src/modules/storage/storage.module.ts`
+  - `apps/backend/src/modules/chat/chat.service.ts`
+  - `packages/shared/src/validators/storage.validator.ts`
+  - `apps/web/src/hooks/use-circle-attachment.ts`
+  - `apps/mobile/src/services/circle-attachment.service.ts`
+  - `.env.example`
+  - `scripts/verify-imagekit.mjs`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, configuration setup and verification.
 - **Human Modifications:** Confirmed the restricted key and entered the provider configuration.
 - **Verification Method:** Backend build, 261 automated backend tests, Web and Mobile TypeScript checks. Real API requests verified GIF, ZIP and PDF upload, Chat message persistence, signed member downloads, denial for nonmembers and fixture cleanup. The running local backend issued a signed URL.
@@ -7498,16 +7704,28 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0229: Extend ImageKit to CIRCLE Avatars, Moments, and Albums
 
-- **Date:** 2026-11-29 00:11:17
+- **Date:** 2026-11-29 00:11:17 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Media storage provider setup
 - **Purpose:** Route all new CIRCLE media uploads through the configured ImageKit account.
 - **Prompt Summary:** Expand the real free storage integration to profile and Circle avatars, Moments, and Albums before hosting.
-- **Files Affected:** Storage, Moments and Circle Tools backend modules, Web and Mobile media presentation and upload callers, environment template, and deployment guide.
+- **Files Affected:**
+  - `apps/backend/src/modules/storage/storage.service.ts`
+  - `apps/backend/src/modules/moments/moments.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/web/src/components/tools/CircleAlbumsView.tsx`
+  - `apps/web/src/components/moments/MomentsTray.tsx`
+  - `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `.env.example`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation and verification.
 - **Human Modifications:** None recorded.
 - **Verification Method:** Exercised avatar delivery, Album persistence, Moment publication, dual capture, signed downloads, and nonmember denial against the real provider. Removed generated assets and database fixtures.
@@ -7517,16 +7735,24 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+---
+
 ## AI-0230: Populate Google Avatars and Prepare Brevo SMTP
 
-- **Date:** 2026-11-29 00:18:05
+- **Date:** 2026-11-29 00:18:05 +07:00
 - **Developer:** Trương Công Bình
 - **Tool:** OpenAI Codex
 - **Model:** GPT-6
 - **Related Issue:** Google Sign-In and transactional email
 - **Purpose:** Populate missing avatar URLs from verified Google claims and prepare the free mail relay for OTP delivery.
 - **Prompt Summary:** Use Google profile images and configure branded transactional email without using a personal Gmail mailbox if possible.
-- **Files Affected:** Google auth service and tests, mail service, environment template and deployment guide.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/google-auth.service.ts`
+  - `apps/backend/src/modules/auth/google-auth.service.spec.ts`
+  - `apps/backend/src/modules/mail/mail.service.ts`
+  - `.env.example`
+  - `docs/getting-started/local-development.md`
+  - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** Implementation, provider research and verification.
 - **Human Modifications:** None recorded.
 - **Verification Method:** Backend build and 263 passing backend tests. Live Brevo delivery requires a verified sender and SMTP credentials.
@@ -7535,6 +7761,8 @@
 - **AI Errors / Hallucinations Found:** None recorded.
 - **Commit:** Pending
 - **PR:** Pending
+
+---
 
 ## AI-0231: Improve Mobile Circle Navigation and Native Call Entry
 
