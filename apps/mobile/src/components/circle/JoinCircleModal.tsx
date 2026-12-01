@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
+import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
 import {
   Modal,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   Platform,
   KeyboardAvoidingView,
   ActivityIndicator,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { KeyRound, X, AlertCircle } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
@@ -120,7 +120,7 @@ export function JoinCircleModal() {
             <TouchableOpacity
               onPress={handleClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+              style={mobileIconButtonStyle(colors)}
               accessibilityLabel={t.common.close}
             >
               <X size={18} color={colors.subtle} />
@@ -232,9 +232,9 @@ const styles = StyleSheet.create({
   },
   dialogContainer: {
     width: '100%',
-    maxWidth: 400,
-    borderRadius: 28,
-    borderWidth: 1.2,
+    maxWidth: 448,
+    borderRadius: webUserRadius.dialog,
+    borderWidth: 1,
     padding: 22,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },

@@ -1,13 +1,14 @@
 import React from 'react';
 import {
   TouchableOpacity,
-  Text,
   ActivityIndicator,
   StyleSheet,
   ViewStyle,
   TextStyle,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import { useThemeStore } from '../../stores/theme.store';
+import { mobileControlStyles } from '../ui/control-styles';
 
 interface ButtonProps {
   title: string;
@@ -18,6 +19,7 @@ interface ButtonProps {
   style?: ViewStyle;
   textStyle?: TextStyle;
   icon?: React.ReactNode;
+  trailingIcon?: React.ReactNode;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -29,8 +31,10 @@ export const Button: React.FC<ButtonProps> = ({
   style,
   textStyle,
   icon,
+  trailingIcon,
 }) => {
   const { colors, resolvedTheme } = useThemeStore();
+  const isDark = resolvedTheme === 'dark';
 
   const getBackgroundColor = () => {
     if (disabled && !loading) {
@@ -38,7 +42,7 @@ export const Button: React.FC<ButtonProps> = ({
     }
     switch (variant) {
       case 'primary':
-        return colors.primary;
+        return isDark ? colors.primary : colors.charcoal;
       case 'secondary':
         return colors.wash;
       case 'outline':
@@ -53,7 +57,7 @@ export const Button: React.FC<ButtonProps> = ({
     }
     switch (variant) {
       case 'primary':
-        return colors.onPrimary;
+        return isDark ? colors.onPrimary : colors.elevated;
       case 'secondary':
       case 'outline':
       case 'ghost':
@@ -63,7 +67,7 @@ export const Button: React.FC<ButtonProps> = ({
 
   const getBorderColor = () => {
     if (variant === 'outline') {
-      return disabled ? colors.hairline : colors.primary;
+      return colors.hairline;
     }
     return 'transparent';
   };
@@ -73,12 +77,16 @@ export const Button: React.FC<ButtonProps> = ({
       activeOpacity={0.8}
       onPress={onPress}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={[
-        styles.button,
+        mobileControlStyles.actionButton,
+        mobileControlStyles.formButton,
         {
           backgroundColor: getBackgroundColor(),
           borderColor: getBorderColor(),
-          borderWidth: variant === 'outline' ? 1.5 : 0,
+          borderWidth: variant === 'outline' ? StyleSheet.hairlineWidth : 0,
         },
         style,
       ]}
@@ -91,12 +99,13 @@ export const Button: React.FC<ButtonProps> = ({
           <Text
             style={[
               styles.text,
-              { color: getTextColor(), marginLeft: icon ? 8 : 0 },
+              { color: getTextColor() },
               textStyle,
             ]}
           >
             {title}
           </Text>
+          {trailingIcon}
         </>
       )}
     </TouchableOpacity>
@@ -104,22 +113,11 @@ export const Button: React.FC<ButtonProps> = ({
 };
 
 const styles = StyleSheet.create({
-  button: {
-    height: 50,
-    borderRadius: 25,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
   text: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '600',
     letterSpacing: 0.2,
+    textAlign: 'center',
   },
 });

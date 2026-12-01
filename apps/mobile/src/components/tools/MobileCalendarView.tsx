@@ -1,16 +1,16 @@
 import { useAuthStore } from '../../stores/auth.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
   FlatList,
-  TextInput,
   ActivityIndicator,
   Modal,
   Alert,
@@ -21,6 +21,7 @@ import {
   Image,
   Animated,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
@@ -49,7 +50,6 @@ import {
   Users,
   Repeat,
   MessageSquareShare,
-  ArrowLeft,
 } from 'lucide-react-native';
 import {
   getCalendarEventsApi,
@@ -5355,35 +5355,19 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           gap: 8,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {/* Nút Quay lại (< icon only) */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => {
-              if (isYearView) {
-                setIsYearView(false);
-                Haptics.selectionAsync();
-              } else {
-                onBack?.();
-              }
-            }}
-            style={[
-              styles.headerIconBtn,
-              { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-            ]}
-            accessibilityLabel={t.common.back}
-          >
-            <ArrowLeft size={16} color={colors.text} />
-          </TouchableOpacity>
-
-          {/* CHỮ LỊCH NHÓM BỎ KHUNG, GHI DẠNG LABEL NHƯ FILE PHƯƠNG TIỆN */}
-          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-              {t.nav.calendarEvents}
-            </Text>
-          </View>
-
+        <MobileUtilityHeader
+          title={t.nav.calendarEvents}
+          position="relative"
+          onBack={() => {
+            if (isYearView) {
+              setIsYearView(false);
+              Haptics.selectionAsync();
+            } else {
+              onBack?.();
+            }
+          }}
+          containerStyle={{ gap: 6 }}
+        >
           {/* KHI ẤN VÀO NĂM: NÚT DẠNG XEM MẤT ĐI, THAY BẰNG NÚT HÔM NAY ĐẨY LÊN TRÊN ĐÓ */}
           {isYearView ? (
             <TouchableOpacity
@@ -5397,11 +5381,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               }}
               style={[
                 styles.headerTodayPillBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
+                { backgroundColor: colors.surface, borderColor: colors.hairline },
               ]}
-              accessibilityLabel="Hôm nay"
+              accessibilityLabel={t.collab.today}
             >
-              <Text style={styles.headerTodayPillText}>Hôm nay</Text>
+              <Text style={[styles.headerTodayPillText, { color: colors.text }]}>
+                {t.collab.today}
+              </Text>
             </TouchableOpacity>
           ) : (
             /* NÚT DẠNG XEM: ĐỂ MỖI ICON THÔI (THEO THÁNG / THEO LỊCH TRÌNH) */
@@ -5413,14 +5399,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               }}
               style={[
                 styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
+                { backgroundColor: colors.surface, borderColor: colors.hairline },
               ]}
-              accessibilityLabel="Dạng xem"
+              accessibilityLabel={calendarTab === 'month' ? t.collab.monthView : t.collab.upcomingView}
             >
               {calendarTab === 'month' ? (
-                <CalendarDays size={16} color="#0D9488" />
+                <CalendarDays size={16} color={colors.primary} />
               ) : (
-                <Clock size={16} color="#0D9488" />
+                <Clock size={16} color={colors.primary} />
               )}
             </TouchableOpacity>
           )}
@@ -5432,12 +5418,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             style={[
               styles.headerIconBtn,
               isSearchActive
-                ? { backgroundColor: '#0D9488' }
-                : { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
+                ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                : { backgroundColor: colors.surface, borderColor: colors.hairline },
             ]}
-            accessibilityLabel="Tìm kiếm"
+            accessibilityLabel={t.collab.calendarSearchTitle}
           >
-            <Search size={16} color={isSearchActive ? '#FFFFFF' : colors.text} />
+            <Search size={16} color={isSearchActive ? colors.onPrimary : colors.text} />
           </TouchableOpacity>
 
           {/* NÚT TẠO LỊCH (FLOATING PILL BUTTON) */}
@@ -5450,12 +5436,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               handleOpenCreateModal();
               Haptics.selectionAsync();
             }}
-            style={styles.headerAddBtn}
-            accessibilityLabel="Tạo sự kiện mới"
+            style={[styles.headerAddBtn, { backgroundColor: colors.primary }]}
+            accessibilityLabel={t.collab.createEvent}
           >
-            <Plus size={16} color="#FFFFFF" />
+            <Plus size={16} color={colors.onPrimary} />
           </TouchableOpacity>
-        </View>
+        </MobileUtilityHeader>
       </View>
     );
   };
@@ -9643,7 +9629,7 @@ appleYearBtn: {
   },
   scheduleCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: webUserRadius.surface,
     padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -9736,7 +9722,7 @@ appleYearBtn: {
   headerIconBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: webUserRadius.capsule,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
@@ -9750,7 +9736,7 @@ appleYearBtn: {
   headerAddBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: webUserRadius.capsule,
     backgroundColor: '#0D9488',
     alignItems: 'center',
     justifyContent: 'center',
@@ -9763,7 +9749,7 @@ appleYearBtn: {
   headerTodayPillBtn: {
     height: 36,
     paddingHorizontal: 12,
-    borderRadius: 18,
+    borderRadius: webUserRadius.capsule,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -9781,7 +9767,7 @@ appleYearBtn: {
   },
   headerViewModeBtn: {
     height: 36,
-    borderRadius: 18,
+    borderRadius: webUserRadius.capsule,
     paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -9801,7 +9787,7 @@ appleYearBtn: {
   searchCloseIconBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: webUserRadius.capsule,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#F1F5F9',

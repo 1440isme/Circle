@@ -1,11 +1,10 @@
 import * as ImagePicker from 'expo-image-picker';
+import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Modal,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -16,6 +15,7 @@ import {
   Switch,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useSegments } from 'expo-router';
@@ -822,6 +822,7 @@ export function CircleManagementModal() {
     <Modal
       visible={visible}
       animationType="slide"
+      presentationStyle="fullScreen"
       statusBarTranslucent
       onRequestClose={handleClose}
     >
@@ -829,28 +830,17 @@ export function CircleManagementModal() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={[
           styles.modalOverlay,
-          { backgroundColor: isGlass ? glassTheme.colors.glassBgSheet : colors.surface },
+          {
+            backgroundColor: colors.canvas,
+            paddingTop: Math.max(insets.top, 16),
+            paddingBottom: Math.max(insets.bottom, 16),
+          },
         ]}
       >
         <View
           {...edgePan.panHandlers}
-          style={[
-            styles.sheetContainer,
-            {
-              backgroundColor: isGlass ? glassTheme.colors.glassBgSheet : colors.surface,
-              paddingTop: Math.max(insets.top, Platform.OS === 'ios' ? 12 : 8),
-              paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 12),
-            },
-          ]}
+          style={[styles.sheetContainer, { backgroundColor: colors.canvas }]}
         >
-          {isGlass ? (
-            <BlurView
-              intensity={glassTheme.blur.intensity}
-              tint={glassTheme.blur.tint}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : null}
-
           {/* Top Navigation Bar: Single Unified Clean Bar without nested icons in H1 */}
           <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
             {activeTab !== 'menu' ? (
@@ -861,7 +851,7 @@ export function CircleManagementModal() {
                   setPendingConfirm(null);
                   setActiveTab('menu');
                 }}
-                style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+                style={mobileIconButtonStyle(colors)}
                 accessibilityLabel={t.common.back}
               >
                 <ArrowLeft size={18} color={colors.text} />
@@ -877,7 +867,7 @@ export function CircleManagementModal() {
             <TouchableOpacity
               onPress={handleClose}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+              style={mobileIconButtonStyle(colors)}
               accessibilityLabel={t.common.close}
             >
               <X size={18} color={colors.subtle} />
@@ -2110,7 +2100,7 @@ export function CircleManagementModal() {
                     <TouchableOpacity
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       onPress={() => setIsManageMutedMembersOpen(false)}
-                      style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+                      style={mobileIconButtonStyle(colors)}
                     >
                       <X size={18} color={colors.subtle} />
                     </TouchableOpacity>
@@ -2496,7 +2486,7 @@ export function CircleManagementModal() {
                         setSubModalError(null);
                         setIsAddFriendsOpen(false);
                       }}
-                      style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+                      style={mobileIconButtonStyle(colors)}
                     >
                       <X size={18} color={colors.subtle} />
                     </TouchableOpacity>
@@ -2674,9 +2664,12 @@ export function CircleManagementModal() {
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
+    alignItems: 'center',
   },
   sheetContainer: {
     flex: 1,
+    width: '100%',
+    maxWidth: 896,
     paddingHorizontal: 20,
     overflow: 'hidden',
   },
@@ -2785,7 +2778,7 @@ const styles = StyleSheet.create({
   },
   heroSummaryCard: {
     padding: 20,
-    borderRadius: 20,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     alignItems: 'center',
     gap: 8,
@@ -2909,7 +2902,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   menuSectionCard: {
-    borderRadius: 20,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -2957,7 +2950,7 @@ const styles = StyleSheet.create({
   },
   card: {
     padding: 16,
-    borderRadius: 20,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     gap: 12,
   },

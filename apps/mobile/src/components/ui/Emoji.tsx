@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image as RNImage, Text, View, StyleSheet } from 'react-native';
+import { Image as RNImage, View, StyleSheet } from 'react-native';
+import { Text } from './UserTypography';
 
 export function emojiToCodePoint(str: string): string {
   const r: string[] = [];

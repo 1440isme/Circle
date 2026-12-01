@@ -2,13 +2,17 @@ import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
+  ScrollView,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from './UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, AlertTriangle } from 'lucide-react-native';
+
+import { mobileIconButtonStyle, mobileIconHitSlop, mobileControlStyles, webUserRadius } from './control-styles';
+import { useLanguageStore } from '../../stores/language.store';
 
 export interface MobileActionChoiceOption {
   id: string;
@@ -56,16 +60,18 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
   isLoading = false,
   colors,
   isDark = false,
-  t,
+  t: translations,
 }) => {
+  const appTranslations = useLanguageStore((state) => state.t);
+  const t = translations ?? appTranslations;
   const insets = useSafeAreaInsets();
   const initialId = defaultSelectedId || options[0]?.id || '';
   const [selectedId, setSelectedId] = useState<string>(initialId);
 
   useEffect(() => {
     if (!visible) return;
-    setSelectedId(defaultSelectedId || options[0]?.id || '');
-  }, [visible, defaultSelectedId, options]);
+    setSelectedId(initialId);
+  }, [visible, initialId]);
 
   if (!visible) return null;
 
@@ -82,6 +88,8 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
   const effectiveConfirmVariant =
     confirmVariant === 'danger' || isCurrentDanger ? 'danger' : 'default';
 
+  const confirmTextColor = effectiveConfirmVariant === 'danger' && !isDark ? colors.elevated : colors.onPrimary;
+
   return (
     <Modal
       visible={visible}
@@ -97,10 +105,11 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
         />
 
         <View
+          accessibilityViewIsModal
           style={[
             styles.card,
             {
-              backgroundColor: isDark ? colors.elevated : colors.surface,
+              backgroundColor: colors.sheetBg,
               borderColor: colors.hairline,
               paddingBottom: Math.max(insets.bottom, 20),
             },
@@ -125,15 +134,17 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
               activeOpacity={0.7}
               onPress={onClose}
               disabled={isLoading}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+              accessibilityRole="button"
+              accessibilityLabel={t.common.close}
+              style={mobileIconButtonStyle(colors)}
+              hitSlop={mobileIconHitSlop}
             >
               <X size={16} color={colors.subtle} />
             </TouchableOpacity>
           </View>
 
           {/* Body Options */}
-          <View style={styles.body}>
+          <ScrollView contentContainerStyle={styles.body} style={styles.scrollBody}>
             {options.map((option) => {
               const isSelected = selectedId === option.id;
               const isDanger = option.variant === 'danger';
@@ -143,23 +154,13 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
                   activeOpacity={0.8}
                   disabled={isLoading}
                   onPress={() => setSelectedId(option.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isSelected, disabled: isLoading }}
                   style={[
-                    styles.optionCard,
+                    styles.optionRow,
                     {
-                      backgroundColor: isSelected
-                        ? isDanger
-                          ? isDark
-                            ? 'rgba(239, 68, 68, 0.12)'
-                            : '#FEE2E2'
-                          : isDark
-                          ? 'rgba(84, 180, 166, 0.12)'
-                          : '#E6F4F1'
-                        : colors.wash,
-                      borderColor: isSelected
-                        ? isDanger
-                          ? '#EF4444'
-                          : colors.primary
-                        : colors.hairline,
+                      borderColor: isSelected ? (isDanger ? colors.danger : colors.primary) : colors.hairline,
+                      backgroundColor: !isSelected ? 'transparent' : isDanger ? `${colors.danger}14` : colors.wash,
                     },
                   ]}
                 >
@@ -171,7 +172,7 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
                         {
                           borderColor: isSelected
                             ? isDanger
-                              ? '#EF4444'
+                              ? colors.danger
                               : colors.primary
                             : colors.subtle,
                         },
@@ -183,7 +184,7 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
                             styles.radioInnerDot,
                             {
                               backgroundColor: isDanger
-                                ? '#EF4444'
+                                ? colors.danger
                                 : colors.primary,
                             },
                           ]}
@@ -198,7 +199,7 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
                         {
                           color:
                             isSelected && isDanger
-                              ? '#EF4444'
+                              ? colors.danger
                               : colors.text,
                         },
                       ]}
@@ -207,11 +208,9 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
                     </Text>
 
                     {option.isDefault && (
-                      <View style={[styles.badge, { backgroundColor: colors.wash }]}>
-                        <Text style={[styles.badgeText, { color: colors.primary }]}>
-                          {t?.common?.default || 'Mặc định'}
-                        </Text>
-                      </View>
+                      <Text style={[styles.badgeText, { color: colors.sage, backgroundColor: colors.wash }]}>
+                        {t.common.default}
+                      </Text>
                     )}
                   </View>
                   <Text style={[styles.optionDesc, { color: colors.subtle }]}>
@@ -221,35 +220,17 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
               );
             })}
 
-            {/* Warning Banner */}
             {activeWarning ? (
-              <View
-                style={[
-                  styles.warningBox,
-                  {
-                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
-                    borderColor: '#F59E0B',
-                  },
-                ]}
-              >
-                <AlertTriangle size={15} color="#F59E0B" />
-                <Text style={styles.warningText}>{activeWarning}</Text>
+              <View style={[styles.inlineNotice, { backgroundColor: `${colors.warning}1A`, borderColor: `${colors.warning}33` }]}>
+                <AlertTriangle size={15} color={colors.warning} />
+                <Text style={[styles.noticeText, { color: colors.text }]}>{activeWarning}</Text>
               </View>
             ) : null}
 
-            {/* Error Banner */}
             {errorText ? (
-              <View
-                style={[
-                  styles.errorBox,
-                  {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
-                    borderColor: '#EF4444',
-                  },
-                ]}
-              >
-                <AlertTriangle size={15} color="#EF4444" />
-                <Text style={styles.errorText}>{errorText}</Text>
+              <View accessibilityRole="alert" style={[styles.inlineNotice, { backgroundColor: `${colors.danger}1A`, borderColor: `${colors.danger}33` }]}>
+                <AlertTriangle size={15} color={colors.danger} />
+                <Text style={[styles.noticeText, { color: colors.danger }]}>{errorText}</Text>
               </View>
             ) : null}
 
@@ -260,12 +241,12 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
                 onPress={onClose}
                 disabled={isLoading}
                 style={[
-                  styles.cancelBtn,
-                  { borderColor: colors.hairline, backgroundColor: colors.wash },
+                  mobileControlStyles.actionButton,
+                  mobileControlStyles.dialogButton,
                 ]}
               >
-                <Text style={[styles.cancelBtnText, { color: colors.text }]}>
-                  {cancelLabel || t?.common?.cancel || 'Hủy'}
+                <Text style={[styles.cancelBtnText, { color: colors.subtle }]}>
+                  {cancelLabel || t.common.cancel}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -273,24 +254,20 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
                 onPress={handleConfirm}
                 disabled={isLoading}
                 style={[
-                  styles.confirmBtn,
-                  {
-                    backgroundColor:
-                      effectiveConfirmVariant === 'danger'
-                        ? '#DC2626'
-                        : colors.primary,
-                  },
+                  mobileControlStyles.actionButton,
+                  mobileControlStyles.dialogButton,
+                  { backgroundColor: effectiveConfirmVariant === 'danger' ? colors.danger : colors.primary },
                 ]}
               >
                 {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <ActivityIndicator size="small" color={confirmTextColor} />
                 ) : null}
-                <Text style={styles.confirmBtnText}>
-                  {confirmLabel || t?.common?.confirm || 'Xác nhận'}
+                <Text style={[styles.confirmBtnText, { color: confirmTextColor }]}>
+                  {confirmLabel || t.common.confirm}
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -302,8 +279,8 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    paddingHorizontal: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.50)',
+    paddingHorizontal: 16,
   },
   scrim: {
     position: 'absolute',
@@ -314,8 +291,9 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 360,
-    borderRadius: 24,
+    maxWidth: 448,
+    maxHeight: '90%',
+    borderRadius: webUserRadius.dialog,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -323,8 +301,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerTitleWrap: {
@@ -342,22 +320,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 2,
   },
-  closeBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  scrollBody: { flexGrow: 0, flexShrink: 1 },
   body: {
-    padding: 18,
+    padding: 24,
     gap: 12,
   },
-  optionCard: {
-    borderRadius: 16,
+  optionRow: {
+    padding: 16,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
-    padding: 14,
-    gap: 6,
+    minHeight: 48,
+    gap: 5,
   },
   optionHeader: {
     flexDirection: 'row',
@@ -382,13 +355,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     flex: 1,
   },
-  badge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
   badgeText: {
-    fontSize: 10.5,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: webUserRadius.capsule,
+    fontSize: 10,
     fontWeight: '700',
   },
   optionDesc: {
@@ -396,32 +367,17 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     paddingLeft: 24,
   },
-  warningBox: {
+  inlineNotice: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
-    padding: 10,
-    borderRadius: 12,
+    padding: 12,
+    borderRadius: webUserRadius.button,
     borderWidth: 1,
   },
-  warningText: {
+  noticeText: {
     flex: 1,
-    fontSize: 11.5,
-    color: '#D97706',
-    fontWeight: '600',
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 11.5,
-    color: '#DC2626',
+    fontSize: 12,
     fontWeight: '600',
   },
   actionsRow: {
@@ -430,29 +386,12 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 6,
   },
-  cancelBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   cancelBtnText: {
     fontSize: 12.5,
     fontWeight: '600',
   },
-  confirmBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 9,
-    borderRadius: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   confirmBtnText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
 });

@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -9,6 +8,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { Text } from '../../src/components/ui/UserTypography';
 import {
   Users,
   Plus,
@@ -266,7 +266,7 @@ export default function CirclesTab() {
                     <View style={[styles.metaPill, { backgroundColor: colors.wash }]}>
                       <Users size={12} color={colors.subtle} />
                       <Text style={[styles.metaText, { color: colors.subtle }]}>
-                        {t.circle.membersCount.replace('{count}', String(item.memberCount || 1))}
+                        {t.circle.membersCount.replace('{count}', String(item.memberCount))}
                       </Text>
                     </View>
                   </View>

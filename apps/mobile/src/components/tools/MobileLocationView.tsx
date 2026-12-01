@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
   Platform,
   Modal,
-  TextInput,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { WebView } from 'react-native-webview';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,9 +45,11 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useSendMessageMutation, useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
+import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 
 interface MobileLocationViewProps {
   circleId: string;
+  onBack?: () => void;
   onRegisterBack?: (handler: (() => boolean) | null) => void;
 }
 
@@ -65,7 +67,7 @@ function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
   return R * c;
 }
 
-export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId }) => {
+export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId, onBack }) => {
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const isGlass = uiStyle === 'glass';
@@ -73,7 +75,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   const { t } = useLanguageStore();
   const user = useAuthStore((s) => s.user);
   const insets = useSafeAreaInsets();
-  const topClearance = Platform.OS === 'ios' ? 52 : 36;
+  const topClearance = Math.max(insets.top + 8, 16);
 
   const [locations, setLocations] = useState<LiveLocationEntity[]>([]);
   const [meetingPoint, setMeetingPoint] = useState<CircleMeetingPointEntity | null>(null);
@@ -736,19 +738,11 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
       {/* Floating Top Toolbar */}
-      <View
-        pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          top: topClearance,
-          left: 60,
-          right: 16,
-          zIndex: 30,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          gap: 8,
-        }}
+      <MobileUtilityHeader
+        title={t.nav.liveLocation}
+        onBack={onBack}
+        top={topClearance}
+        containerStyle={{ gap: 6 }}
       >
         {/* Meeting Point Button */}
         <TouchableOpacity
@@ -840,7 +834,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
             <RotateCw size={15} color={colors.subtle} />
           </TouchableOpacity>
         </View>
-      </View>
+      </MobileUtilityHeader>
 
       {/* Meeting Point Banner if set */}
       {meetingPoint && (
@@ -956,19 +950,22 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
             activeOpacity={0.85}
             onPress={handleSendToChat}
             disabled={isSendingToChat || !myCoords}
-            style={[styles.floatingCheckinBtn, { backgroundColor: colors.primary }]}
+            style={[
+              styles.floatingCheckinBtn,
+              {
+                backgroundColor: colors.primary,
+                opacity: isSendingToChat || !myCoords ? 0.7 : 1,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={t.collab.sendStaticLocationHint}
           >
             {isSendingToChat ? (
               <ActivityIndicator size="small" color={colors.onPrimary} />
             ) : chatSentSuccess ? (
               <CheckCircle2 size={15} color={colors.onPrimary} />
             ) : (
-              <>
-                <Send size={14} color={colors.onPrimary} />
-                <Text style={[styles.floatingCheckinText, { color: colors.onPrimary }]}>
-                  {t.collab.sendStaticLocationHint}
-                </Text>
-              </>
+              <Send size={16} color={colors.onPrimary} />
             )}
           </TouchableOpacity>
         </View>
@@ -1138,7 +1135,7 @@ const styles = StyleSheet.create({
   iconActionBtn: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: webUserRadius.capsule,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1151,7 +1148,7 @@ const styles = StyleSheet.create({
   },
   meetingBannerCard: {
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: webUserRadius.surface,
     paddingHorizontal: 12,
     paddingVertical: 8,
     flexDirection: 'row',
@@ -1200,7 +1197,7 @@ const styles = StyleSheet.create({
   floatingActionGroup: {
     position: 'absolute',
     right: 16,
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
     gap: 8,
     zIndex: 20,
@@ -1208,7 +1205,7 @@ const styles = StyleSheet.create({
   floatingCircleBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: webUserRadius.capsule,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1219,21 +1216,16 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   floatingCheckinBtn: {
+    width: 44,
     height: 44,
-    paddingHorizontal: 16,
     borderRadius: 22,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
     elevation: 3,
-  },
-  floatingCheckinText: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   // Modal
   modalBackdrop: {
@@ -1244,7 +1236,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalCard: {
-    borderRadius: 16,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     padding: 20,
     width: '100%',

@@ -1,19 +1,19 @@
 import * as ImagePicker from 'expo-image-picker';
+import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Modal,
   TouchableOpacity,
-  TextInput,
   Image as RNImage,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Image as ImageIcon, AlertCircle, CheckCircle2 } from 'lucide-react-native';
@@ -189,7 +189,7 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
         <TouchableOpacity
           onPress={onClose}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+          style={mobileIconButtonStyle(colors)}
           activeOpacity={0.7}
           accessibilityLabel={t.common.close}
         >
@@ -477,7 +477,7 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
@@ -523,14 +523,17 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 16,
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
   sheetContainer: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1.2,
-    maxHeight: '88%',
+    width: '100%',
+    maxWidth: 448,
+    borderRadius: webUserRadius.surface,
+    borderWidth: 1,
+    maxHeight: '90%',
     paddingBottom: Platform.OS === 'ios' ? 34 : 20,
   },
   headerRow: {

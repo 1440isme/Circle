@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   useWindowDimensions,
@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import { WebView } from 'react-native-webview';
 import {
   X,
@@ -1721,7 +1722,7 @@ const styles = StyleSheet.create({
   },
   segmentedBar: {
     flexDirection: 'row',
-    borderRadius: 14,
+    borderRadius: webUserRadius.button,
     padding: 2.5,
     borderWidth: 1,
   },
@@ -1730,7 +1731,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 11,
+    borderRadius: webUserRadius.item,
     gap: 5,
   },
   segmentBtnActive: {
@@ -1768,7 +1769,7 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     shadowColor: '#000',
     shadowOpacity: 0.04,
@@ -1852,7 +1853,7 @@ const styles = StyleSheet.create({
     opacity: 0,
   },
   emptyDayCell: {
-    borderRadius: 12,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
