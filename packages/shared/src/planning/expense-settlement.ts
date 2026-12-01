@@ -3,6 +3,7 @@ import { parseVnd } from './summary';
 export const EXPENSE_PARTICIPANTS_METADATA_KEY = 'expenseParticipantIds';
 export const EXPENSE_SETTLEMENT_NOTES_METADATA_KEY = 'expenseSettlementNotes';
 export const ALL_EXPENSE_PARTICIPANTS = '__ALL_EXPENSE_PARTICIPANTS__';
+export const UNASSIGNED_EXPENSE_SETTLEMENT_ID = '__UNASSIGNED_EXPENSE_SETTLEMENT__';
 
 export interface ExpenseMember {
   id: string;
@@ -114,6 +115,7 @@ export function getExpenseMemberLabel(
   members: ExpenseMember[],
   labels: { allParticipants: string; unassigned: string },
   currentUserId?: string,
+  allowedMemberIds?: string[],
 ): string {
   const trimmedValue = value.trim();
   if (!trimmedValue) return labels.unassigned;
@@ -122,17 +124,66 @@ export function getExpenseMemberLabel(
   try {
     const parsedValue: unknown = JSON.parse(trimmedValue);
     if (Array.isArray(parsedValue) && parsedValue.every((item) => typeof item === 'string')) {
-      return parsedValue
-        .map((memberId) => members.find((member) => member.id === memberId)?.displayName)
-        .filter((name): name is string => Boolean(name))
-        .join(', ') || labels.unassigned;
+      const allowedIds = allowedMemberIds ? new Set(allowedMemberIds) : null;
+      const names = parsedValue
+        .map((memberId) => members.find((member) => member.id === memberId))
+        .filter(
+          (member): member is ExpenseMember =>
+            member !== undefined && (!allowedIds || allowedIds.has(member.id)),
+        )
+        .map((member) => member.displayName);
+      const hasUnassigned = parsedValue.some((memberId) => {
+        const member = members.find((candidate) => candidate.id === memberId);
+        return !member || Boolean(allowedIds && !allowedIds.has(memberId));
+      });
+      return [...names, ...(hasUnassigned ? [labels.unassigned] : [])].join(', ') || labels.unassigned;
     }
   } catch {
     // Legacy values are plain member names.
   }
 
   const memberId = resolveExpenseMemberId(trimmedValue, members, currentUserId);
-  return members.find((member) => member.id === memberId)?.displayName || trimmedValue;
+  const member = members.find((candidate) => candidate.id === memberId);
+  if (allowedMemberIds && (!member || !allowedMemberIds.includes(member.id))) {
+    return labels.unassigned;
+  }
+  return member?.displayName || trimmedValue;
+}
+
+interface ExpenseSplitSelection {
+  memberIds: string[];
+  unassignedCount: number;
+}
+
+function getExpenseSplitSelection(
+  value: string,
+  members: ExpenseMember[],
+  attendeeIds: string[],
+  currentUserId?: string,
+): ExpenseSplitSelection {
+  if (!value.trim() || isAllParticipantsValue(value)) {
+    return { memberIds: attendeeIds, unassignedCount: 0 };
+  }
+
+  try {
+    const parsedValue: unknown = JSON.parse(value);
+    if (Array.isArray(parsedValue) && parsedValue.every((item) => typeof item === 'string')) {
+      const selectedIds = new Set(parsedValue);
+      const selectedAttendeeIds = attendeeIds.filter((memberId) => selectedIds.has(memberId));
+      const unassignedCount = [...selectedIds].filter((memberId) => !attendeeIds.includes(memberId)).length;
+      return {
+        memberIds: selectedAttendeeIds,
+        unassignedCount: unassignedCount || (selectedIds.size === 0 ? 1 : 0),
+      };
+    }
+  } catch {
+    // Legacy values are a single member name.
+  }
+
+  const memberId = resolveExpenseMemberId(value, members, currentUserId);
+  return memberId && attendeeIds.includes(memberId)
+    ? { memberIds: [memberId], unassignedCount: 0 }
+    : { memberIds: [], unassignedCount: 1 };
 }
 
 export function getExpenseSplitMemberIds(
@@ -141,26 +192,14 @@ export function getExpenseSplitMemberIds(
   attendeeIds: string[],
   currentUserId?: string,
 ): string[] {
-  if (!value.trim() || isAllParticipantsValue(value)) return attendeeIds;
-
-  try {
-    const parsedValue: unknown = JSON.parse(value);
-    if (Array.isArray(parsedValue) && parsedValue.every((item) => typeof item === 'string')) {
-      const selectedIds = new Set(parsedValue);
-      return attendeeIds.filter((memberId) => selectedIds.has(memberId));
-    }
-  } catch {
-    // Legacy values are a single member name.
-  }
-
-  const memberId = resolveExpenseMemberId(value, members, currentUserId);
-  return memberId && attendeeIds.includes(memberId) ? [memberId] : [];
+  return getExpenseSplitSelection(value, members, attendeeIds, currentUserId).memberIds;
 }
 
 export function computeExpenseSettlement(
   sheet: ExpenseSheetLike,
   members: ExpenseMember[],
   attendeeIds: string[],
+  unassignedLabel: string,
   currentUserId?: string,
 ): ExpenseSettlementEntry[] {
   const selectedIds = new Set(attendeeIds);
@@ -198,33 +237,42 @@ export function computeExpenseSettlement(
     );
     if (amount <= 0) return;
 
-    const payerId = resolveExpenseMemberId(
-      getValue(payerColumn?.id),
-      members,
-      currentUserId,
-    );
-    if (payerId && selectedIds.has(payerId)) {
-      paidByMemberId.set(payerId, (paidByMemberId.get(payerId) || 0) + amount);
-    }
+    const payerId = resolveExpenseMemberId(getValue(payerColumn?.id), members, currentUserId);
+    const paidById =
+      payerId && selectedIds.has(payerId) ? payerId : UNASSIGNED_EXPENSE_SETTLEMENT_ID;
+    paidByMemberId.set(paidById, (paidByMemberId.get(paidById) || 0) + amount);
 
-    const splitIds = getExpenseSplitMemberIds(
+    const splitSelection = getExpenseSplitSelection(
       getValue(splitColumn?.id),
       members,
       attendeeIds,
       currentUserId,
     );
-    if (splitIds.length === 0) return;
+    const splitIds = splitSelection.memberIds;
+    const unassignedCount = Math.max(
+      splitSelection.unassignedCount,
+      splitIds.length === 0 ? 1 : 0,
+    );
+    const splitCount = splitIds.length + unassignedCount;
 
-    const baseShare = Math.floor(amount / splitIds.length);
-    const remainder = amount % splitIds.length;
+    const baseShare = Math.floor(amount / splitCount);
+    const remainder = amount % splitCount;
 
     splitIds.forEach((memberId, index) => {
       const share = baseShare + (index < remainder ? 1 : 0);
       shareByMemberId.set(memberId, (shareByMemberId.get(memberId) || 0) + share);
     });
+
+    for (let index = splitIds.length; index < splitCount; index += 1) {
+      const share = baseShare + (index < remainder ? 1 : 0);
+      shareByMemberId.set(
+        UNASSIGNED_EXPENSE_SETTLEMENT_ID,
+        (shareByMemberId.get(UNASSIGNED_EXPENSE_SETTLEMENT_ID) || 0) + share,
+      );
+    }
   });
 
-  return attendees.map((member) => {
+  const entries = attendees.map((member) => {
     const paid = paidByMemberId.get(member.id) || 0;
     const share = shareByMemberId.get(member.id) || 0;
     return {
@@ -236,4 +284,19 @@ export function computeExpenseSettlement(
       notes: notesByMemberId[member.id] || '',
     };
   });
+
+  const unassignedPaid = paidByMemberId.get(UNASSIGNED_EXPENSE_SETTLEMENT_ID) || 0;
+  const unassignedShare = shareByMemberId.get(UNASSIGNED_EXPENSE_SETTLEMENT_ID) || 0;
+  if (unassignedPaid > 0 || unassignedShare > 0) {
+    entries.push({
+      memberId: UNASSIGNED_EXPENSE_SETTLEMENT_ID,
+      displayName: unassignedLabel,
+      paid: unassignedPaid,
+      share: unassignedShare,
+      balance: unassignedPaid - unassignedShare,
+      notes: notesByMemberId[UNASSIGNED_EXPENSE_SETTLEMENT_ID] || '',
+    });
+  }
+
+  return entries;
 }
