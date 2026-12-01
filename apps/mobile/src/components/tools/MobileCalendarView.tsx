@@ -2,16 +2,16 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
   FlatList,
-  TextInput,
   ActivityIndicator,
   Modal,
   Alert,
@@ -22,10 +22,12 @@ import {
   Image,
   Animated,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
   Calendar as CalendarIcon,
+  ArrowLeft,
   Plus,
   Minus,
   Clock,
@@ -49,7 +51,6 @@ import {
   Users,
   Repeat,
   MessageSquareShare,
-  ArrowLeft,
 } from 'lucide-react-native';
 import {
   getCalendarEventsApi,
@@ -5100,9 +5101,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 styles.headerTodayPillBtn,
                 { backgroundColor: isDark ? 'rgba(22, 24, 28, 0.85)' : 'rgba(255, 255, 255, 0.88)', borderColor: colors.hairline, borderWidth: 1 },
               ]}
-              accessibilityLabel="Hôm nay"
+              accessibilityLabel={t.collab.today}
             >
-              <Text style={styles.headerTodayPillText}>Hôm nay</Text>
+              <Text style={[styles.headerTodayPillText, { color: colors.text }]}>
+                {t.collab.today}
+              </Text>
             </TouchableOpacity>
           ) : (
             /* NÚT DẠNG XEM: ĐỂ MỖI ICON THÔI (THEO THÁNG / THEO LỊCH TRÌNH) */
@@ -5116,7 +5119,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 styles.headerIconBtn,
                 { backgroundColor: isDark ? 'rgba(22, 24, 28, 0.85)' : 'rgba(255, 255, 255, 0.88)', borderColor: colors.hairline, borderWidth: 1 },
               ]}
-              accessibilityLabel="Dạng xem"
+              accessibilityLabel={calendarTab === 'month' ? t.collab.monthView : t.collab.upcomingView}
             >
               {calendarTab === 'month' ? (
                 <CalendarDays size={16} color={colors.primary} />
@@ -5142,9 +5145,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 ? { backgroundColor: CircleColors.light.primary }
                 : { backgroundColor: isDark ? 'rgba(22, 24, 28, 0.85)' : 'rgba(255, 255, 255, 0.88)', borderColor: colors.hairline, borderWidth: 1 },
             ]}
-            accessibilityLabel="Tìm kiếm"
+            accessibilityLabel={t.collab.calendarSearchTitle}
           >
-            <Search size={16} color={isSearchActive ? '#FFFFFF' : colors.text} />
+            <Search size={16} color={isSearchActive ? colors.onPrimary : colors.text} />
           </TouchableOpacity>
 
           {/* NÚT HÔM NAY KHI Ở TAB LỊCH TRÌNH */}
@@ -5180,10 +5183,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               handleOpenCreateModal();
               Haptics.selectionAsync();
             }}
-            style={styles.headerAddBtn}
-            accessibilityLabel="Tạo sự kiện mới"
+            style={[styles.headerAddBtn, { backgroundColor: colors.primary }]}
+            accessibilityLabel={t.collab.createEvent}
           >
-            <Plus size={16} color="#FFFFFF" />
+            <Plus size={16} color={colors.onPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -9508,7 +9511,7 @@ appleYearBtn: {
   },
   scheduleCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: webUserRadius.surface,
     padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -9680,7 +9683,7 @@ appleYearBtn: {
   headerIconBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: webUserRadius.capsule,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
@@ -9707,7 +9710,7 @@ appleYearBtn: {
   headerTodayPillBtn: {
     height: 36,
     paddingHorizontal: 12,
-    borderRadius: 18,
+    borderRadius: webUserRadius.capsule,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -9725,7 +9728,7 @@ appleYearBtn: {
   },
   headerViewModeBtn: {
     height: 36,
-    borderRadius: 18,
+    borderRadius: webUserRadius.capsule,
     paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -9745,7 +9748,7 @@ appleYearBtn: {
   searchCloseIconBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: webUserRadius.capsule,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#F1F5F9',

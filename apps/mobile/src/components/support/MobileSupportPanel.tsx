@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupportConversation, SupportDirectory, SupportKind } from '@circle/types';
 import { mobileApiRequest } from '../../services/api';

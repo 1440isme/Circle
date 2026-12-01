@@ -2,13 +2,13 @@ import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   useWindowDimensions,
   ScrollView,
   StatusBar,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Mic,
@@ -17,14 +17,15 @@ import {
   VideoOff,
   PhoneOff,
   Users,
-  Volume2,
-  VolumeX,
+  SwitchCamera,
 } from 'lucide-react-native';
 import { CallType, CallSessionDetailEntity, CallParticipantEntity } from '@circle/types';
-import { useThemeStore } from '../../stores/theme.store';
+import { CircleColors } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { useLeaveCallMutation } from '../../hooks/use-call-queries';
+import { useIceServersQuery, useLeaveCallMutation } from '../../hooks/use-call-queries';
+import { useNativeCircleCall } from '../../hooks/use-native-circle-call';
+import { getMobileSocket } from '../../services/socket';
 import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 
 interface MobileCallStageModalProps {
@@ -38,7 +39,7 @@ export function MobileCallStageModal({
   visible,
   onClose,
 }: MobileCallStageModalProps) {
-  const { colors } = useThemeStore();
+  const colors = CircleColors.dark;
   const { t } = useLanguageStore();
   const { user } = useAuthStore();
   const insets = useSafeAreaInsets();
@@ -48,17 +49,19 @@ export function MobileCallStageModal({
   const circleId = callSession?.circleId || null;
   const { data: members = [] } = useCircleMembersQuery(circleId);
 
-  const [isAudioMuted, setIsAudioMuted] = useState(false);
-  const [isVideoMuted, setIsVideoMuted] = useState(
-    callSession?.callType === CallType.AUDIO,
+  const { data: iceServers, isPending: isLoadingIceServers } = useIceServersQuery(visible);
+  const {
+    RTCView, localStream, remoteStreams, connectionState,
+    isAudioMuted, isVideoMuted, toggleAudio, toggleVideo,
+  } = useNativeCircleCall(
+    visible && !isLoadingIceServers ? callSession?.id ?? null : null,
+    callSession?.callType ?? CallType.AUDIO,
+    user?.id,
+    iceServers,
+    onClose,
   );
-  const [isSpeakerOn, setIsSpeakerOn] = useState(true);
   const [durationSeconds, setDurationSeconds] = useState(0);
-
-  // Sync video mute default when callType changes
-  useEffect(() => {
-    setIsVideoMuted(callSession?.callType === CallType.AUDIO);
-  }, [callSession?.id, callSession?.callType]);
+  const [isLeaving, setIsLeaving] = useState(false);
 
   // Call timer
   useEffect(() => {
@@ -66,13 +69,13 @@ export function MobileCallStageModal({
       setDurationSeconds(0);
       return;
     }
-
+    if (connectionState !== 'connected') return;
     const interval = setInterval(() => {
       setDurationSeconds((prev) => prev + 1);
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [visible]);
+  }, [visible, connectionState]);
 
   if (!visible || !callSession) return null;
 
@@ -83,16 +86,28 @@ export function MobileCallStageModal({
   };
 
   const handleLeaveCall = async () => {
+    if (isLeaving) return;
+    setIsLeaving(true);
     try {
-      if (callSession.id) {
-        await leaveCallMutation.mutateAsync({ callSessionId: callSession.id });
-      }
-    } catch (e) {
-      console.warn('Error leaving call session:', e);
+      const socket = await getMobileSocket();
+      const left = socket?.connected
+        ? await socket.timeout(2500).emitWithAck('call:leave', { callSessionId: callSession.id }).catch(() => null)
+        : null;
+      if (!left?.success) await leaveCallMutation.mutateAsync({ callSessionId: callSession.id });
+    } catch (error) {
+      console.warn('Unable to leave the call session:', error);
     } finally {
+      setIsLeaving(false);
       onClose();
     }
   };
+
+  const statusText =
+    connectionState === 'unsupported' ? t.calls.nativeCallBuildRequired :
+    connectionState === 'media-error' ? t.calls.mediaAccessDenied :
+    connectionState === 'connection-error' ? t.calls.connectionError :
+    connectionState === 'waiting' ? t.calls.waitingForPeers :
+    connectionState === 'connecting' ? t.common.connecting : null;
 
   const currentParticipants: CallParticipantEntity[] = callSession.participants || [];
   const otherParticipants = currentParticipants.filter(
@@ -123,7 +138,7 @@ export function MobileCallStageModal({
         style={[
           styles.container,
           {
-            backgroundColor: '#0F1015',
+            backgroundColor: colors.canvas,
             paddingTop: insets.top,
           },
         ]}
@@ -140,7 +155,9 @@ export function MobileCallStageModal({
                     : t.calls.voiceStageLabel}
                 </Text>
               </View>
-              <Text style={styles.durationText}>{formatDuration(durationSeconds)}</Text>
+              {connectionState === 'connected' && (
+                <Text style={styles.durationText}>{formatDuration(durationSeconds)}</Text>
+              )}
             </View>
             <Text style={styles.circleName} numberOfLines={1}>
               {callSession.circle?.name || t.calls.defaultCircleName}
@@ -148,12 +165,16 @@ export function MobileCallStageModal({
           </View>
 
           <View style={styles.participantCountBadge}>
-            <Users size={14} color="rgba(255,255,255,0.8)" />
+            <Users size={14} color={colors.subtle} />
             <Text style={styles.participantCountText}>
               {otherParticipants.length + 1}
             </Text>
           </View>
         </View>
+
+        {statusText && (
+          <Text accessibilityRole="alert" style={styles.callStatus}>{statusText}</Text>
+        )}
 
         {/* Stage Center Area / Participant Grid */}
         <ScrollView
@@ -161,30 +182,26 @@ export function MobileCallStageModal({
           showsVerticalScrollIndicator={false}
         >
           {/* Local User Tile */}
-          <View style={[styles.participantTile, { width: tileWidth, borderColor: 'rgba(255,255,255,0.1)' }]}>
-            <View style={styles.avatarGlowWrapper}>
-              <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
-                <Text style={[styles.avatarInitials, { color: colors.onPrimary }]}>
-                  {getInitials(userDisplayName)}
-                </Text>
+          <View style={[styles.participantTile, { width: tileWidth, borderColor: colors.hairline }]}>
+            {RTCView && localStream && callSession.callType === CallType.VIDEO && !isVideoMuted ? (
+              <RTCView style={StyleSheet.absoluteFill} streamURL={localStream.toURL()} objectFit="cover" mirror />
+            ) : (
+              <View style={styles.avatarGlowWrapper}>
+                <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
+                  <Text style={[styles.avatarInitials, { color: colors.onPrimary }]}>{getInitials(userDisplayName)}</Text>
+                </View>
               </View>
-              {!isAudioMuted && <View style={styles.speakingWaveRing} />}
-            </View>
+            )}
 
             <View style={styles.tileFooter}>
               <Text style={styles.participantName} numberOfLines={1}>
                 {userDisplayName} ({t.calls.youLabel})
               </Text>
-              <View
-                style={[
-                  styles.micStatusBadge,
-                  { backgroundColor: isAudioMuted ? 'rgba(239, 68, 68, 0.25)' : 'rgba(52, 211, 153, 0.22)' },
-                ]}
-              >
+              <View style={styles.micStatusBadge}>
                 {isAudioMuted ? (
-                  <MicOff size={12} color="#ef4444" />
+                  <MicOff size={12} color={colors.danger} />
                 ) : (
-                  <Mic size={12} color="#34D399" />
+                  <Mic size={12} color={colors.sage} />
                 )}
               </View>
             </View>
@@ -202,39 +219,24 @@ export function MobileCallStageModal({
               p.member?.user?.email?.split('@')[0] ||
               `${t.calls.memberDefault} ${idx + 1}`;
 
-            const isSpeaking = (p as any).isSpeaking;
-            const isMuted = (p as any).isMuted;
+            const peerVideo = peerUserId ? remoteStreams[peerUserId] : undefined;
 
             return (
               <View
                 key={p.id || idx}
-                style={[styles.participantTile, { width: tileWidth, borderColor: 'rgba(255,255,255,0.1)' }]}
+                style={[styles.participantTile, { width: tileWidth, borderColor: colors.hairline }]}
               >
-                <View style={styles.avatarGlowWrapper}>
-                  <View style={[styles.avatarCircle, { backgroundColor: '#374151' }]}>
-                    <Text style={[styles.avatarInitials, { color: '#FFFFFF' }]}>
-                      {getInitials(pName)}
-                    </Text>
+                {RTCView && peerVideo?.getVideoTracks().length ? (
+                  <RTCView style={StyleSheet.absoluteFill} streamURL={peerVideo.toURL()} objectFit="cover" />
+                ) : (
+                  <View style={styles.avatarGlowWrapper}>
+                    <View style={[styles.avatarCircle, { backgroundColor: colors.elevated }]}>
+                      <Text style={[styles.avatarInitials, { color: colors.text }]}>{getInitials(pName)}</Text>
+                    </View>
                   </View>
-                  {isSpeaking && <View style={styles.speakingWaveRing} />}
-                </View>
-
+                )}
                 <View style={styles.tileFooter}>
-                  <Text style={styles.participantName} numberOfLines={1}>
-                    {pName}
-                  </Text>
-                  <View
-                    style={[
-                      styles.micStatusBadge,
-                      { backgroundColor: isMuted ? 'rgba(239, 68, 68, 0.25)' : 'rgba(52, 211, 153, 0.22)' },
-                    ]}
-                  >
-                    {isMuted ? (
-                      <MicOff size={12} color="#ef4444" />
-                    ) : (
-                      <Mic size={12} color="#34D399" />
-                    )}
-                  </View>
+                  <Text style={styles.participantName} numberOfLines={1}>{pName}</Text>
                 </View>
               </View>
             );
@@ -246,74 +248,63 @@ export function MobileCallStageModal({
           {/* Mic Toggle */}
           <TouchableOpacity
             activeOpacity={0.8}
-            onPress={() => setIsAudioMuted(!isAudioMuted)}
+            disabled={!localStream}
+            onPress={toggleAudio}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !localStream }}
             accessibilityLabel={isAudioMuted ? t.calls.unmuteShort : t.calls.muteShort}
-            style={[
-              styles.controlBtn,
-              { backgroundColor: isAudioMuted ? 'rgba(239, 68, 68, 0.25)' : 'rgba(255, 255, 255, 0.12)' },
-            ]}
+            style={styles.controlBtn}
           >
             {isAudioMuted ? (
-              <MicOff size={22} color="#ef4444" />
+              <MicOff size={22} color={colors.danger} />
             ) : (
-              <Mic size={22} color="#ffffff" />
+              <Mic size={22} color={colors.text} />
             )}
-            <Text style={styles.controlBtnLabel} numberOfLines={1}>
-              {isAudioMuted ? t.calls.unmuteShort : t.calls.muteShort}
-            </Text>
           </TouchableOpacity>
 
           {/* Video Toggle */}
           {callSession.callType === CallType.VIDEO && (
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={() => setIsVideoMuted(!isVideoMuted)}
+              disabled={!localStream}
+              onPress={toggleVideo}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !localStream }}
               accessibilityLabel={isVideoMuted ? t.calls.camOnShort : t.calls.camOffShort}
-              style={[
-                styles.controlBtn,
-                { backgroundColor: isVideoMuted ? 'rgba(239, 68, 68, 0.25)' : 'rgba(255, 255, 255, 0.12)' },
-              ]}
+              style={styles.controlBtn}
             >
               {isVideoMuted ? (
-                <VideoOff size={22} color="#ef4444" />
+                <VideoOff size={22} color={colors.danger} />
               ) : (
-                <Video size={22} color="#ffffff" />
+                <Video size={22} color={colors.text} />
               )}
-              <Text style={styles.controlBtnLabel} numberOfLines={1}>
-                {isVideoMuted ? t.calls.camOnShort : t.calls.camOffShort}
-              </Text>
             </TouchableOpacity>
           )}
 
-          {/* Speakerphone Toggle */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setIsSpeakerOn(!isSpeakerOn)}
-            accessibilityLabel={isSpeakerOn ? t.calls.speakerOnShort : t.calls.speakerOffShort}
-            style={[
-              styles.controlBtn,
-              { backgroundColor: isSpeakerOn ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.12)' },
-            ]}
-          >
-            {isSpeakerOn ? (
-              <Volume2 size={22} color="#ffffff" />
-            ) : (
-              <VolumeX size={22} color="rgba(255,255,255,0.5)" />
-            )}
-            <Text style={styles.controlBtnLabel} numberOfLines={1}>
-              {isSpeakerOn ? t.calls.speakerOnShort : t.calls.speakerOffShort}
-            </Text>
-          </TouchableOpacity>
+          {callSession.callType === CallType.VIDEO && localStream && !isVideoMuted && (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={t.moments.switchCamera}
+              onPress={() => localStream.getVideoTracks()[0]?._switchCamera()}
+              style={styles.controlBtn}
+            >
+              <SwitchCamera size={22} color={colors.text} />
+            </TouchableOpacity>
+          )}
 
           {/* End / Leave Call */}
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={handleLeaveCall}
+            disabled={isLeaving}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isLeaving, busy: isLeaving }}
             accessibilityLabel={t.calls.leaveShort}
             style={[styles.controlBtn, styles.endCallBtn]}
           >
-            <PhoneOff size={24} color="#ffffff" />
-            <Text style={[styles.controlBtnLabel, { color: '#ffffff', fontWeight: '700' }]} numberOfLines={1}>
+            <PhoneOff size={20} color={colors.text} />
+            <Text style={[styles.controlBtnLabel, { color: colors.text, fontWeight: '700' }]} numberOfLines={1}>
               {t.calls.leaveShort}
             </Text>
           </TouchableOpacity>
@@ -324,6 +315,12 @@ export function MobileCallStageModal({
 }
 
 const styles = StyleSheet.create({
+  callStatus: {
+    color: CircleColors.dark.subtle,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    textAlign: 'center',
+  },
   container: {
     flex: 1,
   },
@@ -334,7 +331,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    borderBottomColor: CircleColors.dark.hairline,
   },
   headerInfo: {
     gap: 3,
@@ -350,46 +347,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(52, 211, 153, 0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: 8,
   },
   livePulseDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#34D399',
+    backgroundColor: CircleColors.dark.sage,
   },
   liveBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#34D399',
+    color: CircleColors.dark.sage,
     letterSpacing: 0.5,
   },
   durationText: {
     fontSize: 12,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.7)',
+    color: CircleColors.dark.subtle,
   },
   circleName: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#ffffff',
+    color: CircleColors.dark.text,
   },
   participantCountBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
   },
   participantCountText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#ffffff',
+    color: CircleColors.dark.text,
   },
   gridContent: {
     flexDirection: 'row',
@@ -400,9 +389,10 @@ const styles = StyleSheet.create({
   },
   participantTile: {
     aspectRatio: 1,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: 20,
-    borderWidth: 1,
+    backgroundColor: CircleColors.dark.surface,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -424,16 +414,10 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
   },
-  speakingWaveRing: {
-    position: 'absolute',
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 2,
-    borderColor: '#34D399',
-    opacity: 0.75,
-  },
   tileFooter: {
+    marginTop: 'auto',
+    padding: 6,
+    backgroundColor: CircleColors.dark.glass,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -443,7 +427,7 @@ const styles = StyleSheet.create({
   participantName: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#ffffff',
+    color: CircleColors.dark.text,
     flex: 1,
   },
   micStatusBadge: {
@@ -460,26 +444,30 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingTop: 18,
     paddingHorizontal: 20,
-    backgroundColor: '#16181f',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: CircleColors.dark.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopColor: CircleColors.dark.hairline,
   },
   controlBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 62,
-    height: 62,
-    borderRadius: 31,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: CircleColors.dark.elevated,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: CircleColors.dark.hairline,
     gap: 3,
   },
   controlBtnLabel: {
     fontSize: 10,
-    color: 'rgba(255,255,255,0.7)',
+    color: CircleColors.dark.subtle,
     fontWeight: '500',
   },
   endCallBtn: {
-    backgroundColor: '#ef4444',
+    width: 'auto',
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    backgroundColor: CircleColors.light.danger,
   },
 });

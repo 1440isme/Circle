@@ -1,14 +1,13 @@
 import React, { useState, useRef } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TextInput,
 } from 'react-native';
+import { Text, TextInput } from '../../src/components/ui/UserTypography';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -29,6 +28,7 @@ import { useLanguageStore } from '../../src/stores/language.store';
 import { mobileApiRequest } from '../../src/services/api';
 import { AuthResponseData } from '@circle/types';
 import { Button } from '../../src/components/common/Button';
+import { AuthCard, authCardContentStyle } from '../../src/components/auth/AuthCard';
 import { HeaderControls } from '../../src/components/common/HeaderControls';
 import { PasswordComplexityChecklist } from '../../src/components/auth/PasswordComplexityChecklist';
 
@@ -172,242 +172,244 @@ export default function RegisterScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={authCardContentStyle}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Step Counter Badge */}
-        <View
-          style={[
-            styles.stepBadge,
-            { backgroundColor: colors.wash },
-          ]}
-        >
-          <Sparkles size={12} color={colors.sage} />
-          <Text style={[styles.stepBadgeText, { color: colors.sage }]}>
-            {step === 1
-              ? t.auth.wizardStep1Badge
-              : step === 2
-              ? t.auth.wizardStep2Badge
-              : t.auth.wizardStep3Badge}
-          </Text>
-        </View>
-
-        {/* API Error Notification */}
-        {apiError ? (
+        <AuthCard>
+          {/* Step Counter Badge */}
           <View
             style={[
-              styles.errorBanner,
-              { backgroundColor: `${colors.coral}15`, borderColor: `${colors.coral}30` },
+              styles.stepBadge,
+              { backgroundColor: colors.wash },
             ]}
           >
-            <AlertCircle size={16} color={colors.coral} />
-            <Text style={[styles.errorBannerText, { color: colors.coral }]}>
-              {apiError}
+            <Sparkles size={12} color={colors.sage} />
+            <Text style={[styles.stepBadgeText, { color: colors.sage }]}>
+              {step === 1
+                ? t.auth.wizardStep1Badge
+                : step === 2
+                ? t.auth.wizardStep2Badge
+                : t.auth.wizardStep3Badge}
             </Text>
           </View>
-        ) : null}
 
-        {/* ---------------- STEP 1: DISPLAY NAME ---------------- */}
-        {step === 1 && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.mainPrompt, { color: colors.text }]}>
-              {t.auth.wizardStep1Prompt}
-            </Text>
-            <Text style={[styles.subPrompt, { color: colors.subtle }]}>
-              {t.auth.wizardStep1SubPrompt}
-            </Text>
-
+          {/* API Error Notification */}
+          {apiError ? (
             <View
               style={[
-                styles.nativeInputWrapper,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: isNameValid ? colors.primary : colors.hairline,
-                },
+                styles.errorBanner,
+                { backgroundColor: `${colors.coral}15`, borderColor: `${colors.coral}30` },
               ]}
             >
-              <User size={20} color={isNameValid ? colors.primary : colors.subtle} />
-              <View style={styles.inputInner}>
-                {!displayName ? (
-                  <Text
-                    pointerEvents="none"
-                    style={[styles.placeholderOverlay, { color: colors.subtle }]}
-                  >
-                    {t.auth.displayNamePlaceholder}
-                  </Text>
-                ) : null}
-                <TextInput
-                  style={[styles.nativeTextInput, { color: colors.text }]}
-                  value={displayName}
-                  onChangeText={setDisplayName}
-                  autoFocus
-                  returnKeyType="next"
-                  onSubmitEditing={isNameValid ? handleNextStep : undefined}
-                />
-              </View>
-              {isNameValid ? (
-                <CheckCircle2 size={18} color={colors.primary} />
-              ) : null}
+              <AlertCircle size={16} color={colors.coral} />
+              <Text style={[styles.errorBannerText, { color: colors.coral }]}>
+                {apiError}
+              </Text>
             </View>
-          </View>
-        )}
+          ) : null}
 
-        {/* ---------------- STEP 2: EMAIL ---------------- */}
-        {step === 2 && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.mainPrompt, { color: colors.text }]}>
-              {t.auth.wizardStep2Prompt}
-            </Text>
-            <Text style={[styles.subPrompt, { color: colors.subtle }]}>
-              {t.auth.wizardStep2SubPrompt}
-            </Text>
+          {/* ---------------- STEP 1: DISPLAY NAME ---------------- */}
+          {step === 1 && (
+            <View style={styles.stepContent}>
+              <Text style={[styles.mainPrompt, { color: colors.text }]}>
+                {t.auth.wizardStep1Prompt}
+              </Text>
+              <Text style={[styles.subPrompt, { color: colors.subtle }]}>
+                {t.auth.wizardStep1SubPrompt}
+              </Text>
 
-            <View
-              style={[
-                styles.nativeInputWrapper,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: isEmailValid ? colors.primary : colors.hairline,
-                },
-              ]}
-            >
-              <Mail size={20} color={isEmailValid ? colors.primary : colors.subtle} />
-              <View style={styles.inputInner}>
-                {!email ? (
-                  <Text
-                    pointerEvents="none"
-                    style={[styles.placeholderOverlay, { color: colors.subtle }]}
-                  >
-                    {t.auth.emailPlaceholder}
-                  </Text>
-                ) : null}
-                <TextInput
-                  style={[styles.nativeTextInput, { color: colors.text }]}
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoFocus
-                  returnKeyType="next"
-                  onSubmitEditing={isEmailValid ? handleNextStep : undefined}
-                />
-              </View>
-              {isEmailValid ? (
-                <CheckCircle2 size={18} color={colors.primary} />
-              ) : null}
-            </View>
-          </View>
-        )}
-
-        {/* ---------------- STEP 3: PASSWORD ---------------- */}
-        {step === 3 && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.mainPrompt, { color: colors.text }]}>
-              {t.auth.wizardStep3Prompt}
-            </Text>
-            <Text style={[styles.subPrompt, { color: colors.subtle }]}>
-              {t.auth.wizardStep3SubPrompt}
-            </Text>
-
-            {/* Password input */}
-            <View
-              style={[
-                styles.nativeInputWrapper,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: passwordReqs.minLength ? colors.primary : colors.hairline,
-                },
-              ]}
-            >
-              <Lock size={20} color={passwordReqs.minLength ? colors.primary : colors.subtle} />
-              <View style={styles.inputInner}>
-                {!password ? (
-                  <Text
-                    pointerEvents="none"
-                    style={[styles.placeholderOverlay, { color: colors.subtle }]}
-                  >
-                    {t.auth.passwordPlaceholder}
-                  </Text>
-                ) : null}
-                <TextInput
-                  style={[styles.nativeTextInput, { color: colors.text }]}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoFocus
-                />
-              </View>
-              <TouchableOpacity
-                onPress={() => setShowPassword(!showPassword)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              <View
+                style={[
+                  styles.nativeInputWrapper,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: isNameValid ? colors.primary : colors.hairline,
+                  },
+                ]}
               >
-                {showPassword ? (
-                  <EyeOff size={18} color={colors.subtle} />
-                ) : (
-                  <Eye size={18} color={colors.subtle} />
-                )}
-              </TouchableOpacity>
-            </View>
-
-            {/* Confirm Password input */}
-            <View
-              style={[
-                styles.nativeInputWrapper,
-                {
-                  marginTop: 12,
-                  backgroundColor: colors.surface,
-                  borderColor: isPasswordMatching ? colors.primary : colors.hairline,
-                },
-              ]}
-            >
-              <Lock size={20} color={isPasswordMatching ? colors.primary : colors.subtle} />
-              <View style={styles.inputInner}>
-                {!confirmPassword ? (
-                  <Text
-                    pointerEvents="none"
-                    style={[styles.placeholderOverlay, { color: colors.subtle }]}
-                  >
-                    {t.auth.confirmPasswordPlaceholder}
-                  </Text>
+                <User size={20} color={isNameValid ? colors.primary : colors.subtle} />
+                <View style={styles.inputInner}>
+                  {!displayName ? (
+                    <Text
+                      pointerEvents="none"
+                      style={[styles.placeholderOverlay, { color: colors.subtle }]}
+                    >
+                      {t.auth.displayNamePlaceholder}
+                    </Text>
+                  ) : null}
+                  <TextInput
+                    style={[styles.nativeTextInput, { color: colors.text }]}
+                    value={displayName}
+                    onChangeText={setDisplayName}
+                    autoFocus
+                    returnKeyType="next"
+                    onSubmitEditing={isNameValid ? handleNextStep : undefined}
+                  />
+                </View>
+                {isNameValid ? (
+                  <CheckCircle2 size={18} color={colors.primary} />
                 ) : null}
-                <TextInput
-                  style={[styles.nativeTextInput, { color: colors.text }]}
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  secureTextEntry={!showConfirmPassword}
-                  autoCapitalize="none"
-                  returnKeyType="done"
-                  onSubmitEditing={isStep3Valid ? handleFinalSubmit : undefined}
-                />
               </View>
-              <TouchableOpacity
-                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                {showConfirmPassword ? (
-                  <EyeOff size={18} color={colors.subtle} />
-                ) : (
-                  <Eye size={18} color={colors.subtle} />
-                )}
-              </TouchableOpacity>
             </View>
+          )}
 
-            {/* Realtime Password Complexity Checklist */}
-            <PasswordComplexityChecklist
-              password={password}
-              confirmPassword={confirmPassword}
-              showMatch={true}
-            />
+          {/* ---------------- STEP 2: EMAIL ---------------- */}
+          {step === 2 && (
+            <View style={styles.stepContent}>
+              <Text style={[styles.mainPrompt, { color: colors.text }]}>
+                {t.auth.wizardStep2Prompt}
+              </Text>
+              <Text style={[styles.subPrompt, { color: colors.subtle }]}>
+                {t.auth.wizardStep2SubPrompt}
+              </Text>
 
-            {/* Terms notice */}
-            <Text style={[styles.termsText, { color: colors.subtle }]}>
-              {t.auth.termsAgreement}
-            </Text>
-          </View>
-        )}
+              <View
+                style={[
+                  styles.nativeInputWrapper,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: isEmailValid ? colors.primary : colors.hairline,
+                  },
+                ]}
+              >
+                <Mail size={20} color={isEmailValid ? colors.primary : colors.subtle} />
+                <View style={styles.inputInner}>
+                  {!email ? (
+                    <Text
+                      pointerEvents="none"
+                      style={[styles.placeholderOverlay, { color: colors.subtle }]}
+                    >
+                      {t.auth.emailPlaceholder}
+                    </Text>
+                  ) : null}
+                  <TextInput
+                    style={[styles.nativeTextInput, { color: colors.text }]}
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoFocus
+                    returnKeyType="next"
+                    onSubmitEditing={isEmailValid ? handleNextStep : undefined}
+                  />
+                </View>
+                {isEmailValid ? (
+                  <CheckCircle2 size={18} color={colors.primary} />
+                ) : null}
+              </View>
+            </View>
+          )}
+
+          {/* ---------------- STEP 3: PASSWORD ---------------- */}
+          {step === 3 && (
+            <View style={styles.stepContent}>
+              <Text style={[styles.mainPrompt, { color: colors.text }]}>
+                {t.auth.wizardStep3Prompt}
+              </Text>
+              <Text style={[styles.subPrompt, { color: colors.subtle }]}>
+                {t.auth.wizardStep3SubPrompt}
+              </Text>
+
+              {/* Password input */}
+              <View
+                style={[
+                  styles.nativeInputWrapper,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: passwordReqs.minLength ? colors.primary : colors.hairline,
+                  },
+                ]}
+              >
+                <Lock size={20} color={passwordReqs.minLength ? colors.primary : colors.subtle} />
+                <View style={styles.inputInner}>
+                  {!password ? (
+                    <Text
+                      pointerEvents="none"
+                      style={[styles.placeholderOverlay, { color: colors.subtle }]}
+                    >
+                      {t.auth.passwordPlaceholder}
+                    </Text>
+                  ) : null}
+                  <TextInput
+                    style={[styles.nativeTextInput, { color: colors.text }]}
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoFocus
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={() => setShowPassword(!showPassword)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  {showPassword ? (
+                    <EyeOff size={18} color={colors.subtle} />
+                  ) : (
+                    <Eye size={18} color={colors.subtle} />
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Confirm Password input */}
+              <View
+                style={[
+                  styles.nativeInputWrapper,
+                  {
+                    marginTop: 12,
+                    backgroundColor: colors.surface,
+                    borderColor: isPasswordMatching ? colors.primary : colors.hairline,
+                  },
+                ]}
+              >
+                <Lock size={20} color={isPasswordMatching ? colors.primary : colors.subtle} />
+                <View style={styles.inputInner}>
+                  {!confirmPassword ? (
+                    <Text
+                      pointerEvents="none"
+                      style={[styles.placeholderOverlay, { color: colors.subtle }]}
+                    >
+                      {t.auth.confirmPasswordPlaceholder}
+                    </Text>
+                  ) : null}
+                  <TextInput
+                    style={[styles.nativeTextInput, { color: colors.text }]}
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry={!showConfirmPassword}
+                    autoCapitalize="none"
+                    returnKeyType="done"
+                    onSubmitEditing={isStep3Valid ? handleFinalSubmit : undefined}
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff size={18} color={colors.subtle} />
+                  ) : (
+                    <Eye size={18} color={colors.subtle} />
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Realtime Password Complexity Checklist */}
+              <PasswordComplexityChecklist
+                password={password}
+                confirmPassword={confirmPassword}
+                showMatch={true}
+              />
+
+              {/* Terms notice */}
+              <Text style={[styles.termsText, { color: colors.subtle }]}>
+                {t.auth.termsAgreement}
+              </Text>
+            </View>
+          )}
+        </AuthCard>
       </ScrollView>
 
       {/* Floating Bottom Navigation CTA */}
@@ -506,11 +508,6 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
   },
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 24,
-  },
   stepBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -544,10 +541,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   mainPrompt: {
-    fontSize: 26,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '700',
     letterSpacing: -0.6,
     lineHeight: 32,
+    textAlign: 'center',
   },
   subPrompt: {
     fontSize: 14,

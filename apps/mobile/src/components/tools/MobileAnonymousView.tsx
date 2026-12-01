@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   Modal,
   Alert,
@@ -13,16 +12,14 @@ import {
   KeyboardAvoidingView,
   Keyboard,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import {
-  ArrowLeft,
   Heart,
   Plus,
   Trash2,
-  X,
-  Send,
-  Sparkles,
   Smile,
 } from 'lucide-react-native';
 import {
@@ -281,56 +278,20 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
-      {/* Floating Top Header (Bỏ khung, ghi tên Điều muốn nói như Lịch nhóm, không có text Tiện ích nhóm, bỏ nút X) */}
-      <View
-        style={{
-          position: 'absolute',
-          top: Math.max(insets.top + 8, 16),
-          left: 16,
-          right: 16,
-          zIndex: 50,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
+      <MobileUtilityHeader
+        title={t.collab.anonymousTitle}
+        onBack={() => onBack?.()}
+        top={Math.max(insets.top + 8, 16)}
+        containerStyle={{ left: 16, right: 16 }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-          {/* Nút Quay lại (< icon only) */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => onBack?.()}
-            style={[
-              styles.headerIconBtn,
-              { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-            ]}
-            accessibilityLabel={t.common.back}
-          >
-            <ArrowLeft size={16} color={colors.text} />
-          </TouchableOpacity>
-
-          {/* CHỮ ĐIỀU MUỐN NÓI BỎ KHUNG, GHI DẠNG LABEL NHƯ LỊCH NHÓM */}
-          <View style={{ flex: 1, justifyContent: 'center' }}>
-            <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-              {t.collab.anonymousTitle || 'Điều muốn nói'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Nút Tạo thiệp tròn góc phải */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          onPress={() => setIsComposeModalOpen(true)}
-          style={[
-            styles.headerIconBtn,
-            { backgroundColor: colors.primary, borderColor: colors.primary },
-          ]}
+        <MobileUtilityIconButton
           accessibilityLabel={t.collab.createAnonymousNote}
+          onPress={() => setIsComposeModalOpen(true)}
+          primary
         >
-          <Plus size={16} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
+          <Plus size={16} color={colors.onPrimary} />
+        </MobileUtilityIconButton>
+      </MobileUtilityHeader>
 
       {/* Scroll-under Content Layer */}
       <ScrollView
@@ -712,7 +673,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     backgroundColor: colors.primary,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: webUserRadius.button,
   },
   createBtnText: {
     color: '#FFFFFF',
@@ -742,7 +703,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: '#FFF',
   },
   postCard: {
-    borderRadius: 16,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     padding: 14,
     overflow: 'hidden',
@@ -865,7 +826,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     padding: 16,
   },
   appleGroupCard: {
-    borderRadius: 14,
+    borderRadius: webUserRadius.surface,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
@@ -957,20 +918,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   reactionCountActive: {
     color: colors.primary,
     fontWeight: '700',
-  },
-  headerIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: isDark ? 0.3 : 0.08,
-    shadowRadius: 4,
-    elevation: 2,
   },
   quickReactionOverlay: {
     flex: 1,

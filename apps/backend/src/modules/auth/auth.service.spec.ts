@@ -261,6 +261,16 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       ).rejects.toThrow(UnauthorizedException);
     });
 
+    it('TC-AUTH-002-regression: rejects password login for an account without a password hash', async () => {
+      prisma.user.findUnique.mockResolvedValue({ ...mockUser, passwordHash: null });
+
+      await expect(
+        service.login({ email: mockUser.email, password: 'WrongPassword' }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+    });
+
     it('should rotate refresh token and revoke old token on successful refresh', async () => {
       const rawToken = 'valid-refresh-token';
       const tokenHash = service.hashToken(rawToken);

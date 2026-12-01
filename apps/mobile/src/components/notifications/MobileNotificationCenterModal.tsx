@@ -1,13 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Modal,
+  Pressable,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
+import {
+  mobileIconButtonStyle,
+  mobileIconHitSlop,
+  webUserRadius,
+} from '../ui/control-styles';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -44,6 +50,7 @@ interface MobileNotificationCenterModalProps {
   onClose: () => void;
   unreadCount: number;
   onUnreadCountChange: (count: number) => void;
+  presentation?: 'modal' | 'screen';
 }
 
 export function MobileNotificationCenterModal({
@@ -51,6 +58,7 @@ export function MobileNotificationCenterModal({
   onClose,
   unreadCount,
   onUnreadCountChange,
+  presentation = 'modal',
 }: MobileNotificationCenterModalProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -259,22 +267,27 @@ export function MobileNotificationCenterModal({
     }
   };
 
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
-    >
-      <View style={[styles.modalOverlay, { backgroundColor: isDark ? 'rgba(0,0,0,0.7)' : 'rgba(0,0,0,0.4)' }]}>
+  const isScreen = presentation === 'screen';
+  const content = (
+      <View
+        style={[
+          isScreen ? styles.screenRoot : styles.modalOverlay,
+          isScreen
+            ? { paddingTop: insets.top, paddingBottom: insets.bottom }
+            : { paddingTop: insets.top + 58, paddingBottom: insets.bottom + 12 },
+        ]}
+      >
+        {!isScreen && (
+          <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
+        )}
         <View
+          accessibilityViewIsModal
           style={[
             styles.container,
+            isScreen && styles.screenContainer,
             {
-              backgroundColor: colors.surface,
+              backgroundColor: colors.sheetBg,
               borderColor: colors.hairline,
-              paddingTop: insets.top + 10,
-              paddingBottom: Math.max(insets.bottom, 16),
             },
           ]}
         >
@@ -298,10 +311,12 @@ export function MobileNotificationCenterModal({
                 <TouchableOpacity
                   onPress={handleMarkAllAsRead}
                   style={styles.markAllButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.markAllAsRead}
                   activeOpacity={0.7}
                 >
                   <CheckCheck size={16} color={colors.primary} />
-                  <Text style={[styles.markAllText, { color: colors.primary }]}>
+                  <Text style={[styles.markAllText, { color: colors.sage }]}>
                     {t.markAllAsRead}
                   </Text>
                 </TouchableOpacity>
@@ -309,7 +324,10 @@ export function MobileNotificationCenterModal({
 
               <TouchableOpacity
                 onPress={onClose}
-                style={[styles.closeButton, { backgroundColor: colors.wash }]}
+                style={mobileIconButtonStyle(colors)}
+                hitSlop={mobileIconHitSlop}
+                accessibilityRole="button"
+                accessibilityLabel={rootT.common.close}
                 activeOpacity={0.7}
               >
                 <X size={18} color={colors.text} />
@@ -369,7 +387,7 @@ export function MobileNotificationCenterModal({
 
           {/* Scroll-under Content List */}
           <ScrollView
-            style={styles.scrollList}
+            style={[styles.scrollList, isScreen && styles.screenScrollList]}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
@@ -405,16 +423,7 @@ export function MobileNotificationCenterModal({
                   style={[
                     styles.notifCard,
                     {
-                      backgroundColor: item.isRead
-                        ? isDark
-                          ? 'rgba(255,255,255,0.03)'
-                          : 'rgba(0,0,0,0.02)'
-                        : isDark
-                        ? `${colors.primary}18`
-                        : `${colors.primary}0D`,
-                      borderColor: item.isRead
-                        ? 'transparent'
-                        : `${colors.primary}30`,
+                      backgroundColor: item.isRead ? 'transparent' : colors.wash,
                     },
                   ]}
                   activeOpacity={0.7}
@@ -507,19 +516,52 @@ export function MobileNotificationCenterModal({
           </ScrollView>
         </View>
       </View>
+  );
+
+  if (isScreen) {
+    return <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]}>{content}</View>;
+  }
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent
+      onRequestClose={onClose}
+    >
+      {content}
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  screenRoot: {
+    flex: 1,
+  },
+  screenContainer: {
+    width: '100%',
+    maxWidth: '100%',
+    maxHeight: '100%',
+    height: '100%',
+    flex: 1,
+    padding: 12,
+    borderRadius: 0,
+    borderWidth: 0,
+  },
+  screenScrollList: {
+    flex: 1,
+  },
   modalOverlay: {
     flex: 1,
-    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+    paddingHorizontal: 12,
   },
   container: {
-    height: '88%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    width: '100%',
+    maxWidth: 384,
+    maxHeight: '82%',
+    padding: 8,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -527,8 +569,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingHorizontal: 6,
+    paddingBottom: 8,
   },
   headerTitleGroup: {
     flexDirection: 'row',
@@ -536,12 +578,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 14,
     fontWeight: '700',
-    letterSpacing: -0.3,
   },
   unreadBadge: {
-    backgroundColor: '#E07A5F',
     borderRadius: 12,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -565,23 +605,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   tabsRow: {
     flexDirection: 'row',
-    marginHorizontal: 20,
-    marginBottom: 12,
+    marginHorizontal: 2,
+    marginBottom: 8,
     borderRadius: 12,
     padding: 3,
   },
   tabItem: {
     flex: 1,
-    paddingVertical: 7,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 9,
@@ -612,7 +645,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#E07A5F',
   },
   scrollList: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 1,
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -643,10 +677,9 @@ const styles = StyleSheet.create({
   notifCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 12,
+    padding: 10,
+    borderRadius: webUserRadius.button,
+    gap: 10,
   },
   iconColumn: {
     paddingTop: 2,

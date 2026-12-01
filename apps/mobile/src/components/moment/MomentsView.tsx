@@ -2,10 +2,8 @@ import { MobileReportDialog } from '../moderation/MobileReportDialog';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
   ActivityIndicator,
   Platform,
   Image as RNImage,
@@ -24,6 +22,7 @@ import {
   Keyboard,
   GestureResponderEvent,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import Svg, { Circle } from 'react-native-svg';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,8 +36,8 @@ import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const SHUTTER_SIZE = 92;
-const PROGRESS_STROKE_WIDTH = 5;
+const SHUTTER_SIZE = 84;
+const PROGRESS_STROKE_WIDTH = 3;
 const PROGRESS_RADIUS = (SHUTTER_SIZE - PROGRESS_STROKE_WIDTH) / 2;
 const PROGRESS_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RADIUS;
 
@@ -79,6 +78,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getMobileSocket } from '../../services/socket';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobilePillNavigation } from '../common/MobilePillNavigation';
 import { useAuthStore } from '../../stores/auth.store';
 import {
   useCircleMomentsQuery,
@@ -2581,8 +2581,8 @@ export function MomentsView({
                     style={[
                       styles.momentMainShutterOuter,
                       {
-                        borderColor: isRecordingVideo ? 'transparent' : colors.primary,
-                        backgroundColor: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.7)',
+                        borderColor: isRecordingVideo ? 'transparent' : colors.text,
+                        backgroundColor: 'transparent',
                         transform: [{ scale: isRecordingVideo ? 1.08 : 1 }],
                       },
                     ]}
@@ -2609,7 +2609,7 @@ export function MomentsView({
                             cx={SHUTTER_SIZE / 2}
                             cy={SHUTTER_SIZE / 2}
                             r={PROGRESS_RADIUS}
-                            stroke="#EF4444"
+                            stroke={colors.danger}
                             strokeWidth={PROGRESS_STROKE_WIDTH}
                             strokeDasharray={PROGRESS_CIRCUMFERENCE}
                             strokeDashoffset={progressStrokeOffset}
@@ -2624,8 +2624,7 @@ export function MomentsView({
                       style={[
                         styles.momentMainShutterInner,
                         {
-                          backgroundColor: isRecordingVideo ? '#EF4444' : colors.primary,
-
+                          backgroundColor: isRecordingVideo ? colors.danger : colors.primary,
                         },
                       ]}
                     >
@@ -2633,9 +2632,7 @@ export function MomentsView({
                         <ActivityIndicator color={colors.onPrimary} size="small" />
                       ) : isRecordingVideo ? (
                         <View style={styles.recordingStopSquare} />
-                      ) : (
-                        <Camera size={32} color={colors.onPrimary} />
-                      )}
+                      ) : null}
                     </View>
                   </TouchableOpacity>
 
@@ -3050,127 +3047,50 @@ export function MomentsView({
           - Tá»± Ä‘á»™ng áº©n khi má»Ÿ bÃ n phÃ­m Ä‘á»ƒ khÃ´ng bá»‹ Ä‘áº©y lÃªn trÃªn
          ========================================================================= */}
       {!isKeyboardVisible && (
-        <View
-          pointerEvents="box-none"
-          style={[
-            styles.floatingDockContainer,
-            { bottom: Math.max(insets.bottom + 4, 12) },
+        <MobilePillNavigation
+          bottomInset={insets.bottom}
+          bottomOffset={4}
+          items={[
+            {
+              key: 'history',
+              accessibilityLabel: t.moments.historyTitle,
+              Icon: Calendar,
+              active: isHistoryViewActive,
+              onPress: () => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                if (isGridViewActive) setIsGridViewActive(false);
+                setIsHistoryViewActive(!isHistoryViewActive);
+              },
+            },
+            {
+              key: 'moment-home-camera',
+              accessibilityLabel: t.moments.cameraOrTopA11y,
+              Icon: isHistoryViewActive || isGridViewActive || currentPageIndex > 0 ? Camera : Home,
+              active: !isHistoryViewActive && !isGridViewActive && currentPageIndex === 0,
+              onPress: () => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                if (isHistoryViewActive || isGridViewActive) {
+                  setIsHistoryViewActive(false);
+                  setIsGridViewActive(false);
+                }
+                if (currentPageIndex !== 0 || isHistoryViewActive || isGridViewActive) {
+                  scrollToCamera();
+                }
+              },
+            },
+            {
+              key: 'grid',
+              accessibilityLabel: t.moments.gridModeA11y,
+              Icon: LayoutGrid,
+              active: isGridViewActive,
+              onPress: () => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                if (isHistoryViewActive) setIsHistoryViewActive(false);
+                setIsGridViewActive(!isGridViewActive);
+              },
+            },
           ]}
-        >
-          {(() => {
-            const dockContent = (
-              <>
-                {/* NÃºt bÃªn trÃ¡i: Lá»‹ch sá»­ (Icon Calendar, khÃ´ng text) */}
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  onPress={() => {
-                    try {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    } catch {}
-                    if (isGridViewActive) setIsGridViewActive(false);
-                    setIsHistoryViewActive(!isHistoryViewActive);
-                  }}
-                  style={styles.dockIconBtn}
-                  accessibilityLabel={t.moments.historyTitle}
-                >
-                  <Calendar
-                    size={24}
-                    color={isHistoryViewActive || currentPageIndex > 0 ? colors.sage : colors.text}
-                  />
-                </TouchableOpacity>
-
-                {/* NÃºt chÃ­nh giá»¯a: Cá»‘ Ä‘á»‹nh kÃ­ch thÆ°á»›c. Náº¿u Ä‘ang xem Lá»‹ch sá»­ hoáº·c Xem LÆ°á»›i -> báº¥m Ä‘á»ƒ quay láº¡i Camera */}
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={
-                    isHistoryViewActive || isGridViewActive
-                      ? () => {
-                          try {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          } catch {}
-                          setIsHistoryViewActive(false);
-                          setIsGridViewActive(false);
-                          scrollToCamera();
-                        }
-                      : (currentPageIndex === 0 ? () => {} : scrollToCamera)
-                  }
-                  style={[styles.dockCenterBtnOuter, { borderColor: colors.primary }]}
-                  accessibilityLabel={t.moments.cameraOrTopA11y}
-                >
-                  <View style={[styles.dockCenterBtnInner, { backgroundColor: colors.primary }]}>
-                    {isHistoryViewActive || isGridViewActive ? (
-                      <Camera size={22} color={colors.onPrimary} />
-                    ) : currentPageIndex === 0 ? (
-                      <Home size={22} color={colors.onPrimary} />
-                    ) : (
-                      <Camera size={22} color={colors.onPrimary} />
-                    )}
-                  </View>
-                </TouchableOpacity>
-
-                {/* NÃºt bÃªn pháº£i: Cháº¿ Ä‘á»™ xem lÆ°á»›i (LayoutGrid, khÃ´ng text) */}
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  onPress={() => {
-                    try {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    } catch {}
-                    if (isHistoryViewActive) setIsHistoryViewActive(false);
-                    setIsGridViewActive(!isGridViewActive);
-                  }}
-                  style={styles.dockIconBtn}
-                  accessibilityLabel={t.moments.gridModeA11y}
-                >
-                  <LayoutGrid
-                    size={24}
-                    color={isGridViewActive ? colors.sage : colors.text}
-                  />
-                </TouchableOpacity>
-              </>
-            );
-
-            if (isGlass) {
-              return (
-                <View
-                  style={[
-                    styles.floatingDockShell,
-                    { borderColor: glassTheme.colors.glassBorder },
-                  ]}
-                >
-                  <BlurView
-                    intensity={glassTheme.blur.intensity}
-                    tint={glassTheme.blur.tint}
-                    style={[
-                      styles.floatingDockBar,
-                      {
-                        backgroundColor: glassTheme.colors.glassBg,
-                        borderWidth: 0,
-                      },
-                    ]}
-                  >
-                    {dockContent}
-                  </BlurView>
-                </View>
-              );
-            }
-
-            return (
-              <View
-                style={[
-                  styles.floatingDockBar,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.hairline,
-                  },
-                ]}
-              >
-                {dockContent}
-              </View>
-            );
-          })()}
-        </View>
+        />
       )}
 
       {/* =========================================================================

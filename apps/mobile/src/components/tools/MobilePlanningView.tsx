@@ -1,18 +1,17 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   Modal,
   KeyboardAvoidingView,
   Platform,
   Image,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
@@ -32,8 +31,8 @@ import {
   MapPin,
   ListTodo,
   Sparkles,
-  ChevronLeft,
   Edit3,
+  MoreVertical,
   User,
   Users,
   Activity,
@@ -87,6 +86,7 @@ import { getGlassTheme } from '../../constants/glass-theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobileConfirmModal } from '../ui/MobileConfirmModal';
+import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { useAuthStore } from '../../stores/auth.store';
 
 interface MobilePlanningViewProps {
@@ -106,7 +106,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
   const { t, locale } = useLanguageStore();
   const insets = useSafeAreaInsets();
   const dateLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
-  const headerButtonTop = Platform.OS === 'ios' ? 52 : 36;
+  const headerButtonTop = Math.max(insets.top + 8, 16);
   const topClearance = Math.max(insets.top + 56, Platform.OS === 'ios' ? 88 : 72);
   const bottomClearance = Math.max(insets.bottom + 24, 32);
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -161,6 +161,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [isAddingRow, setIsAddingRow] = useState(false);
   const [isSharingSheet, setIsSharingSheet] = useState(false);
+  const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
 
   // Inline feedback & Unified confirmation modal
   const [statusNotice, setStatusNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -969,34 +970,6 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       </View>
     ) : null;
 
-  const renderSurfacePill = (children: any, containerStyle?: any) => {
-    const surfaceStyle = {
-      borderRadius: 999,
-      overflow: 'hidden' as const,
-      backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
-      borderWidth: isGlass ? StyleSheet.hairlineWidth : 1,
-      borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: isGlass ? (isDark ? 0.28 : 0.08) : 0,
-      shadowRadius: 8,
-      elevation: isGlass ? 3 : 0,
-    };
-
-    if (isGlass) {
-      return (
-        <BlurView
-          intensity={glassTheme.blur.intensity}
-          tint={glassTheme.blur.tint}
-          style={[surfaceStyle, containerStyle]}
-        >
-          {children}
-        </BlurView>
-      );
-    }
-    return <View style={[surfaceStyle, containerStyle]}>{children}</View>;
-  };
-
   // Helper for preset icons on mobile
   const renderPresetIcon = (iconName: string) => {
     switch (iconName) {
@@ -1030,221 +1003,161 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       <View style={[styles.container, { backgroundColor: colors.canvas }]}>
         {renderNoticeBanner()}
 
-        {/* Floating Top Controls */}
-        <View pointerEvents="box-none" style={[styles.subToolbarContainer, { top: headerButtonTop }]}>
-          {/* Back button correctly labeled "Bảng kế hoạch" (Planning Board) */}
-          {renderSurfacePill(
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                setConfirmModal(null);
-                if (
-                  tripExpenseNavigation?.expenseSheetId === selectedSheet.id &&
-                  selectedSheet.templateType === 'expense'
-                ) {
-                  const itinerary = sheets.find(
-                    (sheet) => sheet.id === tripExpenseNavigation.itineraryId,
-                  );
-                  if (itinerary) setSelectedSheet(itinerary);
-                  else setSelectedSheet(null);
-                } else {
-                  setSelectedSheet(null);
-                }
-              }}
-              style={[
-                styles.glassPillTouch,
-                { paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
-              ]}
-              accessibilityLabel={
-                tripExpenseNavigation?.expenseSheetId === selectedSheet.id &&
-                selectedSheet.templateType === 'expense'
-                  ? t.collab.tripSheetTab
-                  : t.collab.planningBoard || 'Bảng kế hoạch'
-              }
+        <MobileUtilityHeader
+          title={selectedSheet.title}
+          top={headerButtonTop}
+          containerStyle={{ left: 62, right: 14 }}
+          onBack={() => {
+            setConfirmModal(null);
+            if (
+              tripExpenseNavigation?.expenseSheetId === selectedSheet.id &&
+              selectedSheet.templateType === 'expense'
+            ) {
+              const itinerary = sheets.find(
+                (sheet) => sheet.id === tripExpenseNavigation.itineraryId,
+              );
+              setSelectedSheet(itinerary ?? null);
+            } else {
+              setSelectedSheet(null);
+            }
+          }}
+          onTitlePress={() => {
+            setRenameDraft(selectedSheet.title);
+            setIsRenameSheetModalOpen(true);
+          }}
+          titleAccessibilityLabel={t.collab.renameSheet}
+          titleAccessory={<Edit3 size={14} color={colors.subtle} />}
+        >
+          {selectedSheet.templateType === 'trip' ? (
+            <MobileUtilityIconButton
+              accessibilityLabel={t.collab.createTripFund}
+              onPress={handleOpenOrCreateTripFund}
+              disabled={isCreatingTripFund}
+              primary
+              style={{ width: 'auto', flexDirection: 'row', gap: 4, paddingHorizontal: 9 }}
             >
-              <ChevronLeft size={16} color={colors.text} />
-              <Text style={[styles.backText, { color: colors.text }]} numberOfLines={1}>
-                {tripExpenseNavigation?.expenseSheetId === selectedSheet.id &&
-                selectedSheet.templateType === 'expense'
-                  ? t.collab.tripSheetTab
-                  : t.collab.planningBoard || 'Bảng kế hoạch'}
+              {isCreatingTripFund ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <DollarSign size={15} color={colors.onPrimary} />
+              )}
+              <Text style={{ color: colors.onPrimary, fontSize: 11, fontWeight: '700' }}>
+                {t.collab.createTripFund}
               </Text>
-            </TouchableOpacity>,
-            { flexShrink: 1, maxWidth: '48%' },
-          )}
+            </MobileUtilityIconButton>
+          ) : null}
+          <MobileUtilityIconButton
+            accessibilityLabel={t.collab.addColumn}
+            onPress={handleOpenAddColModal}
+            style={{ width: 'auto', flexDirection: 'row', gap: 4, paddingHorizontal: 9 }}
+          >
+            <Plus size={15} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>
+              {t.collab.addColumnShort}
+            </Text>
+          </MobileUtilityIconButton>
+          <MobileUtilityIconButton
+            accessibilityLabel={t.collab.addRow}
+            onPress={handleAddRow}
+            disabled={isAddingRow}
+            style={{ width: 'auto', flexDirection: 'row', gap: 4, paddingHorizontal: 9 }}
+          >
+            {isAddingRow ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Plus size={15} color={colors.primary} />
+            )}
+            <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>
+              {t.collab.addRowShort}
+            </Text>
+          </MobileUtilityIconButton>
+          <MobileUtilityIconButton
+            accessibilityLabel={t.collab.moreOptions}
+            onPress={() => setIsActionsMenuOpen((open) => !open)}
+            selected={isActionsMenuOpen}
+          >
+            <MoreVertical size={18} color={colors.text} />
+          </MobileUtilityIconButton>
+        </MobileUtilityHeader>
 
-          <View style={styles.subToolbarActions}>
-            {/* View Mode Toggle: Cards vs Table */}
-            {renderSurfacePill(
+        {isActionsMenuOpen && (
+          <>
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={() => setIsActionsMenuOpen(false)}
+              style={styles.sheetActionsScrim}
+              accessibilityLabel={t.common.close}
+            />
+            <View
+              style={[
+                styles.sheetActionsMenu,
+                { top: headerButtonTop + 48, backgroundColor: colors.sheetBg, borderColor: colors.hairline },
+              ]}
+            >
               <TouchableOpacity
-                activeOpacity={0.7}
+                activeOpacity={0.75}
                 onPress={() => {
                   Haptics.selectionAsync();
                   setViewMode((prev) => (prev === 'cards' ? 'table' : 'cards'));
+                  setIsActionsMenuOpen(false);
                 }}
-                style={styles.glassIconTouch}
-                accessibilityLabel={viewMode === 'cards' ? t.collab.tableView : t.collab.cardView}
+                style={styles.sheetActionItem}
               >
                 {viewMode === 'cards' ? (
-                  <Table size={15} color={colors.text} />
+                  <Table size={16} color={colors.text} />
                 ) : (
-                  <LayoutGrid size={15} color={colors.text} />
+                  <LayoutGrid size={16} color={colors.text} />
                 )}
-              </TouchableOpacity>,
-            )}
-
-            {/* Share to Chat Button */}
-            {renderSurfacePill(
+                <Text style={[styles.sheetActionText, { color: colors.text }]}>
+                  {viewMode === 'cards' ? t.collab.tableView : t.collab.cardView}
+                </Text>
+              </TouchableOpacity>
               <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={handleShareToChat}
+                activeOpacity={0.75}
+                onPress={() => {
+                  setIsActionsMenuOpen(false);
+                  void handleShareToChat();
+                }}
                 disabled={isSharingSheet}
-                style={styles.glassIconTouch}
-                accessibilityLabel={t.collab.shareSheetToChat}
+                style={styles.sheetActionItem}
               >
                 {isSharingSheet ? (
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
-                  <Share2 size={15} color={colors.primary} />
+                  <Share2 size={16} color={colors.primary} />
                 )}
-              </TouchableOpacity>,
-            )}
-
-            {/* Add Column Button */}
-            {renderSurfacePill(
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={handleOpenAddColModal}
-                style={styles.glassActionTouch}
-                accessibilityLabel={t.collab.addColumn}
-              >
-                <Plus size={13} color={colors.text} />
-                <Text style={[styles.glassActionBtnText, { color: colors.text }]} numberOfLines={1}>
-                  {t.collab.addColumn}
+                <Text style={[styles.sheetActionText, { color: colors.text }]}>
+                  {t.collab.shareSheetToChat}
                 </Text>
-              </TouchableOpacity>,
-            )}
-
-            {/* Add Row Button */}
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={handleAddRow}
-              disabled={isAddingRow}
-              style={[styles.glassActionBtnPrimary, { backgroundColor: colors.primary }]}
-              accessibilityLabel={t.collab.addRow}
-            >
-              {isAddingRow ? (
-                <ActivityIndicator size="small" color={colors.onPrimary} />
-              ) : (
-                <Plus size={13} color={colors.onPrimary} />
-              )}
-              <Text style={[styles.glassActionBtnTextPri, { color: colors.onPrimary }]} numberOfLines={1}>
-                {t.collab.addRow}
-              </Text>
-            </TouchableOpacity>
-
-            {/* Delete Sheet Button */}
-            {renderSurfacePill(
+              </TouchableOpacity>
               <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() =>
+                activeOpacity={0.75}
+                onPress={() => {
+                  setIsActionsMenuOpen(false);
                   setConfirmModal({
                     isOpen: true,
                     type: 'sheet',
                     title: t.collab.planningDeleteConfirmTitle,
                     description: t.collab.deleteSheetConfirm,
-                  })
-                }
-                style={styles.glassIconTouch}
-                accessibilityLabel={t.collab.deleteSheet}
-              >
-                <Trash2 size={15} color={colors.danger} />
-              </TouchableOpacity>,
-            )}
-          </View>
-        </View>
-
-        {/* Header Sheet Title Banner & Rename Option */}
-        <View
-          style={{
-            marginTop: headerButtonTop + 48,
-            paddingHorizontal: 16,
-            paddingVertical: 4,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => {
-              setRenameDraft(selectedSheet.title);
-              setIsRenameSheetModalOpen(true);
-            }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}
-          >
-            <Text
-              style={{
-                fontSize: 17,
-                fontWeight: '800',
-                color: colors.text,
-                letterSpacing: -0.2,
-              }}
-              numberOfLines={1}
-            >
-              {selectedSheet.title}
-            </Text>
-            <Edit3 size={13} color={colors.subtle} />
-          </TouchableOpacity>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <Text style={{ fontSize: 11, color: colors.subtle, fontWeight: '500' }}>
-              {columns.length} {t.collab.columnsCount.replace('{count}', '')}
-            </Text>
-            {selectedSheet.templateType === 'trip' ? (
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={handleOpenOrCreateTripFund}
-                disabled={isCreatingTripFund}
-                accessibilityRole="button"
-                accessibilityLabel={t.collab.createTripFund}
-                style={{
-                  minHeight: 40,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  borderRadius: 999,
-                  paddingHorizontal: 12,
-                  backgroundColor: colors.primary,
-                  opacity: isCreatingTripFund ? 0.6 : 1,
+                  });
                 }}
+                style={styles.sheetActionItem}
               >
-                {isCreatingTripFund ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <DollarSign size={14} color={colors.onPrimary} />
-                )}
-                <Text
-                  style={{ color: colors.onPrimary, fontSize: 11, fontWeight: '700' }}
-                  numberOfLines={1}
-                >
-                  {t.collab.createTripFund}
+                <Trash2 size={16} color={colors.danger} />
+                <Text style={[styles.sheetActionText, { color: colors.danger }]}>
+                  {t.collab.deleteSheet}
                 </Text>
               </TouchableOpacity>
-            ) : (
-              <Text style={{ fontSize: 11, color: colors.subtle, fontWeight: '500' }}>
-                {rows.length} {t.collab.rowsCount.replace('{count}', '')}
-              </Text>
-            )}
-          </View>
-        </View>
+            </View>
+          </>
+        )}
 
         {/* Content Area: Cards View (Default Mobile Ergonomics) */}
         {viewMode === 'cards' ? (
           <ScrollView
             style={styles.gridContainer}
             contentContainerStyle={{
-              paddingTop: 8,
+              paddingTop: headerButtonTop + 54,
               paddingHorizontal: 14,
               paddingBottom: bottomClearance + 64,
             }}
@@ -1536,7 +1449,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
           <ScrollView
             style={styles.gridContainer}
             contentContainerStyle={{
-              paddingTop: 8,
+              paddingTop: headerButtonTop + 54,
               paddingHorizontal: 14,
               paddingBottom: bottomClearance + 64,
             }}
@@ -2985,63 +2898,40 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
     container: {
       flex: 1,
     },
-    subToolbarContainer: {
+    sheetActionsScrim: {
       position: 'absolute',
-      left: 12,
-      right: 12,
-      zIndex: 30,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 6,
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 50,
     },
-    subToolbarActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    glassPillTouch: {
-      height: 38,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    glassActionTouch: {
-      height: 38,
-      paddingHorizontal: 10,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-    },
-    glassIconTouch: {
-      width: 38,
-      height: 38,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    glassActionBtnText: {
-      fontSize: 12,
-      fontWeight: '600',
-    },
-    glassActionBtnPrimary: {
-      height: 38,
-      paddingHorizontal: 12,
-      borderRadius: 999,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
+    sheetActionsMenu: {
+      position: 'absolute',
+      right: 14,
+      zIndex: 60,
+      width: 220,
+      padding: 6,
+      borderRadius: 16,
+      borderWidth: 1,
       shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.15,
-      shadowRadius: 4,
-      elevation: 2,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.14,
+      shadowRadius: 12,
+      elevation: 8,
     },
-    glassActionBtnTextPri: {
-      fontSize: 12,
-      fontWeight: '700',
+    sheetActionItem: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 11,
+      borderRadius: 11,
     },
-    backText: {
+    sheetActionText: {
+      flex: 1,
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
     },
     noticeWrapper: {
       position: 'absolute',
@@ -3198,7 +3088,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
     // Row Card Styles
     rowCard: {
       borderWidth: 1,
-      borderRadius: 14,
+      borderRadius: webUserRadius.surface,
       padding: 12,
       marginBottom: 10,
       shadowColor: '#000',
@@ -3303,7 +3193,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
     },
     emptyNoticeCard: {
       borderWidth: 1,
-      borderRadius: 14,
+      borderRadius: webUserRadius.surface,
       padding: 24,
       alignItems: 'center',
       marginTop: 20,
@@ -3402,7 +3292,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
     // Table Grid
     table: {
       borderWidth: 1,
-      borderRadius: 12,
+      borderRadius: webUserRadius.button,
       overflow: 'hidden',
     },
     headerCellContent: {
@@ -3477,7 +3367,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       padding: 20,
     },
     modalCard: {
-      borderRadius: 16,
+      borderRadius: webUserRadius.surface,
       borderWidth: 1,
       padding: 20,
       width: '100%',
