@@ -177,10 +177,25 @@ const createDateFromParts = (d: Date, h: number, m: number): Date => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0);
 };
 
+const START_YEAR = 1950;
+const END_YEAR = 2100;
+const YEAR_SECTION_HEIGHT = 614;
+const MAX_YEAR_SCROLL_RETRIES = 3;
+const MONTH_INDICES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MINI_WEEKDAY_CHARS = ['C', '2', '3', '4', '5', '6', '7'];
+const EMPTY_SLOTS_POOL = Array.from({ length: 7 }, (_, i) => i);
+const DAY_NUMBERS_POOL = Array.from({ length: 31 }, (_, i) => i + 1);
+const yearKeyExtractor = (item: number) => String(item);
+const getYearItemLayout = (_: ArrayLike<number> | null | undefined, index: number) => ({
+  length: YEAR_SECTION_HEIGHT,
+  offset: YEAR_SECTION_HEIGHT * index,
+  index,
+});
+
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i); // 00 - 59
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => `Tháng ${String(i + 1).padStart(2, '0')}`);
-const YEARS = Array.from({ length: 45 }, (_, i) => 2015 + i); // 2015 - 2059 (45 năm tối ưu mượt mà cho mobile)
+const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => START_YEAR + i); // 1950 - 2100
 
 const WHEEL_ITEM_HEIGHT = 38;
 const WHEEL_VISIBLE_HEIGHT = 228;
@@ -386,6 +401,109 @@ const MonthPageBlock = React.memo<MonthPageBlockProps>(
   },
 );
 
+interface YearSectionBlockProps {
+  itemYear: number;
+  todayYear: number;
+  todayMonth: number;
+  todayDay: number;
+  isDark?: boolean;
+  onSelectMonth: (year: number, month: number) => void;
+}
+
+const YearSectionBlock = React.memo<YearSectionBlockProps>(
+  ({ itemYear, todayYear, todayMonth, todayDay, isDark, onSelectMonth }) => {
+    const isThisYear = todayYear === itemYear;
+
+    return (
+      <View style={styles.yearSectionContainer}>
+        {/* Tiêu đề Năm to đậm */}
+        <Text
+          allowFontScaling={false}
+          style={[styles.yearSectionTitle, isDark && styles.yearSectionTitleDark]}
+        >
+          {itemYear}
+        </Text>
+
+        {/* Lưới 12 tháng thu nhỏ (3 cột x 4 hàng) */}
+        <View style={styles.yearGridContainer}>
+          {MONTH_INDICES.map((m) => {
+            const daysInM = new Date(itemYear, m, 0).getDate();
+            const firstDayM = new Date(itemYear, m - 1, 1).getDay();
+            const isCurrentMonthOfToday = isThisYear && todayMonth === m;
+
+            return (
+              <TouchableOpacity
+                key={`year-${itemYear}-m-${m}`}
+                style={[
+                  styles.miniMonthBox,
+                  isDark && styles.miniMonthBoxDark,
+                  isCurrentMonthOfToday &&
+                    (isDark ? styles.miniMonthBoxActiveDark : styles.miniMonthBoxActive),
+                ]}
+                activeOpacity={0.7}
+                onPress={() => onSelectMonth(itemYear, m)}
+              >
+                <Text
+                  allowFontScaling={false}
+                  style={[
+                    styles.miniMonthName,
+                    isDark && styles.miniMonthNameDark,
+                    isCurrentMonthOfToday && styles.miniMonthNameActive,
+                  ]}
+                >
+                  Tháng {m}
+                </Text>
+
+                {/* Mini Weekday */}
+                <View style={styles.miniWeekdaysHeader}>
+                  {MINI_WEEKDAY_CHARS.map((d, di) => (
+                    <Text
+                      key={di}
+                      allowFontScaling={false}
+                      style={[
+                        styles.miniWeekdayChar,
+                        isDark && styles.miniWeekdayCharDark,
+                        di === 0 && { color: '#EF4444' },
+                      ]}
+                    >
+                      {d}
+                    </Text>
+                  ))}
+                </View>
+
+                {/* Mini Days Grid */}
+                <View style={styles.miniDaysGrid}>
+                  {EMPTY_SLOTS_POOL.slice(0, firstDayM).map((ei) => (
+                    <View key={`empty-${itemYear}-${m}-${ei}`} style={styles.miniDayCell} />
+                  ))}
+                  {DAY_NUMBERS_POOL.slice(0, daysInM).map((dNum) => {
+                    const isDToday = isCurrentMonthOfToday && todayDay === dNum;
+
+                    return (
+                      <View key={`d-${itemYear}-${m}-${dNum}`} style={styles.miniDayCell}>
+                        <Text
+                          allowFontScaling={false}
+                          style={[
+                            styles.miniDayNumText,
+                            isDark && styles.miniDayNumTextDark,
+                            isDToday && styles.miniDayNumToday,
+                          ]}
+                        >
+                          {dNum}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
+  },
+);
+
 interface MobileCalendarViewProps {
   notificationEventId?: string;
   notificationEventStart?: string;
@@ -509,10 +627,10 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
 
   const MONTH_PAGE_HEIGHT = 276;
 
-  // Dải tháng hiển thị cuộn lướt theo từng tháng (hỗ trợ cả các năm trong quá khứ và tương lai)
+  // Dải tháng hiển thị cuộn lướt theo từng tháng (1950 - 2100, ảo hóa bằng FlatList)
   const MONTHS_RANGE = useMemo(() => {
     const list: { year: number; month: number; key: string }[] = [];
-    for (let y = 2018; y <= 2035; y++) {
+    for (let y = START_YEAR; y <= END_YEAR; y++) {
       for (let m = 1; m <= 12; m++) {
         list.push({ year: y, month: m, key: `${y}-${m}` });
       }
@@ -520,18 +638,13 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     return list;
   }, []);
 
-  // Dải năm hiển thị cuộn dọc trong chế độ Year View (hỗ trợ cả các năm trong quá khứ và tương lai)
-  const YEARS_RANGE = useMemo(() => {
-    const list: number[] = [];
-    for (let y = 2018; y <= 2035; y++) {
-      list.push(y);
-    }
-    return list;
-  }, []);
+  // Dải năm hiển thị trong Year View (1950 - 2100, ảo hóa bằng FlatList)
+  const YEARS_RANGE = YEARS;
 
   const monthScrollRef = useRef<FlatList<any>>(null);
-  const yearLayoutsRef = useRef<Record<number, number>>({});
-  const yearScrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const yearScrollRef = useRef<FlatList<number>>(null);
+  const yearScrollRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const yearScrollFailCountRef = useRef(0);
   const isInitialScrollDoneRef = useRef(false);
 
   const initialMonthIndex = useMemo(() => {
@@ -562,12 +675,51 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     [MONTHS_RANGE],
   );
 
-  const scrollToYear = useCallback((targetYear: number, animated = true) => {
-    const posY = yearLayoutsRef.current[targetYear];
-    if (posY !== undefined && yearScrollRef.current) {
-      yearScrollRef.current.scrollTo({ y: posY, animated });
-    }
-  }, []);
+  const scrollToYear = useCallback(
+    (targetYear: number, animated = true, attempt = 0) => {
+      const idx = targetYear - START_YEAR;
+      if (idx < 0 || idx >= YEARS_RANGE.length) return;
+
+      if (!yearScrollRef.current) {
+        if (attempt < MAX_YEAR_SCROLL_RETRIES) {
+          if (yearScrollRetryTimerRef.current) {
+            clearTimeout(yearScrollRetryTimerRef.current);
+          }
+          yearScrollRetryTimerRef.current = setTimeout(() => {
+            scrollToYear(targetYear, animated, attempt + 1);
+          }, 60);
+        }
+        return;
+      }
+
+      yearScrollFailCountRef.current = 0;
+      yearScrollRef.current.scrollToIndex({
+        index: idx,
+        animated,
+        viewPosition: 0,
+      });
+    },
+    [YEARS_RANGE.length],
+  );
+
+  const handleYearScrollToIndexFailed = useCallback(
+    (info: { index: number; highestMeasuredFrameIndex: number; averageItemLength: number }) => {
+      if (yearScrollFailCountRef.current >= MAX_YEAR_SCROLL_RETRIES) {
+        return;
+      }
+      yearScrollFailCountRef.current += 1;
+      if (yearScrollRetryTimerRef.current) {
+        clearTimeout(yearScrollRetryTimerRef.current);
+      }
+      yearScrollRetryTimerRef.current = setTimeout(() => {
+        yearScrollRef.current?.scrollToOffset({
+          offset: info.index * YEAR_SECTION_HEIGHT,
+          animated: false,
+        });
+      }, 50);
+    },
+    [],
+  );
 
   const handleMonthScrollEnd = useCallback(
     (e: any) => {
@@ -861,9 +1013,16 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
       const timer = setTimeout(() => {
         scrollToYear(year, false);
       }, 100);
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        if (yearScrollRetryTimerRef.current) {
+          clearTimeout(yearScrollRetryTimerRef.current);
+          yearScrollRetryTimerRef.current = null;
+        }
+      };
     }
-  }, [isYearView, year]);
+    return undefined;
+  }, [isYearView, year, scrollToYear]);
 
   const daysInMonth = useMemo(() => new Date(year, month, 0).getDate(), [year, month]);
   const firstDayOfWeek = useMemo(
@@ -5639,117 +5798,67 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     );
   };
 
+  const handleSelectYearMonth = useCallback(
+    (selectedYear: number, selectedMonth: number) => {
+      setCurrentDate(new Date(selectedYear, selectedMonth - 1, 1));
+      setIsYearView(false);
+      setTimeout(() => scrollToMonth(selectedYear, selectedMonth, false), 80);
+      Haptics.selectionAsync();
+    },
+    [scrollToMonth],
+  );
+
+  const todayParts = useMemo(() => {
+    const now = new Date();
+    return {
+      year: now.getFullYear(),
+      month: now.getMonth() + 1,
+      day: now.getDate(),
+    };
+  }, []);
+
+  const renderYearItem = useCallback(
+    ({ item: y }: { item: number }) => (
+      <YearSectionBlock
+        itemYear={y}
+        todayYear={todayParts.year}
+        todayMonth={todayParts.month}
+        todayDay={todayParts.day}
+        isDark={isDark}
+        onSelectMonth={handleSelectYearMonth}
+      />
+    ),
+    [todayParts.year, todayParts.month, todayParts.day, isDark, handleSelectYearMonth],
+  );
+
   const renderYearView = () => {
-    const today = new Date();
+    const initialYearIndex = Math.max(
+      0,
+      Math.min(YEARS_RANGE.length - 1, year - START_YEAR),
+    );
 
     return (
       <View style={[styles.container, isDark && { backgroundColor: colors.canvas }]}>
         {renderTopFloatingBar()}
 
-        {/* Danh sách các năm cuộn dọc liên tục (đã đẩy nút Hôm nay lên Floating Bar) */}
-        <ScrollView
+        {/* Danh sách các năm ảo hóa bằng FlatList (chỉ render các năm trong viewport, mượt 1950 - 2100) */}
+        <FlatList
           ref={yearScrollRef}
+          data={YEARS_RANGE}
+          keyExtractor={yearKeyExtractor}
+          getItemLayout={getYearItemLayout}
+          initialScrollIndex={initialYearIndex}
+          onScrollToIndexFailed={handleYearScrollToIndexFailed}
+          initialNumToRender={2}
+          maxToRenderPerBatch={2}
+          windowSize={3}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.yearScrollContent,
             { paddingTop: Math.max(insets.top + 54, Platform.OS === 'ios' ? 88 : 76) },
           ]}
-        >
-          {YEARS_RANGE.map((y) => (
-            <View
-              key={`year-sec-${y}`}
-              onLayout={(e) => {
-                yearLayoutsRef.current[y] = e.nativeEvent.layout.y;
-              }}
-              style={styles.yearSectionContainer}
-            >
-              {/* Tiêu đề Năm to đậm */}
-              <Text style={[styles.yearSectionTitle, isDark && styles.yearSectionTitleDark]}>{y}</Text>
-
-              {/* Lưới 12 tháng thu nhỏ (3 cột x 4 hàng) */}
-              <View style={styles.yearGridContainer}>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
-                  const daysInM = new Date(y, m, 0).getDate();
-                  const firstDayM = new Date(y, m - 1, 1).getDay();
-                  const isCurrentMonthOfToday =
-                    today.getFullYear() === y && today.getMonth() + 1 === m;
-
-                  return (
-                    <TouchableOpacity
-                      key={`year-${y}-m-${m}`}
-                      style={[
-                        styles.miniMonthBox,
-                        isDark && styles.miniMonthBoxDark,
-                        isCurrentMonthOfToday && (isDark ? styles.miniMonthBoxActiveDark : styles.miniMonthBoxActive),
-                      ]}
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        setCurrentDate(new Date(y, m - 1, 1));
-                        setIsYearView(false);
-                        setTimeout(() => scrollToMonth(y, m, false), 80);
-                        Haptics.selectionAsync();
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.miniMonthName,
-                          isDark && styles.miniMonthNameDark,
-                          isCurrentMonthOfToday && styles.miniMonthNameActive,
-                        ]}
-                      >
-                        Tháng {m}
-                      </Text>
-
-                      {/* Mini Weekday */}
-                      <View style={styles.miniWeekdaysHeader}>
-                        {['C', '2', '3', '4', '5', '6', '7'].map((d, di) => (
-                          <Text
-                            key={di}
-                            style={[
-                              styles.miniWeekdayChar,
-                              isDark && styles.miniWeekdayCharDark,
-                              di === 0 && { color: '#EF4444' },
-                            ]}
-                          >
-                            {d}
-                          </Text>
-                        ))}
-                      </View>
-
-                      {/* Mini Days Grid */}
-                      <View style={styles.miniDaysGrid}>
-                        {Array.from({ length: firstDayM }).map((_, ei) => (
-                          <View key={`empty-${y}-${m}-${ei}`} style={styles.miniDayCell} />
-                        ))}
-                        {Array.from({ length: daysInM }).map((_, di) => {
-                          const dNum = di + 1;
-                          const isDToday =
-                            today.getDate() === dNum &&
-                            today.getMonth() + 1 === m &&
-                            today.getFullYear() === y;
-
-                          return (
-                            <View key={`d-${y}-${m}-${dNum}`} style={styles.miniDayCell}>
-                              <Text
-                                style={[
-                                  styles.miniDayNumText,
-                                  isDark && styles.miniDayNumTextDark,
-                                  isDToday && styles.miniDayNumToday,
-                                ]}
-                              >
-                                {dNum}
-                              </Text>
-                            </View>
-                          );
-                        })}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          ))}
-        </ScrollView>
+          renderItem={renderYearItem}
+        />
       </View>
     );
   };
@@ -7719,15 +7828,19 @@ appleYearBtn: {
     justifyContent: 'flex-start',
   },
   yearSectionContainer: {
+    height: 586,
     marginBottom: 28,
   },
   yearSectionTitle: {
     fontSize: 28,
+    lineHeight: 34,
+    height: 34,
     fontWeight: '800',
     color: '#000000',
     letterSpacing: -0.5,
     marginBottom: 12,
     paddingHorizontal: 4,
+    includeFontPadding: false,
   },
   eventsScrollView: {
     flex: 1,
@@ -7779,11 +7892,13 @@ appleYearBtn: {
   },
   miniMonthBox: {
     width: '30.5%',
+    height: 126,
     backgroundColor: '#FAFAFA',
     borderRadius: 12,
     padding: 8,
     borderWidth: 1,
     borderColor: '#F1F5F9',
+    overflow: 'hidden',
   },
   miniMonthBoxActive: {
     borderColor: CircleColors.light.primary,
@@ -7791,10 +7906,12 @@ appleYearBtn: {
   },
   miniMonthName: {
     fontSize: 13,
+    lineHeight: 16,
     fontWeight: '700',
     color: '#1C1C1E',
     marginBottom: 4,
     textAlign: 'center',
+    includeFontPadding: false,
   },
   miniMonthNameActive: {
     color: CircleColors.light.primary,
@@ -7802,14 +7919,17 @@ appleYearBtn: {
   miniWeekdaysHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    height: 10,
     marginBottom: 3,
   },
   miniWeekdayChar: {
     fontSize: 7.5,
+    lineHeight: 10,
     fontWeight: '600',
     color: CircleColors.light.subtle,
     width: `${100 / 7}%`,
     textAlign: 'center',
+    includeFontPadding: false,
   },
   miniDaysGrid: {
     flexDirection: 'row',
@@ -7823,8 +7943,10 @@ appleYearBtn: {
   },
   miniDayNumText: {
     fontSize: 7.5,
+    lineHeight: 10,
     color: CircleColors.light.subtle,
     fontWeight: '400',
+    includeFontPadding: false,
   },
   miniDayNumToday: {
     color: '#FF3B30',

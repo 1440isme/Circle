@@ -8035,3 +8035,36 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** a76882e
 - **PR:** #141
+
+---
+
+## AI-0234: Unify Calendar Year Range (1950–2100) & Virtualize Mobile Year View (#142)
+
+- **Date:** 2026-12-01 16:40:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen (Medium)
+- **Related Issue:** #142
+- **Purpose:** Chuẩn hóa và đồng bộ phạm vi lịch `1950–2100` giữa Web và Mobile, đồng thời tối ưu hiệu năng chế độ Year View trên Mobile để loại bỏ tình trạng quá tải khi render toàn bộ danh sách năm:
+  1. **Web (`MonthYearWheelPicker.tsx`, `CircleCalendarView.tsx`, `CustomDateTimePicker.tsx`):** Trích xuất và tái sử dụng component `MonthYearWheelPicker` dùng chung cho bộ chọn tháng/năm trên toàn bộ luồng lịch hẹn Web.
+  2. **Mobile (`MobileCalendarView.tsx`):** Mở rộng phạm vi năm hiển thị và tạo/chỉnh sửa sự kiện từ `2015–2059` / `2018–2035` lên đồng bộ `1950–2100` (khớp với `MobileCreateEventModal.tsx`).
+  3. **Tối ưu hiệu năng Year View trên Mobile:** Tách `YearSectionBlock` thành component độc lập bọc `React.memo`; tái sử dụng các mảng tĩnh (`MONTH_INDICES`, `MINI_WEEKDAY_CHARS`, `EMPTY_SLOTS_POOL`, `DAY_NUMBERS_POOL`); thay thế `ScrollView` + `.map()` bằng `FlatList` ảo hóa (`getItemLayout`, `initialScrollIndex`, `initialNumToRender={2}`, `maxToRenderPerBatch={2}`, `windowSize={3}`); cập nhật `scrollToYear` sang `scrollToIndex` kèm xử lý `onScrollToIndexFailed` có giới hạn retry (`MAX_YEAR_SCROLL_RETRIES = 3`); giữ `removeClippedSubviews` mặc định trên Android và khóa `allowFontScaling={false}` + `includeFontPadding: false` cho lưới ngày mini để đảm bảo chiều cao cố định `YEAR_SECTION_HEIGHT = 614` không bị cắt chữ.
+- **Prompt Summary:** Yêu cầu mở rộng phạm vi lịch nhóm và tạo/xem sự kiện trên Mobile lên `1950–2100` đồng bộ với modal ngoài; tối ưu chế độ Year View bằng `FlatList` ảo hóa (`YearSectionBlock` với `React.memo`, mảng tĩnh, `initialScrollIndex`, `scrollToIndex` có giới hạn retry, kiểm chứng `onLayout` trong `__DEV__`, đảm bảo an toàn Android và không thay đổi UI/nghiệp vụ hiện có); dọn dẹp mã nguồn phần lịch hẹn trên Mobile, Web, kiểm tra Backend và đối chiếu đầy đủ quy tắc trước khi commit trên nhánh `fix/142-unify-calendar-month-picker`.
+- **Files Affected:**
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/tools/CustomDateTimePicker.tsx`
+  - `apps/web/src/components/tools/MonthYearWheelPicker.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Tối ưu `YearSectionBlock` + `FlatList` ảo hóa cho Year View trên Mobile, mở rộng dải năm `1950–2100`, dọn dẹp mã nguồn, kiểm tra đối chiếu quy tắc PR và ghi nhận log AI.
+- **Human Modifications:** Triển khai `MonthYearWheelPicker.tsx` trên Web, kiểm duyệt tiêu chí nghiệm thu, định hướng tối ưu Year View và rà soát toàn bộ thay đổi trên Web & Mobile.
+- **Verification Method:**
+  - `cd apps/mobile; npx tsc --noEmit`: exit code 0.
+  - `cd apps/web; npx tsc --noEmit`: exit code 0.
+  - `cd apps/api; npm test`: 18/18 suites, 296/296 tests passed.
+  - `git diff --check`: exit code 0.
+- **Official Source Checked:** `AGENTS.md`, `agentic/RULES.md`, `agentic/skills/commit-and-pr.md`.
+- **Security & License Check:** An toàn, zero secrets.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
