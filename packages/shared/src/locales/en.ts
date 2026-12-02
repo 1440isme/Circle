@@ -1196,6 +1196,8 @@ export const en: TranslationDictionary = {
     today: 'Today',
     yesterday: 'Yesterday',
     pinnedBadge: 'Pinned',
+    pinnedVoiceMessage: 'Voice message',
+    pinnedFileMessage: 'Attachment',
     pinAction: 'Pin message',
     unpinAction: 'Unpin message',
     replyAction: 'Reply',

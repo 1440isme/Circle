@@ -2050,6 +2050,21 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const reactMessageMutation = useReactMessageMutation(currentChannelId);
   const pinMessageMutation = usePinMessageMutation(currentChannelId);
   const { data: pinnedMessages = [] } = usePinnedMessagesQuery(currentChannelId);
+  // Pins come back newest-first (pinnedAt desc), so index 0 is the latest pin for the slim bar under the header.
+  const latestPinnedMessage = pinnedMessages[0];
+  const latestPinnedSenderName = latestPinnedMessage
+    ? latestPinnedMessage.sender?.nickname ||
+      latestPinnedMessage.sender?.user?.profile?.displayName ||
+      latestPinnedMessage.sender?.user?.email?.split('@')[0] ||
+      t.chat.defaultMemberName
+    : '';
+  const latestPinnedPreview = latestPinnedMessage
+    ? latestPinnedMessage.content?.trim() ||
+      latestPinnedMessage.fileName ||
+      (latestPinnedMessage.type === MessageType.VOICE
+        ? t.chat.pinnedVoiceMessage
+        : t.chat.pinnedFileMessage)
+    : '';
   const edgePan = useEdgeSwipeDismiss({ onDismiss: onClose });
   const { typingUsers, reportTyping } = useMobileChannelTyping(currentChannelId);
 
@@ -2660,6 +2675,58 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         </View>
       )}
 
+      {/* Pinned Message Bar: one slim floating line under the header with the latest pin */}
+      {latestPinnedMessage && (
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => setIsPinnedModalVisible(true)}
+          accessibilityLabel={t.chat.viewPinned}
+          style={{
+            position: 'absolute',
+            top: headerHeight + 8,
+            left: 16,
+            right: 16,
+            zIndex: 40,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingVertical: 7,
+            paddingHorizontal: 12,
+            borderRadius: 999,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.hairline,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: isDark ? 0.3 : 0.08,
+            shadowRadius: 6,
+            elevation: 3,
+          }}
+        >
+          <Pin size={13} color={colors.primary} fill={colors.primary} />
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: colors.subtle }}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>{latestPinnedSenderName}</Text>
+            {': '}
+            {latestPinnedPreview}
+          </Text>
+          {pinnedMessages.length > 1 && (
+            <View
+              style={{
+                borderRadius: 999,
+                paddingHorizontal: 6,
+                paddingVertical: 1,
+                backgroundColor: colors.wash,
+              }}
+            >
+              <Text style={{ fontSize: 10, fontWeight: '700', color: colors.primary }}>
+                +{pinnedMessages.length - 1}
+              </Text>
+            </View>
+          )}
+          <ChevronRight size={14} color={colors.subtle} />
+        </TouchableOpacity>
+      )}
+
       {/* Floating Chat Notice Pill */}
       {chatNotice && (
         <View
@@ -2742,7 +2809,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             contentContainerStyle={[
               styles.messagesScrollContent,
               {
-                paddingTop: headerHeight + 8,
+                paddingTop: headerHeight + 8 + (pinnedMessages.length > 0 ? 42 : 0),
                 paddingBottom: isKeyboardVisible ? 70 : (insets.bottom > 0 ? insets.bottom + 75 : 85),
               },
             ]}

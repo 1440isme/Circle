@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
-import { MessageSquare, Pin, Users, Hash, WifiOff, Phone, Video, Radio, PhoneCall, PhoneOff, Calendar, Search, X, Loader2, MoreVertical, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { MessageSquare, Pin, Users, Hash, WifiOff, Phone, Video, Radio, PhoneCall, PhoneOff, Calendar, Search, X, Loader2, MoreVertical, Trash2, Volume2, VolumeX, ChevronRight } from 'lucide-react';
 import { MessageEntity, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, MessageType } from '@circle/types';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
@@ -321,6 +321,21 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   const reactMessageMutation = useReactMessageMutation(channelId);
   const pinMessageMutation = usePinMessageMutation(channelId);
   const { data: pinnedMessages = [], isLoading: isLoadingPins } = usePinnedMessagesQuery(channelId);
+  // Pins come back newest-first (pinnedAt desc), so index 0 is the latest pin for the slim bar under the header.
+  const latestPinnedMessage = pinnedMessages[0];
+  const latestPinnedSenderName = latestPinnedMessage
+    ? latestPinnedMessage.sender?.nickname ||
+      latestPinnedMessage.sender?.user?.profile?.displayName ||
+      latestPinnedMessage.sender?.user?.email?.split('@')[0] ||
+      t.chat.defaultMemberName
+    : '';
+  const latestPinnedPreview = latestPinnedMessage
+    ? latestPinnedMessage.content?.trim() ||
+      latestPinnedMessage.fileName ||
+      (latestPinnedMessage.type === MessageType.VOICE
+        ? t.chat.pinnedVoiceMessage
+        : t.chat.pinnedFileMessage)
+    : '';
   const { typingUsers, reportTyping } = useChannelTyping(channelId);
   const { data: searchResults, isLoading: isSearching } = useSearchMessagesQuery(
     isSearchOpen ? channelId : null,
@@ -637,6 +652,30 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
               </div>
             )}
           </div>
+        )}
+        {/* Pinned Message Bar: one slim line under the header capsule with the latest pin */}
+        {latestPinnedMessage && (
+          <button
+            type="button"
+            onClick={() => setIsPinnedModalOpen(true)}
+            title={t.chat.viewPinned}
+            className="pointer-events-auto flex w-full max-w-2xl items-center gap-2 rounded-full glass px-3.5 py-1.5 text-left shadow-sm transition-all hover:shadow active:scale-[0.99]"
+          >
+            <Pin className="h-3.5 w-3.5 shrink-0 fill-current text-circle-sage dark:text-circle-dark-primary" />
+            <span className="min-w-0 flex-1 truncate text-xs text-circle-slate dark:text-circle-dark-muted">
+              <span className="font-bold text-circle-charcoal dark:text-circle-dark-text">
+                {latestPinnedSenderName}
+              </span>
+              {': '}
+              {latestPinnedPreview}
+            </span>
+            {pinnedMessages.length > 1 && (
+              <span className="shrink-0 rounded-full bg-circle-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-circle-sage dark:text-circle-dark-primary">
+                +{pinnedMessages.length - 1}
+              </span>
+            )}
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
+          </button>
         )}
       </div>
 

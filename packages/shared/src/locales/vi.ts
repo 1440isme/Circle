@@ -1194,6 +1194,8 @@ export const vi = {
     today: 'Hôm nay',
     yesterday: 'Hôm qua',
     pinnedBadge: 'Đã ghim',
+    pinnedVoiceMessage: 'Tin nhắn thoại',
+    pinnedFileMessage: 'Tệp đính kèm',
     pinAction: 'Ghim tin nhắn',
     unpinAction: 'Bỏ ghim',
     replyAction: 'Trả lời',
