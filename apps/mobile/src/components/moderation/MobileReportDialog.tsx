@@ -11,7 +11,7 @@ import { MobileConfirmModal } from '../ui/MobileConfirmModal';
 
 const reasons: ModerationReason[] = ['HARASSMENT', 'THREAT', 'SPAM', 'PRIVACY', 'OTHER'];
 
-export function MobileReportDialog({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
+export function MobileReportDialog({ target, onClose, onReported }: { target: ReportTarget; onClose: () => void; onReported?: () => void }) {
   const { t } = useLanguageStore();
   const colors = useThemeStore((state) => state.colors);
   const labels = t.moderation;
@@ -42,11 +42,16 @@ export function MobileReportDialog({ target, onClose }: { target: ReportTarget; 
     </View>;
   }
 
+  const close = () => {
+    onClose();
+    if (action.isSuccess) onReported?.();
+  };
+
   return (
-    <MobileConfirmModal visible title={labels.report} variant="primary" onClose={onClose}
+    <MobileConfirmModal visible title={labels.report} variant="primary" onClose={close}
       confirmLabel={action.isSuccess ? t.common.close : labels.send}
       confirmDisabled={!preview.data && !action.isSuccess} isLoading={action.isPending}
-      onConfirm={() => { if (action.isSuccess) onClose(); else action.mutate(); }}>
+      onConfirm={() => { if (action.isSuccess) close(); else action.mutate(); }}>
       <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ padding: 12, gap: 8 }} keyboardShouldPersistTaps="handled">
         {action.isSuccess ? <Text accessibilityRole="alert" style={{ color: colors.text }}>{labels.sent}</Text> : preview.isError ? (
           <Pressable accessibilityRole="button" onPress={() => { void preview.refetch(); }}><Text style={{ color: colors.danger }}>{labels.error}</Text></Pressable>

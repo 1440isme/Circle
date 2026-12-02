@@ -312,6 +312,7 @@ export interface MomentEntity {
   authorId: string;
   photoUrl: string;
   mediaType: MomentMediaType;
+  photoLibraryVideoUrl?: string;
   caption?: string | null;
   locationName?: string | null;
   address?: string | null;

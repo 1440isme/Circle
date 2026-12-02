@@ -94,6 +94,9 @@ export class MomentsService {
         authorId: m.authorId,
         photoUrl: this.imageKit ? mapMomentMedia(m.photoUrl, (url) => this.imageKit!.signPrivateMedia(url)) : m.photoUrl,
         mediaType: m.mediaType || 'IMAGE',
+        ...(m.mediaType === 'VIDEO' && {
+          photoLibraryVideoUrl: this.imageKit?.signMomentVideoForPhotos(m.photoUrl),
+        }),
         caption: m.caption,
         locationName: m.locationName || null,
         address: m.address || null,

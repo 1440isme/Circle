@@ -11,16 +11,13 @@ import {
   FlatList,
   Modal,
   ScrollView,
-  Share as RNShare,
   NativeSyntheticEvent,
   NativeScrollEvent,
   Animated,
   Easing,
   PanResponder,
-  KeyboardAvoidingView,
   Vibration,
   Keyboard,
-  GestureResponderEvent,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import Svg, { Circle } from 'react-native-svg';
@@ -28,54 +25,47 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Haptics from 'expo-haptics';
-import { CameraView, CameraType, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
+import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
-import { File, Paths, Directory } from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
-import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
+import { downloadAsync, EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import { captureRef } from 'react-native-view-shot';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const SHUTTER_SIZE = 84;
 const PROGRESS_STROKE_WIDTH = 3;
-const PROGRESS_RADIUS = (SHUTTER_SIZE - PROGRESS_STROKE_WIDTH) / 2;
+const PROGRESS_RADIUS = (SHUTTER_RING_SIZE - PROGRESS_STROKE_WIDTH) / 2;
 const PROGRESS_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RADIUS;
 
 import {
   Flag,
   Camera,
-  Video as VideoIcon,
   RefreshCw,
   Zap,
   ZapOff,
   Home,
   Send,
-  Heart,
   Image as ImageIcon,
   ChevronDown,
-  ChevronUp,
   X,
-  Sparkles,
   History,
   Calendar,
   LayoutGrid,
   RotateCcw,
   MessageCircle,
-  Share2,
+  MoreHorizontal,
   Download,
   Users,
-  Filter,
   Check,
   Layers,
   Maximize2,
-  Minimize2,
-  MapPin,
   Trash2,
   Smile,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useQueryClient } from '@tanstack/react-query';
 import { getMobileSocket } from '../../services/socket';
+import type { MomentEntity } from '@circle/types';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobilePillNavigation } from '../common/MobilePillNavigation';
@@ -94,9 +84,10 @@ import { resolveMobileMediaUrl } from '../../services/api';
 import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
-import { MomentHistoryView, resolveMomentLocation } from './MomentHistoryView';
-import { PROMINENT_QUICK_EMOJIS, parseMomentPhotoParts } from '@circle/shared';
-import { styles } from './moments.styles';
+import { MomentHistoryView, type MomentImageSelection, type MomentSaveResult } from './MomentHistoryView';
+import { buildMomentCaption, MOMENT_KEYS, PROMINENT_QUICK_EMOJIS, isMomentVideoUrl, parseMomentPhotoParts } from '@circle/shared';
+import { SHUTTER_RING_SIZE, styles } from './moments.styles';
+import { useMomentGridTransition, type MomentArtworkFrame, type MomentViewMode } from './useMomentGridTransition';
 import { MomentVideoPlayer } from './MomentVideoPlayer';
 
 
@@ -157,6 +148,32 @@ export function getPipCornerStyle(cornerIndex: number = 0, margin: number = 5) {
     default:
       return { top: margin, right: margin };
   }
+}
+
+function getTransitionPipFrame(frame: MomentArtworkFrame, mode: MomentViewMode, corner: number): MomentArtworkFrame {
+  const grid = mode === 'grid';
+  const width = grid ? frame.width * 0.32 : 92;
+  const height = grid ? frame.height * 0.32 : 92;
+  const margin = grid ? 5 : 14;
+  const right = corner === 1 || corner === 2;
+  const bottom = corner === 2 || corner === 3;
+  return {
+    x: frame.x + (right ? Math.max(margin, frame.width - width - margin) : margin),
+    y: frame.y + (bottom ? Math.max(margin, frame.height - height - margin - (grid ? 16 : 0)) : margin),
+    width,
+    height,
+  };
+}
+
+function getArtworkTransform(progress: Animated.Value, from: MomentArtworkFrame, to: MomentArtworkFrame) {
+  const translateX = to.x - from.x + (to.width - from.width) / 2;
+  const translateY = to.y - from.y + (to.height - from.height) / 2;
+  return [
+    { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, translateX] }) },
+    { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, translateY] }) },
+    { scaleX: progress.interpolate({ inputRange: [0, 1], outputRange: [1, to.width / from.width] }) },
+    { scaleY: progress.interpolate({ inputRange: [0, 1], outputRange: [1, to.height / from.height] }) },
+  ];
 }
 
 export function getCompositePipPosition(cornerIdx: number = 1) {
@@ -241,6 +258,7 @@ export interface MomentFeedPipViewProps {
   onDragEnd?: () => void;
   onSwap: () => void;
   onCornerChange?: (newCornerIndex: number) => void;
+  onImageLoad?: () => void;
 }
 
 export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
@@ -252,6 +270,7 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
   onDragEnd,
   onSwap,
   onCornerChange,
+  onImageLoad,
 }) => {
   const PIP_SIZE = 92;
   const margin = 14;
@@ -439,7 +458,7 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
           },
         ]}
       >
-        <RNImage source={{ uri: pipUrl }} style={styles.pipFloatingImage} resizeMode="cover" />
+        <RNImage source={{ uri: pipUrl }} style={styles.pipFloatingImage} resizeMode="cover" fadeDuration={0} onLoad={onImageLoad} />
         <View style={[styles.pipSwapOverlay, { backgroundColor: 'rgba(0,0,0,0.65)' }]} pointerEvents="none">
           <RefreshCw size={9} color="#FFFFFF" />
           <Text style={styles.pipBadgeText}>{useLanguageStore.getState().t?.moments?.tapToSwitchPip || ''}</Text>
@@ -466,12 +485,15 @@ interface MomentFeedCardItemProps {
   chatReplyText: string;
   isPendingReply: boolean;
   onOpenActionMenu: (moment: any) => void;
-  onReport: (id: string) => void;
-  reportLabel: string;
+  actionsLabel: string;
+  hideArtwork: boolean;
+  onArtworkReady: (id: string, part: 'main' | 'pip') => void;
+  revealArtwork?: Animated.AnimatedInterpolation<number>;
+  registerArtwork: (id: string, node: React.ElementRef<typeof View> | null) => void;
   onSetScrollEnabled: (enabled: boolean) => void;
   onCornerChange: (momentId: string, newCorner: number) => void;
   onSwap: (momentId: string) => void;
-  onOpenChatReply: (momentId: string, authorName: string) => void;
+  onOpenChatReply: (momentId: string) => void;
   onReplyWithPhoto: (authorName: string) => void;
   onSendChatReply: (momentId: string) => void;
   onChangeChatReplyText: (text: string) => void;
@@ -497,8 +519,11 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
   chatReplyText,
   isPendingReply,
   onOpenActionMenu,
-  onReport,
-  reportLabel,
+  actionsLabel,
+  hideArtwork,
+  onArtworkReady,
+  revealArtwork,
+  registerArtwork,
   onSetScrollEnabled,
   onCornerChange,
   onSwap,
@@ -528,7 +553,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
   const tEmoji = useLanguageStore.getState().t?.emoji;
 
   return (
-    <View style={[styles.pageContainer, { width: windowWidth, height: listHeight }]}>
+    <View style={[styles.pageContainer, styles.feedPageUnderFilter, { width: windowWidth, height: listHeight }]}>
       <Animated.View
         style={[
           styles.momentFeedCard,
@@ -561,9 +586,15 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
               </Text>
             </View>
           </View>
-          {currentUserId && !isAuthor && <TouchableOpacity accessibilityRole="button" accessibilityLabel={reportLabel} onPress={() => onReport(m.id)} style={[styles.actionCloseBtn, { backgroundColor: colors.wash }]} hitSlop={8}>
-            <Flag size={16} color={colors.subtle} />
-          </TouchableOpacity>}
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={actionsLabel}
+            onPress={() => onOpenActionMenu(m)}
+            style={[styles.actionCloseBtn, { backgroundColor: colors.wash }]}
+            hitSlop={8}
+          >
+            <MoreHorizontal size={18} color={colors.text} />
+          </TouchableOpacity>
         </View>
 
         {/* 1:1 Rounded Square Photo / Video with In-photo Caption Overlay & Dual View PiP (Nháº¥n giá»¯ Ä‘á»ƒ má»Ÿ tÃ¹y chá»n) */}
@@ -571,89 +602,104 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
           activeOpacity={1}
           delayLongPress={220}
           onLongPress={() => onOpenActionMenu(m)}
-          style={[styles.momentPhotoFrame, { backgroundColor: colors.wash }]}
+          style={[styles.momentPhotoFrame, { backgroundColor: colors.wash, opacity: hideArtwork ? 0 : 1 }]}
         >
-          {displayMain ? (
-            m.mediaType === 'VIDEO' || displayMain.includes('.mp4') || displayMain.includes('.webm') ? (
-              <MomentVideoPlayer uri={displayMain} style={styles.momentPhotoImage} />
-            ) : (
-              <RNImage source={{ uri: displayMain }} style={styles.momentPhotoImage} resizeMode="cover" />
-            )
-          ) : (
-            <View style={styles.noPhotoPlaceholder}>
-              <ImageIcon size={36} color={colors.subtle} />
-            </View>
-          )}
-
-          {/* Khung ná»•i Dual View PiP trong Feed: Khá»Ÿi táº¡o Ä‘Ãºng gÃ³c khi chá»¥p vÃ  há»— trá»£ ngÆ°á»i xem vuá»‘t 4 gÃ³c & cháº¡m Ä‘á»•i trÆ°á»›c/sau */}
-          {displayPip && (
-            <MomentFeedPipView
-              key={`${m.id}-${isSwapped ? 'swapped' : 'normal'}`}
-              pipUrl={displayPip}
-              initialCornerIndex={viewerPipCorner ?? cornerIndex}
-              momentSize={momentCardWidth - 16}
-              primaryColor={colors.primary}
-              onDragStart={() => onSetScrollEnabled(false)}
-              onDragEnd={() => onSetScrollEnabled(true)}
-              onCornerChange={(newCorner) => onCornerChange(m.id, newCorner)}
-              onSwap={() => onSwap(m.id)}
-            />
-          )}
-
-          {/* ChÃº thÃ­ch cá»§a khoáº£nh kháº¯c (co theo Ä‘á»™ dÃ i chá»¯, tá»‘i Ä‘a 2 dÃ²ng, ná»•i trÃªn PiP) */}
-          {m.caption && !isReplyingThisMoment ? (
-            <View style={styles.photoCaptionContainer} pointerEvents="none">
-              <View style={styles.photoCaptionPill}>
-                <Text numberOfLines={2} ellipsizeMode="tail" style={styles.photoCaptionText}>
-                  {m.caption}
-                </Text>
-              </View>
-            </View>
-          ) : null}
-
-          {/* Ã” nháº­p pháº£n há»“i trá»±c tiáº¿p trÃªn áº£nh */}
-          {isReplyingThisMoment && (
-            <View style={styles.feedReplyOverlay} pointerEvents="box-none">
-              <View style={styles.feedReplyPill}>
-                <TextInput
-                  value={chatReplyText}
-                  onChangeText={onChangeChatReplyText}
-                  placeholder={(tMoments?.replyToAuthorPlaceholder || '{author}').replace('{author}', authorName)}
-                  placeholderTextColor="rgba(255,255,255,0.7)"
-                  maxLength={500}
-                  autoFocus={true}
-                  returnKeyType="send"
-                  blurOnSubmit={true}
-                  onSubmitEditing={() => onSendChatReply(m.id)}
-                  style={styles.feedReplyTextInput}
+          <View
+            ref={(node) => registerArtwork(m.id, node)}
+            collapsable={false}
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+          />
+          <Animated.View style={[StyleSheet.absoluteFill, { opacity: revealArtwork ?? 1 }]}>
+            {displayMain ? (
+              m.mediaType === 'VIDEO' || displayMain.includes('.mp4') || displayMain.includes('.webm') ? (
+                <MomentVideoPlayer uri={displayMain} style={styles.momentPhotoImage} surfaceType="textureView" />
+              ) : (
+                <RNImage
+                  source={{ uri: displayMain }}
+                  style={styles.momentPhotoImage}
+                  resizeMode="cover"
+                  fadeDuration={0}
+                  onLoad={() => onArtworkReady(m.id, 'main')}
                 />
-
-                <TouchableOpacity
-                  disabled={!chatReplyText.trim() || isPendingReply}
-                  onPress={() => onSendChatReply(m.id)}
-                  style={[
-                    styles.feedReplySendBtn,
-                    {
-                      backgroundColor: chatReplyText.trim() ? colors.primary : 'rgba(255,255,255,0.2)',
-                    },
-                  ]}
-                >
-                  {isPendingReply ? (
-                    <ActivityIndicator size="small" color={colors.onPrimary} />
-                  ) : (
-                    <Send size={15} color={chatReplyText.trim() ? colors.onPrimary : 'rgba(255,255,255,0.6)'} />
-                  )}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={onCancelChatReply}
-                  style={{ padding: 4 }}
-                >
-                  <X size={16} color="rgba(255,255,255,0.7)" />
-                </TouchableOpacity>
+              )
+            ) : (
+              <View style={styles.noPhotoPlaceholder}>
+                <ImageIcon size={36} color={colors.subtle} />
               </View>
-            </View>
-          )}
+            )}
+
+            {/* Khung ná»•i Dual View PiP trong Feed: Khá»Ÿi táº¡o Ä‘Ãºng gÃ³c khi chá»¥p vÃ  há»— trá»£ ngÆ°á»i xem vuá»‘t 4 gÃ³c & cháº¡m Ä‘á»•i trÆ°á»›c/sau */}
+            {displayPip && (
+              <MomentFeedPipView
+                key={`${m.id}-${isSwapped ? 'swapped' : 'normal'}`}
+                pipUrl={displayPip}
+                onImageLoad={() => onArtworkReady(m.id, 'pip')}
+                initialCornerIndex={viewerPipCorner ?? cornerIndex}
+                momentSize={momentCardWidth - 16}
+                primaryColor={colors.primary}
+                onDragStart={() => onSetScrollEnabled(false)}
+                onDragEnd={() => onSetScrollEnabled(true)}
+                onCornerChange={(newCorner) => onCornerChange(m.id, newCorner)}
+                onSwap={() => onSwap(m.id)}
+              />
+            )}
+
+            {/* ChÃº thÃ­ch cá»§a khoáº£nh kháº¯c (co theo Ä‘á»™ dÃ i chá»¯, tá»‘i Ä‘a 2 dÃ²ng, ná»•i trÃªn PiP) */}
+            {m.caption && !isReplyingThisMoment ? (
+              <View style={styles.photoCaptionContainer} pointerEvents="none">
+                <View style={styles.photoCaptionPill}>
+                  <Text numberOfLines={2} ellipsizeMode="tail" style={styles.photoCaptionText}>
+                    {m.caption}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+
+            {/* Ã” nháº­p pháº£n há»“i trá»±c tiáº¿p trÃªn áº£nh */}
+            {isReplyingThisMoment && (
+              <View style={styles.feedReplyOverlay} pointerEvents="box-none">
+                <View style={styles.feedReplyPill}>
+                  <TextInput
+                    value={chatReplyText}
+                    onChangeText={onChangeChatReplyText}
+                    placeholder={(tMoments?.replyToAuthorPlaceholder || '{author}').replace('{author}', authorName)}
+                    placeholderTextColor="rgba(255,255,255,0.7)"
+                    maxLength={500}
+                    autoFocus={true}
+                    returnKeyType="send"
+                    blurOnSubmit={true}
+                    onSubmitEditing={() => onSendChatReply(m.id)}
+                    style={styles.feedReplyTextInput}
+                  />
+
+                  <TouchableOpacity
+                    disabled={!chatReplyText.trim() || isPendingReply}
+                    onPress={() => onSendChatReply(m.id)}
+                    style={[
+                      styles.feedReplySendBtn,
+                      {
+                        backgroundColor: chatReplyText.trim() ? colors.primary : 'rgba(255,255,255,0.2)',
+                      },
+                    ]}
+                  >
+                    {isPendingReply ? (
+                      <ActivityIndicator size="small" color={colors.onPrimary} />
+                    ) : (
+                      <Send size={15} color={chatReplyText.trim() ? colors.onPrimary : 'rgba(255,255,255,0.6)'} />
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={onCancelChatReply}
+                    style={{ padding: 4 }}
+                  >
+                    <X size={16} color="rgba(255,255,255,0.7)" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </Animated.View>
         </TouchableOpacity>
 
         {/* Card Bottom: Reply Into Chat + Reply With Photo + Quick Emoji Reactions */}
@@ -662,7 +708,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
             <TouchableOpacity
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              onPress={() => onOpenChatReply(m.id, authorName)}
+              onPress={() => onOpenChatReply(m.id)}
               style={[
                 styles.replyIconOnlyBtn,
                 isReplyingThisMoment ? { backgroundColor: `${colors.sage}18`, borderRadius: 16 } : null,
@@ -842,7 +888,7 @@ export function MomentsView({
     let sockInstance: any = null;
     const handleMomentRealtime = () => {
       if (isMounted) {
-        queryClient.invalidateQueries({ queryKey: ['moments'] });
+        queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
       }
     };
 
@@ -866,7 +912,6 @@ export function MomentsView({
 
   const flatListRef = useRef<FlatList<FeedItem>>(null);
   const cameraRef = useRef<CameraView>(null);
-  const stableContainerHeightRef = useRef<number>(windowHeight - 170);
   const [containerHeight, setContainerHeight] = useState<number>(windowHeight - 170);
   const isKeyboardOpenRef = useRef<boolean>(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState<boolean>(false);
@@ -906,7 +951,6 @@ export function MomentsView({
 
   // Real Camera & Mic Permissions from expo-camera
   const [permission, requestPermission] = useCameraPermissions();
-  const [micPermission, requestMicPermission] = useMicrophonePermissions();
 
   // Video recording & mode states
   const [captureMode, setCaptureMode] = useState<'picture' | 'video'>('picture');
@@ -957,12 +1001,12 @@ export function MomentsView({
   }, []);
 
   // Queries & Mutations
-  const { data: moments = [], isLoading: isLoadingMoments } = useCircleMomentsQuery(circleId);
+  const { data: moments = [] } = useCircleMomentsQuery(circleId);
   const { data: members = [] } = useCircleMembersQuery(circleId);
-  const createMomentMutation = useCreateMomentMutation(circleId);
-  const deleteMomentMutation = useDeleteMomentMutation(circleId);
-  const reactMomentMutation = useReactMomentMutation(circleId);
-  const replyMomentMutation = useReplyMomentMutation(circleId);
+  const createMomentMutation = useCreateMomentMutation();
+  const deleteMomentMutation = useDeleteMomentMutation();
+  const reactMomentMutation = useReactMomentMutation();
+  const replyMomentMutation = useReplyMomentMutation();
 
   // Hidden moments state (for moments hidden/deleted by current user from their own view)
   const [hiddenMomentIds, setHiddenMomentIds] = useState<Set<string>>(new Set());
@@ -997,7 +1041,52 @@ export function MomentsView({
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState<boolean>(false);
 
   // Grid View Mode State (Cháº¿ Ä‘á»™ xem lÆ°á»›i táº¥t cáº£ khoáº£nh kháº¯c)
-  const [isGridViewActive, setIsGridViewActive] = useState<boolean>(false);
+  const [isGridViewActive, setIsGridViewActive] = useState(false);
+  const [initialGridRow, setInitialGridRow] = useState(0);
+  const { rootRef, register, transition, progress, move, markArtworkLoaded, artworkLoaded, artworkFailed } = useMomentGridTransition();
+  const swapping = Boolean(transition?.started);
+  const hiddenArtworkId = swapping ? transition?.artwork?.id : undefined;
+  const registerFeedArtwork = useCallback(
+    (id: string, node: React.ElementRef<typeof View> | null) => register('feed', id, node),
+    [register],
+  );
+  const markFeedArtworkLoaded = useCallback(
+    (id: string, part: 'main' | 'pip') => markArtworkLoaded('feed', id, part),
+    [markArtworkLoaded],
+  );
+  const artworkOpacity = useMemo(
+    () => progress.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }),
+    [progress],
+  );
+  const targetArtworkOpacity = useMemo(
+    () => progress.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0, 0, 1] }),
+    [progress],
+  );
+  const fallbackArtworkOpacity = useMemo(
+    () => progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+    [progress],
+  );
+  const artworkTransform = useMemo(() => {
+    const from = transition?.from;
+    const to = transition?.to;
+    return from && to ? getArtworkTransform(progress, from, to) : undefined;
+  }, [transition?.from, transition?.to, progress]);
+  const pipArtwork = useMemo(() => {
+    if (!transition?.artwork?.pipUri || !transition.from) return null;
+    const { corner } = transition.artwork;
+    const sourceMode = transition.destination === 'grid' ? 'feed' : 'grid';
+    const from = getTransitionPipFrame(transition.from, sourceMode, corner);
+    const to = transition.to ? getTransitionPipFrame(transition.to, transition.destination, corner) : null;
+    return {
+      frame: { left: from.x, top: from.y, width: from.width, height: from.height },
+      transform: to ? getArtworkTransform(progress, from, to) : undefined,
+    };
+  }, [transition, progress]);
+  const incomingGrid = swapping && transition?.destination === 'grid';
+  const incomingFeed = swapping && transition?.destination === 'feed';
+  const transitionOpacity = swapping ? (transition?.to ? artworkOpacity : fallbackArtworkOpacity) : 0;
+  const gridCellWidth = Math.max(1, (windowWidth - 26) / 3);
+  const gridRowHeight = gridCellWidth + 6;
   const [reportMomentId, setReportMomentId] = useState<string>();
   const [selectedMomentForAction, setSelectedMomentForAction] = useState<any | null>(null);
 
@@ -1012,7 +1101,6 @@ export function MomentsView({
 
   // Reactors List Modal (Author only)
   const [selectedMomentForReactors, setSelectedMomentForReactors] = useState<any | null>(null);
-  const [reactorEmojiFilter, setReactorEmojiFilter] = useState<string>('ALL');
 
   // Full Emoji Picker Modal
   const [fullEmojiTargetMomentId, setFullEmojiTargetMomentId] = useState<string | null>(null);
@@ -1051,7 +1139,6 @@ export function MomentsView({
   const [isPinchingCamera, setIsPinchingCamera] = useState<boolean>(false);
   const pinchStartDistanceRef = useRef<number | null>(null);
   const pinchStartZoomRef = useRef<number>(0.0);
-  const [availableLenses, setAvailableLenses] = useState<string[]>([]);
 
   // Hiá»ƒn thá»‹ giÃ¡ trá»‹ tiÃªu cá»± thá»±c táº¿ gÃ³c trÃªn bÃªn pháº£i cháº¡y theo Ä‘á»™ zoom cá»§a cam:
   // - Cam trÆ°á»›c: dÆ°á»›i 1x lÃ  dáº¡ng khung icon (gÃ³c rá»™ng hÆ¡n), tá»« 1x trá»Ÿ lÃªn ghi sá»‘ bÃ¬nh thÆ°á»ng (1x, 1.5x, 2x...)
@@ -1435,7 +1522,6 @@ export function MomentsView({
 
   // Chat Reply Inline State (thay tháº¿ popup cáº§u kÃ¬ báº±ng thanh nháº­p trá»±c tiáº¿p trÃªn áº£nh)
   const [activeReplyMomentId, setActiveReplyMomentId] = useState<string | null>(null);
-  const [activeReplyAuthorName, setActiveReplyAuthorName] = useState<string>('');
   const [chatReplyText, setChatReplyText] = useState<string>('');
 
   // Page Tracking & Action Menu State
@@ -1477,7 +1563,9 @@ export function MomentsView({
         t.moments.defaultAuthorName;
 
   // áº¢nh gáº§n nháº¥t cho nÃºt cuá»™n xuá»‘ng Lá»‹ch sá»­
-  const latestMomentPhoto = moments[0]?.photoUrl || moments[0]?.imageUrl || null;
+  const latestFeedMoment = moments[0];
+  const latestMomentPhoto = parseMomentPhotos(latestFeedMoment?.photoUrl).mainUrl;
+  const latestMomentIsVideo = isMomentVideoUrl(latestMomentPhoto, latestFeedMoment?.mediaType);
 
   // Real Camera Shutter Action (100% Realtime, Instant & KhÃ´ng bá»‹ giáº­t nháº£y cam)
   const handleSnapPhoto = async () => {
@@ -1657,7 +1745,7 @@ export function MomentsView({
         handleStopRecording();
       }, 5000);
 
-      const videoResult = await cameraRef.current?.recordAsync({ maxDuration: 5 });
+      const videoResult = await cameraRef.current?.recordAsync({ maxDuration: 5, ...(Platform.OS === 'ios' ? { codec: 'avc1' } : {}) });
       if (videoResult?.uri) {
         setCapturedPhotoUrl(videoResult.uri);
         setCapturedMediaType('VIDEO');
@@ -1729,12 +1817,14 @@ export function MomentsView({
       setIsTakingPhoto(true);
 
       const isVideo = capturedMediaType === 'VIDEO';
+      const isQuickTime = isVideo && /[.]mov(?:[?#]|$)/i.test(capturedPhotoUrl);
 
       // Upload main photo or video to Cloudflare R2 / Storage
       const uploadedMain = await uploadMobileMedia({
         folder: 'moments',
         uri: capturedPhotoUrl,
-        contentType: isVideo ? 'video/mp4' : 'image/jpeg',
+        ...(isQuickTime ? { fileName: `moment_${Date.now()}.mov` } : {}),
+        contentType: isQuickTime ? 'video/quicktime' : isVideo ? 'video/mp4' : 'image/jpeg',
       });
 
       let uploadedPipUrl: string | null = null;
@@ -1769,11 +1859,7 @@ export function MomentsView({
       await createMomentMutation.mutateAsync({
         photoUrl: finalPhotoUrl,
         mediaType: capturedMediaType,
-        caption: replyingToAuthor
-          ? t.moments.photoReplyPrefix
-              .replace('{author}', replyingToAuthor)
-              .replace('{caption}', captionText.trim())
-          : captionText.trim() || undefined,
+        caption: buildMomentCaption(captionText, replyingToAuthor, t.moments),
         locationName: locData?.locationName || null,
         address: locData?.address || null,
         latitude: locData?.latitude ?? null,
@@ -1820,7 +1906,6 @@ export function MomentsView({
 
   const handleSelectReactors = useCallback((moment: any) => {
     setSelectedMomentForReactors(moment);
-    setReactorEmojiFilter('ALL');
   }, []);
 
   const handleCancelChatReply = useCallback(() => {
@@ -1835,7 +1920,7 @@ export function MomentsView({
     setCurrentPageIndex(0);
   }, []);
 
-  const handleOpenChatReply = useCallback((momentId: string, authorName: string) => {
+  const handleOpenChatReply = useCallback((momentId: string) => {
     setActiveReplyMomentId((prev) => {
       if (prev === momentId) {
         Keyboard.dismiss();
@@ -1843,18 +1928,17 @@ export function MomentsView({
       }
       return momentId;
     });
-    setActiveReplyAuthorName(authorName);
     setChatReplyText('');
   }, []);
 
   const handleSendChatReply = useCallback(async (momentId: string) => {
-    if (!momentId || !chatReplyText.trim() || replyMomentMutation.isPending) return;
+    if (!circleId || !momentId || !chatReplyText.trim() || replyMomentMutation.isPending) return;
 
     try {
       await replyMomentMutation.mutateAsync({
         momentId,
         message: chatReplyText.trim(),
-        targetCircleId: circleId,
+        circleId,
       });
       setActiveReplyMomentId(null);
       setChatReplyText('');
@@ -1902,6 +1986,46 @@ export function MomentsView({
 
   // Active Moment / Photo Resolution for Action Menu (Há»— trá»£ nháº¥n giá»¯ áº£nh báº¥t ká»³ hoáº·c áº£nh trang hiá»‡n táº¡i)
   const currentFeedItem = feedItems[currentPageIndex] || feedItems[0];
+  const getArtwork = (moment: MomentEntity | undefined) => {
+    if (!moment?.id) return null;
+    const { mainUrl, pipUrl, cornerIndex } = parseMomentPhotos(moment.photoUrl);
+    const swapped = Boolean(swappedMoments[moment.id] && pipUrl);
+    const uri = swapped ? pipUrl! : mainUrl;
+    if (!uri || isMomentVideoUrl(uri, swapped ? undefined : moment.mediaType)) return null;
+    return { id: moment.id, uri, pipUri: swapped ? mainUrl : pipUrl, corner: viewerPipCorners[moment.id] ?? cornerIndex };
+  };
+
+  const openFeedMoment = (moment: MomentEntity | undefined) => {
+    const index = moment
+      ? feedItems.findIndex((item) => item.type === 'moment' && item.data?.id === moment.id)
+      : -1;
+    void move('feed', index > 0 ? getArtwork(moment) : null, () => {
+      setCurrentPageIndex(index > 0 ? index : Math.min(currentPageIndex, feedItems.length - 1));
+      setIsGridViewActive(false);
+    });
+  };
+
+  const toggleGrid = () => {
+    if (isHistoryViewActive) {
+      setIsHistoryViewActive(false);
+      setInitialGridRow(0);
+      setIsGridViewActive(true);
+      return;
+    }
+
+    const currentMoment = currentFeedItem.type === 'moment' ? currentFeedItem.data : undefined;
+    if (isGridViewActive) {
+      openFeedMoment(currentMoment);
+      return;
+    }
+
+    const gridIndex = filteredMoments.findIndex((moment: MomentEntity) => moment.id === currentMoment?.id);
+    void move('grid', getArtwork(currentMoment), () => {
+      setInitialGridRow(Math.floor(Math.max(gridIndex, 0) / 3));
+      setIsGridViewActive(true);
+    });
+  };
+
   const targetActionMoment = selectedMomentForAction || (currentFeedItem.type === 'moment' ? currentFeedItem.data : null);
 
   const currentActivePhotoUrl = targetActionMoment
@@ -1916,13 +2040,26 @@ export function MomentsView({
       ? resolveAuthorDisplayName(currentFeedItem.data?.authorId || currentFeedItem.data?.author?.id || currentFeedItem.data?.user?.id, currentFeedItem.data?.author || currentFeedItem.data?.user, members)
       : user?.profile?.displayName || t.common.you);
 
-  const prepareExportImageUri = async (): Promise<string | null> => {
+  const prepareExportImageUri = async (
+    selection?: MomentImageSelection,
+    compatibleVideoUrl?: string,
+  ): Promise<string | null> => {
     let rawMainUrl: string | null = null;
     let rawPipUrl: string | null = null;
     let exportCorner = 1;
     let caption: string | null = null;
+    let mediaType = selection?.mediaType;
 
-    if (targetActionMoment) {
+    if (compatibleVideoUrl) {
+      rawMainUrl = compatibleVideoUrl;
+      mediaType = 'VIDEO';
+    } else if (selection) {
+      rawMainUrl = selection.mainUrl;
+      rawPipUrl = selection.pipUrl;
+      exportCorner = selection.cornerIndex;
+      caption = selection.caption;
+    } else if (targetActionMoment) {
+      mediaType = targetActionMoment.mediaType;
       const rawSrc = targetActionMoment.photoUrl || targetActionMoment.imageUrl;
       if (!rawSrc) return null;
       const parsed = parseMomentPhotos(rawSrc);
@@ -1932,6 +2069,7 @@ export function MomentsView({
       exportCorner = viewerPipCorners[targetActionMoment.id] ?? parsed.cornerIndex ?? 1;
       caption = targetActionMoment.caption || null;
     } else if (currentFeedItem.type === 'moment' && currentFeedItem.data) {
+      mediaType = currentFeedItem.data.mediaType;
       const rawSrc = currentFeedItem.data.photoUrl || currentFeedItem.data.imageUrl;
       if (!rawSrc) return null;
       const parsed = parseMomentPhotos(rawSrc);
@@ -1941,6 +2079,7 @@ export function MomentsView({
       exportCorner = viewerPipCorners[currentFeedItem.data.id] ?? parsed.cornerIndex ?? 1;
       caption = currentFeedItem.data.caption || null;
     } else if (previewPhoto) {
+      mediaType = capturedMediaType;
       rawMainUrl = previewPhoto;
       rawPipUrl = dualPipPhotoUrl || null;
       exportCorner = pipCornerIndex ?? 1;
@@ -1958,14 +2097,56 @@ export function MomentsView({
       if (url.startsWith('file://')) {
         return url;
       }
-      const ext = url.includes('.mp4') ? 'mp4' : url.includes('.webm') ? 'webm' : url.includes('.png') ? 'png' : 'jpg';
-      const targetFile = new File(Paths.cache, `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`);
-      const downloaded = await File.downloadFileAsync(url, targetFile, { idempotent: true });
-      return downloaded.uri;
+      const pathname = url.split(/[?#]/, 1)[0] ?? '';
+      const extension = /[.](mp4|m4v|mov|webm|gif|png|heic|webp|jpe?g)$/i.exec(pathname)?.[1]?.toLowerCase();
+      const expected = extension ?? (prefix === 'moment_video' ? 'mp4' : 'jpg');
+      const name = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const target = new File(Paths.cache, `${name}.${expected}`);
+      let response = await downloadAsync(url, target.uri);
+      const isPreparing = () => response.status === 202 || Object.entries(response.headers ?? {}).some(
+        ([name, value]) => name.toLowerCase() === 'is-intermediate-response' && value === 'true',
+      );
+      for (let retry = 0; compatibleVideoUrl && isPreparing() && retry < 8; retry++) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        response = await downloadAsync(url, target.uri);
+      }
+      if (isPreparing() || response.status < 200 || response.status >= 300 || !target.size) {
+        throw new Error('Moment media download failed');
+      }
+
+      // Older Moment URLs can describe a QuickTime or WebM clip as MP4.
+      const header = await readAsStringAsync(target.uri, {
+        encoding: EncodingType.Base64,
+        position: 0,
+        length: Math.min(6, target.size),
+      });
+      let actual = expected;
+      let hasMp4Header = false;
+      if (header === 'R0lGODdh' || header === 'R0lGODlh') {
+        actual = 'gif';
+      } else if (/^GkXfo[w-z0-9+/]/.test(header)) {
+        actual = 'webm'; // EBML signature: 1a 45 df a3.
+      } else if (prefix === 'moment_video' && target.size >= 12) {
+        const fileTypeBox = await readAsStringAsync(target.uri, {
+          encoding: EncodingType.Base64,
+          position: 4,
+          length: 8,
+        });
+        if (fileTypeBox === 'ZnR5cHF0ICA=') actual = 'mov'; // ftypqt .
+        else if (/^ZnR5c[A-P]/.test(fileTypeBox)) {
+          actual = 'mp4'; // ftyp.
+          hasMp4Header = true;
+        }
+      }
+
+      if (compatibleVideoUrl && !hasMp4Header) throw new Error('MP4 rendition is unavailable');
+      if (actual === expected) return target.uri;
+      const renamed = new File(Paths.cache, `${name}.${actual}`);
+      await target.move(renamed);
+      return renamed.uri;
     };
 
-    const isVideo = resolvedMainUrl.includes('.mp4') || resolvedMainUrl.includes('.webm');
-    if (isVideo) {
+    if (isMomentVideoUrl(resolvedMainUrl, mediaType)) {
       return await ensureLocalFileUri(resolvedMainUrl, 'moment_video');
     }
 
@@ -2029,61 +2210,53 @@ export function MomentsView({
     return localMainUri;
   };
 
-  const handleSharePhoto = async () => {
-    setIsActionMenuOpen(false);
-    try {
-      setIsActionProcessing(true);
-      const exportUri = await prepareExportImageUri();
-      if (!exportUri) return;
-
-      const isVideo = exportUri.includes('.mp4') || exportUri.includes('.webm');
-
-      const isSharingAvailable = await Sharing.isAvailableAsync();
-      if (isSharingAvailable) {
-        await Sharing.shareAsync(exportUri, {
-          mimeType: isVideo ? 'video/mp4' : 'image/jpeg',
-          dialogTitle: t.moments.shareMomentTitle,
-        });
-      } else {
-        await RNShare.share({
-          message: t.moments.momentFromCircleDesc.replace('{name}', circleName),
-          url: exportUri,
-        });
-      }
-    } catch (err: any) {
-      console.warn('handleSharePhoto error:', err);
-      showStatusNotice(t.moments.unableToShareMoment, 'error');
-    } finally {
-      setIsActionProcessing(false);
-    }
-  };
-
-  const handleSaveImage = async () => {
+  const handleSaveImage = async (selection?: MomentImageSelection): Promise<MomentSaveResult> => {
     setIsActionMenuOpen(false);
     setActionConfirmMode(null);
+    setIsActionProcessing(true);
+
     try {
-      setIsActionProcessing(true);
-      const exportUri = await prepareExportImageUri();
-      if (!exportUri) return;
-
-      // 1. Xin quyá»n truy cáº­p ThÆ° viá»‡n áº£nh náº¿u cáº§n
-      const { status } = await MediaLibrary.requestPermissionsAsync(true);
-      if (status !== 'granted') {
-        showStatusNotice(t.moments.libraryPermissionMsg, 'error');
-        return;
+      const requiresWritePermission = Platform.OS === 'ios' ||
+        (Platform.OS === 'android' && Number(Platform.Version) < 33);
+      if (requiresWritePermission && !(await MediaLibrary.requestPermissionsAsync(true)).granted) {
+        if (!selection) showStatusNotice(t.moments.libraryPermissionMsg, 'error');
+        return 'permissionDenied';
       }
 
-      // 2. LÆ°u chÃ­nh thá»©c vÃ o ThÆ° viá»‡n áº£nh / Gallery cá»§a thiáº¿t bá»‹
-      if (MediaLibrary.Asset && typeof MediaLibrary.Asset.create === 'function') {
-        await MediaLibrary.Asset.create(exportUri);
-      } else if (typeof (MediaLibrary as any).createAssetAsync === 'function') {
-        await (MediaLibrary as any).createAssetAsync(exportUri);
-      } else {
-        await (MediaLibrary as any).saveToLibraryAsync(exportUri);
+      const compatibleVideoUrl = selection?.photoLibraryVideoUrl ?? targetActionMoment?.photoLibraryVideoUrl;
+      const rawUrl = selection?.mainUrl ?? targetActionMoment?.photoUrl;
+      const shouldConvertFirst = Boolean(compatibleVideoUrl && Platform.OS === 'ios' && /[.]webm(?:[?#]|$)/i.test(rawUrl ?? ''));
+      const exportUri = shouldConvertFirst ? null : await prepareExportImageUri(selection).catch(() => null);
+
+      if (exportUri && !(Platform.OS === 'ios' && /[.]webm$/i.test(exportUri))) {
+        try {
+          await MediaLibrary.saveToLibraryAsync(exportUri);
+          if (!selection) showStatusNotice(t.moments.saveToDeviceSuccess, 'success');
+          return 'saved';
+        } catch (error) {
+          if (!compatibleVideoUrl) throw error;
+        }
       }
-      showStatusNotice(t.moments.saveToDeviceSuccess, 'success');
-    } catch (err: any) {
-      showStatusNotice(err?.message || t.moments.saveToDeviceError, 'error');
+
+      if (compatibleVideoUrl) {
+        const converted = await prepareExportImageUri(selection, compatibleVideoUrl).catch(() => null);
+        if (converted) {
+          await MediaLibrary.saveToLibraryAsync(converted);
+          if (!selection) showStatusNotice(t.moments.saveToDeviceSuccess, 'success');
+          return 'saved';
+        }
+      }
+
+      if (compatibleVideoUrl || exportUri) {
+        if (!selection) showStatusNotice(t.moments.saveVideoNotReady, 'error');
+        return 'videoNotReady';
+      }
+
+      if (!selection) showStatusNotice(t.moments.saveDownloadError, 'error');
+      return 'downloadFailed';
+    } catch {
+      if (!selection) showStatusNotice(t.moments.saveToDeviceError, 'error');
+      return 'failed';
     } finally {
       setIsActionProcessing(false);
     }
@@ -2164,10 +2337,12 @@ export function MomentsView({
   const handleSelectFilter = (memberId: string | 'all') => {
     setSelectedMemberId(memberId);
     setIsFilterDropdownOpen(false);
-    setTimeout(() => {
-      flatListRef.current?.scrollToIndex({ index: 1, animated: true });
-      setCurrentPageIndex(1);
-    }, 200);
+    if (!isGridViewActive) {
+      setTimeout(() => {
+        flatListRef.current?.scrollToIndex({ index: 1, animated: true });
+        setCurrentPageIndex(1);
+      }, 200);
+    }
   };
 
   const renderFeedItem = useCallback(
@@ -2246,7 +2421,7 @@ export function MomentsView({
                     </Animated.View>
                   )}
                 </>
-              ) : !isActive ? (
+              ) : !isActive || currentPageIndex !== 0 || isGridViewActive || swapping ? (
                 <View
                   style={[
                     StyleSheet.absoluteFill,
@@ -2356,20 +2531,6 @@ export function MomentsView({
                           autofocus="on"
                           mode={captureMode === 'video' ? 'video' : 'picture'}
                           mute={captureMode === 'video'}
-                          onAvailableLensesChanged={(event: any) => {
-                            const list = event?.lenses || event?.nativeEvent?.lenses;
-                            if (list && list.length > 0) {
-                              setAvailableLenses(list);
-                            }
-                          }}
-                          onCameraReady={async () => {
-                            try {
-                              const lenses = await cameraRef.current?.getAvailableLensesAsync();
-                              if (lenses && lenses.length > 0) {
-                                const lensNames = lenses.map((l: any) => typeof l === 'string' ? l : (l?.name || l?.type || String(l))); setAvailableLenses(lensNames);
-                              }
-                            } catch { }
-                          }}
                         />
                       </View>
 
@@ -2435,7 +2596,7 @@ export function MomentsView({
                 </View>
               )}
 
-              {!capturedPhotoUrl && (
+              {!capturedPhotoUrl && !isTakingPhoto && !isRecordingVideo && (
                 <>
                   {/* Top Overlay Controls inside Camera: Flash (Left), Zoom (Right) */}
                   <View style={styles.cameraInnerTopBar} pointerEvents="box-none">
@@ -2509,30 +2670,26 @@ export function MomentsView({
                 <View style={[styles.reviewActionsBar, { width: momentFrameSize }]}>
                   <TouchableOpacity
                     activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={capturedMediaType === 'VIDEO' ? t.moments.retake : t.moments.retakePhoto}
                     onPress={handleRetake}
                     style={[styles.reviewActionBtn, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
                   >
                     <RotateCcw size={20} color={colors.text} />
-                    <Text style={[styles.reviewBtnText, { color: colors.text }]}>
-                      {capturedMediaType === 'VIDEO' ? t.moments.retake : t.moments.retakePhoto}
-                    </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
                     activeOpacity={0.85}
                     disabled={createMomentMutation.isPending}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.moments.sendToCircle.replace('{name}', circleName)}
                     onPress={handleSendMoment}
                     style={[styles.sendMomentBtn, { backgroundColor: colors.primary }]}
                   >
                     {createMomentMutation.isPending ? (
                       <ActivityIndicator color={colors.onPrimary} size="small" />
                     ) : (
-                      <>
-                        <Send size={18} color={colors.onPrimary} />
-                        <Text style={[styles.sendMomentBtnText, { color: colors.onPrimary }]}>
-                          {t.moments.sendToCircle.replace('{name}', circleName)}
-                        </Text>
-                      </>
+                      <Send size={20} color={colors.onPrimary} />
                     )}
                   </TouchableOpacity>
                 </View>
@@ -2541,14 +2698,14 @@ export function MomentsView({
                   {/* Left Button: NÃºt báº­t/táº¯t Hiá»ƒn thá»‹ song song (Dual View) */}
                   <TouchableOpacity
                     activeOpacity={0.8}
+                    disabled={isTakingPhoto || isRecordingVideo}
                     onPress={handleToggleDualMode}
-                    disabled={isRecordingVideo}
                     style={[
                       styles.sideControlBtn,
                       {
                         backgroundColor: isDualMode ? `${colors.sage}18` : colors.surface,
                         borderColor: isDualMode ? colors.sage : colors.hairline,
-                        opacity: isRecordingVideo ? 0.3 : 1,
+                        opacity: isTakingPhoto || isRecordingVideo ? 0 : 1,
                       },
                     ]}
                   >
@@ -2581,33 +2738,26 @@ export function MomentsView({
                     style={[
                       styles.momentMainShutterOuter,
                       {
-                        borderColor: isRecordingVideo ? 'transparent' : colors.text,
                         backgroundColor: 'transparent',
                         transform: [{ scale: isRecordingVideo ? 1.08 : 1 }],
                       },
                     ]}
                   >
-                    {/* Circular Progress Ring when recording GIF (0 to 5s) */}
-                    {isRecordingVideo && (
-                      <View style={styles.svgProgressContainer} pointerEvents="none">
-                        <Svg
-                          width={SHUTTER_SIZE}
-                          height={SHUTTER_SIZE}
-                          style={{ transform: [{ rotate: '-90deg' }] }}
-                        >
-                          {/* Track circle */}
-                          <Circle
-                            cx={SHUTTER_SIZE / 2}
-                            cy={SHUTTER_SIZE / 2}
-                            r={PROGRESS_RADIUS}
-                            stroke={isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.12)'}
-                            strokeWidth={PROGRESS_STROKE_WIDTH}
-                            fill="none"
-                          />
-                          {/* Animated countdown progress ring */}
+                    {!isRecordingVideo && <View pointerEvents="none" style={styles.momentShutterRing} />}
+                    <View style={styles.svgProgressContainer} pointerEvents="none">
+                      <Svg width={SHUTTER_RING_SIZE} height={SHUTTER_RING_SIZE} rotation={-90} origin={SHUTTER_RING_SIZE / 2}>
+                        <Circle
+                          cx={SHUTTER_RING_SIZE / 2}
+                          cy={SHUTTER_RING_SIZE / 2}
+                          r={PROGRESS_RADIUS}
+                          stroke={isRecordingVideo ? 'rgba(255,255,255,0.45)' : colors.primary}
+                          strokeWidth={PROGRESS_STROKE_WIDTH}
+                          fill="none"
+                        />
+                        {isRecordingVideo && (
                           <AnimatedCircle
-                            cx={SHUTTER_SIZE / 2}
-                            cy={SHUTTER_SIZE / 2}
+                            cx={SHUTTER_RING_SIZE / 2}
+                            cy={SHUTTER_RING_SIZE / 2}
                             r={PROGRESS_RADIUS}
                             stroke={colors.danger}
                             strokeWidth={PROGRESS_STROKE_WIDTH}
@@ -2616,9 +2766,9 @@ export function MomentsView({
                             strokeLinecap="round"
                             fill="none"
                           />
-                        </Svg>
-                      </View>
-                    )}
+                        )}
+                      </Svg>
+                    </View>
 
                     <View
                       style={[
@@ -2639,14 +2789,14 @@ export function MomentsView({
                   {/* Right Button: NÃºt chuyá»ƒn Ä‘á»•i Camera TrÆ°á»›c / Sau (RefreshCw) */}
                   <TouchableOpacity
                     activeOpacity={0.8}
+                    disabled={isTakingPhoto || isRecordingVideo}
                     onPress={handleFlipCamera}
-                    disabled={isRecordingVideo}
                     style={[
                       styles.sideControlBtn,
                       {
                         backgroundColor: colors.surface,
                         borderColor: colors.hairline,
-                        opacity: isRecordingVideo ? 0.3 : 1,
+                        opacity: isTakingPhoto || isRecordingVideo ? 0 : 1,
                       },
                     ]}
                   >
@@ -2659,11 +2809,29 @@ export function MomentsView({
             {/* NÃºt xem Lá»‹ch sá»­ cÃ³ áº£nh mini + chá»¯ "Lá»‹ch sá»­" + mÅ©i tÃªn xuá»‘ng (ghi trá»±c tiáº¿p khÃ´ng khung viá»n) */}
             <TouchableOpacity
               activeOpacity={0.7}
-              onPress={() => setIsHistoryViewActive(true)}
-              style={styles.historyCueBtn}
+              disabled={isTakingPhoto || isRecordingVideo}
+              accessibilityRole="button"
+              accessibilityLabel={t.moments.historyTitle}
+              onPress={scrollToFirstMoment}
+              style={[
+                styles.historyCueBtn,
+                (isTakingPhoto || isRecordingVideo) && { opacity: 0 },
+              ]}
             >
               {latestMomentPhoto ? (
-                <RNImage source={{ uri: resolveMobileMediaUrl(latestMomentPhoto) }} style={styles.historyCueThumb} resizeMode="cover" />
+                <View style={[styles.historyCueThumb, { backgroundColor: colors.wash }]} pointerEvents="none">
+                  {latestMomentIsVideo ? (
+                    <MomentVideoPlayer
+                      key={latestMomentPhoto}
+                      uri={latestMomentPhoto}
+                      style={StyleSheet.absoluteFill}
+                      surfaceType="textureView"
+                      firstFrameOnly
+                    />
+                  ) : (
+                    <RNImage source={{ uri: latestMomentPhoto }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  )}
+                </View>
               ) : (
                 <View style={[styles.historyCueThumb, { backgroundColor: `${colors.sage}18`, alignItems: 'center', justifyContent: 'center' }]}>
                   <History size={14} color={colors.sage} />
@@ -2733,8 +2901,11 @@ export function MomentsView({
         chatReplyText={chatReplyText}
         isPendingReply={replyMomentMutation.isPending}
         onOpenActionMenu={handleOpenActionMenuForMoment}
-        onReport={setReportMomentId}
-        reportLabel={t.moderation.report}
+        actionsLabel={t.chat.moreActions}
+        hideArtwork={hiddenArtworkId === m.id && !incomingFeed}
+        onArtworkReady={markFeedArtworkLoaded}
+        revealArtwork={hiddenArtworkId === m.id && incomingFeed && transition?.to ? targetArtworkOpacity : undefined}
+        registerArtwork={registerFeedArtwork}
         onSetScrollEnabled={handleSetScrollEnabled}
         onCornerChange={handleCornerChange}
         onSwap={handleSwap}
@@ -2757,6 +2928,9 @@ export function MomentsView({
     isDark,
     momentFrameSize,
     capturedPhotoUrl,
+    latestMomentPhoto,
+    latestMomentIsVideo,
+    isTakingPhoto,
     capturedMediaType,
     dualPipPhotoUrl,
     pipSwipePanResponder.panHandlers,
@@ -2792,7 +2966,7 @@ export function MomentsView({
     chatReplyText,
     replyMomentMutation.isPending,
     handleOpenActionMenuForMoment,
-    t.moderation.report,
+    t.chat.moreActions,
     handleSetScrollEnabled,
     handleCornerChange,
     handleSwap,
@@ -2807,6 +2981,8 @@ export function MomentsView({
 
   return (
     <View
+      ref={rootRef}
+      collapsable={false}
       style={styles.container}
       onLayout={(e) => {
         const h = Math.round(e.nativeEvent.layout.height);
@@ -2900,143 +3076,342 @@ export function MomentsView({
       {/* =========================================================================
           Ná»˜I DUNG CHÃNH: Lá»ŠCH Sá»¬ KHOáº¢NH KHáº®C (INLINE) HOáº¶C CHáº¾ Äá»˜ XEM LÆ¯á»šI HOáº¶C SNAP PAGING FEED
          ========================================================================= */}
-      {isHistoryViewActive ? (
-        <MomentHistoryView
-          onClose={() => setIsHistoryViewActive(false)}
-          allCircleMoments={filteredMoments}
-          capturedPhotoUrl={capturedPhotoUrl}
-          containerHeight={containerHeight}
-          viewMode={historyViewMode}
-          onViewModeChange={setHistoryViewMode}
-          hideInternalHeader={true}
-        />
-      ) : isGridViewActive ? (
-        /* CHáº¾ Äá»˜ XEM LÆ¯á»šI Táº¤T Cáº¢ KHOáº¢NH KHáº®C TRONG NHÃ“M (CHUáº¨N 3 Cá»˜T Äá»€U NHAU) */
-        <FlatList
-          key="moments-grid-3-col"
-          data={filteredMoments}
-          numColumns={3}
-          keyExtractor={(item, gIdx) => item.id || `grid-${gIdx}`}
-          style={styles.gridContainer}
-          contentContainerStyle={[styles.gridContentContainer, { paddingBottom: 110 }]}
-          showsVerticalScrollIndicator={false}
-          initialNumToRender={15}
-          maxToRenderPerBatch={12}
-          windowSize={5}
-          ListEmptyComponent={
-            <View style={styles.gridEmptyBox}>
-              <ImageIcon size={36} color={colors.sage} />
-              <Text style={[styles.gridEmptyTitle, { color: colors.text }]}>
-                {selectedMemberId === 'all'
-                  ? t.moments.emptyCircleTitle
-                  : t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)}
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => {
-                  setIsGridViewActive(false);
-                  scrollToCamera();
+      {!isHistoryViewActive && (isGridViewActive || currentPageIndex > 0) && (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: 0,
+            right: 0,
+            zIndex: 45,
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 999,
+              borderWidth: 1,
+              backgroundColor:
+                selectedMemberId !== 'all'
+                  ? colors.primary
+                  : isGlass
+                    ? glassTheme.colors.glassBgSheet
+                    : colors.surface,
+              borderColor:
+                selectedMemberId !== 'all'
+                  ? colors.primary
+                  : isGlass
+                    ? glassTheme.colors.glassBorder
+                    : colors.hairline,
+            }}
+          >
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setIsFilterDropdownOpen((prev) => !prev)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={t.moments.allMoments}
+            >
+              <Users
+                size={14}
+                color={selectedMemberId !== 'all' ? colors.onPrimary : colors.text}
+              />
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 12,
+                  fontWeight: '700',
+                  maxWidth: 160,
+                  color: selectedMemberId !== 'all' ? colors.onPrimary : colors.text,
                 }}
-                style={[styles.gridEmptySnapBtn, { backgroundColor: colors.primary }]}
               >
-                <Camera size={16} color={colors.onPrimary} />
-                <Text style={[styles.gridEmptySnapBtnText, { color: colors.onPrimary }]}>
-                  {t.moments.addMoment}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          }
-          renderItem={({ item, index: gIdx }) => {
-            const { mainUrl, pipUrl, cornerIndex } = parseMomentPhotos(item.photoUrl || item.imageUrl);
-            const displayPhoto = mainUrl || pipUrl;
-            const authorDisplay = resolveAuthorDisplayName(item.authorId || item.author?.id || item.userId || item.user?.id, item.author || item.user, members);
-
-            return (
+                {selectedMemberId === 'all' ? t.moments.allMoments : selectedFilterName}
+              </Text>
+              <ChevronDown
+                size={14}
+                color={selectedMemberId !== 'all' ? colors.onPrimary : colors.subtle}
+                style={isFilterDropdownOpen ? { transform: [{ rotate: '180deg' }] } : undefined}
+              />
+            </TouchableOpacity>
+            {selectedMemberId !== 'all' && (
               <TouchableOpacity
-                key={item.id || `grid-${gIdx}`}
-                activeOpacity={0.85}
-                delayLongPress={220}
-                onPress={() => {
-                  // Nháº¥n Ä‘á»ƒ nháº£y tá»›i vá»‹ trÃ­ áº£nh trong Feed
-                  const feedIdx = feedItems.findIndex((fi) => fi.type === 'moment' && fi.data?.id === item.id);
-                  setIsGridViewActive(false);
-                  if (feedIdx >= 0) {
-                    setTimeout(() => {
-                      flatListRef.current?.scrollToIndex({ index: feedIdx, animated: true });
-                      setCurrentPageIndex(feedIdx);
-                    }, 120);
-                  }
-                }}
-                onLongPress={() => handleOpenActionMenuForMoment(item)}
+                activeOpacity={0.75}
+                onPress={() => handleSelectFilter('all')}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel={t.moments.allMoments}
+              >
+                <X size={13} color={colors.onPrimary} />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
+
+      {isFilterDropdownOpen && !isHistoryViewActive && (isGridViewActive || currentPageIndex > 0) && (
+        <View style={[styles.inlineDropdownWrapper, { top: 46 }]}>
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => setIsFilterDropdownOpen(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.inlineDropdownMenu,
+              {
+                backgroundColor: isGlass ? glassTheme.colors.glassBgSheet : colors.surface,
+                borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
+              },
+            ]}
+          >
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 240 }}>
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => handleSelectFilter('all')}
                 style={[
-                  styles.gridItemCell,
+                  styles.dropdownItem,
                   {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.hairline,
+                    backgroundColor: selectedMemberId === 'all' ? `${colors.primary}15` : 'transparent',
+                    borderBottomColor: colors.hairline,
                   },
                 ]}
               >
-                {displayPhoto ? (
-                  <RNImage
-                    source={{ uri: displayPhoto }}
-                    style={styles.gridItemPhoto}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View style={[styles.gridItemPhoto, { backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' }]}>
-                    <ImageIcon size={22} color={colors.subtle} />
-                  </View>
-                )}
-
-                {/* Khung PiP thu nhá» hiá»ƒn thá»‹ áº£nh gÃ³c chá»¥p thá»© 2 náº¿u lÃ  áº£nh chá»¥p kÃ©p Dual Cam */}
-                {pipUrl && (
-                  <View
-                    style={[
-                      styles.gridItemPipWindow,
-                      getPipCornerStyle(cornerIndex, 5),
-                      { borderColor: colors.primary },
-                    ]}
-                  >
-                    <RNImage
-                      source={{ uri: pipUrl }}
-                      style={styles.gridItemPipPhoto}
-                      resizeMode="cover"
-                    />
-                  </View>
-                )}
-
-                {/* TÃªn tÃ¡c giáº£ á»Ÿ gÃ³c dÆ°á»›i (Ä‘Ã£ bá» thá»i gian theo yÃªu cáº§u) */}
-                <View style={styles.gridItemFooter}>
-                  <Text numberOfLines={1} style={styles.gridItemAuthorText}>
-                    {authorDisplay}
+                <View style={[styles.dropdownAvatar, { backgroundColor: `${colors.primary}20` }]}>
+                  <Users size={15} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.dropdownItemTitle, { color: colors.text }]}>
+                    {t.moments.allMoments}
+                  </Text>
+                  <Text style={[styles.dropdownItemSub, { color: colors.subtle }]}>
+                    {moments.length} {t.moments.momentsUnit}
                   </Text>
                 </View>
+                {selectedMemberId === 'all' && <Check size={16} color={colors.primary} />}
               </TouchableOpacity>
-            );
-          }}
+
+              {members.map((mb: any) => {
+                const memberId = mb.userId || mb.id || mb.user?.id;
+                if (!memberId) return null;
+                const displayName = resolveAuthorDisplayName(memberId, mb, members);
+                const avatarUrl = mb.profile?.avatarUrl || mb.user?.profile?.avatarUrl;
+                const isSelected = selectedMemberId === memberId;
+                const memberMomentsCount = moments.filter(
+                  (m: any) =>
+                    m.authorId === memberId ||
+                    m.author?.id === memberId ||
+                    m.userId === memberId ||
+                    m.user?.id === memberId,
+                ).length;
+
+                return (
+                  <TouchableOpacity
+                    key={memberId}
+                    activeOpacity={0.75}
+                    onPress={() => handleSelectFilter(memberId)}
+                    style={[
+                      styles.dropdownItem,
+                      {
+                        backgroundColor: isSelected ? `${colors.primary}15` : 'transparent',
+                        borderBottomColor: colors.hairline,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.dropdownAvatar, { backgroundColor: `${colors.primary}20` }]}>
+                      {avatarUrl ? (
+                        <RNImage source={{ uri: resolveMobileMediaUrl(avatarUrl) }} style={styles.dropdownAvatarImg} />
+                      ) : (
+                        <Text style={[styles.dropdownAvatarText, { color: colors.primary }]}>
+                          {getInitials(displayName)}
+                        </Text>
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.dropdownItemTitle, { color: colors.text }]} numberOfLines={1}>
+                        {displayName}
+                      </Text>
+                      <Text style={[styles.dropdownItemSub, { color: colors.subtle }]}>
+                        {memberMomentsCount} {t.moments.momentsUnit}
+                      </Text>
+                    </View>
+                    {isSelected && <Check size={16} color={colors.primary} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      )}
+
+      {isHistoryViewActive && (
+        <MomentHistoryView
+          key={user?.id}
+          viewMode={historyViewMode}
+          onViewModeChange={setHistoryViewMode}
+          onSaveImage={handleSaveImage}
         />
-      ) : (
-        <FlatList
-          ref={flatListRef}
-          data={feedItems}
-          keyExtractor={(item) => item.id}
-          renderItem={renderFeedItem}
-          pagingEnabled={Platform.OS === 'ios'}
-          snapToInterval={listHeight}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          disableIntervalMomentum={true}
-          scrollEnabled={!isPinchingCamera}
-          showsVerticalScrollIndicator={false}
-          onMomentumScrollEnd={handleScrollEnd}
-          onScrollEndDrag={handleScrollEnd}
-          initialNumToRender={1}
-          maxToRenderPerBatch={2}
-          windowSize={3}
-          updateCellsBatchingPeriod={50}
-          removeClippedSubviews={Platform.OS === 'android'}
-          getItemLayout={getItemLayout}
-        />
+      )}
+      {!isHistoryViewActive && (isGridViewActive || incomingFeed) && (
+        <Animated.View
+          pointerEvents={swapping ? 'none' : 'auto'}
+          needsOffscreenAlphaCompositing={incomingGrid}
+          accessibilityElementsHidden={incomingFeed}
+          importantForAccessibility={incomingFeed ? 'no-hide-descendants' : 'auto'}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas, zIndex: incomingGrid ? 1 : 0, opacity: incomingGrid ? progress : 1 }]}
+        >
+          <FlatList
+            key="moments-grid-3-col"
+            data={filteredMoments}
+            numColumns={3}
+            initialScrollIndex={Math.min(initialGridRow, Math.max(0, Math.ceil(filteredMoments.length / 3) - 1))}
+            getItemLayout={(_, index) => ({ length: gridRowHeight, offset: gridRowHeight * index, index })}
+            keyExtractor={(item, gIdx) => item.id || `grid-${gIdx}`}
+            style={styles.gridContainer}
+            contentContainerStyle={[styles.gridContentContainer, { paddingBottom: 110 }]}
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={4}
+            maxToRenderPerBatch={4}
+            windowSize={5}
+            ListEmptyComponent={
+              <View style={styles.gridEmptyBox}>
+                <ImageIcon size={36} color={colors.sage} />
+                <Text style={[styles.gridEmptyTitle, { color: colors.text }]}>
+                  {selectedMemberId === 'all'
+                    ? t.moments.emptyCircleTitle
+                    : t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)}
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    setIsGridViewActive(false);
+                    scrollToCamera();
+                  }}
+                  style={[styles.gridEmptySnapBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Camera size={16} color={colors.onPrimary} />
+                  <Text style={[styles.gridEmptySnapBtnText, { color: colors.onPrimary }]}>
+                    {t.moments.addMoment}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            }
+            renderItem={({ item, index: gIdx }) => {
+              const { mainUrl, pipUrl, cornerIndex } = parseMomentPhotos(item.photoUrl);
+              const swapped = Boolean(swappedMoments[item.id] && pipUrl);
+              const displayPhoto = (swapped ? pipUrl : mainUrl) || pipUrl;
+              const displayPip = swapped ? mainUrl : pipUrl;
+              const activeCorner = viewerPipCorners[item.id] ?? cornerIndex;
+              const authorDisplay = resolveAuthorDisplayName(item.authorId, item.author, members);
+
+              return (
+                <TouchableOpacity
+                  key={item.id || `grid-${gIdx}`}
+                  activeOpacity={0.85}
+                  delayLongPress={220}
+                  onPress={() => openFeedMoment(item)}
+                  onLongPress={() => handleOpenActionMenuForMoment(item)}
+                  style={[
+                    styles.gridItemCell,
+                    {
+                      width: gridCellWidth,
+                      opacity: hiddenArtworkId === item.id && !incomingGrid ? 0 : 1,
+                      backgroundColor: colors.surface,
+                      borderColor: colors.hairline,
+                    },
+                  ]}
+                >
+                  <View
+                    ref={(node) => register('grid', item.id, node)}
+                    collapsable={false}
+                    pointerEvents="none"
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <Animated.View style={[StyleSheet.absoluteFill, {
+                    opacity: hiddenArtworkId === item.id && incomingGrid && transition?.to ? targetArtworkOpacity : 1,
+                  }]}>
+                    {displayPhoto ? (
+                      <RNImage
+                        source={{ uri: displayPhoto }}
+                        style={styles.gridItemPhoto}
+                        resizeMode="cover"
+                        fadeDuration={0}
+                        onLoad={() => markArtworkLoaded('grid', item.id, 'main')}
+                      />
+                    ) : (
+                      <View style={[styles.gridItemPhoto, { backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' }]}>
+                        <ImageIcon size={22} color={colors.subtle} />
+                      </View>
+                    )}
+
+                    {/* Khung PiP thu nhá» hiá»ƒn thá»‹ áº£nh gÃ³c chá»¥p thá»© 2 náº¿u lÃ  áº£nh chá»¥p kÃ©p Dual Cam */}
+                    {displayPip && (
+                      <View
+                        style={[
+                          styles.gridItemPipWindow,
+                          getPipCornerStyle(activeCorner, 5),
+                          { borderColor: colors.primary },
+                        ]}
+                      >
+                        <RNImage
+                          source={{ uri: displayPip }}
+                          style={styles.gridItemPipPhoto}
+                          resizeMode="cover"
+                          fadeDuration={0}
+                          onLoad={() => markArtworkLoaded('grid', item.id, 'pip')}
+                        />
+                      </View>
+                    )}
+
+                    {/* TÃªn tÃ¡c giáº£ á»Ÿ gÃ³c dÆ°á»›i (Ä‘Ã£ bá» thá»i gian theo yÃªu cáº§u) */}
+                    <View style={styles.gridItemFooter}>
+                      <Text numberOfLines={1} style={styles.gridItemAuthorText}>
+                        {authorDisplay}
+                      </Text>
+                    </View>
+                  </Animated.View>
+                </TouchableOpacity>
+              );
+            }}
+          />
+        </Animated.View>
+      )}
+      {!isHistoryViewActive && (!isGridViewActive || incomingGrid) && (
+        <Animated.View
+          pointerEvents={swapping ? 'none' : 'auto'}
+          needsOffscreenAlphaCompositing={incomingFeed}
+          accessibilityElementsHidden={incomingGrid}
+          importantForAccessibility={incomingGrid ? 'no-hide-descendants' : 'auto'}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas, zIndex: incomingFeed ? 1 : 0, opacity: incomingFeed ? progress : 1 }]}
+        >
+          <FlatList
+            ref={flatListRef}
+            data={feedItems}
+            initialScrollIndex={Math.min(currentPageIndex, feedItems.length - 1)}
+            keyExtractor={(item) => item.id}
+            renderItem={renderFeedItem}
+            pagingEnabled={Platform.OS === 'ios'}
+            snapToInterval={listHeight}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            disableIntervalMomentum={true}
+            scrollEnabled={!isPinchingCamera}
+            showsVerticalScrollIndicator={false}
+            onMomentumScrollEnd={handleScrollEnd}
+            onScrollEndDrag={handleScrollEnd}
+            initialNumToRender={1}
+            maxToRenderPerBatch={2}
+            windowSize={3}
+            updateCellsBatchingPeriod={50}
+            removeClippedSubviews={Platform.OS === 'android'}
+            getItemLayout={getItemLayout}
+          />
+        </Animated.View>
       )}
 
       {/* =========================================================================
@@ -3053,10 +3428,11 @@ export function MomentsView({
           items={[
             {
               key: 'history',
-              accessibilityLabel: t.moments.historyTitle,
+              accessibilityLabel: isHistoryViewActive ? t.moments.backToFeed : t.moments.myMomentsTitle,
               Icon: Calendar,
               active: isHistoryViewActive,
               onPress: () => {
+                if (transition) return;
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 if (isGridViewActive) setIsGridViewActive(false);
                 setIsHistoryViewActive(!isHistoryViewActive);
@@ -3068,6 +3444,7 @@ export function MomentsView({
               Icon: isHistoryViewActive || isGridViewActive || currentPageIndex > 0 ? Camera : Home,
               active: !isHistoryViewActive && !isGridViewActive && currentPageIndex === 0,
               onPress: () => {
+                if (transition) return;
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 if (isHistoryViewActive || isGridViewActive) {
                   setIsHistoryViewActive(false);
@@ -3084,13 +3461,60 @@ export function MomentsView({
               Icon: LayoutGrid,
               active: isGridViewActive,
               onPress: () => {
+                if (transition) return;
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                if (isHistoryViewActive) setIsHistoryViewActive(false);
-                setIsGridViewActive(!isGridViewActive);
+                toggleGrid();
               },
             },
           ]}
         />
+      )}
+
+      {!isHistoryViewActive && transition?.artwork && transition.from && (
+        <Animated.View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.gridTransitionArtwork,
+            {
+              left: transition.from.x,
+              top: transition.from.y,
+              width: transition.from.width,
+              height: transition.from.height,
+              opacity: transitionOpacity,
+              transform: artworkTransform,
+            },
+          ]}
+        >
+          <RNImage
+            source={{ uri: transition.artwork.uri }}
+            style={styles.gridItemPhoto}
+            resizeMode="cover"
+            fadeDuration={0}
+            onLoad={() => artworkLoaded('main')}
+            onError={artworkFailed}
+          />
+        </Animated.View>
+      )}
+      {!isHistoryViewActive && transition?.artwork?.pipUri && pipArtwork && (
+        <Animated.View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.gridTransitionPipArtwork,
+            pipArtwork.frame,
+            { borderColor: colors.primary, opacity: transitionOpacity, transform: pipArtwork.transform },
+          ]}
+        >
+          <RNImage
+            source={{ uri: transition.artwork.pipUri }}
+            style={styles.gridItemPipPhoto}
+            resizeMode="cover"
+            fadeDuration={0}
+            onLoad={() => artworkLoaded('pip')}
+            onError={artworkFailed}
+          />
+        </Animated.View>
       )}
 
       {/* =========================================================================
@@ -3223,9 +3647,7 @@ export function MomentsView({
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
                       <Text style={styles.actionConfirmDangerText}>
-                        {actionConfirmMode === 'delete'
-                          ? t.moments.deleteMomentForeverAction
-                          : t.moments.deleteForMeAction}
+                        {t.common.delete}
                       </Text>
                     )}
                   </TouchableOpacity>
@@ -3234,37 +3656,11 @@ export function MomentsView({
             ) : (
               /* Action Items List: Chia sáº», LÆ°u, XoÃ¡ */
               <View style={styles.actionList}>
-                {circleId && targetActionMoment && (targetActionMoment.authorId || targetActionMoment.author?.id || targetActionMoment.userId) !== user?.id && (
-                  <TouchableOpacity accessibilityRole="button" style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.hairline }]} onPress={() => {
-                    setReportMomentId(targetActionMoment.id);
-                    setIsActionMenuOpen(false);
-                    setSelectedMomentForAction(null);
-                  }}>
-                    <View style={[styles.actionIconBox, { backgroundColor: colors.wash }]}><Flag size={18} color={colors.text} /></View>
-                        <Text style={{ color: colors.text }}>{t.moderation.report}</Text></TouchableOpacity>
-                )}
-                {/* Option 1: Chia sẻ */}
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  disabled={isActionProcessing}
-                  onPress={handleSharePhoto}
-                  style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.hairline }]}
-                >
-                  {isActionProcessing ? (
-                    <ActivityIndicator size="small" color={colors.sage} />
-                  ) : (
-                    <Share2 size={22} color={colors.sage} />
-                  )}
-                  <View style={styles.actionItemInfo}>
-                    <Text style={[styles.actionItemTitle, { color: colors.text, fontWeight: '600' }]}>{t.common.share}</Text>
-                  </View>
-                </TouchableOpacity>
-
                 {/* Option 2: LÆ°u */}
                 <TouchableOpacity
                   activeOpacity={0.75}
                   disabled={isActionProcessing}
-                  onPress={handleSaveImage}
+                  onPress={() => void handleSaveImage()}
                   style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.hairline }]}
                 >
                   {isActionProcessing ? (
@@ -3297,6 +3693,15 @@ export function MomentsView({
                     </Text>
                   </View>
                 </TouchableOpacity>
+                {circleId && targetActionMoment && (targetActionMoment.authorId || targetActionMoment.author?.id || targetActionMoment.userId) !== user?.id && (
+                  <TouchableOpacity accessibilityRole="button" style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.hairline }]} onPress={() => {
+                    setReportMomentId(targetActionMoment.id);
+                    setIsActionMenuOpen(false);
+                    setSelectedMomentForAction(null);
+                  }}>
+                    <View style={[styles.actionIconBox, { backgroundColor: colors.wash }]}><Flag size={18} color={colors.text} /></View>
+                        <Text style={{ color: colors.text }}>{t.moderation.report}</Text></TouchableOpacity>
+                )}
               </View>
             )}
           </TouchableOpacity>
@@ -3315,7 +3720,7 @@ export function MomentsView({
       </Modal>
 
       {/* MOMENT REACTORS MODAL (Reusing unified MobileReactionListModal) */}
-      {circleId && reportMomentId && <MobileReportDialog key={reportMomentId} target={{ kind: 'MOMENT', circleId, targetId: reportMomentId }} onClose={() => setReportMomentId(undefined)} />}
+      {circleId && reportMomentId && <MobileReportDialog key={reportMomentId} target={{ kind: 'MOMENT', circleId, targetId: reportMomentId }} onClose={() => setReportMomentId(undefined)} onReported={() => { void hideMomentLocally(reportMomentId); }} />}
       <MobileReactionListModal
         visible={Boolean(selectedMomentForReactors)}
         onClose={() => setSelectedMomentForReactors(null)}

@@ -17,7 +17,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.circle.mobile",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "Allow CIRCLE to save moments to your photo library."
       }
     },
     "android": {

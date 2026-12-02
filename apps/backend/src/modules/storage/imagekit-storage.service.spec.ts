@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { parseCircleAttachment } from '@circle/shared';
 import { PrismaService } from '../../database/prisma.service';
@@ -51,6 +51,53 @@ describe(ImageKitStorageService.name, () => {
     await expect(service.getDeliveryUrl('member', 'circle123', '../' + objectName, 'en'))
       .rejects.toBeInstanceOf(NotFoundException);
     expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { fileName: 'photo.jpg', contentType: 'image/jpeg' },
+    { fileName: 'clip.mov', contentType: 'video/quicktime' },
+  ])('returns the stored square asset for $fileName', async ({ fileName, contentType }) => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch')
+      .mockImplementationOnce(async (_url, options) => {
+        const form = options?.body as FormData;
+        expect(JSON.parse(String(form.get('transformation')))).toEqual({
+          pre: 'w-720,h-720,c-maintain_ratio',
+        });
+        return Response.json({
+          fileId: 'new-asset',
+          filePath: `${form.get('folder')}/${form.get('fileName')}`,
+        });
+      })
+      .mockResolvedValueOnce(Response.json({ width: 720, height: 720, size: 512 }));
+    try {
+      const result = await service.upload('owner', {
+        folder: 'moments', fileName, contentType, base64Data: '', squareMoment: true,
+      }, Buffer.from('capture'), 'en');
+      expect(result.publicUrl).toContain('/storage/private-media/moments/owner/');
+      expect(result.fileSize).toBe(512);
+      expect(fetchMock.mock.calls[1]?.[0]).toBe('https://api.imagekit.io/v1/files/new-asset/metadata');
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('does not publish an asset when square processing cannot be verified', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch')
+      .mockImplementationOnce(async (_url, options) => {
+        const form = options?.body as FormData;
+        return Response.json({ fileId: 'new-asset', filePath: `${form.get('folder')}/${form.get('fileName')}` });
+      })
+      .mockResolvedValueOnce(new Response(null, { status: 400 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    try {
+      await expect(service.upload('owner', {
+        folder: 'moments', fileName: 'clip.mp4', contentType: 'video/mp4', base64Data: '', squareMoment: true,
+      }, Buffer.from('capture'), 'en')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(fetchMock.mock.calls[2]?.[0]).toBe('https://api.imagekit.io/v1/files/new-asset');
+      expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('DELETE');
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 
   it('preserves both media references and the corner for a dual capture', () => {

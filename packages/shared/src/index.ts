@@ -41,3 +41,5 @@ export * from './utils/poll-deadline';
 export * from './utils/notifications';
 export * from './utils/moment';
 export * from './utils/calendar-recurrence';
+
+export * from './utils/moment-api';

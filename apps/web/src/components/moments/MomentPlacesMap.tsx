@@ -269,7 +269,7 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full min-h-[400px] overflow-hidden select-none ${
+      className={`relative w-full h-full min-h-0 overflow-hidden select-none ${
         isDark ? 'places-map-dark bg-circle-dark-canvas' : 'places-map-light bg-circle-canvas'
       }`}
     >
@@ -404,7 +404,7 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
       )}
 
       {/* Floating Recenter Map Button */}
-      <div className="absolute top-4 right-4 z-20">
+      <div className="absolute right-4 top-16 z-20 lg:top-4">
         <button
           type="button"
           onClick={handleRecenter}
@@ -418,7 +418,7 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
 
       {/* Floating Preview Card when Pin is Selected */}
       {selectedCluster && (
-        <div className="glass-sheet absolute bottom-6 inset-x-4 sm:inset-x-auto sm:left-6 sm:w-96 rounded-3xl border border-circle-hairline dark:border-circle-dark-hairline p-4 shadow-2xl z-20 animate-fade-in flex flex-col gap-3">
+        <div className="glass-sheet absolute bottom-24 inset-x-4 sm:inset-x-auto sm:left-6 sm:w-96 rounded-3xl border border-circle-hairline dark:border-circle-dark-hairline p-4 shadow-2xl z-20 animate-fade-in flex flex-col gap-3">
           <div className="flex items-start gap-3">
             <img
               src={selectedCluster.thumbUrl}

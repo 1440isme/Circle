@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { MAX_STORAGE_FILE_BYTES } from '@circle/shared';
+import { apiRequest } from '../lib/api';
 import { getStoredTokens } from '../lib/auth-storage';
 import { useLanguageStore } from '../stores/language.store';
 import { StorageFolder, PresignedUploadResponse, DirectUploadResponse, ApiResponse } from '@circle/types';
@@ -12,6 +13,15 @@ interface UploadOptions {
   fileName?: string;
   optimizationOptions?: ImageOptimizationOptions;
   onProgress?: (percent: number) => void;
+}
+
+function readAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
 export function useUploadMedia() {
@@ -68,11 +78,30 @@ export function useUploadMedia() {
           }
         }
 
-        const { accessToken } = getStoredTokens();
         const fileSize = uploadFile.size;
         if (fileSize === 0) throw new Error(t.storage.invalidFileType);
         if (fileSize > MAX_STORAGE_FILE_BYTES) throw new Error(t.storage.fileTooLarge);
 
+        if (folder === 'moments') {
+          const { data } = await apiRequest<DirectUploadResponse>('/storage/upload', {
+            method: 'POST',
+            headers: { 'Accept-Language': locale },
+            body: JSON.stringify({
+              folder,
+              circleId,
+              fileName: resolvedFileName,
+              contentType,
+              base64Data: await readAsDataUrl(uploadFile),
+              squareMoment: true,
+            }),
+          });
+          if (!data?.publicUrl) throw new Error(t.storage.uploadFailed);
+          setProgress(100);
+          onProgress?.(100);
+          return { publicUrl: data.publicUrl, key: data.key, savingsPercent };
+        }
+
+        const { accessToken } = getStoredTokens();
         // Step 2: Request presigned upload URL from backend
         const presignedRes = await fetch(`${apiUrl}/api/v1/storage/presigned-url`, {
           method: 'POST',
@@ -114,12 +143,7 @@ export function useUploadMedia() {
           }
         } else {
           // Direct / Fallback POST Upload via base64
-          const base64Data = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result as string);
-            reader.onerror = reject;
-            reader.readAsDataURL(uploadFile);
-          });
+          const base64Data = await readAsDataUrl(uploadFile);
 
           const directRes = await fetch(uploadUrl, {
             method: 'POST',

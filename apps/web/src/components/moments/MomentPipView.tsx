@@ -15,11 +15,11 @@ export interface MomentPipViewProps {
   className?: string;
 }
 
-const DEFAULT_FEED_CORNERS: Record<number, string> = {
+const DEFAULT_CORNERS: Record<number, string> = {
   0: 'top-3 left-3 sm:top-4 sm:left-4',
   1: 'top-3 right-3 sm:top-4 sm:right-4',
-  2: 'bottom-16 sm:bottom-20 right-3 sm:right-4',
-  3: 'bottom-16 sm:bottom-20 left-3 sm:left-4',
+  2: 'bottom-3 sm:bottom-4 right-3 sm:right-4',
+  3: 'bottom-3 sm:bottom-4 left-3 sm:left-4',
 };
 
 export const MomentPipView: React.FC<MomentPipViewProps> = ({
@@ -27,7 +27,7 @@ export const MomentPipView: React.FC<MomentPipViewProps> = ({
   initialCornerIndex = 0,
   onSwap,
   onCornerChange,
-  cornerClasses = DEFAULT_FEED_CORNERS,
+  cornerClasses = DEFAULT_CORNERS,
   sizeClasses = 'w-[28%] h-[28%] min-w-[92px] aspect-square rounded-[18px] sm:rounded-[24px]',
   className = '',
 }) => {

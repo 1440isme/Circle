@@ -9,10 +9,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { CIRCLE_ATTACHMENT_ROUTE, Locale, locales, parseCircleAttachment } from '@circle/shared';
 import { DirectUploadResponse } from '@circle/types';
 import { PrismaService } from '../../database/prisma.service';
 import { DirectUploadDto } from './dto/storage.dto';
+
+const SQUARE_MOMENT_SIZE = 720;
 
 const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.heic', '.heif']);
 const momentVideoExtensions = new Set(['.mp4', '.mov', '.webm']);
@@ -96,11 +99,19 @@ export class ImageKitStorageService {
     form.set('isPrivateFile', String(dto.folder !== 'avatars'));
     form.set('useUniqueFileName', 'false');
     form.set('overwriteFile', 'false');
+    if (dto.squareMoment) {
+      const pre = `w-${SQUARE_MOMENT_SIZE},h-${SQUARE_MOMENT_SIZE},c-maintain_ratio`;
+      form.set('transformation', JSON.stringify({ pre }));
+    }
+
+    const authorization = 'Basic ' + Buffer.from(this.privateKey + ':').toString('base64');
+    let fileId: string | undefined;
+    let fileSize = buffer.length;
 
     try {
       const response = await fetch('https://upload.imagekit.io/api/v1/files/upload', {
         method: 'POST',
-        headers: { Authorization: 'Basic ' + Buffer.from(this.privateKey + ':').toString('base64') },
+        headers: { Authorization: authorization },
         body: form,
         redirect: 'error',
         signal: AbortSignal.timeout(20000),
@@ -114,7 +125,15 @@ export class ImageKitStorageService {
       if (typeof result?.fileId !== 'string' || result.filePath !== path) {
         throw new Error('Unexpected ImageKit upload response');
       }
+      fileId = result.fileId;
+      if (dto.squareMoment) {
+        fileSize = (await this.waitForSquareMoment(fileId, authorization)) ?? fileSize;
+      }
     } catch {
+      if (dto.squareMoment && fileId) {
+        await this.removeUnpublishedMoment(fileId, authorization);
+        throw new ServiceUnavailableException(locales[locale].storage.momentSquareUnavailable);
+      }
       throw new ServiceUnavailableException(locales[locale].storage.uploadFailed);
     }
 
@@ -124,9 +143,43 @@ export class ImageKitStorageService {
         : `/api/v1/storage/private-media/${dto.folder}/${scope}/${objectName}`,
       key: path.slice(1),
       fileName: dto.fileName,
-      fileSize: buffer.length,
+      fileSize,
       contentType: dto.contentType,
     };
+  }
+
+  private async waitForSquareMoment(fileId: string, authorization: string): Promise<number | undefined> {
+    const url = `https://api.imagekit.io/v1/files/${encodeURIComponent(fileId)}/metadata`;
+    const signal = AbortSignal.timeout(28000);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      if (attempt) await wait(2000, undefined, { signal });
+      const response = await fetch(url, { headers: { Authorization: authorization }, redirect: 'error', signal });
+      if (response.ok) {
+        const metadata = await response.json() as { width?: number; height?: number; size?: number } | null;
+        if (metadata?.width === SQUARE_MOMENT_SIZE && metadata.height === SQUARE_MOMENT_SIZE) {
+          return metadata.size;
+        }
+      } else {
+        await response.body?.cancel();
+        if (response.status !== 404 && response.status !== 429) break;
+      }
+    }
+    throw new Error('Square Moment asset is unavailable');
+  }
+
+  private async removeUnpublishedMoment(fileId: string, authorization: string): Promise<void> {
+    try {
+      const response = await fetch(`https://api.imagekit.io/v1/files/${encodeURIComponent(fileId)}`, {
+        method: 'DELETE',
+        headers: { Authorization: authorization },
+        redirect: 'error',
+        signal: AbortSignal.timeout(3000),
+      });
+      await response.body?.cancel();
+      if (!response.ok && response.status !== 404) this.logger.warn('Could not remove unpublished Moment asset');
+    } catch {
+      this.logger.warn('Could not remove unpublished Moment asset');
+    }
   }
 
   async getDeliveryUrl(userId: string, circleId: string, objectName: string, locale: Locale): Promise<string> {
@@ -148,6 +201,15 @@ export class ImageKitStorageService {
     const ref = parsePrivateMedia(url);
     if (!this.enabled || !ref) return url;
     return this.signPath(`circle/${ref.folder}/${ref.scope}/${ref.name}`);
+  }
+
+  signMomentVideoForPhotos(url: string): string | undefined {
+    const ref = parsePrivateMedia(url);
+    if (!this.enabled || ref?.folder !== 'moments' || !ref.name || !/\.(mp4|mov|webm)$/i.test(ref.name)) return undefined;
+
+    const path = `circle/moments/${ref.scope}/${ref.name}`;
+    const videoPath = ref.name.endsWith('.webm') ? `${path}/ik-video.mp4` : path;
+    return this.signPath(`tr:f-mp4,vc-h264,ov-redirect_false/${videoPath}`);
   }
 
   async resolveMomentMedia(userId: string, circleId: string, photoUrl: string, locale: Locale) {

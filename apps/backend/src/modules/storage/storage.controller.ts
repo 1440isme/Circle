@@ -10,6 +10,7 @@ import {
   Res,
   NotFoundException,
   BadRequestException,
+  ServiceUnavailableException,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -84,6 +85,10 @@ export class StorageController {
 
     if (buffer.length > MAX_STORAGE_FILE_BYTES) {
       throw new BadRequestException(t.storage.fileTooLarge);
+    }
+
+    if (dto.squareMoment && !this.imageKit.enabled) {
+      throw new ServiceUnavailableException(t.storage.momentSquareUnavailable);
     }
 
     const result = this.imageKit.enabled

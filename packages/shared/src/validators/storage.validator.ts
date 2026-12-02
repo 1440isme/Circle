@@ -39,6 +39,9 @@ export const directUploadSchema = z.object({
   contentType: z.string().min(1).max(100),
   base64Data: z.string().min(1, 'Dữ liệu tệp không được để trống'),
   key: z.string().max(500).optional(),
+  squareMoment: z.literal(true).optional(),
+}).refine((upload) => !upload.squareMoment || upload.folder === 'moments', {
+  path: ['squareMoment'],
 });
 
 export type DirectUploadInput = z.infer<typeof directUploadSchema>;

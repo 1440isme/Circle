@@ -858,7 +858,33 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     url: string;
     fileName?: string | null;
     fileSize?: number | null;
+    senderName?: string | null;
+    senderAvatar?: string | null;
+    sentAt?: string | Date | null;
+    items?: Array<{
+      url: string;
+      fileName?: string | null;
+      fileSize?: number | null;
+      senderName?: string | null;
+      senderAvatar?: string | null;
+      sentAt?: string | Date | null;
+    }>;
+    index?: number;
   } | null>(null);
+
+  const handlePreviewStep = (delta: -1 | 1) => {
+    setPreviewHubFile((prev) => {
+      if (!prev?.items || prev.index === undefined) return prev;
+      const nextIndex = prev.index + delta;
+      if (nextIndex < 0 || nextIndex >= prev.items.length) return prev;
+      const nextItem = prev.items[nextIndex];
+      return {
+        ...nextItem,
+        items: prev.items,
+        index: nextIndex,
+      };
+    });
+  };
 
   const { data: albums = [], isLoading: isLoadingAlbums } = useAlbumsQuery(circleId);
   const { data: albumDetail, isLoading: isLoadingDetail } = useAlbumDetailQuery(
@@ -1935,7 +1961,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               {/* Photos Grid */}
               {filteredAlbumPhotos && filteredAlbumPhotos.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 w-full">
-                  {filteredAlbumPhotos.map((photo) => {
+                  {filteredAlbumPhotos.map((photo, photoIdx) => {
                     const senderUser = photo.uploader?.user;
                     const senderName =
                       senderUser?.profile?.displayName ||
@@ -1955,6 +1981,21 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                               url: photo.fileUrl,
                               fileName: photo.caption || t.collab.albumPhotoFallback,
                               fileSize: null,
+                              senderName,
+                              senderAvatar: senderAvatar || null,
+                              sentAt: photo.createdAt,
+                              items: filteredAlbumPhotos.map((p) => ({
+                                url: p.fileUrl,
+                                fileName: p.caption || t.collab.albumPhotoFallback,
+                                fileSize: null,
+                                senderName:
+                                  p.uploader?.user?.profile?.displayName ||
+                                  p.uploader?.nickname ||
+                                  t.collab.memberDefault,
+                                senderAvatar: p.uploader?.user?.profile?.avatarUrl || null,
+                                sentAt: p.createdAt,
+                              })),
+                              index: photoIdx,
                             });
                           }
                         }}
@@ -2249,6 +2290,20 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           url={previewHubFile?.url ?? null}
           fileName={previewHubFile?.fileName}
           fileSize={previewHubFile?.fileSize}
+          senderName={previewHubFile?.senderName}
+          senderAvatar={previewHubFile?.senderAvatar}
+          sentAt={previewHubFile?.sentAt}
+          onPrev={
+            previewHubFile?.items && (previewHubFile.index ?? 0) > 0
+              ? () => handlePreviewStep(-1)
+              : undefined
+          }
+          onNext={
+            previewHubFile?.items &&
+            (previewHubFile.index ?? 0) < previewHubFile.items.length - 1
+              ? () => handlePreviewStep(1)
+              : undefined
+          }
           onDownload={async () => {
             if (previewHubFile?.url) {
               await downloadFileToDevice(previewHubFile.url, previewHubFile.fileName);
@@ -2642,7 +2697,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 </div>
               ) : filteredMediaItems.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 w-full">
-                  {filteredMediaItems.map((item) => {
+                  {filteredMediaItems.map((item, mediaIdx) => {
                     const senderUser = item.uploader?.user;
                     const senderName =
                       senderUser?.profile?.displayName ||
@@ -2661,6 +2716,21 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                               url: item.fileUrl,
                               fileName: item.fileName || 'circle-photo.jpg',
                               fileSize: (item as any).fileSize ?? null,
+                              senderName,
+                              senderAvatar: senderAvatar || null,
+                              sentAt: item.createdAt,
+                              items: filteredMediaItems.map((m) => ({
+                                url: m.fileUrl,
+                                fileName: m.fileName || 'circle-photo.jpg',
+                                fileSize: (m as any).fileSize ?? null,
+                                senderName:
+                                  m.uploader?.user?.profile?.displayName ||
+                                  m.uploader?.nickname ||
+                                  t.collab.memberDefault,
+                                senderAvatar: m.uploader?.user?.profile?.avatarUrl || null,
+                                sentAt: m.createdAt,
+                              })),
+                              index: mediaIdx,
                             });
                           }
                         }}
@@ -2882,7 +2952,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               </div>
             ) : filteredFileItems.length > 0 ? (
               <div className="w-full divide-y divide-circle-hairline/70 dark:divide-circle-dark-hairline/70">
-                {filteredFileItems.map((file) => (
+                {filteredFileItems.map((file, fileIdx) => (
                   <div
                     key={file.id}
                     onClick={() =>
@@ -2890,6 +2960,18 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         url: file.fileUrl,
                         fileName: file.fileName,
                         fileSize: file.fileSize,
+                        senderName: file.sender?.user?.profile?.displayName || t.collab.memberDefault,
+                        senderAvatar: file.sender?.user?.profile?.avatarUrl || null,
+                        sentAt: file.sentAt,
+                        items: filteredFileItems.map((f) => ({
+                          url: f.fileUrl,
+                          fileName: f.fileName,
+                          fileSize: f.fileSize,
+                          senderName: f.sender?.user?.profile?.displayName || t.collab.memberDefault,
+                          senderAvatar: f.sender?.user?.profile?.avatarUrl || null,
+                          sentAt: f.sentAt,
+                        })),
+                        index: fileIdx,
                       })
                     }
                     className="group flex items-center justify-between gap-4 py-3.5 px-3 hover:bg-circle-wash/60 dark:hover:bg-circle-dark-wash/50 transition-colors cursor-pointer rounded-lg"
@@ -3135,6 +3217,20 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         url={previewHubFile?.url ?? null}
         fileName={previewHubFile?.fileName}
         fileSize={previewHubFile?.fileSize}
+        senderName={previewHubFile?.senderName}
+        senderAvatar={previewHubFile?.senderAvatar}
+        sentAt={previewHubFile?.sentAt}
+        onPrev={
+          previewHubFile?.items && (previewHubFile.index ?? 0) > 0
+            ? () => handlePreviewStep(-1)
+            : undefined
+        }
+        onNext={
+          previewHubFile?.items &&
+          (previewHubFile.index ?? 0) < previewHubFile.items.length - 1
+            ? () => handlePreviewStep(1)
+            : undefined
+        }
         onDownload={async () => {
           if (previewHubFile?.url) {
             await downloadFileToDevice(previewHubFile.url, previewHubFile.fileName);

@@ -8,7 +8,8 @@ import {
   CreateInviteInput,
   ReviewJoinRequestInput,
   AddMembersInput,
-  CreateMomentInput,
+  createMomentApi,
+  MOMENT_KEYS,
 } from '@circle/shared';
 import {
   CircleDetailResponse,
@@ -18,6 +19,7 @@ import {
   CircleJoinRequestEntity,
   SelectableFriendItem,
   MessageEntity,
+  MomentEntity,
   MessageType,
   CursorPaginatedMessages,
 } from '@circle/types';
@@ -370,31 +372,26 @@ export function useDeleteCircleMutation(circleId: string | null) {
   });
 }
 
+const momentApi = createMomentApi<MomentEntity>(mobileApiRequest);
+
 export function useCircleMomentsQuery(circleId: string | null) {
   return useQuery({
-    queryKey: ['moments', 'circle', circleId],
+    queryKey: MOMENT_KEYS.circle(circleId),
     queryFn: async () => {
       if (!circleId) return [];
-      const res = await mobileApiRequest<any[]>(`/moments/circle/${circleId}`);
-      if (Array.isArray(res)) return res;
-      if (res && Array.isArray((res as any).data)) return (res as any).data;
-      return (res as any)?.data || (Array.isArray(res) ? res : []);
+      return momentApi.circle(circleId);
     },
     enabled: Boolean(circleId),
     refetchInterval: 3000,
   });
 }
 
-export function useMyMomentsQuery() {
+export function useMyMomentsQuery(userId?: string) {
   return useQuery({
-    queryKey: ['moments', 'me'],
+    queryKey: MOMENT_KEYS.me(userId),
+    enabled: Boolean(userId),
     refetchOnMount: 'always',
-    queryFn: async () => {
-      const res = await mobileApiRequest<any[]>('/moments/me');
-      if (Array.isArray(res)) return res;
-      if (res && Array.isArray((res as any).data)) return (res as any).data;
-      return (res as any)?.data || (Array.isArray(res) ? res : []);
-    },
+    queryFn: momentApi.mine,
     staleTime: 30000,
   });
 }
@@ -937,80 +934,49 @@ export function usePinMessageMutation(channelId: string | null) {
   });
 }
 
-export function useReactMomentMutation(circleId: string | null) {
+export function useReactMomentMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ momentId, emoji }: { momentId: string; emoji: string }) => {
-      const res = await mobileApiRequest<any>(`/moments/${momentId}/react`, {
-        method: 'POST',
-        body: JSON.stringify({ emoji }),
-      });
-      return res.data;
-    },
+    mutationFn: momentApi.react,
     onSuccess: () => {
-      if (circleId) {
-        queryClient.invalidateQueries({ queryKey: ['moments', 'circle', circleId] });
-      }
+      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     },
   });
 }
 
-export function useCreateMomentMutation(circleId: string | null) {
+
+export function useCreateMomentMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: CreateMomentInput) => {
-      const res = await mobileApiRequest<any>('/moments', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      });
-      return (res as any)?.data || res;
-    },
-    onSuccess: (newMoment) => {
-      if (circleId) {
-        if (newMoment && newMoment.id) {
-          queryClient.setQueryData(['moments', 'circle', circleId], (old: any) => {
-            const list = Array.isArray(old) ? old : Array.isArray(old?.data) ? old.data : [];
-            const exists = list.some((m: any) => m.id === newMoment.id);
-            return exists ? list : [newMoment, ...list];
-          });
-        }
-        queryClient.invalidateQueries({ queryKey: ['moments', 'circle', circleId] });
+    mutationFn: momentApi.create,
+    onSuccess: (moment, input) => {
+      for (const circleId of input.circleIds) {
+        queryClient.setQueryData<MomentEntity[]>(MOMENT_KEYS.circle(circleId), (list) =>
+          list?.some(({ id }) => id === moment.id) ? list : [moment, ...(list ?? [])],
+        );
       }
-      queryClient.invalidateQueries({ queryKey: ['moments', 'feed'] });
-      queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
+      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     },
   });
 }
 
-export function useDeleteMomentMutation(circleId: string | null) {
+
+export function useDeleteMomentMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (momentId: string) => {
-      const res = await mobileApiRequest<any>(`/moments/${momentId}`, {
-        method: 'DELETE',
-      });
-      return (res as any)?.data || res;
-    },
-    onSuccess: (_, deletedMomentId) => {
-      if (circleId) {
-        queryClient.setQueryData(['moments', 'circle', circleId], (old: any) => {
-          const list = Array.isArray(old) ? old : Array.isArray(old?.data) ? old.data : [];
-          return list.filter((m: any) => m.id !== deletedMomentId);
-        });
-        queryClient.invalidateQueries({ queryKey: ['moments', 'circle', circleId] });
-      }
-      queryClient.setQueryData(['moments', 'me'], (old: any) => {
-        const list = Array.isArray(old) ? old : Array.isArray(old?.data) ? old.data : [];
-        return list.filter((m: any) => m.id !== deletedMomentId);
-      });
-      queryClient.invalidateQueries({ queryKey: ['moments', 'feed'] });
-      queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
+    mutationFn: momentApi.remove,
+    onSuccess: (_, momentId) => {
+      queryClient.setQueriesData<MomentEntity[]>({ queryKey: MOMENT_KEYS.all }, (list) =>
+        list?.filter(({ id }) => id !== momentId),
+      );
+      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     },
   });
 }
+
 
 /**
  * Hook to manage real-time typing indicators in mobile channel chat.
@@ -1104,27 +1070,11 @@ export function useMobileChannelTyping(channelId: string | null) {
   return { typingUsers, reportTyping };
 }
 
-export function useReplyMomentMutation(circleId: string | null) {
+export function useReplyMomentMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({
-      momentId,
-      message,
-      targetCircleId,
-    }: {
-      momentId: string;
-      message: string;
-      targetCircleId?: string;
-    }) => {
-      const actualCircleId = targetCircleId || circleId;
-      if (!actualCircleId) throw new Error('No circle ID provided');
-      const res = await mobileApiRequest<any>(`/moments/${momentId}/reply`, {
-        method: 'POST',
-        body: JSON.stringify({ message: message.trim(), circleId: actualCircleId }),
-      });
-      return res.data;
-    },
+    mutationFn: momentApi.reply,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messages'] });
     },

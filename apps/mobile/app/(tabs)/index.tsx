@@ -110,6 +110,8 @@ function formatRelativeTime(dateStr: string, locale: string): string {
   });
 }
 
+const EMPTY_CIRCLES: CircleListItem[] = [];
+
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -124,7 +126,7 @@ export default function HomeScreen() {
   const displayName = user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;
 
   const {
-    data: myCircles = [],
+    data: myCircles = EMPTY_CIRCLES,
     isLoading: isLoadingCircles,
     isRefetching,
     refetch,

@@ -11,6 +11,8 @@ import {
   Image as ImageIcon,
   Film,
   FileSpreadsheet,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
 
@@ -86,21 +88,49 @@ function formatBytes(bytes?: number | null): string {
 interface MediaPreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
-  url: string | null;
+  url?: string | null;
   fileName?: string | null;
   fileSize?: number | null;
+  senderName?: string | null;
+  senderAvatar?: string | null;
+  sentAt?: string | Date | null;
   onDownload?: () => Promise<void> | void;
+  showDownload?: boolean;
+  headerContent?: React.ReactNode;
   headerActions?: React.ReactNode;
+  subHeader?: React.ReactNode;
+  footer?: React.ReactNode;
+  contentMaxWidthClass?: string;
+  contentStyle?: React.CSSProperties;
+  onPrev?: () => void;
+  onNext?: () => void;
+  prevLabel?: string;
+  nextLabel?: string;
+  children?: React.ReactNode;
 }
 
 export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
   isOpen,
   onClose,
-  url,
+  url = null,
   fileName,
   fileSize,
+  senderName,
+  senderAvatar,
+  sentAt,
   onDownload,
+  showDownload = true,
+  headerContent,
   headerActions,
+  subHeader,
+  footer,
+  contentMaxWidthClass = 'max-w-5xl',
+  contentStyle,
+  onPrev,
+  onNext,
+  prevLabel,
+  nextLabel,
+  children,
 }) => {
   const { t, locale } = useLanguageStore();
   const [isDownloading, setIsDownloading] = useState(false);
@@ -114,17 +144,19 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowLeft' && onPrev) onPrev();
+      if (e.key === 'ArrowRight' && onNext) onNext();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, onPrev, onNext]);
 
   useEffect(() => {
     setIsFrameLoading(true);
     setTextContent(null);
     setTextError(false);
 
-    if (!isOpen || !url || kind !== 'text') return;
+    if (!isOpen || !url || children || kind !== 'text') return;
     let cancelled = false;
     fetch(url)
       .then((res) => {
@@ -140,9 +172,27 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, url, kind]);
+  }, [isOpen, url, kind, children]);
 
-  if (!isOpen || !url || typeof document === 'undefined') return null;
+  const formattedSentAt = React.useMemo(() => {
+    if (!sentAt) return '';
+    try {
+      const d = new Date(sentAt);
+      if (Number.isNaN(d.getTime())) return '';
+      const loc = locale === 'vi' ? 'vi-VN' : 'en-US';
+      const timePart = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+      const datePart = d.toLocaleDateString(loc, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+      return `${timePart}, ${datePart}`;
+    } catch {
+      return '';
+    }
+  }, [sentAt, locale]);
+
+  if (!isOpen || (!url && !children) || typeof document === 'undefined') return null;
 
   const handleDownloadClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -151,7 +201,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
     try {
       if (onDownload) {
         await onDownload();
-      } else {
+      } else if (url) {
         await downloadFileToDevice(url, fileName);
       }
     } finally {
@@ -174,44 +224,90 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
     }
   };
 
+  const resolvedFooter =
+    footer !== undefined
+      ? footer
+      : kind !== 'image' && (fileName || fileSize)
+        ? (
+          <div className="flex items-center justify-center">
+            <div className="inline-flex items-center gap-2 min-w-0 max-w-full px-3.5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-white">
+              {renderHeaderIcon()}
+              {fileName && (
+                <span className="text-xs sm:text-sm font-semibold truncate max-w-[65vw] sm:max-w-md">
+                  {fileName}
+                </span>
+              )}
+              {Boolean(fileSize) && (
+                <span className="text-[11px] text-white/65 shrink-0">
+                  • {formatBytes(fileSize)}
+                </span>
+              )}
+            </div>
+          </div>
+        )
+        : null;
+
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/88 backdrop-blur-sm p-4 sm:p-6 animate-in fade-in duration-150"
       onClick={onClose}
     >
-      {/* Top Bar: File Name (no external URL) + Direct Download + Close */}
+      {/* Top Bar: Custom headerContent or Sender Avatar + Name + Time/Date (2 rows) + Actions + Download + Close */}
       <div
-        className="w-full max-w-5xl flex items-center justify-between gap-3 mb-3 z-10"
+        className={`w-full ${contentMaxWidthClass} flex items-center justify-between gap-3 mb-3 z-10`}
+        style={contentStyle}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 min-w-0 px-3.5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-white">
-          {renderHeaderIcon()}
-          <span className="text-xs sm:text-sm font-semibold truncate max-w-[50vw] sm:max-w-md">
-            {fileName || (kind === 'image' ? 'Image' : 'File')}
-          </span>
-          {Boolean(fileSize) && (
-            <span className="text-[11px] text-white/65 shrink-0">
-              • {formatBytes(fileSize)}
-            </span>
-          )}
-        </div>
+        {headerContent ?? (
+          senderName || formattedSentAt ? (
+            <div className="flex items-center gap-2.5 min-w-0 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-white">
+              {senderAvatar ? (
+                <img
+                  src={senderAvatar}
+                  alt={senderName || ''}
+                  className="h-8 w-8 rounded-full object-cover shrink-0 border border-white/20"
+                />
+              ) : (
+                <div className="h-8 w-8 rounded-full bg-circle-primary text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  {(senderName || '?').charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0 flex flex-col leading-tight">
+                {senderName && (
+                  <span className="text-xs sm:text-sm font-semibold truncate max-w-[45vw] sm:max-w-xs">
+                    {senderName}
+                  </span>
+                )}
+                {formattedSentAt && (
+                  <span className="text-[11px] text-white/70 truncate">
+                    {formattedSentAt}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div />
+          )
+        )}
 
         <div className="flex items-center gap-2 shrink-0">
           {headerActions}
-          <button
-            type="button"
-            onClick={handleDownloadClick}
-            disabled={isDownloading}
-            aria-label={kind === 'image' ? t.chat.downloadImage : t.chat.fileDownload}
-            title={kind === 'image' ? t.chat.downloadImage : t.chat.fileDownload}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer disabled:opacity-60"
-          >
-            {isDownloading ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
-            ) : (
-              <Download className="h-5 w-5" />
-            )}
-          </button>
+          {showDownload && (url || onDownload) && (
+            <button
+              type="button"
+              onClick={handleDownloadClick}
+              disabled={isDownloading}
+              aria-label={kind === 'image' ? t.chat.downloadImage : t.chat.fileDownload}
+              title={kind === 'image' ? t.chat.downloadImage : t.chat.fileDownload}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {isDownloading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <Download className="h-5 w-5" />
+              )}
+            </button>
+          )}
 
           <button
             type="button"
@@ -224,12 +320,50 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
         </div>
       </div>
 
+      {/* Optional SubHeader (inline confirmation / error banner) */}
+      {subHeader && (
+        <div
+          className={`w-full ${contentMaxWidthClass} z-10`}
+          style={contentStyle}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {subHeader}
+        </div>
+      )}
+
       {/* Embedded Preview Body */}
       <div
-        className="relative flex-1 w-full max-w-5xl flex items-center justify-center min-h-0"
+        className={`relative flex-1 w-full ${contentMaxWidthClass} flex items-center justify-center min-h-0`}
+        style={contentStyle}
         onClick={(e) => e.stopPropagation()}
       >
-        {kind === 'image' && (
+        {onPrev && (
+          <button
+            type="button"
+            onClick={onPrev}
+            aria-label={prevLabel || t.moments.prevStory}
+            className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-black/50 hover:bg-black/75 text-white backdrop-blur-sm transition-colors z-30 cursor-pointer"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
+
+        {onNext && (
+          <button
+            type="button"
+            onClick={onNext}
+            aria-label={nextLabel || t.moments.nextStory}
+            className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-black/50 hover:bg-black/75 text-white backdrop-blur-sm transition-colors z-30 cursor-pointer"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        )}
+
+        {children ? (
+          children
+        ) : (
+          <>
+            {kind === 'image' && url && (
           <img
             src={url}
             alt={fileName || 'Attachment'}
@@ -237,7 +371,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
           />
         )}
 
-        {kind === 'video' && (
+        {kind === 'video' && url && (
           <video
             src={url}
             controls
@@ -247,7 +381,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
           />
         )}
 
-        {kind === 'audio' && (
+        {kind === 'audio' && url && (
           <div className="w-full max-w-md rounded-2xl bg-circle-dark-canvas border border-white/10 p-6 shadow-2xl flex flex-col items-center gap-4 text-white">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-circle-primary/15 text-circle-primary">
               <Music className="h-8 w-8" />
@@ -257,7 +391,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
           </div>
         )}
 
-        {(kind === 'pdf' || kind === 'office') && (
+        {(kind === 'pdf' || kind === 'office') && url && (
           <div className="relative w-full h-[80vh] rounded-2xl overflow-hidden bg-white dark:bg-circle-dark-canvas border border-white/15 shadow-2xl">
             {isFrameLoading && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-circle-dark-canvas/90 text-white z-10 pointer-events-none">
@@ -342,7 +476,20 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
             </button>
           </div>
         )}
+          </>
+        )}
       </div>
+
+      {/* Optional Footer (file name for files, or custom footer e.g. Location pill) */}
+      {resolvedFooter && (
+        <div
+          className={`w-full ${contentMaxWidthClass} mt-3 z-10`}
+          style={contentStyle}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {resolvedFooter}
+        </div>
+      )}
     </div>,
     document.body,
   );

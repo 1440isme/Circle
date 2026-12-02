@@ -898,6 +898,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             url={previewMedia?.url ?? null}
             fileName={previewMedia?.fileName}
             fileSize={previewMedia?.fileSize}
+            senderName={
+              message.sender?.user?.profile?.displayName ||
+              message.sender?.nickname ||
+              t.chat.defaultMemberName
+            }
+            senderAvatar={message.sender?.user?.profile?.avatarUrl || null}
+            sentAt={message.sentAt}
             onDownload={async () => {
               if (previewMedia?.url) {
                 await downloadFileToDevice(

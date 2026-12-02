@@ -1,4 +1,7 @@
-﻿import { Platform, StyleSheet } from 'react-native';
+﻿import { StyleSheet } from 'react-native';
+
+const LOCATION_CARD_HEIGHT = 96;
+const LOCATION_CARD_GAP = 12;
 
 export const styles = StyleSheet.create({
   container: {
@@ -6,47 +9,53 @@ export const styles = StyleSheet.create({
     width: '100%',
     overflow: 'hidden',
   },
-  subHeader: {
-    flexDirection: 'row',
+  floatingControls: {
+    position: 'absolute',
+    top: 8,
+    left: 0,
+    right: 0,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  titleColumn: {
-    flex: 1,
-  },
-  titleText: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  subtitleText: {
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
+    zIndex: 50,
   },
   segmentedBar: {
     flexDirection: 'row',
-    borderRadius: 14,
-    padding: 2.5,
+    borderRadius: 999,
+    padding: 4,
     borderWidth: 1,
   },
   segmentBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: 11,
-    gap: 5,
+    borderRadius: 999,
+    gap: 6,
   },
-  segmentBtnActive: {
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 3,
-    elevation: 2,
+  detailActionMenu: {
+    position: 'absolute',
+    top: 42,
+    right: 18,
+    zIndex: 50,
+    elevation: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+    minWidth: 160,
+    padding: 4,
+    marginBottom: 8,
+  },
+  saveNotice: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    marginBottom: 8,
+    fontSize: 12,
+  },
+  detailActionRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    gap: 8,
   },
   segmentLabel: {
     fontSize: 12,
@@ -59,7 +68,7 @@ export const styles = StyleSheet.create({
   },
   monthContentContainer: {
     paddingHorizontal: 14,
-    paddingTop: 12,
+    paddingTop: 56,
     paddingBottom: 95,
   },
   basicSummaryRow: {
@@ -270,24 +279,6 @@ export const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
-  mapFilterStrip: {
-    borderBottomWidth: 1,
-    paddingVertical: 6,
-  },
-  mapFilterScroll: {
-    paddingHorizontal: 16,
-    gap: 6,
-  },
-  filterPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  filterPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
   mapWebViewContainer: {
     flex: 1,
     position: 'relative',
@@ -299,7 +290,7 @@ export const styles = StyleSheet.create({
   },
   mapFloatingControls: {
     position: 'absolute',
-    top: 10,
+    top: 54,
     right: 14,
     zIndex: 40,
   },
@@ -318,7 +309,6 @@ export const styles = StyleSheet.create({
   },
   pinBottomCard: {
     position: 'absolute',
-    bottom: 24,
     left: 14,
     right: 14,
     borderRadius: 18,
@@ -380,22 +370,6 @@ export const styles = StyleSheet.create({
   },
 
   // Detail Modal Lightbox
-  detailBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.88)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailCardWrapper: {
-    width: '100%',
-    alignItems: 'center',
-  },
-  detailHeaderBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
   lightboxInlineBar: {
     borderRadius: 14,
     borderWidth: 1,
@@ -442,14 +416,6 @@ export const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     backgroundColor: 'rgba(239, 68, 68, 0.25)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -513,19 +479,15 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 10,
   },
-  detailReactionsRow: {
-    marginTop: 14,
-    alignItems: 'center',
-  },
-  detailReactionsText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
+  detailLocationSlot: {
+    height: LOCATION_CARD_HEIGHT,
+    marginTop: LOCATION_CARD_GAP,
   },
   detailLocationCard: {
+    height: LOCATION_CARD_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
+    marginTop: LOCATION_CARD_GAP,
     borderRadius: 18,
     borderWidth: 1,
     padding: 8,
@@ -596,58 +558,5 @@ export const styles = StyleSheet.create({
   detailViewMapLinkText: {
     fontSize: 11,
     fontWeight: '700',
-  },
-
-  albumModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  albumModalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    padding: 16,
-    paddingBottom: 32,
-    maxHeight: 380,
-  },
-  albumModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
-    marginBottom: 8,
-  },
-  albumModalTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  albumChoiceItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F1F5F9',
-  },
-  albumChoiceIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: '#CCFBF1',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  albumChoiceTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  albumChoiceCount: {
-    fontSize: 12,
-    color: '#64748B',
   },
 });

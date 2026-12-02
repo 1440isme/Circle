@@ -1,6 +1,7 @@
 ﻿import { Platform, StyleSheet } from 'react-native';
 
 const SHUTTER_SIZE = 92;
+export const SHUTTER_RING_SIZE = 84;
 
 export const styles = StyleSheet.create({
   container: {
@@ -106,6 +107,9 @@ export const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     paddingTop: 14,
     paddingBottom: 72,
+  },
+  feedPageUnderFilter: {
+    paddingTop: 52,
   },
   cameraContent: {
     alignItems: 'center',
@@ -381,6 +385,7 @@ export const styles = StyleSheet.create({
     width: '100%',
   },
   svgProgressContainer: {
+    zIndex: 1,
     position: 'absolute',
     top: 0,
     left: 0,
@@ -417,16 +422,18 @@ export const styles = StyleSheet.create({
   momentMainShutterOuter: {
     width: SHUTTER_SIZE,
     height: SHUTTER_SIZE,
-    borderRadius: SHUTTER_SIZE / 2,
-    borderWidth: 5,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 12,
+  },
+  momentShutterRing: {
+    position: 'absolute',
+    top: (SHUTTER_SIZE - SHUTTER_RING_SIZE) / 2,
+    left: (SHUTTER_SIZE - SHUTTER_RING_SIZE) / 2,
+    width: SHUTTER_RING_SIZE,
+    height: SHUTTER_RING_SIZE,
+    borderRadius: SHUTTER_RING_SIZE / 2,
+    backgroundColor: '#FFFFFF',
   },
   momentMainShutterInner: {
     width: 72,
@@ -438,24 +445,21 @@ export const styles = StyleSheet.create({
   reviewActionsBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 12,
   },
   reviewActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
+    width: 48,
     height: 48,
     borderRadius: 16,
     borderWidth: 1,
     justifyContent: 'center',
   },
-  reviewBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
   sendMomentBtn: {
-    flex: 1,
+    width: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -467,10 +471,6 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 6,
     elevation: 6,
-  },
-  sendMomentBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
   },
   historyCueBtn: {
     flexDirection: 'row',
@@ -993,10 +993,22 @@ export const styles = StyleSheet.create({
   },
   gridContentContainer: {
     paddingHorizontal: 4,
-    paddingTop: 4,
+    paddingTop: 48,
+  },
+  gridTransitionArtwork: {
+    position: 'absolute',
+    zIndex: 35,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  gridTransitionPipArtwork: {
+    position: 'absolute',
+    zIndex: 36,
+    borderRadius: 12,
+    borderWidth: 2,
+    overflow: 'hidden',
   },
   gridItemCell: {
-    flex: 1 / 3,
     aspectRatio: 1,
     margin: 3,
     borderRadius: 12,

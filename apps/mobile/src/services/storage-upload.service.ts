@@ -89,7 +89,7 @@ export async function uploadMobileMedia({
 
   const { data } = await mobileApiRequest<DirectUploadResponse>('/storage/upload', {
     method: 'POST',
-    body: JSON.stringify({ folder, circleId, fileName: resolvedFileName, contentType, base64Data: encoded }),
+    body: JSON.stringify({ folder, circleId, fileName: resolvedFileName, contentType, base64Data: encoded, squareMoment: folder === 'moments' ? true : undefined }),
   });
   if (!data?.publicUrl) throw new Error(t.uploadFailed);
   return { publicUrl: resolveMobilePublicUrl(data.publicUrl), key: data.key };
