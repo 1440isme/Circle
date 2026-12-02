@@ -8,12 +8,26 @@ import {
 } from 'react-native';
 import { Text } from '../ui/UserTypography';
 import { useThemeStore } from '../../stores/theme.store';
-import { mobileControlStyles } from '../ui/control-styles';
+
+/**
+ * Button — the single shared button for common actions on mobile.
+ *
+ * Design language: iOS 26/27 — generous continuous corners (16pt radius at
+ * full size, capsule at dialog size), bold label, soft shadow on filled
+ * variants, brand color in both themes. Previously this component existed
+ * but was barely adopted (and its light-mode primary was charcoal instead
+ * of the brand color); it is now the standard that dialog button pairs and
+ * form CTAs should use instead of hand-rolled TouchableOpacity copies.
+ *
+ * Variants: primary / secondary / outline / ghost / danger.
+ * Sizes: `md` = 48pt form button; `sm` = 38pt capsule for dialog pairs.
+ */
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'warning';
+  size?: 'md' | 'sm';
   disabled?: boolean;
   loading?: boolean;
   style?: ViewStyle;
@@ -26,6 +40,7 @@ export const Button: React.FC<ButtonProps> = ({
   title,
   onPress,
   variant = 'primary',
+  size = 'md',
   disabled = false,
   loading = false,
   style,
@@ -36,41 +51,26 @@ export const Button: React.FC<ButtonProps> = ({
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
 
-  const getBackgroundColor = () => {
-    if (disabled && !loading) {
-      return colors.border;
-    }
+  const palette = (() => {
     switch (variant) {
       case 'primary':
-        return isDark ? colors.primary : colors.charcoal;
+        return { bg: colors.primary, border: colors.primary, text: colors.onPrimary };
+      case 'danger':
+        return { bg: '#DC2626', border: '#DC2626', text: '#FFFFFF' };
+      case 'warning':
+        return { bg: colors.warning, border: colors.warning, text: colors.onPrimary };
       case 'secondary':
-        return colors.wash;
+        return {
+          bg: colors.surface,
+          border: isDark ? 'rgba(255, 255, 255, 0.12)' : colors.hairline,
+          text: colors.text,
+        };
       case 'outline':
+        return { bg: 'transparent', border: colors.hairline, text: colors.text };
       case 'ghost':
-        return 'transparent';
+        return { bg: 'transparent', border: 'transparent', text: colors.primary };
     }
-  };
-
-  const getTextColor = () => {
-    if (disabled && !loading) {
-      return colors.subtle;
-    }
-    switch (variant) {
-      case 'primary':
-        return isDark ? colors.onPrimary : colors.elevated;
-      case 'secondary':
-      case 'outline':
-      case 'ghost':
-        return colors.sage;
-    }
-  };
-
-  const getBorderColor = () => {
-    if (variant === 'outline') {
-      return colors.hairline;
-    }
-    return 'transparent';
-  };
+  })();
 
   return (
     <TouchableOpacity
@@ -81,25 +81,39 @@ export const Button: React.FC<ButtonProps> = ({
       accessibilityLabel={title}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={[
-        mobileControlStyles.actionButton,
-        mobileControlStyles.formButton,
+        size === 'md' ? styles.md : styles.sm,
         {
-          backgroundColor: getBackgroundColor(),
-          borderColor: getBorderColor(),
-          borderWidth: variant === 'outline' ? StyleSheet.hairlineWidth : 0,
+          backgroundColor: palette.bg,
+          borderColor: palette.border,
+          borderWidth:
+            variant === 'outline' || variant === 'secondary'
+              ? StyleSheet.hairlineWidth
+              : 0,
+          opacity: disabled && !loading ? 0.5 : 1,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity:
+            variant === 'primary' || variant === 'danger' || variant === 'warning'
+              ? isDark
+                ? 0.3
+                : 0.12
+              : 0,
+          shadowRadius: 6,
+          elevation:
+            variant === 'primary' || variant === 'danger' || variant === 'warning' ? 2 : 0,
         },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={getTextColor()} size="small" />
+        <ActivityIndicator color={palette.text} size="small" />
       ) : (
         <>
           {icon}
           <Text
             style={[
-              styles.text,
-              { color: getTextColor() },
+              size === 'md' ? styles.textMd : styles.textSm,
+              { color: palette.text },
               textStyle,
             ]}
           >
@@ -113,11 +127,34 @@ export const Button: React.FC<ButtonProps> = ({
 };
 
 const styles = StyleSheet.create({
-  text: {
+  md: {
+    minHeight: 48,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  sm: {
+    height: 38,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  textMd: {
     flexShrink: 1,
     fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0.2,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  textSm: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '700',
     textAlign: 'center',
   },
 });
