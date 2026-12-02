@@ -34,6 +34,7 @@ import { CustomDateTimePicker } from './CustomDateTimePicker';
 import { CustomRecurrenceModal } from './CustomRecurrenceModal';
 import { CircleEventDetailModal } from './CircleEventDetailModal';
 import { useAuth } from '../../context/AuthContext';
+import { Pill, PillGroup, PillSegment } from '../ui/Pill';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import {
@@ -1706,37 +1707,32 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
             <div className="w-full flex items-center justify-between gap-3">
               {/* Left: Nút Quay lại - Floating Pill Button: "< Lịch" khi Tạo mới, "< Chi tiết" khi Chỉnh sửa */}
-              <button
-                type="button"
+              <Pill
+                className="pointer-events-auto"
                 onClick={handleRequestCloseForm}
-                className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
                 title={editingEvent ? 'Quay lại Chi tiết lịch hẹn' : 'Quay lại Lịch'}
               >
                 <ChevronLeft className="w-4 h-4 text-circle-sage dark:text-circle-dark-primary" />
                 <span>{editingEvent ? 'Chi tiết' : 'Lịch'}</span>
-              </button>
+              </Pill>
 
               {/* Right: Floating Pill Buttons: Đóng và Lưu (Cân bằng kích thước chuẩn xác) */}
               <div className="pointer-events-auto flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleRequestCloseForm}
-                  className="inline-flex items-center justify-center w-20 sm:w-24 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
-                >
+                <Pill className="w-20 sm:w-24" onClick={handleRequestCloseForm}>
                   Đóng
-                </button>
-                <button
-                  type="button"
+                </Pill>
+                <Pill
+                  variant="primary"
+                  className="w-20 sm:w-24"
                   disabled={isSubmitting}
                   onClick={handleAttemptSubmit}
-                  className="inline-flex items-center justify-center w-20 sm:w-24 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage disabled:opacity-50 text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer"
                 >
                   {isSubmitting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <span>Lưu</span>
                   )}
-                </button>
+                </Pill>
               </div>
             </div>
           </div>
@@ -2179,38 +2175,28 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
             <div className="w-full flex items-center justify-between gap-3">
               {/* Left: View mode toggle pill (Theo tháng / Sắp tới) */}
-              <div className="pointer-events-auto inline-flex items-center p-1 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm">
-                <button
-                  type="button"
+              <PillGroup>
+                <PillSegment
+                  active={viewMode === 'month' && !isSearchActive}
                   onClick={() => {
                     setViewMode('month');
                     setIsSearchActive(false);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer active:scale-95 ${
-                    viewMode === 'month' && !isSearchActive
-                      ? 'bg-circle-primary text-white shadow-xs'
-                      : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text'
-                  }`}
                 >
                   <CalendarDays className="h-3.5 w-3.5" />
                   <span>Theo tháng</span>
-                </button>
-                <button
-                  type="button"
+                </PillSegment>
+                <PillSegment
+                  active={viewMode === 'upcoming' && !isSearchActive}
                   onClick={() => {
                     setViewMode('upcoming');
                     setIsSearchActive(false);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer active:scale-95 ${
-                    viewMode === 'upcoming' && !isSearchActive
-                      ? 'bg-circle-primary text-white shadow-xs'
-                      : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text'
-                  }`}
                 >
                   <Clock className="h-3.5 w-3.5" />
                   <span>Theo lịch trình</span>
-                </button>
-              </div>
+                </PillSegment>
+              </PillGroup>
 
               {/* Right: Floating Pill Buttons: "Tìm kiếm", "Hôm nay" và "Tạo sự kiện" */}
               <div className="pointer-events-auto flex items-center gap-2 shrink-0">
@@ -2268,21 +2254,13 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={goToToday}
-                  className="inline-flex items-center justify-center px-4 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
-                >
+                <Pill className="px-4" onClick={goToToday}>
                   Hôm nay
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenCreateModal}
-                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer"
-                >
+                </Pill>
+                <Pill variant="primary" className="px-4" onClick={handleOpenCreateModal}>
                   <Plus className="h-4 w-4" />
                   <span>Tạo sự kiện</span>
-                </button>
+                </Pill>
               </div>
             </div>
           </div>

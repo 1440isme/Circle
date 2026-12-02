@@ -29,6 +29,7 @@ import { useCircleStore } from '../../stores/circle.store';
 import { getSocket } from '../../lib/socket';
 import { GroupPollEntity, UpdatePollInput } from '@circle/types';
 import { formatPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
+import { Pill } from '../ui/Pill';
 
 interface CirclePollViewProps {
   circleId: string;
@@ -270,14 +271,10 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
       {/* Floating Pill Controls (Full gần sát lề như lịch hẹn sự kiện) */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-20 flex items-center justify-end px-4 md:px-6">
-        <button
-          type="button"
-          onClick={handleOpenCreateModal}
-          className="pointer-events-auto inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm border border-circle-hairline/60 dark:border-white/12 transition-all active:scale-95 cursor-pointer shrink-0"
-        >
+        <Pill variant="primary" className="pointer-events-auto px-4" onClick={handleOpenCreateModal}>
           <Plus className="h-4 w-4" />
           <span>{t.collab.createPoll}</span>
-        </button>
+        </Pill>
       </div>
 
       {/* Poll Cards List (Scroll-under content with safe top padding) */}
@@ -312,14 +309,10 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
             <p className="text-xs text-circle-slate dark:text-circle-dark-muted max-w-sm mb-5">
               {t.collab.pollEmptyDesc}
             </p>
-            <button
-              type="button"
-              onClick={handleOpenCreateModal}
-              className="inline-flex items-center gap-1.5 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-white text-xs sm:text-sm font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
-            >
+            <Pill variant="primary" className="px-5" onClick={handleOpenCreateModal}>
               <Plus className="h-4 w-4" />
               <span>{t.collab.pollCreateFirst}</span>
-            </button>
+            </Pill>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
@@ -347,14 +340,14 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                     <div className="flex items-start justify-between gap-3 mb-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         {isClosed ? (
-                          <span className="px-2.5 py-1 text-[11px] font-bold rounded-full bg-circle-wash dark:bg-circle-dark-hover text-circle-slate dark:text-circle-dark-muted flex items-center gap-1">
+                          <Pill size="sm" variant="muted">
                             <Lock className="w-3 h-3" /> {t.collab.pollClosedBadge}
-                          </span>
+                          </Pill>
                         ) : (
-                          <span className="px-2.5 py-1 text-[11px] font-bold rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                          <Pill size="sm" variant="success">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             {t.collab.pollOpenBadge}
-                          </span>
+                          </Pill>
                         )}
                         <span className="text-xs text-circle-slate dark:text-circle-dark-muted">
                           {t.collab.pollTotalVotes.replace('{count}', String(poll.totalVotes))}

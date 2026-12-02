@@ -39,6 +39,7 @@ import { useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MessageType } from '@circle/types';
 import { calculateDistanceMeters, formatDistance } from '@circle/shared';
 import { LocationSearchInput } from './LocationSearchInput';
+import { Pill, PillGroup, PillSegment } from '../ui/Pill';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
@@ -528,7 +529,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
           {/* Left: Active broadcasting or Meeting Point Info */}
           <div className="flex items-center gap-2">
             {activeLocations.length > 0 && (
-              <div className="pointer-events-auto inline-flex items-center gap-2 px-3.5 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
+              <Pill className="pointer-events-auto gap-2">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
@@ -539,11 +540,11 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                     String(activeLocations.length),
                   )}
                 </span>
-              </div>
+              </Pill>
             )}
 
             {meetingPoint && (
-              <div className="pointer-events-auto inline-flex items-center gap-2 px-3.5 h-9 rounded-full backdrop-blur-xl bg-circle-primary/15 border border-circle-primary/30 shadow-sm text-xs font-bold text-circle-primary dark:text-circle-dark-primary">
+              <Pill variant="tint" className="pointer-events-auto gap-2">
                 <Flag className="w-3.5 h-3.5" />
                 <span className="truncate max-w-[140px] sm:max-w-[200px]">{meetingPoint.title}</span>
                 {distanceToMeeting && (
@@ -560,15 +561,14 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>
-              </div>
+              </Pill>
             )}
           </div>
 
           {/* Right: Floating Pill Buttons */}
           <div className="pointer-events-auto flex items-center gap-2 shrink-0">
             {/* Set Meeting Point Button */}
-            <button
-              type="button"
+            <Pill
               onClick={() => {
                 setMeetingPointTitle(meetingPoint?.title || '');
                 setMeetingPointAddress(meetingPoint?.address || '');
@@ -576,31 +576,25 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                 setMeetingPointLng(meetingPoint?.longitude ?? currentCoords?.lng ?? 106.6958);
                 setIsMeetingPointModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-xs font-bold transition-all active:scale-95 cursor-pointer"
             >
               <Flag className="w-3.5 h-3.5 text-circle-primary dark:text-circle-dark-primary" />
               <span className="hidden sm:inline">
                 {meetingPoint ? t.collab.editMeetingPoint : t.collab.setMeetingPoint}
               </span>
-            </button>
+            </Pill>
 
             {!myActiveShare && (
-              <div className="hidden sm:inline-flex items-center h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 p-0.5 shadow-sm text-xs">
+              <PillGroup className="hidden sm:inline-flex">
                 {[15, 30, 60].map((dur) => (
-                  <button
+                  <PillSegment
                     key={dur}
-                    type="button"
+                    active={selectedDuration === dur}
                     onClick={() => setSelectedDuration(dur)}
-                    className={`px-3 h-full rounded-full text-xs font-bold transition-all cursor-pointer active:scale-95 ${
-                      selectedDuration === dur
-                        ? 'bg-circle-primary text-white shadow-xs'
-                        : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text'
-                    }`}
                   >
                     {dur}m
-                  </button>
+                  </PillSegment>
                 ))}
-              </div>
+              </PillGroup>
             )}
 
             {myActiveShare ? (

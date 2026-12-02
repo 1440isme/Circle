@@ -37,6 +37,7 @@ import {
 } from '../../hooks/use-circle-tools';
 import { DecisionWheelEntity, SpinWheelResult } from '@circle/types';
 import { ConfirmModal } from '../ui/ConfirmModal';
+import { Pill } from '../ui/Pill';
 
 interface CircleWheelViewProps {
   circleId: string;
@@ -960,26 +961,27 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
       <div className="pointer-events-none absolute top-4 left-0 right-0 z-20 flex flex-col items-center px-4 md:px-6">
         <div className="w-full max-w-6xl mx-auto flex items-center justify-end gap-2.5">
           {/* Add Wheel Pill Button */}
-          <button
+          <Pill
+            className="pointer-events-auto px-4"
             onClick={handleAddDefaultWheel}
             disabled={wheels.length >= 4 || isAnySpinning || createWheelMutation.isPending}
-            className="pointer-events-auto inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             title={wheels.length >= 4 ? t.luckyWheel.maxWheelsBadge : undefined}
           >
             <Plus className="w-4 h-4 text-circle-sage dark:text-circle-dark-primary" />
             <span>{t.luckyWheel.addWheel}</span>
-          </button>
+          </Pill>
 
           {/* Spin All Pill Button */}
           {wheels.length > 0 && (
-            <button
+            <Pill
+              variant="primary"
+              className="pointer-events-auto px-4"
               onClick={handleSpinAll}
               disabled={isAnySpinning || spinAllMutation.isPending}
-              className="pointer-events-auto inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer shrink-0"
             >
               <RotateCw className={`w-4 h-4 ${isAnySpinning ? 'animate-spin' : ''}`} />
               <span>{t.luckyWheel.spinAll}</span>
-            </button>
+            </Pill>
           )}
         </div>
       </div>
