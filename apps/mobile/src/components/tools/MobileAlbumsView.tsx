@@ -62,6 +62,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
+import { MobileNoticeBanner } from '../common/MobileNoticeBanner';
 import { copyTextSafe } from '../../utils/clipboard';
 
 interface MobileAlbumsViewProps {
@@ -706,17 +707,12 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const renderNoticeBanner = () =>
     statusNotice ? (
       <View pointerEvents="none" style={[styles.noticeWrapper, { top: topHeaderTop + 46 }]}>
-        <View
-          style={[
-            styles.noticeBanner,
-            {
-              backgroundColor: statusNotice.type === 'error' ? colors.danger : colors.primary,
-              borderColor: colors.hairline,
-            },
-          ]}
-        >
-          <Text style={[styles.noticeText, { color: '#FFFFFF' }]}>{statusNotice.message}</Text>
-        </View>
+        <MobileNoticeBanner
+          floating
+          variant={statusNotice.type === 'error' ? 'error' : 'success'}
+          message={statusNotice.message}
+          style={{ width: '100%' }}
+        />
       </View>
     ) : null;
 

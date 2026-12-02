@@ -40,6 +40,9 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useSendMessageMutation } from '../../hooks/use-circle-queries';
 import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 import { MobilePill } from '../common/MobilePill';
+import { MobileNoticeBanner } from '../common/MobileNoticeBanner';
+import { MobileEmptyState } from '../common/MobileEmptyState';
+import { Button } from '../common/Button';
 
 interface MobilePollViewProps {
   notificationPollId?: string;
@@ -367,31 +370,13 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
       />
       {statusNotice ? (
         <View pointerEvents="box-none" style={[styles.noticeWrapper, { top: topClearance + 4 }]}>
-          <View
-            style={[
-              styles.noticeBanner,
-              {
-                backgroundColor: colors.surface,
-                borderColor: statusNotice.type === 'success' ? colors.sage : '#DC2626',
-              },
-            ]}
-          >
-            {statusNotice.type === 'success' ? (
-              <Check size={14} color={colors.sage} />
-            ) : (
-              <X size={14} color="#DC2626" />
-            )}
-            <Text style={[styles.noticeText, { color: colors.text }]} numberOfLines={2}>
-              {statusNotice.message}
-            </Text>
-            <TouchableOpacity
-              onPress={() => setStatusNotice(null)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityLabel={t.common.close}
-            >
-              <X size={14} color={colors.subtle} />
-            </TouchableOpacity>
-          </View>
+          <MobileNoticeBanner
+            floating
+            variant={statusNotice.type === 'success' ? 'success' : 'error'}
+            message={statusNotice.message}
+            onClose={() => setStatusNotice(null)}
+            style={{ width: '100%' }}
+          />
         </View>
       ) : null}
 
@@ -401,22 +386,19 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
           <ActivityIndicator size="large" color={colors.sage} />
         </View>
       ) : polls.length === 0 ? (
-        <View style={[styles.emptyContainer, { paddingTop: topClearance }]}>
-          <Vote size={48} color={colors.subtle} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>
-            {t.collab.pollEmptyTitle}
-          </Text>
-          <Text style={[styles.emptySubtitle, { color: colors.subtle }]}>
-            {t.collab.pollEmptyDesc}
-          </Text>
-          <TouchableOpacity
-            onPress={handleOpenCreateModal}
-            style={[styles.emptyCreateBtn, { backgroundColor: colors.primary }]}
+        <View style={{ paddingTop: topClearance, paddingHorizontal: 16 }}>
+          <MobileEmptyState
+            icon={<Vote size={28} color={colors.sage} />}
+            title={t.collab.pollEmptyTitle}
+            description={t.collab.pollEmptyDesc}
           >
-            <Text style={[styles.emptyCreateBtnText, { color: colors.onPrimary }]}>
-              {t.collab.pollCreateFirst}
-            </Text>
-          </TouchableOpacity>
+            <Button
+              size="sm"
+              title={t.collab.pollCreateFirst}
+              onPress={handleOpenCreateModal}
+              style={{ paddingHorizontal: 20 }}
+            />
+          </MobileEmptyState>
         </View>
       ) : (
         <ScrollView

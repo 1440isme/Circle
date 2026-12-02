@@ -4,7 +4,6 @@ import {
   View,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
   type ViewProps,
 } from 'react-native';
 import { Text } from './UserTypography';
@@ -14,7 +13,8 @@ import * as Haptics from 'expo-haptics';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 
-import { mobileIconButtonStyle, mobileIconHitSlop, mobileControlStyles, webUserRadius } from './control-styles';
+import { mobileIconButtonStyle, mobileIconHitSlop, webUserRadius } from './control-styles';
+import { Button } from '../common/Button';
 
 export interface MobileConfirmModalProps {
   visible: boolean;
@@ -46,8 +46,7 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
   children,
 }) => {
   const insets = useSafeAreaInsets();
-  const { colors, resolvedTheme } = useThemeStore();
-  const isDark = resolvedTheme === 'dark';
+  const { colors } = useThemeStore();
   const { t } = useLanguageStore();
 
   if (!visible) return null;
@@ -63,7 +62,6 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
   };
 
   const confirmColor = variant === 'danger' ? colors.danger : variant === 'warning' ? colors.warning : colors.primary;
-  const confirmTextColor = variant === 'danger' ? (isDark ? colors.onPrimary : colors.elevated) : colors.onPrimary;
   const Icon = variant === 'danger' ? Trash2 : variant === 'warning' ? AlertTriangle : Info;
 
   return (
@@ -129,39 +127,26 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
 
           {children as unknown as ViewProps['children']}
 
-          {/* Actions */}
+          {/* Actions — shared Button (dialog size, capsule form) */}
           <View style={styles.footer}>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              disabled={isLoading}
+            <Button
+              variant="ghost"
+              size="sm"
+              title={cancelLabel || t.common.cancel}
               onPress={onClose}
-              accessibilityRole="button"
-              style={mobileControlStyles.actionButton}
-            >
-              <Text style={[styles.cancelBtnText, { color: colors.subtle }]}>
-                {cancelLabel || t.common.cancel}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={isLoading || confirmDisabled}
+              disabled={isLoading}
+              style={styles.footerButton}
+              textStyle={{ color: colors.subtle }}
+            />
+            <Button
+              variant={variant}
+              size="sm"
+              title={confirmLabel || t.common.confirm}
               onPress={handleConfirmPress}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isLoading || confirmDisabled }}
-              style={[
-                mobileControlStyles.actionButton,
-                { backgroundColor: confirmColor, opacity: isLoading || confirmDisabled ? 0.55 : 1 },
-              ]}
-            >
-              {isLoading ? (
-                <ActivityIndicator size="small" color={confirmTextColor} />
-              ) : (
-                <Text style={[styles.confirmBtnText, { color: confirmTextColor }]}>
-                  {confirmLabel || t.common.confirm}
-                </Text>
-              )}
-            </TouchableOpacity>
+              disabled={confirmDisabled}
+              loading={isLoading}
+              style={styles.footerButton}
+            />
           </View>
         </View>
       </View>
@@ -237,12 +222,8 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 8,
   },
-  cancelBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  confirmBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
+  footerButton: {
+    height: 48,
+    paddingHorizontal: 18,
   },
 });

@@ -88,6 +88,7 @@ import { useLanguageStore } from '../../stores/language.store';
 import { MobileConfirmModal } from '../ui/MobileConfirmModal';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { MobilePill } from '../common/MobilePill';
+import { MobileNoticeBanner } from '../common/MobileNoticeBanner';
 import { useAuthStore } from '../../stores/auth.store';
 
 interface MobilePlanningViewProps {
@@ -943,31 +944,13 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
           { top: selectedSheet ? headerButtonTop + 48 : topClearance + 4 },
         ]}
       >
-        <View
-          style={[
-            styles.noticeBanner,
-            {
-              backgroundColor: colors.surface,
-              borderColor: statusNotice.type === 'success' ? colors.sage : '#DC2626',
-            },
-          ]}
-        >
-          {statusNotice.type === 'success' ? (
-            <Check size={14} color={colors.sage} />
-          ) : (
-            <X size={14} color="#DC2626" />
-          )}
-          <Text style={[styles.noticeText, { color: colors.text }]} numberOfLines={2}>
-            {statusNotice.message}
-          </Text>
-          <TouchableOpacity
-            onPress={() => setStatusNotice(null)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel={t.common.close}
-          >
-            <X size={14} color={colors.subtle} />
-          </TouchableOpacity>
-        </View>
+        <MobileNoticeBanner
+          floating
+          variant={statusNotice.type === 'success' ? 'success' : 'error'}
+          message={statusNotice.message}
+          onClose={() => setStatusNotice(null)}
+          style={{ width: '100%' }}
+        />
       </View>
     ) : null;
 

@@ -8542,3 +8542,55 @@
 - **AI Errors / Hallucinations Found:** Không có. (Một lỗi type ReactNode hai bản @types/react ở MobilePill đã được sửa bằng cách dùng `ViewProps['children']` như MobileUtilityHeader.)
 - **Commit:** (xem Pull Request)
 - **PR:** (tạo sau, issue #149 — cùng nhánh feat/148-chat-activity-log theo yêu cầu của Bình)
+
+## AI-0236: Platform-wide UI Standardization — One Shared Component per Common Action, iOS 26/27 Design Language (#150)
+
+- **Date:** 2026-12-02 14:27:34 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #150
+- **Purpose:** Rà soát toàn nền tảng (web & mobile) và chuẩn hoá mọi hành động chung về một component dùng chung duy nhất cho mỗi nền tảng, theo ngôn ngữ thiết kế iOS 26/27 (bo góc lớn liên tục, bóng mềm, phản hồi nhấn spring, phân cấp chữ rõ, viền hairline — kính không bắt buộc nhưng phải đẹp và native).
+  - **Kết quả rà soát (trước chuẩn hoá):** web có 662 nút `<button>` viết tay, 57 overlay modal inline trên 35 file, ~134 ô nhập cùng một mẫu, các cặp nút Huỷ/Lưu ở footer modal bị sao chép ở nhiều tab, banner lỗi/thành công và hộp empty-state mỗi tab một bản sao; thư viện UI dùng chung của web chỉ có modal + Pill (#149). Mobile có sẵn `Button`/`Input` ở `components/common` nhưng gần như không được dùng (Button: 2 file, Input: 0 file) trong khi có 713 `TouchableOpacity` viết tay; 3 tab (Planning, Poll, Albums) mỗi tab một bản sao banner thông báo nổi.
+  - **Thư viện chuẩn mới (web, `apps/web/src/components/ui/`):** `Button` (variant primary/secondary/ghost/danger/dangerGhost/warning, size sm/md/lg, trạng thái loading — chính thức hoá cặp nút của ConfirmModal), `IconButton` (nút tròn kính/plain/solid, có trạng thái `active` dạng tint primary cho nút header), `TextInput` + `SearchInput` (ô nhập form và ô tìm kiếm dạng pill), `EmptyState`, `NoticeBanner` (error/success/info, có nút đóng).
+  - **Thư viện chuẩn mobile (`apps/mobile/src/components/common/`):** viết lại `Button` theo iOS 26 (cao 48, bo 16, primary dùng đúng màu brand ở cả hai theme — bản cũ ở light mode là màu charcoal; thêm variant danger/warning và size sm capsule cho cặp nút dialog), thêm `MobileEmptyState` và `MobileNoticeBanner` (dạng in-flow và dạng pill nổi `floating` — chính là form banner nổi của chat).
+  - **Áp dụng vào bề mặt chính:** `ConfirmModal` (web) và `MobileConfirmModal` (mobile) chuyển sang Button dùng chung — mọi hộp xác nhận trên toàn nền tảng đồng nhất trong một lần sửa; 6 cặp nút footer modal ở Planning (3), Poll, Location, Albums, MapLocationPickerModal chuyển sang Button; banner lỗi ở Planning (2) và Poll (1) cùng banner lỗi trong modal Planning (2) và Poll (1) chuyển sang NoticeBanner; empty-state của Planning và Poll (web) chuyển sang EmptyState, empty-state của Poll (mobile) chuyển sang MobileEmptyState + Button; banner thông báo nổi của Planning, Poll, Albums (mobile) chuyển sang MobileNoticeBanner; 5 nút icon header chat (web: gọi thoại, gọi video, tìm kiếm, ghim, menu) chuyển sang IconButton có trạng thái active dùng chung, nút tìm kiếm tròn của Calendar (web) chuyển sang IconButton; ô nhập tiêu đề bảng mới (web Planning) chuyển sang TextInput.
+  - **Chưa áp dụng trong đợt này (component đã sẵn sàng):** phần đuôi dài các nút một-lần trong nội dung card/feed, các ô nhập còn lại trong form/modal, empty-state dạng danh sách con của Albums mobile, và `Input` mobile (đã đúng chuẩn form, 0 nơi dùng — chờ áp dụng dần theo từng màn hình).
+- **Prompt Summary:** Yêu cầu của Trương Công Bình: rà các thành phần UI ở cả mobile và web, chỗ nào chung hành động mà không cùng component thì chuẩn hoá hết, quy mô toàn nền tảng, lấy mẫu chuẩn iOS 26/27 làm chuẩn — không nhất thiết phải glass nhưng phải đẹp. Làm tiếp trên cùng nhánh `feat/148-chat-activity-log`, code thẳng rồi xem kết quả.
+- **Files Affected:**
+  - `apps/web/src/components/ui/Button.tsx`
+  - `apps/web/src/components/ui/IconButton.tsx`
+  - `apps/web/src/components/ui/TextInput.tsx`
+  - `apps/web/src/components/ui/EmptyState.tsx`
+  - `apps/web/src/components/ui/NoticeBanner.tsx`
+  - `apps/web/src/components/ui/ConfirmModal.tsx`
+  - `apps/web/src/components/chat/ChannelChatView.tsx`
+  - `apps/web/src/components/tools/CirclePlanningView.tsx`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/src/components/tools/CircleLocationView.tsx`
+  - `apps/web/src/components/tools/CircleAlbumsView.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/tools/MapLocationPickerModal.tsx`
+  - `apps/mobile/src/components/common/Button.tsx`
+  - `apps/mobile/src/components/common/MobileEmptyState.tsx`
+  - `apps/mobile/src/components/common/MobileNoticeBanner.tsx`
+  - `apps/mobile/src/components/ui/MobileConfirmModal.tsx`
+  - `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% phần triển khai: rà soát/đếm mẫu trùng lặp, dựng thư viện component chuẩn web + mobile, áp dụng vào các bề mặt chính và kiểm chứng.
+- **Human Modifications:** Yêu cầu nghiệp vụ và quyết định phạm vi (toàn nền tảng, chuẩn iOS 26/27, cùng nhánh feat/148-chat-activity-log) do Trương Công Bình đặt ra; chờ Ninh Thị Mỹ Hạnh peer review trên Pull Request.
+- **Verification Method:**
+  - `npx tsc --noEmit` apps/web: 0 errors.
+  - `npx tsc --noEmit` apps/mobile: 0 errors.
+  - `npx tsc` build `@circle/shared`: 0 errors.
+  - `npx jest` (apps/backend, các suite chạy được trong sandbox): 4/4 suites, 37/37 tests passed (không đổi backend trong đợt này, chạy lại để chắc không hồi quy).
+  - `bash ./scripts/check-secrets.sh`: passed (793 files, 0 leaks).
+  - `bash ./scripts/check-agent-map.sh`: passed (144 files).
+  - `bash ./scripts/verify-ai-log.sh`: passed (AI-0236).
+- **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/playbooks/cross-cutting-gate.md`, Apple Human Interface Guidelines (iOS 26 design language: continuous corners, capsule controls, typography hierarchy).
+- **Security & License Check:** An toàn tuyệt đối, zero secrets. Đợt này chỉ thay đổi tầng trình bày (component + style), không đổi API, quyền truy cập hay luồng dữ liệu.
+- **AI Errors / Hallucinations Found:** Một lỗi type ReactNode hai bản @types/react ở `MobileEmptyState` (giống MobilePill ở #149) — đã sửa bằng `ViewProps['children']` và tsc mobile về 0 errors.
+- **Commit:** (xem Pull Request)
+- **PR:** (tạo sau, issue #150 — cùng nhánh feat/148-chat-activity-log theo yêu cầu của Bình)
