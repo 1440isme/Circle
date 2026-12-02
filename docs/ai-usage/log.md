@@ -8443,3 +8443,51 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** a76882e
 - **PR:** #141
+
+## AI-0234: Shared Chat Activity Form for Planning Sheets & Per-Action Change Logs (#148)
+
+- **Date:** 2026-12-02 13:42:00 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #148
+- **Purpose:** Đồng bộ thẻ bảng kế hoạch trong chat với form chung của poll/sự kiện/vòng quay và đổi change log của form sang ghi theo từng thao tác:
+  1. **Bảng kế hoạch dùng chung form (Web & Mobile):** `ChatPlanningCard` / `MobileChatPlanningCard` dựng lại trên `ChatActivityCard` / `MobileChatActivityCard`, tải dữ liệu bảng trực tiếp theo sheetId (snapshot lúc share chỉ còn là fallback), tóm tắt tiến độ/tổng chi tính live bằng `computePlanningSheetSummary`, footer hiển thị change log.
+  2. **Change log theo thao tác (append-only):** Thêm bảng `CollabActivityLog` (migration `20261202140000_add_collab_activity_log`); backend ghi 1 dòng cho mỗi thao tác — mỗi option được vote (poll), mỗi lần đặt/đổi RSVP (sự kiện), share bảng / sửa ô / thêm dòng / xóa dòng / đổi tên (bảng kế hoạch) — không bao giờ gom theo người, nên một người vote A rồi đổi sang B tạo 2 dòng log. Thay đổi hạn vote nối từ `deadlineChanges` sẵn có (COL-15). Poll ẩn danh: loại toàn bộ dòng vote và ẩn danh tính khỏi API (COL-14).
+  3. **Hiển thị đồng nhất:** Hàm format dùng chung `formatCollabActivityLog` trong `@circle/shared` cho cả Web và Mobile; key i18n VI/EN mới cho các dòng log của bảng kế hoạch và đổi hạn vote; các thẻ cũ chưa có activity vẫn fallback về log suy ra từ trạng thái hiện tại như trước.
+- **Prompt Summary:** Yêu cầu của Trương Công Bình: pull develop mới nhất, cải thiện tính năng sau merge — các sự kiện gửi vào chat (poll, sự kiện...) đã dùng chung 1 form thì bảng kế hoạch khi share vào chat cũng dùng chung form đó; log change của form ghi theo thao tác chứ không theo mỗi người (ví dụ 1 người vote A xong vote B là 2 dòng log); áp dụng cho cả web và mobile.
+- **Files Affected:**
+  - `apps/backend/prisma/schema.prisma`
+  - `apps/backend/prisma/migrations/20261202140000_add_collab_activity_log/migration.sql`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/circle-tools/collab-activity-log.spec.ts`
+  - `packages/shared/src/planning/activity-log.ts`
+  - `packages/shared/src/planning/index.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `packages/types/src/index.ts`
+  - `apps/web/src/components/chat/ChatPlanningCard.tsx`
+  - `apps/web/src/components/chat/ChatPollCard.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/web/src/components/chat/MessageBubble.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPlanningCard.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% phần triển khai backend (schema, migration, ghi/đọc activity log), format log dùng chung, làm lại thẻ bảng kế hoạch trên Web & Mobile, chuyển các thẻ poll/sự kiện sang đọc activity log, key i18n và kiểm thử.
+- **Human Modifications:** Yêu cầu nghiệp vụ và ví dụ chuẩn (log theo thao tác, không theo người) do Trương Công Bình đặt ra; chờ Ninh Thị Mỹ Hạnh peer review trên Pull Request.
+- **Verification Method:**
+  - `npx jest` (apps/backend, các suite chạy được trong môi trường không có Prisma client): 4/4 suites, 37/37 tests passed (gồm 6 test mới cho `formatCollabActivityLog`); các test service mới cho vote/RSVP/sheet-cell activity đã thêm vào `circle-tools.service.spec.ts` (suite này cần Prisma client đã generate nên không chạy được trong sandbox của agent — cùng giới hạn đã ghi nhận ở PR #141).
+  - `npx tsc` build `@circle/shared` và `@circle/types`: 0 errors.
+  - `npx tsc --noEmit` apps/web: 0 errors.
+  - `npx tsc --noEmit` apps/mobile: 0 errors.
+  - `bash ./scripts/check-secrets.sh`: 781 files checked, 0 secret leaks.
+  - `bash ./scripts/check-agent-map.sh`: 144 framework files resolve.
+  - `bash ./scripts/verify-ai-log.sh`: passed (AI-0234).
+- **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/playbooks/05-chat.md`, `agentic/playbooks/07-circle-collaboration.md` (COL-09, COL-14, COL-15), `agentic/playbooks/cross-cutting-gate.md`, `agentic/skills/commit-and-pr.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets. Activity log chỉ ghi trong phạm vi Circle, endpoint chi tiết vẫn qua kiểm tra membership; poll ẩn danh không lộ danh tính người vote qua activity.
+- **AI Errors / Hallucinations Found:** 1 lỗi format (dòng log thêm/xóa dòng của bảng kế hoạch chưa thay `{actor}`) — phát hiện nhờ test mới và đã sửa trước khi chốt.
+- **Commit:** (xem Pull Request)
+- **PR:** (tạo sau entry này, issue #148)
