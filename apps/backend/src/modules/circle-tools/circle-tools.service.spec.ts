@@ -103,6 +103,7 @@ describe('CircleToolsService', () => {
         delete: jest.fn(),
       },
       calendarEventRsvp: {
+        findUnique: jest.fn(),
         upsert: jest.fn(),
       },
       planningSheet: {
@@ -113,6 +114,7 @@ describe('CircleToolsService', () => {
       },
       sheetColumn: {
         create: jest.fn(),
+        findUnique: jest.fn(),
       },
       sheetRow: {
         create: jest.fn(),
@@ -142,6 +144,10 @@ describe('CircleToolsService', () => {
       pollVote: {
         findMany: jest.fn().mockResolvedValue([]),
         createMany: jest.fn(),
+      },
+      collabActivityLog: {
+        create: jest.fn().mockResolvedValue({}),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       $transaction: jest.fn((callback: any) => callback(mockPrisma)),
     };
@@ -1027,6 +1033,85 @@ describe('CircleToolsService', () => {
       );
     });
 
+    it('records an RSVP activity entry per action (issue #148)', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'event-1',
+        circleId: 'circle-1',
+        startTime: new Date(Date.now() + 86400000),
+      });
+      mockPrisma.calendarEventRsvp.findUnique.mockResolvedValue({ status: 'MAYBE' });
+      const now = new Date();
+      mockPrisma.calendarEventRsvp.upsert.mockResolvedValue({
+        id: 'rsvp-1',
+        eventId: 'event-1',
+        userId: 'user-1',
+        status: 'YES',
+        createdAt: now,
+        updatedAt: now,
+        user: {
+          id: 'user-1',
+          email: 'user1@circle.local',
+          profile: { displayName: 'User One', avatarUrl: null },
+        },
+      });
+      mockPrisma.calendarEvent.findUnique.mockResolvedValue({
+        id: 'event-1',
+        circleId: 'circle-1',
+        eventTitle: 'Họp nhóm',
+        rsvps: [],
+      });
+
+      await service.respondEventRsvp('circle-1', 'event-1', 'user-1', {
+        status: 'YES' as any,
+      });
+
+      const rsvpEntries = mockPrisma.collabActivityLog.create.mock.calls.filter(
+        ([arg]: any) => arg?.data?.action === 'EVENT_RSVP',
+      );
+      expect(rsvpEntries).toHaveLength(1);
+      expect(rsvpEntries[0][0].data.detail).toEqual({ status: 'YES' });
+    });
+
+    it('does not record an RSVP activity entry when the status is unchanged (issue #148)', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'event-1',
+        circleId: 'circle-1',
+        startTime: new Date(Date.now() + 86400000),
+      });
+      mockPrisma.calendarEventRsvp.findUnique.mockResolvedValue({ status: 'YES' });
+      const now = new Date();
+      mockPrisma.calendarEventRsvp.upsert.mockResolvedValue({
+        id: 'rsvp-1',
+        eventId: 'event-1',
+        userId: 'user-1',
+        status: 'YES',
+        createdAt: now,
+        updatedAt: now,
+        user: {
+          id: 'user-1',
+          email: 'user1@circle.local',
+          profile: { displayName: 'User One', avatarUrl: null },
+        },
+      });
+      mockPrisma.calendarEvent.findUnique.mockResolvedValue({
+        id: 'event-1',
+        circleId: 'circle-1',
+        eventTitle: 'Họp nhóm',
+        rsvps: [],
+      });
+
+      await service.respondEventRsvp('circle-1', 'event-1', 'user-1', {
+        status: 'YES' as any,
+      });
+
+      const rsvpEntries = mockPrisma.collabActivityLog.create.mock.calls.filter(
+        ([arg]: any) => arg?.data?.action === 'EVENT_RSVP',
+      );
+      expect(rsvpEntries).toHaveLength(0);
+    });
+
 it('should throw BadRequestException if event has already started when responding RSVP', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
       mockPrisma.calendarEvent.findFirst.mockResolvedValue({
@@ -1188,6 +1273,37 @@ it('should throw BadRequestException if event has already started when respondin
       }));
     });
 
+    it('records a sheet-cell activity entry when the value changes (issue #148)', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.sheetCell.findUnique.mockResolvedValue({
+        id: 'cell-1',
+        columnId: 'col-1',
+        cellValue: 'Chưa bắt đầu',
+        row: { sheetId: 'sheet-1' },
+      });
+      mockPrisma.sheetColumn.findUnique.mockResolvedValue({ columnTitle: 'Trạng thái' });
+      mockPrisma.sheetCell.update.mockResolvedValue({
+        id: 'cell-1',
+        cellValue: 'Đang triển khai',
+        lastEditedBy: { id: 'mem-1' },
+      });
+
+      await service.updateSheetCell('circle-1', 'sheet-1', 'cell-1', 'user-1', {
+        cellValue: 'Đang triển khai',
+      });
+
+      expect(mockPrisma.collabActivityLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            entityType: 'PLANNING_SHEET',
+            entityId: 'sheet-1',
+            action: 'SHEET_CELL_UPDATED',
+            detail: expect.objectContaining({ columnTitle: 'Trạng thái' }),
+          }),
+        }),
+      );
+    });
+
     it('should delete planning sheet if owner or creator', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
       mockPrisma.planningSheet.findFirst.mockResolvedValue({
@@ -1329,6 +1445,43 @@ it('should throw BadRequestException if event has already started when respondin
       expect(res.options?.[0]?.percentage).toBe(100);
       expect(res.userVotedOptionId).toBe('opt-1');
       expect(mockChatGateway.broadcastPollVoted).toHaveBeenCalledWith('circle-1', expect.any(Object));
+    });
+
+    it('records one activity entry per voted option (issue #148)', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst
+        .mockResolvedValueOnce({
+          id: 'poll-1',
+          circleId: 'circle-1',
+          isClosed: false,
+          isMultipleChoice: true,
+          options: [
+            { id: 'opt-1', optionText: 'Lẩu' },
+            { id: 'opt-2', optionText: 'Nướng' },
+          ],
+        })
+        .mockResolvedValueOnce({
+          id: 'poll-1',
+          question: 'Đi ăn ở đâu?',
+          isClosed: false,
+          options: [
+            { id: 'opt-1', optionText: 'Lẩu', orderIndex: 0, votes: [{ id: 'v-1', memberId: 'mem-1' }] },
+            { id: 'opt-2', optionText: 'Nướng', orderIndex: 1, votes: [{ id: 'v-2', memberId: 'mem-1' }] },
+          ],
+          votes: [
+            { id: 'v-1', memberId: 'mem-1', optionId: 'opt-1' },
+            { id: 'v-2', memberId: 'mem-1', optionId: 'opt-2' },
+          ],
+        });
+
+      await service.votePoll('circle-1', 'poll-1', 'user-1', { optionIds: ['opt-1', 'opt-2'] });
+
+      const voteEntries = mockPrisma.collabActivityLog.create.mock.calls.filter(
+        ([arg]: any) => arg?.data?.action === 'POLL_VOTED',
+      );
+      expect(voteEntries).toHaveLength(2);
+      expect(voteEntries[0][0].data.detail).toEqual({ optionId: 'opt-1', optionText: 'Lẩu' });
+      expect(voteEntries[1][0].data.detail).toEqual({ optionId: 'opt-2', optionText: 'Nướng' });
     });
 
     const editablePoll = {

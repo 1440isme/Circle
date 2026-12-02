@@ -245,6 +245,7 @@ model Circle {
   momentVisibilities MomentVisibility[]
   reports            CircleReport[]
   meetingPoint       CircleMeetingPoint?
+  collabActivityLogs CollabActivityLog[]
 
   @@index([handle])
   @@index([inviteCode])
@@ -598,6 +599,27 @@ model PollVote {
   @@unique([pollId, memberId, optionId])
   @@index([pollId])
   @@index([memberId])
+}
+
+// Append-only, per-action change log for collaboration entities that are
+// shared into chat (poll, calendar event, planning sheet). One row per
+// action; entries are never collapsed per actor, so the chat card footer
+// can replay the full action history (issue #148).
+model CollabActivityLog {
+  id          String   @id @default(cuid())
+  circleId    String
+  entityType  String
+  entityId    String
+  actorUserId String?
+  actorName   String?
+  action      String
+  detail      Json?
+  createdAt   DateTime @default(now())
+
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@index([circleId])
+  @@index([entityType, entityId, createdAt])
 }
 
 model DecisionWheel {

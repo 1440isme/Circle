@@ -127,6 +127,82 @@ export class CircleToolsService {
     return member;
   }
 
+  // ===========================================================================
+  // COLLAB ACTIVITY LOG (issue #148) — append-only, per-action change log
+  // for entities shared into chat (poll, calendar event, planning sheet).
+  // ===========================================================================
+
+  private collabActorName(member: any): string {
+    return (
+      member?.user?.profile?.displayName ||
+      member?.user?.email?.split('@')[0] ||
+      member?.nickname ||
+      'Thành viên'
+    );
+  }
+
+  /**
+   * Append one entry to the collaboration activity log. One entry per
+   * action, never collapsed per actor. Logging must never break the action
+   * itself, so failures are swallowed with a warning.
+   */
+  private async recordCollabActivity(entry: {
+    circleId: string;
+    entityType: 'POLL' | 'CALENDAR_EVENT' | 'PLANNING_SHEET';
+    entityId: string;
+    actorUserId?: string | null;
+    actorName?: string | null;
+    action: string;
+    detail?: Record<string, unknown> | null;
+  }): Promise<void> {
+    try {
+      await this.prisma.collabActivityLog.create({
+        data: {
+          circleId: entry.circleId,
+          entityType: entry.entityType,
+          entityId: entry.entityId,
+          actorUserId: entry.actorUserId ?? null,
+          actorName: entry.actorName ?? null,
+          action: entry.action,
+          detail: (entry.detail ?? undefined) as Prisma.InputJsonValue | undefined,
+        },
+      });
+    } catch (err: any) {
+      this.logger.warn(`Failed to record collab activity (${entry.action}): ${err?.message}`);
+    }
+  }
+
+  /**
+   * Read the latest activity entries for an entity in chronological order.
+   * Returns an empty list when the log is unavailable so cards keep working.
+   */
+  private async getCollabActivity(
+    entityType: 'POLL' | 'CALENDAR_EVENT' | 'PLANNING_SHEET',
+    entityId: string,
+    limit = 50,
+  ): Promise<any[]> {
+    try {
+      const rows = await this.prisma.collabActivityLog.findMany({
+        where: { entityType, entityId },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      });
+      return rows.reverse().map((row: any) => ({
+        id: row.id,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        actorUserId: row.actorUserId ?? null,
+        actorName: row.actorName ?? null,
+        action: row.action,
+        detail: row.detail ?? null,
+        createdAt:
+          row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
   /**
    * Helper: check if a user can edit wheel content during a live session.
    * Host (creator or OWNER) always has edit permission.
@@ -2802,6 +2878,16 @@ export class CircleToolsService {
       );
     }
 
+    const existingRsvp = await this.prisma.calendarEventRsvp.findUnique({
+      where: {
+        eventId_userId: {
+          eventId,
+          userId,
+        },
+      },
+      select: { status: true },
+    });
+
     const rsvp = await this.prisma.calendarEventRsvp.upsert({
       where: {
         eventId_userId: {
@@ -2825,6 +2911,21 @@ export class CircleToolsService {
         },
       },
     });
+
+    // Append-only activity log: one entry per RSVP action, so changing
+    // status twice produces two entries (issue #148).
+    if (!existingRsvp || existingRsvp.status !== dto.status) {
+      await this.recordCollabActivity({
+        circleId,
+        entityType: 'CALENDAR_EVENT',
+        entityId: eventId,
+        actorUserId: userId,
+        actorName:
+          rsvp.user?.profile?.displayName || rsvp.user?.email?.split('@')[0] || 'Thành viên',
+        action: 'EVENT_RSVP',
+        detail: { status: dto.status },
+      });
+    }
 
     const updatedEvent = await this.prisma.calendarEvent.findUnique({
       where: { id: eventId },
@@ -2909,6 +3010,7 @@ export class CircleToolsService {
             parsedContent.lastActorName = actorName;
             parsedContent.lastActorUserId = rsvp.userId;
             parsedContent.lastRsvpStatus = rsvp.status as any;
+            parsedContent.activity = await this.getCollabActivity('CALENDAR_EVENT', eventId);
 
             const updatedRaw = await this.prisma.message.update({
               where: { id: existingMessage.id },
@@ -3213,6 +3315,7 @@ export class CircleToolsService {
         lastActorName: creatorName,
         lastActorUserId: member.userId,
         rsvps: rsvpsData,
+        activity: await this.getCollabActivity('CALENDAR_EVENT', event.id),
       };
 
       // 1) Khi XÓA sự kiện (DELETED): Xóa toàn bộ tin nhắn/thẻ cũ liên quan đến sự kiện này
@@ -3279,6 +3382,7 @@ export class CircleToolsService {
             latestAction: action,
             lastActorName: creatorName,
             lastActorUserId: member.userId,
+            activity: await this.getCollabActivity('CALENDAR_EVENT', event.id),
           };
 
           const updatedRaw = await this.prisma.message.update({
@@ -3460,7 +3564,8 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy bảng kế hoạch');
     }
 
-    return sheet;
+    const activity = await this.getCollabActivity('PLANNING_SHEET', sheetId);
+    return { ...sheet, activity };
   }
 
   async createPlanningSheet(circleId: string, userId: string, dto: CreatePlanningSheetDto) {
@@ -3574,7 +3679,7 @@ export class CircleToolsService {
   }
 
   async updatePlanningSheet(circleId: string, sheetId: string, userId: string, dto: UpdatePlanningSheetDto) {
-    await this.getMemberOrThrow(circleId, userId);
+    const member = await this.getMemberOrThrow(circleId, userId);
 
     const sheet = await this.prisma.planningSheet.findFirst({
       where: { id: sheetId, circleId },
@@ -3590,6 +3695,18 @@ export class CircleToolsService {
         metadata: dto.metadata !== undefined ? (dto.metadata as any) : undefined,
       },
     });
+
+    if (dto.title !== undefined && dto.title.trim() !== sheet.title) {
+      await this.recordCollabActivity({
+        circleId,
+        entityType: 'PLANNING_SHEET',
+        entityId: sheetId,
+        actorUserId: userId,
+        actorName: this.collabActorName(member),
+        action: 'SHEET_RENAMED',
+        detail: { title: dto.title.trim() },
+      });
+    }
 
     const fullSheet = await this.getPlanningSheetById(circleId, sheetId, userId);
     this.chatGateway?.broadcastSheetStructureUpdated(circleId, fullSheet);
@@ -3712,7 +3829,7 @@ export class CircleToolsService {
   }
 
   async addSheetRow(circleId: string, sheetId: string, userId: string, dto: AddSheetRowDto) {
-    await this.getMemberOrThrow(circleId, userId);
+    const member = await this.getMemberOrThrow(circleId, userId);
 
     const sheet = await this.prisma.planningSheet.findFirst({
       where: { id: sheetId, circleId },
@@ -3746,13 +3863,23 @@ export class CircleToolsService {
       }
     });
 
+    await this.recordCollabActivity({
+      circleId,
+      entityType: 'PLANNING_SHEET',
+      entityId: sheetId,
+      actorUserId: userId,
+      actorName: this.collabActorName(member),
+      action: 'SHEET_ROW_ADDED',
+      detail: { rowIndex: nextRowIndex },
+    });
+
     const updatedSheet = await this.getPlanningSheetById(circleId, sheetId, userId);
     this.chatGateway?.broadcastSheetStructureUpdated(circleId, updatedSheet);
     return updatedSheet;
   }
 
   async deleteSheetRow(circleId: string, sheetId: string, rowId: string, userId: string) {
-    await this.getMemberOrThrow(circleId, userId);
+    const member = await this.getMemberOrThrow(circleId, userId);
 
     const row = await this.prisma.sheetRow.findFirst({
       where: { id: rowId, sheetId },
@@ -3785,6 +3912,16 @@ export class CircleToolsService {
           });
         }
       }
+    });
+
+    await this.recordCollabActivity({
+      circleId,
+      entityType: 'PLANNING_SHEET',
+      entityId: sheetId,
+      actorUserId: userId,
+      actorName: this.collabActorName(member),
+      action: 'SHEET_ROW_DELETED',
+      detail: { rowIndex: row.rowIndex },
     });
 
     const updatedSheet = await this.getPlanningSheetById(circleId, sheetId, userId);
@@ -3830,6 +3967,22 @@ export class CircleToolsService {
         },
       },
     });
+
+    if (dto.cellValue !== cell.cellValue) {
+      const column = await this.prisma.sheetColumn.findUnique({
+        where: { id: cell.columnId },
+        select: { columnTitle: true },
+      });
+      await this.recordCollabActivity({
+        circleId,
+        entityType: 'PLANNING_SHEET',
+        entityId: sheetId,
+        actorUserId: userId,
+        actorName: this.collabActorName(member),
+        action: 'SHEET_CELL_UPDATED',
+        detail: { columnId: cell.columnId, columnTitle: column?.columnTitle ?? '' },
+      });
+    }
 
     this.chatGateway?.broadcastSheetCellUpdated(circleId, {
       circleId,
@@ -3906,6 +4059,16 @@ export class CircleToolsService {
           },
         },
       },
+    });
+
+    await this.recordCollabActivity({
+      circleId,
+      entityType: 'PLANNING_SHEET',
+      entityId: sheetId,
+      actorUserId: userId,
+      actorName: this.collabActorName(member),
+      action: 'SHEET_SHARED',
+      detail: { title: sheet.title },
     });
 
     this.chatGateway?.broadcastNewMessage(targetChannel.id, message);
@@ -4225,6 +4388,33 @@ export class CircleToolsService {
     const userVotedOptionIds = userVotes.map((v) => v.optionId);
     const userVotedOptionId = userVotedOptionIds[0] || null;
 
+    // Append-only activity log (issue #148): stored per-action entries,
+    // merged with the deadline-change history recorded on the poll itself
+    // (playbook COL-15 requires deadline changes to be shown on the poll).
+    const storedActivity = await this.getCollabActivity('POLL', pollId);
+    const deadlineActivity = (Array.isArray(poll.deadlineChanges) ? poll.deadlineChanges : []).map(
+      (change: any, idx: number) => ({
+        id: `deadline-${idx}-${change.changedAt}`,
+        entityType: 'POLL',
+        entityId: pollId,
+        actorUserId: null,
+        actorName: null,
+        action: 'POLL_DEADLINE_CHANGED',
+        detail: { deadline: change.deadline ?? null },
+        createdAt: change.changedAt,
+      }),
+    );
+    let activity = [...storedActivity, ...deadlineActivity].sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    );
+    if (poll.isAnonymous) {
+      // Anonymous polls must never expose who voted for what (COL-14):
+      // vote entries are dropped and actor identity is stripped.
+      activity = activity
+        .filter((entry) => entry.action !== 'POLL_VOTED')
+        .map((entry) => ({ ...entry, actorUserId: null, actorName: null }));
+    }
+
     const { votes, ...details } = poll;
     return {
       ...details,
@@ -4232,6 +4422,7 @@ export class CircleToolsService {
       totalVotes,
       userVotedOptionId,
       userVotedOptionIds,
+      activity,
       options: poll.options.map((opt) => {
         const voteCount = opt.votes.length;
         const percentage = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
@@ -4410,6 +4601,7 @@ export class CircleToolsService {
 
   async votePoll(circleId: string, pollId: string, userId: string, dto: VotePollDto) {
     const member = await this.getMemberOrThrow(circleId, userId);
+    const recordedVoteOptions: Array<{ optionId: string; optionText: string }> = [];
 
     const recorded = await this.runPollTransaction(async (tx) => {
       const poll = await tx.groupPoll.findFirst({
@@ -4447,8 +4639,31 @@ export class CircleToolsService {
       await tx.pollVote.createMany({
         data: optionIds.map((optionId) => ({ pollId, optionId, memberId: member.id })),
       });
+      recordedVoteOptions.push(
+        ...optionIds.map((optionId) => ({
+          optionId,
+          optionText: poll.options.find((option) => option.id === optionId)?.optionText ?? '',
+        })),
+      );
       return true;
     });
+
+    // Append-only activity log: one entry per voted option in this
+    // submission (issue #148 — per action, never collapsed per member).
+    if (recorded) {
+      const actorName = this.collabActorName(member);
+      for (const vote of recordedVoteOptions) {
+        await this.recordCollabActivity({
+          circleId,
+          entityType: 'POLL',
+          entityId: pollId,
+          actorUserId: userId,
+          actorName,
+          action: 'POLL_VOTED',
+          detail: { optionId: vote.optionId, optionText: vote.optionText },
+        });
+      }
+    }
 
     const updatedPoll = await this.getPollById(circleId, pollId, userId);
     if (recorded) this.chatGateway?.broadcastPollVoted(circleId, { id: updatedPoll.id });
