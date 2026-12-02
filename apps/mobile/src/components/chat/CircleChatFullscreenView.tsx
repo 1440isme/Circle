@@ -818,6 +818,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
       <View style={{ width: '100%', alignItems: 'center', marginVertical: 8, paddingHorizontal: 12 }}>
         <MobileChatPlanningCard
           payload={planningSheetData}
+          circleId={msg.circleId || circleId || ''}
           colors={colors}
           isDark={isDark}
           onPressSheet={(sheetId) => {

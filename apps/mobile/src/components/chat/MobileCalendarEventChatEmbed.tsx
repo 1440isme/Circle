@@ -33,13 +33,14 @@ import {
   respondCalendarEventRsvpApi,
   updateCalendarEventApi,
 } from '../../services/circle-tools.service';
-import { EventRsvpStatus } from '@circle/types';
+import { EventRsvpStatus, CollabActivityEntry } from '@circle/types';
 import {
   parseEventRecurrence,
   formatRecurrenceSummary,
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
+  formatCollabActivityLog,
 } from '@circle/shared';
 
 interface CalendarEmbedData {
@@ -59,6 +60,7 @@ interface CalendarEmbedData {
   lastActorUserId?: string;
   lastRsvpStatus?: EventRsvpStatus;
   isCancelled?: boolean;
+  activity?: CollabActivityEntry[];
   rsvps?:
     | {
         yesCount?: number;
@@ -134,7 +136,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   const effectiveColors = { ...themeColors, ...colors };
   const authUserId = useAuthStore((s) => s.user?.id);
   const effectiveUserId = currentUserId || authUserId;
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
 
   const data = useMemo<CalendarEmbedData | null>(() => {
     if (propData) return propData;
@@ -668,8 +670,40 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       : lastAction.actorName;
     return log.actorName !== actorName;
   });
+  // Per-action activity log recorded by the server (issue #148). When the
+  // payload carries it, the footer replays every RSVP action in order
+  // instead of deriving one line per member from the current RSVP state.
+  // The newest RSVP is already narrated by the system line below, so its
+  // duplicate is dropped — the same rule the derived logs used.
+  const serverActivityLogs = useMemo(() => {
+    const entries = data?.activity;
+    if (!entries) return null;
+    let visible = entries;
+    if (lastAction.type === 'RSVP_UPDATED') {
+      const reversedIdx = [...entries]
+        .reverse()
+        .findIndex(
+          (entry) =>
+            entry.action === 'EVENT_RSVP' &&
+            (entry.detail as any)?.status === lastAction.rsvpStatus &&
+            (!lastAction.actorUserId || entry.actorUserId === lastAction.actorUserId),
+        );
+      if (reversedIdx !== -1) {
+        const dropIdx = entries.length - 1 - reversedIdx;
+        visible = entries.filter((_, idx) => idx !== dropIdx);
+      }
+    }
+    return formatCollabActivityLog(visible, {
+      t,
+      currentUserId: effectiveUserId,
+      locale,
+      eventTitle:
+        eventTitle || data?.eventTitle || (data as any)?.title || t.collab.calendarEventFallback || 'lịch hẹn',
+    });
+  }, [data?.activity, data?.eventTitle, eventTitle, lastAction, effectiveUserId, t, locale]);
+
   const eventLogs = [
-    ...visibleRsvpLogs,
+    ...(serverActivityLogs ?? visibleRsvpLogs),
     { id: 'latest-event-activity', text: systemMessageText },
   ];
   const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(-1);

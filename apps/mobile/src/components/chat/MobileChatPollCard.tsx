@@ -14,6 +14,7 @@ import { getPollApi, votePollApi } from '../../services/circle-tools.service';
 import { ApiError } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity } from '@circle/types';
+import { formatCollabActivityLog } from '@circle/shared';
 import { MobileChatActivityCard } from './MobileChatActivityCard';
 
 interface MobileChatPollCardProps {
@@ -35,7 +36,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
 }) => {
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
   const user = useAuthStore((s) => s.user);
 
   const [poll, setPoll] = useState<GroupPollEntity | null>(null);
@@ -131,9 +132,19 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     ? ballot.includes(id) ? ballot.filter((selected) => selected !== id) : [...ballot, id]
     : [id]);
 
-  // Compute vote interaction logs
+  // Per-action activity log recorded by the server (issue #148): one line
+  // per action, in order. Falls back to logs derived from the current
+  // votes for polls that have no recorded activity yet.
   const voteLogs = useMemo(() => {
-    if (!poll?.options || poll.isAnonymous) return [];
+    if (!poll) return [];
+    if (poll.activity) {
+      return formatCollabActivityLog(poll.activity, {
+        t,
+        currentUserId: user?.id,
+        locale,
+      });
+    }
+    if (!poll.options || poll.isAnonymous) return [];
     const logs: Array<{ id: string; text: string }> = [];
     poll.options.forEach((opt: any) => {
       (opt.votes || []).forEach((v: any) => {
@@ -153,7 +164,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
       });
     });
     return logs;
-  }, [poll?.options, poll?.isAnonymous, user?.id, t]);
+  }, [poll, user?.id, t, locale]);
 
   if (isDeleted) {
     return (
