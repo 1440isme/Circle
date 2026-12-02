@@ -8491,3 +8491,54 @@
 - **AI Errors / Hallucinations Found:** 1 lỗi format (dòng log thêm/xóa dòng của bảng kế hoạch chưa thay `{actor}`) — phát hiện nhờ test mới và đã sửa trước khi chốt.
 - **Commit:** (xem Pull Request)
 - **PR:** (tạo sau entry này, issue #148)
+
+## AI-0235: Pinned Message Bar, One Shared Pill Component, Native iOS 26 Pill Navigation (#149)
+
+- **Date:** 2026-12-02 14:12:22 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #149
+- **Purpose:** Ba cải tiến nhất quán UI theo yêu cầu trực tiếp của Trương Công Bình, làm trên cùng nhánh `feat/148-chat-activity-log`:
+  1. **Thanh ghim dưới header chat (Web & Mobile):** Trước đây tin ghim chỉ xem được qua nút ghim trên header (web) hoặc menu "..." (mobile) mở modal. Thêm 1 dòng mảnh ngay dưới header — web là pill kính nổi cùng cột với header capsule, mobile là pill nổi tại `headerHeight + 8` và cộng thêm 42px paddingTop cho danh sách tin — hiện tin ghim mới nhất (pins trả về theo pinnedAt desc) gồm tên người gửi + xem trước nội dung/tên file/nhãn thoại; bấm vào mở danh sách ghim sẵn có; có badge `+N` khi có nhiều tin ghim; không có tin ghim thì không hiện thanh.
+  2. **Một component Pill duy nhất cho mọi tab (Web & Mobile):** Tạo `Pill` / `PillGroup` / `PillSegment` (web, `apps/web/src/components/ui/Pill.tsx`) và `MobilePill` / `MobilePillGroup` / `MobilePillSegment` (mobile, `apps/mobile/src/components/common/MobilePill.tsx`) lấy form pill của tab phương tiện (Albums) làm chuẩn — h-9/36pt, bo tròn full, nền kính/surface, viền hairline, chữ bold — kèm variant primary/tint/success/warning/muted và size md/sm. Áp dụng cho pill chi tiết kế hoạch (toolbar bảng, pill trạng thái ô done/in-progress/todo, nút tạo bảng) và pill phụ của các tab Albums, Calendar, Poll, Wheel, Location, Anonymous ở cả web và mobile. Riêng mobile, header các tab vẫn dùng `MobileUtilityHeader` dùng chung như trước.
+  3. **MobilePillNavigation native iOS 26 (độc lập, mobile):** Cài `expo-glass-effect` (~58.0.6, khớp Expo SDK 58 của dự án); khi máy hỗ trợ Liquid Glass (iOS 26+) và app đang ở uiStyle glass, dock điều hướng của home và moment render bằng `GlassView` native (UIVisualEffectView) với colorScheme theo theme, item đang chọn có capsule "lens" kiểu iOS 26; iOS cũ/Android fallback về expo-blur hoặc surface với cùng hình học. API component giữ nguyên nên không sửa call-site. Lưu ý: module native này cần build lại dev/EAS build mới chạy trên máy thật.
+- **Prompt Summary:** Yêu cầu của Trương Công Bình: ghim tin nhắn hiển thị ở ngoài 1 dòng line tinh tế dưới header của chat, vẫn tuân thủ design chung; pill của file phương tiện match với pill của chi tiết kế hoạch — dùng chung form component của file phương tiện áp lên pill của chi tiết kế hoạch; mọi pill phụ của các tab dùng 1 component duy nhất để chuẩn thiết kế; và một việc độc lập: pill của home app mobile và moment đang rất xấu, muốn làm native của iOS 26-27. Toàn bộ làm trên 1 nhánh `feat/148-chat-activity-log`, code thẳng rồi xem kết quả sau (không dựng bản xem trước).
+- **Files Affected:**
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/web/src/components/chat/ChannelChatView.tsx`
+  - `apps/web/src/components/ui/Pill.tsx`
+  - `apps/web/src/components/tools/CircleAlbumsView.tsx`
+  - `apps/web/src/components/tools/CirclePlanningView.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/src/components/tools/CircleWheelView.tsx`
+  - `apps/web/src/components/tools/CircleLocationView.tsx`
+  - `apps/web/src/components/tools/CircleAnonymousView.tsx`
+  - `apps/mobile/package.json`
+  - `package-lock.json`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/common/MobilePill.tsx`
+  - `apps/mobile/src/components/common/MobilePillNavigation.tsx`
+  - `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+  - `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/tools/MobileLocationView.tsx`
+  - `apps/mobile/src/components/tools/MobileAnonymousView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% phần triển khai: thanh ghim web/mobile, component Pill/MobilePill và việc áp dụng vào các tab, viết lại MobilePillNavigation theo native iOS 26, key i18n và kiểm chứng.
+- **Human Modifications:** Yêu cầu nghiệp vụ và quyết định phạm vi (làm trên 1 nhánh, code thẳng không xem trước) do Trương Công Bình đặt ra; chờ Ninh Thị Mỹ Hạnh peer review trên Pull Request.
+- **Verification Method:**
+  - `npx tsc --noEmit` apps/web: 0 errors.
+  - `npx tsc --noEmit` apps/mobile: 0 errors.
+  - `npx tsc` build `@circle/shared`: 0 errors.
+  - `npx jest` (apps/backend, các suite chạy được trong sandbox): 4/4 suites, 37/37 tests passed (không đổi backend trong đợt này, chạy lại để chắc không hồi quy).
+  - `bash ./scripts/check-secrets.sh`: passed (xem bản ghi sau khi stage).
+  - `bash ./scripts/check-agent-map.sh`: passed (xem bản ghi sau khi stage).
+  - `bash ./scripts/verify-ai-log.sh`: passed (AI-0235).
+- **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/playbooks/05-chat.md`, `agentic/playbooks/cross-cutting-gate.md`, tài liệu `expo-glass-effect` (GlassView / isLiquidGlassAvailable) trong bản cài ~58.0.6.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets. Thanh ghim dùng lại query pins sẵn có (đã qua kiểm tra membership ở backend), không thêm endpoint mới.
+- **AI Errors / Hallucinations Found:** Không có. (Một lỗi type ReactNode hai bản @types/react ở MobilePill đã được sửa bằng cách dùng `ViewProps['children']` như MobileUtilityHeader.)
+- **Commit:** (xem Pull Request)
+- **PR:** (tạo sau, issue #149 — cùng nhánh feat/148-chat-activity-log theo yêu cầu của Bình)
