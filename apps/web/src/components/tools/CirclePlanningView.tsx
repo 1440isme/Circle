@@ -54,6 +54,10 @@ import { PlanningSheetEntity, SheetCellEntity } from '@circle/types';
 import { useAuthStore } from '../../stores/auth.store';
 import { ConfirmModal } from '../ui/ConfirmModal';
 import { Pill } from '../ui/Pill';
+import { Button } from '../ui/Button';
+import { NoticeBanner } from '../ui/NoticeBanner';
+import { EmptyState } from '../ui/EmptyState';
+import { TextInput } from '../ui/TextInput';
 import {
   ALL_EXPENSE_PARTICIPANTS,
   computePlanningSheetSummary,
@@ -1459,15 +1463,9 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
         {/* Spreadsheet Content Area */}
         <div className="flex-1 overflow-auto p-6 pt-28 lg:pt-20 pb-28 bg-transparent">
           {planningError && (
-            <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{planningError}</span>
-              </div>
-              <button type="button" onClick={() => setPlanningError(null)} className="p-1">
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <NoticeBanner variant="error" onClose={() => setPlanningError(null)} className="mb-4 max-w-5xl mx-auto">
+              {planningError}
+            </NoticeBanner>
           )}
 
           {isLoadingDetail ? (
@@ -1965,26 +1963,20 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                 </div>
 
                 {modalError && (
-                  <div className="flex items-center gap-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                    <span>{modalError}</span>
-                  </div>
+                  <NoticeBanner variant="error">{modalError}</NoticeBanner>
                 )}
                 <div className="flex justify-end gap-2.5 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddColumnModalOpen(false)}
-                    className="px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-hover rounded-full transition-all active:scale-95 cursor-pointer"
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => setIsAddColumnModalOpen(false)}>
                     {t.common.cancel}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
+                    size="sm"
+                    className="px-5"
                     disabled={addColumnMutation.isPending}
-                    className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                   >
                     {addColumnMutation.isPending ? t.common.loading : t.collab.addColumn}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
@@ -2052,20 +2044,17 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                 </div>
 
                 <div className="flex justify-end gap-2.5 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditingColumn(null)}
-                    className="px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-hover rounded-full transition-all active:scale-95 cursor-pointer"
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => setEditingColumn(null)}>
                     {t.common.cancel}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
+                    size="sm"
+                    className="px-5"
                     disabled={updateColumnMutation.isPending}
-                    className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                   >
                     {updateColumnMutation.isPending ? t.common.loading : t.common.save}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
@@ -2132,15 +2121,9 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
       {/* Sheet Grid Cards */}
       <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
         {planningError && (
-          <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{planningError}</span>
-            </div>
-            <button type="button" onClick={() => setPlanningError(null)} className="p-1">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          <NoticeBanner variant="error" onClose={() => setPlanningError(null)} className="mb-4 max-w-5xl mx-auto">
+            {planningError}
+          </NoticeBanner>
         )}
 
         {isLoadingSheets ? (
@@ -2148,14 +2131,12 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
             <Loader2 className="w-8 h-8 animate-spin text-circle-sage dark:text-circle-dark-primary" />
           </div>
         ) : sheets.length === 0 ? (
-          <div className="h-80 max-w-3xl mx-auto flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-circle-hairline dark:border-circle-dark-border rounded-3xl bg-white/70 dark:bg-circle-dark-canvas/70">
-            <Table className="w-10 h-10 text-circle-sage dark:text-circle-dark-primary opacity-75 mb-4" />
-            <h3 className="text-base font-bold text-circle-charcoal dark:text-circle-dark-text mb-1">
-              {t.collab.sheetEmptyTitle}
-            </h3>
-            <p className="text-xs text-circle-slate dark:text-circle-dark-muted max-w-sm mb-5">
-              {t.collab.sheetEmptyDesc}
-            </p>
+          <EmptyState
+            className="h-80 max-w-3xl mx-auto"
+            icon={<Table className="w-7 h-7" />}
+            title={t.collab.sheetEmptyTitle}
+            description={t.collab.sheetEmptyDesc}
+          >
             <Pill
               variant="primary"
               className="px-5"
@@ -2169,7 +2150,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
               <Plus className="w-4 h-4" />
               <span>{t.collab.createFirstSheet}</span>
             </Pill>
-          </div>
+          </EmptyState>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 max-w-5xl mx-auto">
             {sheets.map((sheet) => {
@@ -2324,41 +2305,29 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                 })}
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
-                  {t.collab.sheetTitlePlaceholder}
-                </label>
-                <input
-                  type="text"
-                  value={newSheetTitle}
-                  onChange={(e) => setNewSheetTitle(e.target.value)}
-                  placeholder={getTemplateDefaultTitle(selectedTemplate) || t.collab.sheetTitlePlaceholder}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
-                />
-              </div>
+              <TextInput
+                label={t.collab.sheetTitlePlaceholder}
+                value={newSheetTitle}
+                onChange={setNewSheetTitle}
+                placeholder={getTemplateDefaultTitle(selectedTemplate) || t.collab.sheetTitlePlaceholder}
+              />
 
               {modalError && (
-                <div className="flex items-center gap-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>{modalError}</span>
-                </div>
+                <NoticeBanner variant="error">{modalError}</NoticeBanner>
               )}
 
               <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-hover rounded-full transition-all active:scale-95 cursor-pointer"
-                >
+                <Button variant="ghost" size="sm" onClick={() => setIsCreateModalOpen(false)}>
                   {t.common.cancel}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
+                  size="sm"
+                  className="px-5"
                   disabled={createSheetMutation.isPending}
-                  className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {createSheetMutation.isPending ? t.common.loading : t.collab.createSheet}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

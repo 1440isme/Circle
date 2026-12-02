@@ -52,6 +52,7 @@ import { useUploadMedia } from '../../hooks/use-upload-media';
 import { PhotoEntity } from '@circle/types';
 import { ConfirmModal } from '../ui/ConfirmModal';
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
+import { Button } from '../ui/Button';
 
 interface CircleAlbumsViewProps {
   circleId: string;
@@ -3049,25 +3050,26 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               )}
 
               <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     setIsCreateModalOpen(false);
                     setCreateError(null);
                   }}
-                  className="rounded-full px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all active:scale-95 cursor-pointer"
                 >
                   {t.common.cancel}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
+                  size="sm"
+                  className="px-5"
                   disabled={createAlbumMutation.isPending || !newTitle.trim()}
-                  className="rounded-full bg-circle-primary hover:bg-circle-sage px-5 h-9 text-xs sm:text-sm font-bold text-white shadow-sm transition-all disabled:opacity-50 active:scale-95 cursor-pointer"
                 >
                   {createAlbumMutation.isPending
                     ? t.collab.albumCreating
                     : t.collab.albumCreateSubmit}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

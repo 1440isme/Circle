@@ -40,6 +40,7 @@ import { MessageType } from '@circle/types';
 import { calculateDistanceMeters, formatDistance } from '@circle/shared';
 import { LocationSearchInput } from './LocationSearchInput';
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
+import { Button } from '../ui/Button';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
@@ -769,20 +770,17 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
               </p>
 
               <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsMeetingPointModalOpen(false)}
-                  className="px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-hover rounded-full transition-all active:scale-95 cursor-pointer"
-                >
+                <Button variant="ghost" size="sm" onClick={() => setIsMeetingPointModalOpen(false)}>
                   {t.common.cancel}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
+                  size="sm"
+                  className="px-5"
                   disabled={setMeetingPointMutation.isPending}
-                  className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {setMeetingPointMutation.isPending ? t.common.loading : t.common.save}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

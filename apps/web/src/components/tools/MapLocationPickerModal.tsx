@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Search, MapPin, X, LocateFixed, Check, Loader2 } from 'lucide-react';
+import { Button } from '../ui/Button';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
@@ -601,22 +602,18 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all active:scale-95 cursor-pointer"
-            >
+            <Button variant="ghost" size="sm" onClick={onClose}>
               Hủy
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              size="sm"
+              className="px-4"
               disabled={!selectedPlace || isReverseGeocoding}
               onClick={handleConfirm}
-              className="inline-flex items-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-white px-4 h-9 text-xs sm:text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs active:scale-95 cursor-pointer"
             >
               <Check className="h-3.5 w-3.5" />
               <span>Chọn địa điểm này</span>
-            </button>
+            </Button>
           </div>
         </div>
       </div>

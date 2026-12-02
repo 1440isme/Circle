@@ -30,6 +30,9 @@ import { getSocket } from '../../lib/socket';
 import { GroupPollEntity, UpdatePollInput } from '@circle/types';
 import { formatPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
 import { Pill } from '../ui/Pill';
+import { Button } from '../ui/Button';
+import { NoticeBanner } from '../ui/NoticeBanner';
+import { EmptyState } from '../ui/EmptyState';
 
 interface CirclePollViewProps {
   circleId: string;
@@ -280,20 +283,9 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
       {/* Poll Cards List (Scroll-under content with safe top padding) */}
       <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
         {pollError && (
-          <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{pollError}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPollError(null)}
-              className="p-1 hover:opacity-75"
-              aria-label={t.common.close}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          <NoticeBanner variant="error" onClose={() => setPollError(null)} className="mb-4 max-w-5xl mx-auto">
+            {pollError}
+          </NoticeBanner>
         )}
 
         {isLoadingPolls ? (
@@ -301,19 +293,17 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
             <Loader2 className="w-8 h-8 animate-spin text-circle-sage dark:text-circle-dark-primary" />
           </div>
         ) : polls.length === 0 ? (
-          <div className="h-80 max-w-3xl mx-auto flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-circle-hairline dark:border-circle-dark-border rounded-3xl bg-white/70 dark:bg-circle-dark-canvas/70">
-            <Vote className="w-9 h-9 text-circle-sage dark:text-circle-dark-primary opacity-75 mb-3" />
-            <h3 className="text-base font-bold text-circle-charcoal dark:text-circle-dark-text mb-1">
-              {t.collab.pollEmptyTitle}
-            </h3>
-            <p className="text-xs text-circle-slate dark:text-circle-dark-muted max-w-sm mb-5">
-              {t.collab.pollEmptyDesc}
-            </p>
+          <EmptyState
+            className="h-80 max-w-3xl mx-auto"
+            icon={<Vote className="w-7 h-7" />}
+            title={t.collab.pollEmptyTitle}
+            description={t.collab.pollEmptyDesc}
+          >
             <Pill variant="primary" className="px-5" onClick={handleOpenCreateModal}>
               <Plus className="h-4 w-4" />
               <span>{t.collab.pollCreateFirst}</span>
             </Pill>
-          </div>
+          </EmptyState>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
             {polls.map((poll) => {
@@ -739,27 +729,21 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
               </div>
 
               {createError && (
-                <div className="flex items-center gap-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>{createError}</span>
-                </div>
+                <NoticeBanner variant="error">{createError}</NoticeBanner>
               )}
 
               <div className="flex justify-end gap-2.5 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-hover rounded-full transition-all active:scale-95 cursor-pointer"
-                >
+                <Button variant="ghost" size="sm" onClick={() => setIsCreateModalOpen(false)}>
                   {t.common.cancel}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
+                  size="sm"
+                  className="px-5"
                   disabled={isSaving || editEnded}
-                  className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {editingPoll ? t.common.save : isSaving ? t.collab.pollCreating : t.collab.createPoll}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

@@ -35,6 +35,7 @@ import { CustomRecurrenceModal } from './CustomRecurrenceModal';
 import { CircleEventDetailModal } from './CircleEventDetailModal';
 import { useAuth } from '../../context/AuthContext';
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
+import { IconButton } from '../ui/IconButton';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import {
@@ -2243,15 +2244,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                     )}
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={handleOpenSearch}
-                    className="inline-flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text transition-all active:scale-95 cursor-pointer"
-                    title="Tìm kiếm sự kiện"
-                    aria-label="Tìm kiếm sự kiện"
-                  >
+                  <IconButton onClick={handleOpenSearch} title="Tìm kiếm sự kiện" ariaLabel="Tìm kiếm sự kiện">
                     <Search className="h-4 w-4" />
-                  </button>
+                  </IconButton>
                 )}
 
                 <Pill className="px-4" onClick={goToToday}>

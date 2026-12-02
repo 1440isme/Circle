@@ -36,6 +36,7 @@ import { MessageList } from './MessageList';
 import { apiRequest } from '../../lib/api';
 import { ChatComposer } from './ChatComposer';
 import { PinnedMessagesModal } from './PinnedMessagesModal';
+import { IconButton } from '../ui/IconButton';
 import { ClearChatModal } from './ClearChatModal';
 import { LiveWheelOverlay } from './LiveWheelOverlay';
 
@@ -494,69 +495,60 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
           {/* Channel Action Controls: Mobile Call icons & Pinned */}
           <div className="flex items-center gap-1.5 shrink-0">
             <div className="flex xl:hidden items-center gap-1">
-              <button
-                type="button"
+              <IconButton
+                variant="plain"
+                size="sm"
                 onClick={() => handleStartCall(CallType.AUDIO)}
                 disabled={initiateCallMutation.isPending}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80 transition-colors active:scale-95"
                 title={t.calls.startAudioCallTooltip}
               >
                 <Phone className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
+              </IconButton>
+              <IconButton
+                variant="plain"
+                size="sm"
                 onClick={() => handleStartCall(CallType.VIDEO)}
                 disabled={initiateCallMutation.isPending}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80 transition-colors active:scale-95"
                 title={t.calls.startVideoCallTooltip}
               >
                 <Video className="h-4 w-4" />
-              </button>
+              </IconButton>
             </div>
 
-            <button
-              type="button"
+            <IconButton
+              variant="plain"
+              size="sm"
+              active={isSearchOpen}
               onClick={() => {
                 setIsSearchOpen(!isSearchOpen);
                 if (isSearchOpen) setSearchQuery('');
               }}
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors active:scale-95 ${
-                isSearchOpen
-                  ? 'bg-circle-primary/15 text-circle-sage dark:text-circle-dark-primary'
-                  : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80'
-              }`}
               title={t.chat.searchPlaceholder}
             >
               <Search className="h-4 w-4" />
-            </button>
+            </IconButton>
 
-            <button
-              type="button"
+            <IconButton
+              variant="plain"
+              size="sm"
+              active={pinnedMessages.length > 0}
               onClick={() => setIsPinnedModalOpen(true)}
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors active:scale-95 ${
-                pinnedMessages.length > 0
-                  ? 'text-circle-sage dark:text-circle-dark-primary bg-circle-primary/15 hover:bg-circle-primary/25'
-                  : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80'
-              }`}
               title={pinnedMessages.length > 0 ? `${pinnedMessages.length} ${t.chat.pinnedBadge}` : t.chat.pinnedBadge}
             >
               <Pin className={`h-4 w-4 ${pinnedMessages.length > 0 ? 'fill-current' : ''}`} />
-            </button>
+            </IconButton>
 
             {/* Header Options Menu (More options: Clear Chat, etc.) */}
             <div className="relative">
-              <button
-                type="button"
+              <IconButton
+                variant="plain"
+                size="sm"
+                active={isHeaderMenuOpen}
                 onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
-                className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors active:scale-95 ${
-                  isHeaderMenuOpen
-                    ? 'bg-circle-primary/15 text-circle-sage dark:text-circle-dark-primary'
-                    : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80'
-                }`}
                 title={t.chat.moreChatOptions}
               >
                 <MoreVertical className="h-4 w-4" />
-              </button>
+              </IconButton>
 
               {isHeaderMenuOpen && (
                 <>
