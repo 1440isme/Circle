@@ -52,7 +52,8 @@ import {
   useActiveCallQuery,
   useInitiateCallMutation,
 } from '../../src/hooks/use-call-queries';
-import { useEdgeSwipeDismiss } from '../../src/hooks/use-edge-swipe';
+import { EdgeSwipeBack } from '../../src/components/common/EdgeSwipeBack';
+import { PagerLockContext } from '../../src/context/PagerLockContext';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '../../src/services/sound.service';
 import { subscribeSocketConnection, getMobileSocket } from '../../src/services/socket';
 import { CallType, CallSessionDetailEntity } from '@circle/types';
@@ -141,6 +142,7 @@ export default function CircleWorkspaceScreen() {
   const [momentsHistoryViewMode, setMomentsHistoryViewMode] = useState<'month' | 'map'>('month');
 
   const horizontalPagerRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const [pagerLocked, setPagerLocked] = useState(false);
   const toolSubLevelBackRef = useRef<(() => boolean) | null>(null);
 
   const updateActiveSection = useCallback((section: WorkspaceSection, animate = true) => {
@@ -197,8 +199,6 @@ export default function CircleWorkspaceScreen() {
     exitWorkspace();
   }, [selectedTool, activeSection, handleSectionSelect, exitWorkspace]);
 
-  const edgePan = useEdgeSwipeDismiss({ onDismiss: handleHierarchicalBack });
-  const toolEdgePan = useEdgeSwipeDismiss({ onDismiss: handleHierarchicalBack });
 
   useFocusEffect(useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -349,7 +349,12 @@ export default function CircleWorkspaceScreen() {
   const currentCircleMember = members.find((m: any) => (m.user?.id || m.userId) === user?.id);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.canvas }]} {...edgePan.panHandlers}>
+    <PagerLockContext.Provider value={{ locked: pagerLocked, setLocked: setPagerLocked }}>
+    <EdgeSwipeBack
+      onBack={handleHierarchicalBack}
+      enabled={selectedTool === 'menu' && activeSection !== 'chat'}
+    >
+    <View style={[styles.container, { backgroundColor: colors.canvas }]}>
       <Stack.Screen options={{ gestureEnabled: false, headerShown: false }} />
 
       {/* Circle identity and direct destinations stay anchored above the workspace. */}
@@ -476,6 +481,7 @@ export default function CircleWorkspaceScreen() {
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={handleHorizontalScrollEnd}
         keyboardShouldPersistTaps="handled"
+        scrollEnabled={!pagerLocked}
         style={{ flex: 1 }}
         contentContainerStyle={{ flexGrow: 1 }}
       >
@@ -660,7 +666,7 @@ export default function CircleWorkspaceScreen() {
         presentationStyle="fullScreen"
         onRequestClose={handleHierarchicalBack}
       >
-        <View style={{ flex: 1, backgroundColor: colors.canvas }} {...toolEdgePan.panHandlers}>
+        <EdgeSwipeBack onBack={handleHierarchicalBack}>
           {selectedTool !== 'album' && selectedTool !== 'calendar' &&
             selectedTool !== 'anonymous' && (
             <View
@@ -742,7 +748,7 @@ export default function CircleWorkspaceScreen() {
               />
             ) : null}
           </View>
-        </View>
+        </EdgeSwipeBack>
       </Modal>
 
       {activeCallStageSession && (
@@ -753,6 +759,8 @@ export default function CircleWorkspaceScreen() {
         />
       )}
     </View>
+    </EdgeSwipeBack>
+    </PagerLockContext.Provider>
   );
 }
 

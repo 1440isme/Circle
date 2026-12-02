@@ -12,7 +12,6 @@ import {
   KeyboardAvoidingView,
   Linking,
   Modal,
-  PanResponder,
   Animated,
   Keyboard,
   useWindowDimensions,
@@ -122,7 +121,9 @@ import {
   useInitiateCallMutation,
   useJoinCallMutation,
 } from '../../hooks/use-call-queries';
-import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { EdgeSwipeBack } from '../common/EdgeSwipeBack';
+import { usePagerLock } from '../../context/PagerLockContext';
 import { useCircleAttachment } from '../../services/circle-attachment.service';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
 import { subscribeSocketConnection, sendMobileMessageRead, getMobileSocket } from '../../services/socket';
@@ -699,47 +700,50 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onStartShouldSetPanResponderCapture: () => false,
-      onMoveShouldSetPanResponder: (_, gestureState) => {
-        return gestureState.dx > 25 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 2;
-      },
-      onMoveShouldSetPanResponderCapture: () => false,
-      onPanResponderTerminationRequest: () => true,
-      onPanResponderMove: (_, gestureState) => {
-        if (gestureState.dx > 0) {
-          const cappedDx = Math.min(gestureState.dx, 65);
-          translateX.setValue(cappedDx);
-          if (gestureState.dx > 35 && !hasVibratedOnSwipe.current) {
-            hasVibratedOnSwipe.current = true;
-            triggerSelectionHaptic();
-          } else if (gestureState.dx <= 35) {
-            hasVibratedOnSwipe.current = false;
-          }
+  // Swipe-to-reply: a native pan recognizer (RNGH) instead of the old
+  // PanResponder, whose responder negotiation fought with the message list
+  // and the workspace tab pager. It activates only on a clearly rightward,
+  // mostly-horizontal drag, fails fast on vertical/leftward drags so the
+  // list and pager keep those gestures, and locks the pager while active.
+  const { setLocked: setPagerLocked } = usePagerLock();
+  const springBack = useCallback(() => {
+    Animated.spring(translateX, {
+      toValue: 0,
+      useNativeDriver: true,
+      bounciness: 6,
+    }).start();
+  }, [translateX]);
+  const replyPan = usePanGesture({
+    activeOffsetX: [-10000, 14],
+    failOffsetX: [-30, 10000],
+    failOffsetY: [-14, 14],
+    onActivate: () => {
+      setPagerLocked(true);
+    },
+    onUpdate: (event) => {
+      if (event.translationX > 0) {
+        translateX.setValue(Math.min(event.translationX, 65));
+        if (event.translationX > 35 && !hasVibratedOnSwipe.current) {
+          hasVibratedOnSwipe.current = true;
+          triggerSelectionHaptic();
+        } else if (event.translationX <= 35) {
+          hasVibratedOnSwipe.current = false;
         }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        hasVibratedOnSwipe.current = false;
-        if (gestureState.dx > 35) {
-          onSwipeReply();
-        }
-        Animated.spring(translateX, {
-          toValue: 0,
-          useNativeDriver: true,
-          bounciness: 6,
-        }).start();
-      },
-      onPanResponderTerminate: () => {
-        hasVibratedOnSwipe.current = false;
-        Animated.spring(translateX, {
-          toValue: 0,
-          useNativeDriver: true,
-        }).start();
-      },
-    }),
-  ).current;
+      }
+    },
+    onDeactivate: (event) => {
+      hasVibratedOnSwipe.current = false;
+      if (event.translationX > 35) {
+        onSwipeReply();
+      }
+      springBack();
+    },
+    onFinalize: () => {
+      hasVibratedOnSwipe.current = false;
+      setPagerLocked(false);
+      springBack();
+    },
+  });
 
   const swipeIconOpacity = translateX.interpolate({
     inputRange: [0, 15, 35],
@@ -904,9 +908,9 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
         </Text>
       )}
 
+      <GestureDetector gesture={replyPan}>
       <View
         style={[styles.swipeContainer, { alignItems: isSenderMe ? 'flex-end' : 'flex-start' }]}
-        {...panResponder.panHandlers}
       >
         {/* Animated Swipe Reply Indicator Icon */}
         <Animated.View
@@ -1523,6 +1527,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           </View>
         </Animated.View>
       </View>
+      </GestureDetector>
 
       {/* Sibling Below Bubble: Seen info & status */}
       {isLatestMessage ? (
@@ -2065,7 +2070,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         ? t.chat.pinnedVoiceMessage
         : t.chat.pinnedFileMessage)
     : '';
-  const edgePan = useEdgeSwipeDismiss({ onDismiss: onClose });
   const { typingUsers, reportTyping } = useMobileChannelTyping(currentChannelId);
 
   // Mark message as read when channel is viewed or new messages arrive
@@ -2645,13 +2649,13 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
 
   return (
+    <EdgeSwipeBack onBack={onClose}>
     <KeyboardAvoidingView
       style={[
         StyleSheet.absoluteFill,
         { backgroundColor: colors.canvas, zIndex: 0 },
       ]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      {...edgePan.panHandlers}
     >
       {!isSocketConnected && (
         <View
@@ -4408,6 +4412,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       />
 
     </KeyboardAvoidingView>
+    </EdgeSwipeBack>
   );
 };
 
