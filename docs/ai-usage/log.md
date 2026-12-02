@@ -8594,3 +8594,49 @@
 - **AI Errors / Hallucinations Found:** Một lỗi type ReactNode hai bản @types/react ở `MobileEmptyState` (giống MobilePill ở #149) — đã sửa bằng `ViewProps['children']` và tsc mobile về 0 errors.
 - **Commit:** (xem Pull Request)
 - **PR:** (tạo sau, issue #150 — cùng nhánh feat/148-chat-activity-log theo yêu cầu của Bình)
+
+## AI-0237: Mobile Swipe Gestures — Tab Swiping, Edge-Swipe Back, Swipe-to-Reply, Moments Mode Swiping (#151)
+
+- **Date:** 2026-12-02 14:45:38 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #151
+- **Purpose:** Chuẩn hoá bốn cử chỉ vuốt trên mobile. Khảo sát trước khi làm cho thấy app đã có bản nháp của một số cử chỉ nhưng chưa chuẩn vì dùng `PanResponder` — cơ chế giành responder của nó đánh nhau với ScrollView và với pager ngang của workspace:
+  - Pager chuyển section trong Circle đã có (ScrollView `pagingEnabled` với 4 trang Home / Moments / Chat / Tools) nhưng mọi cử chỉ ngang bên trong các trang đều bị pager giành mất.
+  - Vuốt cạnh trái đã có hook `useEdgeSwipeDismiss` (PanResponder) áp ở workspace, chat và các modal.
+  - Vuốt để reply đã có trong `MobileSwipeMessageBubble` (PanResponder) — trên máy thật rất khó kích hoạt vì pager ngang của workspace và danh sách tin giành cử chỉ.
+  - Tab chính của app (Home / Profile) và các chế độ trong Moments (Lịch sử / Feed / Lưới) chưa vuốt được, chỉ bấm được.
+  - **Hạ tầng mới:** cài `react-native-gesture-handler` ~3.3.0 (bản khớp Expo SDK 58, không cần Reanimated), thêm `GestureHandlerRootView` ở root layout. Thêm `PagerLockContext`: khi một cử chỉ ngang trong trang kích hoạt, nó khoá pager của workspace (`scrollEnabled={false}`) để trang không bị kéo theo, và mở khoá khi cử chỉ kết thúc — đây là mắt xích giúp mọi cử chỉ dưới đây hết đánh nhau với pager.
+  - **Vuốt ngang chuyển tab:** pager trong Circle giữ nguyên cơ chế cuộn sẵn có nhưng nay được bảo vệ bằng pager lock; ở cấp app, thêm bộ nhận diện vuốt quanh `Tabs` — vuốt trái/phải dạng fling dứt khoát (quãng đường >= 80pt kèm vận tốc >= 300pt/s, để các hàng cuộn ngang bên trong tab không bị ảnh hưởng) để chuyển Home <-> Profile, đồng bộ với pill tab bar.
+  - **Vuốt cạnh trái để quay lại:** component chuẩn mới `EdgeSwipeBack` (RNGH) — dải kích hoạt 28pt ở cạnh trái, chỉ nhận vuốt sang phải rõ ràng và gần như ngang, thả ra qua 60pt (hoặc flick 30pt ở >= 350pt/s) thì quay lại; tự chứa `GestureHandlerRootView` nên chạy đúng cả bên trong Modal. Áp dụng cho: gốc workspace Circle (chỉ bật khi không ở section chat để không trùng với cử chỉ của chat), overlay công cụ full-screen (Modal), và màn hình chat (thay cho PanResponder cũ). Các modal tạo/tham gia Circle và cài đặt vẫn giữ hook cũ trong đợt này.
+  - **Vuốt tin nhắn sang phải để reply:** thay PanResponder trong `MobileSwipeMessageBubble` bằng pan gesture native (RNGH): kích hoạt sau 14pt vuốt phải rõ ràng, fail nhanh khi vuốt dọc/trái để danh sách tin và pager giữ các cử chỉ đó, khoá pager khi đang vuốt, giữ nguyên ngưỡng 35pt + rung haptic + icon reply + spring trả về như bản cũ, thả qua ngưỡng thì set reply vào composer như cũ.
+  - **Vuốt ngang chuyển chế độ trong Moments:** thêm pan gesture trên gốc `MomentsView` theo đúng thứ tự dock (Lịch sử / Feed / Lưới): vuốt trái sang chế độ kế, vuốt phải về chế độ trước, kèm haptic; chừa dải 28pt cạnh trái cho cử chỉ quay lại của workspace và khoá pager khi vuốt.
+  - **Lưu ý build:** `react-native-gesture-handler` là native module — cần build lại bản dev/EAS thì cử chỉ mới chạy trên máy thật (cùng đợt build lại với `expo-glass-effect` của #149).
+- **Prompt Summary:** Yêu cầu của Trương Công Bình: trải nghiệm UX mobile chưa chuẩn các hành động vuốt — vuốt ngang để chuyển tab, vuốt cạnh trái để trở về màn hình trước đó đã mở ra màn hình hiện tại, vuốt giữ tin nhắn sang phải để reply tin nhắn đó, và vuốt ngang chuyển tab trong Moment. Làm tiếp trên cùng nhánh `feat/148-chat-activity-log`, code thẳng rồi xem kết quả.
+- **Files Affected:**
+  - `apps/mobile/package.json`
+  - `package-lock.json`
+  - `apps/mobile/app/_layout.tsx`
+  - `apps/mobile/app/(tabs)/_layout.tsx`
+  - `apps/mobile/app/circle/[id].tsx`
+  - `apps/mobile/src/context/PagerLockContext.tsx`
+  - `apps/mobile/src/components/common/EdgeSwipeBack.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% phần triển khai: khảo sát cơ chế cử chỉ hiện có, cài và cấu hình RNGH, dựng PagerLockContext và EdgeSwipeBack, thay cơ chế vuốt reply trong chat, thêm vuốt chuyển tab chính và vuốt chuyển chế độ Moments, kiểm chứng.
+- **Human Modifications:** Yêu cầu nghiệp vụ (bốn cử chỉ cần chuẩn hoá, cùng nhánh feat/148-chat-activity-log) do Trương Công Bình đặt ra; chờ Ninh Thị Mỹ Hạnh peer review trên Pull Request.
+- **Verification Method:**
+  - `npx tsc --noEmit` apps/mobile: 0 errors.
+  - `npx tsc` build `@circle/shared`: 0 errors.
+  - `npx jest` (apps/backend, các suite chạy được trong sandbox): 4/4 suites, 37/37 tests passed (không đổi backend trong đợt này, chạy lại để chắc không hồi quy).
+  - `bash ./scripts/check-secrets.sh`: passed (795 files, 0 leaks).
+  - `bash ./scripts/check-agent-map.sh`: passed (144 files).
+  - `bash ./scripts/verify-ai-log.sh`: passed (AI-0237).
+  - Không kiểm chứng được trên máy thật trong sandbox: cảm giác cử chỉ cần Bình build lại bản dev (native module mới) và vuốt thử; các ngưỡng (14pt kích hoạt, 35pt reply, 60pt back, fling tab 80pt + 300pt/s) đã lấy theo bản cũ và quy ước iOS để giữ cảm giác quen thuộc.
+- **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/playbooks/05-chat.md`, `agentic/playbooks/cross-cutting-gate.md`, tài liệu react-native-gesture-handler 3.3 (GestureDetector/usePanGesture, activeOffset/failOffset/hitSlop, GestureHandlerRootView, hành vi trong Modal).
+- **Security & License Check:** An toàn tuyệt đối, zero secrets. Đợt này chỉ thay đổi tầng tương tác (gesture), không đổi API, quyền truy cập hay luồng dữ liệu.
+- **AI Errors / Hallucinations Found:** Một lỗi type do API RNGH 3 khác bản 2: sự kiện `onFinalize` không mang translation/velocity (chỉ có ở `onDeactivate`) — đã sửa ở cả 3 nơi dùng (EdgeSwipeBack, tab layout, Moments) và tsc mobile về 0 errors.
+- **Commit:** (xem Pull Request)
+- **PR:** (tạo sau, issue #151 — cùng nhánh feat/148-chat-activity-log theo yêu cầu của Bình)

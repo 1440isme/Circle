@@ -9,7 +9,8 @@ import {
   ScrollView,
 } from 'react-native';
 import { Text } from '../../src/components/ui/UserTypography';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, usePathname, useRouter } from 'expo-router';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Home,
@@ -132,6 +133,7 @@ function CustomLiquidTabBar({
 
 export default function TabsLayout() {
   const router = useRouter();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { colors } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
@@ -188,8 +190,26 @@ export default function TabsLayout() {
     });
   };
 
+  // Horizontal swipe switches between the two main tabs (Home / Profile),
+  // mirroring the pill tab bar. It requires a deliberate fling (distance +
+  // velocity) so horizontal rows inside a tab keep their own scrolling.
+  const tabSwipePan = usePanGesture({
+    activeOffsetX: [-24, 24],
+    failOffsetY: [-20, 20],
+    onDeactivate: (event) => {
+      const { translationX, velocityX } = event;
+      if (translationX <= -80 && velocityX <= -300 && pathname === '/') {
+        router.navigate('/profile');
+      } else if (translationX >= 80 && velocityX >= 300 && pathname === '/profile') {
+        router.navigate('/');
+      }
+    },
+  });
+
   return (
     <>
+      <GestureDetector gesture={tabSwipePan}>
+      <View style={{ flex: 1 }}>
       <Tabs
         tabBar={(props) => (
           <CustomLiquidTabBar
@@ -226,6 +246,8 @@ export default function TabsLayout() {
           }}
         />
       </Tabs>
+      </View>
+      </GestureDetector>
 
       <Modal
         visible={createModalVisible}

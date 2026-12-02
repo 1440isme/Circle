@@ -28,6 +28,8 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Haptics from 'expo-haptics';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { usePagerLock } from '../../context/PagerLockContext';
 import { CameraView, CameraType, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import { File, Paths, Directory } from 'expo-file-system';
@@ -1005,6 +1007,42 @@ export function MomentsView({
   const [internalHistoryActive, setInternalHistoryActive] = useState<boolean>(false);
   const isHistoryViewActive = controlledHistoryActive !== undefined ? controlledHistoryActive : internalHistoryActive;
   const setIsHistoryViewActive = onHistoryActiveChange || setInternalHistoryActive;
+
+  // Horizontal swipe switches between the three Moments modes
+  // (History / Feed / Grid), mirroring the bottom dock order. The left 28pt
+  // strip is left to the workspace edge-swipe back gesture (hitSlop), and
+  // the workspace tab pager is locked while the swipe is active.
+  const { setLocked: setPagerLocked } = usePagerLock();
+  const momentsModeRef = useRef(1);
+  momentsModeRef.current = isHistoryViewActive ? 0 : isGridViewActive ? 2 : 1;
+  const switchMomentsMode = useCallback(
+    (next: number) => {
+      const clamped = Math.max(0, Math.min(2, next));
+      if (clamped === momentsModeRef.current) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setIsHistoryViewActive(clamped === 0);
+      setIsGridViewActive(clamped === 2);
+    },
+    [setIsHistoryViewActive, setIsGridViewActive],
+  );
+  const modeSwipePan = usePanGesture({
+    activeOffsetX: [-14, 14],
+    failOffsetY: [-16, 16],
+    hitSlop: { left: 28 },
+    onActivate: () => {
+      setPagerLocked(true);
+    },
+    onDeactivate: (event) => {
+      if (event.translationX <= -60) {
+        switchMomentsMode(momentsModeRef.current + 1);
+      } else if (event.translationX >= 60) {
+        switchMomentsMode(momentsModeRef.current - 1);
+      }
+    },
+    onFinalize: () => {
+      setPagerLocked(false);
+    },
+  });
 
   const [internalHistoryViewMode, setInternalHistoryViewMode] = useState<'month' | 'map'>('month');
   const historyViewMode = controlledHistoryViewMode !== undefined ? controlledHistoryViewMode : internalHistoryViewMode;
@@ -2806,6 +2844,7 @@ export function MomentsView({
   ]);
 
   return (
+    <GestureDetector gesture={modeSwipePan}>
     <View
       style={styles.container}
       onLayout={(e) => {
@@ -3340,6 +3379,7 @@ export function MomentsView({
       />
 
     </View>
+    </GestureDetector>
   );
 }
 
