@@ -34,6 +34,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
+  formatCollabActivityLog,
 } from '@circle/shared';
 
 export interface CalendarEventChatEmbedProps {
@@ -460,8 +461,39 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     eventData.eventTitle,
   ]);
 
+  // Per-action activity log recorded by the server (issue #148). When the
+  // payload carries it, the footer replays every RSVP action in order
+  // instead of deriving one line per member from the current RSVP state.
+  // The newest RSVP is already narrated by the system line below, so its
+  // duplicate is dropped — the same rule the derived logs used.
+  const serverActivityLogs = useMemo(() => {
+    const entries = eventData.activity;
+    if (!entries) return null;
+    let visible = entries;
+    if (lastAction.type === 'RSVP_UPDATED') {
+      const reversedIdx = [...entries]
+        .reverse()
+        .findIndex(
+          (entry) =>
+            entry.action === 'EVENT_RSVP' &&
+            (entry.detail as any)?.status === lastAction.rsvpStatus &&
+            (!lastAction.actorUserId || entry.actorUserId === lastAction.actorUserId),
+        );
+      if (reversedIdx !== -1) {
+        const dropIdx = entries.length - 1 - reversedIdx;
+        visible = entries.filter((_, idx) => idx !== dropIdx);
+      }
+    }
+    return formatCollabActivityLog(visible, {
+      t,
+      currentUserId,
+      locale,
+      eventTitle: eventData.eventTitle || t.collab.calendarEventFallback || 'lịch hẹn',
+    });
+  }, [eventData.activity, eventData.eventTitle, lastAction, currentUserId, t, locale]);
+
   const eventLogs = [
-    ...visibleRsvpLogs,
+    ...(serverActivityLogs ?? visibleRsvpLogs),
     { id: 'latest-event-activity', text: systemMessageText },
   ];
   const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(-1);

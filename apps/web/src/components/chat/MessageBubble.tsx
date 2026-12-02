@@ -506,6 +506,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
       <div id={`message-${message.id}`} className="w-full flex justify-center my-3 px-2">
         <ChatPlanningCard
           sheetData={planningSheetData}
+          circleId={activeCircleId || ''}
           isSenderMe={isSenderMe}
         />
       </div>

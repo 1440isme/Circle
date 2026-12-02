@@ -9,6 +9,7 @@ import { usePollDetailQuery, useVotePollMutation, TOOLS_KEYS } from '../../hooks
 import { playReactionPopSound } from '../../utils/sound-effects';
 import { getSocket } from '../../lib/socket';
 import { ApiError } from '../../lib/api';
+import { formatCollabActivityLog } from '@circle/shared';
 import { ChatActivityCard } from './ChatActivityCard';
 
 interface ChatPollCardProps {
@@ -29,6 +30,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const { data: poll, isError, error } = usePollDetailQuery(circleId, pollId);
   const voteMutation = useVotePollMutation(circleId);
   const isDeleted = poll === null || (error instanceof ApiError && error.statusCode === 404);
@@ -84,9 +86,19 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
   const [voteError, setVoteError] = useState(false);
 
-  // Compute vote interaction logs
+  // Per-action activity log recorded by the server (issue #148): one line
+  // per action, in order. Falls back to logs derived from the current
+  // votes for polls that have no recorded activity yet.
   const voteLogs = useMemo(() => {
-    if (!poll?.options || poll.isAnonymous) return [];
+    if (!poll) return [];
+    if (poll.activity) {
+      return formatCollabActivityLog(poll.activity, {
+        t,
+        currentUserId: user?.id,
+        locale,
+      });
+    }
+    if (!poll.options || poll.isAnonymous) return [];
     const logs: Array<{ id: string; text: string }> = [];
     poll.options.forEach((opt: any) => {
       (opt.votes || []).forEach((v: any) => {
@@ -106,7 +118,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
       });
     });
     return logs;
-  }, [poll?.options, poll?.isAnonymous, user?.id, t]);
+  }, [poll, user?.id, t, locale]);
 
   const handleVote = async () => {
     if (!canVote || voteMutation.isPending || !ballot.length) return;

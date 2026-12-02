@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Table2,
@@ -10,9 +10,16 @@ import {
   CheckSquare,
   ArrowRight,
   TrendingUp,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { useAuth } from '../../context/AuthContext';
+import { usePlanningSheetDetailQuery } from '../../hooks/use-circle-tools';
+import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
+import { computePlanningSheetSummary, formatCollabActivityLog } from '@circle/shared';
+import { ChatActivityCard } from './ChatActivityCard';
 
 export interface PlanningSheetMessagePayload {
   type: 'PLANNING_SHEET';
@@ -27,18 +34,93 @@ export interface PlanningSheetMessagePayload {
 
 interface ChatPlanningCardProps {
   sheetData: PlanningSheetMessagePayload;
+  circleId?: string;
   isSenderMe?: boolean;
 }
 
 export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
   sheetData,
+  circleId,
   isSenderMe = false,
 }) => {
   const router = useRouter();
+  const { user } = useAuth();
   const activeCircleId = useCircleStore((s) => s.activeCircleId);
   const setActiveCircleView = useCircleStore((s) => s.setActiveCircleView);
   const setActivePlanningSheetId = useCircleStore((s) => s.setActivePlanningSheetId);
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
+  const [isExpandedLogs, setIsExpandedLogs] = useState(false);
+
+  // Live sheet data (issue #148): the card renders the current sheet, not
+  // only the snapshot taken when it was shared. The snapshot stays as the
+  // fallback while loading or when the sheet no longer exists.
+  const effectiveCircleId = circleId || activeCircleId || null;
+  const { data: sheet } = usePlanningSheetDetailQuery(
+    effectiveCircleId,
+    sheetData.sheetId || null,
+  );
+  const { data: members } = useCircleMembersQuery(effectiveCircleId);
+
+  const payloadTotalVnd = (sheetData as { totalVnd?: number }).totalVnd;
+  const payloadSplit = (sheetData as { splitPerPerson?: number }).splitPerPerson;
+  const impliedMemberCount =
+    payloadTotalVnd && payloadSplit ? Math.max(1, Math.round(payloadTotalVnd / payloadSplit)) : 1;
+  const memberCount = members?.length || impliedMemberCount;
+
+  const liveSummary = useMemo(
+    () => (sheet ? computePlanningSheetSummary(sheet as any, memberCount) : null),
+    [sheet, memberCount],
+  );
+
+  const title = sheet?.title || sheetData.title || t.nav.planningSheet;
+  const templateType = sheet?.templateType || sheetData.templateType || 'custom';
+  const summaryText = liveSummary?.summaryText ?? sheetData.summaryText;
+  const percent =
+    liveSummary?.completionPercent ??
+    (typeof sheetData.completionPercent === 'number' ? sheetData.completionPercent : null);
+
+  // Per-action activity log recorded by the server (issue #148).
+  const activityLogs = useMemo(() => {
+    if (!sheet?.activity?.length) return undefined;
+    const logs = formatCollabActivityLog(sheet.activity, {
+      t,
+      currentUserId: user?.id,
+      locale,
+    });
+    if (!logs.length) return undefined;
+    return (
+      <div className="flex flex-col items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted">
+        {(isExpandedLogs ? logs : [logs[logs.length - 1]]).map((log) => (
+          <div key={log.id} className="flex max-w-full items-center justify-center gap-1.5">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-circle-primary opacity-80" />
+            <span className="truncate">{log.text}</span>
+          </div>
+        ))}
+        {logs.length > 1 && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              setIsExpandedLogs(!isExpandedLogs);
+            }}
+            className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold text-circle-primary transition-colors hover:bg-circle-primary/10 active:scale-95 dark:text-circle-dark-primary"
+          >
+            <span>
+              {isExpandedLogs
+                ? (t.common.collapse || 'Thu gọn')
+                : (t.common.viewMoreCount?.replace('{count}', String(logs.length - 1)) || `Xem thêm (${logs.length - 1})`)}
+            </span>
+            {isExpandedLogs ? (
+              <ChevronUp className="h-2.5 w-2.5" />
+            ) : (
+              <ChevronDown className="h-2.5 w-2.5" />
+            )}
+          </button>
+        )}
+      </div>
+    );
+  }, [sheet?.activity, t, user?.id, locale, isExpandedLogs]);
 
   const getTemplateIcon = (tpl: string) => {
     switch (tpl) {
@@ -78,60 +160,53 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
     router.push('/planning');
   };
 
-  const percent = typeof sheetData.completionPercent === 'number' ? sheetData.completionPercent : null;
-
   return (
-    <div
-      onClick={handleOpenSheet}
-      className={`w-full max-w-sm rounded-2xl border p-4 shadow-sm transition-all duration-200 cursor-pointer group hover:shadow-md active:scale-[0.99] select-none ${
-        isSenderMe
-          ? 'bg-circle-primary/10 border-circle-primary/30 hover:border-circle-primary/60 dark:bg-circle-dark-primary/10 dark:border-circle-dark-primary/30'
-          : 'bg-white/80 dark:bg-circle-dark-surface/80 backdrop-blur-md border-circle-hairline dark:border-circle-dark-hairline hover:border-circle-primary/40'
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3 mb-2.5">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-black/5 dark:bg-white/10 shrink-0 group-hover:scale-105 transition-transform">
-            {getTemplateIcon(sheetData.templateType)}
+    <div onClick={handleOpenSheet} className="w-full max-w-sm cursor-pointer">
+      <ChatActivityCard
+        id={`message-planning-${sheetData.sheetId}`}
+        title={title}
+        status={
+          <span className="inline-flex rounded-full bg-circle-primary/10 px-2 py-1 text-[10px] font-semibold text-circle-primary dark:text-circle-dark-primary">
+            {getTemplateBadge(templateType)}
+          </span>
+        }
+        footer={activityLogs}
+      >
+        <div className="flex flex-col gap-2.5 select-none text-left">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/5 dark:bg-white/10">
+              {getTemplateIcon(templateType)}
+            </div>
+            {summaryText && (
+              <div className="flex min-w-0 flex-1 items-center justify-between rounded-xl bg-black/5 px-3 py-2 text-xs text-circle-charcoal dark:bg-white/5 dark:text-circle-dark-text">
+                <div className="flex items-center gap-1.5 truncate">
+                  <TrendingUp className="h-3.5 w-3.5 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
+                  <span className="truncate font-medium">{summaryText}</span>
+                </div>
+                {percent !== null && percent > 0 && (
+                  <span className="ml-2 shrink-0 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                    {percent}%
+                  </span>
+                )}
+              </div>
+            )}
           </div>
-          <div className="min-w-0">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-circle-slate dark:text-circle-dark-muted">
-              {getTemplateBadge(sheetData.templateType)}
-            </span>
-            <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
-              {sheetData.title || t.nav.planningSheet}
-            </h4>
-          </div>
-        </div>
-      </div>
 
-      {sheetData.summaryText && (
-        <div className="mb-3 px-3 py-2 rounded-xl bg-black/5 dark:bg-white/5 text-xs text-circle-charcoal dark:text-circle-dark-text flex items-center justify-between">
-          <div className="flex items-center gap-1.5 truncate">
-            <TrendingUp className="h-3.5 w-3.5 text-circle-slate dark:text-circle-dark-muted shrink-0" />
-            <span className="font-medium truncate">{sheetData.summaryText}</span>
-          </div>
-          {percent !== null && percent > 0 && (
-            <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0 ml-2">
-              {percent}%
-            </span>
+          {percent !== null && (
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+              <div
+                className="h-1.5 rounded-full bg-emerald-500 transition-all duration-300"
+                style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+              />
+            </div>
           )}
-        </div>
-      )}
 
-      {percent !== null && (
-        <div className="mb-3 w-full bg-black/10 dark:bg-white/10 rounded-full h-1.5 overflow-hidden">
-          <div
-            className="bg-emerald-500 h-1.5 rounded-full transition-all duration-300"
-            style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-          />
+          <div className="flex items-center justify-between border-t border-black/5 pt-2 text-xs font-semibold text-circle-primary dark:border-white/10 dark:text-circle-dark-primary">
+            <span>{t.hub.openPlanningSheet || 'Mở bảng kế hoạch'}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </div>
         </div>
-      )}
-
-      <div className="pt-2 border-t border-black/5 dark:border-white/10 flex items-center justify-between text-xs font-semibold text-circle-primary dark:text-circle-dark-primary group-hover:translate-x-0.5 transition-transform">
-        <span>{t.hub.openPlanningSheet || 'Mở bảng kế hoạch'}</span>
-        <ArrowRight className="h-3.5 w-3.5" />
-      </div>
+      </ChatActivityCard>
     </div>
   );
 };
