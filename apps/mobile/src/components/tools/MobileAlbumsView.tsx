@@ -61,6 +61,7 @@ import { SharedAlbumEntity, PhotoEntity, MediaHubResponse } from '@circle/types'
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
+import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { copyTextSafe } from '../../utils/clipboard';
 
 interface MobileAlbumsViewProps {
@@ -2358,16 +2359,9 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           zIndex: 40,
         }}
       >
-        <View
+        <MobilePillGroup
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 4,
-            padding: 4,
-            borderRadius: 999,
-            backgroundColor: isDark ? 'rgba(29, 29, 33, 0.94)' : 'rgba(255, 255, 255, 0.95)',
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : colors.hairline,
+            alignSelf: 'center',
             shadowColor: '#000',
             shadowOffset: { width: 0, height: 4 },
             shadowOpacity: isDark ? 0.35 : 0.12,
@@ -2375,63 +2369,57 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             elevation: 6,
           }}
         >
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <MobilePillSegment
+            active={activeTab === 'media'}
             onPress={() => setActiveTab('media')}
-            style={[
-              styles.bottomTabBtn,
-              activeTab === 'media' && { backgroundColor: colors.primary },
-            ]}
+            accessibilityLabel={t.collab.tabMedia}
           >
             <ImageIcon size={14} color={activeTab === 'media' ? colors.onPrimary : colors.subtle} />
             <Text
-              style={[
-                styles.bottomTabText,
-                { color: activeTab === 'media' ? colors.onPrimary : colors.text },
-              ]}
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: activeTab === 'media' ? colors.onPrimary : colors.text,
+              }}
             >
               {t.collab.tabMedia}
             </Text>
-          </TouchableOpacity>
+          </MobilePillSegment>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <MobilePillSegment
+            active={activeTab === 'links'}
             onPress={() => setActiveTab('links')}
-            style={[
-              styles.bottomTabBtn,
-              activeTab === 'links' && { backgroundColor: colors.primary },
-            ]}
+            accessibilityLabel={t.collab.tabLinks}
           >
             <Link2 size={14} color={activeTab === 'links' ? colors.onPrimary : colors.subtle} />
             <Text
-              style={[
-                styles.bottomTabText,
-                { color: activeTab === 'links' ? colors.onPrimary : colors.text },
-              ]}
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: activeTab === 'links' ? colors.onPrimary : colors.text,
+              }}
             >
               {t.collab.tabLinks}
             </Text>
-          </TouchableOpacity>
+          </MobilePillSegment>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <MobilePillSegment
+            active={activeTab === 'files'}
             onPress={() => setActiveTab('files')}
-            style={[
-              styles.bottomTabBtn,
-              activeTab === 'files' && { backgroundColor: colors.primary },
-            ]}
+            accessibilityLabel={t.collab.tabFiles}
           >
             <FileText size={14} color={activeTab === 'files' ? colors.onPrimary : colors.subtle} />
             <Text
-              style={[
-                styles.bottomTabText,
-                { color: activeTab === 'files' ? colors.onPrimary : colors.text },
-              ]}
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: activeTab === 'files' ? colors.onPrimary : colors.text,
+              }}
             >
               {t.collab.tabFiles}
             </Text>
-          </TouchableOpacity>
-        </View>
+          </MobilePillSegment>
+        </MobilePillGroup>
       </View>
 
       {/* ======================================================================= */}

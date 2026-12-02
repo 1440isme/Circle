@@ -46,6 +46,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useSendMessageMutation, useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
 import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
+import { MobilePill } from '../common/MobilePill';
 
 interface MobileLocationViewProps {
   circleId: string;
@@ -791,31 +792,32 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
         <View style={styles.topActionsRow}>
           {isSharing ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobilePill
               onPress={handleStopSharing}
-              style={styles.stopBtn}
+              style={{ backgroundColor: '#DC2626', borderColor: '#DC2626', height: 38 }}
             >
-              <Text style={styles.stopBtnText}>{t.collab.stopLiveShare}</Text>
-            </TouchableOpacity>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
+                {t.collab.stopLiveShare}
+              </Text>
+            </MobilePill>
           ) : (
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobilePill
+              variant="primary"
               onPress={handleStartSharing}
               disabled={isLoading}
-              style={[styles.startBtn, { backgroundColor: colors.primary }]}
+              style={{ height: 38 }}
             >
               {isLoading ? (
                 <ActivityIndicator size="small" color={colors.onPrimary} />
               ) : (
                 <>
                   <Radio size={14} color={colors.onPrimary} />
-                  <Text style={[styles.startBtnText, { color: colors.onPrimary }]}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.onPrimary }}>
                     {t.collab.startLiveShare}
                   </Text>
                 </>
               )}
-            </TouchableOpacity>
+            </MobilePill>
           )}
 
           <TouchableOpacity

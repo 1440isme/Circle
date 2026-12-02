@@ -16,6 +16,7 @@ import { Text, TextInput } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
+import { MobilePill } from '../common/MobilePill';
 import {
   Heart,
   Plus,
@@ -490,22 +491,22 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
       </Modal>
 
       {/* Floating Action Button (FAB) */}
-      <TouchableOpacity
-        activeOpacity={0.85}
+      <MobilePill
+        variant="primary"
         onPress={() => setIsComposeModalOpen(true)}
-        style={[
-          styles.fab,
-          {
-            backgroundColor: colors.primary,
-            shadowColor: colors.primary,
-            bottom: Math.max(insets.bottom + 16, 24),
-            right: 18,
-          },
-        ]}
+        style={{
+          position: 'absolute',
+          height: 48,
+          paddingHorizontal: 18,
+          shadowColor: colors.primary,
+          bottom: Math.max(insets.bottom + 16, 24),
+          right: 18,
+          zIndex: 20,
+        }}
       >
         <Plus size={18} color="#FFF" />
         <Text style={styles.fabText}>{t.collab.anonymousComposeSubmit}</Text>
-      </TouchableOpacity>
+      </MobilePill>
 
       {/* Compose Modal - Mở trượt lên chuẩn Apple Sheet như Tạo sự kiện */}
       <Modal

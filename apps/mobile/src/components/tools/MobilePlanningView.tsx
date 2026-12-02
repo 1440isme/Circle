@@ -87,6 +87,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobileConfirmModal } from '../ui/MobileConfirmModal';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
+import { MobilePill } from '../common/MobilePill';
 import { useAuthStore } from '../../stores/auth.store';
 
 interface MobilePlanningViewProps {
@@ -1286,31 +1287,27 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                               <Text style={[styles.rowCardFieldLabel, { color: colors.subtle }]}>
                                 {getColumnDisplayTitle(col)}:
                               </Text>
-                              <View
-                                style={[
-                                  styles.statusPill,
-                                  {
-                                    backgroundColor:
-                                      status === 'done'
-                                        ? 'rgba(16,185,129,0.15)'
-                                        : status === 'in_progress'
-                                        ? 'rgba(245,158,11,0.15)'
-                                        : 'rgba(148,163,184,0.15)',
-                                  },
-                                ]}
+                              <MobilePill
+                                size="sm"
+                                variant={
+                                  status === 'done'
+                                    ? 'success'
+                                    : status === 'in_progress'
+                                      ? 'warning'
+                                      : 'muted'
+                                }
                               >
                                 <Text
-                                  style={[
-                                    styles.statusPillText,
-                                    {
-                                      color:
-                                        status === 'done'
-                                          ? '#10B981'
-                                          : status === 'in_progress'
+                                  style={{
+                                    fontSize: 11.5,
+                                    fontWeight: '700',
+                                    color:
+                                      status === 'done'
+                                        ? '#10B981'
+                                        : status === 'in_progress'
                                           ? '#F59E0B'
                                           : colors.subtle,
-                                    },
-                                  ]}
+                                  }}
                                 >
                                   {status === 'done'
                                     ? t.collab.completed
@@ -1318,7 +1315,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                                     ? t.collab.progress
                                     : t.collab.markUncompleted}
                                 </Text>
-                              </View>
+                              </MobilePill>
                             </TouchableOpacity>
                           );
                         }
@@ -2598,16 +2595,12 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
             <Text style={[styles.emptyDesc, { color: colors.subtle }]}>
               {t.collab.sheetEmptyDesc}
             </Text>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleOpenCreateModal}
-              style={[styles.emptyBtn, { backgroundColor: colors.primary }]}
-            >
+            <MobilePill variant="primary" onPress={handleOpenCreateModal}>
               <Plus size={15} color={colors.onPrimary} />
-              <Text style={[styles.emptyBtnText, { color: colors.onPrimary }]}>
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.onPrimary }}>
                 {t.collab.createFirstSheet}
               </Text>
-            </TouchableOpacity>
+            </MobilePill>
           </View>
         ) : (
           <View style={styles.sheetList}>

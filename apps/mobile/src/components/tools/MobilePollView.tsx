@@ -39,6 +39,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useSendMessageMutation } from '../../hooks/use-circle-queries';
 import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
+import { MobilePill } from '../common/MobilePill';
 
 interface MobilePollViewProps {
   notificationPollId?: string;
@@ -463,32 +464,18 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                 <View style={styles.pollCardHeader}>
                   <View style={styles.statusBadgeRow}>
                     {isClosed ? (
-                      <View
-                        style={[
-                          styles.closedBadge,
-                          { backgroundColor: isDark ? colors.elevated : colors.canvas },
-                        ]}
-                      >
+                      <MobilePill size="sm" variant="muted">
                         <Lock size={10} color={colors.subtle} />
-                        <Text style={[styles.closedBadgeText, { color: colors.subtle }]}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.subtle }}>
                           {t.collab.pollClosedBadge}
                         </Text>
-                      </View>
+                      </MobilePill>
                     ) : (
-                      <View
-                        style={[
-                          styles.activeBadge,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(52, 211, 153, 0.14)'
-                              : 'rgba(16, 185, 129, 0.12)',
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.activeBadgeText, { color: colors.sage }]}>
+                      <MobilePill size="sm" variant="success">
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.sage }}>
                           {t.collab.pollOpenBadge}
                         </Text>
-                      </View>
+                      </MobilePill>
                     )}
                     <Text style={[styles.voteCountText, { color: colors.subtle }]}>
                       {totalVotesLabel}
