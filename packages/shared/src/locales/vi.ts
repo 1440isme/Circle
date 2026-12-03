@@ -2202,7 +2202,7 @@ export const vi = {
     wheelSpinningLabel: 'Đang quay...',
     wheelTapSpinHint: 'Bấm Quay ngay để chọn ngẫu nhiên',
     pollSubmitVote: 'Gửi bình chọn',
-    pollBallotFinal: 'Bạn không thể đổi lựa chọn sau khi gửi.',
+    pollBallotFinal: 'Bạn có thể đổi lựa chọn trước khi bình chọn kết thúc.',
     pollVoteSubmitted: 'Đã ghi nhận bình chọn!',
     pollValidationErrorTitle: 'Kiểm tra lại thông tin',
     albumCreatedSuccess: 'Đã tạo album mới!',

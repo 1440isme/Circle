@@ -243,6 +243,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
         pollId,
         input: { optionIds },
       });
+      setBallots((current) => ({ ...current, [pollId]: [] }));
     } catch (err: any) {
       setPollError(err?.message || t.collab.votePollError);
     }
@@ -327,13 +328,21 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
               const isClosed = hasPollEnded(poll, Math.max(Date.now(), pollClock));
               const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
               const ballot = (ballots[poll.id] ?? []).filter((id) => poll.options.some((option) => option.id === id));
-              const canVote = !isClosed && recordedVotes.length === 0;
-              const toggleOption = (id: string) => setBallots((current) => ({
-                ...current,
-                [poll.id]: poll.isMultipleChoice
-                  ? ballot.includes(id) ? ballot.filter((selected) => selected !== id) : [...ballot, id]
-                  : [id],
-              }));
+              const canVote = !isClosed;
+              const hasBallotChange =
+                ballot.length > 0 &&
+                (recordedVotes.length === 0 ||
+                  ballot.length !== recordedVotes.length ||
+                  ballot.some((id) => !recordedVotes.includes(id)));
+              const toggleOption = (id: string) => {
+                const base = ballot.length > 0 ? ballot : recordedVotes;
+                setBallots((current) => ({
+                  ...current,
+                  [poll.id]: poll.isMultipleChoice
+                    ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
+                    : [id],
+                }));
+              };
               const isPendingAction = pendingAction?.pollId === poll.id;
 
               return (
@@ -450,7 +459,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                     {/* Options List */}
                     <div className="space-y-3 mb-5">
                       {poll.options.map((opt) => {
-                        const isSelected = (recordedVotes.length ? recordedVotes : ballot).includes(opt.id);
+                        const isSelected = (ballot.length ? ballot : recordedVotes).includes(opt.id);
 
                         return (
                           <button
@@ -510,11 +519,11 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                       {canVote && (
                         <button
                           type="button"
-                          disabled={ballot.length === 0 || votePollMutation.isPending}
+                          disabled={!hasBallotChange || votePollMutation.isPending}
                           onClick={() => handleVote(poll.id, ballot)}
                           className="min-h-11 rounded-xl bg-circle-primary px-4 text-sm font-semibold text-circle-charcoal disabled:opacity-50"
                         >
-                          {t.collab.pollSubmitVote}
+                          {recordedVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}
                         </button>
                       )}
                     </div>

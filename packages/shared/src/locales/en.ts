@@ -2204,7 +2204,7 @@ export const en: TranslationDictionary = {
     wheelSpinningLabel: 'Spinning...',
     wheelTapSpinHint: 'Tap Spin Now to pick randomly',
     pollSubmitVote: 'Submit vote',
-    pollBallotFinal: 'Your choices are final once submitted.',
+    pollBallotFinal: 'You can change your choices until the poll closes.',
     pollVoteSubmitted: 'Vote recorded!',
     pollValidationErrorTitle: 'Check inputs',
     albumCreatedSuccess: 'Album created!',
