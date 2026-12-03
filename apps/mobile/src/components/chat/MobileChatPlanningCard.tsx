@@ -32,15 +32,15 @@ export const MobileChatPlanningCard: React.FC<MobileChatPlanningCardProps> = ({
   const getTemplateIcon = (type: string) => {
     switch (type) {
       case 'expense':
-        return <Wallet size={18} color="#10b981" />;
+        return <Wallet size={18} color={colors.text} />;
       case 'packing':
-        return <CheckSquare size={18} color="#0284c7" />;
+        return <CheckSquare size={18} color={colors.text} />;
       case 'trip':
-        return <Compass size={18} color="#f59e0b" />;
+        return <Compass size={18} color={colors.text} />;
       case 'task':
-        return <LayoutList size={18} color="#8b5cf6" />;
+        return <LayoutList size={18} color={colors.text} />;
       default:
-        return <FileSpreadsheet size={18} color={colors.primary} />;
+        return <FileSpreadsheet size={18} color={colors.text} />;
     }
   };
 
@@ -62,7 +62,7 @@ export const MobileChatPlanningCard: React.FC<MobileChatPlanningCardProps> = ({
             {getTemplateIcon(payload.templateType)}
           </View>
           <View style={styles.titleBox}>
-            <Text style={[styles.eyebrow, { color: colors.sage }]}>
+            <Text style={[styles.eyebrow, { color: colors.subtle }]}>
               {t.collab.planningTitle}
             </Text>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
@@ -76,7 +76,7 @@ export const MobileChatPlanningCard: React.FC<MobileChatPlanningCardProps> = ({
       {/* Progress or Fund display */}
       {payload.totalVnd !== undefined && payload.totalVnd > 0 ? (
         <View style={[styles.fundBox, { backgroundColor: colors.wash }]}>
-          <Text style={[styles.totalVnd, { color: '#10b981' }]}>
+          <Text style={[styles.totalVnd, { color: colors.text }]}>
             {formatVnd(payload.totalVnd)}
           </Text>
           <Text style={[styles.splitVnd, { color: colors.subtle }]}>

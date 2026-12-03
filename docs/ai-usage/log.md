@@ -8545,3 +8545,36 @@
 - **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/memory/MEMORY.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `refactor/mobile-utility-ui-standard`
+
+---
+
+## AI-0252: Tinh Chỉnh Poll, Thẻ Tương Tác Ngữ Cảnh Trong Chat & Bảng Màu Trung Tính Mobile
+
+- **Date:** 2026-12-04 00:23:00 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen (Medium)
+- **Purpose:** Hoàn thiện các tinh chỉnh UX theo phản hồi kiểm thử thực tế trên Mobile:
+  1. **Poll (Backend & Mobile):** Cho phép thêm phương án mới khi sửa cuộc bình chọn đã có lượt vote (`updatePoll`), ẩn nút gửi bình chọn khi chưa đổi lựa chọn, và hiển thị log đổi lựa chọn ngay dưới thẻ Poll trong chat.
+  2. **Thẻ Tiện Ích Ngữ Cảnh Trong Chat:** Mở khóa nút bình chọn RSVP trên thẻ sự kiện chat khi sự kiện mới tạo hoặc đang diễn ra (`!isCancelled && !isEnded`), đồng bộ màu sắc trung tính cho thẻ sự kiện và thẻ kế hoạch trong chat.
+  3. **Bảng Màu Trung Tính & Đồng Nhất Icon:** Giảm màu xanh tràn lan và loại bỏ các icon màu vàng/đỏ lạc quẻ trên Home chính, Home của Circle, và menu `+` / thanh ghim trong Chat, chỉ giữ màu nhấn `primary` cho hành động chính.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/mobile/app/(tabs)/index.tsx`
+  - `apps/mobile/app/(tabs)/circles.tsx`
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPlanningCard.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Cập nhật logic `updatePoll`, `hasBallotChange`, `changeLogs`, điều kiện RSVP thẻ chat và đồng bộ palette trung tính cho Mobile.
+- **Human Modifications:** Trương Công Bình kiểm thử thực tế và chỉ đạo tinh chỉnh luồng Poll, ngữ cảnh thẻ chat và bảng màu trung tính.
+- **Verification Method:**
+  - `cd apps/mobile && npx tsc --noEmit`: PASS (0 errors).
+  - `cd apps/backend && npx tsc --noEmit`: PASS (0 errors).
+  - `bash ./scripts/check-agent-map.sh`: PASS.
+- **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/memory/MEMORY.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **Branch:** `refactor/mobile-utility-ui-standard`

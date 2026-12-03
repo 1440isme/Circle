@@ -125,7 +125,13 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   const totalVotes = options.reduce((sum, opt) => sum + (opt.votes?.length || 0), 0);
   const myVotes = poll?.userVotedOptionIds ?? (poll?.userVotedOptionId ? [poll.userVotedOptionId] : []);
   const [draftVotes, setDraftVotes] = useState<string[]>([]);
+  const [changeLogs, setChangeLogs] = useState<Array<{ id: string; text: string }>>([]);
   const ballot = draftVotes.filter((id) => options.some((option) => option.id === id));
+  const hasBallotChange =
+    ballot.length > 0 &&
+    (myVotes.length === 0 ||
+      ballot.length !== myVotes.length ||
+      ballot.some((id) => !myVotes.includes(id)));
   const canVote = Boolean(poll && !isClosed);
   const toggleOption = (id: string) => {
     const base = ballot.length > 0 ? ballot : myVotes;
@@ -157,8 +163,8 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         });
       });
     });
-    return logs;
-  }, [poll?.options, poll?.isAnonymous, user?.id, t]);
+    return [...logs, ...changeLogs];
+  }, [poll?.options, poll?.isAnonymous, user?.id, t, changeLogs]);
 
   if (isDeleted) {
     return (
@@ -174,7 +180,16 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   }
 
   const handleVote = async () => {
-    if (!canVote || isVoting || !ballot.length) return;
+    if (!canVote || isVoting || !hasBallotChange) return;
+
+    const prevNames = myVotes
+      .map((id) => options.find((o) => o.id === id)?.optionText)
+      .filter(Boolean)
+      .join(', ');
+    const nextNames = ballot
+      .map((id) => options.find((o) => o.id === id)?.optionText)
+      .filter(Boolean)
+      .join(', ');
 
     try {
       setNotice(null);
@@ -182,6 +197,16 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
       Haptics.selectionAsync();
       const updated = await votePollApi(circleId, pollId, { optionIds: ballot });
       setPoll(updated);
+      setDraftVotes([]);
+      if (myVotes.length > 0 && prevNames && nextNames && prevNames !== nextNames) {
+        setChangeLogs((prev) => [
+          ...prev,
+          {
+            id: `change-${Date.now()}`,
+            text: `${t.collab.meLabel || 'Bạn'}: ${prevNames} → ${nextNames}`,
+          },
+        ]);
+      }
     } catch {
       setNotice(t.collab.votePollError);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -402,10 +427,10 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         })}
       </View>
 
-      {canVote && (
-        <TouchableOpacity accessibilityRole="button" disabled={!ballot.length || isVoting}
+      {canVote && hasBallotChange && (
+        <TouchableOpacity accessibilityRole="button" disabled={isVoting}
           onPress={handleVote}
-          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: ballot.length && !isVoting ? 1 : 0.5 }}>
+          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: !isVoting ? 1 : 0.5 }}>
           <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{t.collab.pollSubmitVote}</Text>
         </TouchableOpacity>
       )}

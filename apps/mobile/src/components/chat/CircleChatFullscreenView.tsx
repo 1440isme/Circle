@@ -636,7 +636,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
               style={{
                 textDecorationLine: 'underline',
                 fontWeight: '600',
-                color: isSenderMe ? senderTextColor : colors.primary,
+                color: isSenderMe ? senderTextColor : otherAccentColor,
               }}
             >
               {cleanUrl}
@@ -997,7 +997,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           pointerEvents="none"
         >
           <View style={{ transform: [{ scaleX: -1 }] }}>
-            <Reply size={15} color={colors.sage} />
+            <Reply size={15} color={colors.subtle} />
           </View>
         </Animated.View>
 
@@ -2900,7 +2900,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   width: 3,
                   height: 18,
                   borderRadius: 2,
-                  backgroundColor: colors.primary,
+                  backgroundColor: colors.subtle,
                 }}
               />
               <TouchableOpacity
@@ -2910,7 +2910,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 accessibilityRole="button"
                 accessibilityLabel={t.chat.viewPinned}
               >
-                <Pin size={13} color={colors.primary} />
+                <Pin size={13} color={colors.subtle} />
                 <Text
                   numberOfLines={1}
                   style={{ flex: 1, fontSize: 12.5, fontWeight: '500', color: colors.text }}
@@ -2928,7 +2928,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 accessibilityLabel={t.chat.viewPinned}
               >
                 {pinnedMessages.length > 1 && (
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>
                     {pinnedMessages.length}
                   </Text>
                 )}
@@ -3366,7 +3366,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       borderBottomColor: colors.hairline,
                     }}
                   >
-                    <FileText size={18} color={colors.sage} />
+                    <FileText size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {t.chat.attachFile}
                     </Text>
@@ -3388,7 +3388,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       borderBottomColor: colors.hairline,
                     }}
                   >
-                    <Calendar size={18} color={colors.sage} />
+                    <Calendar size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {t.collab?.createEventTitle || 'Tạo sự kiện mới'}
                     </Text>
@@ -3410,7 +3410,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       borderBottomColor: colors.hairline,
                     }}
                   >
-                    <BarChart3 size={18} color={colors.sage} />
+                    <BarChart3 size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {t.collab.createPoll}
                     </Text>
@@ -3432,7 +3432,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       borderBottomColor: colors.hairline,
                     }}
                   >
-                    <Compass size={18} color={colors.sage} />
+                    <Compass size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {t.luckyWheel.createRandomWheel}
                     </Text>
@@ -3456,7 +3456,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     {isLocatingChat ? (
                       <ActivityIndicator size="small" color={colors.sage} />
                     ) : (
-                      <MapPin size={18} color={colors.sage} />
+                      <MapPin size={18} color={colors.text} />
                     )}
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {isLocatingChat ? t.collab.locationRetrieving : t.collab.sendStaticLocation}
@@ -3695,7 +3695,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       onPress={() => handleSelectMention(name)}
                       style={[styles.mentionPill, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
                     >
-                      <Text style={[styles.mentionPillText, { color: colors.sage }]}>@{name}</Text>
+                      <Text style={[styles.mentionPillText, { color: colors.text }]}>@{name}</Text>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>

@@ -432,6 +432,11 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
               const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
               const ballot = (ballots[poll.id] ?? []).filter((id) => poll.options.some((option) => option.id === id));
               const activeSelection = ballot.length > 0 ? ballot : recordedVotes;
+              const hasBallotChange =
+                ballot.length > 0 &&
+                (recordedVotes.length === 0 ||
+                  ballot.length !== recordedVotes.length ||
+                  ballot.some((id) => !recordedVotes.includes(id)));
               const canVote = !isClosed;
               const toggleOption = (id: string) => {
                 const base = ballot.length > 0 ? ballot : recordedVotes;
@@ -705,12 +710,12 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       </TouchableOpacity>
                     );
                   })}
-                  {canVote && (
+                  {canVote && hasBallotChange && (
                     <TouchableOpacity
                       accessibilityRole="button"
-                      disabled={ballot.length === 0 || isVoting}
+                      disabled={isVoting}
                       onPress={() => handleVote(poll.id, ballot)}
-                      style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: ballot.length && !isVoting ? 1 : 0.5 }}
+                      style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: !isVoting ? 1 : 0.5 }}
                     >
                       <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{t.collab.pollSubmitVote}</Text>
                     </TouchableOpacity>
@@ -870,7 +875,11 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
             </Text>
             <View>
               <View style={styles.optionsInputGroup}>
-                {options.map((opt, idx) => (
+                {options.map((opt, idx) => {
+                  const isLockedOption = Boolean(
+                    editEnded || (editingPoll?.contentLocked && idx < (editingPoll?.poll?.options?.length ?? 0)),
+                  );
+                  return (
                   <View key={idx} style={styles.optionInputRow}>
                     <TextInput
                       style={[
@@ -880,10 +889,11 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                           backgroundColor: colors.canvas,
                           borderColor: colors.hairline,
                           color: colors.text,
+                          opacity: isLockedOption ? 0.65 : 1,
                         },
                       ]}
                       value={opt}
-                      editable={!editEnded && !editingPoll?.contentLocked}
+                      editable={!isLockedOption}
                       onChangeText={(val) => handleOptionChange(idx, val)}
                       placeholder={t.collab.pollOptionPlaceholder.replace(
                         '{index}',
@@ -891,7 +901,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       )}
                       placeholderTextColor={colors.subtle}
                     />
-                    {!editEnded && !editingPoll?.contentLocked && options.length > 2 && (
+                    {!isLockedOption && options.length > 2 && (
                       <TouchableOpacity
                         onPress={() => handleRemoveOptionField(idx)}
                         style={styles.removeOptionBtn}
@@ -902,17 +912,18 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       </TouchableOpacity>
                     )}
                   </View>
-                ))}
+                  );
+                })}
               </View>
             </View>
 
-            {!editEnded && !editingPoll?.contentLocked && options.length < 10 && (
+            {!editEnded && options.length < 10 && (
               <TouchableOpacity
                 onPress={handleAddOptionField}
                 style={styles.addOptionBtn}
               >
-                <Plus size={13} color={colors.sage} />
-                <Text style={[styles.addOptionBtnText, { color: colors.sage }]}>
+                <Plus size={13} color={colors.primary} />
+                <Text style={[styles.addOptionBtnText, { color: colors.primary }]}>
                   {t.collab.addOption}
                 </Text>
               </TouchableOpacity>

@@ -4312,7 +4312,10 @@ export class CircleToolsService {
     await this.runPollTransaction(async (tx) => {
       const poll = await tx.groupPoll.findFirst({
         where: { id: pollId, circleId },
-        include: { _count: { select: { votes: true } } },
+        include: {
+          _count: { select: { votes: true } },
+          options: { orderBy: { orderIndex: 'asc' } },
+        },
       });
       if (!poll) throw new NotFoundException('Không tìm thấy cuộc bình chọn');
       if (!this.canManagePoll(member, poll)) {
@@ -4322,9 +4325,26 @@ export class CircleToolsService {
       if (poll.isClosed || (poll.deadline && poll.deadline <= now)) {
         throw new ConflictException('Cuộc bình chọn đã đóng hoặc hết hạn');
       }
-      const changesBallot = question !== undefined || options !== undefined || dto.isMultipleChoice !== undefined;
-      if (changesBallot && poll._count.votes > 0) {
-        throw new ConflictException('Đã có lượt bình chọn. Chỉ có thể đổi hạn.');
+
+      const hasVotes = poll._count.votes > 0;
+      let appendedOptions: string[] | null = null;
+
+      if (hasVotes) {
+        if (
+          (question !== undefined && question !== poll.question) ||
+          (dto.isMultipleChoice !== undefined && dto.isMultipleChoice !== poll.isMultipleChoice)
+        ) {
+          throw new ConflictException('Đã có lượt bình chọn. Chỉ có thể đổi hạn hoặc thêm phương án mới.');
+        }
+        if (options !== undefined) {
+          const keepsExistingPrefix =
+            options.length >= poll.options.length &&
+            poll.options.every((existingOpt, idx) => options[idx] === existingOpt.optionText);
+          if (!keepsExistingPrefix) {
+            throw new ConflictException('Không thể sửa hoặc xoá các phương án đã có bình chọn.');
+          }
+          appendedOptions = options.slice(poll.options.length);
+        }
       }
 
       const deadline = dto.deadline === undefined ? undefined : this.parsePollDeadline(dto.deadline, now);
@@ -4334,8 +4354,8 @@ export class CircleToolsService {
       await tx.groupPoll.update({
         where: { id: pollId },
         data: {
-          question,
-          ...(dto.isMultipleChoice !== undefined && { isMultipleChoice: dto.isMultipleChoice }),
+          ...(!hasVotes && question !== undefined ? { question } : {}),
+          ...(!hasVotes && dto.isMultipleChoice !== undefined ? { isMultipleChoice: dto.isMultipleChoice } : {}),
           ...(deadlineChanged && {
             deadline,
             deadlineChanges: [
@@ -4343,7 +4363,7 @@ export class CircleToolsService {
               { changedAt: now.toISOString(), deadline: deadline?.toISOString() ?? null },
             ] as Prisma.InputJsonArray,
           }),
-          ...(options && {
+          ...(!hasVotes && options && {
             options: {
               deleteMany: {},
               create: options.map((optionText, orderIndex) => ({ optionText, orderIndex })),
@@ -4351,6 +4371,17 @@ export class CircleToolsService {
           }),
         },
       });
+
+      if (hasVotes && appendedOptions && appendedOptions.length > 0) {
+        const startOrder = poll.options.length;
+        await tx.pollOption.createMany({
+          data: appendedOptions.map((optionText, idx) => ({
+            pollId,
+            optionText,
+            orderIndex: startOrder + idx,
+          })),
+        });
+      }
     });
 
     const updatedPoll = await this.getPollById(circleId, pollId, userId);
