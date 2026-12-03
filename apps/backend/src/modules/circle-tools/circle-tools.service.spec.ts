@@ -138,10 +138,12 @@ describe('CircleToolsService', () => {
       },
       pollOption: {
         create: jest.fn(),
+        createMany: jest.fn(),
       },
       pollVote: {
         findMany: jest.fn().mockResolvedValue([]),
         createMany: jest.fn(),
+        deleteMany: jest.fn(),
       },
       $transaction: jest.fn((callback: any) => callback(mockPrisma)),
     };
@@ -1331,6 +1333,94 @@ it('should throw BadRequestException if event has already started when respondin
       expect(mockChatGateway.broadcastPollVoted).toHaveBeenCalledWith('circle-1', expect.any(Object));
     });
 
+    it('changes an existing vote by replacing the previous ballot', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst
+        .mockResolvedValueOnce({
+          id: 'poll-1',
+          circleId: 'circle-1',
+          isClosed: false,
+          deadline: null,
+          isMultipleChoice: false,
+          options: [{ id: 'opt-1' }, { id: 'opt-2' }],
+        })
+        .mockResolvedValueOnce({
+          id: 'poll-1',
+          question: 'Đi ăn ở đâu?',
+          isClosed: false,
+          options: [
+            { id: 'opt-1', optionText: 'Lẩu', orderIndex: 0, votes: [] },
+            { id: 'opt-2', optionText: 'Nướng', orderIndex: 1, votes: [{ id: 'v-2', memberId: 'mem-1' }] },
+          ],
+          votes: [{ id: 'v-2', memberId: 'mem-1', optionId: 'opt-2' }],
+        });
+      mockPrisma.pollVote.findMany.mockResolvedValue([{ optionId: 'opt-1' }]);
+
+      const res = await service.votePoll('circle-1', 'poll-1', 'user-1', { optionId: 'opt-2' });
+
+      expect(mockPrisma.pollVote.deleteMany).toHaveBeenCalledWith({
+        where: { pollId: 'poll-1', memberId: 'mem-1' },
+      });
+      expect(mockPrisma.pollVote.createMany).toHaveBeenCalledWith({
+        data: [{ pollId: 'poll-1', optionId: 'opt-2', memberId: 'mem-1' }],
+      });
+      expect(res.totalVotes).toBe(1);
+      expect(res.userVotedOptionId).toBe('opt-2');
+      expect(mockChatGateway.broadcastPollVoted).toHaveBeenCalledWith('circle-1', expect.any(Object));
+    });
+
+    it('treats re-submitting the identical ballot as a no-op', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst
+        .mockResolvedValueOnce({
+          id: 'poll-1',
+          circleId: 'circle-1',
+          isClosed: false,
+          deadline: null,
+          isMultipleChoice: false,
+          options: [{ id: 'opt-1' }, { id: 'opt-2' }],
+        })
+        .mockResolvedValueOnce({
+          id: 'poll-1',
+          question: 'Đi ăn ở đâu?',
+          isClosed: false,
+          options: [
+            { id: 'opt-1', optionText: 'Lẩu', orderIndex: 0, votes: [{ id: 'v-1', memberId: 'mem-1' }] },
+            { id: 'opt-2', optionText: 'Nướng', orderIndex: 1, votes: [] },
+          ],
+          votes: [{ id: 'v-1', memberId: 'mem-1', optionId: 'opt-1' }],
+        });
+      mockPrisma.pollVote.findMany.mockResolvedValue([{ optionId: 'opt-1' }]);
+
+      const res = await service.votePoll('circle-1', 'poll-1', 'user-1', { optionId: 'opt-1' });
+
+      expect(mockPrisma.pollVote.deleteMany).not.toHaveBeenCalled();
+      expect(mockPrisma.pollVote.createMany).not.toHaveBeenCalled();
+      expect(mockChatGateway.broadcastPollVoted).not.toHaveBeenCalled();
+      expect(res.userVotedOptionId).toBe('opt-1');
+    });
+
+    it.each([
+      ['closed', true, null],
+      ['expired', false, new Date(0)],
+    ])('rejects changing a vote on a %s poll', async (_status, isClosed, deadline) => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst.mockResolvedValue({
+        id: 'poll-1',
+        circleId: 'circle-1',
+        isClosed,
+        deadline,
+        isMultipleChoice: false,
+        options: [{ id: 'opt-1' }, { id: 'opt-2' }],
+      });
+      mockPrisma.pollVote.findMany.mockResolvedValue([{ optionId: 'opt-1' }]);
+
+      await expect(service.votePoll('circle-1', 'poll-1', 'user-1', { optionId: 'opt-2' }))
+        .rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.pollVote.deleteMany).not.toHaveBeenCalled();
+      expect(mockPrisma.pollVote.createMany).not.toHaveBeenCalled();
+    });
+
     const editablePoll = {
       id: 'poll-1',
       circleId: 'circle-1',
@@ -1406,6 +1496,76 @@ it('should throw BadRequestException if event has already started when respondin
       });
 
       await expect(service.updatePoll('circle-1', 'poll-1', 'user-1', { options: ['A', 'B'], isMultipleChoice: true }))
+        .rejects.toBeInstanceOf(ConflictException);
+      expect(mockPrisma.groupPoll.update).not.toHaveBeenCalled();
+      expect(mockChatGateway.broadcastPollUpdated).not.toHaveBeenCalled();
+    });
+
+    const votedPoll = {
+      ...editablePoll,
+      question: 'Where?',
+      isMultipleChoice: false,
+      _count: { votes: 1 },
+      options: [
+        { id: 'opt-1', optionText: 'A', orderIndex: 0 },
+        { id: 'opt-2', optionText: 'B', orderIndex: 1 },
+      ],
+    };
+
+    it('appends new options after votes without touching the existing ones', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst
+        .mockResolvedValueOnce(votedPoll)
+        .mockResolvedValueOnce({
+          ...votedPoll,
+          options: votedPoll.options.map((option) => ({ ...option, votes: [] })),
+          votes: [],
+        });
+
+      await service.updatePoll('circle-1', 'poll-1', 'user-1', { options: ['A', 'B', 'C'] });
+
+      expect(mockPrisma.groupPoll.update).toHaveBeenCalledWith({
+        where: { id: 'poll-1' },
+        data: {},
+      });
+      expect(mockPrisma.pollOption.createMany).toHaveBeenCalledWith({
+        data: [{ pollId: 'poll-1', optionText: 'C', orderIndex: 2 }],
+      });
+      expect(mockChatGateway.broadcastPollUpdated).toHaveBeenCalledWith('circle-1', 'poll-1');
+    });
+
+    it('rejects editing an existing option text after votes', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst.mockResolvedValue(votedPoll);
+
+      await expect(service.updatePoll('circle-1', 'poll-1', 'user-1', { options: ['A', 'B2'] }))
+        .rejects.toBeInstanceOf(ConflictException);
+      expect(mockPrisma.pollOption.createMany).not.toHaveBeenCalled();
+      expect(mockChatGateway.broadcastPollUpdated).not.toHaveBeenCalled();
+    });
+
+    it('rejects removing an existing option after votes', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst.mockResolvedValue({
+        ...votedPoll,
+        options: [
+          { id: 'opt-1', optionText: 'A', orderIndex: 0 },
+          { id: 'opt-2', optionText: 'B', orderIndex: 1 },
+          { id: 'opt-3', optionText: 'C', orderIndex: 2 },
+        ],
+      });
+
+      await expect(service.updatePoll('circle-1', 'poll-1', 'user-1', { options: ['A', 'B'] }))
+        .rejects.toBeInstanceOf(ConflictException);
+      expect(mockPrisma.pollOption.createMany).not.toHaveBeenCalled();
+      expect(mockChatGateway.broadcastPollUpdated).not.toHaveBeenCalled();
+    });
+
+    it('rejects changing the question after votes', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst.mockResolvedValue(votedPoll);
+
+      await expect(service.updatePoll('circle-1', 'poll-1', 'user-1', { question: 'When?' }))
         .rejects.toBeInstanceOf(ConflictException);
       expect(mockPrisma.groupPoll.update).not.toHaveBeenCalled();
       expect(mockChatGateway.broadcastPollUpdated).not.toHaveBeenCalled();
