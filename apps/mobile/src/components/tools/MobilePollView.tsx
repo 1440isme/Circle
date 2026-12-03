@@ -324,6 +324,11 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
       setIsVoting(true);
       const updated = await votePollApi(circleId, pollId, { optionIds });
       setPolls((current) => current.map((poll) => poll.id === pollId ? updated : poll));
+      setBallots((current) => {
+        const next = { ...current };
+        delete next[pollId];
+        return next;
+      });
       showNotice(t.collab.pollVoteSubmitted, 'success');
       loadPolls(true);
     } catch (err: any) {
@@ -430,8 +435,9 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
           {polls.map((poll) => {
             const isClosed = hasPollEnded(poll, Math.max(Date.now(), pollClock));
               const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
+              const hasDraft = ballots[poll.id] !== undefined;
               const ballot = (ballots[poll.id] ?? []).filter((id) => poll.options.some((option) => option.id === id));
-              const activeSelection = ballot.length > 0 ? ballot : recordedVotes;
+              const activeSelection = hasDraft ? ballot : recordedVotes;
               const hasBallotChange =
                 ballot.length > 0 &&
                 (recordedVotes.length === 0 ||
@@ -439,7 +445,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                   ballot.some((id) => !recordedVotes.includes(id)));
               const canVote = !isClosed;
               const toggleOption = (id: string) => {
-                const base = ballot.length > 0 ? ballot : recordedVotes;
+                const base = hasDraft ? ballot : recordedVotes;
                 setBallots((current) => ({
                   ...current,
                   [poll.id]: poll.isMultipleChoice
@@ -717,7 +723,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       onPress={() => handleVote(poll.id, ballot)}
                       style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: !isVoting ? 1 : 0.5 }}
                     >
-                      <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{t.collab.pollSubmitVote}</Text>
+                      <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{recordedVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}</Text>
                     </TouchableOpacity>
                   )}
                 </View>

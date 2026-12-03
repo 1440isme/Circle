@@ -124,9 +124,9 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
 
   const totalVotes = options.reduce((sum, opt) => sum + (opt.votes?.length || 0), 0);
   const myVotes = poll?.userVotedOptionIds ?? (poll?.userVotedOptionId ? [poll.userVotedOptionId] : []);
-  const [draftVotes, setDraftVotes] = useState<string[]>([]);
+  const [draftVotes, setDraftVotes] = useState<string[] | null>(null);
   const [changeLogs, setChangeLogs] = useState<Array<{ id: string; text: string }>>([]);
-  const ballot = draftVotes.filter((id) => options.some((option) => option.id === id));
+  const ballot = (draftVotes ?? []).filter((id) => options.some((option) => option.id === id));
   const hasBallotChange =
     ballot.length > 0 &&
     (myVotes.length === 0 ||
@@ -134,7 +134,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
       ballot.some((id) => !myVotes.includes(id)));
   const canVote = Boolean(poll && !isClosed);
   const toggleOption = (id: string) => {
-    const base = ballot.length > 0 ? ballot : myVotes;
+    const base = draftVotes !== null ? ballot : myVotes;
     setDraftVotes(
       poll?.isMultipleChoice
         ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
@@ -197,7 +197,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
       Haptics.selectionAsync();
       const updated = await votePollApi(circleId, pollId, { optionIds: ballot });
       setPoll(updated);
-      setDraftVotes([]);
+      setDraftVotes(null);
       if (myVotes.length > 0 && prevNames && nextNames && prevNames !== nextNames) {
         setChangeLogs((prev) => [
           ...prev,
@@ -318,7 +318,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         {options.map((option: any) => {
           const voteCount = option.votes?.length || 0;
           const percentage = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
-          const isSelected = (ballot.length ? ballot : myVotes).includes(option.id);
+          const isSelected = (draftVotes !== null ? ballot : myVotes).includes(option.id);
 
           return (
             <TouchableOpacity
@@ -431,7 +431,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         <TouchableOpacity accessibilityRole="button" disabled={isVoting}
           onPress={handleVote}
           style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: !isVoting ? 1 : 0.5 }}>
-          <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{t.collab.pollSubmitVote}</Text>
+          <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{myVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}</Text>
         </TouchableOpacity>
       )}
       </View>

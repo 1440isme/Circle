@@ -74,9 +74,9 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
 
   const totalVotes = options.reduce((sum, opt) => sum + (opt.votes?.length || 0), 0);
   const myVotes = poll?.userVotedOptionIds ?? (poll?.userVotedOptionId ? [poll.userVotedOptionId] : []);
-  const [draftVotes, setDraftVotes] = useState<string[]>([]);
+  const [draftVotes, setDraftVotes] = useState<string[] | null>(null);
   const [changeLogs, setChangeLogs] = useState<Array<{ id: string; text: string }>>([]);
-  const ballot = draftVotes.filter((id) => options.some((option) => option.id === id));
+  const ballot = (draftVotes ?? []).filter((id) => options.some((option) => option.id === id));
   const hasBallotChange =
     ballot.length > 0 &&
     (myVotes.length === 0 ||
@@ -84,7 +84,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
       ballot.some((id) => !myVotes.includes(id)));
   const canVote = Boolean(poll && !isClosed);
   const toggleOption = (id: string) => {
-    const base = ballot.length > 0 ? ballot : myVotes;
+    const base = draftVotes !== null ? ballot : myVotes;
     setDraftVotes(poll?.isMultipleChoice
       ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
       : [id]);
@@ -134,7 +134,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
         pollId,
         input: { optionIds: ballot },
       });
-      setDraftVotes([]);
+      setDraftVotes(null);
       if (myVotes.length > 0 && prevNames && nextNames && prevNames !== nextNames) {
         setChangeLogs((prev) => [
           ...prev,
@@ -223,7 +223,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
         {!isDeleted && options.map((option: any) => {
           const voteCount = option.votes?.length || 0;
           const percentage = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
-          const isSelected = (ballot.length ? ballot : myVotes).includes(option.id);
+          const isSelected = (draftVotes !== null ? ballot : myVotes).includes(option.id);
 
           return (
             <button

@@ -243,7 +243,11 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
         pollId,
         input: { optionIds },
       });
-      setBallots((current) => ({ ...current, [pollId]: [] }));
+      setBallots((current) => {
+        const next = { ...current };
+        delete next[pollId];
+        return next;
+      });
     } catch (err: any) {
       setPollError(err?.message || t.collab.votePollError);
     }
@@ -328,6 +332,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
               const isClosed = hasPollEnded(poll, Math.max(Date.now(), pollClock));
               const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
               const ballot = (ballots[poll.id] ?? []).filter((id) => poll.options.some((option) => option.id === id));
+              const hasDraft = ballots[poll.id] !== undefined;
               const canVote = !isClosed;
               const hasBallotChange =
                 ballot.length > 0 &&
@@ -335,7 +340,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                   ballot.length !== recordedVotes.length ||
                   ballot.some((id) => !recordedVotes.includes(id)));
               const toggleOption = (id: string) => {
-                const base = ballot.length > 0 ? ballot : recordedVotes;
+                const base = hasDraft ? ballot : recordedVotes;
                 setBallots((current) => ({
                   ...current,
                   [poll.id]: poll.isMultipleChoice
@@ -459,7 +464,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                     {/* Options List */}
                     <div className="space-y-3 mb-5">
                       {poll.options.map((opt) => {
-                        const isSelected = (ballot.length ? ballot : recordedVotes).includes(opt.id);
+                        const isSelected = (hasDraft ? ballot : recordedVotes).includes(opt.id);
 
                         return (
                           <button
