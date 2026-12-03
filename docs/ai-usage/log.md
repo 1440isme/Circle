@@ -8470,3 +8470,28 @@
 - **Peer review:** Sửa cấu hình ImageKit giả lập để test tích hợp chạy với PostgreSQL. Kiểm tra rằng phát hành lại sau gián đoạn chỉ gửi một thông báo push và một sự kiện socket.
 - **Commit:** b35b02a
 - **PR:** https://github.com/1440isme/Circle/pull/153
+
+## AI-0250: Prohibit AI Co-Authorship and Contributor Attribution in Git History (#143)
+
+- **Date:** 2026-12-03 21:50:00 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #143 (Parent Epic: #25)
+- **Purpose:** Ban hành quy tắc cứng "No AI Attribution in Git History (Absolute)" trong `agentic/RULES.md` §3 sau sự cố bốn commit mang trailer `Co-authored-by: Copilot` lọt vào `develop`: cấm mọi trailer gán đồng tác giả cho AI trong commit, AI không bao giờ là author/co-author/Contributor, việc khai báo AI chỉ thực hiện duy nhất tại `docs/ai-usage/log.md` (Gate G3), và PR chứa trailer AI thì không được merge. Thay đổi do AI soạn thảo ngày 2026-12-01 theo chỉ đạo của Developer; bản ghi này được bổ sung ngày 2026-12-03 theo yêu cầu của peer reviewer trên PR #146 để hoàn tất Gate G3 cho chính thay đổi đó.
+- **Prompt Summary:** Yêu cầu soạn quy tắc cấm AI co-authorship trong git history, mở Issue #143 và Pull Request #146 nhắm vào `develop` dựa trên history đã purge Copilot, request Ninh Thị Mỹ Hạnh review; sau đó xử lý các điểm review (Tracing/Parent Epic, bản ghi AI log, sign-off).
+- **Files Affected:**
+  - `agentic/RULES.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Soạn thảo nội dung quy tắc, mô tả Issue #143 và Pull Request #146, cập nhật Tracing/Parent Epic và bản ghi AI log này.
+- **Human Modifications:** Developer quyết định chính sách (xoá Copilot khỏi Contributors bằng rewrite history, cấm tuyệt đối AI attribution), tự force-push history đã rewrite và là người chịu trách nhiệm cuối cùng về nội dung quy tắc.
+- **Verification Method:**
+  - Diff của PR #146 gồm 2 file: `agentic/RULES.md` (+5 dòng) và `docs/ai-usage/log.md`, dựa trên `develop` đã purge (`0` trailer/metadata gán đồng tác giả cho AI/Copilot trong metadata và trailer của các commit được kiểm tra, do nội dung quy tắc và AI log có nhắc đến tên công cụ).
+  - `git diff --check`: PASS.
+  - `bash ./scripts/check-agent-map.sh`: PASS.
+  - `bash ./scripts/verify-ai-log.sh`: PASS.
+- **Official Source Checked:** `agentic/RULES.md`, `agentic/CONVENTIONS.md`, `PROJECT_GOD.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets.
+- **AI Errors / Hallucinations Found:** Bản ghi AI log cho thay đổi này bị thiếu ở lần mở PR đầu tiên (vi phạm Gate G3), được peer reviewer phát hiện và bổ sung tại bản ghi này.
+- **Commit:** `4e7a3b9`
+- **PR:** #146
