@@ -8467,5 +8467,5 @@
 - **Official Source Checked:** Moment module playbook, project architecture, PostgreSQL documentation and ImageKit pre/post-transformation documentation.
 - **Security & License Check:** Staged assets are tied to the authenticated owner and draft. Only ready Moments are returned to Circle readers. No new dependencies or credentials.
 - **AI Errors / Hallucinations Found:** Bản sửa video ban đầu bỏ cờ ảnh vuông nhưng bỏ sót validator. Đã sửa validator và thêm kiểm thử hồi quy.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** b35b02a
+- **PR:** https://github.com/1440isme/Circle/pull/153
