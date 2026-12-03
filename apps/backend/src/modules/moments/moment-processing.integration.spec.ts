@@ -29,7 +29,7 @@ integration('Moment processing with PostgreSQL', () => {
       const storage = new ImageKitStorageService(new ConfigService({
         IMAGEKIT_CIRCLE_ATTACHMENTS_ENABLED: 'true',
         IMAGEKIT_URL_ENDPOINT: 'https://ik.imagekit.io/local-fixture',
-        IMAGEKIT_PRIVATE_KEY: 'fixture',
+        IMAGEKIT_PRIVATE_KEY: 'private_' + 'fixture',
       }), prisma);
       const providerUpload = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
         expect(String(url)).toBe('https://upload.imagekit.io/api/v1/files/upload');
@@ -107,6 +107,7 @@ integration('Moment processing with PostgreSQL', () => {
       expect((await moments.getByCircle(viewer.id, circle.id))[0]?.processingStatus).toBe('READY');
       expect(await prisma.notification.count({ where: { targetId: first.id, userId: viewer.id } })).toBe(1);
       expect(sendPush).toHaveBeenCalledTimes(1);
+      expect(events.sendNotificationToUser).toHaveBeenCalledTimes(1);
       expect(events.broadcastMomentNew).toHaveBeenCalledTimes(1);
       expect((await moments.create(actor.id, request)).id).toBe(first.id);
     } finally {
