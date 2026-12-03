@@ -68,6 +68,11 @@ When conflicts or ambiguities arise, you must strictly follow this priority orde
   - Every PR created by Hạnh **must be reviewed and approved with comments by Bình**.
   - Review comments must verify Acceptance Criteria, negative test cases, security checks, and AI usage accuracy.
 - **Signed commits:** All commits must adhere to Conventional Commits and include issue references (`#<issue-id>`).
+- **No AI Attribution in Git History (Absolute):**
+  - Commits **MUST NOT** include `Co-authored-by:` trailers (or any equivalent attribution) naming an AI tool or agent (e.g. Copilot, ChatGPT, Claude, Gemini, Antigravity). An AI system **MUST NEVER** appear as a commit author, co-author, or repository Contributor.
+  - AI agents commit **only** under the responsible engineer's identity. AI involvement is declared exclusively in [`docs/ai-usage/log.md`](../docs/ai-usage/log.md) (Gate G3), never in commit metadata.
+  - Before pushing, engineers and agents **MUST** inspect commit messages for auto-appended AI trailers - in particular, commits created through AI apps/agents can add `Co-authored-by:` lines automatically - and strip any that are found.
+  - A PR whose commits contain an AI co-author trailer **MUST NOT** be merged. The author must rewrite those commits and force-push their own PR branch (the only force-push exception, and only on one's own unmerged branch) before re-requesting review.
 - **Never force-push to shared branches.**
 
 ---
