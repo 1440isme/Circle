@@ -1019,7 +1019,7 @@ export const vi = {
     processing: 'Đang xử lý khoảnh khắc…',
     processingFailed: 'Xử lý khoảnh khắc thất bại.',
     retryProcessing: 'Thử xử lý lại',
-    loadMore: 'T?i th?m kho?nh kh?c',
+    loadMore: 'Tải thêm khoảnh khắc',
     title: 'Khoảnh khắc',
     subtitle: 'Chia sẻ ảnh chân thực và những khoảnh khắc đời thường cùng nhóm bạn thân',
     addMoment: 'Thêm khoảnh khắc',

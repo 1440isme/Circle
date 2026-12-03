@@ -71,7 +71,7 @@ import { getMobileSocket } from '../../services/socket';
 import type { MomentEntity } from '@circle/types';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useLanguageStore } from '../../stores/language.store';
-import { MobilePillNavigation } from '../common/MobilePillNavigation';
+import { getMobilePillNavigationClearance, MobilePillNavigation } from '../common/MobilePillNavigation';
 import { useAuthStore } from '../../stores/auth.store';
 import {
   useCircleMomentsQuery,
@@ -3465,6 +3465,8 @@ export function MomentsView({
         <MomentHistoryView
           key={`${user?.id}:${circleId}`}
           circleId={circleId}
+          joinedAt={members.find((member) => member.userId === user?.id)?.joinedAt}
+          bottomClearance={isKeyboardVisible ? insets.bottom : getMobilePillNavigationClearance(insets.bottom, 4)}
           viewMode={historyViewMode}
           onViewModeChange={setHistoryViewMode}
           onSaveImage={handleSaveImage}

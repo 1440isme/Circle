@@ -9,6 +9,16 @@ import { BlurView } from 'expo-blur';
 import { useThemeStore } from '../../stores/theme.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 
+const PILL_NAVIGATION_HEIGHT = 64;
+
+function getPillNavigationBottom(bottomInset: number, bottomOffset: number) {
+  return Math.max(bottomInset + bottomOffset, Platform.OS === 'ios' ? 20 : 12);
+}
+
+export function getMobilePillNavigationClearance(bottomInset: number, bottomOffset: number) {
+  return getPillNavigationBottom(bottomInset, bottomOffset) + PILL_NAVIGATION_HEIGHT;
+}
+
 type PillNavigationItem = {
   key: string;
   accessibilityLabel: string;
@@ -42,7 +52,7 @@ export function MobilePillNavigation({
       pointerEvents="box-none"
       style={[
         styles.position,
-        { bottom: Math.max(bottomInset + bottomOffset, Platform.OS === 'ios' ? 20 : 12) },
+        { bottom: getPillNavigationBottom(bottomInset, bottomOffset) },
       ]}
     >
       <View
@@ -109,7 +119,7 @@ const styles = StyleSheet.create({
   },
   pill: {
     width: 228,
-    height: 64,
+    height: PILL_NAVIGATION_HEIGHT,
     borderRadius: 32,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
