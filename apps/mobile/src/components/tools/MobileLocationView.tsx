@@ -45,7 +45,7 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useSendMessageMutation, useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
-import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
+import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 
 interface MobileLocationViewProps {
   circleId: string;
@@ -128,6 +128,13 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status === 'granted') {
+          const lastKnown = await Location.getLastKnownPositionAsync().catch(() => null);
+          if (isMounted && lastKnown) {
+            setMyCoords({
+              lat: lastKnown.coords.latitude,
+              lng: lastKnown.coords.longitude,
+            });
+          }
           const loc = await Location.getCurrentPositionAsync({
             accuracy: Location.Accuracy.Balanced,
           });
@@ -591,6 +598,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       maxZoom: 19,
       subdomains: 'abcd'
     }).addTo(map);
+    setTimeout(function() { if (map) map.invalidateSize(); }, 250);
 
     var markersGroup = L.featureGroup().addTo(map);
 
@@ -720,21 +728,6 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     : colors.surface;
   const pillBorderColor = isGlass ? glassTheme.colors.glassBorder : colors.hairline;
 
-  const durationCycleInner = (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-      onPress={handleCycleDuration}
-      style={styles.durationTouch}
-      accessibilityLabel={t.collab.startLiveShare}
-    >
-      <Clock size={12} color={colors.primary} />
-      <Text style={[styles.durationCycleText, { color: colors.text }]}>
-        {selectedDuration}m
-      </Text>
-    </TouchableOpacity>
-  );
-
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
       {/* Floating Top Toolbar */}
@@ -742,98 +735,69 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         title={t.nav.liveLocation}
         onBack={onBack}
         top={topClearance}
-        containerStyle={{ gap: 6 }}
       >
         {/* Meeting Point Button */}
-        <TouchableOpacity
-          activeOpacity={0.75}
+        <MobileUtilityIconButton
           onPress={() => {
             setMeetingTitle(meetingPoint?.title || '');
             setMeetingAddress(meetingPoint?.address || '');
             setIsMeetingModalOpen(true);
           }}
-          style={[
-            styles.iconActionBtn,
-            {
-              backgroundColor: pillSurfaceColor,
-              borderColor: pillBorderColor,
-            },
-          ]}
           accessibilityLabel={t.collab.setMeetingPoint}
         >
-          <Flag size={15} color={colors.primary} />
-        </TouchableOpacity>
+          <Flag size={16} color={colors.primary} />
+        </MobileUtilityIconButton>
 
         {/* Cycle Duration Button when not sharing */}
         {!isSharing ? (
-          isGlass ? (
-            <BlurView
-              intensity={glassTheme.blur.intensity}
-              tint={glassTheme.blur.tint}
-              style={[
-                styles.durationCycleShell,
-                { backgroundColor: pillSurfaceColor, borderColor: pillBorderColor },
-              ]}
-            >
-              {durationCycleInner}
-            </BlurView>
-          ) : (
-            <View
-              style={[
-                styles.durationCycleShell,
-                { backgroundColor: pillSurfaceColor, borderColor: pillBorderColor },
-              ]}
-            >
-              {durationCycleInner}
-            </View>
-          )
+          <MobileUtilityIconButton
+            pill
+            onPress={handleCycleDuration}
+            accessibilityLabel={t.collab.startLiveShare}
+          >
+            <Clock size={13} color={colors.primary} />
+            <Text style={[styles.durationCycleText, { color: colors.text }]}>
+              {selectedDuration}m
+            </Text>
+          </MobileUtilityIconButton>
         ) : null}
 
-        <View style={styles.topActionsRow}>
-          {isSharing ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleStopSharing}
-              style={styles.stopBtn}
-            >
-              <Text style={styles.stopBtnText}>{t.collab.stopLiveShare}</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleStartSharing}
-              disabled={isLoading}
-              style={[styles.startBtn, { backgroundColor: colors.primary }]}
-            >
-              {isLoading ? (
-                <ActivityIndicator size="small" color={colors.onPrimary} />
-              ) : (
-                <>
-                  <Radio size={14} color={colors.onPrimary} />
-                  <Text style={[styles.startBtnText, { color: colors.onPrimary }]}>
-                    {t.collab.startLiveShare}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            activeOpacity={0.7}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            onPress={loadLocations}
-            style={[
-              styles.iconActionBtn,
-              {
-                backgroundColor: pillSurfaceColor,
-                borderColor: pillBorderColor,
-              },
-            ]}
-            accessibilityLabel={t.common.refresh}
+        {isSharing ? (
+          <MobileUtilityIconButton
+            pill
+            danger
+            onPress={handleStopSharing}
+            accessibilityLabel={t.collab.stopLiveShare}
           >
-            <RotateCw size={15} color={colors.subtle} />
-          </TouchableOpacity>
-        </View>
+            <Text style={styles.stopBtnText}>{t.collab.stopLiveShare}</Text>
+          </MobileUtilityIconButton>
+        ) : (
+          <MobileUtilityIconButton
+            pill
+            primary
+            onPress={handleStartSharing}
+            disabled={isLoading}
+            accessibilityLabel={t.collab.startLiveShare}
+          >
+            {isLoading ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <>
+                <Radio size={14} color={colors.onPrimary} />
+                <Text style={[styles.startBtnText, { color: colors.onPrimary }]}>
+                  {t.collab.startLiveShare}
+                </Text>
+              </>
+            )}
+          </MobileUtilityIconButton>
+        )}
+
+        <MobileUtilityIconButton
+          onPress={loadLocations}
+          accessibilityLabel={t.common.refresh}
+        >
+          <RotateCw size={16} color={colors.text} />
+        </MobileUtilityIconButton>
       </MobileUtilityHeader>
 
       {/* Meeting Point Banner if set */}
@@ -1098,7 +1062,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   startBtn: {
-    height: 38,
+    height: 36,
     paddingHorizontal: 14,
     borderRadius: 999,
     flexDirection: 'row',
@@ -1115,7 +1079,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   stopBtn: {
-    height: 38,
+    height: 36,
     paddingHorizontal: 14,
     borderRadius: 999,
     backgroundColor: '#DC2626',
@@ -1133,8 +1097,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   iconActionBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: webUserRadius.capsule,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',

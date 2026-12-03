@@ -15,7 +15,8 @@ import {
 import { Text, TextInput } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
+import { MobileUtilityHeader, MobileUtilityFab } from '../common/MobileUtilityHeader';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import {
   Heart,
   Plus,
@@ -282,16 +283,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
         title={t.collab.anonymousTitle}
         onBack={() => onBack?.()}
         top={Math.max(insets.top + 8, 16)}
-        containerStyle={{ left: 16, right: 16 }}
-      >
-        <MobileUtilityIconButton
-          accessibilityLabel={t.collab.createAnonymousNote}
-          onPress={() => setIsComposeModalOpen(true)}
-          primary
-        >
-          <Plus size={16} color={colors.onPrimary} />
-        </MobileUtilityIconButton>
-      </MobileUtilityHeader>
+      />
 
       {/* Scroll-under Content Layer */}
       <ScrollView
@@ -490,140 +482,75 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
       </Modal>
 
       {/* Floating Action Button (FAB) */}
-      <TouchableOpacity
-        activeOpacity={0.85}
+      <MobileUtilityFab
+        label={t.collab.anonymousComposeSubmit}
+        accessibilityLabel={t.collab.createAnonymousNote}
         onPress={() => setIsComposeModalOpen(true)}
-        style={[
-          styles.fab,
-          {
-            backgroundColor: colors.primary,
-            shadowColor: colors.primary,
-            bottom: Math.max(insets.bottom + 16, 24),
-            right: 18,
-          },
-        ]}
-      >
-        <Plus size={18} color="#FFF" />
-        <Text style={styles.fabText}>{t.collab.anonymousComposeSubmit}</Text>
-      </TouchableOpacity>
+      />
 
-      {/* Compose Modal - Mở trượt lên chuẩn Apple Sheet như Tạo sự kiện */}
-      <Modal
+      {/* Compose Modal - Mở trượt lên chuẩn Apple Sheet */}
+      <MobileUtilitySheetModal
         visible={isComposeModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
-          Keyboard.dismiss();
-          setIsComposeModalOpen(false);
-        }}
+        title={t.collab.anonymousComposeTitle}
+        submitLabel={t.collab.anonymousComposeSubmit}
+        onClose={() => setIsComposeModalOpen(false)}
+        onSubmit={handleCreatePost}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          {/* Vùng mờ phía trên để chạm đóng */}
-          <TouchableOpacity
-            style={styles.modalBackdropTouch}
-            activeOpacity={1}
-            onPress={() => {
-              Keyboard.dismiss();
-              setIsComposeModalOpen(false);
-            }}
-          />
-
-          <View style={[styles.appleModalContent, { backgroundColor: isDark ? colors.canvas : '#F2F2F7' }]}>
-            {/* Apple Navigation Bar */}
-            <View style={[styles.appleNavBar, { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-              <TouchableOpacity
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setIsComposeModalOpen(false);
-                }}
-                style={styles.appleNavBtn}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={[styles.appleCancelText, { color: colors.primary }]}>{t.common.cancel}</Text>
-              </TouchableOpacity>
-
-              <Text style={[styles.appleNavTitle, { color: colors.text }]} numberOfLines={1}>
-                {t.collab.anonymousComposeTitle}
-              </Text>
-
-              <TouchableOpacity
-                onPress={handleCreatePost}
-                style={styles.appleNavBtn}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={[styles.appleAddText, { color: colors.primary }]}>
-                  {t.collab.anonymousComposeSubmit}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              contentContainerStyle={[styles.appleScrollView, { paddingBottom: Math.max(insets.bottom + 24, 40) }]}
-            >
-              {/* Group 1: Theme Picker */}
-              <View style={[styles.appleGroupCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                <Text style={[styles.label, { color: colors.subtle }]}>{t.collab.anonymousThemeLabel}</Text>
-                <View style={styles.themesRow}>
-                  {THEME_IDS.map((id) => {
-                    const th = getMobileTheme(id);
-                    const isSelected = selectedTheme === id;
-                    return (
-                      <TouchableOpacity
-                        key={id}
-                        activeOpacity={0.7}
-                        style={[
-                          styles.themeBtn,
-                          { backgroundColor: th.bg, borderColor: th.border },
-                          isSelected && {
-                            borderWidth: 2,
-                            borderColor: isDark ? '#FFFFFF' : '#0F172A',
-                          },
-                        ]}
-                        onPress={() => setSelectedTheme(id)}
-                      >
-                        <Text style={[styles.themeBtnText, { color: th.text }]}>
-                          {getThemeName(id, t)}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* Group 2: Content TextInput */}
-              <View style={[styles.appleGroupCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                <Text style={[styles.label, { color: colors.subtle }]}>{t.collab.anonymousContentLabel}</Text>
-                <TextInput
+        {/* Group 1: Theme Picker */}
+        <View style={[styles.appleGroupCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+          <Text style={[styles.label, { color: colors.subtle }]}>{t.collab.anonymousThemeLabel}</Text>
+          <View style={styles.themesRow}>
+            {THEME_IDS.map((id) => {
+              const th = getMobileTheme(id);
+              const isSelected = selectedTheme === id;
+              return (
+                <TouchableOpacity
+                  key={id}
+                  activeOpacity={0.7}
                   style={[
-                    styles.textArea,
-                    {
-                      backgroundColor: colors.canvas,
-                      borderColor: colors.hairline,
-                      color: colors.text,
+                    styles.themeBtn,
+                    { backgroundColor: th.bg, borderColor: th.border },
+                    isSelected && {
+                      borderWidth: 2,
+                      borderColor: isDark ? '#FFFFFF' : '#0F172A',
                     },
                   ]}
-                  placeholder={t.collab.anonymousContentExample}
-                  placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                  multiline
-                  numberOfLines={5}
-                  maxLength={1000}
-                  value={content}
-                  onChangeText={setContent}
-                />
-                <Text style={[styles.charCount, { color: colors.subtle }]}>
-                  {t.collab.anonymousCharCount.replace('{count}', String(content.length))}
-                </Text>
-              </View>
-            </ScrollView>
+                  onPress={() => setSelectedTheme(id)}
+                >
+                  <Text style={[styles.themeBtnText, { color: th.text }]}>
+                    {getThemeName(id, t)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        </View>
+
+        {/* Group 2: Content TextInput */}
+        <View style={[styles.appleGroupCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+          <Text style={[styles.label, { color: colors.subtle }]}>{t.collab.anonymousContentLabel}</Text>
+          <TextInput
+            style={[
+              styles.textArea,
+              {
+                backgroundColor: colors.canvas,
+                borderColor: colors.hairline,
+                color: colors.text,
+              },
+            ]}
+            placeholder={t.collab.anonymousContentExample}
+            placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+            multiline
+            numberOfLines={5}
+            maxLength={1000}
+            value={content}
+            onChangeText={setContent}
+          />
+          <Text style={[styles.charCount, { color: colors.subtle }]}>
+            {t.collab.anonymousCharCount.replace('{count}', String(content.length))}
+          </Text>
+        </View>
+      </MobileUtilitySheetModal>
 
       {/* Full Emoji Picker Modal */}
       <FullEmojiPickerModal

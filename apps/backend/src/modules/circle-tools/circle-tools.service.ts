@@ -4441,7 +4441,9 @@ export class CircleToolsService {
         if (existing.length === optionIds.length && existing.every((vote) => optionIds.includes(vote.optionId))) {
           return false;
         }
-        throw new ConflictException('Bạn đã gửi bình chọn và không thể thay đổi lựa chọn');
+        await tx.pollVote.deleteMany({
+          where: { pollId, memberId: member.id },
+        });
       }
 
       await tx.pollVote.createMany({

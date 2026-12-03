@@ -335,54 +335,67 @@ export function MobileNotificationCenterModal({
             </View>
           </View>
 
-          {/* Filter Segmented Control Tabs */}
-          <View style={[styles.tabsRow, { backgroundColor: colors.wash }]}>
-            <TouchableOpacity
-              onPress={() => setFilter('all')}
+          {/* Filter Pill Segmented Control (matching Moment time/location pill) */}
+          <View style={styles.segmentedWrapper}>
+            <View
               style={[
-                styles.tabItem,
-                filter === 'all' && [
-                  styles.tabItemActive,
-                  { backgroundColor: colors.surface },
-                ],
+                styles.segmentedBar,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.hairline,
+                },
               ]}
-              activeOpacity={0.8}
             >
-              <Text
+              <TouchableOpacity
+                onPress={() => setFilter('all')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: filter === 'all' }}
                 style={[
-                  styles.tabText,
-                  { color: filter === 'all' ? colors.text : colors.subtle },
-                  filter === 'all' && styles.tabTextActive,
+                  styles.segmentBtn,
+                  filter === 'all' && { backgroundColor: colors.primary },
                 ]}
+                activeOpacity={0.8}
               >
-                {t.filterAll}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setFilter('unread')}
-              style={[
-                styles.tabItem,
-                filter === 'unread' && [
-                  styles.tabItemActive,
-                  { backgroundColor: colors.surface },
-                ],
-              ]}
-              activeOpacity={0.8}
-            >
-              <View style={styles.tabUnreadGroup}>
                 <Text
                   style={[
-                    styles.tabText,
-                    { color: filter === 'unread' ? colors.text : colors.subtle },
-                    filter === 'unread' && styles.tabTextActive,
+                    styles.segmentLabel,
+                    { color: filter === 'all' ? colors.onPrimary : colors.subtle },
                   ]}
                 >
-                  {t.filterUnread}
+                  {t.filterAll}
                 </Text>
-                {unreadCount > 0 && <View style={[styles.tabCoralDot, { backgroundColor: colors.coral }]} />}
-              </View>
-            </TouchableOpacity>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setFilter('unread')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: filter === 'unread' }}
+                style={[
+                  styles.segmentBtn,
+                  filter === 'unread' && { backgroundColor: colors.primary },
+                ]}
+                activeOpacity={0.8}
+              >
+                <View style={styles.tabUnreadGroup}>
+                  <Text
+                    style={[
+                      styles.segmentLabel,
+                      { color: filter === 'unread' ? colors.onPrimary : colors.subtle },
+                    ]}
+                  >
+                    {t.filterUnread}
+                  </Text>
+                  {unreadCount > 0 && (
+                    <View
+                      style={[
+                        styles.tabCoralDot,
+                        { backgroundColor: filter === 'unread' ? colors.onPrimary : colors.coral },
+                      ]}
+                    />
+                  )}
+                </View>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Scroll-under Content List */}
@@ -578,7 +591,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerTitle: {
-    fontSize: 14,
+    fontSize: 18,
     fontWeight: '700',
   },
   unreadBadge: {
@@ -605,19 +618,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  tabsRow: {
-    flexDirection: 'row',
-    marginHorizontal: 2,
+  segmentedWrapper: {
+    alignItems: 'center',
     marginBottom: 8,
-    borderRadius: 12,
-    padding: 3,
   },
-  tabItem: {
-    flex: 1,
-    minHeight: 44,
+  segmentedBar: {
+    flexDirection: 'row',
+    borderRadius: 999,
+    padding: 4,
+    borderWidth: 1,
+  },
+  segmentBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 9,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 999,
+    gap: 6,
+  },
+  segmentLabel: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   tabItemActive: {
     shadowColor: '#000',

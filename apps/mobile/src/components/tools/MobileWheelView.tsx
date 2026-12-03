@@ -49,6 +49,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
 interface MobileWheelViewProps {
   circleId: string;
@@ -930,7 +931,6 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         title={t.nav.luckyWheel}
         onBack={onBack}
         top={floatingToolbarTop}
-        containerStyle={{ left: 16, right: 16, gap: 8 }}
       >
           {/* Nút Kết Quả Nhanh */}
           <MobileUtilityIconButton
@@ -940,7 +940,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
             accessibilityLabel={t.luckyWheel.resultsTab}
             selected={activeTab === 'results'}
           >
-            <Trophy size={16} color={activeTab === 'results' ? colors.primary : colors.subtle} />
+            <Trophy size={16} color={activeTab === 'results' ? colors.onPrimary : colors.text} />
           </MobileUtilityIconButton>
 
           {/* Nút Thêm Vòng Quay */}
@@ -949,7 +949,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
             onPress={handleAddDefaultWheel}
             accessibilityLabel={t.luckyWheel.addWheel}
           >
-            <Plus size={16} color={colors.primary} />
+            <Plus size={16} color={colors.text} />
           </MobileUtilityIconButton>
 
           {/* Nút Quay Tất Cả */}
@@ -1427,9 +1427,14 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
       </ScrollView>
 
       {/* COMBINED / BATCH RESULTS MODAL - CELEBRATION WINNER SHOWCASE */}
-      <Modal visible={!!combinedWinnersModal && combinedWinnersModal.length > 0} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalBox}>
+      <MobileUtilitySheetModal
+        visible={!!combinedWinnersModal && combinedWinnersModal.length > 0}
+        onClose={() => setCombinedWinnersModal(null)}
+        heightPreset="half"
+        hideNavBar
+        scrollable={false}
+      >
+        <View style={[styles.modalBox, { flex: 1, width: '100%', maxWidth: '100%', borderRadius: 0 }]}>
             {/* Nút X đóng ở góc trên bên phải */}
             <TouchableOpacity
               style={styles.modalCloseBtn}
@@ -1546,8 +1551,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
               </>
             )}
           </View>
-        </View>
-      </Modal>
+      </MobileUtilitySheetModal>
     </View>
   );
 };

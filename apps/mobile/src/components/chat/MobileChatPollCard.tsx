@@ -126,10 +126,15 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   const myVotes = poll?.userVotedOptionIds ?? (poll?.userVotedOptionId ? [poll.userVotedOptionId] : []);
   const [draftVotes, setDraftVotes] = useState<string[]>([]);
   const ballot = draftVotes.filter((id) => options.some((option) => option.id === id));
-  const canVote = Boolean(poll && !isClosed && myVotes.length === 0);
-  const toggleOption = (id: string) => setDraftVotes(poll?.isMultipleChoice
-    ? ballot.includes(id) ? ballot.filter((selected) => selected !== id) : [...ballot, id]
-    : [id]);
+  const canVote = Boolean(poll && !isClosed);
+  const toggleOption = (id: string) => {
+    const base = ballot.length > 0 ? ballot : myVotes;
+    setDraftVotes(
+      poll?.isMultipleChoice
+        ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
+        : [id],
+    );
+  };
 
   // Compute vote interaction logs
   const voteLogs = useMemo(() => {
@@ -204,16 +209,20 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
 
   const activityLogs = voteLogs.length > 0 ? (
     <View style={styles.activityLogsContainer}>
-      {voteLogs.length === 1 ? (
-        <View style={styles.singleLogItem}>
-          <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
-          <Text style={[styles.logText, { color: colors.subtle }]}>
-            {voteLogs[0].text}
-          </Text>
+      {voteLogs.length <= 3 ? (
+        <View style={{ width: '100%', alignItems: 'center', gap: 4 }}>
+          {voteLogs.map((log) => (
+            <View key={log.id} style={styles.singleLogItem}>
+              <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
+              <Text style={[styles.logText, { color: colors.subtle }]}>
+                {log.text}
+              </Text>
+            </View>
+          ))}
         </View>
       ) : (
         <View style={{ width: '100%', alignItems: 'center', gap: 4 }}>
-          {(isExpandedLogs ? voteLogs : [voteLogs[voteLogs.length - 1]]).map((log) => (
+          {(isExpandedLogs ? voteLogs : voteLogs.slice(-2)).map((log) => (
             <View key={log.id} style={styles.singleLogItem}>
               <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
               <Text style={[styles.logText, { color: colors.subtle }]}>
@@ -238,7 +247,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
             <Text style={[styles.viewMoreText, { color: colors.primary }]}>
               {isExpandedLogs
                 ? (t.common.collapse || 'Thu gọn')
-                : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length - 1)) || `Xem thêm (${voteLogs.length - 1})`)}
+                : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length - 2)) || `Xem thêm (${voteLogs.length - 2})`)}
             </Text>
             {isExpandedLogs ? (
               <ChevronUp size={11} color={colors.primary} />
@@ -284,7 +293,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         {options.map((option: any) => {
           const voteCount = option.votes?.length || 0;
           const percentage = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
-          const isSelected = (myVotes.length ? myVotes : ballot).includes(option.id);
+          const isSelected = (ballot.length ? ballot : myVotes).includes(option.id);
 
           return (
             <TouchableOpacity

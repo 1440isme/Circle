@@ -61,7 +61,7 @@ import { uploadMobileMedia } from '../../services/storage-upload.service';
 import { SharedAlbumEntity, PhotoEntity, MediaHubResponse } from '@circle/types';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
-import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
+import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { copyTextSafe } from '../../utils/clipboard';
 
 interface MobileAlbumsViewProps {
@@ -1041,48 +1041,32 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               setSelectedAlbum(null);
               loadAlbums();
             }}
-            containerStyle={{ gap: 6 }}
           >
             {/* ScanSearch Icon: Tìm kiếm bằng hình ảnh trong album */}
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={handleImageSearch}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
               accessibilityLabel={t.collab.imageSearchBtn}
             >
               <ScanSearch size={16} color={colors.primary} />
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
 
             {/* Filter Button (có bộ lọc như ở ngoài) */}
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={handleOpenAlbumFilterModal}
-              style={[
-                styles.headerIconBtn,
-                hasActiveAlbumFilters
-                  ? { backgroundColor: colors.primary }
-                  : { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
+              selected={hasActiveAlbumFilters}
               accessibilityLabel={t.collab.filterBySender}
             >
               <Filter
-                size={14}
-                color={hasActiveAlbumFilters ? colors.onPrimary : colors.subtle}
+                size={15}
+                color={hasActiveAlbumFilters ? colors.onPrimary : colors.text}
               />
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
 
             {/* + Thêm ảnh Button */}
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={handlePickAndUploadPhotos}
               disabled={isUploading}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: colors.primary, borderColor: colors.primary },
-              ]}
+              primary
               accessibilityLabel={t.collab.addPhotosBtn}
             >
               {isUploading ? (
@@ -1090,21 +1074,15 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               ) : (
                 <Plus size={16} color={colors.onPrimary} />
               )}
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
 
             {/* 3 Chấm Dọc (Đổi tên, Chọn, Xóa) */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            <MobileUtilityIconButton
               onPress={() => setIsMoreMenuOpen(true)}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
               accessibilityLabel={t.collab.moreOptions || 'Tùy chọn khác'}
             >
               <MoreVertical size={16} color={colors.text} />
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
           </MobileUtilityHeader>
         </View>
 
@@ -1858,60 +1836,42 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           }
           position="relative"
           onBack={() => onBack?.()}
-          containerStyle={{ gap: 6 }}
         >
           {/* TAB MEDIA: ScanSearch Icon */}
           {activeTab === 'media' && (
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={handleImageSearch}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
               accessibilityLabel={t.collab.imageSearchBtn}
             >
               <ScanSearch size={16} color={colors.primary} />
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
           )}
 
           {/* TAB LINKS & FILES: Search Icon (khi nào ấn mới mở rộng ra) */}
           {(activeTab === 'links' || activeTab === 'files') && (
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={() => {
                 setIsHubSearchOpen((prev) => !prev);
                 if (isHubSearchOpen) setSearchQuery('');
               }}
-              style={[
-                styles.headerIconBtn,
-                isHubSearchOpen || searchQuery
-                  ? { backgroundColor: colors.primary }
-                  : { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
+              selected={Boolean(isHubSearchOpen || searchQuery)}
               accessibilityLabel={t.common.searchPlaceholder}
             >
               <Search
-                size={14}
-                color={isHubSearchOpen || searchQuery ? colors.onPrimary : colors.subtle}
+                size={15}
+                color={isHubSearchOpen || searchQuery ? colors.onPrimary : colors.text}
               />
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
           )}
 
           {/* Filter Button (GOM TẤT CẢ CHỖ LỌC VÀO 1 NÚT LỌC DUY NHẤT) */}
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <MobileUtilityIconButton
             onPress={handleOpenUnifiedFilterModal}
-            style={[
-              styles.headerIconBtn,
-              hasActiveFilters
-                ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                : { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-            ]}
+            selected={hasActiveFilters}
             accessibilityLabel={t.collab.filterBySender}
           >
-            <Filter size={15} color={hasActiveFilters ? colors.onPrimary : colors.subtle} />
-          </TouchableOpacity>
+            <Filter size={15} color={hasActiveFilters ? colors.onPrimary : colors.text} />
+          </MobileUtilityIconButton>
         </MobileUtilityHeader>
 
         {/* Row 2: Expandable Search Bar in Media Hub (khi nào ấn vào icon tìm kiếm mới mở rộng ra) */}

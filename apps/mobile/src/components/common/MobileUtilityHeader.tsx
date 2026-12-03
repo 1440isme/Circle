@@ -7,9 +7,10 @@ import {
   ViewProps,
   ViewStyle,
 } from 'react-native';
-import { ArrowLeft, X } from 'lucide-react-native';
+import { ArrowLeft, Plus, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../ui/UserTypography';
+import { mobileIconHitSlop, webUserRadius } from '../ui/control-styles';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { getGlassTheme } from '../../constants/glass-theme';
@@ -35,6 +36,8 @@ export function MobileUtilityIconButton({
   disabled,
   selected = false,
   primary = false,
+  danger = false,
+  pill = false,
   style,
 }: {
   children: ViewProps['children'];
@@ -43,15 +46,19 @@ export function MobileUtilityIconButton({
   disabled?: boolean;
   selected?: boolean;
   primary?: boolean;
+  danger?: boolean;
+  pill?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
   const isGlass = uiStyle === 'glass';
   const glassTheme = getGlassTheme(resolvedTheme === 'dark', uiStyle);
+  const isActive = primary || selected;
 
   return (
     <TouchableOpacity
-      activeOpacity={0.75}
+      activeOpacity={0.7}
+      hitSlop={mobileIconHitSlop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, selected }}
@@ -59,19 +66,31 @@ export function MobileUtilityIconButton({
       onPress={onPress}
       style={[
         styles.iconButton,
-        {
-          backgroundColor: primary
-            ? colors.primary
-            : isGlass
-            ? glassTheme.colors.glassBg
-            : colors.surface,
-          borderColor: selected
-            ? colors.primary
-            : isGlass
-            ? glassTheme.colors.glassBorder
-            : colors.hairline,
-        },
-        selected && styles.selectedButton,
+        pill && styles.pillButton,
+        danger
+          ? {
+              backgroundColor: '#DC2626',
+              borderColor: '#DC2626',
+              shadowColor: '#DC2626',
+              shadowOpacity: 0.2,
+              elevation: 2,
+            }
+          : isActive
+          ? {
+              backgroundColor: colors.primary,
+              borderColor: colors.primary,
+              shadowColor: colors.primary,
+              shadowOpacity: 0.25,
+              elevation: 3,
+            }
+          : {
+              backgroundColor: isGlass
+                ? glassTheme.colors.glassBg
+                : colors.surface,
+              borderColor: isGlass
+                ? glassTheme.colors.glassBorder
+                : colors.hairline,
+            },
         style,
       ]}
     >
@@ -94,9 +113,7 @@ export function MobileUtilityHeader({
   titleStyle,
 }: MobileUtilityHeaderProps) {
   const insets = useSafeAreaInsets();
-  const { colors, resolvedTheme, uiStyle } = useThemeStore();
-  const isGlass = uiStyle === 'glass';
-  const glassTheme = getGlassTheme(resolvedTheme === 'dark', uiStyle);
+  const { colors } = useThemeStore();
   const t = useLanguageStore((state) => state.t);
   const headerTop = top ?? Math.max(insets.top + 8, 16);
   const titleContent = (
@@ -122,7 +139,7 @@ export function MobileUtilityHeader({
           accessibilityLabel={t.common.back}
           onPress={onBack}
         >
-          <ArrowLeft size={18} color={colors.text} />
+          <ArrowLeft size={16} color={colors.text} />
         </MobileUtilityIconButton>
       )}
       {onTitlePress ? (
@@ -131,26 +148,12 @@ export function MobileUtilityHeader({
           accessibilityRole="button"
           accessibilityLabel={titleAccessibilityLabel || title}
           onPress={onTitlePress}
-          style={[
-            styles.titleCapsule,
-            {
-              backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
-              borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
-            },
-          ]}
+          style={styles.titleContainer}
         >
           {titleContent}
         </TouchableOpacity>
       ) : (
-        <View
-          style={[
-            styles.titleCapsule,
-            {
-              backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
-              borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
-            },
-          ]}
-        >
+        <View style={styles.titleContainer}>
           {titleContent}
         </View>
       )}
@@ -160,10 +163,54 @@ export function MobileUtilityHeader({
           accessibilityLabel={t.common.close}
           onPress={onClose}
         >
-          <X size={18} color={colors.text} />
+          <X size={16} color={colors.text} />
         </MobileUtilityIconButton>
       )}
     </View>
+  );
+}
+
+interface MobileUtilityFabProps {
+  label: string;
+  onPress: () => void;
+  accessibilityLabel?: string;
+  bottom?: number;
+  right?: number;
+  disabled?: boolean;
+}
+
+export function MobileUtilityFab({
+  label,
+  onPress,
+  accessibilityLabel,
+  bottom,
+  right = 18,
+  disabled,
+}: MobileUtilityFabProps) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useThemeStore();
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.85}
+      disabled={disabled}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || label}
+      accessibilityState={{ disabled }}
+      style={[
+        styles.fab,
+        {
+          backgroundColor: colors.primary,
+          shadowColor: colors.primary,
+          bottom: bottom ?? Math.max(insets.bottom + 16, 24),
+          right,
+        },
+      ]}
+    >
+      <Plus size={18} color={colors.onPrimary} />
+      <Text style={[styles.fabText, { color: colors.onPrimary }]}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -172,7 +219,7 @@ const styles = StyleSheet.create({
     zIndex: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   absolute: {
     position: 'absolute',
@@ -180,31 +227,55 @@ const styles = StyleSheet.create({
     right: 14,
   },
   iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: webUserRadius.capsule,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  selectedButton: {
-    borderWidth: 1,
+  pillButton: {
+    width: 'auto',
+    minWidth: 36,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    gap: 5,
   },
-  titleCapsule: {
+  titleContainer: {
     flex: 1,
     minWidth: 0,
-    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 13,
-    borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+    paddingHorizontal: 4,
   },
   title: {
-    flex: 1,
+    flexShrink: 1,
     minWidth: 0,
-    fontSize: 15,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  fab: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: webUserRadius.capsule,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+    zIndex: 20,
+  },
+  fabText: {
+    fontSize: 13,
     fontWeight: '700',
   },
 });

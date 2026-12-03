@@ -8495,3 +8495,53 @@
 - **AI Errors / Hallucinations Found:** Bản ghi AI log cho thay đổi này bị thiếu ở lần mở PR đầu tiên (vi phạm Gate G3), được peer reviewer phát hiện và bổ sung tại bản ghi này.
 - **Commit:** `4e7a3b9`
 - **PR:** #146
+
+---
+
+## AI-0251: Chuẩn Hóa UI Tiện Ích Mobile Theo Lịch & Sự Kiện, Sheet Modal Dùng Chung & Đồng Bộ Planning/Chat/Poll
+
+- **Date:** 2026-12-04 00:08:00 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen (Medium)
+- **Purpose:** Chuẩn hóa đồng bộ giao diện các màn hình tiện ích Mobile theo chuẩn của Lịch & Sự kiện thông qua các component dùng chung (`MobileUtilityHeader`, `MobileUtilityIconButton`, `MobileUtilityFab`, `MobileUtilitySheetModal`), sửa lỗi backend `@circle/shared` và cải thiện trải nghiệm chi tiết:
+  1. **Header & Nút bấm dùng chung (`MobileUtilityHeader`, `MobileUtilityFab`):** Bỏ khung capsule ở tiêu đề header, đồng bộ nút tròn `36x36`, màu `primary`/`onPrimary`/`glassBg` và nút `+` hành động chính dưới góc phải.
+  2. **Animated Bottom Sheet dùng chung (`MobileUtilitySheetModal`):** Tách riêng animation fade nền mờ và slide sheet từ dưới lên (`full` / `half` / `auto`), thay thế các popup `fade` và modal trượt kéo nền đen trên toàn bộ tiện ích, chat (`PinnedMessagesModal`, `FullEmojiPickerModal`, `MobileReactionListModal`, `MobileCreateEventModal`, `MobileCreatePollModal`, `MobileLiveWheelPickerModal`) và `CircleSwitcherModal`.
+  3. **Bảng Kế Hoạch (`MobilePlanningView`, `CirclePlanningView`, `@circle/shared`):** Đưa nút Khoản chi / + Cột / + Dòng lên header, tối ưu card chia tiền cho Mobile, bổ sung `buildTripExpenseInitialRows` để tạo bảng Khoản chi có sẵn dữ liệu từ lịch trình `trip`, hỗ trợ sửa tên cột và ẩn/hiện thao tác xoá dòng/cột khi chạm vào tiêu đề.
+  4. **Chat, Poll, Thông báo & Vị trí:** Khôi phục thanh tin nhắn ghim header tầng 2, hỗ trợ link clickable + Link Preview Card trên Mobile, cho phép đổi lựa chọn bình chọn (`votePoll`), chuyển tab Thông báo sang pill segmented bar, và cải thiện khởi tạo bản đồ vị trí.
+- **Files Affected:**
+  - `packages/shared/src/planning/expense-settlement.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/web/src/components/tools/CirclePlanningView.tsx`
+  - `apps/mobile/app/circle/[id].tsx`
+  - `apps/mobile/src/components/common/MobileUtilityHeader.tsx`
+  - `apps/mobile/src/components/common/MobileUtilitySheetModal.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`
+  - `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`
+  - `apps/mobile/src/components/chat/MobileLiveWheelPickerModal.tsx`
+  - `apps/mobile/src/components/chat/PinnedMessagesModal.tsx`
+  - `apps/mobile/src/components/circle/CircleSwitcherModal.tsx`
+  - `apps/mobile/src/components/notifications/MobileNotificationCenterModal.tsx`
+  - `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+  - `apps/mobile/src/components/tools/MobileAnonymousView.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/tools/MobileLocationView.tsx`
+  - `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/tools/MobileWheelView.tsx`
+  - `apps/mobile/src/components/ui/FullEmojiPickerModal.tsx`
+  - `apps/mobile/src/components/ui/MobileReactionListModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Tái cấu trúc component dùng chung, animation modal, mapping dữ liệu `trip` -> `expense`, link preview và các chỉnh sửa UI/UX theo chỉ đạo của kỹ sư.
+- **Human Modifications:** Trương Công Bình định hướng chuẩn UI Lịch & Sự kiện, yêu cầu dùng chung component, quy chuẩn fade backdrop + slide sheet, sửa lỗi thực tế khi kiểm thử.
+- **Verification Method:**
+  - `npm run build --workspace=@circle/shared`: PASS.
+  - `cd apps/mobile && npx tsc --noEmit`: PASS (0 errors).
+  - `cd apps/web && npx tsc --noEmit`: PASS (0 errors).
+  - `cd apps/backend && npx tsc --noEmit`: PASS (0 errors).
+  - `bash ./scripts/check-agent-map.sh`: PASS.
+- **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/memory/MEMORY.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **Branch:** `refactor/mobile-utility-ui-standard`
