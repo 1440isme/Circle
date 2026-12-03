@@ -8610,3 +8610,41 @@
 - **PR:** https://github.com/1440isme/Circle/pull/158
 - **Related Issue:** #159
 - **Parent Epic:** #25
+
+## AI-0254: Xử Lý Re-Review PR #158 — Draft-Exists Cho Poll, Nhãn Đổi Phiếu Mobile, Token Màu Sheet/Header, Báo Lỗi Mở Liên Kết & Đối Chiếu Invariant Playbook
+
+- **Date:** 2026-12-04 00:58:42 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Purpose:** Xử lý năm điểm P2 trong re-review của Ninh Thị Mỹ Hạnh trên PR #158:
+  1. **Draft rỗng bị ghi đè bởi phiếu đã ghi (4 component):** `ChatPollCard`, `CirclePollView` (web), `MobileChatPollCard`, `MobilePollView` (mobile) nay theo dõi trạng thái "đã có draft" tách khỏi nội dung draft (`null` / key vắng mặt), nên bỏ chọn lựa chọn cuối cùng rồi chọn lại không tự khôi phục lựa chọn cũ; sau khi gửi thành công draft được xoá hẳn.
+  2. **Nhãn nút Mobile:** `MobileChatPollCard` và `MobilePollView` hiển thị `pollChangeVote` khi đã có phiếu, khớp Web.
+  3. **Token màu:** `MobileUtilitySheetModal` dùng token mới `colors.groupedCanvas` cho nền sheet và `colors.scrim` cho backdrop (bổ sung vào `ColorTokens` cả hai theme, giữ nguyên giá trị hiển thị); nút danger trong `MobileUtilityHeader` dùng `colors.danger` thay hex cứng.
+  4. **Lỗi mở liên kết bị nuốt:** mọi `Linking.openURL(...).catch(() => {})` trong `CircleChatFullscreenView` nay báo qua `showChatNotice` (khoá i18n mới `chat.openLinkError` VI/EN; riêng fallback lưu ảnh dùng `chat.fileLoadError`).
+  5. **Playbook:** đối chiếu invariant ở mục 5 và checklist COL-13..15 của `07-circle-collaboration.md` với ngoại lệ append-only của COL-15 (thêm lựa chọn ở cuối + đổi hạn; đổi phiếu trước khi poll đóng).
+- **Files Affected:**
+  - `apps/web/src/components/chat/ChatPollCard.tsx`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/common/MobileUtilitySheetModal.tsx`
+  - `apps/mobile/src/components/common/MobileUtilityHeader.tsx`
+  - `packages/shared/src/theme/colors.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Toàn bộ thay đổi trên theo đúng mô tả findings của reviewer.
+- **Human Modifications:** Trương Công Bình uỷ quyền xử lý toàn bộ re-review; Ninh Thị Mỹ Hạnh nêu năm findings khi re-review.
+- **Verification Method:**
+  - `npx tsc --noEmit` tại `apps/web` và `apps/mobile`: PASS (0 errors).
+  - `bash ./scripts/check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh`: PASS.
+- **Official Source Checked:** Re-review của PR #158, `packages/shared/src/theme/colors.ts`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **Branch:** `refactor/mobile-utility-ui-standard`
+- **Commit:** (xem lịch sử commit của PR #158)
+- **PR:** https://github.com/1440isme/Circle/pull/158
+- **Related Issue:** #159
+- **Parent Epic:** #25
