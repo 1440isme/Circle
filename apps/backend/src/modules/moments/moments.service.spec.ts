@@ -294,6 +294,21 @@ describe('MomentsService', () => {
   });
 
   describe('getMyMoments', () => {
+    it('scopes the author history to the selected Circle before paginating', async () => {
+      mockPrisma.moment.findMany.mockResolvedValue([]);
+      await service.getMyMoments('user-1', { circleId: 'circle-2', cursor: 'previous-moment', limit: 10 });
+      expect(mockPrisma.moment.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: {
+          authorId: 'user-1',
+          deletedAt: null,
+          visibilities: { some: { circleId: 'circle-2' } },
+        },
+        take: 10,
+        skip: 1,
+        cursor: { id: 'previous-moment' },
+      }));
+    });
+
     it('should return moments authored by user sorted by createdAt desc', async () => {
       mockPrisma.moment.findMany.mockResolvedValue([
         {

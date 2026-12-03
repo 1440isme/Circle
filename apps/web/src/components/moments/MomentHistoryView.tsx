@@ -15,6 +15,8 @@ import { useLanguageStore } from '@/stores/language.store';
 import { useThemeStore } from '@/stores/theme.store';
 import { useMyMomentsQuery, useDeleteMomentMutation, useRetryMomentProcessingMutation } from '@/hooks/use-moment-queries';
 import {
+  getCurrentMomentStreak,
+  getMomentDayKey,
   isMomentVideoUrl,
   getMomentOsmTileUrl,
   resolveMomentLocationData,
@@ -23,6 +25,7 @@ import { MomentActionsMenu } from './MomentActionsMenu';
 import { parseMomentPhotos } from '@/lib/moment-photos';
 import { MomentPipView } from './MomentPipView';
 import { MediaPreviewModal } from '@/components/ui/MediaPreviewModal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import dynamic from 'next/dynamic';
 
 function DynamicMapLoading() {
@@ -44,6 +47,7 @@ const MomentPlacesMap = dynamic(
 );
 
 interface MomentHistoryViewProps {
+  circleId?: string;
   viewMode?: 'month' | 'map';
   onViewModeChange?: (mode: 'month' | 'map') => void;
 }
@@ -139,6 +143,7 @@ function normalizeMoment(raw: any) {
 }
 
 export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
+  circleId,
   viewMode: controlledViewMode,
   onViewModeChange,
 }) => {
@@ -163,6 +168,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   const [removedMomentIds, setRemovedMomentIds] = useState<ReadonlySet<string>>(() => new Set());
   const calendarScrollRef = useRef<HTMLDivElement>(null);
   const today = new Date();
+  const todayKey = getMomentDayKey(today);
 
   // Queries & Mutations
   const {
@@ -171,12 +177,13 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
-  } = useMyMomentsQuery(user?.id);
+  } = useMyMomentsQuery(user?.id, circleId);
   const retryProcessing = useRetryMomentProcessingMutation();
   const processingMoments = myServerMoments.filter(({ processingStatus }) =>
     processingStatus === 'PROCESSING' || processingStatus === 'FAILED',
   );
   const deleteMomentMutation = useDeleteMomentMutation();
+  const [failedMomentToDelete, setFailedMomentToDelete] = useState<string | null>(null);
 
   const myMoments = useMemo(() => {
     if (!user?.id) return [];
@@ -192,44 +199,15 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   }, [myServerMoments, removedMomentIds, user?.id]);
 
   // Global set of dates (YYYY-MM-DD) that have moments
-  const allActiveDateKeys = useMemo(() => {
-    const set = new Set<string>();
-    myMoments.forEach((m) => {
-      const d = m.dateObj;
-      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      set.add(k);
-    });
-    return set;
-  }, [myMoments]);
+  const allActiveDateKeys = useMemo(
+    () => new Set(myMoments.map(({ dateObj }) => getMomentDayKey(dateObj))),
+    [myMoments],
+  );
 
-  // STREAK: Calculate consecutive streak ending at newest moment
-  const latestStreakKeysSet = useMemo(() => {
-    if (allActiveDateKeys.size === 0) return new Set<string>();
-
-    const sortedDescDates = Array.from(allActiveDateKeys).sort((a, b) => b.localeCompare(a));
-    const newestDateKey = sortedDescDates[0]!;
-
-    const [yStr, mStr, dStr] = newestDateKey.split('-');
-    let curr = new Date(parseInt(yStr!, 10), parseInt(mStr!, 10) - 1, parseInt(dStr!, 10));
-
-    const streakKeys = [newestDateKey];
-
-    while (true) {
-      curr.setDate(curr.getDate() - 1);
-      const prevKey = `${curr.getFullYear()}-${String(curr.getMonth() + 1).padStart(2, '0')}-${String(curr.getDate()).padStart(2, '0')}`;
-      if (allActiveDateKeys.has(prevKey)) {
-        streakKeys.push(prevKey);
-      } else {
-        break;
-      }
-    }
-
-    if (streakKeys.length >= 2) {
-      return new Set<string>(streakKeys);
-    }
-
-    return new Set<string>();
-  }, [allActiveDateKeys]);
+  const latestStreakKeysSet = useMemo(
+    () => getCurrentMomentStreak(allActiveDateKeys, todayKey),
+    [allActiveDateKeys, todayKey],
+  );
 
   // Group moments by Month & Year with Calendar calculation & Streak detection
   const monthlyCalendars = useMemo(() => {
@@ -275,7 +253,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
         const currentKey = `${year}-${String(month).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
         const nextKey = `${nextDateObj.getFullYear()}-${String(nextDateObj.getMonth() + 1).padStart(2, '0')}-${String(nextDateObj.getDate()).padStart(2, '0')}`;
 
-        const isPartOfStreak = hasPhotos && latestStreakKeysSet.has(currentKey);
+        const isPartOfStreak = latestStreakKeysSet.size > 1 && hasPhotos && latestStreakKeysSet.has(currentKey);
         const connectsRight = hasPhotos && latestStreakKeysSet.has(currentKey) && latestStreakKeysSet.has(nextKey);
 
         days.push({
@@ -437,14 +415,38 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
             <div key={moment.id} className="flex items-center justify-between gap-3 rounded-xl border border-circle-hairline px-3 py-2 text-sm dark:border-circle-dark-hairline">
               <span>{moment.processingStatus === 'FAILED' ? t.moments.processingFailed : t.moments.processing}</span>
               {moment.processingStatus === 'FAILED' && (
-                <button type="button" disabled={retryProcessing.isPending}
-                  className="font-semibold text-circle-primary"
-                  onClick={() => retryProcessing.mutate(moment.id)}>
-                  {t.moments.retryProcessing}
-                </button>
+                <div className="flex flex-wrap justify-end gap-x-3">
+                  <button type="button" disabled={retryProcessing.isPending || deleteMomentMutation.isPending}
+                    className="min-h-11 font-semibold text-circle-primary"
+                    onClick={() => retryProcessing.mutate(moment.id)}>
+                    {t.moments.retryProcessing}
+                  </button>
+                  <button type="button" disabled={retryProcessing.isPending || deleteMomentMutation.isPending}
+                    className="min-h-11 min-w-11 font-semibold text-rose-600 dark:text-rose-400"
+                    onClick={() => {
+                      deleteMomentMutation.reset();
+                      setFailedMomentToDelete(moment.id);
+                    }}>
+                    {t.common.delete}
+                  </button>
+                </div>
               )}
             </div>
           ))}
+          <ConfirmModal
+            isOpen={failedMomentToDelete !== null}
+            title={t.moments.deleteTitle}
+            description={t.moments.deleteConfirm}
+            confirmLabel={t.common.delete}
+            isLoading={deleteMomentMutation.isPending}
+            onClose={() => setFailedMomentToDelete(null)}
+            onConfirm={() => {
+              if (!failedMomentToDelete || deleteMomentMutation.isPending) return;
+              deleteMomentMutation.mutate(failedMomentToDelete, { onSuccess: () => setFailedMomentToDelete(null) });
+            }}
+          >
+            {deleteMomentMutation.isError && <p role="alert" className="text-rose-600 dark:text-rose-400">{t.moments.deleteMomentError}</p>}
+          </ConfirmModal>
         </div>
       )}
       {viewMode === 'month' && (

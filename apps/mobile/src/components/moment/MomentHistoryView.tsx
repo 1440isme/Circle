@@ -6,6 +6,7 @@ import {
   useWindowDimensions,
   Image as RNImage,
   FlatList,
+  ScrollView,
   ActivityIndicator,
 } from 'react-native';
 import { Text } from '../ui/UserTypography';
@@ -30,9 +31,10 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useMyMomentsQuery, useDeleteMomentMutation, useRetryMomentProcessingMutation } from '../../hooks/use-circle-queries';
 import { MomentEntity } from '@circle/types';
-import { parseMomentPhotoParts, getMomentOsmTileUrl, resolveMomentLocationData, isMomentVideoUrl } from '@circle/shared';
+import { getCurrentMomentStreak, getMomentDayKey, parseMomentPhotoParts, getMomentOsmTileUrl, resolveMomentLocationData, isMomentVideoUrl } from '@circle/shared';
 import { resolveMobileMediaUrl } from '../../services/api';
 import { MomentVideoPlayer } from './MomentVideoPlayer';
+import { MobileConfirmModal } from '../ui/MobileConfirmModal';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
 import { styles } from './moment-history.styles';
@@ -49,6 +51,7 @@ export interface MomentImageSelection {
 export type MomentSaveResult = 'saved' | 'savedSingle' | 'savedDual' | 'dualFailed' | 'permissionDenied' | 'downloadFailed' | 'videoNotReady' | 'failed';
 
 interface MomentHistoryViewProps {
+  circleId: string;
   viewMode?: 'month' | 'map';
   onViewModeChange?: (mode: 'month' | 'map') => void;
   onSaveImage: (selection: MomentImageSelection) => Promise<MomentSaveResult>;
@@ -142,6 +145,7 @@ function resolveMomentLocation(
 }
 
 export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
+  circleId,
   viewMode: controlledViewMode,
   onViewModeChange,
   onSaveImage,
@@ -151,7 +155,9 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   const isDark = resolvedTheme === 'dark';
   const glass = getGlassTheme(isDark, uiStyle);
   const dateLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
-  const today = new Date().toDateString();
+  const now = new Date();
+  const today = now.toDateString();
+  const todayKey = getMomentDayKey(now);
   const { width: screenWidth } = useWindowDimensions();
   const { bottom: bottomInset } = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
@@ -181,16 +187,24 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
 
   // Queries
   const {
-    data: myServerMoments = [],
+    data: myServerMoments,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
-  } = useMyMomentsQuery(user?.id);
+    isPending,
+    isError,
+    error,
+    refetch,
+  } = useMyMomentsQuery(user?.id, circleId);
+  const circleMoments = useMemo(() => myServerMoments?.filter((moment) =>
+    moment.visibilities?.some((visibility) => visibility.circleId === circleId),
+  ) ?? [], [myServerMoments, circleId]);
   const retryProcessing = useRetryMomentProcessingMutation();
-  const processingMoments = myServerMoments.filter(({ processingStatus }) =>
+  const processingMoments = circleMoments.filter(({ processingStatus }) =>
     processingStatus === 'PROCESSING' || processingStatus === 'FAILED',
   );
   const deleteMomentMutation = useDeleteMomentMutation();
+  const [failedMomentToDelete, setFailedMomentToDelete] = useState<string | null>(null);
 
   const currentLightboxMoment =
     selectedDayMoments && selectedDayMoments.length > 0
@@ -238,57 +252,25 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
     if (!user?.id) return [];
 
     const moments = new Map<string, NonNullable<ReturnType<typeof normalizeMoment>>>();
-    for (const item of myServerMoments) {
+    for (const item of circleMoments) {
       if (item.processingStatus && item.processingStatus !== 'READY') continue;
       if (item?.authorId !== user.id) continue;
       const moment = normalizeMoment(item);
       if (moment?.mainUrl) moments.set(moment.id, moment);
     }
     return Array.from(moments.values()).sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
-  }, [myServerMoments, user?.id]);
+  }, [circleMoments, user?.id]);
 
   // Global set of dates (YYYY-MM-DD) that have moments
-  const allActiveDateKeys = useMemo(() => {
-    const set = new Set<string>();
-    myMoments.forEach((m) => {
-      const d = m.dateObj;
-      const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-      set.add(k);
-    });
-    return set;
-  }, [myMoments]);
+  const allActiveDateKeys = useMemo(
+    () => new Set(myMoments.map(({ dateObj }) => getMomentDayKey(dateObj))),
+    [myMoments],
+  );
 
-  // STREAK Má»šI NHáº¤T: Chá»‰ tÃ­nh vÃ  ná»‘i chuá»—i liÃªn tiáº¿p káº¿t thÃºc á»Ÿ áº£nh má»›i nháº¥t
-  // CÃ¡c chuá»—i rá»i ráº¡c cÅ© trong quÃ¡ khá»© khÃ´ng ná»‘i ("streak lÃ  cÃ¡i má»›i nháº¥t thui chá»© ko pháº£i cÃ¡i nÃ o cÅ©ng ná»‘i")
-  const latestStreakKeysSet = useMemo(() => {
-    if (allActiveDateKeys.size === 0) return new Set<string>();
-
-    const sortedDescDates = Array.from(allActiveDateKeys).sort((a, b) => b.localeCompare(a));
-    const newestDateKey = sortedDescDates[0];
-
-    const [yStr, mStr, dStr] = newestDateKey.split('-');
-    let curr = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1, parseInt(dStr, 10));
-
-    const streakKeys = [newestDateKey];
-
-    // Äi lÃ¹i tá»«ng ngÃ y vá» trÆ°á»›c:
-    while (true) {
-      curr.setDate(curr.getDate() - 1);
-      const prevKey = curr.getFullYear() + '-' + String(curr.getMonth() + 1).padStart(2, '0') + '-' + String(curr.getDate()).padStart(2, '0');
-      if (allActiveDateKeys.has(prevKey)) {
-        streakKeys.push(prevKey);
-      } else {
-        break;
-      }
-    }
-
-    // Chá»‰ khi cÃ³ tá»« 2 ngÃ y liÃªn tiáº¿p trá»Ÿ lÃªn má»›i táº¡o thÃ nh chuá»—i ná»‘i!
-    if (streakKeys.length >= 2) {
-      return new Set<string>(streakKeys);
-    }
-
-    return new Set<string>();
-  }, [allActiveDateKeys]);
+  const latestStreakKeysSet = useMemo(
+    () => getCurrentMomentStreak(allActiveDateKeys, todayKey),
+    [allActiveDateKeys, todayKey],
+  );
 
   // Group moments by Month & Year with Calendar calculation & Streak detection
   const monthlyCalendars = useMemo(() => {
@@ -336,7 +318,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
         const nextKey = nextDateObj.getFullYear() + '-' + String(nextDateObj.getMonth() + 1).padStart(2, '0') + '-' + String(nextDateObj.getDate()).padStart(2, '0');
 
         // CHá»ˆ THUá»˜C STREAK Náº¾U THUá»˜C CHUá»–I Má»šI NHáº¤T
-        const isPartOfStreak = hasPhotos && latestStreakKeysSet.has(currentKey);
+        const isPartOfStreak = latestStreakKeysSet.size > 1 && hasPhotos && latestStreakKeysSet.has(currentKey);
         // CHá»ˆ Ná»I Cáº¦U SANG PHáº¢I Náº¾U Cáº¢ HÃ”M NAY VÃ€ HÃ”M SAU Äá»€U THUá»˜C CHUá»–I Má»šI NHáº¤T
         const connectsRight = hasPhotos && latestStreakKeysSet.has(currentKey) && latestStreakKeysSet.has(nextKey);
 
@@ -717,21 +699,59 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       {/* =========================================================================
           MODE 1: CALENDAR GRID WITH STREAK CONNECTORS & STACK THUMBNAILS
          ========================================================================= */}
+      {user?.id && (isPending || isError) && (
+        <View style={{ paddingHorizontal: 14, paddingTop: 48, alignItems: 'center' }}>
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>
+            {isError ? error?.message || t.common.unknownError : t.common.loading}
+          </Text>
+          {isError && (
+            <TouchableOpacity accessibilityRole="button" onPress={() => void refetch()}
+              style={{ minHeight: 48, justifyContent: 'center' }}>
+              <Text style={{ color: colors.primary }}>{t.common.retry}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
       {processingMoments.length > 0 && (
-        <View style={{ paddingHorizontal: 14, paddingTop: 48 }}>
-          {processingMoments.map((moment) => (
-            <View key={moment.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 6 }}>
-              <Text accessibilityLiveRegion="polite" style={{ color: colors.text, flex: 1 }}>
-                {moment.processingStatus === 'FAILED' ? t.moments.processingFailed : t.moments.processing}
-              </Text>
-              {moment.processingStatus === 'FAILED' && (
-                <TouchableOpacity accessibilityRole="button" disabled={retryProcessing.isPending}
-                  onPress={() => retryProcessing.mutate(moment.id)} style={{ padding: 8 }}>
-                  <Text style={{ color: colors.primary }}>{t.moments.retryProcessing}</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          ))}
+        <View style={{ paddingHorizontal: 14, paddingTop: isError ? 0 : 48 }}>
+          <ScrollView style={{ maxHeight: 144, flexGrow: 0 }} nestedScrollEnabled>
+            {processingMoments.map((moment) => (
+              <View key={moment.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 6 }}>
+                <Text accessibilityLiveRegion="polite" style={{ color: colors.text, flex: 1 }}>
+                  {moment.processingStatus === 'FAILED' ? t.moments.processingFailed : t.moments.processing}
+                </Text>
+                {moment.processingStatus === 'FAILED' && (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <TouchableOpacity accessibilityRole="button" disabled={retryProcessing.isPending || deleteMomentMutation.isPending}
+                      onPress={() => retryProcessing.mutate(moment.id)} style={{ padding: 8, minHeight: 48, justifyContent: 'center' }}>
+                      <Text style={{ color: colors.primary }}>{t.moments.retryProcessing}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="button" disabled={retryProcessing.isPending || deleteMomentMutation.isPending}
+                      onPress={() => {
+                        deleteMomentMutation.reset();
+                        setFailedMomentToDelete(moment.id);
+                      }} style={{ padding: 8, minHeight: 48, minWidth: 48, justifyContent: 'center' }}>
+                      <Text style={{ color: colors.danger }}>{t.common.delete}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            ))}
+          </ScrollView>
+          <MobileConfirmModal
+            visible={failedMomentToDelete !== null}
+            title={t.moments.deleteTitle}
+            description={t.moments.deleteConfirm}
+            confirmLabel={t.common.delete}
+            isLoading={deleteMomentMutation.isPending}
+            onClose={() => setFailedMomentToDelete(null)}
+            onConfirm={() => {
+              if (!failedMomentToDelete || deleteMomentMutation.isPending) return;
+              deleteMomentMutation.mutate(failedMomentToDelete, { onSuccess: () => setFailedMomentToDelete(null) });
+            }}
+          >
+            {deleteMomentMutation.isError ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{t.moments.deleteMomentError}</Text> : undefined}
+          </MobileConfirmModal>
         </View>
       )}
       {viewMode === 'month' && (

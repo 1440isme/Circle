@@ -3463,7 +3463,8 @@ export function MomentsView({
 
       {isHistoryViewActive && (
         <MomentHistoryView
-          key={user?.id}
+          key={`${user?.id}:${circleId}`}
+          circleId={circleId}
           viewMode={historyViewMode}
           onViewModeChange={setHistoryViewMode}
           onSaveImage={handleSaveImage}

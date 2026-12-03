@@ -8495,3 +8495,22 @@
 - **AI Errors / Hallucinations Found:** Bản ghi AI log cho thay đổi này bị thiếu ở lần mở PR đầu tiên (vi phạm Gate G3), được peer reviewer phát hiện và bổ sung tại bản ghi này.
 - **Commit:** `4e7a3b9`
 - **PR:** #146
+
+## AI-0251: Lọc lịch sử cá nhân và tính chuỗi Moment theo Circle
+
+- **Date:** 2026-12-03 23:30:11 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #156
+- **Purpose:** Đồng bộ phạm vi của Khoảnh khắc của tôi với Circle đang mở và tính chuỗi từ ngày hiện tại.
+- **Prompt Summary:** Khi đổi Circle trên Mobile hoặc Web, chỉ hiển thị bài của người dùng đã chia sẻ vào Circle được chọn. Cho phép xóa bài xử lý thất bại sau xác nhận. Đếm chuỗi ngày đăng liên tiếp từ hôm nay và dừng tại ngày trống đầu tiên.
+- **Files Affected:** Moment controller, service và test backend, API client dùng chung, cùng hook và màn lịch sử Moment trên Mobile và Web.
+- **AI-Generated Portion:** Bộ lọc trước phân trang, phân tách cache theo Circle, thao tác xóa có xác nhận và hàm tính chuỗi dùng chung.
+- **Human Modifications:** Kỹ sư xác nhận lịch sử phải theo Circle và chuỗi phải bắt đầu từ ngày hiện tại.
+- **Verification Method:** 26 test Moments backend, ba trường hợp tính chuỗi, build shared và typecheck Mobile/Web.
+- **Official Source Checked:** Playbook `04-realtime-sharing.md` và API, hook, màn lịch sử hiện tại trong repo.
+- **Security & License Check:** Truy vấn lịch sử giữ điều kiện tác giả. Thao tác xóa tiếp tục dùng quyền tác giả đã có.
+- **AI Errors / Hallucinations Found:** Không ghi nhận trong kiểm thử tự động. Còn cần thử chuyển Circle trên điện thoại thật.
+- **Commit:** Pending
+- **PR:** Pending
