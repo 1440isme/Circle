@@ -631,7 +631,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           <React.Fragment key={index}>
             <Text
               onPress={() => {
-                Linking.openURL(href).catch(() => {});
+                Linking.openURL(href).catch(() => onNotice?.(t.chat.openLinkError, 'error'));
               }}
               style={{
                 textDecorationLine: 'underline',
@@ -1566,7 +1566,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     <TouchableOpacity
                       activeOpacity={0.8}
                       onPress={() => {
-                        if (firstLinkUrl) Linking.openURL(firstLinkUrl).catch(() => {});
+                        if (firstLinkUrl) Linking.openURL(firstLinkUrl).catch(() => onNotice?.(t.chat.openLinkError, 'error'));
                       }}
                       style={{
                         marginTop: 8,
@@ -1919,9 +1919,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           return;
         }
       }
-      Linking.openURL(url).catch(() => {});
+      Linking.openURL(url).catch(() => showChatNotice(t.chat.fileLoadError, 'error'));
     } catch {
-      Linking.openURL(url).catch(() => {});
+      Linking.openURL(url).catch(() => showChatNotice(t.chat.fileLoadError, 'error'));
     }
   };
   const [isSocketConnected, setIsSocketConnected] = useState(true);
@@ -4042,7 +4042,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                           onPress={() => {
                             triggerSelectionHaptic();
                             const url = `https://www.google.com/maps/search/?api=1&query=${locData.lat},${locData.lng}`;
-                            Linking.openURL(url).catch(() => {});
+                            Linking.openURL(url).catch(() => showChatNotice(t.chat.openLinkError, 'error'));
                             setActiveActionMessage(null);
                             setActiveActionLayout(null);
                             setConfirmRecallId(null);

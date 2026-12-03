@@ -1333,6 +1333,7 @@ export const en: TranslationDictionary = {
     deleteMessageTitle: 'Delete message',
     hideMessageTitle: 'Hide message',
     fileLoadError: 'Cannot open attached file',
+    openLinkError: 'Cannot open link',
     editedAboveTooltip: 'Tap to view previous version',
     reactionSummaryFormat: 'See {count} reactions',
     deleteMessageAction: 'Delete or Unsend',

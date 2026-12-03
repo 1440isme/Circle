@@ -1331,6 +1331,7 @@ export const vi = {
     deleteMessageTitle: 'Xóa tin nhắn',
     hideMessageTitle: 'Ẩn tin nhắn',
     fileLoadError: 'Không thể mở tệp đính kèm',
+    openLinkError: 'Không mở được liên kết',
     editedAboveTooltip: 'Bấm để xem nội dung trước khi sửa',
     reactionSummaryFormat: 'Xem {count} cảm xúc',
     deleteMessageAction: 'Xóa hoặc thu hồi',
