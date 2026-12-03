@@ -8578,3 +8578,35 @@
 - **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/memory/MEMORY.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `refactor/mobile-utility-ui-standard`
+
+## AI-0253: Xử Lý Review PR #158 — Đồng Bộ Đổi Phiếu Poll Lên Web, Bổ Sung Test Backend, Cập Nhật Playbook COL-14/COL-15 & Liên Kết Issue #159
+
+- **Date:** 2026-12-04 00:47:41 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Purpose:** Xử lý ba điểm review của Ninh Thị Mỹ Hạnh trên PR #158:
+  1. **Quyết định quy tắc poll (P1):** Trương Công Bình phê duyệt thay đổi quy tắc — được đổi lá phiếu trước khi poll đóng/hết hạn; sau vote đầu tiên, câu hỏi/chế độ chọn/lựa chọn đã có bị khoá, được thêm lựa chọn mới ở cuối và đổi hạn. Playbook `07-circle-collaboration.md` (COL-14, COL-15) được cập nhật ghi rõ quyết định này để duyệt cùng PR.
+  2. **Đồng bộ Web (P2):** `ChatPollCard` và `CirclePollView` trên web bỏ khoá phiếu sau khi gửi, cho chọn lại từ lá phiếu hiện tại, nút "Đổi phiếu" (`pollChangeVote`) chỉ bật khi lựa chọn thay đổi, ghi log đổi phiếu cục bộ giống Mobile; chuỗi gợi ý `pollBallotFinal` (VI/EN) sửa khớp quy tắc mới.
+  3. **Truy vết (P2):** Tạo Issue #159, cập nhật tiêu đề và mô tả PR #158 (dòng Tracing, Parent Epic #25, `Closes #159`). Đổi tên nhánh theo chuẩn `<type>/<issue-id>-<slug>` thực hiện qua giao diện GitHub.
+- **Files Affected:**
+  - `apps/web/src/components/chat/ChatPollCard.tsx`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Đồng bộ logic đổi phiếu lên hai bề mặt web theo đúng mẫu Mobile (hasBallotChange, draft khởi tạo từ phiếu hiện tại, change log), 8 test case backend mới cho votePoll/updatePoll (đổi phiếu, gửi lại no-op, poll đóng/hết hạn, thêm/sửa/xoá lựa chọn và đổi câu hỏi sau khi có vote), cập nhật văn bản COL-14/COL-15 và nội dung Issue #159.
+- **Human Modifications:** Trương Công Bình ra quyết định phê duyệt quy tắc đổi phiếu và yêu cầu đồng bộ lên web; Ninh Thị Mỹ Hạnh review PR #158 và nêu ba điểm cần xử lý.
+- **Verification Method:**
+  - `cd apps/backend && npx jest`: PASS (318 passed, 1 skipped; riêng `circle-tools.service.spec.ts` 72/72).
+  - `npx tsc --noEmit` tại `apps/backend`, `apps/web`, `apps/mobile`: PASS (0 errors).
+  - `bash ./scripts/check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh`: PASS.
+- **Official Source Checked:** `agentic/playbooks/07-circle-collaboration.md` (COL-14, COL-15), review của PR #158.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **Branch:** `refactor/mobile-utility-ui-standard`
+- **Commit:** (xem lịch sử commit của PR #158)
+- **PR:** https://github.com/1440isme/Circle/pull/158
+- **Related Issue:** #159
+- **Parent Epic:** #25
