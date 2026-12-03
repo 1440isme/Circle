@@ -8512,5 +8512,5 @@
 - **Official Source Checked:** Playbook `04-realtime-sharing.md` và API, hook, màn lịch sử hiện tại trong repo.
 - **Security & License Check:** Truy vấn lịch sử giữ điều kiện tác giả. Thao tác xóa tiếp tục dùng quyền tác giả đã có.
 - **AI Errors / Hallucinations Found:** Không ghi nhận trong kiểm thử tự động. Còn cần thử chuyển Circle trên điện thoại thật.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** 07db590
+- **PR:** https://github.com/1440isme/Circle/pull/157
