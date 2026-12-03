@@ -1,3 +1,4 @@
+import { MobileMediaPreview } from '../ui/MobileMediaPreview';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { webUserRadius } from '../ui/control-styles';
 import {
@@ -103,6 +104,8 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const linkItems = mediaHub.links || [];
   const fileItems = mediaHub.files || [];
 
+  const [selectedHubFile, setSelectedHubFile] = useState<{ fileName: string; fileUrl: string } | null>(null);
+  const [hubFileError, setHubFileError] = useState<string | null>(null);
   const [selectedHubPhoto, setSelectedHubPhoto] = useState<any | null>(null);
 
   // Inline feedback & notice banner
@@ -685,14 +688,6 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     setCopiedLinkId(id);
     showNotice(t.collab.copyLinkSuccess, 'success');
     setTimeout(() => setCopiedLinkId(null), 2000);
-  };
-
-  const handleDownloadFile = async (url: string) => {
-    try {
-      await Linking.openURL(url);
-    } catch {
-      showNotice(t.common.error, 'error');
-    }
   };
 
   const formatFileSize = (bytes?: number) => {
@@ -1734,23 +1729,18 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
         {/* Photo Lightbox */}
         {selectedPhoto && (
-          <Modal visible transparent animationType="fade" onRequestClose={closePhoto}>
-            <View style={styles.lightboxBackdrop}>
-              <View style={styles.lightboxHeader}>
-                <View style={styles.lightboxCounterBadge}>
-                  <Text style={styles.lightboxCounterText}>
-                    {selectedPhotoIndex + 1} / {filteredAlbumPhotos.length}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.lightboxCloseBtn}
-                  onPress={closePhoto}
-                  accessibilityLabel={t.common.close}
-                >
-                  <X size={20} color="#FFFFFF" />
-                </TouchableOpacity>
+          <MobileMediaPreview
+            visible
+            onClose={closePhoto}
+            closeDisabled={isDeletingPhoto}
+            header={
+              <View style={styles.lightboxCounterBadge}>
+                <Text style={styles.lightboxCounterText}>
+                  {selectedPhotoIndex + 1} / {filteredAlbumPhotos.length}
+                </Text>
               </View>
-
+            }
+          >
               <FlatList
                 horizontal
                 pagingEnabled
@@ -1833,8 +1823,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   </>
                 )}
               </View>
-            </View>
-          </Modal>
+          </MobileMediaPreview>
         )}
       </View>
     );
@@ -2307,8 +2296,16 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               </View>
             ) : (
               filteredFileItems.map((item) => (
-                <View
+                <TouchableOpacity
                   key={item.id}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setHubFileError(null);
+                    setSelectedHubFile({
+                      fileName: item.fileName || t.chat.attachDocument,
+                      fileUrl: item.fileUrl,
+                    });
+                  }}
                   style={[
                     styles.linkCard,
                     { backgroundColor: colors.surface, borderColor: colors.hairline },
@@ -2330,14 +2327,12 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                       {item.sender?.user?.profile?.displayName || t.collab.memberDefault}
                     </Text>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => handleDownloadFile(item.fileUrl)}
+                  <View
                     style={[styles.linkActionBtn, { backgroundColor: colors.wash }]}
-                    accessibilityLabel={t.collab.downloadFileAction}
                   >
                     <Download size={15} color={colors.primary} />
-                  </TouchableOpacity>
-                </View>
+                  </View>
+                </TouchableOpacity>
               ))
             )}
           </ScrollView>
@@ -2855,20 +2850,29 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         </KeyboardAvoidingView>
       </Modal>
 
+      {selectedHubFile && (
+        <MobileMediaPreview
+          visible
+          onClose={() => setSelectedHubFile(null)}
+          source={{
+            kind: 'file',
+            name: selectedHubFile.fileName,
+            error: hubFileError,
+            onOpen: () => {
+              setHubFileError(null);
+              void Linking.openURL(selectedHubFile.fileUrl).catch(() => setHubFileError(t.chat.fileLoadError));
+            },
+          }}
+        />
+      )}
+
       {/* Lightbox for Hub Photos */}
       {selectedHubPhoto && (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setSelectedHubPhoto(null)}>
-          <View style={styles.lightboxBackdrop}>
-            <TouchableOpacity
-              style={styles.lightboxCloseBtn}
-              onPress={() => setSelectedHubPhoto(null)}
-              accessibilityLabel={t.common.close}
-            >
-              <X size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-
-            <Image source={{ uri: selectedHubPhoto.fileUrl }} style={styles.lightboxImage} resizeMode="contain" />
-
+        <MobileMediaPreview
+          visible
+          onClose={() => setSelectedHubPhoto(null)}
+          source={{ kind: 'image', uri: selectedHubPhoto.fileUrl, label: selectedHubPhoto.caption || t.collab.albumPhotoFallback }}
+        >
             <View style={[styles.lightboxFooter, { bottom: Math.max(insets.bottom + 20, 30) }]}>
               <Text style={styles.lightboxCaption}>
                 {selectedHubPhoto.caption ||
@@ -2878,8 +2882,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   )}
               </Text>
             </View>
-          </View>
-        </Modal>
+        </MobileMediaPreview>
       )}
     </View>
   );
@@ -3130,17 +3133,8 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       justifyContent: 'center',
       alignItems: 'center',
     },
-    lightboxHeader: {
-      position: 'absolute',
-      top: 50,
-      left: 20,
-      right: 20,
-      zIndex: 10,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
     lightboxCounterBadge: {
+      alignSelf: 'flex-start',
       backgroundColor: 'rgba(0,0,0,0.5)',
       paddingHorizontal: 12,
       paddingVertical: 6,
@@ -3151,16 +3145,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       fontSize: 13,
       fontWeight: '600',
     },
-    lightboxCloseBtn: {
-      position: 'absolute',
-      top: 50,
-      right: 20,
-      zIndex: 10,
-      backgroundColor: 'rgba(255,255,255,0.2)',
-      padding: 8,
-      borderRadius: 20,
-    },
-    lightboxImage: {
+      lightboxImage: {
       width: '100%',
       height: '72%',
     },

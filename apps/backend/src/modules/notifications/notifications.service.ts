@@ -17,6 +17,7 @@ export interface CreateNotificationInput {
   deepLink?: string;
   metadata?: Record<string, any>;
   sendPush?: boolean;
+  dedupeKey?: string;
 }
 
 @Injectable()
@@ -34,9 +35,16 @@ export class NotificationsService {
    * Create an in-app notification, sync realtime socket and dispatch mobile push
    */
   async createNotification(input: CreateNotificationInput) {
-    const notification = await this.prisma.notification.create({
-      data: this.buildNotificationData(input),
-    });
+    const data = this.buildNotificationData(input);
+    let notification: Notification;
+    try {
+      notification = await this.prisma.notification.create({ data });
+    } catch (error) {
+      if (input.dedupeKey && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return this.prisma.notification.findUniqueOrThrow({ where: { dedupeKey: input.dedupeKey } });
+      }
+      throw error;
+    }
     await this.publishNotification(notification, input.sendPush);
     return notification;
   }
@@ -49,6 +57,7 @@ export class NotificationsService {
       type: input.type,
       targetType: input.targetType ?? null,
       targetId: input.targetId ?? null,
+      ...(input.dedupeKey && { dedupeKey: input.dedupeKey }),
       deepLink: input.deepLink ?? null,
       metadata: input.metadata as Prisma.InputJsonObject | undefined,
       isRead: false,

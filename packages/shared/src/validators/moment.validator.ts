@@ -33,6 +33,7 @@ export function createMomentSchemas(locale: Locale = 'vi') {
     address: z.string().trim().max(300).optional().nullable(),
     latitude: z.number().min(-90).max(90).optional().nullable(),
     longitude: z.number().min(-180).max(180).optional().nullable(),
+    clientDraftId: z.string().uuid().optional(),
     circleIds: z
       .array(z.string().trim())
       .min(1, v.momentCirclesRequired),

@@ -123,6 +123,7 @@ import {
   useJoinCallMutation,
 } from '../../hooks/use-call-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
+import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
 import { useCircleAttachment } from '../../services/circle-attachment.service';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
 import { subscribeSocketConnection, sendMobileMessageRead, getMobileSocket } from '../../services/socket';
@@ -131,7 +132,8 @@ import { mobileApiRequest } from '../../services/api';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
 import { MessageType, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, EventRsvpStatus } from '@circle/types';
 import { CircleManagementModal } from '../../components/circle/CircleManagementModal';
-import { MomentsView, parseMomentPhotos, MomentFeedPipView, formatMomentRelativeTime } from '../../components/moment/MomentsView';
+import { parseMomentPhotos, MomentFeedPipView, formatMomentRelativeTime } from '../../components/moment/MomentsView';
+import { MomentVideoPlayer } from '../../components/moment/MomentVideoPlayer';
 import { CreateCircleModal } from '../../components/circle/CreateCircleModal';
 import { JoinCircleModal } from '../../components/circle/JoinCircleModal';
 import { PinnedMessagesModal } from './PinnedMessagesModal';
@@ -139,7 +141,7 @@ import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, isMomentVideoUrl } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileActionChoiceModal } from '../../components/ui/MobileActionChoiceModal';
@@ -173,8 +175,11 @@ type ComposerAttachment = {
 };
 
 function isDocumentAttachment(url?: string | null, fileName?: string | null): boolean {
-  const target = `${fileName || ''} ${url || ''}`.toLowerCase().split('?')[0].split('#')[0];
-  return /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv|zip|rar|7z|mp3|wav|m4a|json|mp4|mov|webm)$/i.test(target);
+  return [fileName, url].some((value) =>
+    /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv|zip|rar|7z|mp3|wav|m4a|json|mp4|mov|webm)$/i.test(
+      value?.split(/[?#]/, 1)[0] ?? '',
+    ),
+  );
 }
 
 type WorkspaceTab = 'chat' | 'moments' | 'tools';
@@ -383,11 +388,15 @@ function MomentCardChatEmbed({
       style={styles.momentCardPhotoFrame}
     >
       {displayMain ? (
-        <RNImage
-          source={{ uri: displayMain }}
-          style={styles.momentCardPhotoMain}
-          resizeMode="cover"
-        />
+        isMomentVideoUrl(displayMain) ? (
+          <MomentVideoPlayer uri={displayMain} style={styles.momentCardPhotoMain} />
+        ) : (
+          <RNImage
+            source={{ uri: displayMain }}
+            style={styles.momentCardPhotoMain}
+            resizeMode="cover"
+          />
+        )
       ) : (
         <View style={styles.momentCardPhotoEmpty}>
           <ImageIcon size={32} color="rgba(255, 255, 255, 0.5)" />
@@ -509,7 +518,7 @@ interface MobileSwipeMessageBubbleProps {
   onSwipeReply: () => void;
   onOpenReactions?: (msg: any) => void;
   onRetry?: (msg: any) => void;
-  onPreviewImage?: (url: string) => void;
+  onPreviewImage?: (url: string, fileName?: string) => void;
   onJumpToMessage?: (messageId: string) => void;
   onStartCall?: (type: 'audio' | 'video') => void;
   onViewOnCalendar?: (eventId?: string) => void;
@@ -1187,7 +1196,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                       onPress={() => {
                         triggerSelectionHaptic();
                         attachment.resolve().then((url) => {
-                          if (url) return Linking.openURL(url);
+                          if (url && onPreviewImage) return onPreviewImage(url, docName);
                           onNotice?.(t.chat.fileLoadError, 'error');
                         }).catch(() => onNotice?.(t.chat.fileLoadError, 'error'));
                       }}
@@ -1722,6 +1731,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [isEditingSubmitting, setIsEditingSubmitting] = useState(false);
   const [previewingImageUrl, setPreviewingImageUrl] = useState<string | null>(null);
+  const [previewFileName, setPreviewFileName] = useState<string>();
+  const [previewFileError, setPreviewFileError] = useState<string | null>(null);
   const [previewSwapped, setPreviewSwapped] = useState(false);
   const [previewCorner, setPreviewCorner] = useState<number>(0);
   const [chatNotice, setChatNotice] = useState<{ message: string; variant: 'info' | 'error' } | null>(null);
@@ -1745,13 +1756,13 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   }, []);
 
   const previewParsed = useMemo(() => {
-    if (!previewingImageUrl) return null;
+    if (!previewingImageUrl || previewFileName) return null;
     return parseMomentPhotos(previewingImageUrl);
-  }, [previewingImageUrl]);
+  }, [previewingImageUrl, previewFileName]);
 
-  const dualPreviewSize = useMemo(() => Math.min(screenWidth - 32, 420), [screenWidth]);
-
-  const handleOpenImagePreview = (url: string) => {
+  const handleOpenImagePreview = (url: string, fileName?: string) => {
+    setPreviewFileName(fileName);
+    setPreviewFileError(null);
     const parsed = parseMomentPhotos(url);
     setPreviewCorner(parsed.cornerIndex || 0);
     setPreviewSwapped(false);
@@ -4004,114 +4015,63 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           })()}
         </TouchableOpacity>
       </Modal>
-      <Modal
-        visible={!!previewingImageUrl}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPreviewingImageUrl(null)}
-      >
-        <View style={[styles.fullScreenModalBg, { backgroundColor: 'rgba(0, 0, 0, 0.95)' }]}>
-          {/* Top Header Bar */}
-          <View style={styles.fullScreenHeaderRow}>
-            <View />
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              {Boolean(previewParsed?.pipUrl) && (
+      {previewingImageUrl && (() => {
+        const displayMain = (previewSwapped && previewParsed?.pipUrl) || previewParsed?.mainUrl || previewingImageUrl;
+        const displayPip = previewSwapped ? previewParsed?.mainUrl : previewParsed?.pipUrl;
+        const isVideo = isMomentVideoUrl(displayMain) || isMomentVideoUrl(previewFileName);
+        const isFile = Boolean(previewFileName && !isVideo);
+        const openFile = () => {
+          setPreviewFileError(null);
+          void Linking.openURL(previewingImageUrl).catch(() => setPreviewFileError(t.chat.fileLoadError));
+        };
+        return (
+          <MobileMediaPreview
+            key={previewingImageUrl}
+            visible
+            onClose={() => setPreviewingImageUrl(null)}
+            source={isFile
+              ? { kind: 'file', name: previewFileName!, onOpen: openFile, error: previewFileError }
+              : { kind: isVideo ? 'video' : 'image', uri: displayMain, square: Boolean(displayPip) || isVideo }}
+            actions={!isFile && (
+              <>
+                {displayPip && (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={t.moments.swapPhotoTitle}
+                    style={mobilePreviewActionStyle}
+                    onPress={() => {
+                      triggerSelectionHaptic();
+                      setPreviewSwapped((swapped) => !swapped);
+                    }}
+                  >
+                    <RefreshCw size={18} color="#FFFFFF" />
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
-                  activeOpacity={0.7}
-                  style={[styles.fullScreenActionBtn, { backgroundColor: 'rgba(255, 255, 255, 0.2)' }]}
-                  onPress={() => {
-                    triggerHapticFeedback();
-                    setPreviewSwapped((prev) => !prev);
-                  }}
-                >
-                  <RefreshCw size={18} color="#FFFFFF" />
-                </TouchableOpacity>
-              )}
-              {Boolean(previewingImageUrl) && (
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={[styles.fullScreenActionBtn, { backgroundColor: 'rgba(255, 255, 255, 0.2)' }]}
-                  onPress={() => handleDownloadImage(previewingImageUrl!)}
-                  accessibilityLabel={t.chat.downloadImage}
+                  accessibilityRole="button"
+                  accessibilityLabel={isVideo ? t.chat.fileDownload : t.chat.downloadImage}
+                  style={mobilePreviewActionStyle}
+                  onPress={() => isVideo ? openFile() : void handleDownloadImage(displayMain)}
                 >
                   <Download size={19} color="#FFFFFF" />
                 </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={[styles.fullScreenActionBtn, { backgroundColor: 'rgba(255, 255, 255, 0.2)' }]}
-                onPress={() => setPreviewingImageUrl(null)}
-                accessibilityLabel={t.common.close}
-              >
-                <X size={20} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Main Content: Dual Photo or Standard Image */}
-          {previewingImageUrl && (() => {
-            if (previewParsed?.pipUrl) {
-              const displayMain = previewSwapped ? previewParsed.pipUrl : previewParsed.mainUrl;
-              const displayPip = previewSwapped ? previewParsed.mainUrl : previewParsed.pipUrl;
-              return (
-                <View style={styles.dualPreviewWrapper}>
-                  <View
-                    style={[
-                      styles.dualPreviewContainer,
-                      {
-                        width: dualPreviewSize,
-                        height: dualPreviewSize,
-                      },
-                    ]}
-                  >
-                    <RNImage
-                      source={{ uri: displayMain }}
-                      style={styles.dualPreviewMainImg}
-                      resizeMode="cover"
-                    />
-
-                    {/* Draggable & Tappable PIP View with Physics */}
-                    <MomentFeedPipView
-                      pipUrl={displayPip}
-                      initialCornerIndex={previewCorner}
-                      momentSize={dualPreviewSize}
-                      primaryColor={colors.primary}
-                      onSwap={() => {
-                        triggerHapticFeedback();
-                        setPreviewSwapped((prev) => !prev);
-                      }}
-                      onCornerChange={(newCorner) => setPreviewCorner(newCorner)}
-                    />
-                  </View>
-                </View>
-              );
-            }
-
-            return (
-              <View style={styles.dualPreviewWrapper}>
-                <View
-                  style={[
-                    styles.dualPreviewContainer,
-                    {
-                      width: dualPreviewSize,
-                      height: dualPreviewSize,
-                    },
-                  ]}
-                >
-                  <RNImage
-                    source={{ uri: previewingImageUrl }}
-                    style={styles.dualPreviewMainImg}
-                    resizeMode="cover"
-                  />
-                </View>
-              </View>
-            );
-          })()}
-        </View>
-      </Modal>
+              </>
+            )}
+            mediaOverlay={displayPip ? (size) => (
+              <MomentFeedPipView
+                pipUrl={displayPip}
+                initialCornerIndex={previewCorner}
+                momentSize={size}
+                primaryColor={colors.primary}
+                onSwap={() => setPreviewSwapped((swapped) => !swapped)}
+                onCornerChange={setPreviewCorner}
+              />
+            ) : undefined}
+          >
+            {!isFile && previewFileError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{previewFileError}</Text>}
+          </MobileMediaPreview>
+        );
+      })()}
       {/* Mobile Chat Header Dropdown Menu */}
       <Modal
         visible={isHeaderMenuOpen}
@@ -5502,83 +5462,6 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  fullScreenModalBg: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  closeFullImgBtn: {
-    position: 'absolute',
-    top: 50,
-    right: 20,
-    zIndex: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fullScreenHeaderRow: {
-    position: 'absolute',
-    top: 50,
-    left: 20,
-    right: 20,
-    zIndex: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  fullScreenActionBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-  },
-  dualBadgeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  dualBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  dualPreviewWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dualPreviewContainer: {
-    borderRadius: 28,
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-  },
-  dualPreviewMainImg: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 28,
-  },
-  dualPreviewHintText: {
-    color: 'rgba(255, 255, 255, 0.6)',
-    fontSize: 13,
-    fontWeight: '500',
-    marginTop: 18,
-    textAlign: 'center',
-  },
-  fullScreenImg: {
-    width: '100%',
-    height: '80%',
-    borderRadius: 28,
   },
   loadEarlierContainer: {
     alignItems: 'center',

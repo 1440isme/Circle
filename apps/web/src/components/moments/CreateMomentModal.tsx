@@ -9,7 +9,6 @@ import {
   Send,
   AlertTriangle,
   CheckSquare,
-  Square,
   RefreshCw,
   MessageCircle,
 } from 'lucide-react';
@@ -17,11 +16,13 @@ import { useLanguageStore } from '@/stores/language.store';
 import { useCircleStore } from '@/stores/circle.store';
 import { useMyCirclesQuery } from '@/hooks/use-circle-queries';
 import { useCreateMomentMutation } from '@/hooks/use-moment-queries';
+import { buildMomentCaption } from '@circle/shared';
 import { useUploadMedia } from '@/hooks/use-upload-media';
 
 interface CreateMomentModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onPublished?: (momentId: string) => void;
   circleId?: string;
   replyingToAuthor?: string | null;
   onClearReplyingToAuthor?: () => void;
@@ -34,6 +35,7 @@ const MAX_RECORDING_SECONDS = 5;
 export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   isOpen,
   onClose,
+  onPublished,
   circleId,
   replyingToAuthor,
   onClearReplyingToAuthor,
@@ -45,7 +47,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   const { uploadMedia, isUploading } = useUploadMedia();
 
   const effectiveCircle =
-    activeCircle || (circleId ? myCircles.find((c) => c.id === circleId) : null);
+    myCircles.find((c) => c.id === circleId) || activeCircle;
 
   // Mode & Capture state
   const [mode, setMode] = useState<CaptureMode>('PHOTO');
@@ -69,9 +71,9 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isCameraReady, setIsCameraReady] = useState(false);
 
-  // Video recording timer
+  // Video recording timer & photo capture state
   const [isRecording, setIsRecording] = useState(false);
-  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [isTakingPhoto, setIsTakingPhoto] = useState(false);
   const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
   const wasOpenRef = useRef(false);
 
@@ -174,6 +176,8 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
       videoRef.current.srcObject = null;
     }
     setIsCameraReady(false);
+    setIsTakingPhoto(false);
+    setIsRecording(false);
   }, []);
 
   // Initialize camera stream
@@ -194,7 +198,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
           width: { ideal: 1280 },
           height: { ideal: 720 },
         },
-        audio: true,
+        audio: false,
       });
 
       streamRef.current = stream;
@@ -225,7 +229,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
 
     return () => {
       stopCameraStream();
-      if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+      if (recordingTimerRef.current) clearTimeout(recordingTimerRef.current);
     };
   }, [isOpen, capturedMedia, startCamera, stopCameraStream]);
 
@@ -262,41 +266,50 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   // 1. Take Snapshot Photo (Cropped 1:1 Square)
   const handleTakePhoto = () => {
     const video = videoRef.current;
-    if (!video || !isCameraReady) return;
+    if (!video || !isCameraReady || isTakingPhoto || isRecording) return;
 
-    const vw = video.videoWidth || 720;
-    const vh = video.videoHeight || 720;
-    const size = Math.min(vw, vh);
-    const sx = (vw - size) / 2;
-    const sy = (vh - size) / 2;
+    setIsTakingPhoto(true);
+    try {
+      const vw = video.videoWidth || 720;
+      const vh = video.videoHeight || 720;
+      const size = Math.min(vw, vh);
+      const sx = (vw - size) / 2;
+      const sy = (vh - size) / 2;
 
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        setIsTakingPhoto(false);
+        return;
+      }
 
-    // Flip horizontal if isMirrored
-    if (isMirrored) {
-      ctx.translate(size, 0);
-      ctx.scale(-1, 1);
+      // Flip horizontal if isMirrored
+      if (isMirrored) {
+        ctx.translate(size, 0);
+        ctx.scale(-1, 1);
+      }
+
+      ctx.drawImage(video, sx, sy, size, size, 0, 0, size, size);
+      canvas.toBlob(
+        (blob) => {
+          setIsTakingPhoto(false);
+          if (!blob) return;
+          const previewUrl = URL.createObjectURL(blob);
+          stopCameraStream();
+          setCapturedMedia({
+            blob,
+            previewUrl,
+            type: 'IMAGE',
+          });
+        },
+        'image/jpeg',
+        0.88,
+      );
+    } catch {
+      setIsTakingPhoto(false);
     }
-
-    ctx.drawImage(video, sx, sy, size, size, 0, 0, size, size);
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) return;
-        const previewUrl = URL.createObjectURL(blob);
-        stopCameraStream();
-        setCapturedMedia({
-          blob,
-          previewUrl,
-          type: 'IMAGE',
-        });
-      },
-      'image/jpeg',
-      0.88,
-    );
   };
 
   // 2. Start Video Recording (Cropped 1:1 Square)
@@ -306,16 +319,8 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
     if (!stream || isRecording) return;
 
     recordedChunksRef.current = [];
-    let mimeType = 'video/webm;codecs=vp8,opus';
-    if (!MediaRecorder.isTypeSupported(mimeType)) {
-      mimeType = 'video/webm';
-    }
-    if (!MediaRecorder.isTypeSupported(mimeType)) {
-      mimeType = 'video/mp4';
-    }
-    if (!MediaRecorder.isTypeSupported(mimeType)) {
-      mimeType = '';
-    }
+    const mimeType = ['video/mp4;codecs=avc1.42001f', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm']
+      .find((candidate) => MediaRecorder.isTypeSupported(candidate));
 
     try {
       let streamToRecord = stream;
@@ -382,7 +387,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
           canvasStreamRef.current = null;
         }
 
-        const actualType = mimeType || 'video/webm';
+        const actualType = recordedChunksRef.current[0]?.type || recorder.mimeType || mimeType || 'video/webm';
         const blob = new Blob(recordedChunksRef.current, { type: actualType });
         const previewUrl = URL.createObjectURL(blob);
         stopCameraStream();
@@ -395,18 +400,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
 
       recorder.start(100);
       setIsRecording(true);
-      setRecordingSeconds(0);
-
-      // Auto-stop timer up to MAX_RECORDING_SECONDS (5s)
-      recordingTimerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => {
-          if (prev >= MAX_RECORDING_SECONDS - 1) {
-            handleStopRecording();
-            return MAX_RECORDING_SECONDS;
-          }
-          return prev + 1;
-        });
-      }, 1000);
+      recordingTimerRef.current = setTimeout(handleStopRecording, MAX_RECORDING_SECONDS * 1000);
     } catch (e) {
       console.error('Failed to start MediaRecorder:', e);
     }
@@ -415,7 +409,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   // 3. Stop Video Recording
   const handleStopRecording = () => {
     if (recordingTimerRef.current) {
-      clearInterval(recordingTimerRef.current);
+      clearTimeout(recordingTimerRef.current);
       recordingTimerRef.current = null;
     }
 
@@ -500,10 +494,10 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
 
     try {
       // 1. Upload media to cloud/storage service
-      const fileName =
-        capturedMedia.type === 'VIDEO'
-          ? `moment_${Date.now()}.webm`
-          : `moment_${Date.now()}.jpg`;
+      const extension = capturedMedia.type === 'VIDEO'
+        ? (capturedMedia.blob.type.startsWith('video/mp4') ? 'mp4' : 'webm')
+        : 'jpg';
+      const fileName = `moment_${Date.now()}.${extension}`;
 
       const uploadRes = await uploadMedia({
         folder: 'moments',
@@ -512,16 +506,9 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
       });
 
       // 2. Submit moment with clean public URL
-      const trimmedCaption = caption.trim();
-      const finalCaption = replyingToAuthor
-        ? trimmedCaption
-          ? t.moments.photoReplyPrefix
-              .replace('{author}', replyingToAuthor)
-              .replace('{caption}', trimmedCaption)
-          : t.moments.replyToAuthorPrefix.replace('{author}', replyingToAuthor)
-        : trimmedCaption || undefined;
+      const finalCaption = buildMomentCaption(caption, replyingToAuthor, t.moments);
 
-      await createMomentMutation.mutateAsync({
+      const publishedMoment = await createMomentMutation.mutateAsync({
         photoUrl: uploadRes.publicUrl,
         mediaType: capturedMedia.type,
         caption: finalCaption,
@@ -536,6 +523,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
         URL.revokeObjectURL(capturedMedia.previewUrl);
       }
       stopCameraStream();
+      onPublished?.(publishedMoment.id);
       onClose();
     } catch (err: any) {
       setErrorMessage(err?.message || t.common.unknownError);
@@ -606,41 +594,45 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
               )}
             </div>
 
-            {/* Center: Mode Switcher Tabs (Bare icons, floating glass pill, equal h-8 w-8 buttons) */}
-            <div className="flex items-center gap-1 bg-black/40 backdrop-blur-md p-1 rounded-full border border-white/20 shadow-lg pointer-events-auto">
-              <button
-                type="button"
-                onClick={() => setMode('PHOTO')}
-                disabled={isRecording}
-                aria-label={t.moments.modePhoto}
-                title={t.moments.modePhoto}
-                className={`h-8 w-8 rounded-full flex items-center justify-center transition-all active:scale-90 ${
-                  mode === 'PHOTO'
-                    ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
-                    : 'text-white/70 hover:text-white'
-                }`}
-              >
-                <Camera className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('VIDEO')}
-                disabled={isRecording}
-                aria-label={t.moments.modeVideo}
-                title={t.moments.modeVideo}
-                className={`h-8 w-8 rounded-full flex items-center justify-center transition-all active:scale-90 ${
-                  mode === 'VIDEO'
-                    ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
-                    : 'text-white/70 hover:text-white'
-                }`}
-              >
-                <Video className="h-4 w-4" />
-              </button>
-            </div>
+            {/* Center: Mode Switcher Tabs (Hidden during capture or recording) */}
+            {!(isRecording || isTakingPhoto) ? (
+              <div className="flex items-center gap-1 bg-black/40 backdrop-blur-md p-1 rounded-full border border-white/20 shadow-lg pointer-events-auto">
+                <button
+                  type="button"
+                  onClick={() => setMode('PHOTO')}
+                  disabled={isRecording || isTakingPhoto}
+                  aria-label={t.moments.modePhoto}
+                  title={t.moments.modePhoto}
+                  className={`h-8 w-8 rounded-full flex items-center justify-center transition-all active:scale-90 ${
+                    mode === 'PHOTO'
+                      ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
+                      : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  <Camera className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('VIDEO')}
+                  disabled={isRecording || isTakingPhoto}
+                  aria-label={t.moments.modeVideo}
+                  title={t.moments.modeVideo}
+                  className={`h-8 w-8 rounded-full flex items-center justify-center transition-all active:scale-90 ${
+                    mode === 'VIDEO'
+                      ? 'bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-sm'
+                      : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  <Video className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div />
+            )}
 
-            {/* Right: Mirror Toggle & Close Buttons */}
+            {/* Right: Mirror Toggle & Close Buttons (Mirror hidden during capture or recording) */}
             <div className="flex items-center gap-2 pointer-events-auto">
-              {isCameraReady && !cameraError && (
+              {isCameraReady && !cameraError && !(isRecording || isTakingPhoto) && (
                 <button
                   type="button"
                   onClick={handleToggleMirror}
@@ -656,15 +648,17 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={handleClose}
-                aria-label={t.common.close}
-                title={t.common.close}
-                className="h-9 w-9 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-all active:scale-95 shadow-md"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              {!(isRecording || isTakingPhoto) && (
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label={t.common.close}
+                  title={t.common.close}
+                  className="h-9 w-9 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-all active:scale-95 shadow-md"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
 

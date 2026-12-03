@@ -100,6 +100,12 @@ export class MomentsController {
   /**
    * POST /api/v1/moments/:id/react — React with emoji or toggle off
    */
+  @Post(':id/retry-processing')
+  @HttpCode(HttpStatus.OK)
+  retryProcessing(@CurrentUser() user: AuthUserData, @Param('id') id: string) {
+    return this.momentsService.retryProcessing(user.id, id);
+  }
+
   @Post(':id/react')
   @HttpCode(HttpStatus.OK)
   async react(

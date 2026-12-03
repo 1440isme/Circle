@@ -1,39 +1,11 @@
 ﻿import { Platform, StyleSheet } from 'react-native';
 
 const SHUTTER_SIZE = 92;
+export const SHUTTER_RING_SIZE = 84;
 
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  fixedTopHeader: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 4,
-    zIndex: 20,
-  },
-  friendsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: 18,
-    maxWidth: '75%',
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 6,
-  },
-  friendsPillText: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: -0.2,
   },
   inlineDropdownWrapper: {
     position: 'absolute',
@@ -85,10 +57,6 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  dropdownItemSub: {
-    fontSize: 10,
-    marginTop: 1,
-  },
   replyingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -106,6 +74,9 @@ export const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     paddingTop: 14,
     paddingBottom: 72,
+  },
+  feedPageUnderFilter: {
+    paddingTop: 52,
   },
   cameraContent: {
     alignItems: 'center',
@@ -156,52 +127,6 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  galleryFallbackBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    marginTop: 2,
-  },
-  galleryFallbackText: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontWeight: '500',
-  },
-  cornerGuide: {
-    position: 'absolute',
-    width: 20,
-    height: 20,
-    borderWidth: 2.5,
-  },
-  cornerTopLeft: {
-    top: 14,
-    left: 14,
-    borderRightWidth: 0,
-    borderBottomWidth: 0,
-    borderTopLeftRadius: 8,
-  },
-  cornerTopRight: {
-    top: 14,
-    right: 14,
-    borderLeftWidth: 0,
-    borderBottomWidth: 0,
-    borderTopRightRadius: 8,
-  },
-  cornerBottomLeft: {
-    bottom: 14,
-    left: 14,
-    borderRightWidth: 0,
-    borderTopWidth: 0,
-    borderBottomLeftRadius: 8,
-  },
-  cornerBottomRight: {
-    bottom: 14,
-    right: 14,
-    borderLeftWidth: 0,
-    borderBottomWidth: 0,
-    borderTopRightRadius: 8,
-  },
   cameraInnerTopBar: {
     position: 'absolute',
     top: 14,
@@ -219,16 +144,6 @@ export const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  cameraModePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  cameraModePillText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '600',
   },
   zoomBtnText: {
     color: '#FFFFFF',
@@ -258,37 +173,6 @@ export const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 15.5,
   },
-  pipFloatingBoxFeed: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    width: 92,
-    height: 92,
-    borderRadius: 18,
-    borderWidth: 2.5,
-    overflow: 'hidden',
-    backgroundColor: 'transparent',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 8,
-    zIndex: 15,
-  },
-  pipTypeBadge: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  pipTypeBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '700',
-  },
   pipFlipBtn: {
     position: 'absolute',
     bottom: 6,
@@ -298,11 +182,6 @@ export const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pipFlipBtnText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
   },
   pipSwapOverlay: {
     position: 'absolute',
@@ -317,19 +196,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-  },
-  pipCornerTag: {
-    position: 'absolute',
-    bottom: 4,
-    left: 4,
-    right: 4,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    borderRadius: 8,
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   pipBadgeText: {
     color: '#FFFFFF',
@@ -381,6 +247,7 @@ export const styles = StyleSheet.create({
     width: '100%',
   },
   svgProgressContainer: {
+    zIndex: 1,
     position: 'absolute',
     top: 0,
     left: 0,
@@ -417,16 +284,18 @@ export const styles = StyleSheet.create({
   momentMainShutterOuter: {
     width: SHUTTER_SIZE,
     height: SHUTTER_SIZE,
-    borderRadius: SHUTTER_SIZE / 2,
-    borderWidth: 5,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 12,
+  },
+  momentShutterRing: {
+    position: 'absolute',
+    top: (SHUTTER_SIZE - SHUTTER_RING_SIZE) / 2,
+    left: (SHUTTER_SIZE - SHUTTER_RING_SIZE) / 2,
+    width: SHUTTER_RING_SIZE,
+    height: SHUTTER_RING_SIZE,
+    borderRadius: SHUTTER_RING_SIZE / 2,
+    backgroundColor: '#FFFFFF',
   },
   momentMainShutterInner: {
     width: 72,
@@ -438,24 +307,21 @@ export const styles = StyleSheet.create({
   reviewActionsBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 12,
   },
   reviewActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
+    width: 48,
     height: 48,
     borderRadius: 16,
     borderWidth: 1,
     justifyContent: 'center',
   },
-  reviewBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
   sendMomentBtn: {
-    flex: 1,
+    width: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -467,10 +333,6 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 6,
     elevation: 6,
-  },
-  sendMomentBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
   },
   historyCueBtn: {
     flexDirection: 'row',
@@ -538,15 +400,6 @@ export const styles = StyleSheet.create({
   momentTimeText: {
     fontSize: 11,
   },
-  pageIndexBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  pageIndexText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
   momentPhotoFrame: {
     width: '100%',
     aspectRatio: 1,
@@ -559,23 +412,6 @@ export const styles = StyleSheet.create({
   momentPhotoImage: {
     width: '100%',
     height: '100%',
-  },
-  feedGifBadge: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  feedGifBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
   },
   noPhotoPlaceholder: {
     alignItems: 'center',
@@ -656,37 +492,28 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  replyWithPhotoBtn: {
+  quickReactionOverlay: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 100,
+  },
+  quickReactionPicker: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    padding: 4,
+    borderRadius: 24,
+    borderWidth: 1,
   },
-  replyWithPhotoText: {
-    fontSize: 11,
-    fontWeight: '700',
+  quickReactionOption: {
+    minWidth: 36,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   reactionEmojisBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-  },
-  reactionMiniPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  reactionEmojiText: {
-    fontSize: 15,
-  },
-  reactionCountText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
   authorReactorsBtn: {
     paddingVertical: 2,
@@ -728,123 +555,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  authorStackEmojiText: {
-    fontSize: 8,
-  },
-  authorReactorsCountText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  authorNoReactionsText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  reactorsBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'flex-end',
-  },
-  reactorsSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    maxHeight: '80%',
-    paddingBottom: 24,
-  },
-  reactorsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  reactorsTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  reactorsCountBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  reactorsCountBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  reactorsCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reactorsFilterRow: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  reactorsFilterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  reactorsFilterChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  reactorsList: {
-    maxHeight: 380,
-  },
-  reactorItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  reactorItemAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  reactorItemAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  reactorItemAvatarText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  reactorItemAvatarEmoji: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reactorItemName: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  reactorItemTime: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  reactorEmojiPill: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   emptyHistoryBox: {
     padding: 32,
     borderRadius: 24,
@@ -856,11 +566,6 @@ export const styles = StyleSheet.create({
   emptyHistoryTitle: {
     fontSize: 15,
     fontWeight: '700',
-  },
-  emptyHistoryDesc: {
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 16,
   },
   firstSnapBtn: {
     flexDirection: 'row',
@@ -874,40 +579,6 @@ export const styles = StyleSheet.create({
   firstSnapBtnText: {
     fontSize: 13,
     fontWeight: '700',
-  },
-  floatingDockContainer: {
-    position: 'absolute',
-    bottom: 12,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  floatingDockShell: {
-    borderRadius: 30,
-    borderWidth: 1.2,
-    overflow: 'hidden',
-    width: 270,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 10,
-  },
-  floatingDockBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingVertical: 6,
-    borderRadius: 30,
-    borderWidth: 1.2,
-    width: 270,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 10,
   },
   statusNoticeWrapper: {
     position: 'absolute',
@@ -981,22 +652,27 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  dockIconBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-  },
   gridContainer: {
     flex: 1,
   },
   gridContentContainer: {
     paddingHorizontal: 4,
-    paddingTop: 4,
+    paddingTop: 48,
+  },
+  gridTransitionArtwork: {
+    position: 'absolute',
+    zIndex: 35,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  gridTransitionPipArtwork: {
+    position: 'absolute',
+    zIndex: 36,
+    borderRadius: 12,
+    borderWidth: 2,
+    overflow: 'hidden',
   },
   gridItemCell: {
-    flex: 1 / 3,
     aspectRatio: 1,
     margin: 3,
     borderRadius: 12,
@@ -1051,12 +727,6 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center',
   },
-  gridEmptyDesc: {
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 18,
-    maxWidth: 280,
-  },
   gridEmptySnapBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1069,30 +739,6 @@ export const styles = StyleSheet.create({
   gridEmptySnapBtnText: {
     fontSize: 13,
     fontWeight: '700',
-  },
-  dockBtnLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  dockCenterBtnOuter: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 3.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  dockCenterBtnInner: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   actionModalOverlay: {
     flex: 1,
@@ -1173,9 +819,6 @@ export const styles = StyleSheet.create({
   actionItemTitle: {
     fontSize: 13,
     fontWeight: '700',
-  },
-  actionItemDesc: {
-    fontSize: 11,
   },
   silentCompositeWrapper: {
     position: 'absolute',

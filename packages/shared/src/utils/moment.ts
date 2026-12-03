@@ -148,3 +148,16 @@ export function resolveMomentLocationData(
 
   return null;
 }
+
+export function buildMomentCaption(
+  caption: string,
+  author: string | null | undefined,
+  labels: { photoReplyPrefix: string; replyToAuthorPrefix: string },
+): string | undefined {
+  const text = caption.trim();
+  if (!author) return text || undefined;
+  if (!text) return labels.replyToAuthorPrefix.replace('{author}', () => author);
+  return labels.photoReplyPrefix.replace(/\{(author|caption)\}/g, (_, field) =>
+    field === 'author' ? author : text,
+  );
+}

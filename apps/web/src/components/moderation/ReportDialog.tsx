@@ -22,7 +22,7 @@ export function EvidenceText({ evidence }: { evidence: ReportEvidence }) {
   </span>;
 }
 
-export function ReportDialog({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
+export function ReportDialog({ target, onClose, onReported }: { target: ReportTarget; onClose: () => void; onReported?: () => void }) {
   const t = useLanguageStore((state) => state.t);
   const labels = t.moderation;
   const client = useQueryClient();
@@ -39,7 +39,10 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   const action = useMutation({
     mutationFn: () => apiRequest('/reports', { method: 'POST', body: JSON.stringify({ ...target, reason, note, context, fingerprint: preview.data?.fingerprint }) }),
     onError: () => { void preview.refetch(); setContext([]); },
-    onSuccess: () => { void client.invalidateQueries({ queryKey: ['my-reports'] }); },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['my-reports'] });
+      onReported?.();
+    },
   });
   return createPortal(
     <div className="relative z-[80]" onClick={(event) => event.stopPropagation()}><ConfirmModal isOpen onClose={onClose} title={labels.report} variant="primary"
