@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import {
   Camera,
   MessageCircle,
   Send,
   CheckCircle2,
   Smile,
+  Heart,
   X,
   Calendar,
   AlertCircle,
@@ -19,7 +20,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLanguageStore } from '@/stores/language.store';
 import { useCircleStore } from '@/stores/circle.store';
 import { useCircleMembersQuery, useMyCirclesQuery } from '@/hooks/use-circle-queries';
-import { PROMINENT_QUICK_EMOJIS, isMomentVideoUrl } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isMomentVideoUrl, updateMomentReaction, type MomentPage } from '@circle/shared';
 import {
   MOMENT_KEYS,
   useMomentsFeedQuery,
@@ -98,10 +99,12 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
   };
 
   // Queries
-  const { data: feedMoments = [], isLoading: isLoadingFeed } = useMomentsFeedQuery(!targetCircleId);
-  const { data: circleMoments = [], isLoading: isLoadingCircle } = useCircleMomentsQuery(
+  const feedQuery = useMomentsFeedQuery(!targetCircleId);
+  const circleQuery = useCircleMomentsQuery(
     targetCircleId || null,
   );
+  const { data: feedMoments = [] } = feedQuery;
+  const { data: circleMoments = [] } = circleQuery;
   const { data: circleMembers = [] } = useCircleMembersQuery(targetCircleId || null);
 
   const { data: myCircles } = useMyCirclesQuery();
@@ -122,39 +125,36 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
     hideMoment(momentId);
     setHiddenMomentIds(readHiddenMomentIds());
   };
-  const isLoading = targetCircleId ? isLoadingCircle : isLoadingFeed;
+  const { isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = targetCircleId ? circleQuery : feedQuery;
 
   const memberFilterOptions = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; avatarUrl?: string | null; count: number }>();
+    const map = new Map<string, { id: string; name: string; avatarUrl?: string | null }>();
     for (const mb of circleMembers as any[]) {
       const id = mb.userId || mb.user?.id || mb.id;
       if (!id) continue;
-      const name =
+      const name = id === user?.id ? t.common.you : (
         mb.nickname ||
         mb.user?.profile?.displayName ||
         mb.profile?.displayName ||
         mb.user?.email?.split('@')[0] ||
-        t.moments.defaultFriendName;
+        t.moments.defaultFriendName
+      );
       const avatarUrl = mb.user?.profile?.avatarUrl || mb.profile?.avatarUrl || null;
-      map.set(id, { id, name, avatarUrl, count: 0 });
+      map.set(id, { id, name, avatarUrl });
     }
     for (const m of moments) {
       const id = m.authorId || m.author?.id;
       if (!id) continue;
-      const existing = map.get(id);
-      if (existing) {
-        existing.count += 1;
-      } else {
+      if (!map.has(id)) {
         map.set(id, {
           id,
-          name: m.author?.profile?.displayName || t.moments.defaultFriendName,
+          name: id === user?.id ? t.common.you : m.author?.profile?.displayName || t.moments.defaultFriendName,
           avatarUrl: m.author?.profile?.avatarUrl || null,
-          count: 1,
         });
       }
     }
     return Array.from(map.values());
-  }, [circleMembers, moments, t.moments.defaultFriendName]);
+  }, [circleMembers, moments, t.common.you, t.moments.defaultFriendName, user?.id]);
 
   const filteredMoments = useMemo(() => {
     if (selectedMemberId === 'all') return moments;
@@ -179,16 +179,35 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
       queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     };
 
+    const handleMomentReaction = (event: { userId: string; momentId: string; emoji: string; reacted: boolean }) => {
+      if (event.userId === user?.id) {
+        queryClient.setQueriesData<InfiniteData<MomentPage<MomentEntity>>>({ queryKey: MOMENT_KEYS.all }, (data) =>
+          updateMomentReaction(data, event.momentId, event.reacted ? event.emoji : null),
+        );
+        return;
+      }
+
+      void queryClient.invalidateQueries({
+        queryKey: MOMENT_KEYS.all,
+        predicate: ({ state }) => {
+          const data = state.data as InfiniteData<MomentPage<MomentEntity>> | undefined;
+          return data?.pages.some((page) => page.items.some(
+            (moment) => moment.id === event.momentId && moment.authorId === user?.id,
+          )) ?? false;
+        },
+      });
+    };
+
     socket.on('moment:new', handleMomentRealtime);
     socket.on('moment:deleted', handleMomentRealtime);
-    socket.on('moment:reaction', handleMomentRealtime);
+    socket.on('moment:reaction', handleMomentReaction);
 
     return () => {
       socket.off('moment:new', handleMomentRealtime);
       socket.off('moment:deleted', handleMomentRealtime);
-      socket.off('moment:reaction', handleMomentRealtime);
+      socket.off('moment:reaction', handleMomentReaction);
     };
-  }, [queryClient]);
+  }, [queryClient, user?.id]);
 
   const [expandedReplyId, setExpandedReplyId] = useState<string | null>(null);
   const [replyTexts, setReplyTexts] = useState<Record<string, string>>({});
@@ -384,9 +403,6 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="truncate font-semibold">{t.moments.allMoments}</div>
-                        <div className="text-[11px] text-circle-slate dark:text-circle-dark-muted">
-                          {moments.length} {t.moments.momentsUnit}
-                        </div>
                       </div>
                       {selectedMemberId === 'all' && (
                         <Check className="h-4 w-4 text-circle-primary shrink-0" />
@@ -422,9 +438,6 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                           )}
                           <div className="flex-1 min-w-0">
                             <div className="truncate font-semibold">{member.name}</div>
-                            <div className="text-[11px] text-circle-slate dark:text-circle-dark-muted">
-                              {member.count} {t.moments.momentsUnit}
-                            </div>
                           </div>
                           {isSelected && (
                             <Check className="h-4 w-4 text-circle-primary shrink-0" />
@@ -552,6 +565,16 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                               />
                             )
                           ) : null}
+          {hasNextPage && (
+            <button
+              type="button"
+              disabled={isFetchingNextPage}
+              onClick={() => void fetchNextPage()}
+              className="mx-auto mb-6 block rounded-full px-4 py-2 text-sm font-semibold text-circle-primary disabled:opacity-60"
+            >
+              {isFetchingNextPage ? t.common.loading : t.moments.loadMore}
+            </button>
+          )}
 
                           {/* Dual Camera PiP Floating Thumbnail */}
                           {displayPip && (
@@ -675,38 +698,44 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                               </button>
                             ) : null
                           ) : (
-                            <div className="flex items-center gap-1 shrink-0">
-                              {(moment.userReaction && !EMOJI_OPTIONS.includes(moment.userReaction)
-                                ? [...EMOJI_OPTIONS, moment.userReaction]
-                                : EMOJI_OPTIONS
-                              ).map((emoji) => {
-                                const isSelected = moment.userReaction === emoji;
-
-                                return (
-                                  <button
-                                    key={emoji}
-                                    type="button"
-                                    onClick={() => handleReact(moment.id, emoji)}
-                                    className={`p-1 text-sm transition-all active:scale-125 ${
-                                      isSelected
-                                        ? 'scale-125'
-                                        : 'opacity-70 hover:opacity-100'
-                                    }`}
-                                    title={emoji}
-                                  >
-                                    <Emoji emoji={emoji} size={18} />
-                                  </button>
-                                );
-                              })}
+                            <div className="group/reaction relative shrink-0">
                               <button
                                 type="button"
-                                onClick={() => setFullEmojiTargetMomentId(moment.id)}
-                                className="p-1 text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white transition-colors"
-                                title={t.emoji.addOtherEmoji}
-                                aria-label={t.emoji.addOtherEmoji}
+                                onClick={() => handleReact(moment.id, moment.userReaction || '❤️')}
+                                aria-pressed={Boolean(moment.userReaction)}
+                                aria-label={moment.userReaction
+                                  ? t.moments.removeOwnReaction.replace('{emoji}', moment.userReaction)
+                                  : t.moments.reactWithHeart}
+                                className="inline-flex items-center justify-center rounded-full p-1.5 text-circle-slate hover:text-circle-primary dark:text-circle-dark-muted"
                               >
-                                <Smile className="h-4 w-4" />
+                                {moment.userReaction
+                                  ? <Emoji emoji={moment.userReaction} size={18} />
+                                  : <Heart className="h-[18px] w-[18px]" />}
                               </button>
+                              <div className="invisible absolute bottom-full right-0 z-20 pb-1 group-hover/reaction:visible group-focus-within/reaction:visible">
+                                <div className="flex items-center gap-1 rounded-full border border-circle-hairline bg-circle-canvas p-1.5 shadow-sm dark:border-circle-dark-hairline dark:bg-circle-dark-surface">
+                                  {EMOJI_OPTIONS.map((emoji) => (
+                                    <button
+                                      key={emoji}
+                                      type="button"
+                                      onClick={() => handleReact(moment.id, emoji)}
+                                      aria-label={emoji}
+                                      aria-pressed={moment.userReaction === emoji}
+                                      className="p-1 hover:scale-110"
+                                    >
+                                      <Emoji emoji={emoji} size={18} />
+                                    </button>
+                                  ))}
+                                  <button
+                                    type="button"
+                                    onClick={() => setFullEmojiTargetMomentId(moment.id)}
+                                    className="p-1 text-circle-slate dark:text-circle-dark-muted"
+                                    aria-label={t.emoji.addOtherEmoji}
+                                  >
+                                    <Smile className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              </div>
                             </div>
                           )}
                         </div>

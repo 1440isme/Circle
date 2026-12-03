@@ -132,7 +132,7 @@ import { mobileApiRequest } from '../../services/api';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
 import { MessageType, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, EventRsvpStatus } from '@circle/types';
 import { CircleManagementModal } from '../../components/circle/CircleManagementModal';
-import { MomentsView, parseMomentPhotos, MomentFeedPipView, formatMomentRelativeTime } from '../../components/moment/MomentsView';
+import { parseMomentPhotos, MomentFeedPipView, formatMomentRelativeTime } from '../../components/moment/MomentsView';
 import { MomentVideoPlayer } from '../../components/moment/MomentVideoPlayer';
 import { CreateCircleModal } from '../../components/circle/CreateCircleModal';
 import { JoinCircleModal } from '../../components/circle/JoinCircleModal';

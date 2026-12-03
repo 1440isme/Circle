@@ -308,6 +308,7 @@ export interface MomentReactionEntity {
 export type MomentMediaType = 'IMAGE' | 'VIDEO';
 
 export interface MomentEntity {
+  processingStatus?: "PROCESSING" | "READY" | "FAILED";
   id: string;
   authorId: string;
   photoUrl: string;

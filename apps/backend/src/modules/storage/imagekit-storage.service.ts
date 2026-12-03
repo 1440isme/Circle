@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -14,8 +15,15 @@ import { CIRCLE_ATTACHMENT_ROUTE, Locale, locales, parseCircleAttachment } from 
 import { DirectUploadResponse } from '@circle/types';
 import { PrismaService } from '../../database/prisma.service';
 import { DirectUploadDto } from './dto/storage.dto';
+import { readJpegDimensions } from './jpeg-dimensions';
 
 const SQUARE_MOMENT_SIZE = 720;
+
+export interface MomentUploadTiming {
+  imageKitMs?: number;
+  verificationMs?: number;
+  reused?: boolean;
+}
 
 const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.heic', '.heif']);
 const momentVideoExtensions = new Set(['.mp4', '.mov', '.webm']);
@@ -79,6 +87,7 @@ export class ImageKitStorageService {
 
   async upload(
     userId: string, dto: DirectUploadDto, buffer: Buffer, locale: Locale,
+    timing?: MomentUploadTiming,
   ): Promise<DirectUploadResponse> {
     const scope = dto.folder === 'attachments' || dto.folder === 'albums'
       ? await this.checkMembership(userId, dto.circleId, locale)
@@ -89,6 +98,25 @@ export class ImageKitStorageService {
     if (!allowed) {
       throw new BadRequestException(locales[locale].storage.invalidFileType);
     }
+    if (dto.momentDraftId && dto.momentPart) {
+      return this.stageMomentUpload(userId, dto, buffer, locale, timing);
+    }
+
+    const { imageKitId: _imageKitId, mediaReady: _mediaReady, ...result } = await this.uploadToImageKit(scope, dto, buffer, locale, false, timing);
+    return result;
+  }
+
+  private async uploadToImageKit(
+    scope: string, dto: DirectUploadDto, buffer: Buffer, locale: Locale, deferVerification = false,
+    timing?: MomentUploadTiming,
+  ): Promise<DirectUploadResponse & { imageKitId: string; mediaReady: boolean }> {
+    const extension = extname(dto.fileName).toLowerCase();
+    const isMomentVideo = dto.folder === 'moments' && momentVideoExtensions.has(extension);
+    const requiresSquareImage = dto.squareMoment && !isMomentVideo;
+    const expectsJpeg = deferVerification && requiresSquareImage && (extension === '.jpg' || extension === '.jpeg');
+    const dimensions = expectsJpeg ? readJpegDimensions(buffer) : null;
+    if (expectsJpeg && !dimensions) throw new BadRequestException(locales[locale].storage.invalidFileType);
+    const alreadySquare = dimensions?.width === SQUARE_MOMENT_SIZE && dimensions.height === SQUARE_MOMENT_SIZE;
     const objectName = randomUUID() + extension;
     const folder = `/circle/${dto.folder}/${scope}`;
     const path = `${folder}/${objectName}`;
@@ -99,7 +127,7 @@ export class ImageKitStorageService {
     form.set('isPrivateFile', String(dto.folder !== 'avatars'));
     form.set('useUniqueFileName', 'false');
     form.set('overwriteFile', 'false');
-    if (dto.squareMoment) {
+    if (requiresSquareImage && !alreadySquare) {
       const pre = `w-${SQUARE_MOMENT_SIZE},h-${SQUARE_MOMENT_SIZE},c-maintain_ratio`;
       form.set('transformation', JSON.stringify({ pre }));
     }
@@ -107,8 +135,10 @@ export class ImageKitStorageService {
     const authorization = 'Basic ' + Buffer.from(this.privateKey + ':').toString('base64');
     let fileId: string | undefined;
     let fileSize = buffer.length;
+    let squareImageReady = false;
 
     try {
+      const imageKitStartedAt = performance.now();
       const response = await fetch('https://upload.imagekit.io/api/v1/files/upload', {
         method: 'POST',
         headers: { Authorization: authorization },
@@ -121,16 +151,25 @@ export class ImageKitStorageService {
         this.logger.warn(`ImageKit upload rejected (HTTP ${response.status})`);
         throw new Error('ImageKit upload rejected');
       }
-      const result = await response.json() as { filePath?: unknown; fileId?: unknown } | null;
+      const result = await response.json() as {
+        filePath?: unknown; fileId?: unknown; fileType?: unknown; width?: unknown; height?: unknown;
+      } | null;
+      if (timing) timing.imageKitMs = performance.now() - imageKitStartedAt;
       if (typeof result?.fileId !== 'string' || result.filePath !== path) {
         throw new Error('Unexpected ImageKit upload response');
       }
       fileId = result.fileId;
-      if (dto.squareMoment) {
+      squareImageReady = result.fileType === 'image' && imageExtensions.has(extension) && (
+        (result.width === SQUARE_MOMENT_SIZE && result.height === SQUARE_MOMENT_SIZE) ||
+        Boolean(alreadySquare && result.width === undefined && result.height === undefined)
+      );
+      if (requiresSquareImage && !deferVerification) {
+        const verificationStartedAt = performance.now();
         fileSize = (await this.waitForSquareMoment(fileId, authorization)) ?? fileSize;
+        if (timing) timing.verificationMs = performance.now() - verificationStartedAt;
       }
     } catch {
-      if (dto.squareMoment && fileId) {
+      if (requiresSquareImage && fileId && !deferVerification) {
         await this.removeUnpublishedMoment(fileId, authorization);
         throw new ServiceUnavailableException(locales[locale].storage.momentSquareUnavailable);
       }
@@ -138,6 +177,8 @@ export class ImageKitStorageService {
     }
 
     return {
+      imageKitId: fileId!,
+      mediaReady: isMomentVideo || squareImageReady,
       publicUrl: dto.folder === 'avatars' ? this.endpoint + path
         : dto.folder === 'attachments' ? `/api/v1${CIRCLE_ATTACHMENT_ROUTE}/${scope}/${objectName}`
         : `/api/v1/storage/private-media/${dto.folder}/${scope}/${objectName}`,
@@ -146,6 +187,63 @@ export class ImageKitStorageService {
       fileSize,
       contentType: dto.contentType,
     };
+  }
+
+  private async stageMomentUpload(
+    userId: string, dto: DirectUploadDto, buffer: Buffer, locale: Locale, timing?: MomentUploadTiming,
+  ): Promise<DirectUploadResponse> {
+    const identity = { ownerId: userId, draftId: dto.momentDraftId!, part: dto.momentPart! };
+    const file = await this.prisma.momentProcessingFile.upsert({
+      where: { ownerId_draftId_part: identity },
+      create: identity,
+      update: { part: identity.part },
+    });
+    const response = (publicUrl: string, key: string): DirectUploadResponse => ({
+      publicUrl, key, fileName: dto.fileName, contentType: dto.contentType, fileSize: buffer.length,
+    });
+    if (file.publicUrl && file.key && file.imageKitId) {
+      if (timing) timing.reused = true;
+      return response(file.publicUrl, file.key);
+    }
+
+    const token = randomUUID();
+    const now = new Date();
+    const claim = await this.prisma.momentProcessingFile.updateMany({
+      where: { id: file.id, status: 'UPLOADING', OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }] },
+      data: { leaseToken: token, leaseUntil: new Date(now.getTime() + 45000) },
+    });
+    if (!claim.count) throw new ConflictException();
+    try {
+      const result = await this.uploadToImageKit(userId, dto, buffer, locale, true, timing);
+      const registered = await this.prisma.momentProcessingFile.updateMany({
+        where: { id: file.id, leaseToken: token },
+        data: {
+          imageKitId: result.imageKitId, publicUrl: result.publicUrl, key: result.key,
+          status: result.mediaReady ? 'READY' : 'PENDING', leaseUntil: null, leaseToken: null,
+        },
+      });
+      if (!registered.count) throw new ConflictException();
+      return response(result.publicUrl, result.key);
+    } catch (error) {
+      await this.prisma.momentProcessingFile.updateMany({
+        where: { id: file.id, leaseToken: token }, data: { leaseUntil: null, leaseToken: null },
+      });
+      throw error;
+    }
+  }
+
+  async checkStagedMomentFile(fileId: string): Promise<'READY' | 'WAIT' | 'FAILED'> {
+    const response = await fetch('https://api.imagekit.io/v1/files/' + encodeURIComponent(fileId) + '/metadata', {
+      headers: { Authorization: 'Basic ' + Buffer.from(this.privateKey + ':').toString('base64') },
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return response.status === 404 || response.status === 429 || response.status >= 500 ? 'WAIT' : 'FAILED';
+    }
+    const asset = await response.json() as { width?: number; height?: number } | null;
+    return asset?.width === SQUARE_MOMENT_SIZE && asset.height === SQUARE_MOMENT_SIZE ? 'READY' : 'WAIT';
   }
 
   private async waitForSquareMoment(fileId: string, authorization: string): Promise<number | undefined> {
@@ -215,7 +313,8 @@ export class ImageKitStorageService {
   async resolveMomentMedia(userId: string, circleId: string, photoUrl: string, locale: Locale) {
     await this.checkMembership(userId, circleId, locale);
     const moment = await this.prisma.moment.findFirst({
-      where: { photoUrl, deletedAt: null, visibilities: { some: { circleId } } },
+      where: {
+        processingStatus: "READY", photoUrl, deletedAt: null, visibilities: { some: { circleId } } },
       select: { id: true },
     });
     if (!moment) throw new NotFoundException(locales[locale].chat.fileLoadError);

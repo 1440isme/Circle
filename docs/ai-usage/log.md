@@ -8443,3 +8443,29 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** a76882e
 - **PR:** #141
+
+---
+
+## AI-0249: Xử lý nền ImageKit và phục hồi đăng Moment (#152)
+
+- **Date:** 2026-12-03 14:14:04 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #152
+- **Purpose:** Tách bước kiểm tra metadata ImageKit khỏi request đăng Moment trên Mobile và giữ công việc qua lần khởi động lại backend.
+- **Prompt Summary:** Ổn định việc chụp, ghép và đăng Moment trên Mobile. Chỉ công bố Dual khi đủ hai ảnh hợp lệ, thử lại riêng phần thất bại và bảo toàn bản nháp, Moment cùng thông báo khi backend khởi động lại. So sánh các cách tải video và giữ Base64 + JSON sau thử nghiệm multipart.
+- **Dual capture and export:** Đợi camera phụ sẵn sàng trước khi chụp. Cho phép thử lại hoặc chọn ảnh đơn khi ảnh phụ, bước tải hay bước ghép thất bại.
+- **Files Affected:** Prisma schema/migration, Moment processing worker, Moment and storage services, notification services, shared API/types, Mobile upload, Web/Mobile history, and architecture documentation.
+- **AI-Generated Portion:** Staged file receipts, worker leases and bounded retries, publication deduplication, owner history status, and PostgreSQL integration coverage.
+- **Human Modifications:** Kỹ sư chốt nguyên tắc READY cho hai ảnh Dual, retry theo file, và phục hồi không tạo trùng.
+- **Mobile follow-up:** Hiển thị bản xem trước từ file cục bộ ngay khi người đăng bấm Đăng, giữ cùng bản nháp khi thử lại và đọc Base64 trực tiếp từ file Moments. Mô phỏng xác nhận bản nháp hiển thị trước upload và khi ảnh phụ thất bại, chỉ ảnh phụ được gửi lại.
+- **Square capture follow-up:** Chuẩn bị JPEG vuông 720 × 720 khi xem lại ảnh Mobile, giữ riêng từng phần Dual. Backend xác minh kích thước JPEG trước khi bỏ qua biến đổi ImageKit. Đã kiểm thử nhánh upload JPEG vuông và giữ luồng cũ khi ảnh chưa đúng kích thước hoặc là video.
+- **iOS upload fix:** Xác nhận asset lỗi chứa manifest Metro thay cho JPEG. Chuẩn hóa đường dẫn tuyệt đối do ViewShot trả về thành file URI và từ chối dữ liệu thiếu thông tin khung JPEG ở backend. Đã mô phỏng đọc file cục bộ thay cho fetch và kiểm thử chặn manifest trước khi gửi ImageKit.
+- **Video upload:** Giữ Base64 + JSON sau thử nghiệm multipart. Video giữ định dạng gốc và backend chấp nhận receipt video không có cờ xử lý ảnh vuông.
+- **Verification Method:** Applied migrations on isolated PostgreSQL; test suites for Moments, ImageKit storage, and restart/replay integration passed. Backend/shared builds and Mobile/Web typechecks passed. ImageKit responses used fixtures.
+- **Official Source Checked:** Moment module playbook, project architecture, PostgreSQL documentation and ImageKit pre/post-transformation documentation.
+- **Security & License Check:** Staged assets are tied to the authenticated owner and draft. Only ready Moments are returned to Circle readers. No new dependencies or credentials.
+- **AI Errors / Hallucinations Found:** Bản sửa video ban đầu bỏ cờ ảnh vuông nhưng bỏ sót validator. Đã sửa validator và thêm kiểm thử hồi quy.
+- **Commit:** Pending
+- **PR:** Pending

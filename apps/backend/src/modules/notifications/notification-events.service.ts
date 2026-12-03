@@ -38,10 +38,10 @@ export class NotificationEventsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async notifyMoment(actorId: string, momentId: string, circleIds: readonly string[]): Promise<void> {
+  async notifyMoment(actorId: string, momentId: string, circleIds: readonly string[], durable = false): Promise<void> {
     const notified = new Set<string>();
     for (const circleId of new Set(circleIds)) {
-      await this.notifyCircle({ circleId, actorId, targetId: momentId, type: NotificationType.MOMENT_NEW }, notified);
+      await this.notifyCircle({ circleId, actorId, targetId: momentId, type: NotificationType.MOMENT_NEW }, notified, durable);
     }
   }
 
@@ -85,7 +85,7 @@ export class NotificationEventsService {
     }
   }
 
-  async notifyCircle(event: CircleNotification, notified?: Set<string>): Promise<void> {
+  async notifyCircle(event: CircleNotification, notified?: Set<string>, durable = false): Promise<void> {
     try {
       const circle = await this.prisma.circle.findFirst({
         where: { id: event.circleId, deletedAt: null },
@@ -144,12 +144,15 @@ export class NotificationEventsService {
             event.type === NotificationType.CALL_MISSED ? 'call' : 'circle',
           targetId: event.targetId,
           metadata,
+          ...(durable && { dedupeKey: 'moment:' + event.targetId + ':' + member.userId }),
           sendPush: !member.mutedUntil || member.mutedUntil <= now,
         });
       }));
       const failed = results.filter((result) => result.status === 'rejected').length;
+      if (failed && durable) throw new Error("Moment inbox delivery incomplete");
       if (failed) this.logger.warn(`${event.type} ${event.targetId}: ${failed} in-app notifications failed`);
     } catch (error) {
+      if (durable) throw error;
       this.logger.error(`Could not dispatch ${event.type} ${event.targetId}`, error instanceof Error ? error.stack : undefined);
     }
   }

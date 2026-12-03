@@ -1,38 +1,55 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { apiRequest } from '../lib/api';
-import { createMomentApi, MOMENT_KEYS } from '@circle/shared';
+import { createMomentApi, flattenMomentPages, getNextMomentCursor, MOMENT_KEYS, updateMomentReaction, type MomentPage } from '@circle/shared';
 import { MomentEntity } from '@circle/types';
 
 export { MOMENT_KEYS };
 const momentApi = createMomentApi<MomentEntity>(apiRequest);
 
 export function useMyMomentsQuery(userId?: string) {
-  return useQuery({
+  return useInfiniteQuery({
+    initialPageParam: undefined as string | undefined,
+    select: flattenMomentPages<MomentEntity>,
+    getNextPageParam: getNextMomentCursor,
     queryKey: MOMENT_KEYS.me(userId),
     enabled: Boolean(userId),
-    queryFn: momentApi.mine,
+    queryFn: ({ pageParam }) => momentApi.mine(pageParam),
+    refetchInterval: (query) => query.state.data?.pages.some((page) =>
+      page.items.some((moment) => moment.processingStatus === 'PROCESSING'),
+    ) ? 3000 : false,
     staleTime: 1000 * 30,
   });
 }
 
 export function useMomentsFeedQuery(enabled: boolean = true) {
-  return useQuery({
+  return useInfiniteQuery({
+    initialPageParam: undefined as string | undefined,
+    select: flattenMomentPages<MomentEntity>,
+    getNextPageParam: getNextMomentCursor,
     queryKey: MOMENT_KEYS.feed(),
-    queryFn: momentApi.feed,
+    queryFn: ({ pageParam }) => momentApi.feed(pageParam),
     enabled,
     staleTime: 1000 * 30,
   });
 }
 
 export function useCircleMomentsQuery(circleId: string | null) {
-  return useQuery({
+  return useInfiniteQuery({
+    initialPageParam: undefined as string | undefined,
+    select: flattenMomentPages<MomentEntity>,
+    getNextPageParam: getNextMomentCursor,
     queryKey: MOMENT_KEYS.circle(circleId),
-    queryFn: async () => {
-      if (!circleId) return [];
-      return momentApi.circle(circleId);
-    },
+    queryFn: ({ pageParam }) => circleId ? momentApi.circle(circleId, pageParam) : Promise.resolve({ items: [] }),
     enabled: Boolean(circleId),
     staleTime: 1000 * 30,
+  });
+}
+
+export function useRetryMomentProcessingMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: momentApi.retryProcessing,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all }),
   });
 }
 
@@ -42,10 +59,16 @@ export function useCreateMomentMutation() {
   return useMutation({
     mutationFn: momentApi.create,
     onSuccess: (moment, input) => {
+      if (moment.processingStatus && moment.processingStatus !== 'READY') {
+        queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+        return;
+      }
       for (const circleId of input.circleIds) {
-        queryClient.setQueryData<MomentEntity[]>(MOMENT_KEYS.circle(circleId), (list) =>
-          list?.some(({ id }) => id === moment.id) ? list : [moment, ...(list ?? [])],
-        );
+        queryClient.setQueryData<InfiniteData<MomentPage<MomentEntity>>>(MOMENT_KEYS.circle(circleId), (data) => {
+          if (!data?.pages.length || data.pages.some((page) => page.items.some(({ id }) => id === moment.id))) return data;
+          const [firstPage, ...laterPages] = data.pages;
+          return { ...data, pages: [{ ...firstPage, items: [moment, ...firstPage.items] }, ...laterPages] };
+        });
       }
       queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     },
@@ -58,8 +81,10 @@ export function useReactMomentMutation() {
 
   return useMutation({
     mutationFn: momentApi.react,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+    onSuccess: ({ reacted, emoji }, { momentId }) => {
+      queryClient.setQueriesData<InfiniteData<MomentPage<MomentEntity>>>({ queryKey: MOMENT_KEYS.all }, (data) =>
+        updateMomentReaction(data, momentId, reacted ? emoji : null),
+      );
     },
   });
 }
@@ -71,8 +96,8 @@ export function useDeleteMomentMutation() {
   return useMutation({
     mutationFn: momentApi.remove,
     onSuccess: (_, momentId) => {
-      queryClient.setQueriesData<MomentEntity[]>({ queryKey: MOMENT_KEYS.all }, (list) =>
-        list?.filter(({ id }) => id !== momentId),
+      queryClient.setQueriesData<InfiniteData<MomentPage<MomentEntity>>>({ queryKey: MOMENT_KEYS.all }, (data) =>
+        data && { ...data, pages: data.pages.map((page) => ({ ...page, items: page.items.filter(({ id }) => id !== momentId) })) },
       );
       queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     },

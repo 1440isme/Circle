@@ -96,7 +96,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   const [hasRsvpError, setHasRsvpError] = useState(false);
 
   // 2. Block: Recent Moments Query
-  const { data: moments = [], isLoading: isLoadingMoments } = useCircleMomentsQuery(circleId);
+  const { data: moments = [], isLoading: isLoadingMoments } = useCircleMomentsQuery(circleId, true);
   const [unseenMomentsCount, setUnseenMomentsCount] = useState(0);
   const momentSeenAtStorageKey = `circle_home_moments_seen_at_${circleId}`;
   const latestMoment = useMemo(

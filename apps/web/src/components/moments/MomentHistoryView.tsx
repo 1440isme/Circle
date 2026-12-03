@@ -13,7 +13,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useLanguageStore } from '@/stores/language.store';
 import { useThemeStore } from '@/stores/theme.store';
-import { useMyMomentsQuery, useDeleteMomentMutation } from '@/hooks/use-moment-queries';
+import { useMyMomentsQuery, useDeleteMomentMutation, useRetryMomentProcessingMutation } from '@/hooks/use-moment-queries';
 import {
   isMomentVideoUrl,
   getMomentOsmTileUrl,
@@ -165,7 +165,17 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   const today = new Date();
 
   // Queries & Mutations
-  const { data: myServerMoments = [], isPending: isHistoryPending } = useMyMomentsQuery(user?.id);
+  const {
+    data: myServerMoments = [],
+    isPending: isHistoryPending,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useMyMomentsQuery(user?.id);
+  const retryProcessing = useRetryMomentProcessingMutation();
+  const processingMoments = myServerMoments.filter(({ processingStatus }) =>
+    processingStatus === 'PROCESSING' || processingStatus === 'FAILED',
+  );
   const deleteMomentMutation = useDeleteMomentMutation();
 
   const myMoments = useMemo(() => {
@@ -173,6 +183,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
 
     const moments = new Map<string, NonNullable<ReturnType<typeof normalizeMoment>>>();
     for (const item of myServerMoments) {
+      if (item.processingStatus && item.processingStatus !== 'READY') continue;
       if (item.authorId !== user.id || removedMomentIds.has(item.id)) continue;
       const moment = normalizeMoment(item);
       if (moment?.mainUrl) moments.set(moment.id, moment);
@@ -222,18 +233,16 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
 
   // Group moments by Month & Year with Calendar calculation & Streak detection
   const monthlyCalendars = useMemo(() => {
-    const monthKeysSet = new Set<string>();
-
-    const now = new Date();
-    monthKeysSet.add(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
-
-    myMoments.forEach((m) => {
-      const d = m.dateObj;
-      monthKeysSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-    });
-
-    // Sort months chronologically ascending (Tháng 9 -> Tháng 10 -> Tháng 11 -> Tháng 12; newest at bottom)
-    const sortedMonthKeys = Array.from(monthKeysSet).sort((a, b) => a.localeCompare(b));
+    const getMonthKey = (date: Date) =>
+      date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+    const momentsByMonth = new Map<string, typeof myMoments>([[getMonthKey(new Date()), []]]);
+    for (const moment of myMoments) {
+      const key = getMonthKey(moment.dateObj);
+      const month = momentsByMonth.get(key);
+      if (month) month.push(moment);
+      else momentsByMonth.set(key, [moment]);
+    }
+    const sortedMonthKeys = [...momentsByMonth.keys()].sort();
 
     return sortedMonthKeys.map((key) => {
       const [yStr, mStr] = key.split('-');
@@ -247,10 +256,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       // Monday = index 0
       const startDayIndex = (new Date(year, month - 1, 1).getDay() + 6) % 7;
 
-      const monthMoments = myMoments.filter((m) => {
-        const d = m.dateObj;
-        return d.getFullYear() === year && d.getMonth() + 1 === month;
-      });
+      const monthMoments = momentsByMonth.get(key) ?? [];
 
       const days = [];
       let daysWithPhotosCount = 0;
@@ -425,9 +431,35 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
         </div>
       </div>
 
+      {processingMoments.length > 0 && (
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-14 sm:px-6" role="status">
+          {processingMoments.map((moment) => (
+            <div key={moment.id} className="flex items-center justify-between gap-3 rounded-xl border border-circle-hairline px-3 py-2 text-sm dark:border-circle-dark-hairline">
+              <span>{moment.processingStatus === 'FAILED' ? t.moments.processingFailed : t.moments.processing}</span>
+              {moment.processingStatus === 'FAILED' && (
+                <button type="button" disabled={retryProcessing.isPending}
+                  className="font-semibold text-circle-primary"
+                  onClick={() => retryProcessing.mutate(moment.id)}>
+                  {t.moments.retryProcessing}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       {viewMode === 'month' && (
         <div ref={calendarScrollRef} className="custom-scrollbar flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto px-4 pb-4 pt-28 sm:px-6 lg:pt-16">
           <div className="w-full max-w-2xl shrink-0 space-y-8 pb-20">
+            {hasNextPage && (
+              <button
+                type="button"
+                disabled={isFetchingNextPage}
+                onClick={() => void fetchNextPage()}
+                className="mx-auto block rounded-full px-4 py-2 text-sm font-semibold text-circle-primary disabled:opacity-60"
+              >
+                {isFetchingNextPage ? t.common.loading : t.moments.loadMore}
+              </button>
+            )}
             {monthlyCalendars.map((cal) => (
               <div
                 key={cal.key}
@@ -443,9 +475,6 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                     <p className="text-xs text-circle-slate dark:text-circle-dark-muted">
                       {cal.daysWithPhotosCount} {t.moments.activeDaysUnit} • {cal.totalPhotos} {t.moments.momentsUnit}
                     </p>
-                  </div>
-                  <div className="text-xs px-2.5 py-1 rounded-full font-bold bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline">
-                    {cal.totalPhotos} {t.moments.photosUnit}
                   </div>
                 </div>
 
@@ -479,7 +508,6 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                     const hasPhotos = dayItem.moments.length > 0;
                     const latestPhoto = hasPhotos ? dayItem.moments[0] : null;
                     const mainUrl = latestPhoto?.mainUrl;
-                    const isMultiple = dayItem.moments.length > 1;
                     const isPartOfStreak = Boolean(dayItem.isPartOfStreak);
                     const isVideoDay =
                       latestPhoto?.mediaType === 'VIDEO' ||
@@ -565,13 +593,6 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                           {isPartOfStreak && (
                             <div className="absolute top-1 left-1 p-0.5 rounded-full bg-circle-primary text-circle-charcoal shadow-xs z-10">
                               <Flame className="h-2.5 w-2.5 fill-circle-charcoal" />
-                            </div>
-                          )}
-
-                          {/* Multiple Photos Badge */}
-                          {isMultiple && (
-                            <div className="absolute top-1 right-1 px-1 py-0.5 rounded-md bg-black/75 text-[9px] font-extrabold text-white leading-none z-10">
-                              +{dayItem.moments.length}
                             </div>
                           )}
                         </button>

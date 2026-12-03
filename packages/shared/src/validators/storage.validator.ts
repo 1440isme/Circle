@@ -40,7 +40,16 @@ export const directUploadSchema = z.object({
   base64Data: z.string().min(1, 'Dữ liệu tệp không được để trống'),
   key: z.string().max(500).optional(),
   squareMoment: z.literal(true).optional(),
-}).refine((upload) => !upload.squareMoment || upload.folder === 'moments', {
+  momentDraftId: z.string().uuid().optional(),
+  momentPart: z.enum(["main", "pip"]).optional(),
+}).refine((upload) => {
+  if (!upload.momentDraftId && !upload.momentPart) return true;
+  if (upload.folder !== 'moments' || !upload.momentDraftId || !upload.momentPart) return false;
+  if (upload.contentType.startsWith('video/')) {
+    return upload.momentPart === 'main' && /\.(mp4|mov|webm)$/i.test(upload.fileName);
+  }
+  return upload.squareMoment === true;
+}, { path: ['momentDraftId'] }).refine((upload) => !upload.squareMoment || upload.folder === 'moments', {
   path: ['squareMoment'],
 });
 

@@ -1,5 +1,10 @@
 # Feed & Posts Capabilities
 
+The Mobile Moments upload flow can register media for background verification.
+Only a ready Moment is published to Circle feeds. The author's history on Web
+and Mobile shows processing and failed entries, with a retry for failed
+verification. See [Moment background processing](../architecture/moment-background-processing.md).
+
 Capabilities supporting social posts, rich media updates, comments, and community interactions.
 
 ---

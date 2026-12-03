@@ -5,7 +5,7 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   Image as RNImage,
-  ScrollView,
+  FlatList,
   ActivityIndicator,
 } from 'react-native';
 import { Text } from '../ui/UserTypography';
@@ -28,7 +28,7 @@ import {
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { useMyMomentsQuery, useDeleteMomentMutation } from '../../hooks/use-circle-queries';
+import { useMyMomentsQuery, useDeleteMomentMutation, useRetryMomentProcessingMutation } from '../../hooks/use-circle-queries';
 import { MomentEntity } from '@circle/types';
 import { parseMomentPhotoParts, getMomentOsmTileUrl, resolveMomentLocationData, isMomentVideoUrl } from '@circle/shared';
 import { resolveMobileMediaUrl } from '../../services/api';
@@ -46,7 +46,7 @@ export interface MomentImageSelection {
   photoLibraryVideoUrl?: string;
 }
 
-export type MomentSaveResult = 'saved' | 'permissionDenied' | 'downloadFailed' | 'videoNotReady' | 'failed';
+export type MomentSaveResult = 'saved' | 'savedSingle' | 'savedDual' | 'dualFailed' | 'permissionDenied' | 'downloadFailed' | 'videoNotReady' | 'failed';
 
 interface MomentHistoryViewProps {
   viewMode?: 'month' | 'map';
@@ -164,8 +164,6 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   const [activeCluster, setActiveCluster] = useState<MapClusterPin | null>(null);
   const [lightboxActionsOpen, setLightboxActionsOpen] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
-  const monthScrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
-  const didPositionCalendar = useRef(false);
   const [lightboxSwapped, setLightboxSwapped] = useState<boolean>(false);
   const [confirmLightboxDelete, setConfirmLightboxDelete] = useState(false);
   const [lightboxActionError, setLightboxActionError] = useState<string | null>(null);
@@ -182,7 +180,16 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   };
 
   // Queries
-  const { data: myServerMoments = [], isPending: isHistoryPending } = useMyMomentsQuery(user?.id);
+  const {
+    data: myServerMoments = [],
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useMyMomentsQuery(user?.id);
+  const retryProcessing = useRetryMomentProcessingMutation();
+  const processingMoments = myServerMoments.filter(({ processingStatus }) =>
+    processingStatus === 'PROCESSING' || processingStatus === 'FAILED',
+  );
   const deleteMomentMutation = useDeleteMomentMutation();
 
   const currentLightboxMoment =
@@ -232,6 +239,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
 
     const moments = new Map<string, NonNullable<ReturnType<typeof normalizeMoment>>>();
     for (const item of myServerMoments) {
+      if (item.processingStatus && item.processingStatus !== 'READY') continue;
       if (item?.authorId !== user.id) continue;
       const moment = normalizeMoment(item);
       if (moment?.mainUrl) moments.set(moment.id, moment);
@@ -284,19 +292,16 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
 
   // Group moments by Month & Year with Calendar calculation & Streak detection
   const monthlyCalendars = useMemo(() => {
-    const monthKeysSet = new Set<string>();
-
-    // Always include current month
-    const now = new Date();
-    monthKeysSet.add(now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0'));
-
-    myMoments.forEach((m) => {
-      const d = m.dateObj;
-      monthKeysSet.add(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
-    });
-
-    // Sáº¯p xáº¿p theo thá»© tá»± thá»i gian tá»± nhiÃªn: thÃ¡ng trÆ°á»›c á»Ÿ trÃªn, thÃ¡ng sau á»Ÿ dÆ°á»›i (vÃ­ dá»¥ thÃ¡ng 9 á»Ÿ trÃªn thÃ¡ng 10)
-    const sortedMonthKeys = Array.from(monthKeysSet).sort((a, b) => a.localeCompare(b));
+    const getMonthKey = (date: Date) =>
+      date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+    const momentsByMonth = new Map<string, typeof myMoments>([[getMonthKey(new Date()), []]]);
+    for (const moment of myMoments) {
+      const key = getMonthKey(moment.dateObj);
+      const month = momentsByMonth.get(key);
+      if (month) month.push(moment);
+      else momentsByMonth.set(key, [moment]);
+    }
+    const sortedMonthKeys = [...momentsByMonth.keys()].sort().reverse();
 
     return sortedMonthKeys.map((key) => {
       const [yStr, mStr] = key.split('-');
@@ -310,10 +315,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       // Monday = index 0
       const startDayIndex = (new Date(year, month - 1, 1).getDay() + 6) % 7;
 
-      const monthMoments = myMoments.filter((m) => {
-        const d = m.dateObj;
-        return d.getFullYear() === year && d.getMonth() + 1 === month;
-      });
+      const monthMoments = momentsByMonth.get(key) ?? [];
 
       const days = [];
       let daysWithPhotosCount = 0;
@@ -700,10 +702,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                 key={mode}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                onPress={() => {
-                  if (mode === 'map') didPositionCalendar.current = false;
-                  setViewMode(mode);
-                }}
+                onPress={() => setViewMode(mode)}
                 hitSlop={{ top: 6, bottom: 6 }}
                 style={[styles.segmentBtn, selected && { backgroundColor: colors.primary }]}
               >
@@ -718,20 +717,68 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       {/* =========================================================================
           MODE 1: CALENDAR GRID WITH STREAK CONNECTORS & STACK THUMBNAILS
          ========================================================================= */}
+      {processingMoments.length > 0 && (
+        <View style={{ paddingHorizontal: 14, paddingTop: 48 }}>
+          {processingMoments.map((moment) => (
+            <View key={moment.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 6 }}>
+              <Text accessibilityLiveRegion="polite" style={{ color: colors.text, flex: 1 }}>
+                {moment.processingStatus === 'FAILED' ? t.moments.processingFailed : t.moments.processing}
+              </Text>
+              {moment.processingStatus === 'FAILED' && (
+                <TouchableOpacity accessibilityRole="button" disabled={retryProcessing.isPending}
+                  onPress={() => retryProcessing.mutate(moment.id)} style={{ padding: 8 }}>
+                  <Text style={{ color: colors.primary }}>{t.moments.retryProcessing}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
       {viewMode === 'month' && (
-        <ScrollView
-          ref={monthScrollRef}
-          onContentSizeChange={() => {
-            if (didPositionCalendar.current) return;
-            monthScrollRef.current?.scrollToEnd({ animated: false });
-            didPositionCalendar.current = !isHistoryPending;
-          }}
+        <FlatList
+          data={monthlyCalendars}
+          keyExtractor={(calendar) => calendar.key}
+          inverted
+          initialNumToRender={3}
+          windowSize={5}
           style={styles.monthScrollView}
           contentContainerStyle={styles.monthContentContainer}
           showsVerticalScrollIndicator={false}
-        >
-          {monthlyCalendars.map((cal) => (
-            <View key={cal.key} style={styles.calendarCard}>
+          ListHeaderComponent={
+            <View style={styles.basicSummaryRow}>
+              {/* Pill 1: Photo icon + Total */}
+              <View style={[styles.basicStatPill, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+                <ImageIcon size={16} color={colors.sage} />
+                <Text style={[styles.basicStatNumber, { color: colors.text }]}>
+                  {myMoments.length}
+                </Text>
+              </View>
+
+              {/* Pill 2: Streak flame + Count */}
+              <View style={[styles.basicStatPill, { backgroundColor: colors.surface, borderColor: latestStreakKeysSet.size >= 2 ? colors.sage : colors.hairline }]}>
+                <Flame size={16} color={latestStreakKeysSet.size >= 2 ? colors.danger : colors.subtle} />
+                <Text style={[styles.basicStatNumber, { color: latestStreakKeysSet.size >= 2 ? colors.danger : colors.text }]}>
+                  {latestStreakKeysSet.size}
+                </Text>
+              </View>
+            </View>
+          }
+          ListFooterComponent={
+            hasNextPage ? (
+              <TouchableOpacity
+                onPress={() => void fetchNextPage()}
+                disabled={isFetchingNextPage}
+                accessibilityRole="button"
+                style={{ alignSelf: 'center', padding: 12 }}
+              >
+                <Text style={{ color: colors.primary, fontWeight: '600' }}>
+                  {isFetchingNextPage ? t.common.loading : t.moments.loadMore}
+                </Text>
+              </TouchableOpacity>
+            ) : undefined
+          }
+          renderItem={({ item: cal }) => (
+            <View style={styles.calendarCard}>
               {/* Month Card Header */}
               <View style={styles.calendarHeaderRow}>
                 <View style={styles.calendarTitleWrap}>
@@ -741,14 +788,6 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                   <Text style={[styles.calendarSubStats, { color: colors.subtle }]}>
                     {`${cal.daysWithPhotosCount} ${t.moments.activeDaysUnit}, ${cal.totalPhotos} ${t.moments.momentsUnit}`}
                   </Text>
-                </View>
-
-                <View style={styles.headerBadgesRow}>
-                  <View style={[styles.monthBadge, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}>
-                    <Text style={[styles.monthBadgeText, { color: colors.text }]}>
-                      {cal.totalPhotos} {t.moments.momentsUnit}
-                    </Text>
-                  </View>
                 </View>
               </View>
 
@@ -785,7 +824,6 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                   const hasPhotos = dayItem.moments.length > 0;
                   const latestPhoto = hasPhotos ? dayItem.moments[0] : null;
                   const mainUrl = latestPhoto?.mainUrl || parseDualPhotos(latestPhoto?.photoUrl || (latestPhoto as any)?.imageUrl || (latestPhoto as any)?.mediaUrl).mainUrl;
-                  const isMultiple = dayItem.moments.length > 1;
                   const isPartOfStreak = Boolean(dayItem.isPartOfStreak);
 
                   if (!hasPhotos) {
@@ -877,42 +915,14 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                             <Flame size={8} color={colors.onPrimary} />
                           </View>
                         )}
-
-                        {/* Multiple Photos Badge: "+5" */}
-                        {isMultiple && (
-                          <View style={[styles.multipleBadge, { backgroundColor: isDark ? 'rgba(0,0,0,0.75)' : 'rgba(30,30,30,0.85)' }]}>
-                            <Text style={[styles.multipleBadgeText, { color: '#FFFFFF' }]}>
-                              +{dayItem.moments.length}
-                            </Text>
-                          </View>
-                        )}
                       </View>
                     </TouchableOpacity>
                   );
                 })}
               </View>
             </View>
-          ))}
-
-          {/* Summary footer pills */}
-          <View style={styles.basicSummaryRow}>
-            {/* Pill 1: Photo icon + Total */}
-            <View style={[styles.basicStatPill, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-              <ImageIcon size={16} color={colors.sage} />
-              <Text style={[styles.basicStatNumber, { color: colors.text }]}>
-                {myMoments.length}
-              </Text>
-            </View>
-
-            {/* Pill 2: Streak flame + Count */}
-            <View style={[styles.basicStatPill, { backgroundColor: colors.surface, borderColor: latestStreakKeysSet.size >= 2 ? colors.sage : colors.hairline }]}>
-              <Flame size={16} color={latestStreakKeysSet.size >= 2 ? colors.danger : colors.subtle} />
-              <Text style={[styles.basicStatNumber, { color: latestStreakKeysSet.size >= 2 ? colors.danger : colors.text }]}>
-                {latestStreakKeysSet.size}
-              </Text>
-            </View>
-          </View>
-        </ScrollView>
+          )}
+        />
       )}
 
       {/* =========================================================================
@@ -1090,6 +1100,9 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                   });
                   setIsLightboxProcessing(false);
                   if (saved === 'saved') setSaveNotice(t.moments.saveToDeviceSuccess);
+                  if (saved === 'savedSingle') setSaveNotice(t.moments.singleSaveSuccess);
+                  if (saved === 'savedDual') setSaveNotice(t.moments.dualSaveSuccess);
+                  if (saved === 'dualFailed') setLightboxActionError(t.moments.dualSaveFailed);
                   if (saved === 'videoNotReady') setLightboxActionError(t.moments.saveVideoNotReady);
                   if (saved === 'permissionDenied') setLightboxActionError(t.moments.libraryPermissionMsg);
                   if (saved === 'downloadFailed') setLightboxActionError(t.moments.saveDownloadError);

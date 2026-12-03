@@ -18,7 +18,7 @@ import { Request, Response } from 'express';
 import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { StorageService } from './storage.service';
-import { ImageKitStorageService } from './imagekit-storage.service';
+import { ImageKitStorageService, type MomentUploadTiming } from './imagekit-storage.service';
 import { PresignedUploadDto, DirectUploadDto } from './dto/storage.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -65,7 +65,9 @@ export class StorageController {
     @CurrentUser('id') userId: string,
     @Body(new ZodValidationPipe(directUploadSchema)) dto: DirectUploadDto,
     @Headers('accept-language') acceptLanguage?: string,
+    @Res({ passthrough: true }) response?: Response,
   ): Promise<ApiResponse<DirectUploadResponse>> {
+    const startedAt = performance.now();
     const locale = resolveLocale(undefined, acceptLanguage);
     const t = locales[locale] || locales.vi;
 
@@ -77,7 +79,9 @@ export class StorageController {
     const base64Clean = dto.base64Data.includes(';base64,')
       ? dto.base64Data.split(';base64,')[1]!
       : dto.base64Data.replace(/^data:[^;]+;base64,/, '');
+    const decodeStartedAt = performance.now();
     const buffer = Buffer.from(base64Clean, 'base64');
+    const decodeMs = performance.now() - decodeStartedAt;
 
     if (buffer.length === 0) {
       throw new BadRequestException(t.storage.invalidFileType);
@@ -91,8 +95,9 @@ export class StorageController {
       throw new ServiceUnavailableException(t.storage.momentSquareUnavailable);
     }
 
+    const timing: MomentUploadTiming | undefined = dto.folder === 'moments' ? {} : undefined;
     const result = this.imageKit.enabled
-      ? await this.imageKit.upload(userId, dto, buffer, locale)
+      ? await this.imageKit.upload(userId, dto, buffer, locale, timing)
       : await this.storageService.saveDirectUpload(
         userId,
         dto.folder,
@@ -102,6 +107,15 @@ export class StorageController {
         dto.key,
         locale,
       );
+
+    if (timing && response) {
+      const metrics = [`backend;dur=${(performance.now() - startedAt).toFixed(1)}`, `decode;dur=${decodeMs.toFixed(2)}`];
+      if (typeof response.locals?.uploadBodyMs === 'number') metrics.push(`requestbody;dur=${response.locals.uploadBodyMs.toFixed(1)}`);
+      if (timing.imageKitMs !== undefined) metrics.push(`imagekit;dur=${timing.imageKitMs.toFixed(1)}`);
+      if (timing.verificationMs !== undefined) metrics.push(`verification;dur=${timing.verificationMs.toFixed(1)}`);
+      if (timing.reused) metrics.push('reused;dur=0');
+      response.setHeader('Server-Timing', metrics.join(', '));
+    }
 
     return {
       success: true,

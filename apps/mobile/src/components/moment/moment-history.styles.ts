@@ -68,8 +68,8 @@ export const styles = StyleSheet.create({
   },
   monthContentContainer: {
     paddingHorizontal: 14,
-    paddingTop: 56,
-    paddingBottom: 95,
+    paddingTop: 95,
+    paddingBottom: 56,
   },
   basicSummaryRow: {
     flexDirection: 'row',
@@ -119,33 +119,6 @@ export const styles = StyleSheet.create({
   calendarSubStats: {
     fontSize: 11,
     fontWeight: '500',
-  },
-  headerBadgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  streakHeaderBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 10,
-    borderWidth: 1,
-    gap: 4,
-  },
-  streakHeaderBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  monthBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  monthBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
   weekdayRow: {
     flexDirection: 'row',
@@ -211,20 +184,6 @@ export const styles = StyleSheet.create({
     shadowRadius: 2,
     elevation: 3,
   },
-  stackLayerBack: {
-    position: 'absolute',
-    borderRadius: 12,
-    borderWidth: 1,
-    transform: [{ rotate: '5deg' }, { scale: 0.92 }],
-    zIndex: 1,
-  },
-  stackLayerMid: {
-    position: 'absolute',
-    borderRadius: 12,
-    borderWidth: 1,
-    transform: [{ rotate: '-3deg' }, { scale: 0.96 }],
-    zIndex: 2,
-  },
   dayPhotoForeground: {
     borderRadius: 13,
     borderWidth: 1.5,
@@ -240,37 +199,6 @@ export const styles = StyleSheet.create({
   dayPhotoImg: {
     width: '100%',
     height: '100%',
-  },
-  dayNumTag: {
-    position: 'absolute',
-    bottom: 3,
-    left: 3,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 5,
-  },
-  dayNumTagText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  multipleBadge: {
-    position: 'absolute',
-    top: 2,
-    right: 2,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  multipleBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
   },
 
   // Map View
@@ -410,14 +338,6 @@ export const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
     marginTop: 1,
-  },
-  detailDeleteBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(239, 68, 68, 0.25)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   detailPhotoContainer: {
     borderRadius: 24,

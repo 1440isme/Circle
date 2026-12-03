@@ -9,10 +9,8 @@ type Frame = MomentArtworkFrame;
 type Artwork = { id: string; uri: string; pipUri: string | null; corner: number };
 type Transition = { destination: Mode; artwork: Artwork | null; from: Frame | null; to?: Frame; started: boolean };
 
+const DESTINATION_WAIT_MS = 90;
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-const sameFrame = (a: Frame, b: Frame) =>
-  Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 &&
-  Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1;
 
 function measure(view: NativeView, root: NativeView) {
   return new Promise<Frame | null>((resolve) => {
@@ -75,6 +73,10 @@ export function useMomentGridTransition() {
 
   const move = async (destination: Mode, artwork: Artwork | null, changeMode: () => void) => {
     if (running.current) return;
+    if (reducedMotion.current) {
+      changeMode();
+      return;
+    }
     running.current = true;
 
     const measureArtwork = (mode: Mode) => {
@@ -83,7 +85,7 @@ export function useMomentGridTransition() {
     };
 
     try {
-      const from = artwork && !reducedMotion.current
+      const from = artwork
         ? await measureArtwork(destination === 'grid' ? 'feed' : 'grid')
         : null;
       if (!mounted.current) return;
@@ -93,7 +95,7 @@ export function useMomentGridTransition() {
       if (activeArtwork && from) {
         pendingArtwork.current = new Set(activeArtwork.pipUri ? ['main', 'pip'] : ['main']);
         const loaded = await new Promise<boolean>((resolve) => {
-          const timeout = setTimeout(() => resolveArtwork.current?.(false), 120);
+          const timeout = setTimeout(() => resolveArtwork.current?.(false), 65);
           resolveArtwork.current = (ready) => {
             clearTimeout(timeout);
             resolveArtwork.current = null;
@@ -112,18 +114,17 @@ export function useMomentGridTransition() {
       // Mount the incoming list under its own zero-opacity layer before revealing it.
       await nextFrame();
       await nextFrame();
-      let previous: Frame | null = null;
       let to: Frame | null = null;
-      for (let attempt = 0; activeArtwork && attempt < 12 && mounted.current && !to; attempt++) {
-        const frame = await measureArtwork(destination);
+      const deadline = Date.now() + DESTINATION_WAIT_MS;
+      while (activeArtwork && mounted.current && Date.now() < deadline) {
         const loaded = loadedArtwork.current[destination];
-        const ready = loaded.has(`${activeArtwork.id}:main`) &&
-          (!activeArtwork.pipUri || loaded.has(`${activeArtwork.id}:pip`));
-        if (frame && previous && sameFrame(frame, previous) && ready) {
-          to = frame;
+        const ready = loaded.has(activeArtwork.id + ':main') &&
+          (!activeArtwork.pipUri || loaded.has(activeArtwork.id + ':pip'));
+        if (ready) {
+          to = await measureArtwork(destination);
+          if (to) break;
         }
-        previous = frame;
-        if (!to) await nextFrame();
+        await nextFrame();
       }
       if (!mounted.current) return;
 
@@ -135,7 +136,7 @@ export function useMomentGridTransition() {
       await new Promise<void>((resolve) => {
         Animated.timing(progress, {
           toValue: 1,
-          duration: reducedMotion.current ? 0 : to ? 240 : 140,
+          duration: reducedMotion.current ? 0 : to ? 200 : 120,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
           isInteraction: false,

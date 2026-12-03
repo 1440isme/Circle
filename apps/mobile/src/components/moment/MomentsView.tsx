@@ -32,6 +32,8 @@ import { downloadAsync, EncodingType, readAsStringAsync } from 'expo-file-system
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { captureRef } from 'react-native-view-shot';
 
+class DualMomentExportError extends Error {}
+
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const PROGRESS_STROKE_WIDTH = 3;
 const PROGRESS_RADIUS = (SHUTTER_RING_SIZE - PROGRESS_STROKE_WIDTH) / 2;
@@ -60,10 +62,11 @@ import {
   Layers,
   Maximize2,
   Trash2,
+  Heart,
   Smile,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { getMobileSocket } from '../../services/socket';
 import type { MomentEntity } from '@circle/types';
 import { getGlassTheme } from '../../constants/glass-theme';
@@ -75,17 +78,22 @@ import {
   useCircleMembersQuery,
   useReactMomentMutation,
   useCreateMomentMutation,
+  useMyMomentsQuery,
+  useRetryMomentProcessingMutation,
   useDeleteMomentMutation,
   useReplyMomentMutation,
 } from '../../hooks/use-circle-queries';
 import { getItem, setItem } from '../../services/storage';
-import { uploadMobileMedia } from '../../services/storage-upload.service';
+import { uploadMobileMedia, type MomentUploadBreakdown } from '../../services/storage-upload.service';
 import { resolveMobileMediaUrl } from '../../services/api';
 import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
+import { MobileConfirmModal } from '../ui/MobileConfirmModal';
+import { captureDualMoment, composeDualMoment, createDualImageReadiness, createPendingDualStep, getMomentSaveResult } from './dual-moment-operations';
 import { MomentHistoryView, type MomentImageSelection, type MomentSaveResult } from './MomentHistoryView';
-import { buildMomentCaption, MOMENT_KEYS, PROMINENT_QUICK_EMOJIS, isMomentVideoUrl, parseMomentPhotoParts } from '@circle/shared';
+import { SquareMomentPhoto, useSquareMomentPhotos } from './useSquareMomentPhotos';
+import { buildMomentCaption, MOMENT_KEYS, PROMINENT_QUICK_EMOJIS, isMomentVideoUrl, updateMomentReaction, type MomentPage, parseMomentPhotoParts } from '@circle/shared';
 import { SHUTTER_RING_SIZE, styles } from './moments.styles';
 import { useMomentGridTransition, type MomentArtworkFrame, type MomentViewMode } from './useMomentGridTransition';
 import { MomentVideoPlayer } from './MomentVideoPlayer';
@@ -500,7 +508,7 @@ interface MomentFeedCardItemProps {
   onCancelChatReply: () => void;
   onSelectReactors: (moment: any) => void;
   onReactMoment: (momentId: string, emoji: string) => void;
-  onOpenFullEmoji?: (momentId: string) => void;
+  onOpenReactionPicker?: (momentId: string) => void;
 }
 
 const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
@@ -534,7 +542,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
   onCancelChatReply,
   onSelectReactors,
   onReactMoment,
-  onOpenFullEmoji,
+  onOpenReactionPicker,
 }) => {
   const authorName = resolveAuthorDisplayName(
     m.authorId || m.author?.id || m.userId || m.user?.id,
@@ -789,36 +797,28 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
             ) : null
           ) : (
             <View style={styles.reactionEmojisBar}>
-              {(m.userReaction && !PROMINENT_QUICK_EMOJIS.includes(m.userReaction)
-                ? [...PROMINENT_QUICK_EMOJIS, m.userReaction]
-                : PROMINENT_QUICK_EMOJIS
-              ).map((emoji) => {
-                const isSelected = m.userReaction === emoji;
-
-                return (
-                  <TouchableOpacity
-                    key={emoji}
-                    onPress={() => onReactMoment(m.id, emoji)}
-                    activeOpacity={0.7}
-                    style={{
-                      padding: 4,
-                      transform: [{ scale: isSelected ? 1.25 : 1 }],
-                      opacity: isSelected ? 1 : 0.75,
-                    }}
-                  >
-                    <Emoji emoji={emoji} size={19} />
-                  </TouchableOpacity>
-                );
-              })}
-
               <TouchableOpacity
-                onPress={() => onOpenFullEmoji?.(m.id)}
+                onPress={() => onReactMoment(m.id, m.userReaction || '❤️')}
+                onLongPress={() => onOpenReactionPicker?.(m.id)}
+                delayLongPress={250}
                 activeOpacity={0.7}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                hitSlop={8}
                 style={{ padding: 4 }}
-                accessibilityLabel={tEmoji?.addOtherEmoji || ''}
+                accessibilityRole="button"
+                accessibilityState={{ selected: Boolean(m.userReaction) }}
+                accessibilityLabel={
+                  m.userReaction
+                    ? tMoments.removeOwnReaction.replace('{emoji}', m.userReaction)
+                    : tMoments.reactWithHeart
+                }
+                accessibilityActions={[{ name: 'longpress', label: tEmoji?.addOtherEmoji }]}
+                onAccessibilityAction={(event) => {
+                  if (event.nativeEvent.actionName === 'longpress') onOpenReactionPicker?.(m.id);
+                }}
               >
-                <Smile size={19} color={colors.subtle} />
+                {m.userReaction
+                  ? <Emoji emoji={m.userReaction} size={19} />
+                  : <Heart size={19} color={colors.subtle} />}
               </TouchableOpacity>
             </View>
           )}
@@ -841,9 +841,21 @@ interface MomentsViewProps {
   onHistoryViewModeChange?: (mode: 'month' | 'map') => void;
 }
 
+type MomentDraftPreview = {
+  id: string;
+  circleId: string;
+  mainUri: string;
+  pipUri: string | null;
+  corner: number;
+  isVideo: boolean;
+  serverId?: string;
+  uploadFailed?: boolean;
+};
+
 type FeedItem =
   | { type: 'camera'; id: string }
   | { type: 'empty'; id: string }
+  | { type: 'draft'; id: string; data: MomentDraftPreview }
   | { type: 'moment'; id: string; data: any; index: number };
 
 export function MomentsView({
@@ -892,12 +904,31 @@ export function MomentsView({
       }
     };
 
+    const handleMomentReaction = (event: { userId: string; momentId: string; emoji: string; reacted: boolean }) => {
+      if (event.userId === user?.id) {
+        queryClient.setQueriesData<InfiniteData<MomentPage<MomentEntity>>>({ queryKey: MOMENT_KEYS.all }, (data) =>
+          updateMomentReaction(data, event.momentId, event.reacted ? event.emoji : null),
+        );
+        return;
+      }
+
+      void queryClient.invalidateQueries({
+        queryKey: MOMENT_KEYS.all,
+        predicate: ({ state }) => {
+          const data = state.data as InfiniteData<MomentPage<MomentEntity>> | undefined;
+          return data?.pages.some((page) => page.items.some(
+            (moment) => moment.id === event.momentId && moment.authorId === user?.id,
+          )) ?? false;
+        },
+      });
+    };
+
     getMobileSocket().then((sock) => {
       if (!isMounted || !sock) return;
       sockInstance = sock;
       sock.on('moment:new', handleMomentRealtime);
       sock.on('moment:deleted', handleMomentRealtime);
-      sock.on('moment:reaction', handleMomentRealtime);
+      sock.on('moment:reaction', handleMomentReaction);
     });
 
     return () => {
@@ -905,13 +936,24 @@ export function MomentsView({
       if (sockInstance) {
         sockInstance.off('moment:new', handleMomentRealtime);
         sockInstance.off('moment:deleted', handleMomentRealtime);
-        sockInstance.off('moment:reaction', handleMomentRealtime);
+        sockInstance.off('moment:reaction', handleMomentReaction);
       }
     };
-  }, [queryClient]);
+  }, [queryClient, user?.id]);
 
   const flatListRef = useRef<FlatList<FeedItem>>(null);
   const cameraRef = useRef<CameraView>(null);
+  const [cameraSession, setCameraSession] = useState(0);
+  const cameraSessionCounter = useRef(0);
+  const readyPhotoCamera = useRef<CameraView | null>(null);
+  const pendingCamera = useRef<{ session: number; step: ReturnType<typeof createPendingDualStep<CameraView>> } | null>(null);
+  const photoCaptureInProgress = useRef(false);
+  const momentSendInProgress = useRef(false);
+  const momentDraftId = useRef<string | null>(null);
+  const draftUploads = useRef<Partial<Record<"main" | "pip", Awaited<ReturnType<typeof uploadMobileMedia>>>>>({});
+  const [isSendingMoment, setIsSendingMoment] = useState(false);
+  const [outgoingDraft, setOutgoingDraft] = useState<MomentDraftPreview | null>(null);
+  const saveInProgress = useRef(false);
   const [containerHeight, setContainerHeight] = useState<number>(windowHeight - 170);
   const isKeyboardOpenRef = useRef<boolean>(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState<boolean>(false);
@@ -956,35 +998,38 @@ export function MomentsView({
   const [captureMode, setCaptureMode] = useState<'picture' | 'video'>('picture');
   const [isRecordingVideo, setIsRecordingVideo] = useState<boolean>(false);
   const recordingProgressAnim = useRef(new Animated.Value(0)).current;
-  const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const isRecordingRef = useRef<boolean>(false);
-  const pressStartTimeRef = useRef<number>(0);
-  const longPressTriggeredRef = useRef<boolean>(false);
+  const recordingRef = useRef<{
+    camera: CameraView;
+    started: boolean;
+    stopRequested: boolean;
+    stopping: boolean;
+  } | null>(null);
+  const longPressTriggeredRef = useRef(false);
+  const recordingRequestRef = useRef(0);
   const [capturedMediaType, setCapturedMediaType] = useState<'IMAGE' | 'VIDEO'>('IMAGE');
   // Hybrid Dual-Photo Export State & Ref (dÃ¹ng ghÃ©p 1 áº£nh duy nháº¥t khi LÆ°u / Chia sáº»)
   const [exportingCompositeData, setExportingCompositeData] = useState<{
+    id: number;
     mainUri: string;
-    pipUri?: string | null;
+    pipUri: string;
     cornerIndex: number;
     caption?: string | null;
   } | null>(null);
   const compositeCaptureViewRef = useRef<React.ElementRef<typeof View>>(null);
-  const compositeMainLoadedRef = useRef(false);
-  const compositePipLoadedRef = useRef(false);
-  const compositeResolveRef = useRef<(() => void) | null>(null);
+  const compositeSequence = useRef(0);
+  const pendingComposite = useRef<{
+    id: number;
+    step: ReturnType<typeof createDualImageReadiness>;
+  } | null>(null);
 
-  const handleMainImageLoaded = useCallback(() => {
-    compositeMainLoadedRef.current = true;
-    if (compositePipLoadedRef.current || !exportingCompositeData?.pipUri) {
-      compositeResolveRef.current?.();
-    }
-  }, [exportingCompositeData?.pipUri]);
+  const onCompositeImageFinished = (id: number, part: 'main' | 'pip', loaded: boolean) => {
+    const pending = pendingComposite.current;
+    if (pending?.id === id) pending.step.imageFinished(part, loaded);
+  };
 
-  const handlePipImageLoaded = useCallback(() => {
-    compositePipLoadedRef.current = true;
-    if (compositeMainLoadedRef.current) {
-      compositeResolveRef.current?.();
-    }
+  useEffect(() => () => {
+    pendingCamera.current?.step.reject();
+    pendingComposite.current?.step.reject();
   }, []);
 
   const progressStrokeOffset = recordingProgressAnim.interpolate({
@@ -992,18 +1037,37 @@ export function MomentsView({
     outputRange: [PROGRESS_CIRCUMFERENCE, 0],
   });
 
-  useEffect(() => {
-    return () => {
-      if (recordingTimerRef.current) {
-        clearTimeout(recordingTimerRef.current);
-      }
-    };
-  }, []);
-
   // Queries & Mutations
-  const { data: moments = [] } = useCircleMomentsQuery(circleId);
+  const { data: moments = [], hasNextPage, fetchNextPage, isFetchingNextPage } = useCircleMomentsQuery(circleId);
+  const loadMoreMoments = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const renderLoadMoreMoments = useCallback(() => hasNextPage ? (
+    <TouchableOpacity
+      onPress={loadMoreMoments}
+      disabled={isFetchingNextPage}
+      accessibilityRole="button"
+      style={{ alignSelf: 'center', padding: 12 }}
+    >
+      <Text style={{ color: colors.primary, fontWeight: '600' }}>
+        {isFetchingNextPage ? t.common.loading : t.moments.loadMore}
+      </Text>
+    </TouchableOpacity>
+  ) : null, [colors.primary, hasNextPage, isFetchingNextPage, loadMoreMoments, t.common.loading, t.moments.loadMore]);
   const { data: members = [] } = useCircleMembersQuery(circleId);
   const createMomentMutation = useCreateMomentMutation();
+  const retryMomentProcessing = useRetryMomentProcessingMutation();
+  const { data: ownMoments } = useMyMomentsQuery(outgoingDraft?.serverId ? user?.id : undefined);
+  const queuedMoment = ownMoments?.find((moment) => moment.id === outgoingDraft?.serverId);
+  const readyDraftId = queuedMoment?.processingStatus === 'READY' ? queuedMoment.id : undefined;
+  useEffect(() => {
+    if (readyDraftId) void queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.circle(circleId) });
+  }, [circleId, queryClient, readyDraftId]);
+  useEffect(() => {
+    const serverId = outgoingDraft?.serverId;
+    if (!serverId || !moments.some((moment) => moment.id === serverId)) return;
+    setOutgoingDraft((draft) => draft?.serverId === serverId ? null : draft);
+  }, [moments, outgoingDraft?.serverId]);
   const deleteMomentMutation = useDeleteMomentMutation();
   const reactMomentMutation = useReactMomentMutation();
   const replyMomentMutation = useReplyMomentMutation();
@@ -1102,6 +1166,8 @@ export function MomentsView({
   // Reactors List Modal (Author only)
   const [selectedMomentForReactors, setSelectedMomentForReactors] = useState<any | null>(null);
 
+  const [quickReactionTargetId, setQuickReactionTargetId] = useState<string | null>(null);
+
   // Full Emoji Picker Modal
   const [fullEmojiTargetMomentId, setFullEmojiTargetMomentId] = useState<string | null>(null);
 
@@ -1131,7 +1197,9 @@ export function MomentsView({
     };
   }, []);
 
-  const canUseNativeConcurrent = hasNativeDualCam && isHardwareConcurrentSupported;
+  const [useSequentialDual, setUseSequentialDual] = useState(false);
+  const [dualCaptureFailure, setDualCaptureFailure] = useState<{ mainUri: string | null } | null>(null);
+  const canUseNativeConcurrent = hasNativeDualCam && isHardwareConcurrentSupported && !useSequentialDual;
   // Zoom camera:
   // Cam trÆ°á»›c: DÆ°á»›i 1x (< 0.04) lÃ  gÃ³c rá»™ng toÃ n cáº£m biáº¿n (dáº¡ng khung icon), 0.06 tÆ°Æ¡ng á»©ng chuáº©n 1.0x (Ä‘á»¡ gáº§n, tá»± nhiÃªn), phÃ³ng Ä‘áº¡i lÃªn tá»›i 5x (0.85)
   // Cam sau: 0.00 tÆ°Æ¡ng á»©ng 0.5x (siÃªu rá»™ng), 0.12 tÆ°Æ¡ng á»©ng 1.0x, 0.95 tÆ°Æ¡ng á»©ng 5.0x
@@ -1232,6 +1300,7 @@ export function MomentsView({
 
   // Captured Photo State for review & sending (Declared early so refs can track them)
   const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string | null>(null);
+  const { preparePhoto: prepareSquarePhoto, renders: squarePhotoRenders, reset: resetSquarePhotos } = useSquareMomentPhotos();
   const [dualPipPhotoUrl, setDualPipPhotoUrl] = useState<string | null>(null);
   const capturedPhotoUrlRef = useRef<string | null>(null);
   const dualPipPhotoUrlRef = useRef<string | null>(null);
@@ -1284,7 +1353,6 @@ export function MomentsView({
         }
 
         const result = { locationName, address, latitude: lat, longitude: lng };
-        capturedLocationRef.current = result;
         return result;
       } catch {
         return null;
@@ -1292,17 +1360,34 @@ export function MomentsView({
     })();
 
     locationPromiseRef.current = promise;
+    void promise.then((result) => {
+      if (locationPromiseRef.current === promise) capturedLocationRef.current = result;
+    });
     return promise;
   };
 
   useEffect(() => {
     if (capturedPhotoUrl) {
+      capturedLocationRef.current = null;
       fetchCurrentLocationSilently();
     } else {
+      momentSendInProgress.current = false;
+      momentDraftId.current = null;
+      draftUploads.current = {};
       capturedLocationRef.current = null;
       locationPromiseRef.current = null;
     }
   }, [capturedPhotoUrl]);
+
+  useEffect(() => {
+    if (!capturedPhotoUrl) {
+      resetSquarePhotos();
+      return;
+    }
+    if (capturedMediaType !== 'IMAGE') return;
+    void prepareSquarePhoto(capturedPhotoUrl);
+    if (dualPipPhotoUrl) void prepareSquarePhoto(dualPipPhotoUrl);
+  }, [capturedPhotoUrl, capturedMediaType, dualPipPhotoUrl, prepareSquarePhoto, resetSquarePhotos]);
 
   // Track camera facing in ref to avoid stale closure
   const cameraFacingRef = useRef<CameraType>(cameraFacing);
@@ -1433,6 +1518,7 @@ export function MomentsView({
           const curMain = capturedPhotoUrlRef.current;
           const curPip = dualPipPhotoUrlRef.current;
           if (curMain && curPip) {
+            if (momentDraftId.current) return;
             setCapturedPhotoUrl(curPip);
             setDualPipPhotoUrl(curMain);
           } else {
@@ -1526,6 +1612,15 @@ export function MomentsView({
 
   // Page Tracking & Action Menu State
   const [currentPageIndex, setCurrentPageIndex] = useState<number>(0);
+  const [isFeedFilterVisible, setIsFeedFilterVisible] = useState(false);
+  const feedFilterVisibleRef = useRef(false);
+  const updateFeedFilterVisibility = useCallback((visible: boolean) => {
+    if (feedFilterVisibleRef.current === visible) return;
+    feedFilterVisibleRef.current = visible;
+    setIsFeedFilterVisible(visible);
+    if (!visible) setIsFilterDropdownOpen(false);
+  }, []);
+  const showMemberFilter = !isHistoryViewActive && (isGridViewActive || isFeedFilterVisible);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState<boolean>(false);
   const [actionConfirmMode, setActionConfirmMode] = useState<'delete' | 'hide' | null>(null);
   const [isActionProcessing, setIsActionProcessing] = useState<boolean>(false);
@@ -1556,11 +1651,13 @@ export function MomentsView({
   const selectedFilterName =
     selectedMemberId === 'all'
       ? t.chat.mentionAll
-      : selectedMember?.nickname ||
-        selectedMember?.user?.profile?.displayName ||
-        selectedMember?.profile?.displayName ||
-        selectedMember?.user?.email?.split('@')[0] ||
-        t.moments.defaultAuthorName;
+      : selectedMemberId === user?.id
+        ? t.common.you
+        : selectedMember?.nickname ||
+          selectedMember?.user?.profile?.displayName ||
+          selectedMember?.profile?.displayName ||
+          selectedMember?.user?.email?.split('@')[0] ||
+          t.moments.defaultAuthorName;
 
   // áº¢nh gáº§n nháº¥t cho nÃºt cuá»™n xuá»‘ng Lá»‹ch sá»­
   const latestFeedMoment = moments[0];
@@ -1569,93 +1666,75 @@ export function MomentsView({
 
   // Real Camera Shutter Action (100% Realtime, Instant & KhÃ´ng bá»‹ giáº­t nháº£y cam)
   const handleSnapPhoto = async () => {
-    if (!isActive) return;
-    if (!permission?.granted) {
-      const res = await requestPermission();
-      if (!res.granted) {
-        showStatusNotice(t.moments.cameraCapturePermissionMsg || t.moments.cameraPermissionDenied, 'error');
-        return;
-      }
-    }
+    if (!isActive || photoCaptureInProgress.current) return;
+    photoCaptureInProgress.current = true;
 
     try {
-      setIsTakingPhoto(true);
-
-      if (isDualMode && canUseNativeConcurrent && takeDualPictureAsync) {
-        // Dual Mode trÃªn thiáº¿t bá»‹ cÃ³ há»— trá»£ concurrent camera tháº­t (MultiCam):
-        try {
-          if (flashMode && cameraFacing === 'front') {
-            setIsScreenFlashing(true);
-            await new Promise((r) => setTimeout(r, 350));
-          }
-          const dualResult = await takeDualPictureAsync({ quality: 0.78 });
-          await new Promise((r) => setTimeout(r, 100));
-          setIsScreenFlashing(false);
-          if (dualResult?.frontUri && dualResult?.backUri) {
-            const mainUrl = cameraFacing === 'back' ? dualResult.backUri : dualResult.frontUri;
-            const counterpartUrl = cameraFacing === 'back' ? dualResult.frontUri : dualResult.backUri;
-            setCapturedPhotoUrl(mainUrl);
-            setDualPipPhotoUrl(counterpartUrl);
-            setCapturedMediaType('IMAGE');
-            return;
-          }
-        } catch (dualErr) {
-          console.warn('Native concurrent dual camera failed, smoothly falling back to sequential shot:', dualErr);
-          setIsScreenFlashing(false);
+      if (!permission?.granted) {
+        const res = await requestPermission();
+        if (!res.granted) {
+          showStatusNotice(t.moments.cameraCapturePermissionMsg || t.moments.cameraPermissionDenied, 'error');
+          return;
         }
       }
+      setIsTakingPhoto(true);
 
-      if (isDualMode && cameraRef.current) {
-        // Dual Mode (Fallback): Chá»¥p kÃ©p 2 camera tháº­t liÃªn tiáº¿p (Sequential Dual Shot)
-        if (flashMode && cameraFacing === 'front') {
-          setIsScreenFlashing(true);
-          await new Promise((r) => setTimeout(r, 350));
-        }
-        // 1. Chá»¥p bá»©c áº£nh 1 tá»« camera chÃ­nh
-        const shot1 = await cameraRef.current.takePictureAsync({
-          quality: 0.78,
-          exif: false,
-          skipProcessing: false,
-        });
-        await new Promise((r) => setTimeout(r, 100));
-        setIsScreenFlashing(false);
-        const shot1Url = shot1?.uri || (shot1?.base64 ? `data:image/jpeg;base64,${shot1.base64}` : null);
-
-        if (!shot1Url) {
-          throw new Error(t.moments.cameraCaptureError);
-        }
-
-        // 2. Láº­t sang camera Ä‘á»‘i diá»‡n Ä‘á»ƒ chá»¥p bá»©c áº£nh 2
-        const secondFacing: CameraType = cameraFacing === 'front' ? 'back' : 'front';
-        setCameraFacing(secondFacing);
-
-        // Äá»£i native camera session khá»Ÿi táº¡o gÃ³c thá»© 2
-        await new Promise((resolve) => setTimeout(resolve, 500));
-
-        let shot2Url = shot1Url;
-        try {
-          if (cameraRef.current) {
-            const shot2 = await cameraRef.current.takePictureAsync({
-              quality: 0.78,
-              exif: false,
-              skipProcessing: false,
-            });
-            if (shot2?.uri) {
-              shot2Url = shot2.uri;
-            } else if (shot2?.base64) {
-              shot2Url = `data:image/jpeg;base64,${shot2.base64}`;
+      if (isDualMode) {
+        const nativeCapture = canUseNativeConcurrent ? takeDualPictureAsync : undefined;
+        const captureNative = nativeCapture
+          ? async () => {
+              try {
+                if (flashMode && cameraFacing === 'front') {
+                  setIsScreenFlashing(true);
+                  await new Promise((resolve) => setTimeout(resolve, 350));
+                }
+                const pair = await nativeCapture({ quality: 0.78 });
+                if (!pair?.frontUri || !pair.backUri) return null;
+                return cameraFacing === 'back'
+                  ? { mainUri: pair.backUri, pipUri: pair.frontUri }
+                  : { mainUri: pair.frontUri, pipUri: pair.backUri };
+              } finally {
+                setIsScreenFlashing(false);
+              }
             }
+          : undefined;
+
+        const pair = await captureDualMoment(captureNative, async (part) => {
+          const facing = part === 'main' ? cameraFacing : cameraFacing === 'front' ? 'back' : 'front';
+          let camera = part === 'main' && cameraRef.current === readyPhotoCamera.current
+            ? cameraRef.current
+            : null;
+
+          try {
+            if (!camera) {
+              const session = ++cameraSessionCounter.current;
+              const step = createPendingDualStep<CameraView>(6000);
+              pendingCamera.current = { session, step };
+              setUseSequentialDual(true);
+              setCameraFacing(facing);
+              setCameraSession(session);
+              camera = await step.promise;
+            }
+            if (flashMode && facing === 'front') {
+              setIsScreenFlashing(true);
+              await new Promise((resolve) => setTimeout(resolve, 350));
+            }
+            const photo = await camera.takePictureAsync({ quality: 0.78, exif: false, skipProcessing: false });
+            if (!photo?.uri) throw new Error('Dual capture returned no photo');
+            return photo.uri;
+          } finally {
+            pendingCamera.current = null;
+            setIsScreenFlashing(false);
           }
-        } catch (e) {
-          console.warn('Shot 2 capture error:', e);
-        }
+        });
 
-        // 3. KhÃ´i phá»¥c láº¡i hÆ°á»›ng camera ban Ä‘áº§u
         setCameraFacing(cameraFacing);
-
-        // 4. LÆ°u cáº£ 2 áº£nh CHá»¤P THáº¬T tá»« 2 camera cá»§a mÃ¡y
-        setCapturedPhotoUrl(shot1Url);
-        setDualPipPhotoUrl(shot2Url);
+        if (!pair.mainUri || !pair.pipUri) {
+          setDualCaptureFailure({ mainUri: pair.mainUri });
+          return;
+        }
+        setCapturedPhotoUrl(pair.mainUri);
+        setDualPipPhotoUrl(pair.pipUri);
         setCapturedMediaType('IMAGE');
       } else if (cameraRef.current) {
         // Normal Mode: Chá»¥p báº±ng expo-camera
@@ -1669,15 +1748,12 @@ export function MomentsView({
           quality: 0.78,
           exif: false,
           skipProcessing: false,
-          base64: true,
         });
 
         await new Promise((r) => setTimeout(r, 100));
         setIsScreenFlashing(false);
 
-        const mainUrl = photo?.base64
-          ? `data:image/jpeg;base64,${photo.base64}`
-          : photo?.uri || null;
+        const mainUrl = photo?.uri;
         if (mainUrl) {
           setCapturedPhotoUrl(mainUrl);
           setDualPipPhotoUrl(null);
@@ -1689,47 +1765,49 @@ export function MomentsView({
       console.warn('Real camera capture error:', err);
       showStatusNotice(t.moments.cameraCaptureError, 'error');
     } finally {
+      photoCaptureInProgress.current = false;
       setIsTakingPhoto(false);
       setIsScreenFlashing(false);
     }
   };
 
-  // Dá»«ng quay GIF
   const handleStopRecording = () => {
-    if (!isRecordingRef.current) return;
-    if (recordingTimerRef.current) {
-      clearTimeout(recordingTimerRef.current);
-      recordingTimerRef.current = null;
-    }
+    const recording = recordingRef.current;
+    if (!recording) return;
+    recording.stopRequested = true;
+    if (!recording.started || recording.stopping) return;
+    recording.stopping = true;
     recordingProgressAnim.stopAnimation();
     recordingProgressAnim.setValue(0);
     try {
-      cameraRef.current?.stopRecording();
+      recording.camera.stopRecording();
     } catch (err) {
       console.warn('stopRecording error:', err);
     }
   };
 
-  // Báº¯t Ä‘áº§u quay GIF 5s khi giá»¯ nÃºt trÃ²n (khoÃ¡ khi Ä‘ang báº­t Dual Cam)
-  const handleStartRecording = async () => {
-    if (isRecordingRef.current || isDualMode) return;
-
+  const requestRecording = async () => {
+    if (recordingRef.current || isDualMode) return;
+    const request = ++recordingRequestRef.current;
     if (!permission?.granted) {
-      const res = await requestPermission();
-      if (!res.granted) {
-        showStatusNotice(t.moments.cameraVideoPermissionMsg || t.moments.cameraPermissionDenied, 'error');
+      const result = await requestPermission();
+      if (request !== recordingRequestRef.current) return;
+      if (!result.granted) {
+        showStatusNotice(t.moments.cameraVideoPermissionMsg);
         return;
       }
     }
+    if (request === recordingRequestRef.current && longPressTriggeredRef.current) {
+      setCaptureMode('video');
+    }
+  };
 
+  const handleCameraReady = async () => {
+    const camera = cameraRef.current;
+    if (!camera || !isActive || captureMode !== 'video' || !longPressTriggeredRef.current || recordingRef.current) return;
+    recordingRef.current = { camera, started: false, stopRequested: false, stopping: false };
     try {
-      if (captureMode !== 'video') {
-        setCaptureMode('video');
-        await new Promise((r) => setTimeout(r, 200));
-      }
-
       setIsRecordingVideo(true);
-      isRecordingRef.current = true;
 
       // Animate circular progress ring smoothly over 5 seconds
       recordingProgressAnim.setValue(0);
@@ -1740,29 +1818,30 @@ export function MomentsView({
         useNativeDriver: false,
       }).start();
 
-      if (recordingTimerRef.current) clearTimeout(recordingTimerRef.current);
-      recordingTimerRef.current = setTimeout(() => {
-        handleStopRecording();
-      }, 5000);
-
-      const videoResult = await cameraRef.current?.recordAsync({ maxDuration: 5, ...(Platform.OS === 'ios' ? { codec: 'avc1' } : {}) });
+      const videoResult = await camera.recordAsync({
+        maxDuration: 5,
+        progressUpdateInterval: 0.1,
+        ...(Platform.OS === 'ios' ? { codec: 'avc1' } : {}),
+      });
+      if (cameraRef.current !== camera) return;
       if (videoResult?.uri) {
         setCapturedPhotoUrl(videoResult.uri);
         setCapturedMediaType('VIDEO');
         setDualPipPhotoUrl(null);
+      } else {
+        showStatusNotice(t.moments.videoRecordingError, 'error');
       }
-    } catch (err: any) {
-      console.warn('GIF recording error:', err);
-      showStatusNotice(t.moments.gifCreateError, 'error');
+    } catch (error) {
+      if (cameraRef.current === camera) {
+        console.warn('Moment video recording failed:', error);
+        showStatusNotice(t.moments.videoRecordingError, 'error');
+      }
     } finally {
       setIsRecordingVideo(false);
-      isRecordingRef.current = false;
+      setCaptureMode('picture');
+      recordingRef.current = null;
       recordingProgressAnim.stopAnimation();
       recordingProgressAnim.setValue(0);
-      if (recordingTimerRef.current) {
-        clearTimeout(recordingTimerRef.current);
-        recordingTimerRef.current = null;
-      }
     }
   };
 
@@ -1800,6 +1879,8 @@ export function MomentsView({
   };
 
   const handleRetake = () => {
+    if (momentSendInProgress.current) return;
+    setOutgoingDraft((draft) => draft?.uploadFailed ? null : draft);
     setCapturedPhotoUrl(null);
     setDualPipPhotoUrl(null);
     setCaptionText('');
@@ -1811,52 +1892,81 @@ export function MomentsView({
   };
 
   const handleSendMoment = async () => {
-    if (!capturedPhotoUrl || !circleId) return;
+    if (!capturedPhotoUrl || !circleId || momentSendInProgress.current) return;
+    momentSendInProgress.current = true;
+    setIsSendingMoment(true);
+    const startedAt = performance.now();
+    const isVideo = capturedMediaType === 'VIDEO';
+    let locationTimeout: ReturnType<typeof setTimeout> | undefined;
 
     try {
-      setIsTakingPhoto(true);
-
-      const isVideo = capturedMediaType === 'VIDEO';
-      const isQuickTime = isVideo && /[.]mov(?:[?#]|$)/i.test(capturedPhotoUrl);
-
-      // Upload main photo or video to Cloudflare R2 / Storage
-      const uploadedMain = await uploadMobileMedia({
-        folder: 'moments',
-        uri: capturedPhotoUrl,
-        ...(isQuickTime ? { fileName: `moment_${Date.now()}.mov` } : {}),
-        contentType: isQuickTime ? 'video/quicktime' : isVideo ? 'video/mp4' : 'image/jpeg',
+      const draftId = momentDraftId.current ?? 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (part) => {
+        const random = Math.floor(Math.random() * 16);
+        return (part === 'x' ? random : (random & 3) | 8).toString(16);
       });
-
-      let uploadedPipUrl: string | null = null;
-      if (dualPipPhotoUrl && !isVideo) {
-        const uploadedPip = await uploadMobileMedia({
-          folder: 'moments',
-          uri: dualPipPhotoUrl,
-          contentType: 'image/jpeg',
+      momentDraftId.current = draftId;
+      const pip = !isVideo ? dualPipPhotoUrl : null;
+      let preparedParts = 0;
+      const uploadBreakdown: Partial<Record<'main' | 'pip', MomentUploadBreakdown & { prepareWaitMs: number } | { cached: true }>> = {};
+      setOutgoingDraft({ id: draftId, circleId, mainUri: capturedPhotoUrl, pipUri: pip, corner: pipCornerIndex, isVideo });
+      setSelectedMemberId('all');
+      await new Promise<void>((resolve) => requestAnimationFrame(() => {
+        scrollToFirstMoment();
+        resolve();
+      }));
+      const locationAtSend = capturedLocationRef.current;
+      const pendingLocation = locationPromiseRef.current;
+      const sendLocation = !locationAtSend && pendingLocation ? Promise.race([
+        pendingLocation,
+        new Promise<null>((resolve) => {
+          locationTimeout = setTimeout(() => resolve(null), 1500);
+        }),
+      ]) : Promise.resolve(locationAtSend);
+      const uploadPart = async (part: 'main' | 'pip', uri: string, contentType: string, fileName?: string) => {
+        const cached = draftUploads.current[part];
+        if (cached) {
+          if (__DEV__) uploadBreakdown[part] = { cached: true };
+          return cached;
+        }
+        const prepareStartedAt = performance.now();
+        const uploadUri = isVideo ? uri : await prepareSquarePhoto(uri);
+        const prepareWaitMs = Math.round(performance.now() - prepareStartedAt);
+        if (uploadUri !== uri) preparedParts += 1;
+        const onTiming = __DEV__ ? (timing: MomentUploadBreakdown) => {
+          uploadBreakdown[part] = { prepareWaitMs, ...timing };
+        } : undefined;
+        const uploaded = await uploadMobileMedia({
+          folder: 'moments', uri: uploadUri, contentType, fileName, momentDraftId: draftId, momentPart: part, onTiming,
         });
-        uploadedPipUrl = uploadedPip.publicUrl;
-      }
+        draftUploads.current[part] = uploaded;
+        return uploaded;
+      };
+      const isQuickTime = isVideo && /[.]mov(?:[?#]|$)/i.test(capturedPhotoUrl);
+      const isWebM = isVideo && /[.]webm(?:[?#]|$)/i.test(capturedPhotoUrl);
+      const uploads = await Promise.allSettled([
+        uploadPart('main', capturedPhotoUrl, isQuickTime ? 'video/quicktime' : isWebM ? 'video/webm' : isVideo ? 'video/mp4' : 'image/jpeg',
+          isQuickTime ? 'moment.mov' : undefined),
+        pip ? uploadPart('pip', pip, 'image/jpeg') : null,
+      ]);
+      const [mainUpload, pipUpload] = uploads;
+      if (mainUpload.status === 'rejected') throw mainUpload.reason;
+      if (pipUpload.status === 'rejected') throw pipUpload.reason;
+      const uploadedMain = mainUpload.value;
+      const uploadedPipUrl = pipUpload.value?.publicUrl;
+      const mediaUploadedAt = performance.now();
 
       const finalPhotoUrl = uploadedPipUrl
         ? `${uploadedMain.publicUrl}#pip=${encodeURIComponent(`${uploadedPipUrl}#corner=${pipCornerIndex}`)}`
         : uploadedMain.publicUrl;
 
-      // Silently retrieve the background-fetched location (max 1.5s race to avoid blocking send)
-      let locData = capturedLocationRef.current;
-      if (!locData && locationPromiseRef.current) {
-        try {
-          locData = await Promise.race([
-            locationPromiseRef.current,
-            new Promise<{ locationName: string; address: string; latitude: number; longitude: number } | null>(
-              (resolve) => setTimeout(() => resolve(null), 1500),
-            ),
-          ]);
-        } catch {
-          locData = null;
-        }
-      }
+      // The location lookup and its deadline run concurrently with the media uploads.
+      const locData = locationPromiseRef.current === pendingLocation
+        ? capturedLocationRef.current ?? await sendLocation
+        : locationAtSend;
 
-      await createMomentMutation.mutateAsync({
+      const createStartedAt = performance.now();
+      const created = await createMomentMutation.mutateAsync({
+        clientDraftId: draftId,
         photoUrl: finalPhotoUrl,
         mediaType: capturedMediaType,
         caption: buildMomentCaption(captionText, replyingToAuthor, t.moments),
@@ -1866,6 +1976,18 @@ export function MomentsView({
         longitude: locData?.longitude ?? null,
         circleIds: [circleId],
       });
+      if (__DEV__) {
+        console.debug('[Moments] Post timing (ms)', {
+          draft: draftId.slice(0, 8),
+          media: pip ? 'dual' : isVideo ? 'video' : 'image',
+          preparedParts,
+          upload: Math.round(mediaUploadedAt - startedAt),
+          create: Math.round(performance.now() - createStartedAt),
+          total: Math.round(performance.now() - startedAt),
+          status: created.processingStatus,
+          parts: uploadBreakdown,
+        });
+      }
       setCapturedPhotoUrl(null);
       setDualPipPhotoUrl(null);
       setCaptionText('');
@@ -1873,15 +1995,14 @@ export function MomentsView({
       setCapturedMediaType('IMAGE');
       capturedLocationRef.current = null;
       locationPromiseRef.current = null;
-      // Snap down to the first moment page to see the newly posted moment
-      setTimeout(() => {
-        flatListRef.current?.scrollToIndex({ index: 1, animated: true });
-        setCurrentPageIndex(1);
-      }, 350);
+      setOutgoingDraft((draft) => draft?.id === draftId ? { ...draft, serverId: created.id } : draft);
     } catch (err: any) {
+      momentSendInProgress.current = false;
+      setOutgoingDraft((draft) => draft?.id === momentDraftId.current ? { ...draft, uploadFailed: true } : draft);
       showStatusNotice(err?.message || t.common.unknownError, 'error');
     } finally {
-      setIsTakingPhoto(false);
+      clearTimeout(locationTimeout);
+      setIsSendingMoment(false);
     }
   };
 
@@ -1967,22 +2088,25 @@ export function MomentsView({
     setIsFilterDropdownOpen(false);
     flatListRef.current?.scrollToIndex({ index: 0, animated: true });
     setCurrentPageIndex(0);
+    if (!flatListRef.current) updateFeedFilterVisibility(false);
   };
 
   const previewPhoto = capturedPhotoUrl || null;
+  const visibleDraft = outgoingDraft?.circleId === circleId ? outgoingDraft : null;
 
   // Prepare full feed items (Page 0 = Camera, Page 1..N = Filtered Moments or Empty)
   const feedItems: FeedItem[] = useMemo(() => [
     { type: 'camera', id: 'camera-view' },
+    ...(visibleDraft ? [{ type: 'draft' as const, id: visibleDraft.id, data: visibleDraft }] : []),
     ...(filteredMoments.length === 0
-      ? [{ type: 'empty' as const, id: 'empty-view' }]
+      ? visibleDraft ? [] : [{ type: 'empty' as const, id: 'empty-view' }]
       : filteredMoments.map((m: any, idx: number) => ({
         type: 'moment' as const,
         id: m.id || `moment-${idx}`,
         data: m,
         index: idx,
       }))),
-  ], [filteredMoments]);
+  ], [filteredMoments, visibleDraft]);
 
   // Active Moment / Photo Resolution for Action Menu (Há»— trá»£ nháº¥n giá»¯ áº£nh báº¥t ká»³ hoáº·c áº£nh trang hiá»‡n táº¡i)
   const currentFeedItem = feedItems[currentPageIndex] || feedItems[0];
@@ -2000,7 +2124,9 @@ export function MomentsView({
       ? feedItems.findIndex((item) => item.type === 'moment' && item.data?.id === moment.id)
       : -1;
     void move('feed', index > 0 ? getArtwork(moment) : null, () => {
-      setCurrentPageIndex(index > 0 ? index : Math.min(currentPageIndex, feedItems.length - 1));
+      const page = index > 0 ? index : Math.min(currentPageIndex, feedItems.length - 1);
+      setCurrentPageIndex(page);
+      updateFeedFilterVisibility(page > 0);
       setIsGridViewActive(false);
     });
   };
@@ -2043,7 +2169,7 @@ export function MomentsView({
   const prepareExportImageUri = async (
     selection?: MomentImageSelection,
     compatibleVideoUrl?: string,
-  ): Promise<string | null> => {
+  ): Promise<{ uri: string; kind: 'single' | 'dual' | 'video' } | null> => {
     let rawMainUrl: string | null = null;
     let rawPipUrl: string | null = null;
     let exportCorner = 1;
@@ -2147,70 +2273,50 @@ export function MomentsView({
     };
 
     if (isMomentVideoUrl(resolvedMainUrl, mediaType)) {
-      return await ensureLocalFileUri(resolvedMainUrl, 'moment_video');
+      return { uri: await ensureLocalFileUri(resolvedMainUrl, 'moment_video'), kind: 'video' };
     }
 
     // Náº¿u khÃ´ng cÃ³ áº£nh phá»¥ PiP (áº¢nh Ä‘Æ¡n): táº£i áº£nh chÃ­nh vá» lÆ°u/chia sáº» ngay
-    if (!resolvedPipUrl || resolvedPipUrl === resolvedMainUrl) {
-      return await ensureLocalFileUri(resolvedMainUrl, 'moment_single');
+    if (!resolvedPipUrl) {
+      return { uri: await ensureLocalFileUri(resolvedMainUrl, 'moment_single'), kind: 'single' };
     }
 
     // Náº¿u lÃ  áº£nh Dual (cÃ³ cáº£ áº£nh trÆ°á»›c vÃ  sau): GhÃ©p thÃ nh 1 áº£nh duy nháº¥t (Hybrid export)
-    const [localMainUri, localPipUri] = await Promise.all([
-      ensureLocalFileUri(resolvedMainUrl, 'moment_main'),
-      ensureLocalFileUri(resolvedPipUrl, 'moment_pip'),
-    ]);
-
-    compositeMainLoadedRef.current = false;
-    compositePipLoadedRef.current = false;
-
-    const waitForImagesPromise = new Promise<void>((resolve) => {
-      compositeResolveRef.current = resolve;
-      // Timeout an toÃ n phÃ²ng trÆ°á»ng há»£p máº¡ng hoáº·c render trá»… (tá»‘i Ä‘a 2.5s)
-      setTimeout(resolve, 2500);
-    });
-
-    setExportingCompositeData({
-      mainUri: localMainUri,
-      pipUri: localPipUri,
-      cornerIndex: exportCorner,
-      caption,
-    });
-
-    // Äá»£i 2 áº£nh náº¡p vÃ  giáº£i mÃ£ hoÃ n toÃ n vÃ o GPU
-    await waitForImagesPromise;
-    // Chá» 1 nhá»‹p ngáº¯n (120ms) Ä‘á»ƒ buffer váº½ native cá»§a iOS/Android hoÃ n táº¥t
-    await new Promise((r) => setTimeout(r, 120));
-
     try {
-      if (compositeCaptureViewRef.current) {
-        let capturedUri: string;
-        try {
-          capturedUri = await captureRef(compositeCaptureViewRef.current as any, {
-            format: 'jpg',
-            quality: 0.96,
-            result: 'tmpfile',
-            useRenderInContext: true,
-          });
-        } catch {
-          capturedUri = await captureRef(compositeCaptureViewRef.current as any, {
-            format: 'jpg',
-            quality: 0.96,
-            result: 'tmpfile',
-          });
-        }
-        return capturedUri;
-      }
-    } catch (err) {
-      console.warn('captureRef dual composite error, falling back to main photo:', err);
+      const uri = await composeDualMoment(
+        { mainUri: resolvedMainUrl, pipUri: resolvedPipUrl },
+        (uri, part) => ensureLocalFileUri(uri, 'moment_' + part),
+        async ({ mainUri, pipUri }) => {
+          const id = ++compositeSequence.current;
+          const step = createDualImageReadiness(2500);
+          pendingComposite.current = { id, step };
+          setExportingCompositeData({ id, mainUri, pipUri, cornerIndex: exportCorner, caption });
+          await step.promise;
+        },
+        async () => {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          if (!compositeCaptureViewRef.current) throw new Error('Dual composite view is unavailable');
+          const options = { format: 'jpg', quality: 0.96, result: 'tmpfile' } as const;
+          try {
+            return await captureRef(compositeCaptureViewRef, { ...options, useRenderInContext: true });
+          } catch {
+            return captureRef(compositeCaptureViewRef, options);
+          }
+        },
+      );
+      if (!uri) throw new Error('Dual composite capture returned no file');
+      return { uri, kind: 'dual' };
+    } catch {
+      throw new DualMomentExportError();
     } finally {
+      pendingComposite.current = null;
       setExportingCompositeData(null);
     }
-
-    return localMainUri;
   };
 
   const handleSaveImage = async (selection?: MomentImageSelection): Promise<MomentSaveResult> => {
+    if (saveInProgress.current) return 'failed';
+    saveInProgress.current = true;
     setIsActionMenuOpen(false);
     setActionConfirmMode(null);
     setIsActionProcessing(true);
@@ -2226,14 +2332,24 @@ export function MomentsView({
       const compatibleVideoUrl = selection?.photoLibraryVideoUrl ?? targetActionMoment?.photoLibraryVideoUrl;
       const rawUrl = selection?.mainUrl ?? targetActionMoment?.photoUrl;
       const shouldConvertFirst = Boolean(compatibleVideoUrl && Platform.OS === 'ios' && /[.]webm(?:[?#]|$)/i.test(rawUrl ?? ''));
-      const exportUri = shouldConvertFirst ? null : await prepareExportImageUri(selection).catch(() => null);
+      const exported = shouldConvertFirst ? null : await prepareExportImageUri(selection).catch((error) => {
+        if (error instanceof DualMomentExportError) throw error;
+        return null;
+      });
 
-      if (exportUri && !(Platform.OS === 'ios' && /[.]webm$/i.test(exportUri))) {
+      if (exported && !(Platform.OS === 'ios' && /[.]webm$/i.test(exported.uri))) {
         try {
-          await MediaLibrary.saveToLibraryAsync(exportUri);
-          if (!selection) showStatusNotice(t.moments.saveToDeviceSuccess, 'success');
-          return 'saved';
+          await MediaLibrary.saveToLibraryAsync(exported.uri);
+          const result = getMomentSaveResult(exported.kind);
+          if (!selection) {
+            const label = result === 'savedDual' ? t.moments.dualSaveSuccess
+              : result === 'savedSingle' ? t.moments.singleSaveSuccess
+                : t.moments.saveToDeviceSuccess;
+            showStatusNotice(label, 'success');
+          }
+          return result;
         } catch (error) {
+          if (exported.kind === 'dual') throw new DualMomentExportError();
           if (!compatibleVideoUrl) throw error;
         }
       }
@@ -2241,23 +2357,28 @@ export function MomentsView({
       if (compatibleVideoUrl) {
         const converted = await prepareExportImageUri(selection, compatibleVideoUrl).catch(() => null);
         if (converted) {
-          await MediaLibrary.saveToLibraryAsync(converted);
+          await MediaLibrary.saveToLibraryAsync(converted.uri);
           if (!selection) showStatusNotice(t.moments.saveToDeviceSuccess, 'success');
           return 'saved';
         }
       }
 
-      if (compatibleVideoUrl || exportUri) {
+      if (compatibleVideoUrl || exported) {
         if (!selection) showStatusNotice(t.moments.saveVideoNotReady, 'error');
         return 'videoNotReady';
       }
 
       if (!selection) showStatusNotice(t.moments.saveDownloadError, 'error');
       return 'downloadFailed';
-    } catch {
+    } catch (error) {
+      if (error instanceof DualMomentExportError) {
+        if (!selection) showStatusNotice(t.moments.dualSaveFailed);
+        return 'dualFailed';
+      }
       if (!selection) showStatusNotice(t.moments.saveToDeviceError, 'error');
       return 'failed';
     } finally {
+      saveInProgress.current = false;
       setIsActionProcessing(false);
     }
   };
@@ -2324,10 +2445,17 @@ export function MomentsView({
     [listHeight]
   );
 
+  const handleFeedScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (listHeight > 0) {
+      updateFeedFilterVisibility(event.nativeEvent.contentOffset.y >= listHeight / 2);
+    }
+  }, [listHeight, updateFeedFilterVisibility]);
+
   const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (listHeight <= 0) return;
     const y = e.nativeEvent.contentOffset.y;
     const page = Math.round(y / listHeight);
+    updateFeedFilterVisibility(page > 0);
     if (page !== currentPageIndex && page >= 0 && page < feedItems.length) {
       setCurrentPageIndex(page);
       setIsFilterDropdownOpen(false);
@@ -2338,10 +2466,7 @@ export function MomentsView({
     setSelectedMemberId(memberId);
     setIsFilterDropdownOpen(false);
     if (!isGridViewActive) {
-      setTimeout(() => {
-        flatListRef.current?.scrollToIndex({ index: 1, animated: true });
-        setCurrentPageIndex(1);
-      }, 200);
+      requestAnimationFrame(scrollToFirstMoment);
     }
   };
 
@@ -2520,7 +2645,7 @@ export function MomentsView({
                     <>
                       <View style={StyleSheet.absoluteFill}>
                         <CameraView
-                          key={`${cameraFacing}-${captureMode}`}
+                          key={cameraFacing + captureMode + cameraSession}
                           ref={cameraRef}
                           style={StyleSheet.absoluteFill}
                           facing={cameraFacing}
@@ -2530,6 +2655,33 @@ export function MomentsView({
                           zoom={cameraZoom}
                           autofocus="on"
                           mode={captureMode === 'video' ? 'video' : 'picture'}
+                          onCameraReady={() => {
+                            if (captureMode === 'picture') readyPhotoCamera.current = cameraRef.current;
+                            const pending = pendingCamera.current;
+                            if (pending?.session === cameraSession && cameraRef.current) {
+                              pending.step.resolve(cameraRef.current);
+                              return;
+                            }
+                            void handleCameraReady();
+                          }}
+                          onRecordingProgress={({ duration }) => {
+                            const recording = recordingRef.current;
+                            if (!recording || recording.camera !== cameraRef.current || recording.started || duration <= 0) return;
+                            recording.started = true;
+                            if (recording.stopRequested) handleStopRecording();
+                          }}
+                          onMountError={() => {
+                            const pending = pendingCamera.current;
+                            if (pending?.session === cameraSession) {
+                              pending.step.reject();
+                              return;
+                            }
+                            if (captureMode === 'video') {
+                              recordingRequestRef.current += 1;
+                              setCaptureMode('picture');
+                              showStatusNotice(t.moments.videoRecordingError, 'error');
+                            }
+                          }}
                           mute={captureMode === 'video'}
                         />
                       </View>
@@ -2672,6 +2824,7 @@ export function MomentsView({
                     activeOpacity={0.8}
                     accessibilityRole="button"
                     accessibilityLabel={capturedMediaType === 'VIDEO' ? t.moments.retake : t.moments.retakePhoto}
+                    disabled={isSendingMoment}
                     onPress={handleRetake}
                     style={[styles.reviewActionBtn, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
                   >
@@ -2680,13 +2833,14 @@ export function MomentsView({
 
                   <TouchableOpacity
                     activeOpacity={0.85}
-                    disabled={createMomentMutation.isPending}
+                    disabled={isSendingMoment}
                     accessibilityRole="button"
+                    accessibilityState={{ disabled: isSendingMoment, busy: isSendingMoment }}
                     accessibilityLabel={t.moments.sendToCircle.replace('{name}', circleName)}
                     onPress={handleSendMoment}
                     style={[styles.sendMomentBtn, { backgroundColor: colors.primary }]}
                   >
-                    {createMomentMutation.isPending ? (
+                    {isSendingMoment ? (
                       <ActivityIndicator color={colors.onPrimary} size="small" />
                     ) : (
                       <Send size={20} color={colors.onPrimary} />
@@ -2716,19 +2870,21 @@ export function MomentsView({
                   <TouchableOpacity
                     activeOpacity={0.85}
                     disabled={isTakingPhoto}
-                    onPressIn={() => {
-                      pressStartTimeRef.current = Date.now();
-                    }}
                     delayLongPress={200}
                     onLongPress={() => {
-                      if (isDualMode) return;
+                      if (isDualMode) {
+                        showStatusNotice(t.moments.dualRecordingUnavailable);
+                        return;
+                      }
                       longPressTriggeredRef.current = true;
-                      handleStartRecording();
+                      void requestRecording();
                     }}
                     onPressOut={() => {
                       if (longPressTriggeredRef.current) {
                         longPressTriggeredRef.current = false;
-                        handleStopRecording();
+                        recordingRequestRef.current += 1;
+                        if (recordingRef.current) handleStopRecording();
+                        else setCaptureMode('picture');
                       }
                     }}
                     onPress={() => {
@@ -2845,6 +3001,50 @@ export function MomentsView({
       );
     }
 
+    if (item.type === 'draft') {
+      const draft = item.data;
+      const processingFailed = queuedMoment?.processingStatus === 'FAILED';
+      const failed = draft.uploadFailed || processingFailed;
+      return (
+        <View style={[styles.pageContainer, styles.feedPageUnderFilter, { width: windowWidth, height: listHeight }]}>
+          <View style={{ width: momentCardWidth, height: momentCardWidth, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.wash }}>
+            {draft.isVideo ? (
+              <MomentVideoPlayer uri={draft.mainUri} style={StyleSheet.absoluteFill} firstFrameOnly surfaceType="textureView" />
+            ) : (
+              <RNImage source={{ uri: draft.mainUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            )}
+            {draft.pipUri && (
+              <RNImage
+                source={{ uri: draft.pipUri }}
+                style={[styles.compositePipContainer, getCompositePipPosition(draft.corner)]}
+                resizeMode="cover"
+              />
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
+            {!failed && <ActivityIndicator color={colors.primary} size="small" />}
+            <Text style={{ color: failed ? colors.danger : colors.text }} accessibilityLiveRegion="polite">
+              {draft.uploadFailed ? t.storage.uploadFailed : processingFailed ? t.moments.processingFailed
+                : draft.serverId ? t.moments.processing : t.common.sending}
+            </Text>
+          </View>
+          {failed && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={isSendingMoment || retryMomentProcessing.isPending}
+              onPress={() => {
+                if (draft.uploadFailed) void handleSendMoment();
+                else if (draft.serverId) retryMomentProcessing.mutate(draft.serverId);
+              }}
+              style={[styles.firstSnapBtn, { backgroundColor: colors.primary }]}
+            >
+              <Text style={[styles.firstSnapBtnText, { color: colors.onPrimary }]}>{t.common.retry}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      );
+    }
+
     if (item.type === 'empty') {
       return (
         <View style={[styles.pageContainer, { width: windowWidth, height: listHeight }]}>
@@ -2855,6 +3055,7 @@ export function MomentsView({
                 ? t.moments.emptyCircleTitle
                 : t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)}
             </Text>
+            {renderLoadMoreMoments()}
             {selectedMemberId !== 'all' ? (
               <TouchableOpacity
                 onPress={() => setSelectedMemberId('all')}
@@ -2916,7 +3117,7 @@ export function MomentsView({
         onCancelChatReply={handleCancelChatReply}
         onSelectReactors={handleSelectReactors}
         onReactMoment={handleReactMoment}
-        onOpenFullEmoji={setFullEmojiTargetMomentId}
+        onOpenReactionPicker={setQuickReactionTargetId}
       />
     );
   }, [
@@ -2939,12 +3140,23 @@ export function MomentsView({
     isDualMode,
     canUseNativeConcurrent,
     cameraFacing,
+    cameraSession,
+    captureMode,
+    handleCameraReady,
+    requestRecording,
     user?.id,
     members,
     user?.profile?.displayName,
+    isActive,
+    currentPageIndex,
+    isGridViewActive,
+    swapping,
     captionText,
     isActionProcessing,
-    createMomentMutation.isPending,
+    isSendingMoment,
+    handleSendMoment,
+    queuedMoment?.processingStatus,
+    retryMomentProcessing,
     permission,
     requestPermission,
     cameraPinchPanResponder.panHandlers,
@@ -2955,7 +3167,10 @@ export function MomentsView({
     isRecordingVideo,
     selectedMemberId,
     selectedFilterName,
+    renderLoadMoreMoments,
     circleName,
+    showStatusNotice,
+    t.moments.dualRecordingUnavailable,
     t.moments.emptyCircleTitle,
     t.moments.noMomentsFromFilter,
     t.moments.switchToMomentsTabHint,
@@ -2967,6 +3182,12 @@ export function MomentsView({
     replyMomentMutation.isPending,
     handleOpenActionMenuForMoment,
     t.chat.moreActions,
+    hiddenArtworkId,
+    incomingFeed,
+    transition?.to,
+    targetArtworkOpacity,
+    markFeedArtworkLoaded,
+    registerFeedArtwork,
     handleSetScrollEnabled,
     handleCornerChange,
     handleSwap,
@@ -2976,7 +3197,7 @@ export function MomentsView({
     handleCancelChatReply,
     handleSelectReactors,
     handleReactMoment,
-    setFullEmojiTargetMomentId,
+    setQuickReactionTargetId,
   ]);
 
   return (
@@ -2993,6 +3214,7 @@ export function MomentsView({
         }
       }}
     >
+      {squarePhotoRenders.map((job) => <SquareMomentPhoto key={job.uri} job={job} />)}
       {/* Inline Status Notice Pill Banner (zero Alert.alert) */}
       {statusNotice && (
         <View pointerEvents="box-none" style={styles.statusNoticeWrapper}>
@@ -3001,14 +3223,14 @@ export function MomentsView({
               styles.statusNoticeBanner,
               {
                 backgroundColor: colors.surface,
-                borderColor: statusNotice.type === 'success' ? colors.sage : '#DC2626',
+                borderColor: statusNotice.type === 'success' ? colors.sage : colors.danger,
               },
             ]}
           >
             {statusNotice.type === 'success' ? (
               <Check size={15} color={colors.sage} />
             ) : (
-              <X size={15} color="#DC2626" />
+              <X size={15} color={colors.danger} />
             )}
             <Text style={[styles.statusNoticeText, { color: colors.text }]} numberOfLines={2}>
               {statusNotice.message}
@@ -3030,6 +3252,7 @@ export function MomentsView({
           pointerEvents="none"
         >
           <View
+            key={exportingCompositeData.id}
             ref={compositeCaptureViewRef}
             collapsable={false}
             style={[
@@ -3043,7 +3266,8 @@ export function MomentsView({
                 styles.compositeMainImage,
                 { width: momentFrameSize, height: momentFrameSize },
               ]}
-              onLoad={handleMainImageLoaded}
+              onLoad={() => onCompositeImageFinished(exportingCompositeData.id, 'main', true)}
+              onError={() => onCompositeImageFinished(exportingCompositeData.id, 'main', false)}
             />
             {exportingCompositeData.pipUri && (
               <View
@@ -3055,7 +3279,8 @@ export function MomentsView({
                 <RNImage
                   source={{ uri: exportingCompositeData.pipUri }}
                   style={styles.compositePipImage}
-                  onLoad={handlePipImageLoaded}
+                  onLoad={() => onCompositeImageFinished(exportingCompositeData.id, 'pip', true)}
+                  onError={() => onCompositeImageFinished(exportingCompositeData.id, 'pip', false)}
                 />
               </View>
             )}
@@ -3076,7 +3301,7 @@ export function MomentsView({
       {/* =========================================================================
           Ná»˜I DUNG CHÃNH: Lá»ŠCH Sá»¬ KHOáº¢NH KHáº®C (INLINE) HOáº¶C CHáº¾ Äá»˜ XEM LÆ¯á»šI HOáº¶C SNAP PAGING FEED
          ========================================================================= */}
-      {!isHistoryViewActive && (isGridViewActive || currentPageIndex > 0) && (
+      {showMemberFilter && (
         <View
           pointerEvents="box-none"
           style={{
@@ -3154,7 +3379,7 @@ export function MomentsView({
         </View>
       )}
 
-      {isFilterDropdownOpen && !isHistoryViewActive && (isGridViewActive || currentPageIndex > 0) && (
+      {isFilterDropdownOpen && showMemberFilter && (
         <View style={[styles.inlineDropdownWrapper, { top: 46 }]}>
           <TouchableOpacity
             activeOpacity={1}
@@ -3189,9 +3414,6 @@ export function MomentsView({
                   <Text style={[styles.dropdownItemTitle, { color: colors.text }]}>
                     {t.moments.allMoments}
                   </Text>
-                  <Text style={[styles.dropdownItemSub, { color: colors.subtle }]}>
-                    {moments.length} {t.moments.momentsUnit}
-                  </Text>
                 </View>
                 {selectedMemberId === 'all' && <Check size={16} color={colors.primary} />}
               </TouchableOpacity>
@@ -3202,13 +3424,6 @@ export function MomentsView({
                 const displayName = resolveAuthorDisplayName(memberId, mb, members);
                 const avatarUrl = mb.profile?.avatarUrl || mb.user?.profile?.avatarUrl;
                 const isSelected = selectedMemberId === memberId;
-                const memberMomentsCount = moments.filter(
-                  (m: any) =>
-                    m.authorId === memberId ||
-                    m.author?.id === memberId ||
-                    m.userId === memberId ||
-                    m.user?.id === memberId,
-                ).length;
 
                 return (
                   <TouchableOpacity
@@ -3234,10 +3449,7 @@ export function MomentsView({
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.dropdownItemTitle, { color: colors.text }]} numberOfLines={1}>
-                        {displayName}
-                      </Text>
-                      <Text style={[styles.dropdownItemSub, { color: colors.subtle }]}>
-                        {memberMomentsCount} {t.moments.momentsUnit}
+                        {memberId === user?.id ? t.common.you : displayName}
                       </Text>
                     </View>
                     {isSelected && <Check size={16} color={colors.primary} />}
@@ -3267,6 +3479,8 @@ export function MomentsView({
         >
           <FlatList
             key="moments-grid-3-col"
+            onEndReached={loadMoreMoments}
+            onEndReachedThreshold={0.5}
             data={filteredMoments}
             numColumns={3}
             initialScrollIndex={Math.min(initialGridRow, Math.max(0, Math.ceil(filteredMoments.length / 3) - 1))}
@@ -3286,6 +3500,7 @@ export function MomentsView({
                     ? t.moments.emptyCircleTitle
                     : t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)}
                 </Text>
+                {renderLoadMoreMoments()}
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => {
@@ -3392,6 +3607,8 @@ export function MomentsView({
           <FlatList
             ref={flatListRef}
             data={feedItems}
+            onEndReached={currentPageIndex > 0 ? loadMoreMoments : undefined}
+            onEndReachedThreshold={0.5}
             initialScrollIndex={Math.min(currentPageIndex, feedItems.length - 1)}
             keyExtractor={(item) => item.id}
             renderItem={renderFeedItem}
@@ -3402,6 +3619,8 @@ export function MomentsView({
             disableIntervalMomentum={true}
             scrollEnabled={!isPinchingCamera}
             showsVerticalScrollIndicator={false}
+            onScroll={handleFeedScroll}
+            scrollEventThrottle={16}
             onMomentumScrollEnd={handleScrollEnd}
             onScrollEndDrag={handleScrollEnd}
             initialNumToRender={1}
@@ -3729,6 +3948,65 @@ export function MomentsView({
         colors={colors}
         t={t}
         isDark={isDark}
+      />
+
+      {quickReactionTargetId && (
+        <View
+          style={[StyleSheet.absoluteFill, styles.quickReactionOverlay]}
+          accessibilityViewIsModal
+          onAccessibilityEscape={() => setQuickReactionTargetId(null)}
+        >
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setQuickReactionTargetId(null)}
+            accessibilityLabel={t.common.close}
+          />
+          <View style={[styles.quickReactionPicker, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+            {PROMINENT_QUICK_EMOJIS.map((emoji) => (
+              <TouchableOpacity
+                key={emoji}
+                style={styles.quickReactionOption}
+                accessibilityRole="button"
+                accessibilityLabel={emoji}
+                onPress={() => {
+                  handleReactMoment(quickReactionTargetId, emoji);
+                  setQuickReactionTargetId(null);
+                }}
+              >
+                <Emoji emoji={emoji} size={22} />
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              style={styles.quickReactionOption}
+              accessibilityRole="button"
+              accessibilityLabel={t.emoji.addOtherEmoji}
+              onPress={() => {
+                setFullEmojiTargetMomentId(quickReactionTargetId);
+                setQuickReactionTargetId(null);
+              }}
+            >
+              <Smile size={22} color={colors.subtle} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      <MobileConfirmModal
+        visible={Boolean(dualCaptureFailure)}
+        title={t.moments.dualCaptureFailed}
+        description={t.moments.dualCaptureChoice}
+        cancelLabel={t.moments.retakePhoto}
+        confirmLabel={t.moments.useSinglePhoto}
+        variant="primary"
+        onClose={() => setDualCaptureFailure(null)}
+        onConfirm={() => {
+          setIsDualMode(false);
+          setCapturedPhotoUrl(dualCaptureFailure?.mainUri ?? null);
+          setDualPipPhotoUrl(null);
+          setCapturedMediaType('IMAGE');
+          setDualCaptureFailure(null);
+        }}
       />
 
       {/* Full Emoji Picker for Moments */}
