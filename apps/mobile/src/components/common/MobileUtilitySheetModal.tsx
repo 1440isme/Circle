@@ -51,8 +51,7 @@ export function MobileUtilitySheetModal({
   children,
 }: MobileUtilitySheetModalProps) {
   const insets = useSafeAreaInsets();
-  const { colors, resolvedTheme } = useThemeStore();
-  const isDark = resolvedTheme === 'dark';
+  const { colors } = useThemeStore();
   const t = useLanguageStore((state) => state.t);
 
   const screenHeight = Dimensions.get('window').height;
@@ -137,7 +136,7 @@ export function MobileUtilitySheetModal({
         <Animated.View
           style={[
             styles.backdrop,
-            { opacity: backdropOpacity },
+            { opacity: backdropOpacity, backgroundColor: colors.scrim },
           ]}
         >
           <TouchableOpacity
@@ -153,7 +152,7 @@ export function MobileUtilitySheetModal({
             styles.sheetContent,
             sheetSizeStyle,
             {
-              backgroundColor: isDark ? colors.canvas : '#F2F2F7',
+              backgroundColor: colors.groupedCanvas,
               transform: [{ translateY: sheetTranslateY }],
             },
           ]}
@@ -248,7 +247,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
   sheetContent: {
     borderTopLeftRadius: 18,

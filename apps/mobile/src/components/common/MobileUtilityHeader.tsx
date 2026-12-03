@@ -69,9 +69,9 @@ export function MobileUtilityIconButton({
         pill && styles.pillButton,
         danger
           ? {
-              backgroundColor: '#DC2626',
-              borderColor: '#DC2626',
-              shadowColor: '#DC2626',
+              backgroundColor: colors.danger,
+              borderColor: colors.danger,
+              shadowColor: colors.danger,
               shadowOpacity: 0.2,
               elevation: 2,
             }
