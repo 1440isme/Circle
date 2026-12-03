@@ -290,7 +290,7 @@ Vào ngày kỷ niệm (Circle tròn 1 tháng/1 năm, hoặc ngày này năm tr�
 - Mọi dữ liệu của module này đều thuộc đúng một Circle; không tồn tại album/poll/sự kiện/vị trí "không thuộc Circle nào" và không chia sẻ chéo giữa các Circle.
 - Quyền truy cập suy ra từ membership tại thời điểm truy cập: rời Circle = mất quyền xem ngay lập tức với toàn bộ dữ liệu collaboration của Circle đó.
 - Vị trí trực tiếp luôn có thời hạn; không tồn tại phiên chia sẻ vị trí vô thời hạn trong hệ thống.
-- Poll đã có vote thì bất biến về câu hỏi và lựa chọn; poll ẩn danh bất biến về chế độ ẩn danh sau khi tạo.
+- Poll đã có vote thì bất biến về câu hỏi, chế độ chọn và các lựa chọn đã có; ngoại lệ duy nhất theo COL-15: được thêm lựa chọn mới ở cuối danh sách và đổi hạn. Poll ẩn danh bất biến về chế độ ẩn danh sau khi tạo.
 - Một người dùng — một RSVP cho mỗi sự kiện; một người dùng — một lượt vote cho mỗi poll. Hai invariant này enforce bằng ràng buộc ở tầng dữ liệu, không chỉ logic ứng dụng.
 - Sự kiện đã huỷ và poll đã đóng là trạng thái cuối (terminal) đối với tương tác mới: không RSVP mới, không vote mới, không nhắc mới.
 - Nội dung ẩn danh: ẩn danh là thuộc tính hiển thị và truy cập, không phải xoá dữ liệu truy vết an toàn; mọi truy xuất danh tính vì lý do an toàn đều phải qua quy trình có audit log (xem `09-admin-moderation.md`).
@@ -347,7 +347,7 @@ Vào ngày kỷ niệm (Circle tròn 1 tháng/1 năm, hoặc ngày này năm tr�
 - [ ] COL-05: ghim có giới hạn số lượng enforce ở server, bỏ ghim không xoá nội dung gốc
 - [ ] COL-06..07: vị trí tĩnh và trực tiếp đều chỉ thành viên Circle xem được; live location bắt buộc qua cảnh báo riêng tư, có thời hạn cố định, dừng được ngay, tự hết hạn ở server
 - [ ] COL-08..12: sự kiện đủ tạo → RSVP (unique một người một trạng thái) → sửa/huỷ có thông báo → hai chế độ xem nhất quán → nhắc đúng người theo RSVP và huỷ nhắc khi sự kiện đổi/huỷ
-- [ ] COL-13..15: poll validate 2–10 lựa chọn, chế độ ẩn danh bất biến và hiển thị trước khi vote, một người một lượt vote, poll có vote không sửa được nội dung, kết quả realtime nhất quán
+- [ ] COL-13..15: poll validate 2–10 lựa chọn, chế độ ẩn danh bất biến và hiển thị trước khi vote, một người một lượt vote (được đổi phiếu trước khi poll đóng), poll có vote không sửa được câu hỏi/chế độ chọn/lựa chọn đã có (chỉ thêm lựa chọn mới ở cuối và đổi hạn), kết quả realtime nhất quán
 - [ ] COL-16..17: nội dung ẩn danh không lộ danh tính qua bất kỳ API/màn hình người đọc nào; có giới hạn tần suất, báo cáo, hàng đợi kiểm duyệt, chế độ duyệt trước, và tuyên bố mức độ ẩn danh khớp kiến trúc thật
 - [ ] Mọi sự kiện cần thông báo đã được phát sang module Notification thay vì tự gửi push trong module này
 - [ ] Không còn anti-pattern nào ở mục 8 xuất hiện trong phần implement
