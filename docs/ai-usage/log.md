@@ -8474,8 +8474,11 @@
 - **Official Source Checked:** `AGENTS.md`, `agentic/RULES.md`, `agentic/skills/commit-and-pr.md`.
 - **Security & License Check:** An toàn, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** `0ad85c0`
+- **PR:** https://github.com/1440isme/Circle/pull/165
+
+---
+
 ## AI-0249: Xử lý nền ImageKit và phục hồi đăng Moment (#152)
 
 - **Date:** 2026-12-03 14:14:04 +07:00
