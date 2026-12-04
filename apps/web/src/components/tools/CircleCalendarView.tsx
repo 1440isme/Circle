@@ -31,6 +31,7 @@ import { getSocket } from '../../lib/socket';
 import { EventLocationDisplay } from './EventLocationDisplay';
 import { LocationSearchInput } from './LocationSearchInput';
 import { CustomDateTimePicker } from './CustomDateTimePicker';
+import { MonthYearWheelPicker } from './MonthYearWheelPicker';
 import { CustomRecurrenceModal } from './CustomRecurrenceModal';
 import { CircleEventDetailModal } from './CircleEventDetailModal';
 import { useAuth } from '../../context/AuthContext';
@@ -143,11 +144,6 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   // Month & Year Picker State in Month Navigator (Dạng Bánh xe / Xe lăn)
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
   const monthPickerRef = useRef<HTMLDivElement>(null);
-  const wheelMonthsScrollRef = useRef<HTMLDivElement>(null);
-  const wheelYearsScrollRef = useRef<HTMLDivElement>(null);
-  const isWheelProgrammaticScrollRef = useRef(false);
-  const wheelMonthTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const wheelYearTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Poll Scope State khi bình chọn tham gia trên thẻ ngoài cho sự kiện lặp lại
   const [pollScopeState, setPollScopeState] = useState<{
@@ -308,116 +304,6 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     }
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isMonthPickerOpen]);
-
-  // Hằng số cho Bánh xe cuộn Tháng & Năm (Wheel Picker)
-  const ITEM_HEIGHT = 40;
-  const WHEEL_START_YEAR = 2015;
-  const WHEEL_END_YEAR = 2035;
-  const WHEEL_YEARS = useMemo(
-    () => Array.from({ length: WHEEL_END_YEAR - WHEEL_START_YEAR + 1 }, (_, i) => WHEEL_START_YEAR + i),
-    [],
-  );
-  const WHEEL_MONTH_NAMES = useMemo(
-    () => [
-      'Tháng 01',
-      'Tháng 02',
-      'Tháng 03',
-      'Tháng 04',
-      'Tháng 05',
-      'Tháng 06',
-      'Tháng 07',
-      'Tháng 08',
-      'Tháng 09',
-      'Tháng 10',
-      'Tháng 11',
-      'Tháng 12',
-    ],
-    [],
-  );
-
-  // Định vị bánh xe Tháng & Năm ngay khi mở popover
-  useEffect(() => {
-    if (isMonthPickerOpen) {
-      isWheelProgrammaticScrollRef.current = true;
-      const timer = setTimeout(() => {
-        if (wheelMonthsScrollRef.current) {
-          wheelMonthsScrollRef.current.scrollTop = (month - 1) * ITEM_HEIGHT;
-        }
-        if (wheelYearsScrollRef.current) {
-          const yIdx = Math.max(0, Math.min(WHEEL_YEARS.length - 1, year - WHEEL_START_YEAR));
-          wheelYearsScrollRef.current.scrollTop = yIdx * ITEM_HEIGHT;
-        }
-        setTimeout(() => {
-          isWheelProgrammaticScrollRef.current = false;
-        }, 60);
-      }, 10);
-      return () => clearTimeout(timer);
-    }
-  }, [isMonthPickerOpen, month, year, WHEEL_YEARS.length]);
-
-  useEffect(() => {
-    return () => {
-      if (wheelMonthTimerRef.current) clearTimeout(wheelMonthTimerRef.current);
-      if (wheelYearTimerRef.current) clearTimeout(wheelYearTimerRef.current);
-    };
-  }, []);
-
-  const handleWheelSelectMonth = (mIdx: number) => {
-    isWheelProgrammaticScrollRef.current = true;
-    if (wheelMonthsScrollRef.current) {
-      wheelMonthsScrollRef.current.scrollTo({ top: mIdx * ITEM_HEIGHT, behavior: 'smooth' });
-    }
-    setCurrentDate(new Date(year, mIdx, 1));
-    setTimeout(() => {
-      isWheelProgrammaticScrollRef.current = false;
-    }, 250);
-  };
-
-  const handleWheelSelectYear = (targetYear: number) => {
-    isWheelProgrammaticScrollRef.current = true;
-    const yIdx = Math.max(0, targetYear - WHEEL_START_YEAR);
-    if (wheelYearsScrollRef.current) {
-      wheelYearsScrollRef.current.scrollTo({ top: yIdx * ITEM_HEIGHT, behavior: 'smooth' });
-    }
-    setCurrentDate(new Date(targetYear, month - 1, 1));
-    setTimeout(() => {
-      isWheelProgrammaticScrollRef.current = false;
-    }, 250);
-  };
-
-  const handleWheelMonthScroll = () => {
-    if (isWheelProgrammaticScrollRef.current || !wheelMonthsScrollRef.current) return;
-    if (wheelMonthTimerRef.current) clearTimeout(wheelMonthTimerRef.current);
-    wheelMonthTimerRef.current = setTimeout(() => {
-      if (!wheelMonthsScrollRef.current || isWheelProgrammaticScrollRef.current) return;
-      const scrollTop = wheelMonthsScrollRef.current.scrollTop;
-      const idx = Math.min(11, Math.max(0, Math.round(scrollTop / ITEM_HEIGHT)));
-      if (idx !== month - 1) {
-        setCurrentDate(new Date(year, idx, 1));
-      }
-    }, 90);
-  };
-
-  const handleWheelYearScroll = () => {
-    if (isWheelProgrammaticScrollRef.current || !wheelYearsScrollRef.current) return;
-    if (wheelYearTimerRef.current) clearTimeout(wheelYearTimerRef.current);
-    wheelYearTimerRef.current = setTimeout(() => {
-      if (!wheelYearsScrollRef.current || isWheelProgrammaticScrollRef.current) return;
-      const scrollTop = wheelYearsScrollRef.current.scrollTop;
-      const idx = Math.min(WHEEL_YEARS.length - 1, Math.max(0, Math.round(scrollTop / ITEM_HEIGHT)));
-      const targetYear = WHEEL_YEARS[idx];
-      if (targetYear !== undefined && targetYear !== year) {
-        setCurrentDate(new Date(targetYear, month - 1, 1));
-      }
-    }, 90);
-  };
-
-  const handleWheelJumpToday = () => {
-    const now = new Date();
-    setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1));
-    handleWheelSelectMonth(now.getMonth());
-    handleWheelSelectYear(now.getFullYear());
-  };
 
   // Xử lý RSVP từ thẻ ngoài (Nếu là sự kiện lặp lại thì hỏi phạm vi áp dụng)
   const handleCardRsvpClick = (ev: CalendarEventEntity, status: EventRsvpStatus, occDate: Date) => {
@@ -2454,86 +2340,26 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         </span>
                         <button
                           type="button"
-                          onClick={handleWheelJumpToday}
-                          className="text-xs font-bold text-circle-sage dark:text-circle-dark-primary hover:underline cursor-pointer"
-                        >
-                          Hôm nay
-                        </button>
-                      </div>
-
-                      {/* BÁNH XE THÁNG VÀ NĂM CÓ CỤC ĐEN CỐ ĐỊNH (Dạng xe lăn) */}
-                      <div className="relative h-[200px] w-full overflow-hidden flex justify-center items-center select-none bg-circle-wash/30 dark:bg-circle-dark-canvas/50 rounded-xl border border-circle-hairline/60">
-                        {/* CỤC ĐEN CỐ ĐỊNH Ở CHÍNH GIỮA */}
-                        <div className="absolute inset-x-2 top-[80px] h-10 rounded-xl bg-circle-charcoal dark:bg-circle-primary shadow-md pointer-events-none z-0 border border-white/10" />
-
-                        {/* Cột Tháng (Tháng 01 - Tháng 12) - ẨN 100% THANH CUỘN */}
-                        <div
-                          ref={wheelMonthsScrollRef}
-                          onScroll={handleWheelMonthScroll}
-                          className="h-full w-28 overflow-y-auto snap-y snap-mandatory z-10 text-center py-0 scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-                        >
-                          <div className="h-[80px] shrink-0 pointer-events-none" />
-                          {WHEEL_MONTH_NAMES.map((mName, idx) => {
-                            const isSelected = idx === month - 1;
-                            return (
-                              <div
-                                key={mName}
-                                onClick={() => handleWheelSelectMonth(idx)}
-                                className={`h-10 flex items-center justify-center snap-center text-xs font-bold transition-all cursor-pointer ${
-                                  isSelected
-                                    ? 'text-white dark:text-white scale-105 font-extrabold'
-                                    : 'text-circle-slate dark:text-circle-dark-muted opacity-35 hover:opacity-80 scale-90'
-                                }`}
-                              >
-                                {mName}
-                              </div>
-                            );
-                          })}
-                          <div className="h-[80px] shrink-0 pointer-events-none" />
-                        </div>
-
-                        {/* Dấu gạch chéo phân cách */}
-                        <div className="z-10 font-bold text-sm text-white/70 dark:text-white/70 pointer-events-none px-1">
-                          /
-                        </div>
-
-                        {/* Cột Năm - ẨN 100% THANH CUỘN */}
-                        <div
-                          ref={wheelYearsScrollRef}
-                          onScroll={handleWheelYearScroll}
-                          className="h-full w-20 overflow-y-auto snap-y snap-mandatory z-10 text-center py-0 scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-                        >
-                          <div className="h-[80px] shrink-0 pointer-events-none" />
-                          {WHEEL_YEARS.map((y) => {
-                            const isSelected = y === year;
-                            return (
-                              <div
-                                key={y}
-                                onClick={() => handleWheelSelectYear(y)}
-                                className={`h-10 flex items-center justify-center snap-center text-xs font-bold transition-all cursor-pointer ${
-                                  isSelected
-                                    ? 'text-white dark:text-white scale-105 font-extrabold'
-                                    : 'text-circle-slate dark:text-circle-dark-muted opacity-35 hover:opacity-80 scale-90'
-                                }`}
-                              >
-                                {y}
-                              </div>
-                            );
-                          })}
-                          <div className="h-[80px] shrink-0 pointer-events-none" />
-                        </div>
-                      </div>
-
-                      {/* Nút Xong */}
-                      <div className="flex justify-end pt-1">
-                        <button
-                          type="button"
                           onClick={() => setIsMonthPickerOpen(false)}
                           className="px-4 py-1.5 rounded-xl text-xs font-bold bg-circle-primary text-white hover:bg-circle-sage transition-colors shadow-2xs cursor-pointer active:scale-95"
                         >
                           Xong
                         </button>
                       </div>
+
+                      {/* BÁNH XE THÁNG VÀ NĂM CÓ CỤC ĐEN CỐ ĐỊNH (Dạng xe lăn) */}
+                      <MonthYearWheelPicker
+                        month={month}
+                        year={year}
+                        open={isMonthPickerOpen}
+                        onMonthChange={(monthIndex) =>
+                          setCurrentDate(new Date(year, monthIndex, 1))
+                        }
+                        onYearChange={(selectedYear) =>
+                          setCurrentDate(new Date(selectedYear, month - 1, 1))
+                        }
+                      />
+
                     </div>
                   )}
                 </div>
