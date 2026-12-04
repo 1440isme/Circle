@@ -8698,6 +8698,6 @@
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks. Upload tiếp tục đi qua pipeline storage hiện tại (presigned, kiểm tra dung lượng phía client và backend).
 - **Branch:** `feat/160-chat-video-picker`
 - **Commit:** (xem lịch sử commit của PR)
-- **PR:** (chưa mở)
+- **PR:** https://github.com/1440isme/Circle/pull/164
 - **Related Issue:** #160
 - **Parent Epic:** #25
