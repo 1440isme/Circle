@@ -362,6 +362,43 @@ describe('CircleToolsService', () => {
       );
     });
 
+    it('should select only public user fields for album creators', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.sharedAlbum.findMany.mockResolvedValue([]);
+
+      await service.getAlbums('circle-1', 'user-1');
+
+      expect(mockPrisma.circleMember.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                profile: { select: { displayName: true, avatarUrl: true } },
+              },
+            },
+          },
+        }),
+      );
+      expect(mockPrisma.sharedAlbum.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            creator: expect.objectContaining({
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    profile: { select: { displayName: true, avatarUrl: true } },
+                  },
+                },
+              },
+            }),
+          }),
+        }),
+      );
+    });
+
     it('should allow owner to delete another member\'s album', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(owner);
       mockPrisma.sharedAlbum.findFirst.mockResolvedValue({
@@ -1165,6 +1202,11 @@ describe('CircleToolsService', () => {
       });
 
       expect(res.id).toBe('rsvp-1');
+      expect(res.user).toEqual({
+        id: 'user-1',
+        profile: { displayName: 'User One', avatarUrl: null },
+      });
+      expect(res.user).not.toHaveProperty('email');
       expect(mockPrisma.calendarEventRsvp.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
@@ -1175,6 +1217,15 @@ describe('CircleToolsService', () => {
           },
           update: { status: 'YES' },
           create: { eventId: 'event-1', userId: 'user-1', status: 'YES' },
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                profile: { select: { displayName: true, avatarUrl: true } },
+              },
+            },
+          },
         }),
       );
       expect(mockChatGateway.broadcastCalendarEventRsvp).toHaveBeenCalledWith(

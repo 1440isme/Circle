@@ -60,6 +60,25 @@ const PUBLIC_TOOL_USER_SELECT = {
   profile: { select: { displayName: true, avatarUrl: true } },
 } satisfies Prisma.UserSelect;
 
+const CIRCLE_MEMBER_USER_SELECT = {
+  id: true,
+  email: true,
+  profile: { select: { displayName: true, avatarUrl: true } },
+} satisfies Prisma.UserSelect;
+
+// These queries feed existing, explicitly mapped chat or calendar payloads.
+const INTERNAL_CHAT_USER_SELECT = {
+  id: true,
+  email: true,
+  isActivated: true,
+  globalRole: true,
+  createdAt: true,
+  updatedAt: true,
+  profile: {
+    select: { id: true, userId: true, displayName: true, avatarUrl: true, bio: true, dateOfBirth: true, updatedAt: true },
+  },
+} satisfies Prisma.UserSelect;
+
 export const PASTEL_WHEEL_COLORS = [
   '#FFD6A5', // Pastel Warm Apricot
   '#CAFFBF', // Pastel Mint Green
@@ -120,11 +139,7 @@ export class CircleToolsService {
         circleId_userId: { circleId, userId },
       },
       include: {
-        user: {
-          include: {
-            profile: true,
-          },
-        },
+        user: { select: CIRCLE_MEMBER_USER_SELECT },
       },
     });
 
@@ -171,11 +186,7 @@ export class CircleToolsService {
         },
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
         _count: {
@@ -201,22 +212,14 @@ export class CircleToolsService {
           include: {
             uploader: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
           },
         },
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
         _count: {
@@ -248,11 +251,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -343,11 +342,7 @@ export class CircleToolsService {
           include: {
             uploader: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
           },
@@ -564,11 +559,7 @@ export class CircleToolsService {
         options: true,
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -583,11 +574,7 @@ export class CircleToolsService {
           options: true,
           creator: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -644,11 +631,7 @@ export class CircleToolsService {
         options: true,
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -725,11 +708,7 @@ export class CircleToolsService {
           options: true,
           creator: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -897,11 +876,7 @@ export class CircleToolsService {
         options: true,
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -982,22 +957,14 @@ export class CircleToolsService {
       include: {
         sender: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: INTERNAL_CHAT_USER_SELECT },
           },
         },
         reactions: {
           include: {
             member: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: INTERNAL_CHAT_USER_SELECT },
               },
             },
           },
@@ -1344,16 +1311,14 @@ export class CircleToolsService {
           include: {
             sender: {
               include: {
-                user: {
-                  include: { profile: true },
-                },
+                user: { select: INTERNAL_CHAT_USER_SELECT },
               },
             },
             reactions: {
               include: {
                 member: {
                   include: {
-                    user: { include: { profile: true } },
+                    user: { select: INTERNAL_CHAT_USER_SELECT },
                   },
                 },
               },
@@ -1805,16 +1770,14 @@ export class CircleToolsService {
         include: {
           sender: {
             include: {
-              user: {
-                include: { profile: true },
-              },
+              user: { select: INTERNAL_CHAT_USER_SELECT },
             },
           },
           reactions: {
             include: {
               member: {
                 include: {
-                  user: { include: { profile: true } },
+                  user: { select: INTERNAL_CHAT_USER_SELECT },
                 },
               },
             },
@@ -1941,7 +1904,7 @@ export class CircleToolsService {
     if (dto.newHostUserId) {
       const newHostMember = await this.prisma.circleMember.findFirst({
         where: { circleId, userId: dto.newHostUserId },
-        include: { user: { include: { profile: true } } },
+        include: { user: { select: INTERNAL_CHAT_USER_SELECT } },
       });
       if (newHostMember) {
         session.creatorId = dto.newHostUserId;
@@ -2083,14 +2046,14 @@ export class CircleToolsService {
                 include: {
                   sender: {
                     include: {
-                      user: { include: { profile: true } },
+                      user: { select: PUBLIC_TOOL_USER_SELECT },
                     },
                   },
                   reactions: {
                     include: {
                       member: {
                         include: {
-                          user: { include: { profile: true } },
+                          user: { select: PUBLIC_TOOL_USER_SELECT },
                         },
                       },
                     },
@@ -2157,11 +2120,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -2210,11 +2169,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -2271,11 +2226,7 @@ export class CircleToolsService {
           options: true,
           creator: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -2318,11 +2269,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -2554,20 +2501,12 @@ export class CircleToolsService {
   private static readonly CALENDAR_EVENT_INCLUDE = {
     creator: {
       include: {
-        user: {
-          include: {
-            profile: true,
-          },
-        },
+        user: { select: PUBLIC_TOOL_USER_SELECT },
       },
     },
     rsvps: {
       include: {
-        user: {
-          include: {
-            profile: true,
-          },
-        },
+        user: { select: PUBLIC_TOOL_USER_SELECT },
       },
     },
   } as const;
@@ -2857,11 +2796,7 @@ export class CircleToolsService {
         status: dto.status,
       },
       include: {
-        user: {
-          include: {
-            profile: true,
-          },
-        },
+        user: { select: CIRCLE_MEMBER_USER_SELECT },
       },
     });
 
@@ -2914,11 +2849,7 @@ export class CircleToolsService {
             channel: true,
             sender: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: INTERNAL_CHAT_USER_SELECT },
               },
             },
             reactions: true,
@@ -2957,11 +2888,7 @@ export class CircleToolsService {
               include: {
                 sender: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
                 reactions: true,
@@ -3002,11 +2929,7 @@ export class CircleToolsService {
               include: {
                 sender: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
                 reactions: true,
@@ -3022,7 +2945,16 @@ export class CircleToolsService {
       }
     }
 
-    return rsvp;
+    return {
+      ...rsvp,
+      user: rsvp.user && {
+        id: rsvp.user.id,
+        profile: rsvp.user.profile && {
+          displayName: rsvp.user.profile.displayName,
+          avatarUrl: rsvp.user.profile.avatarUrl,
+        },
+      },
+    };
   }
 
   async getUpcomingCalendarEvents(circleId: string, userId: string, limit = 20) {
@@ -3052,16 +2984,12 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: { profile: true },
-            },
+            user: { select: INTERNAL_CHAT_USER_SELECT },
           },
         },
         rsvps: {
           include: {
-            user: {
-              include: { profile: true },
-            },
+            user: { select: INTERNAL_CHAT_USER_SELECT },
           },
         },
       },
@@ -3186,11 +3114,7 @@ export class CircleToolsService {
             channel: true,
             sender: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
             reactions: true,
@@ -3278,11 +3202,7 @@ export class CircleToolsService {
           include: {
             sender: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
             reactions: true,
@@ -3328,11 +3248,7 @@ export class CircleToolsService {
             include: {
               sender: {
                 include: {
-                  user: {
-                    include: {
-                      profile: true,
-                    },
-                  },
+                  user: { select: PUBLIC_TOOL_USER_SELECT },
                 },
               },
               reactions: true,
@@ -3367,11 +3283,7 @@ export class CircleToolsService {
           include: {
             sender: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
             reactions: true,
@@ -3393,11 +3305,7 @@ export class CircleToolsService {
         include: {
           sender: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
           reactions: true,
@@ -3431,11 +3339,7 @@ export class CircleToolsService {
               include: {
                 lastEditedBy: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
               },
@@ -3444,11 +3348,7 @@ export class CircleToolsService {
         },
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -3472,11 +3372,7 @@ export class CircleToolsService {
               include: {
                 lastEditedBy: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
               },
@@ -3485,11 +3381,7 @@ export class CircleToolsService {
         },
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -3860,11 +3752,7 @@ export class CircleToolsService {
       include: {
         lastEditedBy: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -3937,11 +3825,7 @@ export class CircleToolsService {
       include: {
         sender: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -4003,11 +3887,7 @@ export class CircleToolsService {
       include: {
         member: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -4043,11 +3923,7 @@ export class CircleToolsService {
         include: {
           member: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -4066,11 +3942,7 @@ export class CircleToolsService {
         include: {
           member: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -4107,11 +3979,7 @@ export class CircleToolsService {
       include: {
         member: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -4155,11 +4023,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
         options: {
@@ -4169,11 +4033,7 @@ export class CircleToolsService {
               include: {
                 member: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
               },
@@ -4226,11 +4086,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
         options: {
@@ -4240,11 +4096,7 @@ export class CircleToolsService {
               include: {
                 member: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
               },
