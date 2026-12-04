@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronDown, X, Check } from 'lucide-react';
+import { MonthYearWheelPicker } from './MonthYearWheelPicker';
 
 interface CustomDateTimePickerProps {
   value: string; // "YYYY-MM-DDTHH:mm" hoặc "YYYY-MM-DD" hoặc ""
@@ -18,11 +19,6 @@ const ITEM_HEIGHT = 40; // 40px mỗi slot
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
-const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => `Tháng ${String(i + 1).padStart(2, '0')}`);
-const START_YEAR = 1950;
-const END_YEAR = 2100;
-const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => START_YEAR + i);
-
 const pad = (n: number) => String(n).padStart(2, '0');
 const formatLocalDateKey = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -98,17 +94,12 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
 
   const hoursScrollRef = useRef<HTMLDivElement>(null);
   const minutesScrollRef = useRef<HTMLDivElement>(null);
-  const monthsScrollRef = useRef<HTMLDivElement>(null);
-  const yearsScrollRef = useRef<HTMLDivElement>(null);
-
   // Khóa chống scroll ảo / scroll tự động kích hoạt onChange làm nhảy giờ/năm
   const isProgrammaticScrollRef = useRef(false);
 
   // Debounce timers cho scroll thủ công
   const hourScrollTimerRef = useRef<NodeJS.Timeout | null>(null);
   const minuteScrollTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const monthScrollTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const yearScrollTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Sync state khi value thay đổi từ ngoài
   useEffect(() => {
@@ -130,8 +121,6 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
     return () => {
       if (hourScrollTimerRef.current) clearTimeout(hourScrollTimerRef.current);
       if (minuteScrollTimerRef.current) clearTimeout(minuteScrollTimerRef.current);
-      if (monthScrollTimerRef.current) clearTimeout(monthScrollTimerRef.current);
-      if (yearScrollTimerRef.current) clearTimeout(yearScrollTimerRef.current);
     };
   }, []);
 
@@ -182,26 +171,6 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
     }
   }, [isOpen, dateOnly]);
 
-  // Định vị bánh xe Tháng & Năm NGAY LẬP TỨC khi mở chọn Tháng & Năm
-  useEffect(() => {
-    if (isMonthYearOpen) {
-      isProgrammaticScrollRef.current = true;
-      const timer = setTimeout(() => {
-        if (monthsScrollRef.current) {
-          monthsScrollRef.current.scrollTop = (month - 1) * ITEM_HEIGHT;
-        }
-        if (yearsScrollRef.current) {
-          const yIdx = Math.max(0, Math.min(YEARS.length - 1, year - START_YEAR));
-          yearsScrollRef.current.scrollTop = yIdx * ITEM_HEIGHT;
-        }
-        setTimeout(() => {
-          isProgrammaticScrollRef.current = false;
-        }, 60);
-      }, 10);
-      return () => clearTimeout(timer);
-    }
-  }, [isMonthYearOpen]);
-
   const handleSelectDay = (dayNum: number) => {
     if (isDayDisabled(dayNum)) return;
     const newDatePart = `${year}-${pad(month)}-${pad(dayNum)}`;
@@ -214,98 +183,18 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
     onChange(`${newDatePart}T${curTime}`);
   };
 
-  // Cuộn & chọn Tháng (thủ công bằng chuột / vuốt chạm)
-  const handleMonthScroll = () => {
-    if (isProgrammaticScrollRef.current || !monthsScrollRef.current) return;
-    if (monthScrollTimerRef.current) clearTimeout(monthScrollTimerRef.current);
-    monthScrollTimerRef.current = setTimeout(() => {
-      if (!monthsScrollRef.current || isProgrammaticScrollRef.current) return;
-      const scrollTop = monthsScrollRef.current.scrollTop;
-      const idx = Math.min(11, Math.max(0, Math.round(scrollTop / ITEM_HEIGHT)));
-      if (idx !== month - 1) {
-        const targetMonth = idx + 1;
-        const daysInTargetMonth = new Date(year, targetMonth, 0).getDate();
-        const currentDay = datePart ? parseInt(datePart.split('-')[2], 10) : 1;
-        const targetDay = Math.min(currentDay, daysInTargetMonth);
-        setCurrentViewDate(new Date(year, idx, targetDay));
-
-        const newDatePart = `${year}-${pad(targetMonth)}-${pad(targetDay)}`;
-        if (dateOnly) {
-          onChange(newDatePart);
-        } else {
-          onChange(`${newDatePart}T${pad(activeHour)}:${pad(activeMinute)}`);
-        }
-      }
-    }, 90);
-  };
-
-  // Cuộn & chọn Năm (thủ công bằng chuột / vuốt chạm)
-  const handleYearScroll = () => {
-    if (isProgrammaticScrollRef.current || !yearsScrollRef.current) return;
-    if (yearScrollTimerRef.current) clearTimeout(yearScrollTimerRef.current);
-    yearScrollTimerRef.current = setTimeout(() => {
-      if (!yearsScrollRef.current || isProgrammaticScrollRef.current) return;
-      const scrollTop = yearsScrollRef.current.scrollTop;
-      const idx = Math.min(YEARS.length - 1, Math.max(0, Math.round(scrollTop / ITEM_HEIGHT)));
-      const targetYear = YEARS[idx];
-      if (targetYear !== undefined && targetYear !== year) {
-        const daysInTargetMonth = new Date(targetYear, month, 0).getDate();
-        const currentDay = datePart ? parseInt(datePart.split('-')[2], 10) : 1;
-        const targetDay = Math.min(currentDay, daysInTargetMonth);
-        setCurrentViewDate(new Date(targetYear, month - 1, targetDay));
-
-        const newDatePart = `${targetYear}-${pad(month)}-${pad(targetDay)}`;
-        if (dateOnly) {
-          onChange(newDatePart);
-        } else {
-          onChange(`${newDatePart}T${pad(activeHour)}:${pad(activeMinute)}`);
-        }
-      }
-    }, 90);
-  };
-
-  const handleSelectMonth = (mIdx: number) => {
-    isProgrammaticScrollRef.current = true;
-    if (monthsScrollRef.current) {
-      monthsScrollRef.current.scrollTo({ top: mIdx * ITEM_HEIGHT, behavior: 'smooth' });
-    }
-    const targetMonth = mIdx + 1;
-    const daysInTargetMonth = new Date(year, targetMonth, 0).getDate();
+  const handleMonthYearChange = (nextYear: number, nextMonth: number) => {
+    const daysInTargetMonth = new Date(nextYear, nextMonth, 0).getDate();
     const currentDay = datePart ? parseInt(datePart.split('-')[2], 10) : 1;
     const targetDay = Math.min(currentDay, daysInTargetMonth);
-    setCurrentViewDate(new Date(year, mIdx, targetDay));
+    setCurrentViewDate(new Date(nextYear, nextMonth - 1, targetDay));
 
-    const newDatePart = `${year}-${pad(targetMonth)}-${pad(targetDay)}`;
+    const newDatePart = `${nextYear}-${pad(nextMonth)}-${pad(targetDay)}`;
     if (dateOnly) {
       onChange(newDatePart);
     } else {
       onChange(`${newDatePart}T${pad(activeHour)}:${pad(activeMinute)}`);
     }
-    setTimeout(() => {
-      isProgrammaticScrollRef.current = false;
-    }, 250);
-  };
-
-  const handleSelectYear = (targetYear: number) => {
-    isProgrammaticScrollRef.current = true;
-    const yIdx = targetYear - START_YEAR;
-    if (yearsScrollRef.current) {
-      yearsScrollRef.current.scrollTo({ top: yIdx * ITEM_HEIGHT, behavior: 'smooth' });
-    }
-    const daysInTargetMonth = new Date(targetYear, month, 0).getDate();
-    const currentDay = datePart ? parseInt(datePart.split('-')[2], 10) : 1;
-    const targetDay = Math.min(currentDay, daysInTargetMonth);
-    setCurrentViewDate(new Date(targetYear, month - 1, targetDay));
-
-    const newDatePart = `${targetYear}-${pad(month)}-${pad(targetDay)}`;
-    if (dateOnly) {
-      onChange(newDatePart);
-    } else {
-      onChange(`${newDatePart}T${pad(activeHour)}:${pad(activeMinute)}`);
-    }
-    setTimeout(() => {
-      isProgrammaticScrollRef.current = false;
-    }, 250);
   };
 
   // Wheel scroll handlers cho Giờ & Phút (thủ công)
@@ -479,67 +368,17 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
 
               {/* KHI SỔ XUỐNG: BÁNH XE THÁNG VÀ NĂM CÓ CỤC ĐEN CỐ ĐỊNH, ẨN TOÀN BỘ THANH CUỘN */}
               {isMonthYearOpen ? (
-                <div className="relative h-[210px] w-full overflow-hidden flex justify-center items-center select-none">
-                  {/* CỤC ĐEN CỐ ĐỊNH Ở CHÍNH GIỮA */}
-                  <div className="absolute inset-x-1 top-[85px] h-10 rounded-xl bg-circle-charcoal dark:bg-circle-primary shadow-lg pointer-events-none z-0 border border-white/10" />
-
-                  {/* Cột Tháng (Tháng 01 - Tháng 12) - ẨN 100% THANH CUỘN */}
-                  <div
-                    ref={monthsScrollRef}
-                    onScroll={handleMonthScroll}
-                    className="h-full w-24 overflow-y-auto snap-y snap-mandatory z-10 text-center py-0 scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-                  >
-                    <div className="h-[85px] shrink-0 pointer-events-none" />
-                    {MONTH_NAMES.map((mName, idx) => {
-                      const isSelected = idx === month - 1;
-                      return (
-                        <div
-                          key={mName}
-                          onClick={() => handleSelectMonth(idx)}
-                          className={`h-10 flex items-center justify-center snap-center text-sm font-bold transition-all cursor-pointer ${
-                            isSelected
-                              ? 'text-white dark:text-circle-charcoal scale-105'
-                              : 'text-circle-slate dark:text-circle-dark-muted opacity-30 hover:opacity-80 scale-90'
-                          }`}
-                        >
-                          {mName}
-                        </div>
-                      );
-                    })}
-                    <div className="h-[85px] shrink-0 pointer-events-none" />
-                  </div>
-
-                  {/* Dấu gạch chéo phân cách */}
-                  <div className="z-10 font-bold text-sm text-white/70 dark:text-circle-charcoal/70 pointer-events-none px-1">
-                    /
-                  </div>
-
-                  {/* Cột Năm (Cố định từ START_YEAR đến END_YEAR) - ẨN 100% THANH CUỘN */}
-                  <div
-                    ref={yearsScrollRef}
-                    onScroll={handleYearScroll}
-                    className="h-full w-20 overflow-y-auto snap-y snap-mandatory z-10 text-center py-0 scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-                  >
-                    <div className="h-[85px] shrink-0 pointer-events-none" />
-                    {YEARS.map((y) => {
-                      const isSelected = y === year;
-                      return (
-                        <div
-                          key={y}
-                          onClick={() => handleSelectYear(y)}
-                          className={`h-10 flex items-center justify-center snap-center text-sm font-bold transition-all cursor-pointer ${
-                            isSelected
-                              ? 'text-white dark:text-circle-charcoal scale-105'
-                              : 'text-circle-slate dark:text-circle-dark-muted opacity-30 hover:opacity-80 scale-90'
-                          }`}
-                        >
-                          {y}
-                        </div>
-                      );
-                    })}
-                    <div className="h-[85px] shrink-0 pointer-events-none" />
-                  </div>
-                </div>
+                <MonthYearWheelPicker
+                  month={month}
+                  year={year}
+                  open={isMonthYearOpen}
+                  onMonthChange={(monthIndex) =>
+                    handleMonthYearChange(year, monthIndex + 1)
+                  }
+                  onYearChange={(selectedYear) =>
+                    handleMonthYearChange(selectedYear, month)
+                  }
+                />
               ) : (
                 /* CHẾ ĐỘ XEM NGÀY (Lưới lịch tiêu chuẩn) */
                 <div className="h-[210px] flex flex-col justify-start">
