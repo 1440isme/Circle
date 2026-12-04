@@ -618,7 +618,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
           }
         }}
         title={t.common.delete}
-        description={locale === 'vi' ? 'Gỡ bỏ lời nhắn ẩn danh này khỏi vòng tròn?' : 'Remove this anonymous note from the circle?'}
+        description={t.collab.anonymousRemoveConfirm}
         confirmLabel={t.common.delete}
         variant="danger"
         isLoading={deleteMutation.isPending}

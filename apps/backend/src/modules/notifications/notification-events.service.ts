@@ -62,7 +62,7 @@ export class NotificationEventsService {
         ...(inviteCode ? { inviteCode } : { recipientBoundInvite: true }),
       };
       const text = getNotificationText(NotificationType.CIRCLE_INVITE, metadata, 'vi');
-      const title = text?.title || 'Lời mời tham gia Vòng tròn';
+      const title = text?.title || 'Lời mời tham gia nhóm';
       const content = text?.content || `Bạn nhận được lời mời tham gia ${circle.name}.`;
 
       const deliveries = await Promise.allSettled(

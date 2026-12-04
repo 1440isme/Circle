@@ -8769,7 +8769,8 @@
   - **Error Description:** Windows PowerShell replaced Vietnamese characters in the first generated locale edit.
   - **Root Cause:** The script passed non-ASCII text to Python through an input stream using the default Windows encoding.
   - **Resolution / Fix:** Rewrote the affected strings using Unicode escapes and verified the resulting UTF-8 text.
-- **Commit:** Pending
+- **Follow-up:** Updated the invitation confirmation and standardized Vietnamese user-facing group terminology.
+- **Commit:** bfccd34 (flow); copy follow-up pending
 - **PR:** Pending
 
 ---

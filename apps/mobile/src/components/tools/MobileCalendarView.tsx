@@ -617,7 +617,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
         setIsSharingToChat(eventId);
         Haptics.selectionAsync();
         await shareCalendarEventToChatApi(circleId, eventId);
-        Alert.alert('Thành công', 'Đã chia sẻ thẻ sự kiện vào kênh Chat của Vòng tròn');
+        Alert.alert(t.collab.shareToChatSuccess);
       } catch (err: any) {
         Alert.alert('Lỗi', err.message || 'Không thể chia sẻ sự kiện vào chat');
       } finally {

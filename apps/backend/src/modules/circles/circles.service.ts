@@ -1410,7 +1410,7 @@ export class CirclesService {
 
     const caller = circle.members[0];
     if (!caller || caller.role !== MemberRole.OWNER) {
-      throw new ForbiddenException(t.circle.ownerCannotLeaveMustTransfer || 'Chỉ trưởng nhóm mới có quyền giải tán Vòng tròn');
+      throw new ForbiddenException(t.circle.ownerCannotLeaveMustTransfer || 'Chỉ trưởng nhóm mới có quyền giải tán nhóm');
     }
 
     await this.prisma.circle.update({
@@ -1423,7 +1423,7 @@ export class CirclesService {
     return {
       success: true,
       statusCode: 200,
-      message: t.circle.deleteCircleSuccess || 'Đã giải tán Vòng tròn thành công!',
+      message: t.circle.deleteCircleSuccess || 'Đã giải tán nhóm thành công!',
     };
   }
 

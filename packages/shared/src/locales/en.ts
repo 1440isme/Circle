@@ -864,7 +864,7 @@ export const en: TranslationDictionary = {
     addMembersTitle: 'Invite People to Circle',
     addMembersSubtitle: 'Search for people to invite to this Circle',
     addMembersSubmit: 'Send Invitations',
-    addMembersSuccess: 'Invitations sent.',
+    addMembersSuccess: 'Group invitations sent.',
     noSelectableFriends: 'No matching users found',
     personalPrivacyTitle: 'Personal Preferences',
     personalPrivacySubtitle: 'Your privacy and notification preferences in this Circle',

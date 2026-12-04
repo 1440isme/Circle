@@ -55,7 +55,7 @@ export class CallsController {
     this.callsGateway.broadcastIncomingCall(circleId, {
       callSessionId: result.callSession.id,
       circleId,
-      circleName: result.callSession.circle?.name || 'Vòng tròn',
+      circleName: result.callSession.circle?.name || 'Nhóm',
       callType: result.callSession.callType,
       caller: {
         userId: user.id,

@@ -147,7 +147,7 @@ export const CreateCircleModal: React.FC = () => {
         return prev.filter((u) => u.id !== targetUser.id);
       } else {
         if (prev.length >= 99) {
-          setServerError('Vòng tròn đạt giới hạn tối đa 100 thành viên');
+          setServerError(t.circle.circleFull);
           return prev;
         }
         saveLocalRecentUser(targetUser, user?.id);
