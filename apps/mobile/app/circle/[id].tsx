@@ -113,7 +113,13 @@ export default function CircleWorkspaceScreen() {
   const { data: activeCallSession, refetch: refetchActiveCall } = useActiveCallQuery(circleId);
   const initiateCallMutation = useInitiateCallMutation();
 
-  const currentChannelId = circle?.channels?.find((channel) => channel.id === channelId)?.id ?? circle?.channels?.[0]?.id ?? null;
+  const [toolMessageTarget, setToolMessageTarget] = useState<{ id: string; channelId?: string | null; request: number } | null>(null);
+  const requestedChannelId = toolMessageTarget?.channelId ?? channelId;
+  const currentChannelId = circle?.channels?.find((channel) => channel.id === requestedChannelId)?.id ?? circle?.channels?.[0]?.id ?? null;
+
+  useEffect(() => {
+    setToolMessageTarget(null);
+  }, [circleId, channelId, messageId]);
 
   // Section & Nav State
   const [activeSection, setActiveSection] = useState<WorkspaceSection>(() => {
@@ -518,7 +524,8 @@ export default function CircleWorkspaceScreen() {
             circleId={circleId}
             circle={circle}
             channelId={currentChannelId}
-            notificationMessageId={messageId}
+            notificationMessageId={toolMessageTarget?.id ?? messageId}
+            messageJumpRequest={toolMessageTarget?.request}
             members={members}
             currentCircleMember={currentCircleMember}
             currentCircleTheme={(circle as any).themeColor || (circle as any).theme || 'sage'}
@@ -665,7 +672,16 @@ export default function CircleWorkspaceScreen() {
             {selectedTool === 'album' ? (
               <MobileAlbumsView
                 circleId={circleId}
+                channelIds={circle?.channels?.map((channel) => channel.id)}
                 onBack={handleHierarchicalBack}
+                onViewSource={(sourceMessageId, sourceChannelId) => {
+                  setToolMessageTarget((previous) => ({
+                    id: sourceMessageId,
+                    channelId: sourceChannelId,
+                    request: (previous?.request ?? 0) + 1,
+                  }));
+                  handleSectionSelect('chat');
+                }}
                 onRegisterBack={(handler) => {
                   toolSubLevelBackRef.current = handler;
                 }}

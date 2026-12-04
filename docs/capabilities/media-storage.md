@@ -89,3 +89,10 @@ To keep storage costs optimal and eliminate orphaned binaries from aborted uploa
 - Folders such as `albums/`, `avatars/`, `chat/`, `files/` contain canonical media referenced by PostgreSQL records.
 - Deletion is triggered through application cascade handlers (e.g. `deletePhoto`, `deleteAlbum`) or optional periodic reconciliation scripts comparing R2 object keys against database URIs.
 
+
+## Circle Media, Files & Links
+
+- `GET /api/v1/circles/:circleId/media-hub?tab=media|files|links` requires Circle membership. Pages contain up to 30 matching items and return `nextCursor` and `hasAny`. Omit the cursor for the first page. Requests without a tab keep the legacy three-array response and the shared window of 300 candidate messages.
+- Supply `senderId`, `from` (inclusive), `to` (exclusive for ISO timestamps), `q` for links and files, or `fileType` for files. Calendar dates without timestamps remain inclusive. The clients send their local day boundaries as ISO timestamps.
+- A sender payload exposes only the member ID, account ID, nickname, display name and avatar. Media items specify `mediaKind` as `image` or `video`.
+- An open preview resolves its selected ID against live query data and closes after removal or a failed access check.

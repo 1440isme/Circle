@@ -451,6 +451,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const hasReactions =
     message.reactionCounts && Object.keys(message.reactionCounts).length > 0;
 
+  const highlightClass = isHighlighted ? 'ring-2 ring-circle-primary dark:ring-circle-dark-primary' : '';
+  const hasLinkCard = Boolean(linkPreview && (linkPreview.title || linkPreview.description || linkPreview.image));
+  const highlightAttachment = Boolean((isImageAttachment && attachment.url) || isFileMessage || hasLinkCard);
+
   if (isCalendarEvent && calendarEventData) {
     const senderName =
       message.sender?.nickname ||
@@ -461,7 +465,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     const senderAvatar = message.sender?.user?.profile?.avatarUrl || null;
 
     return (
-      <div id={`message-${message.id}`} className="w-full flex justify-center my-3 px-2">
+      <div id={`message-${message.id}`} className={`w-full flex justify-center my-3 px-2 ${highlightClass}`}>
         <CalendarEventChatEmbed
           eventData={calendarEventData}
           isSenderMe={isSenderMe}
@@ -477,7 +481,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   if (isGroupPoll && groupPollData) {
     return (
-      <div id={`message-${message.id}`} className="w-full flex justify-center my-3 px-2">
+      <div id={`message-${message.id}`} className={`w-full flex justify-center my-3 px-2 ${highlightClass}`}>
         <ChatPollCard
           circleId={activeCircleId || ''}
           pollId={groupPollData.pollId}
@@ -491,7 +495,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   if (isLiveWheel && liveWheelData) {
     return (
-      <div id={`message-${message.id}`} className="w-full flex justify-center my-3 px-2">
+      <div id={`message-${message.id}`} className={`w-full flex justify-center my-3 px-2 ${highlightClass}`}>
         <LiveWheelChatEmbed
           payload={liveWheelData}
           circleId={activeCircleId || ''}
@@ -503,7 +507,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   if (isPlanningSheet && planningSheetData) {
     return (
-      <div id={`message-${message.id}`} className="w-full flex justify-center my-3 px-2">
+      <div id={`message-${message.id}`} className={`w-full flex justify-center my-3 px-2 ${highlightClass}`}>
         <ChatPlanningCard
           sheetData={planningSheetData}
           isSenderMe={isSenderMe}
@@ -607,10 +611,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             isBorderlessMessage
               ? 'p-0 bg-transparent border-0 shadow-none'
               : 'px-4 py-2.5 shadow-sm ' + (isSenderMe ? 'msg-bubble-me' : 'msg-bubble-other')
-          } ${message.isPinned ? 'ring-2 ring-amber-400/40' : ''} ${
-            isHighlighted
-              ? 'ring-2 ring-circle-primary dark:ring-circle-dark-primary shadow-xl scale-[1.02] bg-circle-primary/15 transition-all duration-300 animate-pulse'
-              : ''
+          } ${message.isPinned && !isHighlighted ? 'ring-2 ring-amber-400/40' : ''} ${
+            highlightAttachment ? '' : highlightClass
           }`}
         >
           {/* Reply Quote Banner - Click to jump smoothly to replied message */}
@@ -670,7 +672,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
           {/* Moment Card Chat Embed (Đồng bộ chuẩn vuông 1:1, PiP, góc trên phải với app) */}
           {isMomentReply && attachment.url && (
-            <div className={message.content ? 'mb-1.5' : ''} onClick={(e) => e.stopPropagation()}>
+            <div className={`rounded-2xl ${message.content ? 'mb-1.5' : ''} ${highlightClass}`} onClick={(e) => e.stopPropagation()}>
               <MomentCardChatEmbed
                 fileUrl={attachment.url}
                 metadata={momentMeta}
@@ -777,7 +779,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               }`}
             >
               {renderContentWithMentions(message.content)}
-              {linkPreview && (linkPreview.title || linkPreview.description || linkPreview.image) && (
+              {linkPreview && hasLinkCard && (
                 <a
                   href={linkPreview.url}
                   target="_blank"
@@ -787,7 +789,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                     isSenderMe
                       ? 'bg-black/10 dark:bg-white/10 border-black/10 dark:border-white/15'
                       : 'bg-circle-canvas/80 dark:bg-circle-dark-canvas border-circle-hairline dark:border-circle-dark-border'
-                  }`}
+                  } ${highlightClass}`}
                 >
                   {linkPreview.image && (
                     <div className="w-full max-h-40 overflow-hidden bg-black/5 dark:bg-white/5">
@@ -833,7 +835,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               <button
                 type="button"
                 onClick={handleOpenPreview}
-                className="group/img relative max-w-sm overflow-hidden rounded-2xl border border-white/20 dark:border-black/20 shadow-sm hover:opacity-95 transition-opacity block cursor-pointer"
+                className={`group/img relative max-w-sm overflow-hidden rounded-2xl border border-white/20 dark:border-black/20 shadow-sm hover:opacity-95 transition-opacity block cursor-pointer ${highlightClass}`}
               >
                 <img
                   src={attachment.url}
@@ -861,7 +863,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                   handleOpenPreview();
                 }
               }}
-              className={`${message.content ? 'mt-1.5' : ''} inline-flex items-center gap-3 rounded-2xl p-3 max-w-sm shadow-sm bg-white dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-border text-circle-charcoal dark:text-circle-dark-text hover:border-circle-primary/50 transition-all cursor-pointer text-left active:scale-[0.99]`}
+              className={`${message.content ? 'mt-1.5' : ''} inline-flex items-center gap-3 rounded-2xl p-3 max-w-sm shadow-sm bg-white dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-border text-circle-charcoal dark:text-circle-dark-text hover:border-circle-primary/50 transition-all cursor-pointer text-left active:scale-[0.99] ${highlightClass}`}
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-circle-primary/10 text-circle-primary dark:text-circle-dark-primary">
                 <FileText className="h-4 w-4" />

@@ -847,6 +847,7 @@ export class ChatService {
 
     const formatted = this.formatMessage(recalled, member.id);
     this.chatGateway.broadcastMessageRecalled(message.channelId, messageId, formatted);
+    this.chatGateway.broadcastMediaHubChanged(message.channel.circleId, { messageId });
 
     return {
       success: true,
@@ -975,6 +976,7 @@ export class ChatService {
       }).catch(() => {});
 
       // Broadcast channel cleared event to all members in channel
+      this.chatGateway.broadcastMediaHubChanged(channel.circleId, { channelId });
       this.chatGateway.broadcastChannelCleared(channelId, {
         channelId,
         mode: 'EVERYONE',

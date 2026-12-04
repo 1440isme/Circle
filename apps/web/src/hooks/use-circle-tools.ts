@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isMediaHubAccessError } from '@circle/shared';
+import { useAuth } from '../context/AuthContext';
+import { useEffect } from 'react';
+import { getSocket } from '../lib/socket';
+import { removeRecalledMedia, mediaHubSearchParams } from '@circle/shared';
+import { useMutation, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { apiRequest } from '../lib/api';
 import {
   SharedAlbumEntity,
@@ -39,7 +44,9 @@ import {
   CreatePollInput,
   UpdatePollInput,
   VotePollInput,
-  MediaHubResponse,
+  MediaHubChange,
+  MediaHubPage,
+  MediaHubQuery,
 } from '@circle/types';
 
 export const TOOLS_KEYS = {
@@ -70,15 +77,54 @@ export const TOOLS_KEYS = {
 // 1. SHARED ALBUMS HOOKS (UC14)
 // =============================================================================
 
-export function useMediaHubQuery(circleId: string | null) {
-  return useQuery({
-    queryKey: TOOLS_KEYS.mediaHub(circleId || ''),
-    queryFn: async () => {
-      if (!circleId) return null;
-      const res = await apiRequest<MediaHubResponse>(`/circles/${circleId}/media-hub`);
+export function useMediaHubQuery(circleId: string, query: MediaHubQuery, enabled = true) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!circleId || !user?.id) return;
+    const socket = getSocket();
+    if (!socket) return;
+    const refresh = () => { void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.mediaHub(circleId) }); };
+    const onChange = (change: MediaHubChange) => {
+      if (change.circleId !== circleId) return;
+      if ('albumId' in change) {
+        queryClient.setQueryData<SharedAlbumEntity>(
+          TOOLS_KEYS.albumDetail(circleId, change.albumId),
+          (album) => album && ({
+            ...album,
+            photos: change.photoId ? album.photos?.filter((photo) => photo.id !== change.photoId) : [],
+          }),
+        );
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
+        return;
+      }
+      queryClient.setQueriesData<InfiniteData<MediaHubPage>>(
+        { queryKey: TOOLS_KEYS.mediaHub(circleId) },
+        (data) => data && ({
+          ...data, pages: data.pages.map((page) => ({ ...page, ...removeRecalledMedia(page, change.messageId, change.channelId) })),
+        }),
+      );
+      refresh();
+    };
+    socket.on('circle:media-hub-changed', onChange);
+    socket.on('connect', refresh);
+    return () => {
+      socket.off('circle:media-hub-changed', onChange);
+      socket.off('connect', refresh);
+    };
+  }, [circleId, user?.id, queryClient]);
+
+  return useInfiniteQuery({
+    queryKey: [...TOOLS_KEYS.mediaHub(circleId), user?.id, query],
+    queryFn: async ({ pageParam }) => {
+      const params = mediaHubSearchParams({ ...query, cursor: pageParam });
+      const res = await apiRequest<MediaHubPage>(`/circles/${circleId}/media-hub?${params}`);
       return res.data;
     },
-    enabled: !!circleId,
+    retry: (count, error) => !isMediaHubAccessError(error) && count < 3,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: enabled && Boolean(circleId && user?.id),
   });
 }
 

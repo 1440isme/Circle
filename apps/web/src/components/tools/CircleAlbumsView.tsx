@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+
+import React, { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
 import {
   Image as ImageIcon,
+  Play,
   Plus,
   Trash2,
   Download,
@@ -31,11 +34,13 @@ import {
   MessageSquare,
   EyeOff,
 } from 'lucide-react';
+import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, type MediaHubFileType } from '@circle/shared';
+import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import { useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
-import { apiRequest } from '../../lib/api';
+import { useRecallMessageMutation } from '../../hooks/use-chat-queries';
+import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
 import { MediaPreviewModal, downloadFileToDevice } from '../ui/MediaPreviewModal';
 import {
   useAlbumsQuery,
@@ -48,9 +53,27 @@ import {
   useMediaHubQuery,
   TOOLS_KEYS,
 } from '../../hooks/use-circle-tools';
+import { useAuth } from '../../context/AuthContext';
 import { useUploadMedia } from '../../hooks/use-upload-media';
-import { PhotoEntity } from '@circle/types';
 import { ConfirmModal } from '../ui/ConfirmModal';
+
+function HubMediaThumbnail({ url, video, label, playLabel }: { url: string; video: boolean; label: string; playLabel: string }) {
+  const container = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!video || !container.current) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(Boolean(entry?.isIntersecting)), { rootMargin: '120px' });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, [video]);
+  if (!video) return <img src={url} alt={label} loading="lazy" className="h-full w-full object-cover" />;
+  return (
+    <div ref={container} className="relative h-full w-full" role="img" aria-label={playLabel}>
+      {visible && <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full object-cover" />}
+      <Play className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-md" />
+    </div>
+  );
+}
 
 interface CircleAlbumsViewProps {
   circleId: string;
@@ -58,14 +81,21 @@ interface CircleAlbumsViewProps {
 
 type HubTab = 'media' | 'links' | 'files';
 
-export type FileTypeFilter =
-  | 'ALL'
-  | 'PDF'
-  | 'WORD'
-  | 'EXCEL'
-  | 'CANVA'
-  | 'ARCHIVES'
-  | 'OTHER';
+interface HubPreviewItem {
+  id: string;
+  messageId?: string | null;
+  channelId?: string | null;
+  senderId?: string | null;
+  url: string;
+  mediaKind?: 'image' | 'video';
+  fileName?: string | null;
+  fileSize?: number | null;
+  senderName?: string | null;
+  senderAvatar?: string | null;
+  sentAt?: string | Date | null;
+}
+
+export type FileTypeFilter = MediaHubFileType;
 
 // =========================================================================
 // SUBCOMPONENT: MEDIA ITEM ACTION MENU (3-DOTS POPUP)
@@ -73,10 +103,10 @@ export type FileTypeFilter =
 interface MediaItemActionMenuProps {
   type: 'media' | 'link' | 'file';
   onCopy?: () => void;
-  onViewOriginal: () => void;
+  onViewOriginal?: () => void;
   onDownload?: () => void;
   onDeleteForMe: () => void;
-  onRecall: () => void;
+  onRecall?: () => void;
   onClose: () => void;
   t: any;
 }
@@ -129,17 +159,19 @@ const MediaItemActionMenu: React.FC<MediaItemActionMenuProps> = ({
       )}
 
       {/* 2. Xem tin nhắn gốc */}
-      <button
-        type="button"
-        onClick={() => {
-          onViewOriginal();
-          onClose();
-        }}
-        className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-left transition-colors cursor-pointer"
-      >
-        <MessageSquare className="h-4 w-4 text-circle-slate dark:text-circle-dark-muted shrink-0" />
-        <span>{t.collab.actionViewOriginalMessage}</span>
-      </button>
+      {onViewOriginal && (
+        <button
+          type="button"
+          onClick={() => {
+            onViewOriginal();
+            onClose();
+          }}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-left transition-colors cursor-pointer"
+        >
+          <MessageSquare className="h-4 w-4 text-circle-slate dark:text-circle-dark-muted shrink-0" />
+          <span>{t.collab.actionViewOriginalMessage}</span>
+        </button>
+      )}
 
       {/* 3. Lưu về máy (Chỉ cho media và file) */}
       {(type === 'media' || type === 'file') && onDownload && (
@@ -172,17 +204,19 @@ const MediaItemActionMenu: React.FC<MediaItemActionMenuProps> = ({
       </button>
 
       {/* 5. Thu hồi */}
-      <button
-        type="button"
-        onClick={() => {
-          onRecall();
-          onClose();
-        }}
-        className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-left transition-colors cursor-pointer"
-      >
-        <Trash2 className="h-4 w-4 text-rose-500 shrink-0" />
-        <span>{t.collab.actionRecall}</span>
-      </button>
+      {onRecall && (
+        <button
+          type="button"
+          onClick={() => {
+            onRecall();
+            onClose();
+          }}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-left transition-colors cursor-pointer"
+        >
+          <Trash2 className="h-4 w-4 text-rose-500 shrink-0" />
+          <span>{t.collab.actionRecall}</span>
+        </button>
+      )}
     </div>
   );
 };
@@ -781,29 +815,19 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
 
 export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) => {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
-  const setNotificationMessageId = useCircleStore((s) => s.setNotificationMessageId);
-  const setActiveChannelId = useCircleStore((s) => s.setActiveChannelId);
+  const { user } = useAuth();
+  const [openPreviewMenuId, setOpenPreviewMenuId] = useState<string | null>(null);
 
   // 3-dots dropdown menu state
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  // Hidden items for "Xoá ở phía tôi"
-  const [hiddenItemIds, setHiddenItemIds] = useState<Set<string>>(() => {
-    if (typeof window === 'undefined') return new Set();
-    try {
-      const stored = localStorage.getItem(`circle_mediahub_hidden_${circleId}`);
-      if (stored) return new Set(JSON.parse(stored));
-    } catch {}
-    return new Set();
-  });
-
-  // Modals for Delete For Me and Recall
-  const [pendingDeleteForMeItem, setPendingDeleteForMeItem] = useState<{ id: string; messageId?: string | null } | null>(null);
-  const [pendingRecallItem, setPendingRecallItem] = useState<{ id: string; messageId?: string | null } | null>(null);
-  const [isRecalling, setIsRecalling] = useState(false);
+  type SourceItem = { id: string; messageId?: string | null; channelId?: string | null };
+  const [pendingDeleteForMeItem, setPendingDeleteForMeItem] = useState<SourceItem | null>(null);
+  const [pendingRecallItem, setPendingRecallItem] = useState<SourceItem | null>(null);
+  const recallMessage = useRecallMessageMutation(undefined, circleId);
+  const isRecalling = recallMessage.isPending;
 
   const [activeTab, setActiveTab] = useState<HubTab>('media');
   const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
@@ -841,12 +865,11 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
-  const [selectedPhoto, setSelectedPhoto] = useState<PhotoEntity | any | null>(null);
 
   const [albumError, setAlbumError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [confirmDeleteAlbumId, setConfirmDeleteAlbumId] = useState<string | null>(null);
-  const [confirmDeletePhotoId, setConfirmDeletePhotoId] = useState<string | null>(null);
+  const [pendingAlbumRecallId, setPendingAlbumRecallId] = useState<string | null>(null);
   const [brokenCovers, setBrokenCovers] = useState<Record<string, boolean>>({});
 
   const [failedUploadFiles, setFailedUploadFiles] = useState<File[]>([]);
@@ -854,65 +877,69 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [previewHubFile, setPreviewHubFile] = useState<{
-    url: string;
-    fileName?: string | null;
-    fileSize?: number | null;
-    senderName?: string | null;
-    senderAvatar?: string | null;
-    sentAt?: string | Date | null;
-    items?: Array<{
-      url: string;
-      fileName?: string | null;
-      fileSize?: number | null;
-      senderName?: string | null;
-      senderAvatar?: string | null;
-      sentAt?: string | Date | null;
-    }>;
-    index?: number;
-  } | null>(null);
-
-  const handlePreviewStep = (delta: -1 | 1) => {
-    setPreviewHubFile((prev) => {
-      if (!prev?.items || prev.index === undefined) return prev;
-      const nextIndex = prev.index + delta;
-      if (nextIndex < 0 || nextIndex >= prev.items.length) return prev;
-      const nextItem = prev.items[nextIndex];
-      return {
-        ...nextItem,
-        items: prev.items,
-        index: nextIndex,
-      };
-    });
+  const [previewHubId, setPreviewHubId] = useState<string | null>(null);
+  const closeHubPreview = () => {
+    setOpenPreviewMenuId(null);
+    setPreviewHubId(null);
   };
 
   const { data: albums = [], isLoading: isLoadingAlbums } = useAlbumsQuery(circleId);
-  const { data: albumDetail, isLoading: isLoadingDetail } = useAlbumDetailQuery(
+  const { data: albumDetail, isLoading: isLoadingDetail, isError: isAlbumDetailError } = useAlbumDetailQuery(
     circleId,
     selectedAlbumId,
   );
-  const { data: mediaHub, isLoading: isLoadingHub } = useMediaHubQuery(circleId);
-  const mediaItems = mediaHub?.media || [];
-  const linkItems = mediaHub?.links || [];
-  const fileItems = mediaHub?.files || [];
+  const hubCache = useQueryClient();
+  const hubAccessScope = `${circleId}:${user?.id ?? ''}`;
+  const [deniedHubScope, setDeniedHubScope] = useState<string | null>(null);
+  const hubAccessBlocked = deniedHubScope === hubAccessScope;
+  const deferredSearch = useDeferredValue(searchQuery);
+  const {
+    data: cachedHubPages, error: hubError, isLoading: isLoadingHub, isError: isMediaHubError, refetch: refetchMediaHub,
+    fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError,
+  } = useMediaHubQuery(circleId, {
+    tab: activeTab,
+    q: activeTab === 'media' ? undefined : deferredSearch.trim().slice(0, 200) || undefined,
+    senderId: selectedSenderId === 'ALL' ? undefined : selectedSenderId,
+    ...mediaHubDateBounds(dateFrom, dateTo),
+    fileType: activeTab === 'files' && selectedFileType !== 'ALL' ? selectedFileType : undefined,
+  }, !hubAccessBlocked);
+  const hubAccessDenied = hubAccessBlocked || isMediaHubAccessError(hubError);
+  const hubPages = hubAccessDenied ? undefined : cachedHubPages;
+  useEffect(() => {
+    if (hubAccessBlocked || !isMediaHubAccessError(hubError)) return;
+    setDeniedHubScope(hubAccessScope);
+    setPreviewHubId(null);
+    setOpenPreviewMenuId(null);
+    setSelectedAlbumId(null);
+    setOpenMenuId(null);
+    setSelectedMediaIds(new Set());
+    setPendingDeleteForMeItem(null);
+    setPendingRecallItem(null);
+    evictMediaHubAfterAccessError(hubCache, TOOLS_KEYS.mediaHub(circleId), hubError);
+  }, [circleId, hubAccessBlocked, hubAccessScope, hubCache, hubError]);
 
-  // Helper: check if a date string/Date falls within [dateFrom, dateTo]
-  const isWithinDateRange = (dateInput?: string | Date | null) => {
-    if (!dateFrom && !dateTo) return true;
-    if (!dateInput) return false;
-    const itemDate = new Date(dateInput).getTime();
-    if (isNaN(itemDate)) return false;
-
-    if (dateFrom) {
-      const fromT = new Date(`${dateFrom}T00:00:00`).getTime();
-      if (itemDate < fromT) return false;
-    }
-    if (dateTo) {
-      const toT = new Date(`${dateTo}T23:59:59.999`).getTime();
-      if (itemDate > toT) return false;
-    }
-    return true;
+  const retryMediaHub = () => {
+    if (hubAccessBlocked) setDeniedHubScope(null);
+    else void refetchMediaHub();
   };
+  const { data: circleMembers } = useCircleMembersQuery(circleId);
+  const mediaItems = useMemo(() => hubPages?.pages.flatMap((page) => page.media) ?? [], [hubPages]);
+  const linkItems = useMemo(() => hubPages?.pages.flatMap((page) => page.links) ?? [], [hubPages]);
+  const fileItems = useMemo(() => hubPages?.pages.flatMap((page) => page.files) ?? [], [hubPages]);
+  const hasUnfilteredHubItems = hubPages?.pages[0]?.hasAny ?? false;
+  const hubUnavailable = hubAccessDenied || (isMediaHubError && !hubPages);
+
+  const accountId = user?.id;
+  const albumHiddenKey = accountId ? `circle_mediahub_hidden_${accountId}_${circleId}` : null;
+  const sourceChannels = new Set(
+    [...mediaItems, ...linkItems, ...fileItems].map((item) => item.channelId).filter((id): id is string => Boolean(id)),
+  );
+  const { ids: hiddenIds, hide: hideLocally } = useLocallyHiddenItems(accountId && albumHiddenKey ? [
+    albumHiddenKey,
+    `circle_mediahub_hidden_${circleId}`,
+    ...Array.from(sourceChannels, (id) => [hiddenMessagesStorageKey(id), hiddenMessagesStorageKey(id, accountId)]).flat(),
+  ] : []);
+  const hiddenItemIds = useMemo(() => new Set(hiddenIds), [hiddenIds]);
 
   const formatDisplayDate = (d: string) => {
     if (!d) return '';
@@ -927,6 +954,14 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       string,
       { id: string; name: string; avatarUrl?: string | null }
     >();
+    circleMembers?.forEach((member) => {
+      const user = member.user;
+      if (user?.id) map.set(user.id, {
+        id: user.id,
+        name: user.profile?.displayName || member.nickname || t.collab.memberDefault,
+        avatarUrl: user.profile?.avatarUrl,
+      });
+    });
     albums.forEach((alb) => {
       const u = alb.creator?.user;
       if (u?.id) {
@@ -968,7 +1003,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       }
     });
     return Array.from(map.values());
-  }, [albums, mediaItems, linkItems, fileItems, t]);
+  }, [circleMembers, albums, mediaItems, linkItems, fileItems, t]);
 
   // Unique senders for photos inside current Album
   const albumSenders = useMemo(() => {
@@ -992,6 +1027,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   const filteredAlbumPhotos = useMemo(() => {
     if (!albumDetail?.photos) return [];
     return albumDetail.photos.filter((photo) => {
+      if (hiddenItemIds.has(photo.id)) return false;
       if (
         selectedAlbumSenderId !== 'ALL' &&
         photo.uploaderId !== selectedAlbumSenderId
@@ -1007,7 +1043,21 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       }
       return true;
     });
-  }, [albumDetail?.photos, selectedAlbumSenderId, albumDateFrom, albumDateTo]);
+  }, [albumDetail?.photos, selectedAlbumSenderId, albumDateFrom, albumDateTo, hiddenItemIds]);
+
+  const selectedAlbumPhotos = filteredAlbumPhotos.filter((photo) => selectedAlbumPhotoIds.has(photo.id));
+  const areAllAlbumPhotosSelected = filteredAlbumPhotos.length > 0
+    && selectedAlbumPhotos.length === filteredAlbumPhotos.length;
+  const canDeleteAlbumSelection = Boolean(user?.id && selectedAlbumPhotos.length > 0
+    && selectedAlbumPhotos.every((photo) => (photo.uploader?.userId || photo.uploader?.user?.id) === user.id));
+
+  useEffect(() => {
+    setSelectedAlbumPhotoIds((previous) => {
+      const visible = new Set(filteredAlbumPhotos.map((photo) => photo.id));
+      const next = new Set([...previous].filter((id) => visible.has(id)));
+      return next.size === previous.size ? previous : next;
+    });
+  }, [filteredAlbumPhotos]);
 
   // Filtered collections (newest first by default)
   // Media tab has NO search input per user requirement, but respects sender and date filters
@@ -1016,7 +1066,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       if (selectedSenderId !== 'ALL' && alb.creator?.user?.id !== selectedSenderId) {
         return false;
       }
-      if (!isWithinDateRange(alb.createdAt || alb.updatedAt)) {
+      if (!isMediaHubDateWithinRange(alb.createdAt || alb.updatedAt, dateFrom, dateTo)) {
         return false;
       }
       return true;
@@ -1028,133 +1078,90 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     });
   }, [albums, selectedSenderId, dateFrom, dateTo]);
 
-  const filteredMediaItems = useMemo(() => {
-    const result = mediaItems.filter((item) => {
-      if (
-        hiddenItemIds.has(item.id) ||
-        (item.messageId && hiddenItemIds.has(item.messageId))
-      ) {
-        return false;
-      }
-      if (selectedSenderId !== 'ALL' && item.uploader?.user?.id !== selectedSenderId) {
-        return false;
-      }
-      if (!isWithinDateRange(item.createdAt)) {
-        return false;
-      }
-      return true;
-    });
-    return result.sort((a, b) => {
-      const timeA = new Date(a.createdAt || '').getTime();
-      const timeB = new Date(b.createdAt || '').getTime();
-      return timeB - timeA;
-    });
-  }, [mediaItems, selectedSenderId, dateFrom, dateTo, hiddenItemIds]);
+  const filteredMediaItems = useMemo(() =>
+    mediaItems.filter((item) => !hiddenItemIds.has(item.id) && !(item.messageId && hiddenItemIds.has(item.messageId))),
+  [mediaItems, hiddenItemIds]);
+  const filteredLinkItems = useMemo(() =>
+    linkItems.filter((item) => !hiddenItemIds.has(item.id) && !(item.messageId && hiddenItemIds.has(item.messageId))),
+  [linkItems, hiddenItemIds]);
+  const filteredFileItems = useMemo(() =>
+    fileItems.filter((item) => !hiddenItemIds.has(item.id) && !(item.messageId && hiddenItemIds.has(item.messageId))),
+  [fileItems, hiddenItemIds]);
 
-  const filteredLinkItems = useMemo(() => {
-    const result = linkItems.filter((item) => {
-      if (
-        hiddenItemIds.has(item.id) ||
-        (item.messageId && hiddenItemIds.has(item.messageId))
-      ) {
-        return false;
-      }
-      if (selectedSenderId !== 'ALL' && item.sender?.user?.id !== selectedSenderId) {
-        return false;
-      }
-      if (!isWithinDateRange(item.sentAt)) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          item.url.toLowerCase().includes(q) ||
-          item.domain.toLowerCase().includes(q)
-        );
-      }
-      return true;
+  useEffect(() => {
+    const visible = new Set(filteredMediaItems.map((item) => item.id));
+    setSelectedMediaIds((current) => {
+      if (!current?.size) return current;
+      const next = new Set([...current].filter((id) => visible.has(id)));
+      return next.size === current.size ? current : next;
     });
-    return result.sort((a, b) => {
-      const timeA = new Date(a.sentAt).getTime();
-      const timeB = new Date(b.sentAt).getTime();
-      return timeB - timeA;
-    });
-  }, [linkItems, selectedSenderId, searchQuery, dateFrom, dateTo, hiddenItemIds]);
+  }, [filteredMediaItems]);
+  const isPreviewOpen = previewHubId !== null;
+  const previewItems = useMemo<HubPreviewItem[]>(() => {
+    if (!isPreviewOpen || hubAccessDenied) return [];
 
-  const filteredFileItems = useMemo(() => {
-    const result = fileItems.filter((item) => {
-      if (
-        hiddenItemIds.has(item.id) ||
-        (item.messageId && hiddenItemIds.has(item.messageId))
-      ) {
-        return false;
-      }
-      if (selectedSenderId !== 'ALL' && item.sender?.user?.id !== selectedSenderId) {
-        return false;
-      }
-      if (!isWithinDateRange(item.sentAt)) {
-        return false;
-      }
-      if (selectedFileType !== 'ALL') {
-        const ext = (item.extension || '').toUpperCase();
-        const fnUpper = (item.fileName || '').toUpperCase();
-        const isCanva =
-          ext === 'CANVA' ||
-          fnUpper.includes('CANVA') ||
-          Boolean(item.fileUrl && item.fileUrl.toLowerCase().includes('canva'));
+    if (selectedAlbumId) {
+      if (isAlbumDetailError) return [];
+      return filteredAlbumPhotos.map((photo) => ({
+        id: photo.id,
+        url: photo.fileUrl,
+        mediaKind: 'image',
+        sentAt: photo.createdAt,
+        senderId: photo.uploader?.userId || photo.uploader?.user?.id,
+        fileName: photo.fileUrl.split(/[?#]/)[0].split('/').pop(),
+        senderName: photo.uploader?.user?.profile?.displayName || photo.uploader?.nickname || t.collab.memberDefault,
+        senderAvatar: photo.uploader?.user?.profile?.avatarUrl,
+      }));
+    }
 
-        if (selectedFileType === 'PDF' && ext !== 'PDF') {
-          return false;
-        }
-        if (selectedFileType === 'WORD' && !['DOC', 'DOCX'].includes(ext)) {
-          return false;
-        }
-        if (selectedFileType === 'EXCEL' && !['XLS', 'XLSX', 'CSV'].includes(ext)) {
-          return false;
-        }
-        if (selectedFileType === 'CANVA' && !isCanva) {
-          return false;
-        }
-        if (
-          selectedFileType === 'ARCHIVES' &&
-          !['ZIP', 'RAR', '7Z', 'TAR', 'GZ'].includes(ext)
-        ) {
-          return false;
-        }
-        if (selectedFileType === 'OTHER') {
-          const standardExts = [
-            'PDF',
-            'DOC',
-            'DOCX',
-            'XLS',
-            'XLSX',
-            'CSV',
-            'ZIP',
-            'RAR',
-            '7Z',
-            'TAR',
-            'GZ',
-          ];
-          if (standardExts.includes(ext) || isCanva) {
-            return false;
-          }
-        }
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          item.fileName.toLowerCase().includes(q) ||
-          (item.extension && item.extension.toLowerCase().includes(q))
-        );
-      }
-      return true;
-    });
-    return result.sort((a, b) => {
-      const timeA = new Date(a.sentAt).getTime();
-      const timeB = new Date(b.sentAt).getTime();
-      return timeB - timeA;
-    });
-  }, [fileItems, selectedSenderId, selectedFileType, searchQuery, dateFrom, dateTo, hiddenItemIds]);
+    if (hubUnavailable) return [];
+    if (activeTab === 'media') {
+      return filteredMediaItems.map((item) => ({
+        id: item.id,
+        messageId: item.messageId,
+        channelId: item.channelId,
+        url: item.fileUrl,
+        fileName: item.fileName,
+        sentAt: item.createdAt,
+        mediaKind: item.mediaKind,
+        senderId: item.uploader?.userId || item.uploader?.user?.id,
+        senderName: item.uploader?.user?.profile?.displayName || item.uploader?.nickname || t.collab.memberDefault,
+        senderAvatar: item.uploader?.user?.profile?.avatarUrl,
+      }));
+    }
+
+    return filteredFileItems.map((item) => ({
+      id: item.id,
+      messageId: item.messageId,
+      channelId: item.channelId,
+      url: item.fileUrl,
+      fileName: item.fileName,
+      fileSize: item.fileSize,
+      sentAt: item.sentAt,
+      senderId: item.sender?.userId || item.sender?.user?.id,
+      senderName: item.sender?.user?.profile?.displayName || item.sender?.nickname || t.collab.memberDefault,
+      senderAvatar: item.sender?.user?.profile?.avatarUrl,
+    }));
+  }, [
+    activeTab, filteredAlbumPhotos, filteredFileItems, filteredMediaItems,
+    hubAccessDenied, hubUnavailable, isAlbumDetailError, isPreviewOpen, selectedAlbumId, t.collab.memberDefault,
+  ]);
+  const previewIndex = previewItems.findIndex((item) => item.id === previewHubId);
+  const previewHubFile = findMediaHubPreview(previewItems, previewHubId);
+  const handlePreviewStep = (delta: -1 | 1) => {
+    setOpenPreviewMenuId(null);
+    setPreviewHubId(previewItems[previewIndex + delta]?.id ?? null);
+  };
+
+  useEffect(() => {
+    if (previewHubId && !previewHubFile) {
+      setPreviewHubId(null);
+      setOpenPreviewMenuId(null);
+    }
+  }, [previewHubId, previewHubFile]);
+
+
+
 
   const createAlbumMutation = useCreateAlbumMutation(circleId);
   const updateAlbumMutation = useUpdateAlbumMutation(circleId);
@@ -1169,7 +1176,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       !isCreateModalOpen &&
       !isConfirmDeleteAlbumOpen &&
       !isEditingAlbumTitle &&
-      !selectedPhoto &&
       !isMediaSelectMode &&
       !isAlbumSelectMode &&
       !openMenuId
@@ -1179,9 +1185,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       if (e.key === 'Escape') {
         if (openMenuId) {
           setOpenMenuId(null);
-        } else if (selectedPhoto) {
-          setSelectedPhoto(null);
-          setConfirmDeletePhotoId(null);
+
         } else if (isConfirmDeleteAlbumOpen) {
           setIsConfirmDeleteAlbumOpen(false);
         } else if (isEditingAlbumTitle) {
@@ -1204,7 +1208,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     isCreateModalOpen,
     isConfirmDeleteAlbumOpen,
     isEditingAlbumTitle,
-    selectedPhoto,
     isMediaSelectMode,
     isAlbumSelectMode,
     openMenuId,
@@ -1354,15 +1357,16 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     }
   };
 
-  const handleDeletePhoto = async (photoId: string) => {
+  const handleRecallAlbumPhoto = async () => {
+    const photo = albumDetail?.photos?.find((item) => item.id === pendingAlbumRecallId);
+    if (!photo || !accountId || (photo.uploader?.userId || photo.uploader?.user?.id) !== accountId) return;
     setAlbumError(null);
     try {
-      await deletePhotoMutation.mutateAsync(photoId);
-      setConfirmDeletePhotoId(null);
-      setSelectedPhoto(null);
-    } catch (err: any) {
-      setAlbumError(err?.message || t.collab.deletePhotoError);
-      setConfirmDeletePhotoId(null);
+      await deletePhotoMutation.mutateAsync(photo.id);
+    } catch (error) {
+      setAlbumError(error instanceof Error ? error.message : t.collab.deletePhotoError);
+    } finally {
+      setPendingAlbumRecallId(null);
     }
   };
 
@@ -1415,20 +1419,11 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   };
 
   const handleDownloadSelectedAlbumPhotos = () => {
-    if (!albumDetail?.photos) return;
-    const selected = albumDetail.photos.filter((p) =>
-      selectedAlbumPhotoIds.has(p.id),
-    );
-    handleDownloadPhotos(selected);
+    void handleDownloadPhotos(selectedAlbumPhotos);
   };
 
   const handleSelectAllAlbumPhotos = () => {
-    if (!albumDetail?.photos) return;
-    if (selectedAlbumPhotoIds.size === albumDetail.photos.length) {
-      setSelectedAlbumPhotoIds(new Set());
-    } else {
-      setSelectedAlbumPhotoIds(new Set(albumDetail.photos.map((p) => p.id)));
-    }
+    setSelectedAlbumPhotoIds(new Set(areAllAlbumPhotosSelected ? [] : filteredAlbumPhotos.map((photo) => photo.id)));
   };
 
   const toggleAlbumPhotoSelect = (id: string) => {
@@ -1441,25 +1436,24 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   };
 
   const handleBatchDeleteAlbumPhotos = () => {
-    if (selectedAlbumPhotoIds.size === 0) return;
+    if (!canDeleteAlbumSelection || isDeletingPhotos) return;
     setIsConfirmBatchDeletePhotosOpen(true);
   };
 
   const handleExecuteBatchDeleteAlbumPhotos = async () => {
+    if (!canDeleteAlbumSelection || isDeletingPhotos) return;
     setIsDeletingPhotos(true);
-    try {
-      await Promise.all(
-        Array.from(selectedAlbumPhotoIds).map((photoId) =>
-          deletePhotoMutation.mutateAsync(photoId),
-        ),
-      );
-      setSelectedAlbumPhotoIds(new Set());
+    const results = await Promise.allSettled(
+      selectedAlbumPhotos.map((photo) => deletePhotoMutation.mutateAsync(photo.id)),
+    );
+    const deleted = new Set(selectedAlbumPhotos.filter((_, index) => results[index]?.status === 'fulfilled').map((photo) => photo.id));
+    setSelectedAlbumPhotoIds((current) => new Set([...current].filter((id) => !deleted.has(id))));
+    setIsConfirmBatchDeletePhotosOpen(false);
+    setIsDeletingPhotos(false);
+    if (deleted.size === selectedAlbumPhotos.length) {
       setIsAlbumSelectMode(false);
-      setIsConfirmBatchDeletePhotosOpen(false);
-    } catch (err: any) {
-      setAlbumError(err?.message || t.collab.deletePhotoError);
-    } finally {
-      setIsDeletingPhotos(false);
+    } else {
+      setAlbumError(t.collab.deletePhotoError);
     }
   };
 
@@ -1515,6 +1509,8 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       }, 2000);
     } catch (err) {
       console.error('Failed to copy link:', err);
+      setImageSearchNotice(t.common.error);
+      setTimeout(() => setImageSearchNotice(null), 3000);
     }
   };
 
@@ -1580,78 +1576,46 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     messageId?: string | null,
   ) => {
     if (!messageId) return;
-    if (circleId) {
-      useCircleStore.getState().setActiveCircleId(circleId);
-    }
+    closeHubPreview();
+    setOpenMenuId(null);
+    const store = useCircleStore.getState();
+    store.setActiveCircleId(circleId);
+    store.setActiveCircleView('chat');
+    if (channelId) store.setActiveChannelId(channelId);
     const params = new URLSearchParams();
     if (channelId) params.set('channelId', channelId);
     params.set('messageId', messageId);
     router.push(`/chat?${params.toString()}`);
   };
 
-  const handleDownloadFile = async (url: string, fileName?: string | null) => {
+  const handleDownloadFile = (url: string, fileName?: string | null) =>
+    downloadFileToDevice(url, fileName || url.split('/').pop() || 'download');
+
+  const handleExecuteDeleteForMe = () => {
+    if (!pendingDeleteForMeItem || !albumHiddenKey || !accountId) return;
+    const { id, messageId, channelId } = pendingDeleteForMeItem;
     try {
-      const res = await fetch(url);
-      const blob = await res.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = fileName || url.split('/').pop() || 'download';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(blobUrl);
+      const key = messageId && channelId ? hiddenMessagesStorageKey(channelId, accountId) : albumHiddenKey;
+      hideLocally(key, messageId || id);
+      setPendingDeleteForMeItem(null);
+      setImageSearchNotice(t.collab.deleteForMeNotice);
+      setTimeout(() => setImageSearchNotice(null), 3000);
     } catch {
-      window.open(url, '_blank');
+      setPendingDeleteForMeItem(null);
+      setAlbumError(t.common.error);
     }
   };
 
-  const handleExecuteDeleteForMe = () => {
-    if (!pendingDeleteForMeItem) return;
-    const { id, messageId } = pendingDeleteForMeItem;
-    setHiddenItemIds((prev) => {
-      const next = new Set(prev);
-      next.add(id);
-      if (messageId) next.add(messageId);
-      try {
-        localStorage.setItem(
-          `circle_mediahub_hidden_${circleId}`,
-          JSON.stringify(Array.from(next)),
-        );
-      } catch {}
-      return next;
-    });
-    setPendingDeleteForMeItem(null);
-    setImageSearchNotice(t.collab.deleteForMeNotice);
-    setTimeout(() => setImageSearchNotice(null), 3000);
-  };
-
   const handleExecuteRecall = async () => {
-    if (!pendingRecallItem) return;
-    const msgId = pendingRecallItem.messageId || pendingRecallItem.id.split('-')[0];
+    if (!pendingRecallItem?.messageId || isRecalling) return;
     try {
-      setIsRecalling(true);
-      await apiRequest(`/messages/${msgId}`, { method: 'DELETE' });
-      setHiddenItemIds((prev) => {
-        const next = new Set(prev);
-        next.add(pendingRecallItem.id);
-        if (msgId) next.add(msgId);
-        try {
-          localStorage.setItem(
-            `circle_mediahub_hidden_${circleId}`,
-            JSON.stringify(Array.from(next)),
-          );
-        } catch {}
-        return next;
-      });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.mediaHub(circleId) });
+      await recallMessage.mutateAsync(pendingRecallItem.messageId);
       setImageSearchNotice(t.collab.recallSuccessNotice);
       setTimeout(() => setImageSearchNotice(null), 3000);
     } catch (err: any) {
-      setAlbumError(err?.message || 'Không thể thu hồi');
+      setAlbumError(err?.message || t.chat.recallError);
       setTimeout(() => setAlbumError(null), 4000);
     } finally {
-      setIsRecalling(false);
       setPendingRecallItem(null);
     }
   };
@@ -1681,6 +1645,125 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       return 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20';
     return 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20';
   };
+
+  const hubConfirmations = (
+    <>
+      <ConfirmModal
+        isOpen={isConfirmBatchDeletePhotosOpen}
+        onClose={() => setIsConfirmBatchDeletePhotosOpen(false)}
+        onConfirm={handleExecuteBatchDeleteAlbumPhotos}
+        title={t.common.delete}
+        description={t.collab.batchDeletePhotosConfirm.replace('{count}', String(selectedAlbumPhotos.length))}
+        confirmLabel={t.common.delete}
+        variant="danger"
+        isLoading={isDeletingPhotos}
+      />
+
+      {/* Confirm Modal for Delete For Me (Xoá ở phía tôi) */}
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteForMeItem)}
+        onClose={() => setPendingDeleteForMeItem(null)}
+        onConfirm={handleExecuteDeleteForMe}
+        title={t.collab.deleteForMeConfirmTitle}
+        description={t.collab.deleteForMeConfirmDesc}
+        confirmLabel={t.collab.actionDeleteForMe}
+        variant="warning"
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingAlbumRecallId)}
+        onClose={() => setPendingAlbumRecallId(null)}
+        onConfirm={handleRecallAlbumPhoto}
+        title={t.collab.recallAlbumPhotoTitle}
+        description={t.collab.recallAlbumPhotoDesc}
+        confirmLabel={t.collab.actionRecall}
+        variant="danger"
+        isLoading={deletePhotoMutation.isPending}
+      />
+
+      {/* Confirm Modal for Recall (Thu hồi) */}
+      <ConfirmModal
+        isOpen={Boolean(pendingRecallItem)}
+        onClose={() => setPendingRecallItem(null)}
+        onConfirm={handleExecuteRecall}
+        title={t.collab.recallConfirmTitle}
+        description={t.collab.recallConfirmDesc}
+        confirmLabel={t.collab.actionRecall}
+        variant="danger"
+        isLoading={isRecalling}
+      />
+    </>
+  );
+
+  const loadMoreHub = !hubUnavailable && (hasNextPage || isFetchNextPageError) ? (
+    <button type="button" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}
+      className="mx-auto my-4 block rounded-full px-4 py-2 text-sm font-semibold text-circle-primary disabled:opacity-50">
+      {isFetchingNextPage ? t.common.loading : isFetchNextPageError ? t.common.retry : t.collab.mediaHubLoadMore}
+    </button>
+  ) : null;
+  const hubLoadError = (
+    <div role="alert" className="flex flex-col items-center gap-2 py-8 text-sm">
+      <span>{t.collab.mediaHubLoadError}</span>
+      <button type="button" onClick={retryMediaHub} className="rounded-full px-4 py-2 font-semibold text-circle-primary">
+        {t.common.retry}
+      </button>
+    </div>
+  );
+
+  const hubPreview = (
+    <MediaPreviewModal
+      isOpen={Boolean(previewHubFile)}
+      onClose={closeHubPreview}
+      url={previewHubFile?.url ?? null}
+      fileName={previewHubFile?.fileName}
+      mediaKind={previewHubFile?.mediaKind}
+      fileSize={previewHubFile?.fileSize}
+      senderName={previewHubFile?.senderName}
+      senderAvatar={previewHubFile?.senderAvatar}
+      sentAt={previewHubFile?.sentAt}
+      afterDownloadActions={previewHubFile && (
+        <div className="relative">
+          <button
+            type="button"
+            aria-label={t.collab.moreOptions}
+            aria-expanded={openPreviewMenuId === previewHubFile.id}
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={() => setOpenPreviewMenuId(openPreviewMenuId === previewHubFile.id ? null : previewHubFile.id)}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+          >
+            <MoreVertical className="h-5 w-5" />
+          </button>
+          {openPreviewMenuId === previewHubFile.id && (
+            <MediaItemActionMenu
+              type="media"
+              onViewOriginal={previewHubFile.messageId ? () =>
+                handleViewOriginalMessage(previewHubFile.channelId, previewHubFile.messageId) : undefined}
+              onDeleteForMe={() => {
+                setPendingDeleteForMeItem(previewHubFile);
+                closeHubPreview();
+              }}
+              onRecall={accountId && previewHubFile.senderId === accountId && (selectedAlbumId || previewHubFile.messageId)
+                ? () => {
+                  if (selectedAlbumId) setPendingAlbumRecallId(previewHubFile.id);
+                  else setPendingRecallItem(previewHubFile);
+                  closeHubPreview();
+                }
+                : undefined}
+              onClose={() => setOpenPreviewMenuId(null)}
+              t={t}
+            />
+          )}
+        </div>
+      )}
+      onPrev={previewIndex > 0 ? () => handlePreviewStep(-1) : undefined}
+      onNext={previewIndex >= 0 && previewIndex + 1 < previewItems.length ? () => handlePreviewStep(1) : undefined}
+      onDownload={async () => {
+        if (previewHubFile?.url) {
+          await downloadFileToDevice(previewHubFile.url, previewHubFile.fileName);
+        }
+      }}
+    />
+  );
 
   // =========================================================================
   // VIEW: ALBUM DETAIL
@@ -1961,7 +2044,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               {/* Photos Grid */}
               {filteredAlbumPhotos && filteredAlbumPhotos.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 w-full">
-                  {filteredAlbumPhotos.map((photo, photoIdx) => {
+                  {filteredAlbumPhotos.map((photo) => {
                     const senderUser = photo.uploader?.user;
                     const senderName =
                       senderUser?.profile?.displayName ||
@@ -1976,27 +2059,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                           if (isAlbumSelectMode) {
                             toggleAlbumPhotoSelect(photo.id);
                           } else {
-                            setConfirmDeletePhotoId(null);
-                            setPreviewHubFile({
-                              url: photo.fileUrl,
-                              fileName: photo.caption || t.collab.albumPhotoFallback,
-                              fileSize: null,
-                              senderName,
-                              senderAvatar: senderAvatar || null,
-                              sentAt: photo.createdAt,
-                              items: filteredAlbumPhotos.map((p) => ({
-                                url: p.fileUrl,
-                                fileName: p.caption || t.collab.albumPhotoFallback,
-                                fileSize: null,
-                                senderName:
-                                  p.uploader?.user?.profile?.displayName ||
-                                  p.uploader?.nickname ||
-                                  t.collab.memberDefault,
-                                senderAvatar: p.uploader?.user?.profile?.avatarUrl || null,
-                                sentAt: p.createdAt,
-                              })),
-                              index: photoIdx,
-                            });
+                            setPreviewHubId(photo.id);
                           }
                         }}
                         className="group relative aspect-square rounded-2xl overflow-hidden bg-circle-wash dark:bg-circle-dark-wash cursor-pointer border border-circle-hairline/80 dark:border-circle-dark-hairline/80 shadow-2xs hover:shadow-md transition-all hover:border-circle-primary/50"
@@ -2008,15 +2071,15 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                           loading="lazy"
                         />
                         {/* Top-left: Sender avatar */}
-                        <div className="absolute top-2 left-2 z-10 flex items-center pointer-events-none">
+                        <div className="absolute top-1.5 left-1.5 z-10 flex items-center pointer-events-none">
                           {senderAvatar ? (
                             <img
                               src={senderAvatar}
                               alt=""
-                              className="w-6 h-6 rounded-full object-cover border-2 border-white/90 dark:border-circle-dark-surface/90 shadow-xs"
+                              className="h-[18px] w-[18px] rounded-full object-cover border border-white/90 dark:border-circle-dark-surface/90 shadow-xs"
                             />
                           ) : (
-                            <div className="w-6 h-6 rounded-full bg-circle-primary text-white flex items-center justify-center text-[10px] font-bold border-2 border-white/90 dark:border-circle-dark-surface/90 shadow-xs">
+                            <div className="h-[18px] w-[18px] rounded-full bg-circle-primary text-white flex items-center justify-center text-[9px] font-bold border border-white/90 dark:border-circle-dark-surface/90 shadow-xs">
                               {senderName.charAt(0).toUpperCase()}
                             </div>
                           )}
@@ -2080,94 +2143,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             </div>
           ) : null}
 
-          {/* Lightbox Modal */}
-          {selectedPhoto && (
-            <div
-              onClick={(e) => {
-                if (e.target === e.currentTarget) {
-                  setSelectedPhoto(null);
-                  setConfirmDeletePhotoId(null);
-                }
-              }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150"
-            >
-              <div className="relative max-w-4xl w-full max-h-[90vh] flex flex-col items-center">
-                <img
-                  src={selectedPhoto.fileUrl}
-                  alt={selectedPhoto.caption || t.collab.albumPhotoFallback}
-                  className="max-w-full max-h-[75vh] rounded-xl object-contain shadow-2xl"
-                />
-                {confirmDeletePhotoId === selectedPhoto.id && (
-                  <div className="mt-3 w-full max-w-xl flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl glass shadow-lg">
-                    <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
-                      {t.collab.deletePhotoConfirm}
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeletePhotoId(null)}
-                        className="px-3 py-1 rounded-full text-xs font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash"
-                      >
-                        {t.common.cancel}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletePhotoMutation.isPending}
-                        onClick={() => handleDeletePhoto(selectedPhoto.id)}
-                        className="px-3 py-1 rounded-full bg-rose-500 hover:bg-rose-600 text-xs font-semibold text-white disabled:opacity-50"
-                      >
-                        {deletePhotoMutation.isPending ? t.common.loading : t.common.delete}
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-3 w-full mt-3 px-2 text-white">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium truncate">
-                      {selectedPhoto.caption || t.collab.albumPhotoFallback}
-                    </p>
-                    <p className="text-[10px] text-white/70">
-                      {t.collab.albumUploadedBy.replace(
-                        '{name}',
-                        selectedPhoto.uploader?.user?.profile?.displayName || t.collab.memberDefault,
-                      )}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <a
-                      href={selectedPhoto.fileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      download
-                      className="flex items-center gap-1.5 rounded-lg bg-white/20 hover:bg-white/30 px-3 py-1.5 text-xs font-medium text-white transition-colors"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>{t.collab.albumDownload}</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeletePhotoId(selectedPhoto.id)}
-                      className="flex items-center gap-1.5 rounded-lg bg-rose-600/85 hover:bg-rose-600 px-3 py-1.5 text-xs font-medium text-white transition-colors"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>{t.collab.albumDeletePhoto}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedPhoto(null);
-                        setConfirmDeletePhotoId(null);
-                      }}
-                      className="p-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white transition-colors"
-                      title={t.common.close}
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+
         </div>
 
         {/* Floating Bottom Action Bar cho Album Multi-select */}
@@ -2177,22 +2153,23 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               <span className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
                 {t.common.selectedCount.replace(
                   '{count}',
-                  String(selectedAlbumPhotoIds.size),
+                  String(selectedAlbumPhotos.length),
                 )}
               </span>
               <div className="h-4 w-px bg-circle-hairline dark:bg-circle-dark-hairline" />
               <button
                 type="button"
                 onClick={handleSelectAllAlbumPhotos}
-                className="text-xs font-semibold text-circle-slate hover:text-circle-charcoal dark:hover:text-white transition-colors cursor-pointer"
+                disabled={!filteredAlbumPhotos.length || isDeletingPhotos}
+                className="text-xs font-semibold text-circle-slate hover:text-circle-charcoal dark:hover:text-white transition-colors cursor-pointer disabled:opacity-40"
               >
-                {selectedAlbumPhotoIds.size === (filteredAlbumPhotos.length || 0)
+                {areAllAlbumPhotosSelected
                   ? t.common.deselectAll
                   : t.common.selectAll}
               </button>
               <button
                 type="button"
-                disabled={selectedAlbumPhotoIds.size === 0 || isDownloading}
+                disabled={!selectedAlbumPhotos.length || isDownloading || isDeletingPhotos}
                 onClick={handleDownloadSelectedAlbumPhotos}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-white text-xs font-bold shadow-xs transition-all disabled:opacity-40 active:scale-95 cursor-pointer"
               >
@@ -2205,7 +2182,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               </button>
               <button
                 type="button"
-                disabled={selectedAlbumPhotoIds.size === 0 || isDeletingPhotos}
+                disabled={!canDeleteAlbumSelection || isDeletingPhotos || isDownloading}
                 onClick={handleBatchDeleteAlbumPhotos}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-xs transition-all disabled:opacity-40 active:scale-95 cursor-pointer"
               >
@@ -2214,7 +2191,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 ) : (
                   <Trash2 className="h-3.5 w-3.5" />
                 )}
-                <span>{t.collab.deletePhotosAction}</span>
+                <span>{t.common.delete}</span>
               </button>
               <button
                 type="button"
@@ -2284,32 +2261,8 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           </div>
         )}
 
-        <MediaPreviewModal
-          isOpen={Boolean(previewHubFile)}
-          onClose={() => setPreviewHubFile(null)}
-          url={previewHubFile?.url ?? null}
-          fileName={previewHubFile?.fileName}
-          fileSize={previewHubFile?.fileSize}
-          senderName={previewHubFile?.senderName}
-          senderAvatar={previewHubFile?.senderAvatar}
-          sentAt={previewHubFile?.sentAt}
-          onPrev={
-            previewHubFile?.items && (previewHubFile.index ?? 0) > 0
-              ? () => handlePreviewStep(-1)
-              : undefined
-          }
-          onNext={
-            previewHubFile?.items &&
-            (previewHubFile.index ?? 0) < previewHubFile.items.length - 1
-              ? () => handlePreviewStep(1)
-              : undefined
-          }
-          onDownload={async () => {
-            if (previewHubFile?.url) {
-              await downloadFileToDevice(previewHubFile.url, previewHubFile.fileName);
-            }
-          }}
-        />
+        {hubConfirmations}
+        {hubPreview}
       </div>
     );
   }
@@ -2695,9 +2648,9 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 <div className="flex-1 flex items-center justify-center py-16">
                   <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
                 </div>
-              ) : filteredMediaItems.length > 0 ? (
+              ) : hubUnavailable ? hubLoadError : filteredMediaItems.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 w-full">
-                  {filteredMediaItems.map((item, mediaIdx) => {
+                  {filteredMediaItems.map((item) => {
                     const senderUser = item.uploader?.user;
                     const senderName =
                       senderUser?.profile?.displayName ||
@@ -2712,26 +2665,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                           if (isMediaSelectMode) {
                             toggleMediaSelect(item.id);
                           } else {
-                            setPreviewHubFile({
-                              url: item.fileUrl,
-                              fileName: item.fileName || 'circle-photo.jpg',
-                              fileSize: (item as any).fileSize ?? null,
-                              senderName,
-                              senderAvatar: senderAvatar || null,
-                              sentAt: item.createdAt,
-                              items: filteredMediaItems.map((m) => ({
-                                url: m.fileUrl,
-                                fileName: m.fileName || 'circle-photo.jpg',
-                                fileSize: (m as any).fileSize ?? null,
-                                senderName:
-                                  m.uploader?.user?.profile?.displayName ||
-                                  m.uploader?.nickname ||
-                                  t.collab.memberDefault,
-                                senderAvatar: m.uploader?.user?.profile?.avatarUrl || null,
-                                sentAt: m.createdAt,
-                              })),
-                              index: mediaIdx,
-                            });
+                            setPreviewHubId(item.id);
                           }
                         }}
                         className={`group relative aspect-square rounded-2xl bg-circle-wash dark:bg-circle-dark-wash cursor-pointer border border-circle-hairline/80 dark:border-circle-dark-hairline/80 shadow-2xs hover:shadow-md transition-all hover:border-circle-primary/50 ${
@@ -2739,12 +2673,9 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         }`}
                       >
                         <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
-                          <img
-                            src={item.fileUrl}
-                            alt="Media"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            loading="lazy"
-                          />
+                          <HubMediaThumbnail url={item.fileUrl.split('#')[0] || item.fileUrl}
+                            video={(item.mediaKind || mediaHubKind(item.fileName, item.fileUrl)) === 'video'}
+                            label={item.caption || t.collab.albumPhotoFallback} playLabel={t.collab.mediaHubPlayVideo} />
                           {/* Hover/Hold bottom strip: "Tạo bởi [Tên]" on left, date on right, same font */}
                           <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-200 flex items-center justify-between text-[10px] text-white/90">
                             <span className="truncate max-w-[62%] font-medium drop-shadow-xs">
@@ -2757,15 +2688,15 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         </div>
 
                         {/* Top-left: Default state - only sender round avatar */}
-                        <div className="absolute top-2 left-2 z-10 flex items-center pointer-events-none">
+                        <div className="absolute top-1.5 left-1.5 z-10 flex items-center pointer-events-none">
                           {senderAvatar ? (
                             <img
                               src={senderAvatar}
                               alt=""
-                              className="w-6 h-6 rounded-full object-cover border-2 border-white/90 dark:border-circle-dark-surface/90 shadow-xs"
+                              className="h-[18px] w-[18px] rounded-full object-cover border border-white/90 dark:border-circle-dark-surface/90 shadow-xs"
                             />
                           ) : (
-                            <div className="w-6 h-6 rounded-full bg-circle-primary text-white flex items-center justify-center text-[10px] font-bold border-2 border-white/90 dark:border-circle-dark-surface/90 shadow-xs">
+                            <div className="h-[18px] w-[18px] rounded-full bg-circle-primary text-white flex items-center justify-center text-[9px] font-bold border border-white/90 dark:border-circle-dark-surface/90 shadow-xs">
                               {senderName.charAt(0).toUpperCase()}
                             </div>
                           )}
@@ -2813,17 +2744,15 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                               <MediaItemActionMenu
                                 type="media"
                                 onCopy={() => handleCopyMedia(item.fileUrl)}
-                                onViewOriginal={() =>
-                                  handleViewOriginalMessage(
-                                    item.channelId,
-                                    item.messageId || item.id,
-                                  )
-                                }
+                                onViewOriginal={item.messageId ? () =>
+                                  handleViewOriginalMessage(item.channelId, item.messageId)
+                                  : undefined}
                                 onDownload={() =>
                                   handleDownloadFile(item.fileUrl, item.fileName)
                                 }
                                 onDeleteForMe={() => setPendingDeleteForMeItem(item)}
-                                onRecall={() => setPendingRecallItem(item)}
+                                onRecall={item.messageId && user?.id && (item.uploader?.userId || item.uploader?.user?.id) === user.id
+                                  ? () => setPendingRecallItem(item) : undefined}
                                 onClose={() => setOpenMenuId(null)}
                                 t={t}
                               />
@@ -2838,10 +2767,10 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 <div className="flex-1 flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-dashed border-circle-hairline dark:border-circle-dark-hairline bg-white/40 dark:bg-circle-dark-surface/40 max-w-2xl mx-auto">
                   <ImageIcon className="h-12 w-12 text-circle-slate dark:text-circle-dark-muted opacity-40 mb-3" />
                   <h4 className="text-sm font-semibold text-circle-charcoal dark:text-circle-dark-text">
-                    {t.collab.emptyAllMediaTitle}
+                    {hasUnfilteredHubItems ? t.collab.mediaHubNoResults : t.collab.emptyAllMediaTitle}
                   </h4>
                   <p className="text-xs text-circle-slate dark:text-circle-dark-muted mt-1 max-w-sm">
-                    {t.collab.emptyAllMediaDesc}
+                    {!hasUnfilteredHubItems && t.collab.emptyAllMediaDesc}
                   </p>
                 </div>
               )}
@@ -2858,7 +2787,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               <div className="flex-1 flex items-center justify-center py-16">
                 <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
               </div>
-            ) : filteredLinkItems.length > 0 ? (
+            ) : hubUnavailable ? hubLoadError : filteredLinkItems.length > 0 ? (
               <div className="w-full divide-y divide-circle-hairline/70 dark:divide-circle-dark-hairline/70">
                 {filteredLinkItems.map((link) => (
                   <div
@@ -2918,7 +2847,8 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                             )
                           }
                           onDeleteForMe={() => setPendingDeleteForMeItem(link)}
-                          onRecall={() => setPendingRecallItem(link)}
+                          onRecall={link.messageId && accountId && (link.sender?.userId || link.sender?.user?.id) === accountId
+                            ? () => setPendingRecallItem(link) : undefined}
                           onClose={() => setOpenMenuId(null)}
                           t={t}
                         />
@@ -2931,10 +2861,10 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-dashed border-circle-hairline dark:border-circle-dark-hairline bg-white/40 dark:bg-circle-dark-surface/40 max-w-2xl mx-auto">
                 <Link2 className="h-12 w-12 text-circle-slate dark:text-circle-dark-muted opacity-40 mb-3" />
                 <h4 className="text-sm font-semibold text-circle-charcoal dark:text-circle-dark-text">
-                  {t.collab.emptyLinksTitle}
+                  {hasUnfilteredHubItems ? t.collab.mediaHubNoResults : t.collab.emptyLinksTitle}
                 </h4>
                 <p className="text-xs text-circle-slate dark:text-circle-dark-muted mt-1 max-w-sm">
-                  {t.collab.emptyLinksDesc}
+                  {!hasUnfilteredHubItems && t.collab.emptyLinksDesc}
                 </p>
               </div>
             )}
@@ -2950,29 +2880,13 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               <div className="flex-1 flex items-center justify-center py-16">
                 <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
               </div>
-            ) : filteredFileItems.length > 0 ? (
+            ) : hubUnavailable ? hubLoadError : filteredFileItems.length > 0 ? (
               <div className="w-full divide-y divide-circle-hairline/70 dark:divide-circle-dark-hairline/70">
-                {filteredFileItems.map((file, fileIdx) => (
+                {filteredFileItems.map((file) => (
                   <div
                     key={file.id}
                     onClick={() =>
-                      setPreviewHubFile({
-                        url: file.fileUrl,
-                        fileName: file.fileName,
-                        fileSize: file.fileSize,
-                        senderName: file.sender?.user?.profile?.displayName || t.collab.memberDefault,
-                        senderAvatar: file.sender?.user?.profile?.avatarUrl || null,
-                        sentAt: file.sentAt,
-                        items: filteredFileItems.map((f) => ({
-                          url: f.fileUrl,
-                          fileName: f.fileName,
-                          fileSize: f.fileSize,
-                          senderName: f.sender?.user?.profile?.displayName || t.collab.memberDefault,
-                          senderAvatar: f.sender?.user?.profile?.avatarUrl || null,
-                          sentAt: f.sentAt,
-                        })),
-                        index: fileIdx,
-                      })
+                      setPreviewHubId(file.id)
                     }
                     className="group flex items-center justify-between gap-4 py-3.5 px-3 hover:bg-circle-wash/60 dark:hover:bg-circle-dark-wash/50 transition-colors cursor-pointer rounded-lg"
                   >
@@ -3035,7 +2949,8 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                             handleDownloadFile(file.fileUrl, file.fileName)
                           }
                           onDeleteForMe={() => setPendingDeleteForMeItem(file)}
-                          onRecall={() => setPendingRecallItem(file)}
+                          onRecall={file.messageId && accountId && (file.sender?.userId || file.sender?.user?.id) === accountId
+                            ? () => setPendingRecallItem(file) : undefined}
                           onClose={() => setOpenMenuId(null)}
                           t={t}
                         />
@@ -3048,15 +2963,16 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-dashed border-circle-hairline dark:border-circle-dark-hairline bg-white/40 dark:bg-circle-dark-surface/40 max-w-2xl mx-auto">
                 <FileText className="h-12 w-12 text-circle-slate dark:text-circle-dark-muted opacity-40 mb-3" />
                 <h4 className="text-sm font-semibold text-circle-charcoal dark:text-circle-dark-text">
-                  {t.collab.emptyFilesTitle}
+                  {hasUnfilteredHubItems ? t.collab.mediaHubNoResults : t.collab.emptyFilesTitle}
                 </h4>
                 <p className="text-xs text-circle-slate dark:text-circle-dark-muted mt-1 max-w-sm">
-                  {t.collab.emptyFilesDesc}
+                  {!hasUnfilteredHubItems && t.collab.emptyFilesDesc}
                 </p>
               </div>
             )}
           </div>
         )}
+        {loadMoreHub}
       </div>
 
       {/* Floating Bottom Action Bar cho Media Multi-select */}
@@ -3172,71 +3088,11 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         </div>
       )}
 
-      {/* Unified Confirm Modal for Batch Photo Delete (Rule 9) */}
-      <ConfirmModal
-        isOpen={isConfirmBatchDeletePhotosOpen}
-        onClose={() => setIsConfirmBatchDeletePhotosOpen(false)}
-        onConfirm={handleExecuteBatchDeleteAlbumPhotos}
-        title={t.common.delete}
-        description={
-          locale === 'vi'
-            ? `Bạn có chắc chắn muốn xóa ${selectedAlbumPhotoIds.size} ảnh đã chọn khỏi album này?`
-            : `Are you sure you want to delete ${selectedAlbumPhotoIds.size} selected photos from this album?`
-        }
-        confirmLabel={t.common.delete}
-        variant="danger"
-        isLoading={isDeletingPhotos}
-      />
 
-      {/* Confirm Modal for Delete For Me (Xoá ở phía tôi) */}
-      <ConfirmModal
-        isOpen={Boolean(pendingDeleteForMeItem)}
-        onClose={() => setPendingDeleteForMeItem(null)}
-        onConfirm={handleExecuteDeleteForMe}
-        title={t.collab.deleteForMeConfirmTitle}
-        description={t.collab.deleteForMeConfirmDesc}
-        confirmLabel={t.collab.actionDeleteForMe}
-        variant="warning"
-      />
 
-      {/* Confirm Modal for Recall (Thu hồi) */}
-      <ConfirmModal
-        isOpen={Boolean(pendingRecallItem)}
-        onClose={() => setPendingRecallItem(null)}
-        onConfirm={handleExecuteRecall}
-        title={t.collab.recallConfirmTitle}
-        description={t.collab.recallConfirmDesc}
-        confirmLabel={t.collab.actionRecall}
-        variant="danger"
-        isLoading={isRecalling}
-      />
 
-      <MediaPreviewModal
-        isOpen={Boolean(previewHubFile)}
-        onClose={() => setPreviewHubFile(null)}
-        url={previewHubFile?.url ?? null}
-        fileName={previewHubFile?.fileName}
-        fileSize={previewHubFile?.fileSize}
-        senderName={previewHubFile?.senderName}
-        senderAvatar={previewHubFile?.senderAvatar}
-        sentAt={previewHubFile?.sentAt}
-        onPrev={
-          previewHubFile?.items && (previewHubFile.index ?? 0) > 0
-            ? () => handlePreviewStep(-1)
-            : undefined
-        }
-        onNext={
-          previewHubFile?.items &&
-          (previewHubFile.index ?? 0) < previewHubFile.items.length - 1
-            ? () => handlePreviewStep(1)
-            : undefined
-        }
-        onDownload={async () => {
-          if (previewHubFile?.url) {
-            await downloadFileToDevice(previewHubFile.url, previewHubFile.fileName);
-          }
-        }}
-      />
+      {hubConfirmations}
+      {hubPreview}
     </div>
   );
 };

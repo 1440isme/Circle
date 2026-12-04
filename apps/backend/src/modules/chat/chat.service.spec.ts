@@ -15,6 +15,7 @@ describe('ChatService — Module 4 Realtime Group Messaging', () => {
     broadcastUnpinMessage: jest.fn(),
     broadcastMessageUpdated: jest.fn(),
     broadcastMessageRecalled: jest.fn(),
+    broadcastMediaHubChanged: jest.fn(),
     broadcastChannelCleared: jest.fn(),
   };
 

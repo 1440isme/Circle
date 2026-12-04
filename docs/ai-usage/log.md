@@ -8724,3 +8724,27 @@
 - **AI Errors / Hallucinations Found:** No failures observed in the validation run.
 - **Commit:** Pending
 - **PR:** Pending
+
+---
+
+## AI-0258: Harden and paginate the Circle Media Hub
+
+- **Date:** 2026-12-04 11:23:29
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #154
+- **Purpose:** Restrict Circle Tools user projections, paginate media per tab, resolve previews from live data, and align Web and Mobile video and UI states.
+- **Prompt Summary:** Audit and improve Circle Media, Files & Links security, data accuracy, performance, and usability without a Prisma schema change.
+- **Files Affected:** Circle Tools API and tests, chat recall events, Web and Mobile media hub views and query hooks, shared media contracts and tests, and media and realtime capability docs.
+- **AI-Generated Portion:** API, UI, test, and documentation changes in this update.
+- **Human Modifications:** Requirements and priorities supplied by the developer. Subsequent review pending.
+- **Verification Method:** Backend HTTP regression with a Prisma test double, 101 targeted backend tests, 9 shared tests, Web production build, frontend TypeScript checks, and lint. Device playback and UI gesture checks remain pending.
+- **Official Source Checked:** Repository playbooks and installed Prisma, React Query, React Native and Expo Video contracts.
+- **Security & License Check:** Public user field projection is covered by HTTP and service tests. No new dependency or credential is included.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial preview and pagination edits exposed TypeScript and JSX integration errors during local checks.
+  - **Root Cause:** Optional pagination data and platform-specific component props needed stricter typing.
+  - **Resolution / Fix:** Validated query inputs and corrected the affected props before rechecking.
+- **Commit:** 792a5bf
+- **PR:** https://github.com/1440isme/Circle/pull/161
