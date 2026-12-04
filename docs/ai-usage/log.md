@@ -8772,3 +8772,24 @@
   - **Resolution / Fix:** Corrected optional access, removed the old owner-only test fixture, and used an undefined footer when absent.
 - **Commit:** Pending
 - **PR:** Pending
+
+---
+
+## AI-0262: Record Words Unsaid Member Removal Rule in Playbook COL-17
+
+- **Date:** 2026-12-05 00:03 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark
+- **Related Issue:** #167
+- **Purpose:** Record the approved member-removal rule for the Words Unsaid feed in playbook COL-17 so the playbook and the implementation in PR #168 agree.
+- **Prompt Summary:** Peer review of PR #168 flagged that member removal of anonymous notes deviated from COL-17 and the previous OWNER-only implementation; the developer confirmed the rule as an approved product decision and instructed the playbook update and merge.
+- **Files Affected:** `agentic/playbooks/07-circle-collaboration.md`, `docs/ai-usage/log.md`.
+- **AI-Generated Portion:** Review verification (full backend suite, shared tests, typechecks, repository gates) and the COL-17 amendment text citing the decision.
+- **Human Modifications:** Trương Công Bình confirmed the member-removal rule as an approved product decision (2026-12-05) and directed the playbook update and merge.
+- **Verification Method:** Backend Jest 335 passed / 1 skipped, shared tests 17/17, TypeScript clean for backend, web and mobile, repository gates passed during review.
+- **Official Source Checked:** Playbook COL-16/COL-17, Issue #167, PR #168.
+- **Security & License Check:** No code change in this entry; the playbook amendment records a permission rule already implemented and reviewed in PR #168. No dependency added.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/168
