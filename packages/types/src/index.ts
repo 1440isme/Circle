@@ -666,6 +666,7 @@ export interface MediaHubMediaItem {
   messageId?: string | null;
   channelId?: string | null;
   fileUrl: string;
+  mediaKind?: 'image' | 'video';
   fileName?: string | null;
   caption?: string | null;
   createdAt: string;
@@ -678,7 +679,6 @@ export interface MediaHubMediaItem {
     nickname?: string | null;
     user?: {
       id: string;
-      email: string;
       profile?: {
         displayName: string;
         avatarUrl?: string | null;
@@ -701,7 +701,6 @@ export interface MediaHubLinkItem {
     nickname?: string | null;
     user?: {
       id: string;
-      email: string;
       profile?: {
         displayName: string;
         avatarUrl?: string | null;
@@ -725,7 +724,6 @@ export interface MediaHubFileItem {
     nickname?: string | null;
     user?: {
       id: string;
-      email: string;
       profile?: {
         displayName: string;
         avatarUrl?: string | null;
@@ -738,6 +736,24 @@ export interface MediaHubResponse {
   media: MediaHubMediaItem[];
   links: MediaHubLinkItem[];
   files: MediaHubFileItem[];
+}
+
+export interface MediaHubPage extends MediaHubResponse {
+  nextCursor: string | null;
+  hasAny: boolean;
+}
+
+export type MediaHubChange =
+  | { circleId: string; messageId?: string; channelId?: string }
+  | { circleId: string; albumId: string; photoId?: string };
+
+export interface MediaHubQuery {
+  tab: 'media' | 'files' | 'links';
+  q?: string;
+  senderId?: string;
+  from?: string;
+  to?: string;
+  fileType?: string;
 }
 
 export interface WheelOptionEntity {
@@ -945,6 +961,12 @@ export interface AnonymousPostEntity {
   cardTheme?: string | null;
   postedAt: string;
   reactions?: AnonymousPostReactionSummary[];
+  reactors?: { id: string; emoji: string; name?: string; avatarUrl: string | null }[];
+}
+
+export interface AnonymousPostPage {
+  items: AnonymousPostEntity[];
+  nextCursor: string | null;
 }
 
 export interface ReactAnonymousPostInput {
@@ -964,9 +986,17 @@ export interface WheelSpunSocketPayload {
 
 export interface AnonymousPostReactionSocketPayload {
   postId: string;
+  circleId: string;
+  userId: string;
   reactions: { emoji: string; count: number }[];
   toggledEmoji: string;
   action: 'ADDED' | 'REMOVED';
+}
+
+export interface AnonymousPostReactionResult {
+  postId: string;
+  myReactions: AnonymousPostReactionSummary[];
+  reactors: NonNullable<AnonymousPostEntity['reactors']>;
 }
 
 export interface CreateAnonymousPostInput {

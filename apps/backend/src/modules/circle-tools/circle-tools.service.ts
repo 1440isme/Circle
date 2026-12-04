@@ -47,10 +47,37 @@ import {
   CalendarEventMessagePayload,
   PlanningSheetMessagePayload,
   MessageEntity,
+  MediaHubPage,
+  MediaHubResponse,
+  MediaHubQuery,
   NotificationType,
 } from '@circle/types';
-import { computePlanningSheetSummary, getPlanningTemplate } from '@circle/shared';
+import { computePlanningSheetSummary, getPlanningTemplate, mediaHubExtension, matchesMediaHubFileType, mediaHubKind } from '@circle/shared';
 import { ChatGateway } from '../chat/chat.gateway';
+
+const PUBLIC_TOOL_USER_SELECT = {
+  id: true,
+  profile: { select: { displayName: true, avatarUrl: true } },
+} satisfies Prisma.UserSelect;
+
+const CIRCLE_MEMBER_USER_SELECT = {
+  id: true,
+  email: true,
+  profile: { select: { displayName: true, avatarUrl: true } },
+} satisfies Prisma.UserSelect;
+
+// These queries feed existing, explicitly mapped chat or calendar payloads.
+const INTERNAL_CHAT_USER_SELECT = {
+  id: true,
+  email: true,
+  isActivated: true,
+  globalRole: true,
+  createdAt: true,
+  updatedAt: true,
+  profile: {
+    select: { id: true, userId: true, displayName: true, avatarUrl: true, bio: true, dateOfBirth: true, updatedAt: true },
+  },
+} satisfies Prisma.UserSelect;
 
 export const PASTEL_WHEEL_COLORS = [
   '#FFD6A5', // Pastel Warm Apricot
@@ -112,11 +139,7 @@ export class CircleToolsService {
         circleId_userId: { circleId, userId },
       },
       include: {
-        user: {
-          include: {
-            profile: true,
-          },
-        },
+        user: { select: CIRCLE_MEMBER_USER_SELECT },
       },
     });
 
@@ -163,11 +186,7 @@ export class CircleToolsService {
         },
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
         _count: {
@@ -193,22 +212,14 @@ export class CircleToolsService {
           include: {
             uploader: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
           },
         },
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
         _count: {
@@ -240,11 +251,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -294,6 +301,7 @@ export class CircleToolsService {
       where: { id: albumId },
     });
 
+    this.chatGateway?.broadcastMediaHubChanged(circleId, { albumId });
     return { success: true };
   }
 
@@ -334,11 +342,7 @@ export class CircleToolsService {
           include: {
             uploader: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
           },
@@ -380,6 +384,7 @@ export class CircleToolsService {
       where: { id: photoId },
     });
 
+    this.chatGateway?.broadcastMediaHubChanged(circleId, { albumId: photo.sharedAlbum.id, photoId });
     return { success: true };
   }
 
@@ -387,129 +392,158 @@ export class CircleToolsService {
    * UC14.1: Unified Media & Files Hub
    * Aggregates chat media (photos/videos sent in group chat), links, and documents shared in the circle.
    */
-  async getMediaHub(circleId: string, userId: string) {
+  async getMediaHub(circleId: string, userId: string): Promise<MediaHubResponse>;
+  async getMediaHub(
+    circleId: string, userId: string, query: MediaHubQuery, after?: { sentAt: number; id: string; linkIndex: number },
+  ): Promise<MediaHubPage>;
+  async getMediaHub(
+    circleId: string,
+    userId: string,
+    query?: MediaHubQuery,
+    after?: { sentAt: number; id: string; linkIndex: number },
+  ): Promise<MediaHubResponse | MediaHubPage> {
     await this.getMemberOrThrow(circleId, userId);
-
-    // Messages with files or links in circle channels
-    const channels = await this.prisma.channel.findMany({
-      where: { circleId },
-      select: { id: true },
-    });
-    const channelIds = channels.map((c) => c.id);
-
-    const messages =
-      channelIds.length > 0
-        ? await this.prisma.message.findMany({
-            where: {
-              channelId: { in: channelIds },
-              deletedAt: null,
-              OR: [
-                { type: 'FILE', fileUrl: { not: null } },
-                { content: { contains: 'http' } },
-              ],
-            },
-            include: {
-              sender: {
-                include: {
-                  user: {
-                    include: { profile: true },
-                  },
-                },
-              },
-            },
-            orderBy: { sentAt: 'desc' },
-            take: 300,
-          })
-        : [];
-
-    const isMediaFile = (url: string) =>
-      /\.(jpe?g|png|webp|gif|svg|mp4|webm|mov|m4v)(\?.*)?$/i.test(url);
-
-    // Aggregate Media Items (chat only per user requirement)
-    const media: any[] = [];
-
-    // Aggregate Links & General Files
-    const links: any[] = [];
-    const files: any[] = [];
-    const linkRegex = /(https?:\/\/[^\s<]+)/g;
-
-    for (const m of messages) {
-      if (m.type === 'FILE' && m.fileUrl) {
-        let fileUrl = this.albumPhotoUrl(m.fileUrl, circleId);
-        const isForcedFile = m.fileUrl.includes('#asFile=1');
-        const mainUrl = m.fileUrl.split('#pip=')[0]!.split('#asFile=1')[0]!;
-        if (this.imageKit && parsePrivateMedia(mainUrl)?.folder === 'moments') {
-          try {
-            fileUrl = await this.imageKit.resolveMomentMedia(userId, circleId, m.fileUrl, 'vi');
-          } catch (error) {
-            if (error instanceof NotFoundException || error instanceof ForbiddenException) continue;
-            throw error;
-          }
-        }
-        if (!isForcedFile && isMediaFile(mainUrl)) {
-          media.push({
-            id: m.id,
-            messageId: m.id,
-            channelId: m.channelId,
-            fileUrl,
-            fileName: m.fileName,
-            caption: m.content || undefined,
-            createdAt: m.sentAt.toISOString(),
-            source: 'chat',
-            uploader: m.sender,
-          });
-        } else {
-          const ext = m.fileName?.split('.').pop()?.toUpperCase() || 'FILE';
-          files.push({
-            id: m.id,
-            messageId: m.id,
-            channelId: m.channelId,
-            fileUrl,
-            fileName: m.fileName || 'Tài liệu',
-            fileSize: m.fileSize,
-            extension: ext,
-            sentAt: m.sentAt.toISOString(),
-            sender: m.sender,
-          });
-        }
-      }
-
-      if (m.content && !m.content.startsWith('[')) {
-        const matches = m.content.match(linkRegex);
-        if (matches) {
-          for (let i = 0; i < matches.length; i++) {
-            const matchItem = matches[i];
-            if (!matchItem) continue;
-            const rawUrl = matchItem.trim().replace(/[.,;:)\]}"']+$/, '');
-            if (rawUrl) {
-              try {
-                const parsed = new URL(rawUrl);
-                links.push({
-                  id: `${m.id}-${i}`,
-                  messageId: m.id,
-                  channelId: m.channelId,
-                  url: rawUrl,
-                  domain: parsed.hostname.replace(/^www\./, ''),
-                  sentAt: m.sentAt.toISOString(),
-                  sender: m.sender,
-                });
-              } catch {
-                // Ignore invalid url
-              }
-            }
-          }
-        }
-      }
+    if (!query) {
+      const { media, files, links } = await this.readMediaHubPage(circleId, userId, undefined, Infinity);
+      return { media, files, links };
     }
 
-    // Sort media by newest first
-    media.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const page = await this.readMediaHubPage(circleId, userId, query, 30, after);
+    if (!page.hasAny && !after && (query.q || query.senderId || query.from || query.to || query.fileType)) {
+      const unfiltered = await this.readMediaHubPage(circleId, userId, { tab: query.tab }, 1);
+      page.hasAny = unfiltered.hasAny;
+    }
+    return page;
+  }
 
-    return {
-      media,
-      links,
-      files,
+  private async readMediaHubPage(
+    circleId: string,
+    userId: string,
+    query: MediaHubQuery | undefined,
+    limit: number,
+    cursor?: { sentAt: number; id: string; linkIndex: number },
+  ): Promise<MediaHubPage> {
+    const page: MediaHubPage = { media: [], files: [], links: [], nextCursor: null, hasAny: false };
+    const where: Prisma.MessageWhereInput = {
+      channel: { circleId },
+      deletedAt: null,
+      ...(!query
+        ? { OR: [{ type: 'FILE', fileUrl: { not: null } }, { content: { contains: 'http' } }] }
+        : query.tab === 'links'
+        ? { content: { contains: query.q || 'http', mode: 'insensitive' } }
+        : { type: 'FILE', fileUrl: { not: null } }),
+      ...(query?.senderId ? { sender: { userId: query.senderId } } : {}),
+      ...(query?.from || query?.to ? { sentAt: {
+        ...(query.from ? { gte: new Date(query.from) } : {}),
+        ...(query.to ? { lt: new Date(Date.parse(query.to) + (query.to.length === 10 ? 86_400_000 : 0)) } : {}),
+      } } : {}),
     };
+    if (query?.tab === 'files' && query.q) {
+      where.OR = [
+        { fileName: { contains: query.q, mode: 'insensitive' } },
+        { fileUrl: { contains: query.q, mode: 'insensitive' } },
+      ];
+    }
+
+    const search = query?.q?.toLowerCase();
+    const batchSize = query ? 64 : 300;
+    let seek = cursor;
+    let last: typeof cursor;
+    const hasRoom = (position: NonNullable<typeof cursor>) => {
+      if (page.media.length + page.files.length + page.links.length >= limit && last) {
+        page.nextCursor = Buffer.from(JSON.stringify(last)).toString('base64url');
+        return false;
+      }
+      last = position;
+      page.hasAny = true;
+      return true;
+    };
+
+    while (true) {
+      const continuation = seek && {
+        OR: [
+          { sentAt: { lt: new Date(seek.sentAt) } },
+          { sentAt: new Date(seek.sentAt), id: seek.linkIndex >= 0 ? { lte: seek.id } : { lt: seek.id } },
+        ],
+      } satisfies Prisma.MessageWhereInput;
+      const rows = await this.prisma.message.findMany({
+        where: continuation ? { AND: [where, continuation] } : where,
+        orderBy: query ? [{ sentAt: 'desc' }, { id: 'desc' }] : { sentAt: 'desc' },
+        take: batchSize,
+        select: {
+          id: true, type: true, channelId: true, fileUrl: true, fileName: true, fileSize: true, content: true, sentAt: true,
+          sender: { select: { id: true, userId: true, nickname: true, user: { select: PUBLIC_TOOL_USER_SELECT } } },
+        },
+      });
+      for (const message of rows) {
+        const position = { id: message.id, sentAt: message.sentAt.getTime(), linkIndex: -1 };
+        const sentAt = message.sentAt.toISOString();
+        const sender = message.sender && {
+          id: message.sender.id,
+          userId: message.sender.userId,
+          nickname: message.sender.nickname,
+          user: message.sender.user && {
+            id: message.sender.user.id,
+            profile: message.sender.user.profile && {
+              displayName: message.sender.user.profile.displayName,
+              avatarUrl: message.sender.user.profile.avatarUrl,
+            },
+          },
+        };
+        if (query?.tab !== 'links' && message.fileUrl && (query || message.type === 'FILE')) {
+          const legacyMedia = !message.fileUrl.includes('#asFile=1')
+            && /\.(jpe?g|png|webp|gif|svg|mp4|webm|mov|m4v)(\?.*)?$/i.test(message.fileUrl.split('#pip=')[0]!);
+          const mediaKind = query ? mediaHubKind(message.fileName, message.fileUrl) : legacyMedia ? 'image' : 'file';
+          if (query && (query.tab === 'media') !== (mediaKind !== 'file')) continue;
+          const extension = query ? mediaHubExtension(message.fileName, message.fileUrl)
+            : message.fileName?.split('.').pop()?.toUpperCase() || 'FILE';
+          if (query?.fileType && !matchesMediaHubFileType(query.fileType, extension, message.fileName, message.fileUrl)) continue;
+          if (search && !(message.fileName ?? '').toLowerCase().includes(search)
+            && !extension.toLowerCase().includes(search)) continue;
+
+          let fileUrl = this.albumPhotoUrl(message.fileUrl, circleId);
+          const mainUrl = message.fileUrl.split('#')[0]!;
+          if (this.imageKit && parsePrivateMedia(mainUrl)?.folder === 'moments') {
+            try {
+              fileUrl = await this.imageKit.resolveMomentMedia(userId, circleId, message.fileUrl, 'vi');
+            } catch (error) {
+              if (error instanceof NotFoundException || error instanceof ForbiddenException) continue;
+              throw error;
+            }
+          }
+          if (!hasRoom(position)) return page;
+          if (mediaKind === 'file') {
+            page.files.push({ id: message.id, messageId: message.id, channelId: message.channelId,
+              fileUrl, fileName: message.fileName || (query ? extension : 'Tài liệu'), fileSize: message.fileSize, extension, sentAt, sender });
+          } else {
+            page.media.push({ id: message.id, messageId: message.id, channelId: message.channelId,
+              fileUrl, fileName: message.fileName, ...(query ? { mediaKind } : {}), caption: query ? message.content : message.content || undefined,
+              createdAt: sentAt, source: 'chat', uploader: sender });
+          }
+        }
+        if (!query || query.tab === 'links') {
+          if (!message.content || message.content.startsWith('[')) continue;
+          const urls = message.content.match(query ? /https?:\/\/[^\s<]+/gi : /https?:\/\/[^\s<]+/g) ?? [];
+          for (const [linkIndex, candidate] of urls.entries()) {
+            if (seek?.id === message.id && linkIndex <= seek.linkIndex) continue;
+            const url = candidate.replace(/[.,;:)\]}"']+$/, '');
+            let domain: string;
+            try {
+              domain = new URL(url).hostname.replace(/^www\./, '');
+            } catch {
+              continue;
+            }
+            if (search && !url.toLowerCase().includes(search)) continue;
+            if (!hasRoom({ ...position, linkIndex })) return page;
+            page.links.push({ id: `${message.id}-${linkIndex}`, messageId: message.id,
+              channelId: message.channelId, url, domain, sentAt, sender });
+          }
+        }
+      }
+      if (!query || rows.length < batchSize) return page;
+      const tail = rows[rows.length - 1]!;
+      seek = { sentAt: tail.sentAt.getTime(), id: tail.id, linkIndex: -1 };
+    }
   }
 
   // ===========================================================================
@@ -525,11 +559,7 @@ export class CircleToolsService {
         options: true,
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -544,11 +574,7 @@ export class CircleToolsService {
           options: true,
           creator: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -605,11 +631,7 @@ export class CircleToolsService {
         options: true,
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -686,11 +708,7 @@ export class CircleToolsService {
           options: true,
           creator: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -858,11 +876,7 @@ export class CircleToolsService {
         options: true,
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -943,22 +957,14 @@ export class CircleToolsService {
       include: {
         sender: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: INTERNAL_CHAT_USER_SELECT },
           },
         },
         reactions: {
           include: {
             member: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: INTERNAL_CHAT_USER_SELECT },
               },
             },
           },
@@ -1305,16 +1311,14 @@ export class CircleToolsService {
           include: {
             sender: {
               include: {
-                user: {
-                  include: { profile: true },
-                },
+                user: { select: INTERNAL_CHAT_USER_SELECT },
               },
             },
             reactions: {
               include: {
                 member: {
                   include: {
-                    user: { include: { profile: true } },
+                    user: { select: INTERNAL_CHAT_USER_SELECT },
                   },
                 },
               },
@@ -1766,16 +1770,14 @@ export class CircleToolsService {
         include: {
           sender: {
             include: {
-              user: {
-                include: { profile: true },
-              },
+              user: { select: INTERNAL_CHAT_USER_SELECT },
             },
           },
           reactions: {
             include: {
               member: {
                 include: {
-                  user: { include: { profile: true } },
+                  user: { select: INTERNAL_CHAT_USER_SELECT },
                 },
               },
             },
@@ -1902,7 +1904,7 @@ export class CircleToolsService {
     if (dto.newHostUserId) {
       const newHostMember = await this.prisma.circleMember.findFirst({
         where: { circleId, userId: dto.newHostUserId },
-        include: { user: { include: { profile: true } } },
+        include: { user: { select: INTERNAL_CHAT_USER_SELECT } },
       });
       if (newHostMember) {
         session.creatorId = dto.newHostUserId;
@@ -2044,14 +2046,14 @@ export class CircleToolsService {
                 include: {
                   sender: {
                     include: {
-                      user: { include: { profile: true } },
+                      user: { select: PUBLIC_TOOL_USER_SELECT },
                     },
                   },
                   reactions: {
                     include: {
                       member: {
                         include: {
-                          user: { include: { profile: true } },
+                          user: { select: PUBLIC_TOOL_USER_SELECT },
                         },
                       },
                     },
@@ -2118,11 +2120,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -2171,11 +2169,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -2232,11 +2226,7 @@ export class CircleToolsService {
           options: true,
           creator: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -2279,11 +2269,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -2317,13 +2303,28 @@ export class CircleToolsService {
   // 3. ANONYMOUS POST / WORDS UNSAID (UC21)
   // ===========================================================================
 
-  async getAnonymousPosts(circleId: string, userId: string) {
+  async getAnonymousPosts(
+    circleId: string,
+    userId: string,
+    postId?: string,
+    page?: { take: number; before?: { postedAt: Date; id: string } },
+  ) {
     await this.getMemberOrThrow(circleId, userId);
 
-    // Guaranteed ZERO author identification returned to client
+    const before = page?.before;
     const posts = await this.prisma.anonymousPost.findMany({
-      where: { circleId },
-      orderBy: { postedAt: 'desc' },
+      where: {
+        circleId,
+        ...(postId && { id: postId }),
+        ...(before && {
+          OR: [
+            { postedAt: { lt: before.postedAt } },
+            { postedAt: before.postedAt, id: { lt: before.id } },
+          ],
+        }),
+      },
+      orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
+      take: page?.take,
       select: {
         id: true,
         circleId: true,
@@ -2334,6 +2335,8 @@ export class CircleToolsService {
           select: {
             emoji: true,
             userId: true,
+            id: true,
+            user: { select: { profile: { select: { displayName: true, avatarUrl: true } } } },
           },
         },
       },
@@ -2364,6 +2367,12 @@ export class CircleToolsService {
         content: post.content,
         cardTheme: post.cardTheme,
         postedAt: post.postedAt,
+        reactors: post.reactions.map(({ id, emoji, user }) => ({
+          id,
+          emoji,
+          name: user.profile?.displayName,
+          avatarUrl: user.profile?.avatarUrl ?? null,
+        })),
         reactions: Array.from(map.entries()).map(([emoji, item]) => ({
           emoji,
           count: item.count,
@@ -2371,6 +2380,27 @@ export class CircleToolsService {
         })),
       };
     });
+  }
+
+  async getAnonymousPostsPage(circleId: string, userId: string, cursor?: string) {
+    const pageSize = 24;
+    let before: { postedAt: Date; id: string } | undefined;
+    if (cursor !== undefined) {
+      const [date, id, extra] = cursor.split('|');
+      const postedAt = new Date(date ?? '');
+      if (!id || id.length > 100 || extra !== undefined || Number.isNaN(postedAt.getTime())) {
+        throw new BadRequestException('Invalid anonymous post cursor');
+      }
+      before = { postedAt, id };
+    }
+
+    const posts = await this.getAnonymousPosts(circleId, userId, undefined, { take: pageSize + 1, before });
+    const items = posts.slice(0, pageSize);
+    const last = items[items.length - 1];
+    return {
+      items,
+      nextCursor: posts.length > pageSize && last ? `${last.postedAt.toISOString()}|${last.id}` : null,
+    };
   }
 
   async toggleAnonymousPostReaction(circleId: string, postId: string, userId: string, emoji: string) {
@@ -2390,47 +2420,50 @@ export class CircleToolsService {
 
     const cleanEmoji = emoji.trim();
 
-    const existingSameEmoji = await this.prisma.anonymousPostReaction.findUnique({
-      where: {
-        postId_userId_emoji: {
-          postId,
-          userId,
-          emoji: cleanEmoji,
-        },
-      },
-    });
-
-    let action: 'ADDED' | 'REMOVED' = 'ADDED';
-
-    if (existingSameEmoji) {
-      await this.prisma.anonymousPostReaction.delete({
-        where: { id: existingSameEmoji.id },
-      });
-      action = 'REMOVED';
-    } else {
-      // Quy tắc: 1 người chỉ thả 1 cái (tối đa 1 biểu cảm trên mỗi bài thiệp).
-      // Khi chọn biểu cảm mới (ví dụ từ ❤️ sang 🔥), biểu cảm cũ tự động được gỡ và thay thế bằng biểu cảm mới.
-      await this.prisma.anonymousPostReaction.deleteMany({
+    const { action, allReactions } = await this.prisma.$transaction(async (tx) => {
+      const existingSameEmoji = await tx.anonymousPostReaction.findUnique({
         where: {
-          postId,
-          userId,
+          postId_userId_emoji: {
+            postId,
+            userId,
+            emoji: cleanEmoji,
+          },
         },
       });
 
-      await this.prisma.anonymousPostReaction.create({
-        data: {
-          postId,
-          userId,
-          emoji: cleanEmoji,
+      const action = existingSameEmoji ? 'REMOVED' : 'ADDED';
+
+      if (existingSameEmoji) {
+        await tx.anonymousPostReaction.delete({
+          where: { id: existingSameEmoji.id },
+        });
+      } else {
+        await tx.anonymousPostReaction.deleteMany({
+          where: {
+            postId,
+            userId,
+          },
+        });
+
+        await tx.anonymousPostReaction.create({
+          data: {
+            postId,
+            userId,
+            emoji: cleanEmoji,
+          },
+        });
+      }
+
+      const allReactions = await tx.anonymousPostReaction.findMany({
+        where: { postId },
+        select: {
+          id: true,
+          emoji: true,
+          user: { select: { profile: { select: { displayName: true, avatarUrl: true } } } },
         },
       });
-      action = 'ADDED';
-    }
-
-    const allReactions = await this.prisma.anonymousPostReaction.findMany({
-      where: { postId },
-      select: { emoji: true, userId: true },
-    });
+      return { action, allReactions };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     const reactionMap = new Map<string, number>();
     for (const r of allReactions) {
@@ -2456,7 +2489,17 @@ export class CircleToolsService {
     return {
       postId,
       reactions: reactionSummary,
-      userReacted: !existingSameEmoji,
+      userReacted: action === 'ADDED',
+      myReactions: reactionSummary.map((reaction) => ({
+        ...reaction,
+        userReacted: action === 'ADDED' && reaction.emoji === cleanEmoji,
+      })),
+      reactors: allReactions.map(({ id, emoji, user }) => ({
+        id,
+        emoji,
+        name: user?.profile?.displayName,
+        avatarUrl: user?.profile?.avatarUrl ?? null,
+      })),
       toggledEmoji: cleanEmoji,
     };
   }
@@ -2486,24 +2529,15 @@ export class CircleToolsService {
   }
 
   async deleteAnonymousPost(circleId: string, postId: string, userId: string) {
-    const member = await this.getMemberOrThrow(circleId, userId);
+    await this.getMemberOrThrow(circleId, userId);
 
-    // Only Circle OWNER can moderate/delete anonymous posts
-    if (member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ chủ vòng tròn mới có quyền gỡ lời nhắn ẩn danh vi phạm');
-    }
-
-    const post = await this.prisma.anonymousPost.findFirst({
+    const { count } = await this.prisma.anonymousPost.deleteMany({
       where: { id: postId, circleId },
     });
 
-    if (!post) {
+    if (count === 0) {
       throw new NotFoundException('Không tìm thấy bài viết');
     }
-
-    await this.prisma.anonymousPost.delete({
-      where: { id: postId },
-    });
 
     return { success: true };
   }
@@ -2515,20 +2549,12 @@ export class CircleToolsService {
   private static readonly CALENDAR_EVENT_INCLUDE = {
     creator: {
       include: {
-        user: {
-          include: {
-            profile: true,
-          },
-        },
+        user: { select: PUBLIC_TOOL_USER_SELECT },
       },
     },
     rsvps: {
       include: {
-        user: {
-          include: {
-            profile: true,
-          },
-        },
+        user: { select: PUBLIC_TOOL_USER_SELECT },
       },
     },
   } as const;
@@ -2818,11 +2844,7 @@ export class CircleToolsService {
         status: dto.status,
       },
       include: {
-        user: {
-          include: {
-            profile: true,
-          },
-        },
+        user: { select: CIRCLE_MEMBER_USER_SELECT },
       },
     });
 
@@ -2875,11 +2897,7 @@ export class CircleToolsService {
             channel: true,
             sender: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: INTERNAL_CHAT_USER_SELECT },
               },
             },
             reactions: true,
@@ -2918,11 +2936,7 @@ export class CircleToolsService {
               include: {
                 sender: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
                 reactions: true,
@@ -2963,11 +2977,7 @@ export class CircleToolsService {
               include: {
                 sender: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
                 reactions: true,
@@ -2983,7 +2993,16 @@ export class CircleToolsService {
       }
     }
 
-    return rsvp;
+    return {
+      ...rsvp,
+      user: rsvp.user && {
+        id: rsvp.user.id,
+        profile: rsvp.user.profile && {
+          displayName: rsvp.user.profile.displayName,
+          avatarUrl: rsvp.user.profile.avatarUrl,
+        },
+      },
+    };
   }
 
   async getUpcomingCalendarEvents(circleId: string, userId: string, limit = 20) {
@@ -3013,16 +3032,12 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: { profile: true },
-            },
+            user: { select: INTERNAL_CHAT_USER_SELECT },
           },
         },
         rsvps: {
           include: {
-            user: {
-              include: { profile: true },
-            },
+            user: { select: INTERNAL_CHAT_USER_SELECT },
           },
         },
       },
@@ -3147,11 +3162,7 @@ export class CircleToolsService {
             channel: true,
             sender: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
             reactions: true,
@@ -3239,11 +3250,7 @@ export class CircleToolsService {
           include: {
             sender: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
             reactions: true,
@@ -3289,11 +3296,7 @@ export class CircleToolsService {
             include: {
               sender: {
                 include: {
-                  user: {
-                    include: {
-                      profile: true,
-                    },
-                  },
+                  user: { select: PUBLIC_TOOL_USER_SELECT },
                 },
               },
               reactions: true,
@@ -3328,11 +3331,7 @@ export class CircleToolsService {
           include: {
             sender: {
               include: {
-                user: {
-                  include: {
-                    profile: true,
-                  },
-                },
+                user: { select: PUBLIC_TOOL_USER_SELECT },
               },
             },
             reactions: true,
@@ -3354,11 +3353,7 @@ export class CircleToolsService {
         include: {
           sender: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
           reactions: true,
@@ -3392,11 +3387,7 @@ export class CircleToolsService {
               include: {
                 lastEditedBy: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
               },
@@ -3405,11 +3396,7 @@ export class CircleToolsService {
         },
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -3433,11 +3420,7 @@ export class CircleToolsService {
               include: {
                 lastEditedBy: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
               },
@@ -3446,11 +3429,7 @@ export class CircleToolsService {
         },
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -3821,11 +3800,7 @@ export class CircleToolsService {
       include: {
         lastEditedBy: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -3898,11 +3873,7 @@ export class CircleToolsService {
       include: {
         sender: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -3964,11 +3935,7 @@ export class CircleToolsService {
       include: {
         member: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -4004,11 +3971,7 @@ export class CircleToolsService {
         include: {
           member: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -4027,11 +3990,7 @@ export class CircleToolsService {
         include: {
           member: {
             include: {
-              user: {
-                include: {
-                  profile: true,
-                },
-              },
+              user: { select: PUBLIC_TOOL_USER_SELECT },
             },
           },
         },
@@ -4068,11 +4027,7 @@ export class CircleToolsService {
       include: {
         member: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
       },
@@ -4116,11 +4071,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
         options: {
@@ -4130,11 +4081,7 @@ export class CircleToolsService {
               include: {
                 member: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
               },
@@ -4187,11 +4134,7 @@ export class CircleToolsService {
       include: {
         creator: {
           include: {
-            user: {
-              include: {
-                profile: true,
-              },
-            },
+            user: { select: PUBLIC_TOOL_USER_SELECT },
           },
         },
         options: {
@@ -4201,11 +4144,7 @@ export class CircleToolsService {
               include: {
                 member: {
                   include: {
-                    user: {
-                      include: {
-                        profile: true,
-                      },
-                    },
+                    user: { select: PUBLIC_TOOL_USER_SELECT },
                   },
                 },
               },

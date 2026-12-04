@@ -493,6 +493,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
+  broadcastMediaHubChanged(circleId: string, change: { messageId?: string; channelId?: string; albumId?: string; photoId?: string }) {
+    this.server?.to(`circle:${circleId}`).emit('circle:media-hub-changed', { ...change, circleId });
+  }
+
   broadcastChannelCleared(channelId: string, payload: { channelId: string; mode: string; clearedBy: string }) {
     if (this.server) {
       this.server.to(`channel:${channelId}`).emit('chat:channel-cleared', payload);

@@ -31,8 +31,8 @@
   - **Error Description:** None trong phiên khởi tạo này.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** e44657e
+- **PR:** https://github.com/1440isme/Circle/pull/163
 
 ---
 
@@ -8446,6 +8446,39 @@
 
 ---
 
+## AI-0234: Unify Calendar Year Range (1950–2100) & Virtualize Mobile Year View (#142)
+
+- **Date:** 2026-12-01 16:40:00 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen (Medium)
+- **Related Issue:** #142
+- **Purpose:** Chuẩn hóa và đồng bộ phạm vi lịch `1950–2100` giữa Web và Mobile, đồng thời tối ưu hiệu năng chế độ Year View trên Mobile để loại bỏ tình trạng quá tải khi render toàn bộ danh sách năm:
+  1. **Web (`MonthYearWheelPicker.tsx`, `CircleCalendarView.tsx`, `CustomDateTimePicker.tsx`):** Trích xuất và tái sử dụng component `MonthYearWheelPicker` dùng chung cho bộ chọn tháng/năm trên toàn bộ luồng lịch hẹn Web.
+  2. **Mobile (`MobileCalendarView.tsx`):** Mở rộng phạm vi năm hiển thị và tạo/chỉnh sửa sự kiện từ `2015–2059` / `2018–2035` lên đồng bộ `1950–2100` (khớp với `MobileCreateEventModal.tsx`).
+  3. **Tối ưu hiệu năng Year View trên Mobile:** Tách `YearSectionBlock` thành component độc lập bọc `React.memo`; tái sử dụng các mảng tĩnh (`MONTH_INDICES`, `MINI_WEEKDAY_CHARS`, `EMPTY_SLOTS_POOL`, `DAY_NUMBERS_POOL`); thay thế `ScrollView` + `.map()` bằng `FlatList` ảo hóa (`getItemLayout`, `initialScrollIndex`, `initialNumToRender={2}`, `maxToRenderPerBatch={2}`, `windowSize={3}`); cập nhật `scrollToYear` sang `scrollToIndex` kèm xử lý `onScrollToIndexFailed` có giới hạn retry (`MAX_YEAR_SCROLL_RETRIES = 3`); giữ `removeClippedSubviews` mặc định trên Android và khóa `allowFontScaling={false}` + `includeFontPadding: false` cho lưới ngày mini để đảm bảo chiều cao cố định `YEAR_SECTION_HEIGHT = 614` không bị cắt chữ.
+- **Prompt Summary:** Yêu cầu mở rộng phạm vi lịch nhóm và tạo/xem sự kiện trên Mobile lên `1950–2100` đồng bộ với modal ngoài; tối ưu chế độ Year View bằng `FlatList` ảo hóa (`YearSectionBlock` với `React.memo`, mảng tĩnh, `initialScrollIndex`, `scrollToIndex` có giới hạn retry, kiểm chứng `onLayout` trong `__DEV__`, đảm bảo an toàn Android và không thay đổi UI/nghiệp vụ hiện có); dọn dẹp mã nguồn phần lịch hẹn trên Mobile, Web, kiểm tra Backend và đối chiếu đầy đủ quy tắc trước khi commit trên nhánh `fix/142-unify-calendar-month-picker`.
+- **Files Affected:**
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/tools/CustomDateTimePicker.tsx`
+  - `apps/web/src/components/tools/MonthYearWheelPicker.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Tối ưu `YearSectionBlock` + `FlatList` ảo hóa cho Year View trên Mobile, mở rộng dải năm `1950–2100`, dọn dẹp mã nguồn, kiểm tra đối chiếu quy tắc PR và ghi nhận log AI.
+- **Human Modifications:** Triển khai `MonthYearWheelPicker.tsx` trên Web, kiểm duyệt tiêu chí nghiệm thu, định hướng tối ưu Year View và rà soát toàn bộ thay đổi trên Web & Mobile.
+- **Verification Method:**
+  - `cd apps/mobile; npx tsc --noEmit`: exit code 0.
+  - `cd apps/web; npx tsc --noEmit`: exit code 0.
+  - `cd apps/api; npm test`: 18/18 suites, 296/296 tests passed.
+  - `git diff --check`: exit code 0.
+- **Official Source Checked:** `AGENTS.md`, `agentic/RULES.md`, `agentic/skills/commit-and-pr.md`.
+- **Security & License Check:** An toàn, zero secrets.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `0ad85c0`
+- **PR:** https://github.com/1440isme/Circle/pull/165
+
+---
+
 ## AI-0249: Xử lý nền ImageKit và phục hồi đăng Moment (#152)
 
 - **Date:** 2026-12-03 14:14:04 +07:00
@@ -8701,3 +8734,93 @@
 - **PR:** https://github.com/1440isme/Circle/pull/164
 - **Related Issue:** #160
 - **Parent Epic:** #25
+
+---
+
+## AI-0257: Standardize Circle Tools User Projections
+
+- **Date:** 2026-12-04 13:15 +07:00
+- **Developer:** BH-bonnie
+- **Tool:** GitHub Copilot App
+- **Model:** Auto
+- **Related Issue:** #162
+- **Purpose:** Make Circle Tools Prisma user selections explicit and keep public response projections narrow.
+- **Prompt Summary:** Move the uncommitted Circle Tools projection changes out of the Media Hub branch into a dedicated task branch, preserving existing chat/calendar payloads and testing public response mapping.
+- **Files Affected:** `apps/backend/src/modules/circle-tools/circle-tools.service.ts`, `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`.
+- **AI-Generated Portion:** Added typed public/member/internal user selections and focused projection regression assertions.
+- **Human Modifications:** Requested a separate issue, branch, commit and PR for the existing projection changes.
+- **Verification Method:** Circle Tools service Jest suite (73/73), backend Nest build, and `git diff --check`.
+- **Official Source Checked:** Issue template, Circle Tools service and tests, project rules and conventions.
+- **Security & License Check:** Public album fields are explicitly selected; RSVP return payload is mapped to public user fields. No dependency added.
+- **AI Errors / Hallucinations Found:** No failures observed in the validation run.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0258: Harden and paginate the Circle Media Hub
+
+- **Date:** 2026-12-04 11:23:29
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #154
+- **Purpose:** Restrict Circle Tools user projections, paginate media per tab, resolve previews from live data, and align Web and Mobile video and UI states.
+- **Prompt Summary:** Audit and improve Circle Media, Files & Links security, data accuracy, performance, and usability without a Prisma schema change.
+- **Files Affected:** Circle Tools API and tests, chat recall events, Web and Mobile media hub views and query hooks, shared media contracts and tests, and media and realtime capability docs.
+- **AI-Generated Portion:** API, UI, test, and documentation changes in this update.
+- **Human Modifications:** Requirements and priorities supplied by the developer. Subsequent review pending.
+- **Verification Method:** Backend HTTP regression with a Prisma test double, 101 targeted backend tests, 9 shared tests, Web production build, frontend TypeScript checks, and lint. Device playback and UI gesture checks remain pending.
+- **Official Source Checked:** Repository playbooks and installed Prisma, React Query, React Native and Expo Video contracts.
+- **Security & License Check:** Public user field projection is covered by HTTP and service tests. No new dependency or credential is included.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial preview and pagination edits exposed TypeScript and JSX integration errors during local checks.
+  - **Root Cause:** Optional pagination data and platform-specific component props needed stricter typing.
+  - **Resolution / Fix:** Validated query inputs and corrected the affected props before rechecking.
+- **Commit:** 792a5bf
+- **PR:** https://github.com/1440isme/Circle/pull/161
+
+---
+
+## AI-0259: Refine and paginate Words Unsaid
+
+- **Date:** 2026-12-04 16:06:50
+- **Developer:** Ninh Th? M? H?nh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #167 (Epic #21). Covers the follow-up removal permission and performance decisions recorded in the task conversation. Working entries AI-0260 and AI-0261 were consolidated here for this PR.
+- **Purpose:** Show reactor identities inside the Circle, refine the Web and Mobile experience, and reduce feed and reaction refresh work.
+- **Prompt Summary:** Show avatars and emoji for existing and new reactions, preserve anonymous authorship, allow current members to remove notes, and load more notes automatically.
+- **Files Affected:** Circle Tools controller, service and tests, Web and Mobile Words Unsaid views and API clients, shared types, strings and cache tests, backend architecture notes and project memory.
+- **AI-Generated Portion:** API and UI changes, cache helpers, regression coverage, and documentation.
+- **Human Modifications:** The developer confirmed historical reactor visibility, the layouts, member removal permission, automatic pagination and the developer attribution.
+- **Verification Method:** Backend build, 335 backend tests passed with one skipped, 17 shared tests passed, Mobile typecheck, lint for the changed client files, agent map check, and Git whitespace check. Interactive browser/device checks and real PostgreSQL concurrency tests remain pending.
+- **Official Source Checked:** Repository collaboration playbook, cross-cutting gate, permission conventions, and existing Moment, Prisma, Socket.IO and React Query patterns.
+- **Security & License Check:** Circle membership is required for reads and writes. Deletion checks both the Circle and note ID. Author identity stays private. Reactor profiles are read through the authorized API. No new dependency or database migration.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Local checks initially reported an optional array entry, an unused fixture, and an invalid absent footer value.
+  - **Root Cause:** Strict TypeScript settings and the installed FlatList prop contract.
+  - **Resolution / Fix:** Corrected optional access, removed the old owner-only test fixture, and used an undefined footer when absent.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0262: Record Words Unsaid Member Removal Rule in Playbook COL-17
+
+- **Date:** 2026-12-05 00:03 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark
+- **Related Issue:** #167
+- **Purpose:** Record the approved member-removal rule for the Words Unsaid feed in playbook COL-17 so the playbook and the implementation in PR #168 agree.
+- **Prompt Summary:** Peer review of PR #168 flagged that member removal of anonymous notes deviated from COL-17 and the previous OWNER-only implementation; the developer confirmed the rule as an approved product decision and instructed the playbook update and merge.
+- **Files Affected:** `agentic/playbooks/07-circle-collaboration.md`, `docs/ai-usage/log.md`.
+- **AI-Generated Portion:** Review verification (full backend suite, shared tests, typechecks, repository gates) and the COL-17 amendment text citing the decision.
+- **Human Modifications:** Trương Công Bình confirmed the member-removal rule as an approved product decision (2026-12-05) and directed the playbook update and merge.
+- **Verification Method:** Backend Jest 335 passed / 1 skipped, shared tests 17/17, TypeScript clean for backend, web and mobile, repository gates passed during review.
+- **Official Source Checked:** Playbook COL-16/COL-17, Issue #167, PR #168.
+- **Security & License Check:** No code change in this entry; the playbook amendment records a permission rule already implemented and reviewed in PR #168. No dependency added.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/168

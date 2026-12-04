@@ -1,9 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { CircleToolsController } from './circle-tools.controller';
 import { CircleToolsService } from './circle-tools.service';
 import { PrismaService } from '../../database/prisma.service';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ChatGateway } from '../chat/chat.gateway';
 import { Prisma } from '@prisma/client';
-import { ForbiddenException, BadRequestException, ConflictException } from '@nestjs/common';
+import { ForbiddenException, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 
 describe('CircleToolsService', () => {
   let service: CircleToolsService;
@@ -13,6 +15,7 @@ describe('CircleToolsService', () => {
   beforeEach(async () => {
     mockChatGateway = {
       broadcastNewMessage: jest.fn(),
+      broadcastMediaHubChanged: jest.fn(),
       broadcastCalendarEventRsvp: jest.fn(),
       broadcastSheetCellUpdated: jest.fn(),
       broadcastSheetStructureUpdated: jest.fn(),
@@ -45,6 +48,7 @@ describe('CircleToolsService', () => {
       message: {
         create: jest.fn(),
         findFirst: jest.fn(),
+        findMany: jest.fn(),
         update: jest.fn(),
         delete: jest.fn(),
         deleteMany: jest.fn(),
@@ -85,7 +89,7 @@ describe('CircleToolsService', () => {
         findMany: jest.fn(),
         findFirst: jest.fn(),
         create: jest.fn(),
-        delete: jest.fn(),
+        deleteMany: jest.fn(),
       },
       anonymousPostReaction: {
         findUnique: jest.fn(),
@@ -172,6 +176,164 @@ describe('CircleToolsService', () => {
   // ===========================================================================
   // 1. SHARED ALBUM (UC14)
   // ===========================================================================
+  describe('media hub', () => {
+    const sender = {
+      id: 'member', userId: 'user', nickname: null,
+      user: {
+        id: 'user', passwordHash: 'fixture-hash', refreshToken: 'fixture-token', email: 'fixture@example.test',
+        profile: { displayName: 'Member', avatarUrl: null, dateOfBirth: 'fixture-private-date' },
+      },
+    };
+    const date = new Date('2026-04-01T12:00:00.000Z');
+    const base = { id: 'message', channelId: 'channel', sentAt: date, sender, fileUrl: null, fileName: null, fileSize: null };
+
+    beforeEach(() => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({ id: 'member', userId: 'user' });
+    });
+
+    it('returns only public sender fields in the serialized controller response', async () => {
+      mockPrisma.message.findMany.mockResolvedValueOnce([{
+        ...base, fileUrl: 'https://media.example.test/clip.mp4', fileName: 'clip.mp4', content: null,
+      }]);
+      const response = await new CircleToolsController(service).getMediaHub('circle', 'user', { tab: 'media' });
+      const json = JSON.parse(JSON.stringify(response));
+      expect(json.data.media[0]).toMatchObject({ mediaKind: 'video', messageId: 'message', channelId: 'channel' });
+      expect(json.data.media[0].uploader.user).toEqual({
+        id: 'user', profile: { displayName: 'Member', avatarUrl: null },
+      });
+      expect(JSON.stringify(json)).not.toMatch(/passwordHash|refreshToken|fixture@example|dateOfBirth/);
+      expect(mockPrisma.message.findMany.mock.calls[0][0].select.sender.select.user.select).toEqual({
+        id: true, profile: { select: { displayName: true, avatarUrl: true } },
+      });
+    });
+
+    it('serves an HTTP response without credential fields and rejects invalid pagination', async () => {
+      const module = await Test.createTestingModule({
+        controllers: [CircleToolsController],
+        providers: [{ provide: CircleToolsService, useValue: service }],
+      }).overrideGuard(JwtAuthGuard).useValue({
+        canActivate: (context: { switchToHttp: () => { getRequest: () => { user?: { id: string } } } }) => {
+          context.switchToHttp().getRequest().user = { id: 'user' };
+          return true;
+        },
+      }).compile();
+      const app = module.createNestApplication({ logger: false });
+      try {
+        await app.listen(0, '127.0.0.1');
+        const url = `${await app.getUrl()}/circles/circle/media-hub`;
+        mockPrisma.message.findMany.mockResolvedValueOnce([{
+          ...base, fileUrl: 'https://media.example.test/report.pdf', fileName: 'report.pdf',
+        }]);
+        const response = await fetch(`${url}?tab=files&fileType=PDF`);
+        expect(response.status).toBe(200);
+        const json = await response.json();
+        expect(json).toMatchObject({ data: { files: [{ sender: { user: { id: 'user', profile: { displayName: 'Member', avatarUrl: null } } } }] } });
+        expect(JSON.stringify(json)).not.toMatch(/passwordHash|refreshToken|fixture@example|dateOfBirth/);
+
+        const invalid = await fetch(`${url}?tab=files&cursor=invalid`);
+        expect(invalid.status).toBe(400);
+        mockPrisma.circleMember.findUnique.mockResolvedValueOnce(null);
+        const forbidden = await fetch(`${url}?tab=files`);
+        expect(forbidden.status).toBe(403);
+      } finally {
+        await app.close();
+      }
+    });
+
+    it('projects album creators and uploaders without credential fields', async () => {
+      mockPrisma.sharedAlbum.findMany.mockResolvedValueOnce([]);
+      mockPrisma.sharedAlbum.findFirst.mockResolvedValueOnce(null);
+      await service.getAlbums('circle', 'user');
+      await expect(service.getAlbumById('circle', 'album', 'user')).rejects.toThrow();
+      const expected = { id: true, profile: { select: { displayName: true, avatarUrl: true } } };
+      expect(mockPrisma.sharedAlbum.findMany.mock.calls[0][0].include.creator.include.user.select).toEqual(expected);
+      const detail = mockPrisma.sharedAlbum.findFirst.mock.calls[0][0].include;
+      expect(detail.creator.include.user.select).toEqual(expected);
+      expect(detail.photos.include.uploader.include.user.select).toEqual(expected);
+    });
+
+    it('seeks through older rows when a file category excludes more than 300 candidates', async () => {
+      const rows = Array.from({ length: 320 }, (_, i) => ({
+        ...base, id: `message-${i}`, sentAt: new Date(date.getTime() - i * 1000),
+        fileUrl: 'https://media.example.test/clip.mp4', fileName: 'clip.mp4', content: null,
+      }));
+      mockPrisma.message.findMany
+        .mockResolvedValueOnce(rows.slice(0, 64)).mockResolvedValueOnce(rows.slice(64, 128))
+        .mockResolvedValueOnce(rows.slice(128, 192)).mockResolvedValueOnce(rows.slice(192, 256))
+        .mockResolvedValueOnce(rows.slice(256))
+        .mockResolvedValueOnce([{ ...base, id: 'older-file', sentAt: new Date(date.getTime() - 321_000), fileName: 'report.pdf', fileUrl: 'https://media.example.test/report.pdf' }]);
+      const page = await service.getMediaHub('circle', 'user', {
+        tab: 'files', fileType: 'PDF', q: 'report', senderId: 'user', from: '2026-04-01', to: '2026-04-02',
+      });
+      expect(page.files.map(({ id }) => id)).toEqual(['older-file']);
+      expect(mockPrisma.message.findMany.mock.calls[5][0].where.AND[1].OR[1]).toEqual({
+        sentAt: rows[319]?.sentAt,
+        id: { lt: 'message-319' },
+      });
+      expect(mockPrisma.message.findMany).toHaveBeenCalledTimes(6);
+      expect(mockPrisma.message.findMany.mock.calls[0][0].where).toMatchObject({
+        channel: { circleId: 'circle' }, deletedAt: null, sender: { userId: 'user' },
+        sentAt: { gte: new Date('2026-04-01'), lt: new Date('2026-04-03') },
+        OR: [{ fileName: { contains: 'report' } }, { fileUrl: { contains: 'report' } }],
+      });
+    });
+
+    it('continues within a message containing more links than fit on a page', async () => {
+      const message = { ...base, content: Array.from({ length: 37 }, (_, i) => `https://example.test/${i}`).join(' ') };
+      mockPrisma.message.findMany.mockResolvedValueOnce([message]).mockResolvedValueOnce([message]);
+      const controller = new CircleToolsController(service);
+      const first = (await controller.getMediaHub('circle', 'user', { tab: 'links' })).data;
+      expect(first.links).toHaveLength(30);
+      if (!('nextCursor' in first)) throw new Error('Expected a paginated response');
+      expect(first.nextCursor).toBeTruthy();
+      const second = (await controller.getMediaHub('circle', 'user', { tab: 'links', cursor: first.nextCursor })).data;
+      expect(second.links.map((item) => item.id)).toEqual(Array.from({ length: 7 }, (_, index) => `message-${index + 30}`));
+      expect(second).toMatchObject({ nextCursor: null });
+    });
+
+    it('keeps the legacy response shape and a single 300-message window without tab', async () => {
+      const messages = Array.from({ length: 300 }, (_, index) => ({
+        ...base,
+        id: `legacy-${index}`,
+        type: index === 299 ? 'FILE' : 'TEXT',
+        content: index === 299 ? 'https://example.test/old-caption' : `https://example.test/link-${index}`,
+        fileUrl: index === 299 ? 'https://media.example.test/old.pdf' : null,
+        fileName: index === 299 ? 'old.pdf' : null,
+      }));
+      mockPrisma.message.findMany.mockResolvedValueOnce(messages);
+      const response = await new CircleToolsController(service).getMediaHub('circle', 'user', {});
+      const json = JSON.parse(JSON.stringify(response.data));
+      expect(Object.keys(json).sort()).toEqual(['files', 'links', 'media']);
+      expect(json.files.map(({ id }: { id: string }) => id)).toEqual(['legacy-299']);
+      expect(json.links).toHaveLength(300);
+      expect(JSON.stringify(json)).not.toMatch(/passwordHash|refreshToken/);
+      expect(mockPrisma.message.findMany).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.message.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        orderBy: { sentAt: 'desc' },
+        take: 300,
+        where: {
+          channel: { circleId: 'circle' },
+          deletedAt: null,
+          OR: [
+            { type: 'FILE', fileUrl: { not: null } },
+            { content: { contains: 'http' } },
+          ],
+        },
+      }));
+    });
+
+    it('distinguishes an empty filtered result from a tab with no data', async () => {
+      mockPrisma.message.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{
+        ...base, content: 'https://example.test/',
+      }]).mockResolvedValueOnce([]);
+      const filtered = await service.getMediaHub('circle', 'user', { tab: 'links', q: 'missing' });
+      expect(filtered).toMatchObject({ links: [], hasAny: true });
+      const empty = await service.getMediaHub('circle', 'user', { tab: 'links' });
+      expect(empty).toMatchObject({ links: [], hasAny: false });
+    });
+  });
+
+
   describe('Shared Album (UC14)', () => {
     const member = { id: 'mem-1', circleId: 'circle-1', userId: 'user-1', role: 'MEMBER' };
     const owner = { id: 'mem-2', circleId: 'circle-1', userId: 'user-owner', role: 'OWNER' };
@@ -197,6 +359,43 @@ describe('CircleToolsService', () => {
 
       await expect(service.getAlbums('circle-1', 'user-unknown')).rejects.toThrow(
         ForbiddenException,
+      );
+    });
+
+    it('should select only public user fields for album creators', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.sharedAlbum.findMany.mockResolvedValue([]);
+
+      await service.getAlbums('circle-1', 'user-1');
+
+      expect(mockPrisma.circleMember.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                profile: { select: { displayName: true, avatarUrl: true } },
+              },
+            },
+          },
+        }),
+      );
+      expect(mockPrisma.sharedAlbum.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            creator: expect.objectContaining({
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    profile: { select: { displayName: true, avatarUrl: true } },
+                  },
+                },
+              },
+            }),
+          }),
+        }),
       );
     });
 
@@ -697,7 +896,6 @@ describe('CircleToolsService', () => {
   // ===========================================================================
   describe('Anonymous Post (UC21)', () => {
     const member = { id: 'mem-1', circleId: 'circle-1', userId: 'user-1', role: 'MEMBER' };
-    const owner = { id: 'mem-2', circleId: 'circle-1', userId: 'user-owner', role: 'OWNER' };
 
     it('should create anonymous post without author identification', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
@@ -727,20 +925,87 @@ describe('CircleToolsService', () => {
       );
     });
 
-    it('should only allow Circle OWNER to delete anonymous post', async () => {
-      // 1. Member tries to delete -> Forbidden
+    it.each(['OWNER', 'ADMIN', 'MEMBER'])('allows a Circle %s to remove an anonymous post', async (role) => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({ ...member, role });
+      mockPrisma.anonymousPost.deleteMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.deleteAnonymousPost('circle-1', 'post-1', 'user-1')).resolves.toEqual({ success: true });
+      expect(mockPrisma.anonymousPost.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'post-1', circleId: 'circle-1' },
+      });
+    });
+
+    it('blocks outsiders from removing anonymous posts', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(null);
+
+      await expect(service.deleteAnonymousPost('circle-1', 'post-1', 'outsider')).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.anonymousPost.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('returns not found when the post does not exist in the requested Circle', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
-      await expect(service.deleteAnonymousPost('circle-1', 'post-1', 'user-1')).rejects.toThrow(
-        ForbiddenException,
+      mockPrisma.anonymousPost.deleteMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.deleteAnonymousPost('circle-1', 'other-circle-post', 'user-1')).rejects.toThrow(NotFoundException);
+    });
+
+    it('shows stored reactors to Circle members without identifying the post author', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.anonymousPost.findMany.mockResolvedValue([{
+        id: 'post-1',
+        circleId: 'circle-1',
+        content: 'Anonymous post',
+        authorId: 'private-author',
+        reactions: [{
+          id: 'rx-1',
+          userId: 'user-1',
+          emoji: '❤️',
+          user: { profile: { displayName: 'Bình', avatarUrl: '/avatar' } },
+        }],
+      }]);
+
+      const [post] = await service.getAnonymousPosts('circle-1', 'user-1');
+
+      expect(post?.reactors).toEqual([{ id: 'rx-1', emoji: '❤️', name: 'Bình', avatarUrl: '/avatar' }]);
+      expect(post?.reactions).toEqual([{ emoji: '❤️', count: 1, userReacted: true }]);
+      expect(post).not.toHaveProperty('authorId');
+      expect(mockPrisma.anonymousPost.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { circleId: 'circle-1' } }),
       );
+    });
 
-      // 2. Owner deletes -> Success
-      mockPrisma.circleMember.findUnique.mockResolvedValue(owner);
-      mockPrisma.anonymousPost.findFirst.mockResolvedValue({ id: 'post-1', circleId: 'circle-1' });
-      mockPrisma.anonymousPost.delete.mockResolvedValue({ id: 'post-1' });
+    it('blocks non-members before querying anonymous posts or their reactors', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(null);
 
-      const res = await service.deleteAnonymousPost('circle-1', 'post-1', 'user-owner');
-      expect(res).toEqual({ success: true });
+      await expect(service.getAnonymousPosts('circle-1', 'outsider')).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.anonymousPost.findMany).not.toHaveBeenCalled();
+    });
+
+    it('pages anonymous posts by timestamp and ID within the Circle', async () => {
+      const postedAt = new Date('2026-12-04T03:00:00.000Z');
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.anonymousPost.findMany.mockResolvedValueOnce(
+        Array.from({ length: 25 }, (_, index) => ({
+          id: `post-${25 - index}`, circleId: 'circle-1', postedAt, reactions: [],
+        })),
+      ).mockResolvedValueOnce([{ id: 'post-1', circleId: 'circle-1', postedAt, reactions: [] }]);
+
+      const first = await service.getAnonymousPostsPage('circle-1', 'user-1');
+      expect(first.items).toHaveLength(24);
+      expect(first.nextCursor).toBe('2026-12-04T03:00:00.000Z|post-2');
+      const last = await service.getAnonymousPostsPage('circle-1', 'user-1', first.nextCursor!);
+      expect(last.items.map((post) => post.id)).toEqual(['post-1']);
+      expect(last.nextCursor).toBeNull();
+      expect(mockPrisma.anonymousPost.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+        where: { circleId: 'circle-1', OR: [{ postedAt: { lt: postedAt } }, { postedAt, id: { lt: 'post-2' } }] },
+        orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
+        take: 25,
+      }));
+    });
+
+    it('rejects malformed anonymous post cursors before fetching posts', async () => {
+      await expect(service.getAnonymousPostsPage('circle-1', 'user-1', 'invalid|post-1')).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.anonymousPost.findMany).not.toHaveBeenCalled();
     });
 
     it('should toggle reaction on anonymous post and broadcast update', async () => {
@@ -754,6 +1019,7 @@ describe('CircleToolsService', () => {
       ]);
 
       const res = await service.toggleAnonymousPostReaction('circle-1', 'post-1', 'user-1', '❤️');
+      expect(mockPrisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
       expect(mockPrisma.anonymousPostReaction.deleteMany).toHaveBeenCalledWith({
         where: { postId: 'post-1', userId: 'user-1' },
       });
@@ -1003,6 +1269,11 @@ describe('CircleToolsService', () => {
       });
 
       expect(res.id).toBe('rsvp-1');
+      expect(res.user).toEqual({
+        id: 'user-1',
+        profile: { displayName: 'User One', avatarUrl: null },
+      });
+      expect(res.user).not.toHaveProperty('email');
       expect(mockPrisma.calendarEventRsvp.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
@@ -1013,6 +1284,15 @@ describe('CircleToolsService', () => {
           },
           update: { status: 'YES' },
           create: { eventId: 'event-1', userId: 'user-1', status: 'YES' },
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                profile: { select: { displayName: true, avatarUrl: true } },
+              },
+            },
+          },
         }),
       );
       expect(mockChatGateway.broadcastCalendarEventRsvp).toHaveBeenCalledWith(

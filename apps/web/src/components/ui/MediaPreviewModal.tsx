@@ -89,6 +89,7 @@ interface MediaPreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   url?: string | null;
+  mediaKind?: 'image' | 'video';
   fileName?: string | null;
   fileSize?: number | null;
   senderName?: string | null;
@@ -98,6 +99,7 @@ interface MediaPreviewModalProps {
   showDownload?: boolean;
   headerContent?: React.ReactNode;
   headerActions?: React.ReactNode;
+  afterDownloadActions?: React.ReactNode;
   subHeader?: React.ReactNode;
   footer?: React.ReactNode;
   contentMaxWidthClass?: string;
@@ -113,6 +115,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
   isOpen,
   onClose,
   url = null,
+  mediaKind,
   fileName,
   fileSize,
   senderName,
@@ -122,6 +125,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
   showDownload = true,
   headerContent,
   headerActions,
+  afterDownloadActions,
   subHeader,
   footer,
   contentMaxWidthClass = 'max-w-5xl',
@@ -138,7 +142,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
   const [textContent, setTextContent] = useState<string | null>(null);
   const [textError, setTextError] = useState(false);
 
-  const kind = detectPreviewKind(fileName, url);
+  const kind = mediaKind ?? detectPreviewKind(fileName, url);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -309,6 +313,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
             </button>
           )}
 
+          {afterDownloadActions}
           <button
             type="button"
             onClick={onClose}

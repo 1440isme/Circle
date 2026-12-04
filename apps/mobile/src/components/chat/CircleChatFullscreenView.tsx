@@ -87,7 +87,8 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
-import { editMessageApi, recallMessageApi, clearChannelHistoryApi } from '../../services/chat.service';
+import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
+import { editMessageApi, clearChannelHistoryApi } from '../../services/chat.service';
 import { respondEventRsvpApi } from '../../services/circle-tools.service';
 import { copyTextSafe } from '../../utils/clipboard';
 import { webUserRadius } from '../ui/control-styles';
@@ -110,6 +111,7 @@ import {
   useCircleDetailQuery,
   useCircleMembersQuery,
   useChannelMessagesQuery,
+  useRecallCircleMessage,
   useSendMessageMutation,
   useReactMessageMutation,
   usePinMessageMutation,
@@ -1812,6 +1814,7 @@ export interface CircleChatFullscreenViewProps {
   channelId?: string | null;
   channelName?: string;
   notificationMessageId?: string;
+  messageJumpRequest?: number;
   members?: any[];
   currentCircleMember?: any;
   currentCircleTheme?: string;
@@ -1831,6 +1834,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   channelId,
   channelName,
   notificationMessageId,
+  messageJumpRequest,
   members = [],
   currentCircleMember,
   currentCircleTheme = 'sage',
@@ -1844,6 +1848,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   onViewOnCalendar,
 }) => {
   const queryClient = useQueryClient();
+  const recallMessage = useRecallCircleMessage(circleId);
   const insets = useSafeAreaInsets();
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
   const { t, locale } = useLanguageStore();
@@ -2195,9 +2200,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useChannelMessagesQuery(currentChannelId);
+  } = useChannelMessagesQuery(currentChannelId, circleId);
   const [dismissedNotificationTarget, setDismissedNotificationTarget] = useState<string>();
-  useEffect(() => setDismissedNotificationTarget(undefined), [notificationMessageId, currentChannelId]);
+  useEffect(() => setDismissedNotificationTarget(undefined), [notificationMessageId, currentChannelId, messageJumpRequest]);
   const jumpTarget = notificationMessageId === dismissedNotificationTarget ? undefined : notificationMessageId;
   const needsHistory = Boolean(currentChannelId && jumpTarget && !messages.some((message) => message.id === jumpTarget));
   const history = useQuery({
@@ -2310,22 +2315,12 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   }
 
   // Locally hidden messages ("Xóa phía tôi" - CHT-11)
-  const [hiddenMessageIds, setHiddenMessageIds] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (!currentChannelId) return;
-    getStorageItem(`circle_hidden_messages_${currentChannelId}`).then((raw) => {
-      if (raw) {
-        try {
-          setHiddenMessageIds(JSON.parse(raw));
-        } catch {
-          setHiddenMessageIds([]);
-        }
-      } else {
-        setHiddenMessageIds([]);
-      }
-    }).catch(() => {});
-  }, [currentChannelId]);
+  const hiddenMessagesKey = currentChannelId && user?.id ? hiddenMessagesStorageKey(currentChannelId, user.id) : null;
+  const legacyMessagesKey = currentChannelId && user?.id ? hiddenMessagesStorageKey(currentChannelId) : null;
+  const legacyMediaHiddenKey = user?.id ? `circle_media_hidden_${user.id}_${circleId}` : null;
+  const { ids: hiddenMessageIds, hide: hideLocally } = useLocallyHiddenItems(
+    [hiddenMessagesKey, legacyMessagesKey, legacyMediaHiddenKey].filter((key): key is string => Boolean(key)),
+  );
 
   const visibleMessages = useMemo(() => {
     const unhidden = hiddenMessageIds.length === 0
@@ -2357,12 +2352,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   }, [displayedMessages, hiddenMessageIds]);
 
   const handleDeleteForMe = async (msgId: string) => {
-    const updated = [...hiddenMessageIds, msgId];
-    setHiddenMessageIds(updated);
-    if (currentChannelId) {
-      try {
-        await setStorageItem(`circle_hidden_messages_${currentChannelId}`, JSON.stringify(updated));
-      } catch {}
+    if (!hiddenMessagesKey) return;
+    try {
+      await hideLocally(hiddenMessagesKey, msgId);
+    } catch {
+      showChatNotice(t.common.error, 'error');
     }
   };
 
@@ -2469,6 +2463,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     };
 
     const performScroll = (targetY: number) => {
+      if (!Number.isFinite(targetY) || messageRefs.current[targetMessageId] !== targetNode) return;
       const scrollTarget = Math.max(0, targetY - 60);
       scrollViewRef.current?.scrollTo({ y: scrollTarget, animated: true });
       triggerHighlight();
@@ -2515,7 +2510,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     if (!jumpTarget || !hasJumpTarget) return;
     const timer = setTimeout(() => handleJumpToMessage(jumpTarget), 100);
     return () => clearTimeout(timer);
-  }, [jumpTarget, hasJumpTarget]);
+  }, [jumpTarget, hasJumpTarget, messageJumpRequest]);
 
 
   useEffect(() => {
@@ -2644,7 +2639,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     setActiveActionLayout(null);
     setConfirmRecallId(null);
     try {
-      await recallMessageApi(msgId);
+      await recallMessage.mutateAsync(msgId);
       showChatNotice(t.chat.recallMessageSuccess, 'info');
     } catch (err: any) {
       showChatNotice(err?.message || t.chat.recallError, 'error');
@@ -4262,7 +4257,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         const displayMain = (previewSwapped && previewParsed?.pipUrl) || previewParsed?.mainUrl || previewingImageUrl;
         const displayPip = previewSwapped ? previewParsed?.mainUrl : previewParsed?.pipUrl;
         const isVideo = isMomentVideoUrl(displayMain) || isMomentVideoUrl(previewFileName);
-        const isFile = Boolean(previewFileName && !isVideo);
+        const isFile = Boolean(previewFileName);
         const openFile = () => {
           setPreviewFileError(null);
           void Linking.openURL(previewingImageUrl).catch(() => setPreviewFileError(t.chat.fileLoadError));
@@ -4270,10 +4265,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         return (
           <MobileMediaPreview
             key={previewingImageUrl}
+            layout="contained"
             visible
             onClose={() => setPreviewingImageUrl(null)}
             source={isFile
-              ? { kind: 'file', name: previewFileName!, onOpen: openFile, error: previewFileError }
+              ? { kind: 'file', name: previewFileName!, uri: displayMain }
               : { kind: isVideo ? 'video' : 'image', uri: displayMain, square: Boolean(displayPip) || isVideo }}
             actions={!isFile && (
               <>

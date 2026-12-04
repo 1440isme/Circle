@@ -1,3 +1,4 @@
+import { mediaHubSearchParams } from '@circle/shared';
 import { mobileApiRequest } from './api';
 import {
   SharedAlbumEntity,
@@ -15,6 +16,8 @@ import {
   UpdateWheelFolderInput,
   SpinWheelResult,
   AnonymousPostEntity,
+  AnonymousPostReactionResult,
+  AnonymousPostPage,
   CreateAnonymousPostInput,
   CalendarEventEntity,
   CreateCalendarEventInput,
@@ -38,15 +41,17 @@ import {
   CreatePollInput,
   UpdatePollInput,
   VotePollInput,
-  MediaHubResponse,
+  MediaHubPage,
+  MediaHubQuery,
 } from '@circle/types';
 
 // =============================================================================
 // 1. SHARED ALBUM & MEDIA HUB (UC14)
 // =============================================================================
 
-export async function getMediaHubApi(circleId: string): Promise<MediaHubResponse> {
-  const res = await mobileApiRequest<MediaHubResponse>(`/circles/${circleId}/media-hub`);
+export async function getMediaHubApi(circleId: string, query: MediaHubQuery, cursor?: string): Promise<MediaHubPage> {
+  const params = mediaHubSearchParams({ ...query, cursor });
+  const res = await mobileApiRequest<MediaHubPage>(`/circles/${circleId}/media-hub?${params}`);
   return res.data;
 }
 
@@ -375,11 +380,20 @@ export async function dismissLiveCelebrationApi(
 
 export async function getAnonymousPostsApi(
   circleId: string,
+  postId?: string,
 ): Promise<AnonymousPostEntity[]> {
   const res = await mobileApiRequest<AnonymousPostEntity[]>(
-    `/circles/${circleId}/anonymous-posts`,
+    `/circles/${circleId}/anonymous-posts${postId ? `?postId=${encodeURIComponent(postId)}` : ''}`,
   );
   return res.data;
+}
+
+export async function getAnonymousPostsPageApi(circleId: string, cursor: string): Promise<AnonymousPostPage> {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  const { data } = await mobileApiRequest<AnonymousPostPage>(
+    `/circles/${circleId}/anonymous-posts/page${query}`,
+  );
+  return data;
 }
 
 export async function createAnonymousPostApi(
@@ -400,8 +414,8 @@ export async function reactAnonymousPostApi(
   circleId: string,
   postId: string,
   emoji: string,
-): Promise<any> {
-  const res = await mobileApiRequest<any>(
+): Promise<AnonymousPostReactionResult> {
+  const res = await mobileApiRequest<AnonymousPostReactionResult>(
     `/circles/${circleId}/anonymous-posts/${postId}/react`,
     {
       method: 'POST',

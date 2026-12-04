@@ -1,8 +1,15 @@
-import { MobileMediaPreview } from '../ui/MobileMediaPreview';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, loadVisibleMediaHubPages, mediaHubDateBounds, mediaHubExtension, mediaHubKind, type MediaHubFileType } from '@circle/shared';
+import { MomentVideoPlayer } from '../moment/MomentVideoPlayer';
+import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
+import { MobilePreviewSave, savePreviewFile, savePreviewPhotos } from '../ui/MobilePreviewAttachment';
+import { SvgUri } from 'react-native-svg';
+import React, { useDeferredValue, useState, useEffect, useMemo, useRef } from 'react';
 import { webUserRadius } from '../ui/control-styles';
 import {
   View,
+  Animated,
+  PanResponder,
   Image,
   StyleSheet,
   TouchableOpacity,
@@ -15,8 +22,12 @@ import {
   Platform,
   Linking,
   Alert,
+  Pressable,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
+import { CIRCLE_KEYS, useCircleMembersQuery, useMediaHubQuery, useRecallCircleMessage } from '../../hooks/use-circle-queries';
+import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
+import { useAuthStore } from '../../stores/auth.store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
@@ -25,15 +36,16 @@ import {
   Plus,
   Trash2,
   X,
-  UploadCloud,
   Calendar,
   Image as ImageIcon,
+  Play,
   Check,
   Link2,
   FileText,
   Globe,
   Copy,
-  ExternalLink,
+  EyeOff,
+  MessageSquare,
   Download,
   Search,
   Filter,
@@ -55,25 +67,447 @@ import {
   deleteAlbumApi,
   addPhotosApi,
   deletePhotoApi,
-  getMediaHubApi,
 } from '../../services/circle-tools.service';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
-import { SharedAlbumEntity, PhotoEntity, MediaHubResponse } from '@circle/types';
+import { SharedAlbumEntity, PhotoEntity, MediaHubPage, MediaHubLinkItem, MediaHubMediaItem, MediaHubFileItem } from '@circle/types';
+import { CircleColors } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { copyTextSafe } from '../../utils/clipboard';
 
+function formatUploadDate(timestamp: string | null | undefined, locale: string) {
+  if (!timestamp) return null;
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return null;
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(date);
+}
+
+function MediaUploaderAvatar({ name, uri, inline = false }: { name: string; uri?: string | null; inline?: boolean }) {
+  const colors = useThemeStore((state) => state.colors);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  return (
+    <View style={[previewStyles.avatar, !inline && previewStyles.gridAvatar, { backgroundColor: colors.surface, borderColor: colors.surface }]}>
+      {uri && uri !== failedUri ? (
+        <Image source={{ uri }} style={previewStyles.avatarImage} onError={() => setFailedUri(uri)} />
+      ) : (
+        <Text style={{ color: colors.text, fontWeight: '700', fontSize: inline ? undefined : 9 }}>{Array.from(name.trim())[0]?.toUpperCase()}</Text>
+      )}
+    </View>
+  );
+}
+
+function fileExtensionColor(extension: string, colors: typeof CircleColors.light) {
+  if (extension === 'PDF') return colors.danger;
+  if (['DOC', 'DOCX', 'TXT', 'MD'].includes(extension)) return colors.info;
+  if (['XLS', 'XLSX', 'CSV'].includes(extension)) return colors.success;
+  if (['PPT', 'PPTX', 'ZIP', 'RAR', '7Z', 'TAR', 'GZ'].includes(extension)) return colors.warning;
+  return colors.primary;
+}
+
+type HubListItem = MediaHubLinkItem | MediaHubFileItem;
+
+const HUB_MENU_ROW_HEIGHT = 48;
+const HUB_MENU_PADDING = 6;
+
+type HubMenuAnchor = {
+  top: number;
+  bottom: number;
+  right: number;
+  viewportWidth: number;
+  viewportHeight: number;
+};
+
+function HubRowMenuButton({
+  expanded,
+  onOpen,
+  style,
+}: {
+  expanded: boolean;
+  onOpen: (anchor: React.ElementRef<typeof View>) => void;
+  style: React.ComponentProps<typeof TouchableOpacity>['style'];
+}) {
+  const anchorRef = useRef<React.ElementRef<typeof View>>(null);
+  const t = useLanguageStore((state) => state.t);
+  const colors = useThemeStore((state) => state.colors);
+
+  return (
+    <View ref={anchorRef} collapsable={false}>
+      <TouchableOpacity
+        style={style}
+        accessibilityRole="button"
+        accessibilityLabel={t.collab.moreOptions}
+        accessibilityState={{ expanded }}
+        onPress={() => { if (anchorRef.current) onOpen(anchorRef.current); }}
+      >
+        <MoreVertical size={18} color={colors.subtle} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+const previewStyles = StyleSheet.create({
+  gridAvatar: { position: 'absolute', top: 5, left: 5, width: 18, height: 18, borderRadius: 9 },
+  avatar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatarImage: { width: '100%', height: '100%' },
+  photoViewport: { flex: 1, width: '100%' },
+  senderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  senderText: { flex: 1, minWidth: 0, gap: 3 },
+  photoPager: { alignSelf: 'stretch' },
+  photoPage: { flex: 1, justifyContent: 'center' },
+  photoImage: { width: '100%', height: '100%' },
+  photoCaption: { color: CircleColors.dark.text, fontSize: 12, fontWeight: '500' },
+
+});
+
+type PreviewPhoto = PhotoEntity | MediaHubMediaItem;
+
+function PreviewSender({ name, avatar, date }: { name: string; avatar?: string | null; date?: string | null }) {
+  return (
+    <View style={previewStyles.senderRow}>
+      <MediaUploaderAvatar name={name} uri={avatar} inline />
+      <View style={previewStyles.senderText}>
+        <Text numberOfLines={1} style={previewStyles.photoCaption}>{name}</Text>
+        {date && <Text numberOfLines={1} style={previewStyles.photoCaption}>{date}</Text>}
+      </View>
+    </View>
+  );
+}
+
+type HubMenuAction = {
+  label: string;
+  icon: typeof Copy;
+  run: () => void;
+  destructive?: boolean;
+};
+
+function HubActionMenu({ actions, anchor, onClose }: {
+  actions: HubMenuAction[];
+  anchor: HubMenuAnchor;
+  onClose: () => void;
+}) {
+  const t = useLanguageStore((state) => state.t);
+  const colors = useThemeStore((state) => state.colors);
+  const edge = 8;
+  const gap = 4;
+  const menuWidth = Math.min(236, anchor.viewportWidth - edge * 2);
+  const menuHeight = actions.length * HUB_MENU_ROW_HEIGHT + HUB_MENU_PADDING * 2 + 2;
+  const below = anchor.viewportHeight - edge - anchor.bottom - gap;
+  const above = anchor.top - gap - edge;
+  const opensBelow = menuHeight <= below || below >= above;
+  const availableHeight = Math.max(0, opensBelow ? below : above);
+  const left = Math.min(anchor.viewportWidth - menuWidth - edge, Math.max(edge, anchor.right - menuWidth));
+  const position = opensBelow ? { top: anchor.bottom + gap } : { bottom: anchor.viewportHeight - anchor.top + gap };
+
+  return (
+    <View style={hubActionStyles.overlay} accessibilityViewIsModal>
+      <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t.common.close} onPress={onClose} />
+      <ScrollView
+        style={[hubActionStyles.menu, position, {
+          left, width: menuWidth, height: Math.min(menuHeight, availableHeight),
+          backgroundColor: colors.elevated, borderColor: colors.hairline,
+        }]}
+        contentContainerStyle={hubActionStyles.content}
+        scrollEnabled={menuHeight > availableHeight}
+        keyboardShouldPersistTaps="handled"
+      >
+        {actions.map(({ label, icon: Icon, run, destructive }) => (
+          <TouchableOpacity key={label} accessibilityRole="button" style={hubActionStyles.row}
+            onPress={() => {
+              onClose();
+              run();
+            }}>
+            <Icon size={18} color={destructive ? colors.danger : colors.subtle} />
+            <Text numberOfLines={2} style={{ color: destructive ? colors.danger : colors.text }}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const hubActionStyles = StyleSheet.create({
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 50, elevation: 12 },
+  menu: { position: 'absolute', borderWidth: StyleSheet.hairlineWidth, borderRadius: webUserRadius.surface },
+  content: { padding: HUB_MENU_PADDING },
+  row: { height: HUB_MENU_ROW_HEIGHT, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+});
+
+function AlbumMediaPreview({
+  itemId, onViewSource, onHide, onRecall, actions, onClose, ...props
+}: React.ComponentProps<typeof MobileMediaPreview> & {
+  itemId: string;
+  onViewSource?: () => void;
+  onHide: () => void;
+  onRecall?: () => void;
+}) {
+  const t = useLanguageStore((state) => state.t);
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [menuItem, setMenuItem] = useState<string | null>(null);
+  const menuOpen = menuItem === itemId;
+  const closeMenu = () => setMenuItem(null);
+  const top = insets.top + 8;
+  const menuActions: HubMenuAction[] = [
+    ...(onViewSource ? [{ label: t.collab.actionViewOriginalMessage, icon: MessageSquare, run: onViewSource }] : []),
+    { label: t.collab.actionDeleteForMe, icon: EyeOff, run: onHide },
+    ...(onRecall ? [{ label: t.collab.actionRecall, icon: Trash2, run: onRecall, destructive: true }] : []),
+  ];
+
+  return (
+    <MobileMediaPreview
+      {...props}
+      presentation="inline"
+      onClose={menuOpen ? closeMenu : onClose}
+      actions={
+        <>
+          {actions}
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t.collab.moreOptions}
+            accessibilityState={{ expanded: menuOpen }}
+            onPress={() => setMenuItem(itemId)}
+            style={mobilePreviewActionStyle}
+          >
+            <MoreVertical size={20} color={CircleColors.dark.text} />
+          </TouchableOpacity>
+        </>
+      }
+      overlay={menuOpen ? <HubActionMenu actions={menuActions} onClose={closeMenu}
+        anchor={{ top, bottom: top + 48, right: width - 72, viewportWidth: width, viewportHeight: height }}
+      /> : undefined}
+    />
+  );
+}
+
+function PhotoGalleryPreview<T extends PreviewPhoto>({
+  photos, selected, onSelect, onClose, onViewSource, onHide, onRecall,
+}: {
+  photos: T[];
+  selected: T;
+  onSelect: (photo: T) => void;
+  onClose: () => void;
+  onViewSource?: () => void;
+  onHide: () => void;
+  onRecall?: () => void;
+}) {
+  const { t, locale } = useLanguageStore();
+  const { width } = useWindowDimensions();
+  const index = photos.findIndex((photo) => photo.id === selected.id);
+  const items = photos;
+  const pagerRef = useRef<FlatList<T>>(null);
+  const lastItems = useRef(items);
+  useEffect(() => {
+    if (lastItems.current !== items && index >= 0) {
+      pagerRef.current?.scrollToOffset({ offset: index * width, animated: false });
+    }
+    lastItems.current = items;
+  }, [index, items, width]);
+  const name = selected.fileUrl.split(/[?#]/)[0].split('/').pop() || 'photo.jpg';
+  const uploadedAt = formatUploadDate(selected.createdAt, locale === 'vi' ? 'vi-VN' : 'en-US');
+
+  const sender = selected.uploader?.user?.profile;
+  const senderName = sender?.displayName || selected.uploader?.nickname || t.collab.memberDefault;
+  const dragY = useRef(new Animated.Value(0)).current;
+  const zoomScale = useRef(1);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const swipeToClose = useMemo(() => {
+    const reset = () => Animated.spring(dragY, { toValue: 0, useNativeDriver: true }).start();
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, gesture) =>
+        zoomScale.current <= 1 && gesture.numberActiveTouches === 1
+        && gesture.dy > 12 && gesture.dy > Math.abs(gesture.dx) * 1.5,
+      onPanResponderMove: (_, gesture) => dragY.setValue(Math.max(0, gesture.dy)),
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dy >= 72 || (gesture.dy >= 28 && gesture.vy > 0.55)) {
+          closeRef.current();
+        } else {
+          reset();
+        }
+      },
+      onPanResponderTerminate: reset,
+    });
+  }, [dragY]);
+
+  return (
+    <AlbumMediaPreview
+      visible
+      layout="contained"
+      itemId={selected.id}
+      onClose={onClose}
+      onViewSource={onViewSource}
+      onHide={onHide}
+      onRecall={onRecall}
+      actions={<MobilePreviewSave key={selected.fileUrl} uri={selected.fileUrl} name={name} photo />}
+      header={<PreviewSender name={senderName} avatar={sender?.avatarUrl} date={uploadedAt} />}
+    >
+      <Animated.View
+        style={[previewStyles.photoViewport, { transform: [{ translateY: dragY }] }]}
+        {...swipeToClose.panHandlers}
+      >
+        <FlatList
+          ref={pagerRef}
+          style={previewStyles.photoPager}
+          horizontal
+          pagingEnabled
+          directionalLockEnabled
+          showsHorizontalScrollIndicator={false}
+          data={items}
+          keyExtractor={(photo) => photo.id}
+          initialScrollIndex={Math.max(index, 0)}
+          getItemLayout={(_, page) => ({ length: width, offset: width * page, index: page })}
+          onMomentumScrollEnd={({ nativeEvent }) => {
+            const photo = items[Math.round(nativeEvent.contentOffset.x / width)];
+            if (photo && photo.id !== selected.id) {
+              zoomScale.current = 1;
+              onSelect(photo);
+            }
+          }}
+          renderItem={({ item }) => {
+            const itemKind = 'source' in item
+              ? item.mediaKind || mediaHubKind(item.fileName, item.fileUrl)
+              : 'image';
+            if (itemKind === 'video') {
+              return (
+                <View style={[previewStyles.photoPage, { width }]}>
+                  {item.id === selected.id && (
+                    <MomentVideoPlayer uri={item.fileUrl.split('#')[0] || item.fileUrl} style={previewStyles.photoImage}
+                      controls isMuted={false} surfaceType="textureView" />
+                  )}
+                </View>
+              );
+            }
+            const image = (
+              <Image
+                source={{ uri: item.fileUrl }}
+                resizeMode="contain"
+                accessibilityLabel={item.caption || t.collab.albumPhotoFallback}
+                style={previewStyles.photoImage}
+              />
+            );
+            return Platform.OS === 'ios' ? (
+              <ScrollView
+                style={{ width }}
+                contentContainerStyle={previewStyles.photoPage}
+                maximumZoomScale={3}
+                alwaysBounceVertical={false}
+                scrollEventThrottle={16}
+                onScroll={({ nativeEvent }) => { zoomScale.current = nativeEvent.zoomScale ?? 1; }}
+                centerContent
+                directionalLockEnabled
+                showsVerticalScrollIndicator={false}
+                showsHorizontalScrollIndicator={false}
+              >
+                {image}
+              </ScrollView>
+            ) : (
+              <View style={[previewStyles.photoPage, { width }]}>{image}</View>
+            );
+          }}
+        />
+      </Animated.View>
+    </AlbumMediaPreview>
+  );
+}
+
+const selectionStyles = StyleSheet.create({
+  bar: { position: 'absolute', zIndex: 45, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', paddingLeft: 10, gap: 4, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth },
+  textButton: { width: 78, minHeight: 48, justifyContent: 'center', alignItems: 'center', marginLeft: 8 },
+  count: { fontSize: 12, fontWeight: '700' },
+  button: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
+});
+
+function PhotoSelectionBar({
+  bottom, count, onSave, onClose, saving, selectAll, remove,
+}: {
+  bottom: number;
+  count: number;
+  onSave: () => void;
+  onClose: () => void;
+  saving: boolean;
+  selectAll?: { run: () => void; checked: boolean; disabled: boolean };
+  remove?: { run: () => void; enabled: boolean; busy: boolean };
+}) {
+  const t = useLanguageStore((state) => state.t);
+  const colors = useThemeStore((state) => state.colors);
+  const { width } = useWindowDimensions();
+  const barWidth = Math.min(selectAll ? 338 : 200, width - 12);
+  const countWidth = Math.max(0, Math.min(76, barWidth - (selectAll ? 258 : 116)));
+  const countLabel = t.common.selectedCount.replace('{count}', String(count));
+  const busy = saving || Boolean(remove?.busy);
+  const canSave = count > 0 && !busy;
+  const canRemove = Boolean(remove?.enabled) && !busy;
+
+  return (
+    <View style={[selectionStyles.bar, { bottom, width: barWidth, backgroundColor: colors.elevated, borderColor: colors.hairline }]}>
+      <Text numberOfLines={1} accessibilityLabel={countLabel} style={[selectionStyles.count, { color: colors.text, width: countWidth }]}>
+        {countLabel}
+      </Text>
+      {selectAll && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={selectAll.checked ? t.common.deselectAll : t.common.selectAll}
+          accessibilityState={{ selected: selectAll.checked, disabled: selectAll.disabled || busy }}
+          disabled={selectAll.disabled || busy}
+          onPress={selectAll.run}
+          style={selectionStyles.textButton}
+        >
+          <Text numberOfLines={1} style={[selectionStyles.count, { color: selectAll.disabled || busy ? colors.subtle : colors.primary }]}>
+            {selectAll.checked ? t.common.deselectAll : t.common.selectAll}
+          </Text>
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={t.collab.savePhotosAction}
+        accessibilityState={{ disabled: !canSave, busy: saving }}
+        disabled={!canSave}
+        onPress={onSave}
+        style={selectionStyles.button}
+      >
+        {saving ? <ActivityIndicator color={colors.primary} /> : <Download size={18} color={canSave ? colors.primary : colors.subtle} />}
+      </TouchableOpacity>
+      {remove && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t.common.delete}
+          accessibilityState={{ disabled: !canRemove, busy: remove.busy }}
+          disabled={!canRemove}
+          onPress={remove.run}
+          style={selectionStyles.button}
+        >
+          {remove.busy ? <ActivityIndicator color={colors.danger} /> : <Trash2 size={18} color={canRemove ? colors.danger : colors.subtle} />}
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={t.common.close}
+        accessibilityState={{ disabled: busy }}
+        disabled={busy}
+        onPress={onClose}
+        style={selectionStyles.button}
+      >
+        <X size={18} color={colors.subtle} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 interface MobileAlbumsViewProps {
   circleId: string;
   onBack?: () => void;
+  onViewSource?: (messageId: string, channelId?: string | null) => void;
+  channelIds?: string[];
   onRegisterBack?: (handler: (() => boolean) | null) => void;
 }
 
 type HubTab = 'media' | 'links' | 'files';
-type FileTypeFilter = 'ALL' | 'PDF' | 'WORD' | 'EXCEL' | 'CANVA' | 'ARCHIVES' | 'OTHER';
+type FileTypeFilter = MediaHubFileType;
 
-export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, onBack, onRegisterBack }) => {
+export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, onBack, onRegisterBack, onViewSource, channelIds = [] }) => {
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const { t, locale } = useLanguageStore();
@@ -96,25 +530,55 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
   // 3 Bottom Tabs: 'media' | 'links' | 'files'
   const [activeTab, setActiveTab] = useState<HubTab>('media');
-  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
-  const [mediaHub, setMediaHub] = useState<MediaHubResponse>({ media: [], links: [], files: [] });
-  const [isLoadingHub, setIsLoadingHub] = useState(false);
-  const mediaItems = mediaHub.media || [];
-  const linkItems = mediaHub.links || [];
-  const fileItems = mediaHub.files || [];
+  const recallMessage = useRecallCircleMessage(circleId);
+  const accountId = useAuthStore((state) => state.user?.id);
+  const hiddenKey = accountId ? `circle_media_hidden_${accountId}_${circleId}` : null;
+  const { ids: hiddenItemIds, hide: hideLocally } = useLocallyHiddenItems([
+    ...(hiddenKey ? [hiddenKey] : []),
+    ...channelIds.flatMap((id) => accountId ? [hiddenMessagesStorageKey(id), hiddenMessagesStorageKey(id, accountId)] : []),
+  ]);
+  const hiddenIds = useMemo(() => new Set(hiddenItemIds), [hiddenItemIds]);
+  const [selectedHubFileId, setSelectedHubFileId] = useState<string | null>(null);
+  const [hubMenu, setHubMenu] = useState<{ item: HubListItem; anchor: HubMenuAnchor } | null>(null);
+  const hubViewportRef = useRef<React.ElementRef<typeof View>>(null);
 
-  const [selectedHubFile, setSelectedHubFile] = useState<{ fileName: string; fileUrl: string } | null>(null);
-  const [hubFileError, setHubFileError] = useState<string | null>(null);
-  const [selectedHubPhoto, setSelectedHubPhoto] = useState<any | null>(null);
+  const openHubMenu = (item: HubListItem, button: React.ElementRef<typeof View>) => {
+    hubViewportRef.current?.measureInWindow((viewportX, viewportY, viewportWidth, viewportHeight) => {
+      button.measureInWindow((x, y, buttonWidth, buttonHeight) => {
+        if (!viewportWidth || !viewportHeight || !buttonWidth || !buttonHeight) return;
+        const top = y - viewportY;
+        setHubMenu({
+          item,
+          anchor: {
+            top,
+            bottom: top + buttonHeight,
+            right: x - viewportX + buttonWidth,
+            viewportWidth,
+            viewportHeight,
+          },
+        });
+      });
+    });
+  };
+  const [selectedHubPhotoId, setSelectedHubPhotoId] = useState<string | null>(null);
+  const [hubSelection, setHubSelection] = useState<Set<string> | null>(null);
+  const [isSavingHubPhotos, setIsSavingHubPhotos] = useState(false);
+  const hubMediaListRef = useRef<FlatList<MediaHubMediaItem>>(null);
+  const hubMediaHeaderHeight = useRef(0);
+  const hubPreviewStartIndex = useRef(-1);
+  const gridScopeRef = useRef<string | null>(null);
+  const gridHiddenIds = useRef<Set<string>>(new Set());
+  const gridRequest = useRef<{ scope: string; cursor: string; pending: boolean } | null>(null);
+  const [gridManualLoad, setGridManualLoad] = useState<{ scope: string; cursor: string } | null>(null);
+  const albumPhotosRef = useRef<FlatList<PhotoEntity>>(null);
+  const albumPreviewStartIndex = useRef(-1);
 
   // Inline feedback & notice banner
   const [statusNotice, setStatusNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isConfirmingDeleteAlbum, setIsConfirmingDeleteAlbum] = useState(false);
   const [isDeletingAlbum, setIsDeletingAlbum] = useState(false);
-  const [isConfirmingDeletePhoto, setIsConfirmingDeletePhoto] = useState(false);
-  const [isDeletingPhoto, setIsDeletingPhoto] = useState(false);
 
   // Create album modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -144,6 +608,52 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [selectedFileType, setSelectedFileType] = useState<FileTypeFilter>('ALL');
   const [draftFileType, setDraftFileType] = useState<FileTypeFilter>('ALL');
 
+  const hubCache = useQueryClient();
+  const hubAccessScope = `${circleId}:${accountId ?? ''}`;
+  const [deniedHubScope, setDeniedHubScope] = useState<string | null>(null);
+  const hubAccessBlocked = deniedHubScope === hubAccessScope;
+  const deferredSearch = useDeferredValue(searchQuery);
+  const hubParameters = {
+    tab: activeTab,
+    q: activeTab === 'media' ? undefined : deferredSearch.trim().slice(0, 200) || undefined,
+    senderId: selectedSenderId === 'ALL' ? undefined : selectedSenderId,
+    ...mediaHubDateBounds(dateFrom, dateTo),
+    fileType: activeTab === 'files' && selectedFileType !== 'ALL' ? selectedFileType : undefined,
+  };
+  const {
+    data: cachedHubPages, error: hubError, isLoading: isLoadingHub, isError: isMediaHubError, refetch: refetchMediaHub,
+    fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError,
+  } = useMediaHubQuery(circleId, hubParameters, (albumId, photoId) => {
+    setSelectedAlbum((album) => album?.id !== albumId ? album : photoId
+      ? { ...album, photos: album.photos?.filter((photo) => photo.id !== photoId) }
+      : null);
+    void loadAlbums();
+  }, !hubAccessBlocked);
+  const hubAccessDenied = hubAccessBlocked || isMediaHubAccessError(hubError);
+  const hubPages = hubAccessDenied ? undefined : cachedHubPages;
+  useEffect(() => {
+    if (hubAccessBlocked || !isMediaHubAccessError(hubError)) return;
+    setDeniedHubScope(hubAccessScope);
+    setSelectedHubPhotoId(null);
+    setSelectedHubFileId(null);
+    setSelectedPhotoId(null);
+    setSelectedAlbum(null);
+    setHubMenu(null);
+    setHubSelection(null);
+    evictMediaHubAfterAccessError(hubCache, CIRCLE_KEYS.mediaHub(circleId), hubError);
+  }, [circleId, hubAccessBlocked, hubAccessScope, hubCache, hubError]);
+
+  const retryMediaHub = () => {
+    if (hubAccessBlocked) setDeniedHubScope(null);
+    else void refetchMediaHub();
+  };
+  const { data: circleMembers } = useCircleMembersQuery(circleId);
+  const mediaItems = useMemo(() => hubPages?.pages.flatMap((page) => page.media) ?? [], [hubPages]);
+  const linkItems = useMemo(() => hubPages?.pages.flatMap((page) => page.links) ?? [], [hubPages]);
+  const fileItems = useMemo(() => hubPages?.pages.flatMap((page) => page.files) ?? [], [hubPages]);
+  const hasUnfilteredHubItems = hubPages?.pages[0]?.hasAny ?? false;
+  const hubUnavailable = hubAccessDenied || (isMediaHubError && !hubPages);
+
   // Check if any filter is active in Media Hub
   const hasActiveFilters = useMemo(() => {
     return (
@@ -163,6 +673,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(new Set());
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
+  const [isSavingAlbumPhotos, setIsSavingAlbumPhotos] = useState(false);
 
   // Filter inside album (bộ lọc như ở ngoài)
   const [isAlbumFilterModalOpen, setIsAlbumFilterModalOpen] = useState(false);
@@ -185,15 +696,31 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
   useEffect(() => {
     if (onRegisterBack) {
-      if (selectedPhotoId !== null) {
+      if (hubMenu) {
         onRegisterBack(() => {
-          setIsConfirmingDeletePhoto(false);
+          setHubMenu(null);
+          return true;
+        });
+      } else if (selectedPhotoId !== null) {
+        onRegisterBack(() => {
           setSelectedPhotoId(null);
           return true;
         });
-      } else if (selectedHubPhoto !== null) {
+      } else if (selectedHubFileId !== null) {
         onRegisterBack(() => {
-          setSelectedHubPhoto(null);
+          setSelectedHubFileId(null);
+          return true;
+        });
+      } else if (selectedHubPhotoId !== null) {
+        onRegisterBack(() => {
+          setSelectedHubPhotoId(null);
+          return true;
+        });
+      } else if (hubSelection || isSelectionMode) {
+        onRegisterBack(() => {
+          setHubSelection(null);
+          setIsSelectionMode(false);
+          setSelectedPhotoIds(new Set());
           return true;
         });
       } else if (isCreateModalOpen) {
@@ -229,7 +756,11 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     };
   }, [
     selectedPhotoId,
-    selectedHubPhoto,
+    selectedHubPhotoId,
+    selectedHubFileId,
+    hubMenu,
+    hubSelection,
+    isSelectionMode,
     isCreateModalOpen,
     isUnifiedFilterModalOpen,
     isAlbumFilterModalOpen,
@@ -240,6 +771,13 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   // Extract unique senders
   const uniqueSenders = useMemo(() => {
     const map = new Map<string, { id: string; name: string }>();
+    circleMembers?.forEach((member) => {
+      const user = member.user;
+      if (user?.id) map.set(user.id, {
+        id: user.id,
+        name: user.profile?.displayName || member.nickname || t.collab.memberDefault,
+      });
+    });
     albums.forEach((alb) => {
       const u = alb.creator?.user;
       if (u?.id) {
@@ -277,7 +815,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       }
     });
     return Array.from(map.values());
-  }, [albums, mediaItems, linkItems, fileItems, t]);
+  }, [circleMembers, albums, mediaItems, linkItems, fileItems, t]);
 
   // Extract senders in current Album
   const albumSenders = useMemo(() => {
@@ -294,32 +832,13 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     return Array.from(map.values());
   }, [selectedAlbum, t]);
 
-  // Helper: check if date falls within [f, to]
-  const isWithinDateRange = (dateInput?: string | Date | null, fromStr?: string, toStr?: string) => {
-    const f = fromStr !== undefined ? fromStr : dateFrom;
-    const to = toStr !== undefined ? toStr : dateTo;
-    if (!f && !to) return true;
-    if (!dateInput) return false;
-    const itemDate = new Date(dateInput).getTime();
-    if (isNaN(itemDate)) return false;
-    if (f) {
-      const fromT = new Date(`${f}T00:00:00`).getTime();
-      if (itemDate < fromT) return false;
-    }
-    if (to) {
-      const toT = new Date(`${to}T23:59:59`).getTime();
-      if (itemDate > toT) return false;
-    }
-    return true;
-  };
-
   // Filtered Albums in Hub
   const filteredAlbums = useMemo(() => {
     const result = albums.filter((alb) => {
       if (selectedSenderId !== 'ALL' && alb.creator?.user?.id !== selectedSenderId) {
         return false;
       }
-      if (!isWithinDateRange(alb.updatedAt || alb.createdAt)) {
+      if (!isMediaHubDateWithinRange(alb.updatedAt || alb.createdAt, dateFrom, dateTo)) {
         return false;
       }
       if (activeTab !== 'media' && searchQuery.trim()) {
@@ -339,103 +858,75 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   }, [albums, selectedSenderId, dateFrom, dateTo, searchQuery, activeTab]);
 
   // Filtered Media in Hub
-  const filteredMediaItems = useMemo(() => {
-    const result = mediaItems.filter((item) => {
-      if (selectedSenderId !== 'ALL' && item.uploader?.user?.id !== selectedSenderId) {
-        return false;
-      }
-      if (!isWithinDateRange(item.createdAt)) {
-        return false;
-      }
-      return true;
-    });
-    return result.sort((a, b) => {
-      const timeA = new Date(a.createdAt || '').getTime();
-      const timeB = new Date(b.createdAt || '').getTime();
-      return timeB - timeA;
-    });
-  }, [mediaItems, selectedSenderId, dateFrom, dateTo]);
+  const filteredMediaItems = useMemo(() =>
+    mediaItems.filter((item) => !hiddenIds.has(item.id) && !(item.messageId && hiddenIds.has(item.messageId))),
+  [mediaItems, hiddenIds]);
+  const filteredLinkItems = useMemo(() =>
+    linkItems.filter((item) => !hiddenIds.has(item.id) && !(item.messageId && hiddenIds.has(item.messageId))),
+  [linkItems, hiddenIds]);
+  const filteredFileItems = useMemo(() =>
+    fileItems.filter((item) => !hiddenIds.has(item.id) && !(item.messageId && hiddenIds.has(item.messageId))),
+  [fileItems, hiddenIds]);
 
-  // Filtered Links in Hub
-  const filteredLinkItems = useMemo(() => {
-    const result = linkItems.filter((item) => {
-      if (selectedSenderId !== 'ALL' && item.sender?.user?.id !== selectedSenderId) {
-        return false;
-      }
-      if (!isWithinDateRange(item.sentAt)) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return item.url.toLowerCase().includes(q) || item.domain.toLowerCase().includes(q);
-      }
-      return true;
+  useEffect(() => {
+    const visible = new Set(filteredMediaItems.map((item) => item.id));
+    setHubSelection((current) => {
+      if (!current?.size) return current;
+      const next = new Set([...current].filter((id) => visible.has(id)));
+      return next.size === current.size ? current : next;
     });
-    return result.sort((a, b) => {
-      const timeA = new Date(a.sentAt).getTime();
-      const timeB = new Date(b.sentAt).getTime();
-      return timeB - timeA;
-    });
-  }, [linkItems, selectedSenderId, dateFrom, dateTo, searchQuery]);
+  }, [filteredMediaItems]);
+  const selectedHubPhoto = findMediaHubPreview(filteredMediaItems, selectedHubPhotoId, !hubUnavailable);
+  const selectedHubFile = findMediaHubPreview(filteredFileItems, selectedHubFileId, !hubUnavailable);
+  useEffect(() => {
+    if (selectedHubPhotoId && !selectedHubPhoto) setSelectedHubPhotoId(null);
+    if (selectedHubFileId && !selectedHubFile) setSelectedHubFileId(null);
+  }, [selectedHubPhotoId, selectedHubPhoto, selectedHubFileId, selectedHubFile]);
 
-  // Filtered Files in Hub
-  const filteredFileItems = useMemo(() => {
-    const result = fileItems.filter((item) => {
-      if (selectedSenderId !== 'ALL' && item.sender?.user?.id !== selectedSenderId) {
-        return false;
-      }
-      if (!isWithinDateRange(item.sentAt)) {
-        return false;
-      }
-      if (selectedFileType !== 'ALL') {
-        const ext = (item.extension || '').toUpperCase();
-        if (selectedFileType === 'PDF' && ext !== 'PDF') return false;
-        if (selectedFileType === 'WORD' && !['DOC', 'DOCX'].includes(ext)) return false;
-        if (selectedFileType === 'EXCEL' && !['XLS', 'XLSX', 'CSV'].includes(ext)) return false;
-        if (selectedFileType === 'CANVA' && ext !== 'CANVA') return false;
-        if (selectedFileType === 'ARCHIVES' && !['ZIP', 'RAR', '7Z', 'TAR', 'GZ'].includes(ext)) return false;
-        if (
-          selectedFileType === 'OTHER' &&
-          ['PDF', 'DOC', 'DOCX', 'XLS', 'XLSX', 'CSV', 'CANVA', 'ZIP', 'RAR', '7Z', 'TAR', 'GZ'].includes(ext)
-        ) {
-          return false;
-        }
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          item.fileName.toLowerCase().includes(q) ||
-          (item.extension && item.extension.toLowerCase().includes(q))
-        );
-      }
-      return true;
-    });
-    return result.sort((a, b) => {
-      const timeA = new Date(a.sentAt).getTime();
-      const timeB = new Date(b.sentAt).getTime();
-      return timeB - timeA;
-    });
-  }, [fileItems, selectedSenderId, dateFrom, dateTo, selectedFileType, searchQuery]);
 
   // Filtered Photos in Album
   const filteredAlbumPhotos = useMemo(() => {
     if (!selectedAlbum?.photos) return [];
     return selectedAlbum.photos.filter((p) => {
+      if (hiddenIds.has(p.id)) return false;
       if (selectedAlbumSenderId !== 'ALL' && p.uploader?.user?.id !== selectedAlbumSenderId) {
         return false;
       }
-      if (!isWithinDateRange(p.createdAt, albumDateFrom, albumDateTo)) {
+      if (!isMediaHubDateWithinRange(p.createdAt, albumDateFrom, albumDateTo)) {
         return false;
       }
       return true;
     });
-  }, [selectedAlbum, selectedAlbumSenderId, albumDateFrom, albumDateTo]);
+  }, [selectedAlbum, selectedAlbumSenderId, albumDateFrom, albumDateTo, hiddenIds]);
+  const selectedAlbumPhotos = filteredAlbumPhotos.filter((photo) => selectedPhotoIds.has(photo.id));
+  const areAllAlbumPhotosSelected = filteredAlbumPhotos.length > 0
+    && selectedAlbumPhotos.length === filteredAlbumPhotos.length;
+  const canDeleteAlbumSelection = Boolean(accountId && selectedAlbumPhotos.length > 0
+    && selectedAlbumPhotos.every((photo) => (photo.uploader?.userId || photo.uploader?.user?.id) === accountId));
+
+  useEffect(() => {
+    setSelectedPhotoIds((previous) => {
+      const visible = new Set(filteredAlbumPhotos.map((photo) => photo.id));
+      const next = new Set([...previous].filter((id) => visible.has(id)));
+      return next.size === previous.size ? previous : next;
+    });
+  }, [filteredAlbumPhotos]);
+
   const selectedPhotoIndex = filteredAlbumPhotos.findIndex((photo) => photo.id === selectedPhotoId);
-  const selectedPhoto = filteredAlbumPhotos[selectedPhotoIndex];
+  const selectedPhoto = hubAccessDenied ? undefined : filteredAlbumPhotos[selectedPhotoIndex];
 
   const closePhoto = () => {
-    setIsConfirmingDeletePhoto(false);
     setSelectedPhotoId(null);
+    if (selectedPhotoIndex < 0 || albumPreviewStartIndex.current === selectedPhotoIndex) return;
+    albumPhotosRef.current?.scrollToIndex({ index: Math.floor(selectedPhotoIndex / 3), animated: false, viewPosition: 0.5 });
+  };
+
+  const closeHubPhoto = () => {
+    setSelectedHubPhotoId(null);
+    const index = filteredMediaItems.findIndex((photo) => photo.id === selectedHubPhoto?.id);
+    if (index < 0 || index === hubPreviewStartIndex.current) return;
+    const rowTop = hubMediaHeaderHeight.current + Math.floor(index / 3) * (photoSize + 6);
+    hubMediaListRef.current?.scrollToOffset({ offset: Math.max(0, rowTop), animated: false });
   };
 
   const showNotice = (message: string, type: 'success' | 'error' = 'success') => {
@@ -456,22 +947,11 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     }
   };
 
-  const loadMediaHub = async () => {
-    try {
-      setIsLoadingHub(true);
-      const data = await getMediaHubApi(circleId);
-      setMediaHub(data);
-    } catch (err: any) {
-      showNotice(err?.message || t.common.error, 'error');
-    } finally {
-      setIsLoadingHub(false);
-    }
-  };
-
   useEffect(() => {
-    loadAlbums();
-    loadMediaHub();
+    void loadAlbums();
   }, [circleId]);
+
+
 
   const loadAlbumDetail = async (albumId: string) => {
     try {
@@ -597,24 +1077,102 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     }
   };
 
-  // Delete single photo
-  const handleConfirmDeletePhoto = async () => {
-    if (!selectedPhoto || !selectedAlbum) return;
-    try {
-      setIsDeletingPhoto(true);
-      await deletePhotoApi(circleId, selectedPhoto.id);
-      closePhoto();
-      await loadAlbumDetail(selectedAlbum.id);
-      showNotice(t.common.deleteSuccess || 'Đã xóa ảnh', 'success');
-      loadAlbums();
-    } catch (err: any) {
-      showNotice(err?.message || t.common.error, 'error');
-    } finally {
-      setIsDeletingPhoto(false);
-    }
+  const confirmHideItem = (photo: PreviewPhoto | HubListItem, close?: () => void) => {
+    if (!hiddenKey) return;
+    const hasMessage = 'messageId' in photo && Boolean(photo.messageId) && Boolean(photo.channelId);
+    const key = hasMessage && photo.channelId ? hiddenMessagesStorageKey(photo.channelId, accountId) : hiddenKey;
+    const id = ('messageId' in photo && photo.messageId) || photo.id;
+    Alert.alert(t.collab.deleteForMeConfirmTitle, t.collab.deleteForMeConfirmDesc, [
+      { text: t.common.cancel, style: 'cancel' },
+      {
+        text: t.collab.actionDeleteForMe,
+        style: 'destructive',
+        onPress: () => {
+          void hideLocally(key, id).then(() => {
+            close?.();
+            showNotice(t.collab.deleteForMeNotice);
+          }).catch(() => showNotice(t.common.error, 'error'));
+        },
+      },
+    ]);
+  };
+
+  const confirmRecallItem = (messageId: string) => {
+    Alert.alert(t.collab.recallConfirmTitle, t.collab.recallConfirmDesc, [
+      { text: t.common.cancel, style: 'cancel' },
+      {
+        text: t.collab.actionRecall,
+        style: 'destructive',
+        onPress: () => {
+          void recallMessage.mutateAsync(messageId).then(() => {
+            showNotice(t.collab.recallSuccessNotice);
+          }).catch(() => showNotice(t.chat.recallError, 'error'));
+        },
+      },
+    ]);
+  };
+
+  const confirmRecallAlbumPhoto = (photo: PhotoEntity) => {
+    const albumId = selectedAlbum?.id;
+    if (!albumId || !accountId || (photo.uploader?.userId || photo.uploader?.user?.id) !== accountId) return;
+    Alert.alert(t.collab.recallAlbumPhotoTitle, t.collab.recallAlbumPhotoDesc, [
+      { text: t.common.cancel, style: 'cancel' },
+      {
+        text: t.collab.actionRecall,
+        style: 'destructive',
+        onPress: () => {
+          void deletePhotoApi(circleId, photo.id).then(() => {
+            setSelectedAlbum((album) => album?.id === albumId
+              ? { ...album, photos: album.photos?.filter((item) => item.id !== photo.id) }
+              : album);
+            setSelectedPhotoId((id) => id === photo.id ? null : id);
+            showNotice(t.collab.recallSuccessNotice);
+            void loadAlbums();
+          }).catch(() => showNotice(t.collab.deletePhotoError, 'error'));
+        },
+      },
+    ]);
   };
 
   // Multi-select toggle
+  const toggleHubPhoto = (id: string) => {
+    void Haptics.selectionAsync();
+    setHubSelection((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const saveSelectedHubPhotos = async () => {
+    if (!hubSelection?.size || isSavingHubPhotos) return;
+    const selected = mediaItems.filter((item) => hubSelection.has(item.id));
+    if (!selected.length) return;
+    setIsSavingHubPhotos(true);
+    try {
+      const permitted = await savePreviewPhotos(selected.map((item) => ({
+        id: item.id,
+        uri: item.fileUrl,
+        name: item.fileName || item.fileUrl.split(/[?#]/)[0].split('/').pop() || 'photo.jpg',
+      })), (photo) => {
+        setHubSelection((remaining) => remaining && new Set(
+          [...remaining].filter((id) => id !== photo.id),
+        ));
+      });
+      if (!permitted) {
+        Alert.alert(t.collab.permissionDenied);
+        return;
+      }
+      setHubSelection(null);
+      showNotice(t.chat.downloadImageSuccess);
+    } catch {
+      showNotice(t.chat.fileLoadError, 'error');
+    } finally {
+      setIsSavingHubPhotos(false);
+    }
+  };
+
   const handleToggleSelectPhoto = (photoId: string) => {
     Haptics.selectionAsync();
     setSelectedPhotoIds((prev) => {
@@ -625,55 +1183,65 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     });
   };
 
-  // Batch delete selected photos
-  const handleBatchDeletePhotos = () => {
-    if (selectedPhotoIds.size === 0 || !selectedAlbum) return;
-    const count = selectedPhotoIds.size;
-    const confirmMsg = (t.collab.batchDeletePhotosConfirm || 'Bạn có chắc chắn muốn xóa {count} ảnh đã chọn khỏi album này?').replace(
-      '{count}',
-      String(count),
-    );
+  const exitAlbumSelection = () => {
+    setSelectedPhotoIds(new Set());
+    setIsSelectionMode(false);
+  };
 
-    Alert.alert(
-      t.collab.deletePhotoTitle,
-      confirmMsg,
-      [
-        { text: t.common.cancel, style: 'cancel' },
-        {
-          text: t.common.delete,
-          style: 'destructive',
-          onPress: async () => {
-            setIsBatchDeleting(true);
-            try {
-              await Promise.all(
-                Array.from(selectedPhotoIds).map((pId) => deletePhotoApi(circleId, pId)),
-              );
-              setSelectedAlbum((prev) => {
-                if (!prev) return null;
-                return {
-                  ...prev,
-                  photos: (prev.photos || []).filter((p) => !selectedPhotoIds.has(p.id)),
-                };
-              });
-              setSelectedPhotoIds(new Set());
-              setIsSelectionMode(false);
-              showNotice(
-                (t.collab.batchDeletePhotosSuccess || 'Đã xóa {count} ảnh khỏi album').replace(
-                  '{count}',
-                  String(count),
-                ),
-                'success',
-              );
-              loadAlbums();
-            } catch (err: any) {
-              showNotice(err?.message || t.common.error, 'error');
-            } finally {
-              setIsBatchDeleting(false);
-            }
-          },
+  const selectAllAlbumPhotos = () => {
+    setSelectedPhotoIds(new Set(areAllAlbumPhotosSelected ? [] : filteredAlbumPhotos.map((photo) => photo.id)));
+  };
+
+  const saveSelectedAlbumPhotos = async () => {
+    if (!selectedAlbumPhotos.length || isSavingAlbumPhotos || isBatchDeleting) return;
+    setIsSavingAlbumPhotos(true);
+    try {
+      const permitted = await savePreviewPhotos(
+        selectedAlbumPhotos.map((photo) => ({
+          uri: photo.fileUrl,
+          name: photo.fileUrl.split(/[?#]/)[0].split('/').pop() || 'photo.jpg',
+        })),
+      );
+      if (!permitted) {
+        Alert.alert(t.collab.permissionDenied);
+      } else {
+        showNotice(t.chat.downloadImageSuccess);
+      }
+    } catch {
+      showNotice(t.chat.fileLoadError, 'error');
+    } finally {
+      setIsSavingAlbumPhotos(false);
+    }
+  };
+
+  const handleBatchDeletePhotos = () => {
+    if (!canDeleteAlbumSelection || isBatchDeleting || isSavingAlbumPhotos) return;
+    const count = selectedAlbumPhotos.length;
+    Alert.alert(t.common.delete, t.collab.batchDeletePhotosConfirm.replace('{count}', String(count)), [
+      { text: t.common.cancel, style: 'cancel' },
+      {
+        text: t.common.delete,
+        style: 'destructive',
+        onPress: async () => {
+          setIsBatchDeleting(true);
+          const results = await Promise.allSettled(selectedAlbumPhotos.map((photo) => deletePhotoApi(circleId, photo.id)));
+          const deleted = new Set(selectedAlbumPhotos.filter((_, index) => results[index]?.status === 'fulfilled').map((photo) => photo.id));
+          setSelectedAlbum((previous) => previous && {
+            ...previous,
+            photos: previous.photos?.filter((photo) => !deleted.has(photo.id)),
+          });
+          setSelectedPhotoIds((current) => new Set([...current].filter((id) => !deleted.has(id))));
+          setIsBatchDeleting(false);
+          if (deleted.size === count) {
+            exitAlbumSelection();
+            showNotice(t.collab.batchDeletePhotosSuccess.replace('{count}', String(count)));
+          } else {
+            showNotice(t.collab.deletePhotoError, 'error');
+          }
+          void loadAlbums();
         },
-      ],
-    );
+      },
+    ]);
   };
 
   // Visual Image Search (ScanSearch icon) -> thông báo tính năng đang được hoàn thiện luôn
@@ -682,12 +1250,19 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     showNotice(t.collab.imageSearchComingSoon || 'Tính năng tìm kiếm bằng hình ảnh đang được hoàn thiện', 'success');
   };
 
-  const handleCopyLink = async (id: string, url: string) => {
-    await copyTextSafe(url);
+  const handleCopyLink = async (url: string) => {
+    const copied = await copyTextSafe(url);
+    if (!copied) {
+      showNotice(t.common.error, 'error');
+      return;
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setCopiedLinkId(id);
-    showNotice(t.collab.copyLinkSuccess, 'success');
-    setTimeout(() => setCopiedLinkId(null), 2000);
+    showNotice(t.collab.copyLinkSuccess);
+  };
+
+  const openHubLink = (url: string) => {
+    if (!/^https?:\/\//i.test(url)) return;
+    void Linking.openURL(url).catch(() => showNotice(t.common.error, 'error'));
   };
 
   const formatFileSize = (bytes?: number) => {
@@ -1129,14 +1704,19 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           <ActivityIndicator size="large" color={colors.sage} style={{ marginTop: topHeaderTop + 80 }} />
         ) : (
           <FlatList
+            ref={albumPhotosRef}
             data={filteredAlbumPhotos}
+            onScrollToIndexFailed={({ index, averageItemLength }) => {
+              const offset = topHeaderTop + 50 + index * (averageItemLength || photoSize + 6);
+              albumPhotosRef.current?.scrollToOffset({ offset, animated: false });
+            }}
             keyExtractor={(item) => item.id}
             numColumns={3}
             contentContainerStyle={[
               styles.photosGrid,
               {
                 paddingTop: topHeaderTop + 50 + (isConfirmingDeleteAlbum ? 94 : 0),
-                paddingBottom: Math.max(insets.bottom + 40, 60),
+                paddingBottom: Math.max(insets.bottom + (isSelectionMode ? 96 : 40), 60),
               },
             ]}
             ListHeaderComponent={
@@ -1145,37 +1725,38 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   <Text style={[styles.metaText, { color: colors.subtle }]}>{countText}</Text>
                   <Text style={[styles.metaDot, { color: colors.subtle }]}>•</Text>
                   <Text style={[styles.metaText, { color: colors.subtle }]}>{creatorText}</Text>
-                  {isSelectionMode && (
-                    <TouchableOpacity
-                      onPress={() => {
-                        setIsSelectionMode(false);
-                        setSelectedPhotoIds(new Set());
-                      }}
-                      style={{ marginLeft: 'auto', paddingHorizontal: 8, paddingVertical: 2 }}
-                    >
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
-                        {t.common.done || 'Xong'}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
+
                 </View>
               </View>
             }
             renderItem={({ item }) => {
               const isSelected = selectedPhotoIds.has(item.id);
+              const uploader = item.uploader?.user?.profile;
+              const uploaderName = uploader?.displayName || item.uploader?.nickname || t.collab.memberDefault;
               return (
                 <TouchableOpacity
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.caption || t.collab.albumUploadedBy.replace('{name}', uploaderName)}
+                  accessibilityState={{ selected: isSelected }}
+                  onLongPress={() => {
+                    if (isSelectionMode) return;
+                    void Haptics.selectionAsync();
+                    setIsSelectionMode(true);
+                    setSelectedPhotoIds(new Set([item.id]));
+                  }}
                   onPress={() => {
                     if (isSelectionMode) {
                       handleToggleSelectPhoto(item.id);
                     } else {
+                      albumPreviewStartIndex.current = filteredAlbumPhotos.findIndex((photo) => photo.id === item.id);
                       setSelectedPhotoId(item.id);
                     }
                   }}
                   style={[styles.photoThumbWrapper, isSelected && { borderWidth: 2, borderColor: colors.primary }]}
                 >
                   <Image source={{ uri: item.fileUrl }} style={styles.photoThumb} />
+                  <MediaUploaderAvatar name={uploaderName} uri={uploader?.avatarUrl} />
                   {isSelectionMode && (
                     <View
                       style={[
@@ -1210,63 +1791,24 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           />
         )}
 
-        {/* Bottom Floating Batch Delete Action Bar in Album Detail */}
-        {isSelectionMode && selectedPhotoIds.size > 0 && (
-          <View
-            style={{
-              position: 'absolute',
-              bottom: bottomDockBottom,
-              left: 20,
-              right: 20,
-              zIndex: 45,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-              borderRadius: 999,
-              paddingVertical: 8,
-              paddingHorizontal: 16,
-              borderWidth: 1,
-              borderColor: colors.hairline,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: isDark ? 0.4 : 0.15,
-              shadowRadius: 8,
-              elevation: 5,
+        {isSelectionMode && (
+          <PhotoSelectionBar
+            bottom={bottomDockBottom}
+            count={selectedAlbumPhotos.length}
+            onSave={() => void saveSelectedAlbumPhotos()}
+            onClose={exitAlbumSelection}
+            saving={isSavingAlbumPhotos}
+            selectAll={{
+              run: selectAllAlbumPhotos,
+              checked: areAllAlbumPhotosSelected,
+              disabled: !filteredAlbumPhotos.length,
             }}
-          >
-            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>
-              {(t.collab.batchDeletePhotosAction || 'Xóa ({count})').replace(
-                '{count}',
-                String(selectedPhotoIds.size),
-              )}
-            </Text>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleBatchDeletePhotos}
-              disabled={isBatchDeleting}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                backgroundColor: '#DC2626',
-                paddingVertical: 7,
-                paddingHorizontal: 14,
-                borderRadius: 999,
-              }}
-            >
-              {isBatchDeleting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Trash2 size={14} color="#FFFFFF" />
-                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
-                    {t.common.delete}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+            remove={{
+              run: handleBatchDeletePhotos,
+              enabled: canDeleteAlbumSelection,
+              busy: isBatchDeleting,
+            }}
+          />
         )}
 
         {/* 3 Chấm Dọc Menu Sheet (Đổi tên, Chọn ảnh, Xóa album) */}
@@ -1705,113 +2247,94 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           </TouchableOpacity>
         </Modal>
 
-        {/* Photo Lightbox */}
         {selectedPhoto && (
-          <MobileMediaPreview
-            visible
+          <PhotoGalleryPreview
+            photos={filteredAlbumPhotos}
+            selected={selectedPhoto}
+            onSelect={(photo) => setSelectedPhotoId(photo.id)}
             onClose={closePhoto}
-            closeDisabled={isDeletingPhoto}
-            header={
-              <View style={styles.lightboxCounterBadge}>
-                <Text style={styles.lightboxCounterText}>
-                  {selectedPhotoIndex + 1} / {filteredAlbumPhotos.length}
-                </Text>
-              </View>
-            }
-          >
-              <FlatList
-                horizontal
-                pagingEnabled
-                scrollEnabled={!isDeletingPhoto}
-                showsHorizontalScrollIndicator={false}
-                data={filteredAlbumPhotos}
-                keyExtractor={(photo) => photo.id}
-                initialScrollIndex={selectedPhotoIndex}
-                getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
-                onMomentumScrollEnd={(event) => {
-                  const index = Math.round(event.nativeEvent.contentOffset.x / width);
-                  const photo = filteredAlbumPhotos[index];
-                  if (photo && photo.id !== selectedPhotoId) {
-                    setIsConfirmingDeletePhoto(false);
-                    setSelectedPhotoId(photo.id);
-                  }
-                }}
-                renderItem={({ item }) => (
-                  <ScrollView
-                    style={{ width }}
-                    maximumZoomScale={3}
-                    minimumZoomScale={1}
-                    centerContent
-                    showsHorizontalScrollIndicator={false}
-                    showsVerticalScrollIndicator={false}
-                    contentContainerStyle={styles.lightboxBackdrop}
-                  >
-                    <Image
-                      source={{ uri: item.fileUrl }}
-                      style={styles.lightboxImage}
-                      resizeMode="contain"
-                      accessibilityLabel={item.caption || t.collab.albumPhotoFallback}
-                    />
-                  </ScrollView>
-                )}
-              />
-
-              <View style={[styles.lightboxFooter, { bottom: Math.max(insets.bottom + 20, 30) }]}>
-                {isConfirmingDeletePhoto ? (
-                  <View style={styles.lightboxConfirmRow}>
-                    <Text style={styles.lightboxConfirmText}>{t.collab.deletePhotoConfirm}</Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
-                      <TouchableOpacity
-                        disabled={isDeletingPhoto}
-                        onPress={() => setIsConfirmingDeletePhoto(false)}
-                        style={styles.lightboxCancelBtn}
-                      >
-                        <Text style={styles.lightboxCancelText}>{t.common.cancel}</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        disabled={isDeletingPhoto}
-                        onPress={handleConfirmDeletePhoto}
-                        style={styles.deletePhotoBtn}
-                      >
-                        {isDeletingPhoto ? (
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                        ) : (
-                          <Text style={styles.deletePhotoText}>{t.common.delete}</Text>
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ) : (
-                  <>
-                    <Text style={styles.lightboxCaption}>
-                      {selectedPhoto.caption ||
-                        t.collab.albumUploadedBy.replace(
-                          '{name}',
-                          selectedPhoto.uploader?.user?.profile?.displayName || t.collab.memberDefault,
-                        )}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.deletePhotoBtn}
-                      onPress={() => setIsConfirmingDeletePhoto(true)}
-                      accessibilityLabel={t.collab.albumDeletePhoto}
-                    >
-                      <Trash2 size={14} color="#FFFFFF" />
-                      <Text style={styles.deletePhotoText}>{t.common.delete}</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-              </View>
-          </MobileMediaPreview>
+            onHide={() => confirmHideItem(selectedPhoto, closePhoto)}
+            onRecall={accountId && (selectedPhoto.uploader?.userId || selectedPhoto.uploader?.user?.id) === accountId
+              ? () => confirmRecallAlbumPhoto(selectedPhoto)
+              : undefined}
+          />
         )}
       </View>
     );
   }
 
+  const gridScope = activeTab === 'media' && !hubUnavailable
+    ? JSON.stringify([hubAccessScope, hubParameters])
+    : null;
+  gridScopeRef.current = gridScope;
+  gridHiddenIds.current = hiddenIds;
+  const gridNextCursor = hubPages?.pages.at(-1)?.nextCursor;
+  const gridIsPaused = Boolean(gridNextCursor && gridManualLoad?.scope === gridScope
+    && gridManualLoad?.cursor === gridNextCursor);
+
+  const loadMediaGrid = async (manual = false) => {
+    if (!gridScope || !gridNextCursor || isLoadingHub || isFetchingNextPage
+      || (!manual && (gridIsPaused || isFetchNextPageError))) return;
+    const previous = gridRequest.current;
+    if (previous?.scope === gridScope && (previous.pending || previous.cursor === gridNextCursor)) return;
+
+    const request = { scope: gridScope, cursor: gridNextCursor, pending: true };
+    gridRequest.current = request;
+    if (manual) setGridManualLoad(null);
+    const queryKey = [...CIRCLE_KEYS.mediaHub(circleId), accountId, hubParameters];
+    const visibleBefore = new Set(filteredMediaItems.map(({ id }) => id));
+    try {
+      const pausedCursor = await loadVisibleMediaHubPages(gridNextCursor, async (cursor) => {
+        if (gridScopeRef.current !== gridScope) return null;
+        const current = hubCache.getQueryData<{ pages: MediaHubPage[] }>(queryKey);
+        if (current?.pages.at(-1)?.nextCursor !== cursor) return null;
+
+        request.cursor = cursor;
+        const result = await fetchNextPage({ cancelRefetch: false });
+        if (gridScopeRef.current !== gridScope) return null;
+        if (result.isError || !result.data || result.data.pageParams.at(-1) !== cursor) {
+          gridRequest.current = null;
+          return null;
+        }
+        const page = result.data.pages.at(-1);
+        if (!page) return null;
+        const hidden = gridHiddenIds.current;
+        return {
+          nextCursor: page.nextCursor,
+          addedVisibleItem: page.media.some((item) => !visibleBefore.has(item.id)
+            && !hidden.has(item.id) && !(item.messageId && hidden.has(item.messageId))),
+        };
+      });
+      if (pausedCursor && gridScopeRef.current === gridScope) {
+        setGridManualLoad({ scope: gridScope, cursor: pausedCursor });
+      }
+    } finally {
+      request.pending = false;
+    }
+  };
+
+  const loadMoreHub = !hubUnavailable && (hasNextPage || isFetchNextPageError) ? (
+    <TouchableOpacity accessibilityRole="button" disabled={isFetchingNextPage}
+      onPress={() => void fetchNextPage()} style={styles.hubStateAction}>
+      <Text style={{ color: colors.primary }}>
+        {isFetchingNextPage ? t.common.loading : isFetchNextPageError ? t.common.retry : t.collab.mediaHubLoadMore}
+      </Text>
+    </TouchableOpacity>
+  ) : null;
+  const hubLoadError = (
+    <View style={styles.emptyContainer} accessibilityRole="alert">
+      <Text style={styles.emptyTitle}>{t.collab.mediaHubLoadError}</Text>
+      <TouchableOpacity accessibilityRole="button" onPress={retryMediaHub} style={styles.hubStateAction}>
+        <Text style={{ color: colors.primary }}>{t.common.retry}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   // =========================================================================
   // VIEW: ALBUMS & MEDIA HUB LIST
   // =========================================================================
   return (
-    <View style={[styles.container, { backgroundColor: colors.canvas }]}>
+    <View ref={hubViewportRef} collapsable={false} style={[styles.container, { backgroundColor: colors.canvas }]}>
       {renderNoticeBanner()}
 
       {/* Pinned Top Header Row in Media Hub */}
@@ -1922,309 +2445,271 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         {/* TAB 1: FILE PHƯƠNG TIỆN (ALBUM CUỘN NGANG + TẤT CẢ FILE CỘT DỌC)      */}
         {/* ===================================================================== */}
         {activeTab === 'media' && (
-          <ScrollView
+          <FlatList
+            ref={hubMediaListRef}
+            data={hubUnavailable ? [] : filteredMediaItems}
+            keyExtractor={(item) => item.id}
+            extraData={hubSelection}
+            numColumns={3}
+            initialNumToRender={4}
+            maxToRenderPerBatch={4}
+            windowSize={5}
             showsVerticalScrollIndicator={false}
+            columnWrapperStyle={styles.hubMediaRow}
             contentContainerStyle={[
               styles.scrollContent,
-              {
-                paddingTop: topHeaderTop + 48,
-                paddingBottom: bottomDockBottom + 56,
-              },
+              { paddingTop: topHeaderTop + 48, paddingBottom: bottomDockBottom + (hubSelection ? 112 : 56) },
             ]}
-          >
-            {/* Section 1: Album (Cuộn ngang) */}
-            <View style={{ marginBottom: 20 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <FolderOpen size={16} color={colors.primary} />
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
-                    {t.collab.subtabAlbums}
-                  </Text>
-                  <View style={{ backgroundColor: colors.wash, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: colors.subtle }}>
-                      {filteredAlbums.length}
-                    </Text>
-                  </View>
-                  {/* Dấu cộng tạo album bên cạnh chữ Album */}
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      setFormError(null);
-                      setIsCreateModalOpen(true);
-                    }}
-                    style={{
-                      width: 26,
-                      height: 26,
-                      borderRadius: 13,
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginLeft: 4,
-                    }}
-                    accessibilityLabel={t.collab.createAlbum}
-                  >
-                    <Plus size={14} color={colors.primary} />
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* Horizontal Scroll for Albums */}
-              {isLoading ? (
-                <ActivityIndicator size="small" color={colors.sage} style={{ marginVertical: 20 }} />
-              ) : (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 10, paddingVertical: 4 }}
-                >
-                  {filteredAlbums.length === 0 && (
-                    <TouchableOpacity
-                      activeOpacity={0.75}
-                      onPress={() => {
-                        setFormError(null);
-                        setIsCreateModalOpen(true);
-                      }}
-                      style={{
-                        width: 110,
-                        height: 120,
-                        borderRadius: 14,
-                        borderWidth: 1.5,
-                        borderStyle: 'dashed',
-                        borderColor: colors.hairline,
-                        backgroundColor: colors.wash,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6,
-                        padding: 8,
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 16,
-                          backgroundColor: colors.surface,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Plus size={16} color={colors.primary} />
-                      </View>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text, textAlign: 'center' }}>
-                        {t.collab.createAlbum}
+            onEndReachedThreshold={0.5}
+            onEndReached={() => void loadMediaGrid()}
+            ListHeaderComponent={
+              <View onLayout={({ nativeEvent }) => { hubMediaHeaderHeight.current = nativeEvent.layout.height; }}>
+                {/* Section 1: Album (Cuộn ngang) */}
+                <View style={{ marginBottom: 20 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <FolderOpen size={16} color={colors.primary} />
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
+                        {t.collab.subtabAlbums}
                       </Text>
-                    </TouchableOpacity>
-                  )}
-
-                  {filteredAlbums.map((album) => {
-                    const coverUrl = album.photos?.[0]?.fileUrl;
-                    const photoCount = album._count?.photos || album.photos?.length || 0;
-                    return (
-                      <TouchableOpacity
-                        key={album.id}
-                        activeOpacity={0.85}
-                        onPress={() => loadAlbumDetail(album.id)}
-                        style={{
-                          width: 140,
-                          height: 120,
-                          borderRadius: 14,
-                          overflow: 'hidden',
-                          backgroundColor: colors.surface,
-                          borderWidth: 1,
-                          borderColor: colors.hairline,
-                          shadowColor: '#000',
-                          shadowOffset: { width: 0, height: 2 },
-                          shadowOpacity: isDark ? 0.25 : 0.08,
-                          shadowRadius: 4,
-                          elevation: 2,
-                        }}
-                      >
-                        <View style={{ flex: 1, backgroundColor: colors.wash }}>
-                          {coverUrl ? (
-                            <Image source={{ uri: coverUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                          ) : (
-                            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                              <FolderOpen size={28} color={colors.subtle} />
-                            </View>
-                          )}
-                          <View
-                            style={{
-                              position: 'absolute',
-                              top: 6,
-                              right: 6,
-                              backgroundColor: 'rgba(0,0,0,0.6)',
-                              paddingHorizontal: 6,
-                              paddingVertical: 2,
-                              borderRadius: 6,
-                            }}
-                          >
-                            <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '700' }}>
-                              {photoCount}
-                            </Text>
-                          </View>
-                        </View>
-                        <View style={{ padding: 8, backgroundColor: colors.surface }}>
-                          <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
-                            {album.albumTitle}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              )}
-            </View>
-
-            {/* Section 2: Tất cả file phương tiện */}
-            <View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-                <ImageIcon size={16} color={colors.primary} />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
-                  {t.collab.subtabAllMedia}
-                </Text>
-                <View style={{ backgroundColor: colors.wash, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: colors.subtle }}>
-                    {filteredMediaItems.length}
-                  </Text>
-                </View>
-              </View>
-
-              {isLoadingHub ? (
-                <ActivityIndicator size="small" color={colors.sage} style={{ marginVertical: 30 }} />
-              ) : filteredMediaItems.length === 0 ? (
-                <View style={[styles.emptyContainer, { paddingVertical: 40 }]}>
-                  <ImageIcon size={44} color={colors.subtle} />
-                  <Text style={styles.emptyTitle}>{t.collab.emptyAllMediaTitle}</Text>
-                  <Text style={styles.emptySub}>{t.collab.emptyAllMediaDesc}</Text>
-                </View>
-              ) : (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {filteredMediaItems.map((item) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      activeOpacity={0.85}
-                      onPress={() => setSelectedHubPhoto(item)}
-                      style={{
-                        width: photoSize,
-                        height: photoSize,
-                        borderRadius: 10,
-                        overflow: 'hidden',
-                        backgroundColor: colors.wash,
-                      }}
-                    >
-                      <Image source={{ uri: item.fileUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                      <View
-                        style={{
-                          position: 'absolute',
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          backgroundColor: 'rgba(0,0,0,0.5)',
-                          paddingHorizontal: 4,
-                          paddingVertical: 2,
-                        }}
-                      >
-                        <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '600' }}>
-                          {item.uploader?.user?.profile?.displayName || t.collab.memberDefault}
+                      <View style={{ backgroundColor: colors.wash, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 }}>
+                        <Text style={{ fontSize: 11, fontWeight: '600', color: colors.subtle }}>
+                          {filteredAlbums.length}
                         </Text>
                       </View>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-            </View>
-          </ScrollView>
-        )}
-
-        {/* ===================================================================== */}
-        {/* TAB 2: FILE LIÊN KẾT                                                  */}
-        {/* ===================================================================== */}
-        {activeTab === 'links' && (
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.scrollContent,
-              {
-                paddingTop: topHeaderTop + (isHubSearchOpen ? 92 : 48),
-                paddingBottom: bottomDockBottom + 56,
-              },
-            ]}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 }}>
-              <Link2 size={16} color={colors.primary} />
-              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
-                {t.collab.tabLinks}
-              </Text>
-              <View style={{ backgroundColor: colors.wash, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 }}>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: colors.subtle }}>
-                  {filteredLinkItems.length}
-                </Text>
-              </View>
-            </View>
-
-            {isLoadingHub ? (
-              <ActivityIndicator size="small" color={colors.sage} style={{ marginVertical: 40 }} />
-            ) : filteredLinkItems.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Link2 size={44} color={colors.subtle} />
-                <Text style={styles.emptyTitle}>{t.collab.emptyLinksTitle}</Text>
-                <Text style={styles.emptySub}>{t.collab.emptyLinksDesc}</Text>
-              </View>
-            ) : (
-              filteredLinkItems.map((item) => (
-                <View
-                  key={item.id}
-                  style={[
-                    styles.linkCard,
-                    { backgroundColor: colors.surface, borderColor: colors.hairline },
-                  ]}
-                >
-                  <View style={[styles.linkIconCircle, { backgroundColor: colors.wash }]}>
-                    <Globe size={18} color={colors.primary} />
+                      {/* Dấu cộng tạo album bên cạnh chữ Album */}
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={() => {
+                          setFormError(null);
+                          setIsCreateModalOpen(true);
+                        }}
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: 13,
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginLeft: 4,
+                        }}
+                        accessibilityLabel={t.collab.createAlbum}
+                      >
+                        <Plus size={14} color={colors.primary} />
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={[styles.linkDomain, { color: colors.text }]}>
-                      {item.domain}
-                    </Text>
-                    <Text numberOfLines={1} style={[styles.linkUrl, { color: colors.subtle }]}>
-                      {item.url}
-                    </Text>
-                    <Text style={[styles.linkSender, { color: colors.subtle, marginTop: 2 }]}>
-                      {item.sender?.user?.profile?.displayName || t.collab.memberDefault} •{' '}
-                      {new Date(item.sentAt).toLocaleDateString(dateLocale)}
-                    </Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
-                    <TouchableOpacity
-                      onPress={() => handleCopyLink(item.id, item.url)}
-                      style={[styles.linkActionBtn, { backgroundColor: colors.wash }]}
-                      accessibilityLabel={t.collab.copyLinkAction}
+
+                  {/* Horizontal Scroll for Albums */}
+                  {isLoading ? (
+                    <ActivityIndicator size="small" color={colors.sage} style={{ marginVertical: 20 }} />
+                  ) : (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 10, paddingVertical: 4 }}
                     >
-                      {copiedLinkId === item.id ? (
-                        <Check size={14} color={colors.primary} />
-                      ) : (
-                        <Copy size={14} color={colors.subtle} />
+                      {filteredAlbums.length === 0 && (
+                        <TouchableOpacity
+                          activeOpacity={0.75}
+                          onPress={() => {
+                            setFormError(null);
+                            setIsCreateModalOpen(true);
+                          }}
+                          style={{
+                            width: 110,
+                            height: 120,
+                            borderRadius: 14,
+                            borderWidth: 1.5,
+                            borderStyle: 'dashed',
+                            borderColor: colors.hairline,
+                            backgroundColor: colors.wash,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            padding: 8,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 16,
+                              backgroundColor: colors.surface,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Plus size={16} color={colors.primary} />
+                          </View>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text, textAlign: 'center' }}>
+                            {t.collab.createAlbum}
+                          </Text>
+                        </TouchableOpacity>
                       )}
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => Linking.openURL(item.url)}
-                      style={[styles.linkActionBtn, { backgroundColor: colors.wash }]}
-                      accessibilityLabel={t.collab.openLinkAction}
-                    >
-                      <ExternalLink size={14} color={colors.subtle} />
-                    </TouchableOpacity>
-                  </View>
+
+                      {filteredAlbums.map((album) => {
+                        const coverUrl = album.photos?.[0]?.fileUrl;
+                        const photoCount = album._count?.photos || album.photos?.length || 0;
+                        return (
+                          <TouchableOpacity
+                            key={album.id}
+                            activeOpacity={0.85}
+                            onPress={() => loadAlbumDetail(album.id)}
+                            style={{
+                              width: 140,
+                              height: 120,
+                              borderRadius: 14,
+                              overflow: 'hidden',
+                              backgroundColor: colors.surface,
+                              borderWidth: 1,
+                              borderColor: colors.hairline,
+                              shadowColor: '#000',
+                              shadowOffset: { width: 0, height: 2 },
+                              shadowOpacity: isDark ? 0.25 : 0.08,
+                              shadowRadius: 4,
+                              elevation: 2,
+                            }}
+                          >
+                            <View style={{ flex: 1, backgroundColor: colors.wash }}>
+                              {coverUrl ? (
+                                <Image source={{ uri: coverUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                              ) : (
+                                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                                  <FolderOpen size={28} color={colors.subtle} />
+                                </View>
+                              )}
+                              <View
+                                style={{
+                                  position: 'absolute',
+                                  top: 6,
+                                  right: 6,
+                                  backgroundColor: 'rgba(0,0,0,0.6)',
+                                  paddingHorizontal: 6,
+                                  paddingVertical: 2,
+                                  borderRadius: 6,
+                                }}
+                              >
+                                <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '700' }}>
+                                  {photoCount}
+                                </Text>
+                              </View>
+                            </View>
+                            <View style={{ padding: 8, backgroundColor: colors.surface }}>
+                              <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                                {album.albumTitle}
+                              </Text>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  )}
                 </View>
-              ))
-            )}
-          </ScrollView>
+
+                {/* Section 2: Tất cả file phương tiện */}
+                <View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+                    <ImageIcon size={16} color={colors.primary} />
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
+                      {t.collab.subtabAllMedia}
+                    </Text>
+                    <View style={{ backgroundColor: colors.wash, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: colors.subtle }}>
+                        {filteredMediaItems.length}
+                      </Text>
+                    </View>
+                  </View>
+
+                </View>
+              </View>
+            }
+            ListEmptyComponent={
+              isLoadingHub ? (
+                <ActivityIndicator size="small" color={colors.sage} style={{ marginVertical: 30 }} />
+              ) : hubUnavailable ? hubLoadError : (
+                <View style={[styles.emptyContainer, { paddingVertical: 40 }]}>
+                  <ImageIcon size={44} color={colors.subtle} />
+                  <Text style={styles.emptyTitle}>{(hasUnfilteredHubItems ? t.collab.mediaHubNoResults : t.collab.emptyAllMediaTitle)}</Text>
+                  <Text style={styles.emptySub}>{!hasUnfilteredHubItems && t.collab.emptyAllMediaDesc}</Text>
+                </View>
+              )
+            }
+            ListFooterComponent={hubUnavailable ? undefined : isFetchingNextPage ? (
+              <ActivityIndicator style={styles.hubPageSpinner} accessibilityRole="progressbar" color={colors.primary} />
+            ) : isFetchNextPageError ? (
+              <View style={styles.hubPageError}>
+                <Text accessibilityRole="alert" style={{ color: colors.text }}>{t.collab.mediaHubLoadError}</Text>
+                <TouchableOpacity accessibilityRole="button" style={styles.hubStateAction}
+                  onPress={() => void loadMediaGrid(true)}>
+                  <Text style={{ color: colors.primary }}>{t.common.retry}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : gridIsPaused ? (
+              <TouchableOpacity accessibilityRole="button" style={styles.hubStateAction}
+                onPress={() => void loadMediaGrid(true)}>
+                <Text style={{ color: colors.primary }}>{t.collab.mediaHubLoadMore}</Text>
+              </TouchableOpacity>
+            ) : undefined}
+            renderItem={({ item, index }) => {
+              const isVideo = (item.mediaKind || mediaHubKind(item.fileName, item.fileUrl)) === 'video';
+              const selected = hubSelection?.has(item.id) ?? false;
+              const uploader = item.uploader?.user?.profile;
+              const uploaderName = uploader?.displayName || t.collab.memberDefault;
+
+              return (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={isVideo
+                    ? t.collab.mediaHubPlayVideo
+                    : item.caption || t.collab.albumUploadedBy.replace('{name}', uploaderName)}
+                  accessibilityState={{ selected }}
+                  onLongPress={() => {
+                    if (!hubSelection) toggleHubPhoto(item.id);
+                  }}
+                  onPress={() => {
+                    if (hubSelection) {
+                      toggleHubPhoto(item.id);
+                    } else {
+                      hubPreviewStartIndex.current = index;
+                      setSelectedHubPhotoId(item.id);
+                    }
+                  }}
+                  style={[styles.hubMediaTile, { width: photoSize, height: photoSize, backgroundColor: colors.wash }]}
+                >
+                  {isVideo ? (
+                    <View pointerEvents="none" style={styles.hubPlayIcon}>
+                      <Play size={22} color={colors.text} />
+                    </View>
+                  ) : mediaHubExtension(item.fileName, item.fileUrl) === 'SVG' ? (
+                    <SvgUri
+                      uri={item.fileUrl}
+                      width={photoSize}
+                      height={photoSize}
+                      preserveAspectRatio="xMidYMid slice"
+                    />
+                  ) : (
+                    <Image source={{ uri: item.fileUrl }} style={previewStyles.photoImage} resizeMode="cover" />
+                  )}
+                  <MediaUploaderAvatar name={uploaderName} uri={uploader?.avatarUrl} />
+                  {hubSelection && (
+                    <View style={[
+                      styles.selectCheckbox,
+                      { backgroundColor: selected ? colors.primary : colors.surface, borderColor: colors.hairline },
+                    ]}>
+                      {selected && <Check size={12} color={colors.onPrimary} />}
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            }}
+          />
         )}
 
-        {/* ===================================================================== */}
-        {/* TAB 3: FILE TÀI LIỆU                                                  */}
-        {/* ===================================================================== */}
-        {activeTab === 'files' && (
-          <ScrollView
+        {(activeTab === 'links' || activeTab === 'files') && (
+          <FlatList<HubListItem>
+            key={activeTab}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[
               styles.scrollContent,
@@ -2233,71 +2718,74 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 paddingBottom: bottomDockBottom + 56,
               },
             ]}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 }}>
-              <FileText size={16} color={colors.primary} />
-              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
-                {t.collab.tabFiles}
-              </Text>
-              <View style={{ backgroundColor: colors.wash, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 }}>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: colors.subtle }}>
-                  {filteredFileItems.length}
-                </Text>
-              </View>
-            </View>
-
-            {isLoadingHub ? (
+            data={isLoadingHub ? [] : activeTab === 'links' ? filteredLinkItems : filteredFileItems}
+            keyExtractor={(item) => item.id}
+            ItemSeparatorComponent={() => <View style={[styles.hubDivider, { backgroundColor: colors.hairline }]} />}
+            ListFooterComponent={loadMoreHub ?? undefined}
+            ListEmptyComponent={isLoadingHub ? (
               <ActivityIndicator size="small" color={colors.sage} style={{ marginVertical: 40 }} />
-            ) : filteredFileItems.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <FileText size={44} color={colors.subtle} />
-                <Text style={styles.emptyTitle}>{t.collab.emptyFilesTitle}</Text>
-                <Text style={styles.emptySub}>{t.collab.emptyFilesDesc}</Text>
+            ) : hubUnavailable ? hubLoadError : (
+              <View style={[styles.emptyContainer, styles.hubEmpty, { borderColor: colors.hairline, backgroundColor: colors.surface }]}>
+                {activeTab === 'links' ? <Link2 size={40} color={colors.subtle} /> : <FileText size={40} color={colors.subtle} />}
+                <Text style={styles.emptyTitle}>{activeTab === 'links' ? (hasUnfilteredHubItems ? t.collab.mediaHubNoResults : t.collab.emptyLinksTitle) : (hasUnfilteredHubItems ? t.collab.mediaHubNoResults : t.collab.emptyFilesTitle)}</Text>
+                <Text style={styles.emptySub}>{activeTab === 'links' ? !hasUnfilteredHubItems && t.collab.emptyLinksDesc : !hasUnfilteredHubItems && t.collab.emptyFilesDesc}</Text>
               </View>
-            ) : (
-              filteredFileItems.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setHubFileError(null);
-                    setSelectedHubFile({
-                      fileName: item.fileName || t.chat.attachDocument,
-                      fileUrl: item.fileUrl,
-                    });
-                  }}
-                  style={[
-                    styles.linkCard,
-                    { backgroundColor: colors.surface, borderColor: colors.hairline },
-                  ]}
-                >
-                  <View style={[styles.fileExtBadge, { backgroundColor: colors.wash }]}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>
-                      {(item.extension || 'FILE').toUpperCase().slice(0, 4)}
-                    </Text>
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={[styles.linkDomain, { color: colors.text }]}>
-                      {item.fileName}
-                    </Text>
-                    <Text style={[styles.linkUrl, { color: colors.subtle }]}>
-                      {formatFileSize(item.fileSize ?? undefined)} • {new Date(item.sentAt).toLocaleDateString(dateLocale)}
-                    </Text>
-                    <Text style={[styles.linkSender, { color: colors.subtle, marginTop: 2 }]}>
-                      {item.sender?.user?.profile?.displayName || t.collab.memberDefault}
-                    </Text>
-                  </View>
-                  <View
-                    style={[styles.linkActionBtn, { backgroundColor: colors.wash }]}
-                  >
-                    <Download size={15} color={colors.primary} />
-                  </View>
-                </TouchableOpacity>
-              ))
             )}
-          </ScrollView>
+            renderItem={({ item }) => {
+              const isLink = 'url' in item;
+              const extension = isLink ? '' : (item.extension || 'FILE').toUpperCase();
+              const extensionColor = fileExtensionColor(extension, colors);
+              return (
+                <View style={styles.hubRow}>
+                  <TouchableOpacity
+                    accessibilityRole={isLink ? 'link' : 'button'}
+                    onPress={() => isLink ? openHubLink(item.url) : setSelectedHubFileId(item.id)}
+                    style={styles.hubRowMain}
+                  >
+                    {isLink ? (
+                      <View style={[styles.linkIconCircle, { backgroundColor: colors.wash }]}>
+                        <Globe size={16} color={colors.primary} />
+                      </View>
+                    ) : (
+                      <View style={[styles.fileExtBadge, { backgroundColor: colors.wash, borderColor: extensionColor }]}>
+                        <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '800', color: extensionColor }}>{extension}</Text>
+                      </View>
+                    )}
+                    <View style={styles.hubRowDetails}>
+                      <Text numberOfLines={1} style={[styles.linkDomain, { color: colors.text }]}>
+                        {isLink ? item.domain : item.fileName || t.chat.attachDocument}
+                      </Text>
+                      <Text numberOfLines={1} style={[styles.linkUrl, { color: colors.subtle }]}>
+                        {isLink ? item.url : formatFileSize(item.fileSize ?? undefined)}
+                      </Text>
+                    </View>
+                    {width >= 768 && (
+                      <Text numberOfLines={1} style={[styles.hubRowSender, { color: colors.subtle }]}>
+                        {item.sender?.user?.profile?.displayName || t.collab.memberDefault} · {new Date(item.sentAt).toLocaleDateString(dateLocale)}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                  <HubRowMenuButton
+                    expanded={hubMenu?.item.id === item.id}
+                    onOpen={(anchor) => openHubMenu(item, anchor)}
+                    style={styles.linkActionBtn}
+                  />
+                </View>
+              );
+            }}
+          />
         )}
       </View>
+
+      {activeTab === 'media' && hubSelection && (
+        <PhotoSelectionBar
+          bottom={bottomDockBottom + 56}
+          count={hubSelection.size}
+          onSave={() => void saveSelectedHubPhotos()}
+          onClose={() => setHubSelection(null)}
+          saving={isSavingHubPhotos}
+        />
+      )}
 
       {/* ======================================================================= */}
       {/* THANH CHUYỂN TAB NỔI DƯỚI ĐÁY (BOTTOM DOCK: MEDIA, LINKS, FILES)       */}
@@ -2810,39 +3298,84 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         </KeyboardAvoidingView>
       </Modal>
 
-      {selectedHubFile && (
-        <MobileMediaPreview
-          visible
-          onClose={() => setSelectedHubFile(null)}
-          source={{
-            kind: 'file',
-            name: selectedHubFile.fileName,
-            error: hubFileError,
-            onOpen: () => {
-              setHubFileError(null);
-              void Linking.openURL(selectedHubFile.fileUrl).catch(() => setHubFileError(t.chat.fileLoadError));
-            },
-          }}
-        />
-      )}
+      {hubMenu && !hubUnavailable && (() => {
+        const { anchor } = hubMenu;
+        const item = [...filteredLinkItems, ...filteredFileItems].find((entry) => entry.id === hubMenu.item.id);
+        if (!item) return null;
+        const isLink = 'url' in item;
+        const messageId = item.messageId;
+        const senderId = item.sender?.userId || item.sender?.user?.id;
+        const actions = [
+          ...(isLink ? [{ label: t.collab.copyLinkAction, icon: Copy, run: () => {
+            void handleCopyLink(item.url).catch(() => showNotice(t.common.error, 'error'));
+          } }] : []),
+          ...(messageId && onViewSource ? [{ label: t.collab.actionViewOriginalMessage, icon: MessageSquare,
+            run: () => onViewSource(messageId, item.channelId) }] : []),
+          ...(!isLink ? [{ label: t.collab.actionSaveToDevice, icon: Download, run: () => {
+            void savePreviewFile(item.fileUrl, item.fileName || t.chat.attachDocument)
+              .catch(() => showNotice(t.chat.fileLoadError, 'error'));
+          } }] : []),
+          { label: t.collab.actionDeleteForMe, icon: EyeOff, run: () => confirmHideItem(item) },
+          ...(messageId && accountId && senderId === accountId
+            ? [{ label: t.collab.actionRecall, icon: Trash2, run: () => confirmRecallItem(messageId), destructive: true }]
+            : []),
+        ];
 
-      {/* Lightbox for Hub Photos */}
+        return <HubActionMenu actions={actions} anchor={anchor} onClose={() => setHubMenu(null)} />;
+      })()}
+
+      {selectedHubFile && (() => {
+        const index = filteredFileItems.findIndex((item) => item.id === selectedHubFile.id);
+        const previous = index > 0 ? filteredFileItems[index - 1] : undefined;
+        const next = index >= 0 ? filteredFileItems[index + 1] : undefined;
+        const sender = selectedHubFile.sender?.user?.profile;
+        const senderName = sender?.displayName || t.collab.memberDefault;
+        const name = selectedHubFile.fileName || t.chat.attachDocument;
+        return (
+          <AlbumMediaPreview
+            visible
+            layout="contained"
+            itemId={selectedHubFile.id}
+            onClose={() => setSelectedHubFileId(null)}
+            onHide={() => confirmHideItem(selectedHubFile, () => setSelectedHubFileId(null))}
+            onViewSource={selectedHubFile.messageId && onViewSource ? () => {
+              setSelectedHubFileId(null);
+              onViewSource(selectedHubFile.messageId!, selectedHubFile.channelId);
+            } : undefined}
+            onRecall={selectedHubFile.messageId && accountId
+              && (selectedHubFile.sender?.userId || selectedHubFile.sender?.user?.id) === accountId
+              ? () => confirmRecallItem(selectedHubFile.messageId!)
+              : undefined}
+            source={{ kind: 'file', name, uri: selectedHubFile.fileUrl }}
+            header={<PreviewSender name={senderName} avatar={sender?.avatarUrl} date={formatUploadDate(selectedHubFile.sentAt, dateLocale)} />}
+            footer={
+              <View style={styles.hubPreviewFooter}>
+                <Text style={previewStyles.photoCaption}>{name}</Text>
+                <Text style={previewStyles.photoCaption}>{formatFileSize(selectedHubFile.fileSize ?? undefined)}</Text>
+              </View>
+            }
+            onPrevious={previous && (() => setSelectedHubFileId(previous.id))}
+            onNext={next && (() => setSelectedHubFileId(next.id))}
+          />
+        );
+      })()}
+
       {selectedHubPhoto && (
-        <MobileMediaPreview
-          visible
-          onClose={() => setSelectedHubPhoto(null)}
-          source={{ kind: 'image', uri: selectedHubPhoto.fileUrl, label: selectedHubPhoto.caption || t.collab.albumPhotoFallback }}
-        >
-            <View style={[styles.lightboxFooter, { bottom: Math.max(insets.bottom + 20, 30) }]}>
-              <Text style={styles.lightboxCaption}>
-                {selectedHubPhoto.caption ||
-                  t.collab.albumUploadedBy.replace(
-                    '{name}',
-                    selectedHubPhoto.uploader?.user?.profile?.displayName || t.collab.memberDefault,
-                  )}
-              </Text>
-            </View>
-        </MobileMediaPreview>
+        <PhotoGalleryPreview
+          photos={filteredMediaItems}
+          selected={selectedHubPhoto}
+          onSelect={(photo) => setSelectedHubPhotoId(photo.id)}
+          onClose={closeHubPhoto}
+          onHide={() => confirmHideItem(selectedHubPhoto, () => setSelectedHubPhotoId(null))}
+          onViewSource={selectedHubPhoto.messageId && onViewSource ? () => {
+            setSelectedHubPhotoId(null);
+            onViewSource(selectedHubPhoto.messageId!, selectedHubPhoto.channelId);
+          } : undefined}
+          onRecall={selectedHubPhoto.messageId && accountId
+            && (selectedHubPhoto.uploader?.userId || selectedHubPhoto.uploader?.user?.id) === accountId
+            ? () => confirmRecallItem(selectedHubPhoto.messageId!)
+            : undefined}
+        />
       )}
     </View>
   );
@@ -3087,87 +3620,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       fontSize: 13,
       fontWeight: '700',
     },
-    lightboxBackdrop: {
-      flex: 1,
-      backgroundColor: '#000000',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    lightboxCounterBadge: {
-      alignSelf: 'flex-start',
-      backgroundColor: 'rgba(0,0,0,0.5)',
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 14,
-    },
-    lightboxCounterText: {
-      color: '#FFFFFF',
-      fontSize: 13,
-      fontWeight: '600',
-    },
-      lightboxImage: {
-      width: '100%',
-      height: '72%',
-    },
-    lightboxFooter: {
-      position: 'absolute',
-      left: 20,
-      right: 20,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-    },
-    lightboxCaption: {
-      flex: 1,
-      color: '#FFFFFF',
-      fontSize: 12,
-      fontWeight: '500',
-    },
-    lightboxConfirmRow: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: 'rgba(24,24,27,0.9)',
-      borderColor: '#DC2626',
-      borderWidth: 1,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      gap: 10,
-    },
-    lightboxConfirmText: {
-      flex: 1,
-      color: '#FFFFFF',
-      fontSize: 12,
-      fontWeight: '600',
-    },
-    lightboxCancelBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 6,
-      backgroundColor: 'rgba(255,255,255,0.16)',
-    },
-    lightboxCancelText: {
-      color: '#FFFFFF',
-      fontSize: 11,
-      fontWeight: '600',
-    },
-    deletePhotoBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: '#DC2626',
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 6,
-    },
-    deletePhotoText: {
-      color: '#FFFFFF',
-      fontSize: 11,
-      fontWeight: '700',
-    },
+
     noticeWrapper: {
       position: 'absolute',
       left: 16,
@@ -3243,15 +3696,19 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       fontSize: 12,
       fontWeight: '700',
     },
-    linkCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      padding: 12,
-      borderRadius: webUserRadius.surface,
-      borderWidth: 1,
-      marginBottom: 10,
-    },
+    hubMediaRow: { gap: 6, marginBottom: 6 },
+    hubMediaTile: { borderRadius: 10, overflow: 'hidden' },
+    hubPageSpinner: { minHeight: 48, marginVertical: 4 },
+    hubPageError: { alignItems: 'center', paddingTop: 8 },
+    hubPlayIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+    hubStateAction: { minHeight: 48, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+    hubDivider: { height: StyleSheet.hairlineWidth },
+    hubRow: { flexDirection: 'row', alignItems: 'center', minHeight: 64 },
+    hubRowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingLeft: 12 },
+    hubRowDetails: { flex: 1, minWidth: 0, gap: 3 },
+    hubRowSender: { maxWidth: 200, fontSize: 11 },
+    hubEmpty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: webUserRadius.surface },
+    hubPreviewFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
     linkIconCircle: {
       width: 38,
       height: 38,
@@ -3260,6 +3717,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       justifyContent: 'center',
     },
     fileExtBadge: {
+      borderWidth: StyleSheet.hairlineWidth,
       width: 38,
       height: 38,
       borderRadius: 10,
@@ -3273,13 +3731,10 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
     linkUrl: {
       fontSize: 11,
     },
-    linkSender: {
-      fontSize: 10,
-    },
     linkActionBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       alignItems: 'center',
       justifyContent: 'center',
     },

@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isMediaHubAccessError } from '@circle/shared';
+import { useAuth } from '../context/AuthContext';
+import { useEffect } from 'react';
+import { getSocket } from '../lib/socket';
+import { removeRecalledMedia, mediaHubSearchParams, updateWordsUnsaidPages } from '@circle/shared';
+import { useMutation, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { apiRequest } from '../lib/api';
 import {
   SharedAlbumEntity,
@@ -17,6 +22,8 @@ import {
   UpdateWheelFolderInput,
   SpinWheelResult,
   AnonymousPostEntity,
+  AnonymousPostReactionResult,
+  AnonymousPostPage,
   CreateAnonymousPostInput,
   CalendarEventEntity,
   CreateCalendarEventInput,
@@ -39,7 +46,9 @@ import {
   CreatePollInput,
   UpdatePollInput,
   VotePollInput,
-  MediaHubResponse,
+  MediaHubChange,
+  MediaHubPage,
+  MediaHubQuery,
 } from '@circle/types';
 
 export const TOOLS_KEYS = {
@@ -70,15 +79,54 @@ export const TOOLS_KEYS = {
 // 1. SHARED ALBUMS HOOKS (UC14)
 // =============================================================================
 
-export function useMediaHubQuery(circleId: string | null) {
-  return useQuery({
-    queryKey: TOOLS_KEYS.mediaHub(circleId || ''),
-    queryFn: async () => {
-      if (!circleId) return null;
-      const res = await apiRequest<MediaHubResponse>(`/circles/${circleId}/media-hub`);
+export function useMediaHubQuery(circleId: string, query: MediaHubQuery, enabled = true) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!circleId || !user?.id) return;
+    const socket = getSocket();
+    if (!socket) return;
+    const refresh = () => { void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.mediaHub(circleId) }); };
+    const onChange = (change: MediaHubChange) => {
+      if (change.circleId !== circleId) return;
+      if ('albumId' in change) {
+        queryClient.setQueryData<SharedAlbumEntity>(
+          TOOLS_KEYS.albumDetail(circleId, change.albumId),
+          (album) => album && ({
+            ...album,
+            photos: change.photoId ? album.photos?.filter((photo) => photo.id !== change.photoId) : [],
+          }),
+        );
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
+        return;
+      }
+      queryClient.setQueriesData<InfiniteData<MediaHubPage>>(
+        { queryKey: TOOLS_KEYS.mediaHub(circleId) },
+        (data) => data && ({
+          ...data, pages: data.pages.map((page) => ({ ...page, ...removeRecalledMedia(page, change.messageId, change.channelId) })),
+        }),
+      );
+      refresh();
+    };
+    socket.on('circle:media-hub-changed', onChange);
+    socket.on('connect', refresh);
+    return () => {
+      socket.off('circle:media-hub-changed', onChange);
+      socket.off('connect', refresh);
+    };
+  }, [circleId, user?.id, queryClient]);
+
+  return useInfiniteQuery({
+    queryKey: [...TOOLS_KEYS.mediaHub(circleId), user?.id, query],
+    queryFn: async ({ pageParam }) => {
+      const params = mediaHubSearchParams({ ...query, cursor: pageParam });
+      const res = await apiRequest<MediaHubPage>(`/circles/${circleId}/media-hub?${params}`);
       return res.data;
     },
-    enabled: !!circleId,
+    retry: (count, error) => !isMediaHubAccessError(error) && count < 3,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: enabled && Boolean(circleId && user?.id),
   });
 }
 
@@ -587,22 +635,24 @@ export function useLeaveLiveWheelMutation(circleId: string) {
 // 3. ANONYMOUS POSTS / WORDS UNSAID HOOKS (UC21)
 // =============================================================================
 
-export function useAnonymousPostsQuery(circleId: string | null) {
-  return useQuery({
-    queryKey: TOOLS_KEYS.anonymous(circleId || ''),
-    queryFn: async () => {
-      if (!circleId) return [];
-      const res = await apiRequest<AnonymousPostEntity[]>(
-        `/circles/${circleId}/anonymous-posts`,
+export function useAnonymousPostsQuery(circleId: string) {
+  return useInfiniteQuery({
+    queryKey: TOOLS_KEYS.anonymous(circleId),
+    initialPageParam: '',
+    queryFn: async ({ pageParam }) => {
+      const query = pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : '';
+      const { data } = await apiRequest<AnonymousPostPage>(
+        `/circles/${circleId}/anonymous-posts/page${query}`,
       );
-      return res.data;
+      return data;
     },
-    enabled: !!circleId,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }
 
 export function useCreateAnonymousPostMutation(circleId: string) {
   const queryClient = useQueryClient();
+  const queryKey = TOOLS_KEYS.anonymous(circleId);
   return useMutation({
     mutationFn: async (input: CreateAnonymousPostInput) => {
       const res = await apiRequest<AnonymousPostEntity>(
@@ -614,30 +664,31 @@ export function useCreateAnonymousPostMutation(circleId: string) {
       );
       return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.anonymous(circleId) });
+    onSuccess: async (created) => {
+      await queryClient.cancelQueries({ queryKey });
+      const updated = queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (data) =>
+        updateWordsUnsaidPages(data, { created }),
+      );
+      if (!updated) void queryClient.invalidateQueries({ queryKey });
     },
   });
 }
 
 export function useReactAnonymousPostMutation(circleId: string) {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ postId, emoji }: { postId: string; emoji: string }) => {
-      const res = await apiRequest<any>(`/circles/${circleId}/anonymous-posts/${postId}/react`, {
+      const res = await apiRequest<AnonymousPostReactionResult>(`/circles/${circleId}/anonymous-posts/${postId}/react`, {
         method: 'POST',
         body: JSON.stringify({ emoji }),
       });
       return res.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.anonymous(circleId) });
     },
   });
 }
 
 export function useDeleteAnonymousPostMutation(circleId: string) {
   const queryClient = useQueryClient();
+  const queryKey = TOOLS_KEYS.anonymous(circleId);
   return useMutation({
     mutationFn: async (postId: string) => {
       const res = await apiRequest<{ success: boolean }>(
@@ -648,8 +699,12 @@ export function useDeleteAnonymousPostMutation(circleId: string) {
       );
       return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.anonymous(circleId) });
+    onSuccess: async (_, removedId) => {
+      await queryClient.cancelQueries({ queryKey });
+      const updated = queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (data) =>
+        updateWordsUnsaidPages(data, { removedId }),
+      );
+      if (!updated) void queryClient.invalidateQueries({ queryKey });
     },
   });
 }
