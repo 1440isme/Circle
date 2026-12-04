@@ -8670,3 +8670,24 @@
 - **Peer review:** Đổi mã từ AI-0251 để tránh trùng với PR #158. Bổ sung ba unit test chuỗi Moment và trạng thái lỗi có nút thử lại trên Web.
 - **Commit:** 07db590
 - **PR:** https://github.com/1440isme/Circle/pull/157
+
+---
+
+## AI-0257: Standardize Circle Tools User Projections
+
+- **Date:** 2026-12-04 13:15 +07:00
+- **Developer:** BH-bonnie
+- **Tool:** GitHub Copilot App
+- **Model:** Auto
+- **Related Issue:** #162
+- **Purpose:** Make Circle Tools Prisma user selections explicit and keep public response projections narrow.
+- **Prompt Summary:** Move the uncommitted Circle Tools projection changes out of the Media Hub branch into a dedicated task branch, preserving existing chat/calendar payloads and testing public response mapping.
+- **Files Affected:** `apps/backend/src/modules/circle-tools/circle-tools.service.ts`, `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`.
+- **AI-Generated Portion:** Added typed public/member/internal user selections and focused projection regression assertions.
+- **Human Modifications:** Requested a separate issue, branch, commit and PR for the existing projection changes.
+- **Verification Method:** Circle Tools service Jest suite (73/73), backend Nest build, and `git diff --check`.
+- **Official Source Checked:** Issue template, Circle Tools service and tests, project rules and conventions.
+- **Security & License Check:** Public album fields are explicitly selected; RSVP return payload is mapped to public user fields. No dependency added.
+- **AI Errors / Hallucinations Found:** No failures observed in the validation run.
+- **Commit:** Pending
+- **PR:** Pending
