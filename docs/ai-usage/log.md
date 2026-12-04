@@ -8496,7 +8496,7 @@
 - **Commit:** `4e7a3b9`
 - **PR:** #146
 
-## AI-0251: Lọc lịch sử cá nhân và tính chuỗi Moment theo Circle
+## AI-0255: Lọc lịch sử cá nhân và tính chuỗi Moment theo Circle
 
 - **Date:** 2026-12-03 23:30:11 +07:00
 - **Developer:** Ninh Thị Mỹ Hạnh
@@ -8513,5 +8513,6 @@
 - **Security & License Check:** Truy vấn lịch sử giữ điều kiện tác giả. Thao tác xóa tiếp tục dùng quyền tác giả đã có.
 - **AI Errors / Hallucinations Found:** Không ghi nhận trong kiểm thử tự động. Còn cần thử chuyển Circle trên điện thoại thật.
 - **Mobile calendar follow-up:** Hiển thị mọi tháng từ lúc tham gia Circle, xếp tháng cũ trước, mở ở tháng mới nhất và chừa chỗ cho thanh điều hướng dưới. Tự tải trang cũ khi cuộn lên đầu. Ca kiểm tra tháng trống qua năm mới, TypeScript Mobile và build shared đã qua.
+- **Peer review:** Đổi mã từ AI-0251 để tránh trùng với PR #158. Bổ sung ba unit test chuỗi Moment và trạng thái lỗi có nút thử lại trên Web.
 - **Commit:** 07db590
 - **PR:** https://github.com/1440isme/Circle/pull/157

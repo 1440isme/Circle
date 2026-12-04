@@ -177,6 +177,9 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
+    isError: isHistoryError,
+    error: historyError,
+    refetch: refetchHistory,
   } = useMyMomentsQuery(user?.id, circleId);
   const retryProcessing = useRetryMomentProcessingMutation();
   const processingMoments = myServerMoments.filter(({ processingStatus }) =>
@@ -409,8 +412,17 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
         </div>
       </div>
 
+      {isHistoryError && (
+        <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-x-3 px-4 pt-14 text-sm sm:px-6">
+          <p role="alert">{historyError?.message || t.common.unknownError}</p>
+          <button type="button" className="min-h-11 font-semibold text-circle-primary"
+            onClick={() => void refetchHistory()}>
+            {t.common.retry}
+          </button>
+        </div>
+      )}
       {processingMoments.length > 0 && (
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-14 sm:px-6" role="status">
+        <div className={`mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 sm:px-6 ${isHistoryError ? 'pt-2' : 'pt-14'}`} role="status">
           {processingMoments.map((moment) => (
             <div key={moment.id} className="flex items-center justify-between gap-3 rounded-xl border border-circle-hairline px-3 py-2 text-sm dark:border-circle-dark-hairline">
               <span>{moment.processingStatus === 'FAILED' ? t.moments.processingFailed : t.moments.processing}</span>
