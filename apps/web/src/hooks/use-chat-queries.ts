@@ -4,8 +4,10 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   InfiniteData,
 } from '@tanstack/react-query';
+import { markMessageRecalled, removeRecalledMedia } from '@circle/shared';
 import { apiRequest } from '../lib/api';
 import {
   getSocket,
@@ -16,6 +18,7 @@ import {
 import {
   CursorPaginatedMessages,
   MessageEntity,
+  MediaHubPage,
   MessageType,
   SearchMessagesResult,
   ClearChatResult,
@@ -28,6 +31,8 @@ import {
 import { playMessageReceivedSound } from '../utils/sound-effects';
 import { useLanguageStore } from '../stores/language.store';
 
+import { TOOLS_KEYS } from './use-circle-tools';
+
 export const CHAT_KEYS = {
   all: ['chat'] as const,
   messages: (channelId: string) => [...CHAT_KEYS.all, 'messages', channelId] as const,
@@ -38,7 +43,34 @@ export const CHAT_KEYS = {
 /**
  * Hook to fetch messages for a channel with infinite scrolling and realtime updates.
  */
-export function useChannelMessagesQuery(channelId: string | null) {
+function updateRecallCache(
+  queryClient: QueryClient,
+  channelId: string,
+  messageId: string,
+  circleId?: string,
+  deletedAt = new Date().toISOString(),
+) {
+  queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
+    CHAT_KEYS.messages(channelId),
+    (previous) => previous && ({
+      ...previous,
+      pages: previous.pages.map((page) => ({
+        ...page,
+        messages: page.messages.map((message) => markMessageRecalled(message, messageId, deletedAt)),
+      })),
+    }),
+  );
+  void queryClient.invalidateQueries({ queryKey: ['chat', 'message-context', channelId] });
+  if (circleId) {
+    queryClient.setQueriesData<InfiniteData<MediaHubPage>>(
+      { queryKey: TOOLS_KEYS.mediaHub(circleId) },
+      (data) => data && ({ ...data, pages: data.pages.map((page) => ({ ...page, ...removeRecalledMedia(page, messageId) })) }),
+    );
+    void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.mediaHub(circleId) });
+  }
+}
+
+export function useChannelMessagesQuery(channelId: string | null, circleId?: string) {
   const queryClient = useQueryClient();
 
   const query = useInfiniteQuery<CursorPaginatedMessages>({
@@ -262,32 +294,7 @@ export function useChannelMessagesQuery(channelId: string | null) {
 
     const handleMessageRecalled = (payload: { channelId: string; messageId: string; message?: MessageEntity }) => {
       if (payload.channelId !== channelId) return;
-
-      queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
-        CHAT_KEYS.messages(channelId),
-        (oldData) => {
-          if (!oldData) return oldData;
-          return {
-            ...oldData,
-            pages: oldData.pages.map((page) => ({
-              ...page,
-              messages: page.messages.map((m) =>
-                m.id === payload.messageId
-                  ? {
-                      ...m,
-                      deletedAt: payload.message?.deletedAt || new Date().toISOString(),
-                      content: null,
-                      fileUrl: null,
-                      fileName: null,
-                      fileSize: null,
-                      audioDuration: null,
-                    }
-                  : m,
-              ),
-            })),
-          };
-        },
-      );
+      updateRecallCache(queryClient, channelId, payload.messageId, circleId, payload.message?.deletedAt ?? undefined);
     };
 
     if (socket) {
@@ -312,7 +319,7 @@ export function useChannelMessagesQuery(channelId: string | null) {
       }
       leaveChannelRoom(channelId);
     };
-  }, [channelId, queryClient]);
+  }, [channelId, circleId, queryClient]);
 
   // Flatten and deduplicate all messages across pages
   const rawMessages = query.data?.pages.flatMap((page) => page.messages) || [];
@@ -729,7 +736,7 @@ export function useEditMessageMutation(channelId: string) {
 /**
  * Mutation to recall message (CHT-10)
  */
-export function useRecallMessageMutation(channelId: string) {
+export function useRecallMessageMutation(channelId?: string, circleId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -739,32 +746,13 @@ export function useRecallMessageMutation(channelId: string) {
       });
       return res.data;
     },
-    onSuccess: (recalledMessage) => {
-      queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
-        CHAT_KEYS.messages(channelId),
-        (oldData) => {
-          if (!oldData) return oldData;
-          return {
-            ...oldData,
-            pages: oldData.pages.map((page) => ({
-              ...page,
-              messages: page.messages.map((m) =>
-                m.id === recalledMessage.id
-                  ? {
-                      ...m,
-                      deletedAt: recalledMessage.deletedAt || new Date().toISOString(),
-                      content: null,
-                      fileUrl: null,
-                      fileName: null,
-                      fileSize: null,
-                      audioDuration: null,
-                    }
-                  : m,
-              ),
-            })),
-          };
-        },
-      );
+    onSuccess: (message, messageId) => {
+      const recalledChannelId = message?.channelId || channelId;
+      if (recalledChannelId) {
+        updateRecallCache(queryClient, recalledChannelId, messageId, circleId, message?.deletedAt ?? undefined);
+      } else if (circleId) {
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.mediaHub(circleId) });
+      }
     },
   });
 }

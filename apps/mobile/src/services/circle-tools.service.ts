@@ -1,3 +1,4 @@
+import { mediaHubSearchParams } from '@circle/shared';
 import { mobileApiRequest } from './api';
 import {
   SharedAlbumEntity,
@@ -38,15 +39,17 @@ import {
   CreatePollInput,
   UpdatePollInput,
   VotePollInput,
-  MediaHubResponse,
+  MediaHubPage,
+  MediaHubQuery,
 } from '@circle/types';
 
 // =============================================================================
 // 1. SHARED ALBUM & MEDIA HUB (UC14)
 // =============================================================================
 
-export async function getMediaHubApi(circleId: string): Promise<MediaHubResponse> {
-  const res = await mobileApiRequest<MediaHubResponse>(`/circles/${circleId}/media-hub`);
+export async function getMediaHubApi(circleId: string, query: MediaHubQuery, cursor?: string): Promise<MediaHubPage> {
+  const params = mediaHubSearchParams({ ...query, cursor });
+  const res = await mobileApiRequest<MediaHubPage>(`/circles/${circleId}/media-hub?${params}`);
   return res.data;
 }
 

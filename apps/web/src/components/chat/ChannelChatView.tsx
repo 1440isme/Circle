@@ -39,6 +39,8 @@ import { PinnedMessagesModal } from './PinnedMessagesModal';
 import { ClearChatModal } from './ClearChatModal';
 import { LiveWheelOverlay } from './LiveWheelOverlay';
 
+import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
+
 interface ChannelChatViewProps {
   channelId: string;
   channelName: string;
@@ -249,7 +251,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useChannelMessagesQuery(channelId);
+  } = useChannelMessagesQuery(channelId, circleId);
   const needsHistory = Boolean(targetMessageId && !messages.some((message) => message.id === targetMessageId));
   const history = useQuery({
     queryKey: ['chat', 'message-context', channelId, targetMessageId],
@@ -316,7 +318,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
 
   const sendMessageMutation = useSendMessageMutation(channelId);
   const editMessageMutation = useEditMessageMutation(channelId);
-  const recallMessageMutation = useRecallMessageMutation(channelId);
+  const recallMessageMutation = useRecallMessageMutation(channelId, circleId);
   const clearChatMutation = useClearChatMutation(channelId);
   const reactMessageMutation = useReactMessageMutation(channelId);
   const pinMessageMutation = usePinMessageMutation(channelId);
@@ -401,36 +403,22 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   };
 
   // Locally hidden messages ("Xóa phía tôi" - CHT-11)
-  const [hiddenMessageIds, setHiddenMessageIds] = useState<Set<string>>(() => {
-    try {
-      const stored = localStorage.getItem(`circle_hidden_messages_${channelId}`);
-      return stored ? new Set(JSON.parse(stored)) : new Set();
-    } catch {
-      return new Set();
-    }
-  });
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(`circle_hidden_messages_${channelId}`);
-      setHiddenMessageIds(stored ? new Set(JSON.parse(stored)) : new Set());
-    } catch {
-      setHiddenMessageIds(new Set());
-    }
-  }, [channelId]);
+  const hiddenMessagesKey = user?.id ? hiddenMessagesStorageKey(channelId, user.id) : null;
+  const { ids: hiddenIds, hide: hideLocally } = useLocallyHiddenItems(hiddenMessagesKey ? [
+    hiddenMessagesKey,
+    hiddenMessagesStorageKey(channelId),
+    `circle_mediahub_hidden_${circleId}`,
+    `circle_mediahub_hidden_${user?.id}_${circleId}`,
+  ] : []);
+  const hiddenMessageIds = React.useMemo(() => new Set(hiddenIds), [hiddenIds]);
 
   const handleDeleteForMe = (messageId: string) => {
-    setHiddenMessageIds((prev) => {
-      const next = new Set(prev);
-      next.add(messageId);
-      try {
-        localStorage.setItem(
-          `circle_hidden_messages_${channelId}`,
-          JSON.stringify(Array.from(next)),
-        );
-      } catch {}
-      return next;
-    });
+    if (!hiddenMessagesKey) return;
+    try {
+      hideLocally(hiddenMessagesKey, messageId);
+    } catch {
+      setChatError(t.common.error);
+    }
   };
 
   const visibleMessages = React.useMemo(() => {

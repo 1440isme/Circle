@@ -7,9 +7,10 @@ export interface MomentVideoPlayerProps {
   style?: any;
   surfaceType?: 'surfaceView' | 'textureView';
   firstFrameOnly?: boolean;
+  controls?: boolean;
 }
 
-export const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({ uri, isMuted = true, style, surfaceType, firstFrameOnly = false }) => {
+export const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({ uri, isMuted = true, style, surfaceType, firstFrameOnly = false, controls = false }) => {
   const player = useVideoPlayer(uri, (p: any) => {
     p.loop = !firstFrameOnly;
     p.muted = isMuted;
@@ -26,8 +27,8 @@ export const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({
       surfaceType={surfaceType}
       onFirstFrameRender={firstFrameOnly ? () => player.pause() : undefined}
       style={style}
-      contentFit="cover"
-      nativeControls={false}
+      contentFit={controls ? "contain" : "cover"}
+      nativeControls={controls}
       fullscreenOptions={{ enable: false }}
       allowsPictureInPicture={false}
       showsTimecodes={false}

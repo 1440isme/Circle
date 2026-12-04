@@ -121,9 +121,7 @@ export const MessageList: React.FC<MessageListProps> = ({
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     setHighlightedMessageId(targetId);
-    el.classList.add('ring-2', 'ring-circle-primary', 'shadow-lg', 'transition-all');
     setTimeout(() => {
-      el.classList.remove('ring-2', 'ring-circle-primary', 'shadow-lg');
       setHighlightedMessageId((curr) => (curr === targetId ? null : curr));
     }, 2500);
   };

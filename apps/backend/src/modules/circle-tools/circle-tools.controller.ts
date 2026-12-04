@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -43,9 +44,10 @@ import {
   UpdatePollDto,
   VotePollDto,
 } from './dto/circle-tools.dto';
+import { MEDIA_HUB_FILE_TYPES } from '@circle/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { ApiResponse, LiveWheelSession } from '@circle/types';
+import { ApiResponse, LiveWheelSession, MediaHubPage, MediaHubQuery, MediaHubResponse } from '@circle/types';
 
 @Controller('circles/:circleId')
 @UseGuards(JwtAuthGuard)
@@ -60,8 +62,49 @@ export class CircleToolsController {
   async getMediaHub(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
-  ): Promise<ApiResponse<any>> {
-    const data = await this.toolsService.getMediaHub(circleId, userId);
+    @Query() raw: Record<string, unknown>,
+  ): Promise<ApiResponse<MediaHubResponse | MediaHubPage>> {
+    function param(name: string, max: number) {
+      const value = raw[name];
+      if (value === undefined) return undefined;
+      if (typeof value !== 'string' || value.length > max) throw new BadRequestException('Invalid media hub query');
+      return value.trim() || undefined;
+    }
+
+    const tab = param('tab', 5);
+    const q = param('q', 200);
+    const senderId = param('senderId', 100);
+    const from = param('from', 24);
+    const to = param('to', 24);
+    const fileType = param('fileType', 12);
+    const encodedCursor = param('cursor', 256);
+    const invalidDate = (value: string | undefined) => {
+      if (!value) return false;
+      if (!Number.isFinite(Date.parse(value))) return true;
+      const iso = new Date(value).toISOString();
+      return value.length === 10 ? iso.slice(0, 10) !== value : iso !== value;
+    };
+    if ((tab && tab !== 'media' && tab !== 'files' && tab !== 'links') || invalidDate(from) || invalidDate(to)
+      || (from && to && Date.parse(from) > Date.parse(to)) || (fileType && !MEDIA_HUB_FILE_TYPES.some((type) => type === fileType))) {
+      throw new BadRequestException('Invalid media hub query');
+    }
+
+    let cursor: { sentAt: number; id: string; linkIndex: number } | undefined;
+    if (encodedCursor) {
+      try {
+        cursor = JSON.parse(Buffer.from(encodedCursor, 'base64url').toString('utf8'));
+        if (!cursor || !Number.isSafeInteger(cursor.sentAt) || !Number.isFinite(new Date(cursor.sentAt).getTime())
+          || typeof cursor.id !== 'string' || !/^[\w-]{1,100}$/.test(cursor.id)
+          || !Number.isSafeInteger(cursor.linkIndex) || cursor.linkIndex < -1) throw new Error();
+      } catch {
+        throw new BadRequestException('Invalid media hub cursor');
+      }
+    }
+
+    const query: MediaHubQuery | undefined = tab === 'media' || tab === 'links' || tab === 'files'
+      ? { tab, q, senderId, from, to, fileType } : undefined;
+    const data = query ? await this.toolsService.getMediaHub(circleId, userId, query, cursor)
+      : await this.toolsService.getMediaHub(circleId, userId);
     return {
       success: true,
       statusCode: HttpStatus.OK,

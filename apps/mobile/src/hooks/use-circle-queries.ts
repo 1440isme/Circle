@@ -1,6 +1,12 @@
+import { isMediaHubAccessError } from '@circle/shared';
+import { AppState } from 'react-native';
+import { useAuthStore } from '../stores/auth.store';
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { useMutation, useQuery, useInfiniteQuery, InfiniteData, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useInfiniteQuery, InfiniteData, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { markMessageRecalled, removeRecalledMedia } from '@circle/shared';
 import { mobileApiRequest } from '../services/api';
+import { recallMessageApi } from '../services/chat.service';
+import { getMediaHubApi } from '../services/circle-tools.service';
 import {
   flattenMomentPages,
   getNextMomentCursor,
@@ -23,6 +29,9 @@ import {
   CircleJoinRequestEntity,
   SelectableFriendItem,
   MessageEntity,
+  MediaHubChange,
+  MediaHubPage,
+  MediaHubQuery,
   MomentEntity,
   MessageType,
   CursorPaginatedMessages,
@@ -43,8 +52,106 @@ export const CIRCLE_KEYS = {
   friends: () => [...CIRCLE_KEYS.all, 'friends', 'selectable'] as const,
   members: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'members'] as const,
   invites: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'invites'] as const,
+  mediaHub: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'media-hub'] as const,
   joinRequests: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'join-requests'] as const,
 };
+
+function updateRecallCache(
+  queryClient: QueryClient,
+  channelId: string,
+  messageId: string,
+  circleId?: string,
+  deletedAt = new Date().toISOString(),
+) {
+  queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
+    ['messages', 'channel', channelId],
+    (previous) => previous && ({
+      ...previous,
+      pages: previous.pages.map((page) => ({
+        ...page,
+        messages: page.messages.map((message) => markMessageRecalled(message, messageId, deletedAt)),
+      })),
+    }),
+  );
+  void queryClient.invalidateQueries({ queryKey: ['chat', 'message-context', channelId] });
+  if (circleId) {
+    queryClient.setQueriesData<InfiniteData<MediaHubPage>>(
+      { queryKey: CIRCLE_KEYS.mediaHub(circleId) },
+      (data) => data && ({ ...data, pages: data.pages.map((page) => ({ ...page, ...removeRecalledMedia(page, messageId) })) }),
+    );
+    void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.mediaHub(circleId) });
+  }
+}
+
+export function useMediaHubQuery(
+  circleId: string,
+  query: MediaHubQuery,
+  onAlbumChange?: (albumId: string, photoId?: string) => void,
+  enabled = true,
+) {
+  const accountId = useAuthStore((state) => state.user?.id);
+  const queryClient = useQueryClient();
+  const onAlbumChangeRef = useRef(onAlbumChange);
+  onAlbumChangeRef.current = onAlbumChange;
+  useEffect(() => {
+    if (!circleId || !accountId) return;
+    let socket: Awaited<ReturnType<typeof getMobileSocket>> = null;
+    let active = true;
+    const refresh = () => { void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.mediaHub(circleId) }); };
+    const onChange = (change: MediaHubChange) => {
+      if (change.circleId !== circleId) return;
+      if ('albumId' in change) {
+        onAlbumChangeRef.current?.(change.albumId, change.photoId);
+        return;
+      }
+      queryClient.setQueriesData<InfiniteData<MediaHubPage>>(
+        { queryKey: CIRCLE_KEYS.mediaHub(circleId) },
+        (data) => data && ({
+          ...data, pages: data.pages.map((page) => ({ ...page, ...removeRecalledMedia(page, change.messageId, change.channelId) })),
+        }),
+      );
+      refresh();
+    };
+    void getMobileSocket().then((connection) => {
+      if (!active || !connection) return;
+      socket = connection;
+      socket.on('circle:media-hub-changed', onChange);
+      socket.on('connect', refresh);
+    });
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      active = false;
+      foreground.remove();
+      socket?.off('circle:media-hub-changed', onChange);
+      socket?.off('connect', refresh);
+    };
+  }, [circleId, accountId, queryClient]);
+
+  return useInfiniteQuery({
+    queryKey: [...CIRCLE_KEYS.mediaHub(circleId), accountId, query],
+    queryFn: ({ pageParam }) => getMediaHubApi(circleId, query, pageParam),
+    retry: (count, error) => !isMediaHubAccessError(error) && count < 3,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: enabled && Boolean(circleId && accountId),
+  });
+}
+
+export function useRecallCircleMessage(circleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: recallMessageApi,
+    onSuccess: (message, messageId) => {
+      if (message?.channelId) {
+        updateRecallCache(queryClient, message.channelId, messageId, circleId, message.deletedAt ?? undefined);
+      } else {
+        void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.mediaHub(circleId) });
+      }
+    },
+  });
+}
 
 export interface CircleListItem extends CircleEntity {
   role: string;
@@ -420,7 +527,7 @@ function deduplicateMessages(list: MessageEntity[]): MessageEntity[] {
   return result;
 }
 
-export function useChannelMessagesQuery(channelId: string | null) {
+export function useChannelMessagesQuery(channelId: string | null, circleId?: string) {
   const queryClient = useQueryClient();
 
   const query = useInfiniteQuery<CursorPaginatedMessages>({
@@ -630,32 +737,7 @@ export function useChannelMessagesQuery(channelId: string | null) {
       message?: MessageEntity;
     }) => {
       if (payload.channelId !== channelId) return;
-
-      queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
-        ['messages', 'channel', channelId],
-        (oldData) => {
-          if (!oldData) return oldData;
-          return {
-            ...oldData,
-            pages: oldData.pages.map((page) => ({
-              ...page,
-              messages: page.messages.map((m) =>
-                m.id === payload.messageId
-                  ? {
-                      ...m,
-                      deletedAt: payload.message?.deletedAt || new Date().toISOString(),
-                      content: null,
-                      fileUrl: null,
-                      fileName: null,
-                      fileSize: null,
-                      audioDuration: null,
-                    }
-                  : m,
-              ),
-            })),
-          };
-        },
-      );
+      updateRecallCache(queryClient, channelId, payload.messageId, circleId, payload.message?.deletedAt ?? undefined);
     };
 
     getMobileSocket().then((socket) => {
@@ -685,7 +767,7 @@ export function useChannelMessagesQuery(channelId: string | null) {
       }
       leaveMobileChannelRoom(channelId);
     };
-  }, [channelId, queryClient]);
+  }, [channelId, circleId, queryClient]);
 
   // Flatten and deduplicate all messages across pages, sorted chronologically (oldest to newest)
   const rawList = query.data?.pages.flatMap((page) => page.messages) || [];
