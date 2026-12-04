@@ -8748,3 +8748,27 @@
   - **Resolution / Fix:** Validated query inputs and corrected the affected props before rechecking.
 - **Commit:** 792a5bf
 - **PR:** https://github.com/1440isme/Circle/pull/161
+
+---
+
+## AI-0259: Refine and paginate Words Unsaid
+
+- **Date:** 2026-12-04 16:06:50
+- **Developer:** Ninh Th? M? H?nh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #167 (Epic #21). Covers the follow-up removal permission and performance decisions recorded in the task conversation. Working entries AI-0260 and AI-0261 were consolidated here for this PR.
+- **Purpose:** Show reactor identities inside the Circle, refine the Web and Mobile experience, and reduce feed and reaction refresh work.
+- **Prompt Summary:** Show avatars and emoji for existing and new reactions, preserve anonymous authorship, allow current members to remove notes, and load more notes automatically.
+- **Files Affected:** Circle Tools controller, service and tests, Web and Mobile Words Unsaid views and API clients, shared types, strings and cache tests, backend architecture notes and project memory.
+- **AI-Generated Portion:** API and UI changes, cache helpers, regression coverage, and documentation.
+- **Human Modifications:** The developer confirmed historical reactor visibility, the layouts, member removal permission, automatic pagination and the developer attribution.
+- **Verification Method:** Backend build, 335 backend tests passed with one skipped, 17 shared tests passed, Mobile typecheck, lint for the changed client files, agent map check, and Git whitespace check. Interactive browser/device checks and real PostgreSQL concurrency tests remain pending.
+- **Official Source Checked:** Repository collaboration playbook, cross-cutting gate, permission conventions, and existing Moment, Prisma, Socket.IO and React Query patterns.
+- **Security & License Check:** Circle membership is required for reads and writes. Deletion checks both the Circle and note ID. Author identity stays private. Reactor profiles are read through the authorized API. No new dependency or database migration.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Local checks initially reported an optional array entry, an unused fixture, and an invalid absent footer value.
+  - **Root Cause:** Strict TypeScript settings and the installed FlatList prop contract.
+  - **Resolution / Fix:** Corrected optional access, removed the old owner-only test fixture, and used an undefined footer when absent.
+- **Commit:** Pending
+- **PR:** Pending

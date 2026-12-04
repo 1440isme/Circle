@@ -2,7 +2,7 @@ import { isMediaHubAccessError } from '@circle/shared';
 import { useAuth } from '../context/AuthContext';
 import { useEffect } from 'react';
 import { getSocket } from '../lib/socket';
-import { removeRecalledMedia, mediaHubSearchParams } from '@circle/shared';
+import { removeRecalledMedia, mediaHubSearchParams, updateWordsUnsaidPages } from '@circle/shared';
 import { useMutation, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { apiRequest } from '../lib/api';
 import {
@@ -22,6 +22,8 @@ import {
   UpdateWheelFolderInput,
   SpinWheelResult,
   AnonymousPostEntity,
+  AnonymousPostReactionResult,
+  AnonymousPostPage,
   CreateAnonymousPostInput,
   CalendarEventEntity,
   CreateCalendarEventInput,
@@ -633,22 +635,24 @@ export function useLeaveLiveWheelMutation(circleId: string) {
 // 3. ANONYMOUS POSTS / WORDS UNSAID HOOKS (UC21)
 // =============================================================================
 
-export function useAnonymousPostsQuery(circleId: string | null) {
-  return useQuery({
-    queryKey: TOOLS_KEYS.anonymous(circleId || ''),
-    queryFn: async () => {
-      if (!circleId) return [];
-      const res = await apiRequest<AnonymousPostEntity[]>(
-        `/circles/${circleId}/anonymous-posts`,
+export function useAnonymousPostsQuery(circleId: string) {
+  return useInfiniteQuery({
+    queryKey: TOOLS_KEYS.anonymous(circleId),
+    initialPageParam: '',
+    queryFn: async ({ pageParam }) => {
+      const query = pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : '';
+      const { data } = await apiRequest<AnonymousPostPage>(
+        `/circles/${circleId}/anonymous-posts/page${query}`,
       );
-      return res.data;
+      return data;
     },
-    enabled: !!circleId,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }
 
 export function useCreateAnonymousPostMutation(circleId: string) {
   const queryClient = useQueryClient();
+  const queryKey = TOOLS_KEYS.anonymous(circleId);
   return useMutation({
     mutationFn: async (input: CreateAnonymousPostInput) => {
       const res = await apiRequest<AnonymousPostEntity>(
@@ -660,30 +664,31 @@ export function useCreateAnonymousPostMutation(circleId: string) {
       );
       return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.anonymous(circleId) });
+    onSuccess: async (created) => {
+      await queryClient.cancelQueries({ queryKey });
+      const updated = queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (data) =>
+        updateWordsUnsaidPages(data, { created }),
+      );
+      if (!updated) void queryClient.invalidateQueries({ queryKey });
     },
   });
 }
 
 export function useReactAnonymousPostMutation(circleId: string) {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ postId, emoji }: { postId: string; emoji: string }) => {
-      const res = await apiRequest<any>(`/circles/${circleId}/anonymous-posts/${postId}/react`, {
+      const res = await apiRequest<AnonymousPostReactionResult>(`/circles/${circleId}/anonymous-posts/${postId}/react`, {
         method: 'POST',
         body: JSON.stringify({ emoji }),
       });
       return res.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.anonymous(circleId) });
     },
   });
 }
 
 export function useDeleteAnonymousPostMutation(circleId: string) {
   const queryClient = useQueryClient();
+  const queryKey = TOOLS_KEYS.anonymous(circleId);
   return useMutation({
     mutationFn: async (postId: string) => {
       const res = await apiRequest<{ success: boolean }>(
@@ -694,8 +699,12 @@ export function useDeleteAnonymousPostMutation(circleId: string) {
       );
       return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.anonymous(circleId) });
+    onSuccess: async (_, removedId) => {
+      await queryClient.cancelQueries({ queryKey });
+      const updated = queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (data) =>
+        updateWordsUnsaidPages(data, { removedId }),
+      );
+      if (!updated) void queryClient.invalidateQueries({ queryKey });
     },
   });
 }
