@@ -106,6 +106,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     file: File;
     previewUrl: string;
     isImage: boolean;
+    isVideo: boolean;
   } | null>(null);
 
   const plusMenuRef = useRef<HTMLDivElement>(null);
@@ -264,11 +265,13 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
     const previewUrl = createPreviewUrl(file);
     const isImage = isImageOnly && file.type.startsWith('image/');
+    const isVideo = isImageOnly && file.type.startsWith('video/');
 
     setAttachedFile({
       file,
       previewUrl,
       isImage,
+      isVideo,
     });
     e.target.value = '';
   };
@@ -390,7 +393,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         await onSendMessage({
           content: trimmed || undefined,
           type: MessageType.FILE,
-          fileUrl: !attachedFile.isImage
+          fileUrl: !attachedFile.isImage && !attachedFile.isVideo
             ? `${uploadRes.publicUrl}${AS_FILE_FRAGMENT}`
             : uploadRes.publicUrl,
           fileName: attachedFile.file.name,
@@ -485,7 +488,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         <input
           ref={imageInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,video/*"
           className="hidden"
           onChange={(e) => handleFileChange(e, true)}
         />
@@ -636,6 +639,14 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             <img
               src={attachedFile.previewUrl}
               alt="preview"
+              className="h-10 w-10 rounded-lg object-cover"
+            />
+          ) : attachedFile.isVideo ? (
+            <video
+              src={attachedFile.previewUrl}
+              preload="metadata"
+              muted
+              playsInline
               className="h-10 w-10 rounded-lg object-cover"
             />
           ) : (

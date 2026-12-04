@@ -172,14 +172,30 @@ type ComposerAttachment = {
   fileName?: string;
   fileSize?: number;
   contentType: string;
+  durationMs?: number;
 };
 
 function isDocumentAttachment(url?: string | null, fileName?: string | null): boolean {
   return [fileName, url].some((value) =>
-    /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv|zip|rar|7z|mp3|wav|m4a|json|mp4|mov|webm)$/i.test(
+    /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv|zip|rar|7z|mp3|wav|m4a|json)$/i.test(
       value?.split(/[?#]/, 1)[0] ?? '',
     ),
   );
+}
+
+function formatAttachmentDuration(durationMs?: number): string | null {
+  if (!durationMs || !Number.isFinite(durationMs) || durationMs <= 0) return null;
+  const totalSeconds = Math.round(durationMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function formatAttachmentSize(bytes?: number): string | null {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return null;
+  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
+  if (bytes >= 1_000) return `${(bytes / 1_000).toFixed(1)} KB`;
+  return `${bytes} B`;
 }
 
 type WorkspaceTab = 'chat' | 'moments' | 'tools';
@@ -1346,11 +1362,15 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     delayLongPress={280}
                     style={styles.bubbleImageWrapper}
                   >
-                    <RNImage
-                      source={{ uri: attachment.url }}
-                      style={styles.bubbleImageContent}
-                      resizeMode="cover"
-                    />
+                    {isMomentVideoUrl(attachment.url) || isMomentVideoUrl(msg.fileName) ? (
+                      <MomentVideoPlayer uri={attachment.url} style={styles.bubbleImageContent} />
+                    ) : (
+                      <RNImage
+                        source={{ uri: attachment.url }}
+                        style={styles.bubbleImageContent}
+                        resizeMode="cover"
+                      />
+                    )}
                   </TouchableOpacity>
                 );
               })()}
@@ -2536,7 +2556,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const handlePickImage = async () => {
     try {
       const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
+        mediaTypes: ['images', 'videos'],
         allowsEditing: true,
         quality: 0.8,
       });
@@ -2551,7 +2571,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         uri: asset.uri,
         fileName: asset.fileName ?? undefined,
         fileSize: asset.fileSize,
-        contentType: asset.mimeType ?? 'image/jpeg',
+        contentType: asset.mimeType ?? (asset.type === 'video' ? 'video/mp4' : 'image/jpeg'),
+        durationMs: asset.type === 'video' ? (asset.duration ?? undefined) : undefined,
       });
     } catch (err: any) {
       showChatNotice(err?.message || t.storage.uploadFailed, 'error');
@@ -3541,6 +3562,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 <View style={styles.attachmentImgBox}>
                   {selectedAttachment.contentType.startsWith('image/') ? (
                     <RNImage source={{ uri: selectedAttachment.uri }} style={styles.attachmentThumb} resizeMode="cover" />
+                  ) : selectedAttachment.contentType.startsWith('video/') ? (
+                    <MomentVideoPlayer uri={selectedAttachment.uri} firstFrameOnly style={styles.attachmentThumb} />
                   ) : (
                     <FileText size={20} color={colors.sage} />
                   )}
@@ -3552,10 +3575,19 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text numberOfLines={1} style={[styles.attachmentTitle, { color: colors.text }]}>
-                    {selectedAttachment.fileName ?? t.chat.imageAttachment}
+                    {selectedAttachment.fileName ??
+                      (selectedAttachment.contentType.startsWith('video/')
+                        ? t.chat.videoAttachment
+                        : t.chat.imageAttachment)}
                   </Text>
                   <Text numberOfLines={1} style={[styles.attachmentSub, { color: colors.subtle }]}>
-                    {isUploadingMedia ? t.common.loading : t.chat.attachDocument}
+                    {isUploadingMedia
+                      ? t.common.loading
+                      : selectedAttachment.contentType.startsWith('video/')
+                        ? ([formatAttachmentDuration(selectedAttachment.durationMs), formatAttachmentSize(selectedAttachment.fileSize)]
+                            .filter(Boolean)
+                            .join(' • ') || t.chat.attachDocument)
+                        : t.chat.attachDocument}
                   </Text>
                 </View>
                 <TouchableOpacity

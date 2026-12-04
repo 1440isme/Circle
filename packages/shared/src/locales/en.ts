@@ -1236,6 +1236,7 @@ export const en: TranslationDictionary = {
     reconnecting: 'Reconnecting...',
     reconnected: 'Reconnected',
     imageAttachment: 'Image',
+    videoAttachment: 'Video',
     removeAttachment: 'Remove attachment',
     sendFailedAlert: 'Failed to send message. Please try again.',
     editAction: 'Edit',

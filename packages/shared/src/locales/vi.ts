@@ -1234,6 +1234,7 @@ export const vi = {
     reconnecting: 'Đang kết nối lại...',
     reconnected: 'Đã kết nối lại',
     imageAttachment: 'Hình ảnh',
+    videoAttachment: 'Video',
     removeAttachment: 'Xóa tệp đính kèm',
     sendFailedAlert: 'Không thể gửi tin nhắn. Vui lòng thử lại.',
     editAction: 'Chỉnh sửa',
