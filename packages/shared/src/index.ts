@@ -42,6 +42,7 @@ export * from './utils/notifications';
 export * from './utils/moment';
 export * from './utils/chat-message-actions';
 export * from './utils/media-hub';
+export * from './utils/words-unsaid';
 export * from './utils/calendar-recurrence';
 
 export * from './utils/moment-api';

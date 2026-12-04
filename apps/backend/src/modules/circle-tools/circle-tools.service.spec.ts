@@ -5,7 +5,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ChatGateway } from '../chat/chat.gateway';
 import { Prisma } from '@prisma/client';
-import { ForbiddenException, BadRequestException, ConflictException } from '@nestjs/common';
+import { ForbiddenException, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 
 describe('CircleToolsService', () => {
   let service: CircleToolsService;
@@ -89,7 +89,7 @@ describe('CircleToolsService', () => {
         findMany: jest.fn(),
         findFirst: jest.fn(),
         create: jest.fn(),
-        delete: jest.fn(),
+        deleteMany: jest.fn(),
       },
       anonymousPostReaction: {
         findUnique: jest.fn(),
@@ -896,7 +896,6 @@ describe('CircleToolsService', () => {
   // ===========================================================================
   describe('Anonymous Post (UC21)', () => {
     const member = { id: 'mem-1', circleId: 'circle-1', userId: 'user-1', role: 'MEMBER' };
-    const owner = { id: 'mem-2', circleId: 'circle-1', userId: 'user-owner', role: 'OWNER' };
 
     it('should create anonymous post without author identification', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
@@ -926,20 +925,87 @@ describe('CircleToolsService', () => {
       );
     });
 
-    it('should only allow Circle OWNER to delete anonymous post', async () => {
-      // 1. Member tries to delete -> Forbidden
+    it.each(['OWNER', 'ADMIN', 'MEMBER'])('allows a Circle %s to remove an anonymous post', async (role) => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({ ...member, role });
+      mockPrisma.anonymousPost.deleteMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.deleteAnonymousPost('circle-1', 'post-1', 'user-1')).resolves.toEqual({ success: true });
+      expect(mockPrisma.anonymousPost.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'post-1', circleId: 'circle-1' },
+      });
+    });
+
+    it('blocks outsiders from removing anonymous posts', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(null);
+
+      await expect(service.deleteAnonymousPost('circle-1', 'post-1', 'outsider')).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.anonymousPost.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('returns not found when the post does not exist in the requested Circle', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
-      await expect(service.deleteAnonymousPost('circle-1', 'post-1', 'user-1')).rejects.toThrow(
-        ForbiddenException,
+      mockPrisma.anonymousPost.deleteMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.deleteAnonymousPost('circle-1', 'other-circle-post', 'user-1')).rejects.toThrow(NotFoundException);
+    });
+
+    it('shows stored reactors to Circle members without identifying the post author', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.anonymousPost.findMany.mockResolvedValue([{
+        id: 'post-1',
+        circleId: 'circle-1',
+        content: 'Anonymous post',
+        authorId: 'private-author',
+        reactions: [{
+          id: 'rx-1',
+          userId: 'user-1',
+          emoji: '❤️',
+          user: { profile: { displayName: 'Bình', avatarUrl: '/avatar' } },
+        }],
+      }]);
+
+      const [post] = await service.getAnonymousPosts('circle-1', 'user-1');
+
+      expect(post?.reactors).toEqual([{ id: 'rx-1', emoji: '❤️', name: 'Bình', avatarUrl: '/avatar' }]);
+      expect(post?.reactions).toEqual([{ emoji: '❤️', count: 1, userReacted: true }]);
+      expect(post).not.toHaveProperty('authorId');
+      expect(mockPrisma.anonymousPost.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { circleId: 'circle-1' } }),
       );
+    });
 
-      // 2. Owner deletes -> Success
-      mockPrisma.circleMember.findUnique.mockResolvedValue(owner);
-      mockPrisma.anonymousPost.findFirst.mockResolvedValue({ id: 'post-1', circleId: 'circle-1' });
-      mockPrisma.anonymousPost.delete.mockResolvedValue({ id: 'post-1' });
+    it('blocks non-members before querying anonymous posts or their reactors', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(null);
 
-      const res = await service.deleteAnonymousPost('circle-1', 'post-1', 'user-owner');
-      expect(res).toEqual({ success: true });
+      await expect(service.getAnonymousPosts('circle-1', 'outsider')).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.anonymousPost.findMany).not.toHaveBeenCalled();
+    });
+
+    it('pages anonymous posts by timestamp and ID within the Circle', async () => {
+      const postedAt = new Date('2026-12-04T03:00:00.000Z');
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.anonymousPost.findMany.mockResolvedValueOnce(
+        Array.from({ length: 25 }, (_, index) => ({
+          id: `post-${25 - index}`, circleId: 'circle-1', postedAt, reactions: [],
+        })),
+      ).mockResolvedValueOnce([{ id: 'post-1', circleId: 'circle-1', postedAt, reactions: [] }]);
+
+      const first = await service.getAnonymousPostsPage('circle-1', 'user-1');
+      expect(first.items).toHaveLength(24);
+      expect(first.nextCursor).toBe('2026-12-04T03:00:00.000Z|post-2');
+      const last = await service.getAnonymousPostsPage('circle-1', 'user-1', first.nextCursor!);
+      expect(last.items.map((post) => post.id)).toEqual(['post-1']);
+      expect(last.nextCursor).toBeNull();
+      expect(mockPrisma.anonymousPost.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+        where: { circleId: 'circle-1', OR: [{ postedAt: { lt: postedAt } }, { postedAt, id: { lt: 'post-2' } }] },
+        orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
+        take: 25,
+      }));
+    });
+
+    it('rejects malformed anonymous post cursors before fetching posts', async () => {
+      await expect(service.getAnonymousPostsPage('circle-1', 'user-1', 'invalid|post-1')).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.anonymousPost.findMany).not.toHaveBeenCalled();
     });
 
     it('should toggle reaction on anonymous post and broadcast update', async () => {
@@ -953,6 +1019,7 @@ describe('CircleToolsService', () => {
       ]);
 
       const res = await service.toggleAnonymousPostReaction('circle-1', 'post-1', 'user-1', '❤️');
+      expect(mockPrisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
       expect(mockPrisma.anonymousPostReaction.deleteMany).toHaveBeenCalledWith({
         where: { postId: 'post-1', userId: 'user-1' },
       });

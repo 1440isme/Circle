@@ -8748,3 +8748,48 @@
   - **Resolution / Fix:** Validated query inputs and corrected the affected props before rechecking.
 - **Commit:** 792a5bf
 - **PR:** https://github.com/1440isme/Circle/pull/161
+
+---
+
+## AI-0259: Refine and paginate Words Unsaid
+
+- **Date:** 2026-12-04 16:06:50
+- **Developer:** Ninh Th? M? H?nh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #167 (Epic #21). Covers the follow-up removal permission and performance decisions recorded in the task conversation. Working entries AI-0260 and AI-0261 were consolidated here for this PR.
+- **Purpose:** Show reactor identities inside the Circle, refine the Web and Mobile experience, and reduce feed and reaction refresh work.
+- **Prompt Summary:** Show avatars and emoji for existing and new reactions, preserve anonymous authorship, allow current members to remove notes, and load more notes automatically.
+- **Files Affected:** Circle Tools controller, service and tests, Web and Mobile Words Unsaid views and API clients, shared types, strings and cache tests, backend architecture notes and project memory.
+- **AI-Generated Portion:** API and UI changes, cache helpers, regression coverage, and documentation.
+- **Human Modifications:** The developer confirmed historical reactor visibility, the layouts, member removal permission, automatic pagination and the developer attribution.
+- **Verification Method:** Backend build, 335 backend tests passed with one skipped, 17 shared tests passed, Mobile typecheck, lint for the changed client files, agent map check, and Git whitespace check. Interactive browser/device checks and real PostgreSQL concurrency tests remain pending.
+- **Official Source Checked:** Repository collaboration playbook, cross-cutting gate, permission conventions, and existing Moment, Prisma, Socket.IO and React Query patterns.
+- **Security & License Check:** Circle membership is required for reads and writes. Deletion checks both the Circle and note ID. Author identity stays private. Reactor profiles are read through the authorized API. No new dependency or database migration.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Local checks initially reported an optional array entry, an unused fixture, and an invalid absent footer value.
+  - **Root Cause:** Strict TypeScript settings and the installed FlatList prop contract.
+  - **Resolution / Fix:** Corrected optional access, removed the old owner-only test fixture, and used an undefined footer when absent.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0262: Record Words Unsaid Member Removal Rule in Playbook COL-17
+
+- **Date:** 2026-12-05 00:03 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark
+- **Related Issue:** #167
+- **Purpose:** Record the approved member-removal rule for the Words Unsaid feed in playbook COL-17 so the playbook and the implementation in PR #168 agree.
+- **Prompt Summary:** Peer review of PR #168 flagged that member removal of anonymous notes deviated from COL-17 and the previous OWNER-only implementation; the developer confirmed the rule as an approved product decision and instructed the playbook update and merge.
+- **Files Affected:** `agentic/playbooks/07-circle-collaboration.md`, `docs/ai-usage/log.md`.
+- **AI-Generated Portion:** Review verification (full backend suite, shared tests, typechecks, repository gates) and the COL-17 amendment text citing the decision.
+- **Human Modifications:** Trương Công Bình confirmed the member-removal rule as an approved product decision (2026-12-05) and directed the playbook update and merge.
+- **Verification Method:** Backend Jest 335 passed / 1 skipped, shared tests 17/17, TypeScript clean for backend, web and mobile, repository gates passed during review.
+- **Official Source Checked:** Playbook COL-16/COL-17, Issue #167, PR #168.
+- **Security & License Check:** No code change in this entry; the playbook amendment records a permission rule already implemented and reviewed in PR #168. No dependency added.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/168

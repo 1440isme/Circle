@@ -2303,13 +2303,28 @@ export class CircleToolsService {
   // 3. ANONYMOUS POST / WORDS UNSAID (UC21)
   // ===========================================================================
 
-  async getAnonymousPosts(circleId: string, userId: string) {
+  async getAnonymousPosts(
+    circleId: string,
+    userId: string,
+    postId?: string,
+    page?: { take: number; before?: { postedAt: Date; id: string } },
+  ) {
     await this.getMemberOrThrow(circleId, userId);
 
-    // Guaranteed ZERO author identification returned to client
+    const before = page?.before;
     const posts = await this.prisma.anonymousPost.findMany({
-      where: { circleId },
-      orderBy: { postedAt: 'desc' },
+      where: {
+        circleId,
+        ...(postId && { id: postId }),
+        ...(before && {
+          OR: [
+            { postedAt: { lt: before.postedAt } },
+            { postedAt: before.postedAt, id: { lt: before.id } },
+          ],
+        }),
+      },
+      orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
+      take: page?.take,
       select: {
         id: true,
         circleId: true,
@@ -2320,6 +2335,8 @@ export class CircleToolsService {
           select: {
             emoji: true,
             userId: true,
+            id: true,
+            user: { select: { profile: { select: { displayName: true, avatarUrl: true } } } },
           },
         },
       },
@@ -2350,6 +2367,12 @@ export class CircleToolsService {
         content: post.content,
         cardTheme: post.cardTheme,
         postedAt: post.postedAt,
+        reactors: post.reactions.map(({ id, emoji, user }) => ({
+          id,
+          emoji,
+          name: user.profile?.displayName,
+          avatarUrl: user.profile?.avatarUrl ?? null,
+        })),
         reactions: Array.from(map.entries()).map(([emoji, item]) => ({
           emoji,
           count: item.count,
@@ -2357,6 +2380,27 @@ export class CircleToolsService {
         })),
       };
     });
+  }
+
+  async getAnonymousPostsPage(circleId: string, userId: string, cursor?: string) {
+    const pageSize = 24;
+    let before: { postedAt: Date; id: string } | undefined;
+    if (cursor !== undefined) {
+      const [date, id, extra] = cursor.split('|');
+      const postedAt = new Date(date ?? '');
+      if (!id || id.length > 100 || extra !== undefined || Number.isNaN(postedAt.getTime())) {
+        throw new BadRequestException('Invalid anonymous post cursor');
+      }
+      before = { postedAt, id };
+    }
+
+    const posts = await this.getAnonymousPosts(circleId, userId, undefined, { take: pageSize + 1, before });
+    const items = posts.slice(0, pageSize);
+    const last = items[items.length - 1];
+    return {
+      items,
+      nextCursor: posts.length > pageSize && last ? `${last.postedAt.toISOString()}|${last.id}` : null,
+    };
   }
 
   async toggleAnonymousPostReaction(circleId: string, postId: string, userId: string, emoji: string) {
@@ -2376,47 +2420,50 @@ export class CircleToolsService {
 
     const cleanEmoji = emoji.trim();
 
-    const existingSameEmoji = await this.prisma.anonymousPostReaction.findUnique({
-      where: {
-        postId_userId_emoji: {
-          postId,
-          userId,
-          emoji: cleanEmoji,
-        },
-      },
-    });
-
-    let action: 'ADDED' | 'REMOVED' = 'ADDED';
-
-    if (existingSameEmoji) {
-      await this.prisma.anonymousPostReaction.delete({
-        where: { id: existingSameEmoji.id },
-      });
-      action = 'REMOVED';
-    } else {
-      // Quy tắc: 1 người chỉ thả 1 cái (tối đa 1 biểu cảm trên mỗi bài thiệp).
-      // Khi chọn biểu cảm mới (ví dụ từ ❤️ sang 🔥), biểu cảm cũ tự động được gỡ và thay thế bằng biểu cảm mới.
-      await this.prisma.anonymousPostReaction.deleteMany({
+    const { action, allReactions } = await this.prisma.$transaction(async (tx) => {
+      const existingSameEmoji = await tx.anonymousPostReaction.findUnique({
         where: {
-          postId,
-          userId,
+          postId_userId_emoji: {
+            postId,
+            userId,
+            emoji: cleanEmoji,
+          },
         },
       });
 
-      await this.prisma.anonymousPostReaction.create({
-        data: {
-          postId,
-          userId,
-          emoji: cleanEmoji,
+      const action = existingSameEmoji ? 'REMOVED' : 'ADDED';
+
+      if (existingSameEmoji) {
+        await tx.anonymousPostReaction.delete({
+          where: { id: existingSameEmoji.id },
+        });
+      } else {
+        await tx.anonymousPostReaction.deleteMany({
+          where: {
+            postId,
+            userId,
+          },
+        });
+
+        await tx.anonymousPostReaction.create({
+          data: {
+            postId,
+            userId,
+            emoji: cleanEmoji,
+          },
+        });
+      }
+
+      const allReactions = await tx.anonymousPostReaction.findMany({
+        where: { postId },
+        select: {
+          id: true,
+          emoji: true,
+          user: { select: { profile: { select: { displayName: true, avatarUrl: true } } } },
         },
       });
-      action = 'ADDED';
-    }
-
-    const allReactions = await this.prisma.anonymousPostReaction.findMany({
-      where: { postId },
-      select: { emoji: true, userId: true },
-    });
+      return { action, allReactions };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     const reactionMap = new Map<string, number>();
     for (const r of allReactions) {
@@ -2442,7 +2489,17 @@ export class CircleToolsService {
     return {
       postId,
       reactions: reactionSummary,
-      userReacted: !existingSameEmoji,
+      userReacted: action === 'ADDED',
+      myReactions: reactionSummary.map((reaction) => ({
+        ...reaction,
+        userReacted: action === 'ADDED' && reaction.emoji === cleanEmoji,
+      })),
+      reactors: allReactions.map(({ id, emoji, user }) => ({
+        id,
+        emoji,
+        name: user?.profile?.displayName,
+        avatarUrl: user?.profile?.avatarUrl ?? null,
+      })),
       toggledEmoji: cleanEmoji,
     };
   }
@@ -2472,24 +2529,15 @@ export class CircleToolsService {
   }
 
   async deleteAnonymousPost(circleId: string, postId: string, userId: string) {
-    const member = await this.getMemberOrThrow(circleId, userId);
+    await this.getMemberOrThrow(circleId, userId);
 
-    // Only Circle OWNER can moderate/delete anonymous posts
-    if (member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ chủ vòng tròn mới có quyền gỡ lời nhắn ẩn danh vi phạm');
-    }
-
-    const post = await this.prisma.anonymousPost.findFirst({
+    const { count } = await this.prisma.anonymousPost.deleteMany({
       where: { id: postId, circleId },
     });
 
-    if (!post) {
+    if (count === 0) {
       throw new NotFoundException('Không tìm thấy bài viết');
     }
-
-    await this.prisma.anonymousPost.delete({
-      where: { id: postId },
-    });
 
     return { success: true };
   }

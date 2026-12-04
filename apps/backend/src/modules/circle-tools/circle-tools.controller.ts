@@ -565,12 +565,29 @@ export class CircleToolsController {
   // 3. ANONYMOUS POST / WORDS UNSAID (UC21)
   // ===========================================================================
 
+  @Get('anonymous-posts/page')
+  async getAnonymousPostsPage(
+    @Param('circleId') circleId: string,
+    @CurrentUser('id') userId: string,
+    @Query('cursor') cursor?: unknown,
+  ) {
+    if (cursor !== undefined && (typeof cursor !== 'string' || cursor.length > 150)) {
+      throw new BadRequestException('Invalid anonymous post cursor');
+    }
+    const data = await this.toolsService.getAnonymousPostsPage(circleId, userId, cursor);
+    return { success: true, statusCode: HttpStatus.OK, data, timestamp: new Date().toISOString() };
+  }
+
   @Get('anonymous-posts')
   async getAnonymousPosts(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
+    @Query('postId') postId?: unknown,
   ): Promise<ApiResponse<any>> {
-    const data = await this.toolsService.getAnonymousPosts(circleId, userId);
+    if (postId !== undefined && (typeof postId !== 'string' || !postId || postId.length > 100)) {
+      throw new BadRequestException('Invalid anonymous post ID');
+    }
+    const data = await this.toolsService.getAnonymousPosts(circleId, userId, postId);
     return {
       success: true,
       statusCode: HttpStatus.OK,

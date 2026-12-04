@@ -22,3 +22,10 @@ The backend is structured as a **Modular Monolith** using NestJS. Each functiona
 5. **Controllers:** Thin controllers dispatch directly to domain services.
 6. **Services:** Execute business logic and trigger transactions.
 7. **Database / Cache:** Prisma queries PostgreSQL (Neon); Redis caches hot entities.
+
+## 3. Words Unsaid
+
+- `GET /circles/:circleId/anonymous-posts/page` returns up to 24 notes, ordered by timestamp and ID, with a cursor for the next page. Web and Mobile use this endpoint for automatic pagination.
+- `GET /circles/:circleId/anonymous-posts` retains the list response. An optional `postId` narrows it to one note for realtime reaction refresh.
+- Reads and mutations require Circle membership. Members can remove any note in their own Circle. Note authors are never identified in the response. Reactor previews return only the reaction identifier, emoji, display name, and avatar URL.
+- Reaction writes use a serializable transaction. The initiating client updates its cache from the response. Other clients refresh the affected note through the Circle-scoped API.
