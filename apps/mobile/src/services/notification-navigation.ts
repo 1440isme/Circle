@@ -1,5 +1,5 @@
 import { getCircleNotificationDestination } from '@circle/shared';
-import { NotificationEntity } from '@circle/types';
+import { NotificationEntity, NotificationType } from '@circle/types';
 import type { useRouter } from 'expo-router';
 
 type Router = ReturnType<typeof useRouter>;
@@ -7,6 +7,11 @@ type Router = ReturnType<typeof useRouter>;
 type NotificationTarget = Partial<Pick<NotificationEntity, 'type' | 'targetType' | 'targetId' | 'deepLink' | 'metadata'>>;
 
 export function openMobileNotification(router: Router, item: NotificationTarget) {
+  if (item.type === NotificationType.CIRCLE_INVITE && item.deepLink === '/notifications') {
+    router.push('/notifications');
+    return;
+  }
+
   const target = getCircleNotificationDestination(item);
   if (target) {
     const tool = target.screen === 'calendar' ? 'calendar' : target.screen === 'polls' ? 'poll' : undefined;

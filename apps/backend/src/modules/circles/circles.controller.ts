@@ -49,6 +49,21 @@ export class CirclesController {
     return this.circlesService.create(user.id, dto, locale);
   }
 
+  @Post('member-invitations/:notificationId/accept')
+  @HttpCode(HttpStatus.OK)
+  async acceptMemberInvitation(
+    @CurrentUser() user: AuthUserData,
+    @Param('notificationId') notificationId: string,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.circlesService.acceptMemberInvitation(
+      user.id,
+      notificationId,
+      resolveLocale(circleLocale, acceptLanguage),
+    );
+  }
+
   /**
    * POST /api/v1/circles/join — Join a Circle via invite code
    */
@@ -174,7 +189,7 @@ export class CirclesController {
   }
 
   /**
-   * POST /api/v1/circles/:id/members — Add new members to Circle
+   * POST /api/v1/circles/:id/members — Invite new members to Circle
    */
   @Post(':id/members')
   @HttpCode(HttpStatus.OK)

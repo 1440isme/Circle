@@ -306,7 +306,7 @@ export function useAddMembersMutation(circleId: string) {
 
   return useMutation({
     mutationFn: async (input: AddMembersInput) => {
-      const res = await mobileApiRequest<CircleMemberEntity[]>(`/circles/${circleId}/members`, {
+      const res = await mobileApiRequest<string[]>(`/circles/${circleId}/members`, {
         method: 'POST',
         body: JSON.stringify(input),
       });

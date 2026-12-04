@@ -8748,3 +8748,28 @@
   - **Resolution / Fix:** Validated query inputs and corrected the affected props before rechecking.
 - **Commit:** 792a5bf
 - **PR:** https://github.com/1440isme/Circle/pull/161
+
+
+## AI-0259: Require consent for invitations to an existing Circle
+
+- **Date:** 2026-12-04 22:31:00 +07:00
+- **Developer:** BH-bonnie (repository Git identity)
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #169
+- **Purpose:** Prevent direct membership changes from Circle management before the selected user accepts.
+- **Prompt Summary:** Send a recipient-bound notification on Web and Mobile. Create the issue branch before editing.
+- **Files Affected:** Circle and notification backend modules and tests, Web and Mobile notification screens and Circle query hooks, shared locale files, capability documentation, and the daily project memory.
+- **AI-Generated Portion:** Implementation, regression tests, and documentation for this fix.
+- **Human Modifications:** The user confirmed the recipient-bound design and requested an issue branch before implementation.
+- **Verification Method:** 55 focused unit tests, Web production build, TypeScript checks, and the agent-map link checker. Live two-account verification is pending.
+- **Official Source Checked:** PROJECT_GOD.md, Circle and People & Invitations playbooks, and the existing Circle membership and notification APIs.
+- **Security & License Check:** Acceptance is scoped to the authenticated recipient. The notification contains no shared invite code. No dependencies or credentials were added.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Windows PowerShell replaced Vietnamese characters in the first generated locale edit.
+  - **Root Cause:** The script passed non-ASCII text to Python through an input stream using the default Windows encoding.
+  - **Resolution / Fix:** Rewrote the affected strings using Unicode escapes and verified the resulting UTF-8 text.
+- **Commit:** Pending
+- **PR:** Pending
+
+---

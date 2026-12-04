@@ -845,6 +845,71 @@ export class CirclesService {
   /**
    * Adds new members to an existing Circle (Caller must be member of circle)
    */
+  async acceptMemberInvitation(userId: string, notificationId: string, locale: Locale = 'vi') {
+    const t = locales[locale] || locales.vi;
+    const circle = await this.prisma.$transaction(async (tx) => {
+      const invitation = await tx.notification.findFirst({
+        where: {
+          id: notificationId,
+          userId,
+          type: NotificationType.CIRCLE_INVITE,
+          targetType: 'circle',
+          metadata: { path: ['recipientBoundInvite'], equals: true },
+        },
+      });
+      if (!invitation?.targetId) {
+        throw new NotFoundException(t.circle.inviteCodeNotFound);
+      }
+
+      const circle = await tx.circle.findFirst({
+        where: { id: invitation.targetId, deletedAt: null },
+        include: {
+          members: { where: { userId }, select: { id: true } },
+          _count: { select: { members: true } },
+        },
+      });
+      if (!circle) throw new NotFoundException(t.circle.notFound);
+
+      if (!circle.members.length) {
+        if (circle._count.members >= Math.min(circle.maxMembers ?? 100, 100)) {
+          throw new BadRequestException(t.circle.circleFull);
+        }
+        await tx.circleMember.create({
+          data: { circleId: circle.id, userId, role: MemberRole.MEMBER },
+        });
+      }
+
+      await tx.circleJoinRequest.updateMany({
+        where: { circleId: circle.id, userId, status: 'PENDING' },
+        data: { status: 'APPROVED' },
+      });
+
+      await tx.notification.update({
+        where: { id: notificationId },
+        data: {
+          dedupeKey: null,
+          isRead: true,
+          readAt: new Date(),
+          metadata: { circleId: circle.id, circleName: circle.name },
+        },
+      });
+
+      return {
+        id: circle.id,
+        name: circle.name,
+        handle: circle.handle,
+        avatarUrl: circle.avatarUrl,
+        inviteCode: circle.inviteCode,
+        isPrivate: circle.isPrivate,
+        createdAt: circle.createdAt,
+        updatedAt: circle.updatedAt,
+      };
+    }, { isolationLevel: 'Serializable' });
+
+    await this.invalidateMembershipCache(circle.id, [userId]);
+    return { success: true, statusCode: 200, message: t.circle.joinSuccess, data: circle };
+  }
+
   async addMembers(
     circleId: string,
     userId: string,
@@ -895,23 +960,7 @@ export class CirclesService {
       throw new BadRequestException(t.circle.circleFull);
     }
 
-    // Create members
-    await this.prisma.$transaction(
-      newMemberIds.map((targetUserId) =>
-        this.prisma.circleMember.create({
-          data: {
-            circleId,
-            userId: targetUserId,
-            role: MemberRole.MEMBER,
-          },
-        }),
-      ),
-    );
-
-    await this.invalidateMembershipCache(circleId, newMemberIds);
-    await this.notificationEvents?.notifyCircle({
-      circleId, actorId: userId, targetId: circleId, userIds: newMemberIds, type: NotificationType.CIRCLE_INVITE,
-    });
+    await this.notificationEvents?.notifyCircleInvite(userId, circleId, newMemberIds);
 
     return {
       success: true,

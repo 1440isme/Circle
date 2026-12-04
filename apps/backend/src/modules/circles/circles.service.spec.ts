@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { ModerationService } from '../moderation/moderation.service';
+import { NotificationEventsService } from '../notifications/notification-events.service';
 import { CirclesService } from './circles.service';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
@@ -8,6 +9,7 @@ import { MemberRole, ChannelType, FriendshipStatus } from '@prisma/client';
 
 describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => {
   let service: CirclesService;
+  const mockNotificationEvents = { notifyCircleInvite: jest.fn(), notifyCircle: jest.fn() };
   const mockModeration = { report: jest.fn() };
 
   const mockRedis = {
@@ -17,6 +19,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
   };
 
   const mockPrisma = {
+    notification: { findFirst: jest.fn(), update: jest.fn() },
     circle: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
@@ -40,6 +43,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       update: jest.fn(),
     },
     circleJoinRequest: {
+      updateMany: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -62,6 +66,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CirclesService,
+        { provide: NotificationEventsService, useValue: mockNotificationEvents },
         { provide: ModerationService, useValue: mockModeration },
         {
           provide: PrismaService,
@@ -960,7 +965,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
     const circleId = 'circle-add-1';
     const callerId = 'user-caller-1';
 
-    it('should add members successfully', async () => {
+    it('sends invitations without creating memberships', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValueOnce({
         id: 'm-caller',
         circleId,
@@ -976,12 +981,14 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       });
 
       mockPrisma.circleMember.findMany.mockResolvedValueOnce([]); // no existing members
-      mockPrisma.$transaction.mockResolvedValueOnce([]);
 
       const result = await service.addMembers(circleId, callerId, ['user-friend-1', 'user-friend-2']);
       expect(result.success).toBe(true);
       expect(result.data).toEqual(['user-friend-1', 'user-friend-2']);
-      expect(mockPrisma.$transaction).toHaveBeenCalled();
+      expect(mockNotificationEvents.notifyCircleInvite).toHaveBeenCalledWith(
+        callerId, circleId, ['user-friend-1', 'user-friend-2'],
+      );
+      expect(mockPrisma.circleMember.create).not.toHaveBeenCalled();
     });
 
     it('should throw BadRequestException if adding members exceeds maxMembers', async () => {
@@ -1012,6 +1019,52 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       await expect(
         service.addMembers(circleId, 'outsider', ['user-f1']),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('acceptMemberInvitation', () => {
+    beforeEach(() => {
+      mockPrisma.$transaction.mockImplementationOnce((callback) => callback(mockPrisma));
+    });
+
+    it('looks up the invitation under the authenticated recipient before granting membership', async () => {
+      mockPrisma.notification.findFirst.mockResolvedValueOnce({ targetId: 'circle-id' });
+      mockPrisma.circle.findFirst.mockResolvedValueOnce({
+        id: 'circle-id', name: 'Circle', members: [], _count: { members: 1 },
+      });
+
+      await service.acceptMemberInvitation('recipient-id', 'notification-id');
+
+      expect(mockPrisma.notification.findFirst).toHaveBeenCalledWith({
+        where: expect.objectContaining({ id: 'notification-id', userId: 'recipient-id' }),
+      });
+      expect(mockPrisma.circleMember.create).toHaveBeenCalledWith({
+        data: { circleId: 'circle-id', userId: 'recipient-id', role: MemberRole.MEMBER },
+      });
+      expect(mockPrisma.notification.update).toHaveBeenCalledWith({
+        where: { id: 'notification-id' },
+        data: expect.objectContaining({ dedupeKey: null, isRead: true }),
+      });
+    });
+
+    it('leaves the invitation pending when the Circle is full', async () => {
+      mockPrisma.notification.findFirst.mockResolvedValueOnce({ targetId: 'circle-id' });
+      mockPrisma.circle.findFirst.mockResolvedValueOnce({
+        id: 'circle-id', members: [], maxMembers: 2, _count: { members: 2 },
+      });
+
+      await expect(service.acceptMemberInvitation('recipient-id', 'notification-id'))
+        .rejects.toThrow(BadRequestException);
+      expect(mockPrisma.circleMember.create).not.toHaveBeenCalled();
+      expect(mockPrisma.notification.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invitation that is unavailable to the authenticated user', async () => {
+      mockPrisma.notification.findFirst.mockResolvedValueOnce(null);
+
+      await expect(service.acceptMemberInvitation('other-user', 'notification-id'))
+        .rejects.toThrow(NotFoundException);
+      expect(mockPrisma.circleMember.create).not.toHaveBeenCalled();
     });
   });
 

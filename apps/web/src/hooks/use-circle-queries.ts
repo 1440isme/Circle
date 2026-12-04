@@ -288,7 +288,7 @@ export function useAddCircleMembersMutation(circleId: string) {
 
   return useMutation({
     mutationFn: async (memberIds: string[]) => {
-      const res = await apiRequest<{ success: boolean; addedCount: number }>(
+      const res = await apiRequest<string[]>(
         `/circles/${circleId}/members`,
         {
           method: 'POST',

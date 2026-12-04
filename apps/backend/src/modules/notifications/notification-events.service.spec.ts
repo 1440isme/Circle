@@ -25,6 +25,22 @@ describe('NotificationEventsService', () => {
     );
   });
 
+  it('sends a recipient-bound invitation without a shared code', async () => {
+    findFirst.mockResolvedValue({ name: 'Circle' });
+
+    await service.notifyCircleInvite('sender', 'circle', ['recipient', 'sender']);
+
+    expect(createNotification).toHaveBeenCalledTimes(1);
+    expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'recipient',
+      type: NotificationType.CIRCLE_INVITE,
+      targetId: 'circle',
+      dedupeKey: 'circle-member-invitation:circle:recipient',
+      metadata: { circleId: 'circle', circleName: 'Circle', recipientBoundInvite: true },
+    }));
+    expect(createNotification.mock.calls[0][0]).toHaveProperty('deepLink', '/notifications');
+  });
+
   it('sends an in-app notification to allowed members without exposing message text', async () => {
     findFirst.mockResolvedValue({
       name: 'Circle QA',
