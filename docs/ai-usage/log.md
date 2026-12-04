@@ -31,8 +31,8 @@
   - **Error Description:** None trong phiên khởi tạo này.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** e44657e
+- **PR:** https://github.com/1440isme/Circle/pull/163
 
 ---
 
