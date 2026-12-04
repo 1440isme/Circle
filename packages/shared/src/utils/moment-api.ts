@@ -8,7 +8,7 @@ type MomentRequest = <T>(
 export const MOMENT_KEYS = {
   all: ['moments'] as const,
   feed: () => [...MOMENT_KEYS.all, 'feed'] as const,
-  me: (userId?: string) => [...MOMENT_KEYS.all, 'me', userId] as const,
+  me: (userId?: string, circleId?: string) => [...MOMENT_KEYS.all, 'me', userId, circleId] as const,
   circle: (circleId: string | null) => [...MOMENT_KEYS.all, 'circle', circleId] as const,
 };
 
@@ -50,9 +50,10 @@ export function createMomentApi<Moment extends { id: string }>(request: MomentRe
     return response && typeof response === 'object' && 'data' in response ? response.data : response;
   }
 
-  async function list(endpoint: string, cursor?: string): Promise<MomentPage<Moment>> {
+  async function list(endpoint: string, cursor?: string, circleId?: string): Promise<MomentPage<Moment>> {
     const params = new URLSearchParams({ limit: String(MOMENT_PAGE_SIZE) });
     if (cursor) params.set('cursor', cursor);
+    if (circleId) params.set('circleId', circleId);
     const data = await send<Moment[]>(endpoint + '?' + params.toString());
     const items = Array.isArray(data) ? data : [];
     return {
@@ -63,7 +64,7 @@ export function createMomentApi<Moment extends { id: string }>(request: MomentRe
 
   return {
     feed: (cursor?: string) => list('/moments/feed', cursor),
-    mine: (cursor?: string) => list('/moments/me', cursor),
+    mine: (cursor?: string, circleId?: string) => list('/moments/me', cursor, circleId),
     circle: (circleId: string, cursor?: string) => list(`/moments/circle/${circleId}`, cursor),
     create: (input: CreateMomentInput) =>
       send<Moment>('/moments', { method: 'POST', body: JSON.stringify(input) }),

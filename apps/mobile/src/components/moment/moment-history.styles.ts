@@ -68,8 +68,7 @@ export const styles = StyleSheet.create({
   },
   monthContentContainer: {
     paddingHorizontal: 14,
-    paddingTop: 95,
-    paddingBottom: 56,
+    paddingBottom: 8,
   },
   basicSummaryRow: {
     flexDirection: 'row',
