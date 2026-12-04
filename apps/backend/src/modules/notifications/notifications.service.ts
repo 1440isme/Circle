@@ -1,3 +1,4 @@
+import type { Locale } from '@circle/shared';
 import { BadRequestException, Injectable, NotFoundException, ForbiddenException, Inject, forwardRef, Logger } from '@nestjs/common';
 import { Notification, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -251,7 +252,7 @@ export class NotificationsService {
   /**
    * Register or refresh device push token (upsert per deviceId)
    */
-  async registerDeviceToken(userId: string, dto: RegisterDeviceTokenDto) {
+  async registerDeviceToken(userId: string, dto: RegisterDeviceTokenDto, locale: Locale = 'vi') {
     // Invalidate any other user's active token on this same physical device (NOT-09)
     await this.prisma.deviceToken.updateMany({
       where: {
@@ -287,6 +288,7 @@ export class NotificationsService {
       },
     });
 
+    await this.pushService.setDeviceLocale(device.id, locale);
     return device;
   }
 

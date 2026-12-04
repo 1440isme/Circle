@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { getNotificationText, resolveLocale, type Locale } from '@circle/shared';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
 
@@ -21,6 +22,14 @@ export class PushNotificationService {
     private readonly prisma: PrismaService,
     @Optional() private readonly redis?: RedisService,
   ) {}
+
+  private deviceLocaleKey(deviceId: string): string {
+    return `push:device-locale:${deviceId}`;
+  }
+
+  async setDeviceLocale(deviceId: string, locale: Locale): Promise<void> {
+    await this.redis?.set(this.deviceLocaleKey(deviceId), locale);
+  }
 
   /**
    * Send push notification to all active devices of a user
@@ -71,20 +80,29 @@ export class PushNotificationService {
           : `Bạn có tin nhắn mới trong ${circleName}`;
       }
 
-      const messages: PushMessagePayload[] = devices.map((d) => ({
-        to: d.token,
-        title: safeTitle,
-        body: safeBody,
-        sound: 'default',
-        badge: payload.badge,
-        data: {
-          metadata: payload.metadata,
-          notificationId: payload.notificationId,
-          type: payload.type,
-          targetType: payload.targetType,
-          targetId: payload.targetId,
-          deepLink: payload.deepLink,
-        },
+      const messages: PushMessagePayload[] = await Promise.all(devices.map(async (device) => {
+        const invitationText = payload.type === 'CIRCLE_INVITE'
+          ? getNotificationText(
+              payload.type,
+              payload.metadata ?? {},
+              resolveLocale(await this.redis?.get(this.deviceLocaleKey(device.id))),
+            )
+          : null;
+        return {
+          to: device.token,
+          title: invitationText?.title ?? safeTitle,
+          body: invitationText?.content ?? safeBody,
+          sound: 'default',
+          badge: payload.badge,
+          data: {
+            metadata: payload.metadata,
+            notificationId: payload.notificationId,
+            type: payload.type,
+            targetType: payload.targetType,
+            targetId: payload.targetId,
+            deepLink: payload.deepLink,
+          },
+        };
       }));
 
       // 3. Send batch to Expo Push API

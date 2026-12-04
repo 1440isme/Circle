@@ -8770,7 +8770,8 @@
   - **Root Cause:** The script passed non-ASCII text to Python through an input stream using the default Windows encoding.
   - **Resolution / Fix:** Rewrote the affected strings using Unicode escapes and verified the resulting UTF-8 text.
 - **Follow-up:** Updated the invitation confirmation and standardized Vietnamese user-facing group terminology.
-- **Commit:** bfccd34 (flow); copy follow-up pending
+- **Bilingual follow-up:** Matched Web and Mobile invitation copy and localized push payloads using the language registered by each device. A mocked Expo test verifies both languages in a single batch. The first test compile caught unchecked array access, which was corrected before rerunning all 64 tests.
+- **Commit:** bfccd34 (flow), 1d43609 (Vietnamese copy); bilingual follow-up pending
 - **PR:** Pending
 
 ---

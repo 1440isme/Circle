@@ -28,6 +28,7 @@ describe('NotificationsService', () => {
   };
 
   const mockPushService = {
+    setDeviceLocale: jest.fn().mockResolvedValue(undefined),
     sendToUser: jest.fn().mockResolvedValue(undefined),
   };
 
