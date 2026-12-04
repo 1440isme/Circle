@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MomentsService } from './moments.service';
 import { PrismaService } from '../../database/prisma.service';
@@ -8,6 +9,7 @@ describe('MomentsService', () => {
   let service: MomentsService;
 
   const mockPrisma = {
+    $transaction: jest.fn(),
     circleMember: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
@@ -37,6 +39,7 @@ describe('MomentsService', () => {
 
   const mockChatGateway = {
     broadcastNewMessage: jest.fn(),
+    broadcastMomentReaction: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -56,6 +59,7 @@ describe('MomentsService', () => {
 
     service = module.get<MomentsService>(MomentsService);
     jest.clearAllMocks();
+    mockPrisma.$transaction.mockImplementation((operation) => operation(mockPrisma));
   });
 
   describe('create', () => {
@@ -290,6 +294,21 @@ describe('MomentsService', () => {
   });
 
   describe('getMyMoments', () => {
+    it('scopes the author history to the selected Circle before paginating', async () => {
+      mockPrisma.moment.findMany.mockResolvedValue([]);
+      await service.getMyMoments('user-1', { circleId: 'circle-2', cursor: 'previous-moment', limit: 10 });
+      expect(mockPrisma.moment.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: {
+          authorId: 'user-1',
+          deletedAt: null,
+          visibilities: { some: { circleId: 'circle-2' } },
+        },
+        take: 10,
+        skip: 1,
+        cursor: { id: 'previous-moment' },
+      }));
+    });
+
     it('should return moments authored by user sorted by createdAt desc', async () => {
       mockPrisma.moment.findMany.mockResolvedValue([
         {
@@ -325,7 +344,7 @@ describe('MomentsService', () => {
       expect(mockPrisma.moment.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { authorId: 'user-1', deletedAt: null },
-          orderBy: { createdAt: 'desc' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         }),
       );
     });
@@ -422,6 +441,25 @@ describe('MomentsService', () => {
       expect(mockPrisma.momentReaction.deleteMany).toHaveBeenCalledWith({
         where: { momentId: 'm-1', userId: 'user-1' },
       });
+    });
+
+    it('retries a concurrent write before broadcasting a committed reaction', async () => {
+      mockPrisma.moment.findUnique.mockResolvedValue({
+        id: 'm1', authorId: 'author', deletedAt: null,
+        visibilities: [{ circleId: 'c1' }],
+      });
+      mockPrisma.circleMember.findFirst.mockResolvedValue({ userId: 'u1' });
+      mockPrisma.momentReaction.findMany.mockResolvedValue([]);
+      mockPrisma.$transaction.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('Write conflict', {
+          code: 'P2034', clientVersion: '5.22.0',
+        }),
+      );
+
+      await expect(service.react('u1', 'm1', '👍')).resolves.toEqual({ reacted: true, emoji: '👍' });
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.momentReaction.create).toHaveBeenCalledTimes(1);
+      expect(mockChatGateway.broadcastMomentReaction).toHaveBeenCalledTimes(1);
     });
 
     it('should replace existing reaction with new emoji (1 reaction per user)', async () => {

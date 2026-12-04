@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -9,6 +8,7 @@ import {
   Switch,
   Image as RNImage,
 } from 'react-native';
+import { Text } from '../../src/components/ui/UserTypography';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -134,7 +134,12 @@ export default function ProfileTab() {
         <View
           style={[
             styles.headerBar,
-            { backgroundColor: colors.canvas, paddingTop: insets.top + 8 },
+            {
+              position: 'relative',
+              zIndex: 0,
+              backgroundColor: colors.canvas,
+              paddingTop: insets.top + 8,
+            },
           ]}
         >
           <TouchableOpacity

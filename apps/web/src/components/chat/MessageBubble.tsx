@@ -478,18 +478,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   if (isGroupPoll && groupPollData) {
     return (
       <div id={`message-${message.id}`} className="w-full flex justify-center my-3 px-2">
-        <div
-          id={`message-poll-${groupPollData.pollId}`}
-          className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-3.5 shadow-sm transition-all"
-        >
-          <ChatPollCard
-            circleId={activeCircleId || ''}
-            pollId={groupPollData.pollId}
-            initialQuestion={groupPollData.question}
-            initialOptions={groupPollData.options}
-            isSenderMe={false}
-          />
-        </div>
+        <ChatPollCard
+          circleId={activeCircleId || ''}
+          pollId={groupPollData.pollId}
+          initialQuestion={groupPollData.question}
+          initialOptions={groupPollData.options}
+          isSenderMe={false}
+        />
       </div>
     );
   }
@@ -903,6 +898,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             url={previewMedia?.url ?? null}
             fileName={previewMedia?.fileName}
             fileSize={previewMedia?.fileSize}
+            senderName={
+              message.sender?.user?.profile?.displayName ||
+              message.sender?.nickname ||
+              t.chat.defaultMemberName
+            }
+            senderAvatar={message.sender?.user?.profile?.avatarUrl || null}
+            sentAt={message.sentAt}
             onDownload={async () => {
               if (previewMedia?.url) {
                 await downloadFileToDevice(

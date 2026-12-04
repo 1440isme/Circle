@@ -193,9 +193,10 @@
 - **Hành vi:** thành viên vote theo đúng chế độ của poll (một/nhiều lựa chọn); kết quả (số vote và tỉ lệ từng lựa chọn) cập nhật realtime cho mọi người đang xem; người tạo hoặc Circle Admin đóng poll sớm trước hạn.
 - **Luồng chính:** Mở poll → chọn lựa chọn theo chế độ → "Vote" → vote được ghi nhận, kết quả hiển thị ngay (trước khi vote chỉ hiển thị kết quả nếu poll cho phép xem trước — mặc định: thấy kết quả sau khi vote) → người tạo bấm "Đóng vote" → confirm → poll khoá, hiển thị kết quả cuối.
 - **Trạng thái UI:** lựa chọn đã vote của người dùng được highlight; thanh tỉ lệ phần trăm cho từng lựa chọn; trạng thái đã đóng hiển thị badge và thời điểm đóng; loading khi gửi vote (chặn double-submit).
-- **Edge cases:** đổi ý sau khi vote → mặc định KHÔNG cho đổi vote sau khi đã gửi (rule phải ghi rõ trên UI trước khi vote); double tap/double click → một người dùng chỉ tính một lượt vote (idempotency theo user + poll); vote đúng lúc poll vừa đóng/hết hạn → server quyết định theo timestamp, client hiển thị kết quả thật từ server; poll ẩn danh → kết quả chỉ có số tổng, không có cách nào truy ra ai chọn gì kể cả qua API.
+- **Edge cases:** đổi ý sau khi vote → ĐƯỢC đổi vote trước khi poll đóng/hết hạn (quyết định thay đổi quy tắc của Trương Công Bình, 2026-12-04, PR #158 — thay thế mặc định khoá phiếu cũ); đổi vote thay thế toàn bộ lá phiếu cũ trong cùng một transaction, tổng số vote không đổi; gửi lại đúng lá phiếu cũ là no-op (không ghi nhận mới, không phát sự kiện); UI phải ghi rõ quyền đổi phiếu trước khi vote; double tap/double click → một người dùng chỉ tính một lượt vote (idempotency theo user + poll); vote đúng lúc poll vừa đóng/hết hạn → server quyết định theo timestamp, client hiển thị kết quả thật từ server; poll ẩn danh → kết quả chỉ có số tổng, không có cách nào truy ra ai chọn gì kể cả qua API.
 - **Acceptance criteria:**
   - [ ] Một người dùng có tối đa một lượt vote hợp lệ cho mỗi poll; multi-choice vẫn là một lượt gồm nhiều lựa chọn
+  - [ ] Đổi vote trước khi poll đóng/hết hạn được server chấp nhận và thay thế lá phiếu cũ nguyên tử; gửi lại lá phiếu giống hệt là no-op; poll đã đóng/hết hạn từ chối cả vote mới lẫn đổi vote
   - [ ] Tổng phần trăm kết quả luôn nhất quán với số vote thô (không lệch do làm tròn hiển thị gây hiểu nhầm tổng khác tổng thật — hiển thị kèm số vote tuyệt đối)
   - [ ] Poll đã đóng từ chối mọi vote mới ở phía server
   - [ ] Poll ẩn danh: không endpoint nào trả về mapping user → lựa chọn
@@ -204,12 +205,12 @@
 
 ### COL-15 — Sửa / xoá poll có điều kiện
 
-- **Hành vi:** bảo vệ tính công bằng của kết quả: poll chỉ sửa được khi chưa có ai vote; sau khi có vote đầu tiên, nội dung câu hỏi và lựa chọn bị khoá. Xoá poll do người tạo hoặc Circle Admin thực hiện.
-- **Luồng chính:** Mở poll → "Sửa" → nếu chưa có vote: cho sửa câu hỏi/lựa chọn/hạn; nếu đã có vote: hiển thị lý do không sửa được → muốn thay đổi phải đóng poll cũ và tạo poll mới. Xoá: confirm dialog → poll biến mất khỏi Circle, hiển thị tombstone "Vote đã bị xoá" tại nơi từng nhúng poll (vd trong chat) thay vì lỗi.
-- **Trạng thái UI:** nút Sửa bị vô hiệu kèm tooltip/lý do khi poll đã có vote; confirm dialog khi xoá nêu rõ kết quả vote sẽ không còn xem được.
-- **Edge cases:** sửa hạn vote (gia hạn/rút ngắn) sau khi đã có vote → cho phép riêng trường hạn (không đổi nội dung), và phải ghi log thay đổi hiển thị trên poll ("Hạn vote đã được gia hạn"); race condition: vote đến đúng lúc đang sửa → server kiểm tra lại số vote tại thời điểm lưu, có vote thì từ chối lưu.
+- **Hành vi:** bảo vệ tính công bằng của kết quả: poll sửa toàn bộ được khi chưa có ai vote; sau khi có vote đầu tiên, câu hỏi, chế độ chọn (một/nhiều) và các lựa chọn đã có bị khoá (không sửa, không xoá), nhưng ĐƯỢC thêm lựa chọn mới ở cuối danh sách và đổi hạn (quyết định thay đổi quy tắc của Trương Công Bình, 2026-12-04, PR #158). Xoá poll do người tạo hoặc Circle Admin thực hiện.
+- **Luồng chính:** Mở poll → "Sửa" → nếu chưa có vote: cho sửa câu hỏi/lựa chọn/hạn; nếu đã có vote: chỉ cho thêm lựa chọn mới ở cuối danh sách hoặc đổi hạn, các trường bị khoá hiển thị lý do → muốn đổi nội dung cũ phải đóng poll cũ và tạo poll mới. Xoá: confirm dialog → poll biến mất khỏi Circle, hiển thị tombstone "Vote đã bị xoá" tại nơi từng nhúng poll (vd trong chat) thay vì lỗi.
+- **Trạng thái UI:** các trường nội dung bị khoá kèm tooltip/lý do khi poll đã có vote; phần thêm lựa chọn mới và hạn vẫn thao tác được; confirm dialog khi xoá nêu rõ kết quả vote sẽ không còn xem được.
+- **Edge cases:** sửa hạn vote (gia hạn/rút ngắn) sau khi đã có vote → cho phép riêng trường hạn (không đổi nội dung), và phải ghi log thay đổi hiển thị trên poll ("Hạn vote đã được gia hạn"); thêm lựa chọn mới sau khi đã có vote → chỉ cho nối thêm ở cuối, giữ nguyên thứ tự và nội dung các lựa chọn đã có; race condition: vote đến đúng lúc đang sửa → mọi thao tác sửa chạy trong transaction Serializable, server kiểm tra lại số vote và trạng thái đóng/hết hạn tại thời điểm lưu, xung đột serialization trả về lỗi thử lại.
 - **Acceptance criteria:**
-  - [ ] Không thể sửa câu hỏi/lựa chọn của poll đã có ≥1 vote — enforce ở server, có test case race condition
+  - [ ] Không thể sửa câu hỏi, chế độ chọn, hoặc sửa/xoá lựa chọn đã có của poll đã có ≥1 vote — enforce ở server; thêm lựa chọn mới ở cuối danh sách được phép — có test case cho từng trường hợp và test race condition (P2034)
   - [ ] Mọi thay đổi hạn vote được ghi lại và hiển thị minh bạch trên poll
   - [ ] Xoá poll để lại tombstone ở các nơi đã nhúng, không gây lỗi hiển thị
 - **Platform:** Giống nhau.
@@ -289,7 +290,7 @@ Vào ngày kỷ niệm (Circle tròn 1 tháng/1 năm, hoặc ngày này năm tr�
 - Mọi dữ liệu của module này đều thuộc đúng một Circle; không tồn tại album/poll/sự kiện/vị trí "không thuộc Circle nào" và không chia sẻ chéo giữa các Circle.
 - Quyền truy cập suy ra từ membership tại thời điểm truy cập: rời Circle = mất quyền xem ngay lập tức với toàn bộ dữ liệu collaboration của Circle đó.
 - Vị trí trực tiếp luôn có thời hạn; không tồn tại phiên chia sẻ vị trí vô thời hạn trong hệ thống.
-- Poll đã có vote thì bất biến về câu hỏi và lựa chọn; poll ẩn danh bất biến về chế độ ẩn danh sau khi tạo.
+- Poll đã có vote thì bất biến về câu hỏi, chế độ chọn và các lựa chọn đã có; ngoại lệ duy nhất theo COL-15: được thêm lựa chọn mới ở cuối danh sách và đổi hạn. Poll ẩn danh bất biến về chế độ ẩn danh sau khi tạo.
 - Một người dùng — một RSVP cho mỗi sự kiện; một người dùng — một lượt vote cho mỗi poll. Hai invariant này enforce bằng ràng buộc ở tầng dữ liệu, không chỉ logic ứng dụng.
 - Sự kiện đã huỷ và poll đã đóng là trạng thái cuối (terminal) đối với tương tác mới: không RSVP mới, không vote mới, không nhắc mới.
 - Nội dung ẩn danh: ẩn danh là thuộc tính hiển thị và truy cập, không phải xoá dữ liệu truy vết an toàn; mọi truy xuất danh tính vì lý do an toàn đều phải qua quy trình có audit log (xem `09-admin-moderation.md`).
@@ -346,7 +347,7 @@ Vào ngày kỷ niệm (Circle tròn 1 tháng/1 năm, hoặc ngày này năm tr�
 - [ ] COL-05: ghim có giới hạn số lượng enforce ở server, bỏ ghim không xoá nội dung gốc
 - [ ] COL-06..07: vị trí tĩnh và trực tiếp đều chỉ thành viên Circle xem được; live location bắt buộc qua cảnh báo riêng tư, có thời hạn cố định, dừng được ngay, tự hết hạn ở server
 - [ ] COL-08..12: sự kiện đủ tạo → RSVP (unique một người một trạng thái) → sửa/huỷ có thông báo → hai chế độ xem nhất quán → nhắc đúng người theo RSVP và huỷ nhắc khi sự kiện đổi/huỷ
-- [ ] COL-13..15: poll validate 2–10 lựa chọn, chế độ ẩn danh bất biến và hiển thị trước khi vote, một người một lượt vote, poll có vote không sửa được nội dung, kết quả realtime nhất quán
+- [ ] COL-13..15: poll validate 2–10 lựa chọn, chế độ ẩn danh bất biến và hiển thị trước khi vote, một người một lượt vote (được đổi phiếu trước khi poll đóng), poll có vote không sửa được câu hỏi/chế độ chọn/lựa chọn đã có (chỉ thêm lựa chọn mới ở cuối và đổi hạn), kết quả realtime nhất quán
 - [ ] COL-16..17: nội dung ẩn danh không lộ danh tính qua bất kỳ API/màn hình người đọc nào; có giới hạn tần suất, báo cáo, hàng đợi kiểm duyệt, chế độ duyệt trước, và tuyên bố mức độ ẩn danh khớp kiến trúc thật
 - [ ] Mọi sự kiện cần thông báo đã được phát sang module Notification thay vì tự gửi push trong module này
 - [ ] Không còn anti-pattern nào ở mục 8 xuất hiện trong phần implement

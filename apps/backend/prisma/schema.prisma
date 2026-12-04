@@ -165,6 +165,7 @@ model Notification {
   type       String    @default("SYSTEM")
   targetType String?
   targetId   String?
+  dedupeKey  String?   @unique
   deepLink   String?
   metadata   Json?
   isRead     Boolean   @default(false)
@@ -399,12 +400,56 @@ model Moment {
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
   deletedAt    DateTime?
+  clientDraftId String?
+  processingStatus MomentProcessingStatus @default(READY)
+  publicationPending Boolean @default(false)
+  publicationLeaseUntil DateTime?
 
   author       User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
   visibilities MomentVisibility[]
   reactions    MomentReaction[]
+  processingFiles MomentProcessingFile[]
 
+  @@unique([authorId, clientDraftId])
+  @@index([processingStatus, publicationPending, publicationLeaseUntil], map: "Moment_processingStatus_publicationPending_publicationLease_idx")
   @@index([authorId, createdAt(sort: Desc)])
+}
+
+enum MomentProcessingStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum MomentFileStatus {
+  UPLOADING
+  PENDING
+  READY
+  FAILED
+}
+
+model MomentProcessingFile {
+  id           String   @id @default(cuid())
+  ownerId      String
+  draftId      String
+  part         String
+  momentId     String?
+  imageKitId   String?
+  publicUrl    String?
+  key          String?
+  status       MomentFileStatus @default(UPLOADING)
+  attempts     Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseUntil   DateTime?
+  leaseToken   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  moment Moment? @relation(fields: [momentId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, draftId, part])
+  @@index([status, nextAttemptAt, leaseUntil])
+  @@index([momentId])
 }
 
 model MomentVisibility {

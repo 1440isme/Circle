@@ -2,16 +2,16 @@ import React, { useState } from 'react';
 import {
   Modal,
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   Switch,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -351,53 +351,23 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   );
 
   return (
-    <Modal
+    <MobileUtilitySheetModal
       visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={handleClose}
+      onClose={handleClose}
+      heightPreset="full"
+      hideNavBar
+      scrollable={false}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.modalOverlay}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.surface,
+          paddingBottom: Math.max(insets.bottom, 20),
+        }}
       >
-        <TouchableOpacity
-          style={styles.backdropTouch}
-          activeOpacity={1}
-          onPress={handleClose}
-        />
-
-        {uiStyle === 'glass' ? (
-          <BlurView
-            intensity={glassTheme.blur.intensity}
-            tint={glassTheme.blur.tint}
-            style={[
-              styles.modalSheet,
-              {
-                backgroundColor: glassTheme.colors.glassBgSheet,
-                borderColor: glassTheme.colors.glassBorder,
-                paddingBottom: Math.max(insets.bottom, 20),
-              },
-            ]}
-          >
-            {sheetBody}
-          </BlurView>
-        ) : (
-          <View
-            style={[
-              styles.modalSheet,
-              {
-                backgroundColor: glassTheme.colors.glassBgSheet,
-                borderColor: colors.hairline,
-                paddingBottom: Math.max(insets.bottom, 20),
-              },
-            ]}
-          >
-            {sheetBody}
-          </View>
-        )}
-      </KeyboardAvoidingView>
-    </Modal>
+        {sheetBody}
+      </View>
+    </MobileUtilitySheetModal>
   );
 };
 

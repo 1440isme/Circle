@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Linking,
   Image,
   Platform,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
 import { Navigation } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';

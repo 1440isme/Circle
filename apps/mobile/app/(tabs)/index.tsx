@@ -6,7 +6,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   Platform,
   RefreshControl,
   ActivityIndicator,
@@ -14,8 +13,6 @@ import {
 } from 'react-native';
 import {
   Plus,
-  Search,
-  X,
   Bell,
   Calendar,
   Users,
@@ -27,6 +24,7 @@ import {
   ChevronRight,
   Clock,
   MapPin,
+  PhoneCall,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../src/stores/theme.store';
@@ -35,15 +33,37 @@ import { useLanguageStore } from '../../src/stores/language.store';
 import { useAuthStore } from '../../src/stores/auth.store';
 import { useCircleStore } from '../../src/stores/circle.store';
 import { useMyCirclesQuery, CircleListItem } from '../../src/hooks/use-circle-queries';
-import { useRouter } from 'expo-router';
-import { MobileNotificationCenterModal } from '../../src/components/notifications/MobileNotificationCenterModal';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { CreateCircleModal } from '../../src/components/circle/CreateCircleModal';
 import { JoinCircleModal } from '../../src/components/circle/JoinCircleModal';
 import { getUnreadCountApi } from '../../src/services/notifications.service';
 import { getMobileSocket } from '../../src/services/socket';
-import { getUpcomingCalendarEventsApi } from '../../src/services/circle-tools.service';
-import { CalendarEventEntity } from '@circle/types';
+import {
+  getActiveLiveWheelApi,
+  getPollsApi,
+  getUpcomingCalendarEventsApi,
+} from '../../src/services/circle-tools.service';
+import { getActiveCallApi } from '../../src/hooks/use-call-queries';
+import {
+  CalendarEventEntity,
+  CallSessionDetailEntity,
+  CallType,
+  GroupPollEntity,
+  LiveWheelSession,
+} from '@circle/types';
+import { hasPollEnded } from '@circle/shared';
 import * as Haptics from 'expo-haptics';
+
+type HomeOpenActivity = {
+  id: string;
+  kind: 'poll' | 'call' | 'wheel';
+  circleId: string;
+  circleName: string;
+  circleAvatarUrl?: string | null;
+  title: string;
+  callType?: CallType;
+  sortTime: number;
+};
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -90,6 +110,8 @@ function formatRelativeTime(dateStr: string, locale: string): string {
   });
 }
 
+const EMPTY_CIRCLES: CircleListItem[] = [];
+
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -104,7 +126,7 @@ export default function HomeScreen() {
   const displayName = user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;
 
   const {
-    data: myCircles = [],
+    data: myCircles = EMPTY_CIRCLES,
     isLoading: isLoadingCircles,
     isRefetching,
     refetch,
@@ -114,19 +136,21 @@ export default function HomeScreen() {
   const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
 
-  // Search state
-  const [isSearchActive, setIsSearchActive] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-
   // Notifications state
-  const [notificationModalVisible, setNotificationModalVisible] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
   // Multi-circle upcoming events
   const [upcomingEvents, setUpcomingEvents] = useState<
-    Array<CalendarEventEntity & { circleName?: string; circleId: string }>
+    Array<CalendarEventEntity & {
+      circleName?: string;
+      circleAvatarUrl?: string | null;
+      circleId: string;
+    }>
   >([]);
-  const [isLoadingEvents, setIsLoadingEvents] = useState(false);
+  const [openActivities, setOpenActivities] = useState<HomeOpenActivity[]>([]);
+  const [isLoadingActivities, setIsLoadingActivities] = useState(false);
+  const [activityLoadError, setActivityLoadError] = useState(false);
+  const [partialActivityLoadError, setPartialActivityLoadError] = useState(false);
 
   // Fetch upcoming events across user's circles
   const fetchUpcomingEvents = useCallback(async () => {
@@ -134,21 +158,24 @@ export default function HomeScreen() {
       setUpcomingEvents([]);
       return;
     }
-    setIsLoadingEvents(true);
     try {
-      const topCircles = myCircles.slice(0, 8);
       const results = await Promise.allSettled(
-        topCircles.map((c) => getUpcomingCalendarEventsApi(c.id)),
+        myCircles.map((c) => getUpcomingCalendarEventsApi(c.id)),
       );
-      const collected: Array<CalendarEventEntity & { circleName?: string; circleId: string }> = [];
+      const collected: Array<CalendarEventEntity & {
+        circleName?: string;
+        circleAvatarUrl?: string | null;
+        circleId: string;
+      }> = [];
       results.forEach((res, idx) => {
         if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-          const c = topCircles[idx];
+          const c = myCircles[idx];
           res.value.forEach((ev) => {
             collected.push({
               ...ev,
               circleId: ev.circleId || c.id,
               circleName: c.name,
+              circleAvatarUrl: c.avatarUrl,
             });
           });
         }
@@ -159,14 +186,118 @@ export default function HomeScreen() {
       setUpcomingEvents(collected.slice(0, 6));
     } catch {
       setUpcomingEvents([]);
-    } finally {
-      setIsLoadingEvents(false);
     }
   }, [myCircles]);
 
   useEffect(() => {
     fetchUpcomingEvents();
   }, [fetchUpcomingEvents]);
+
+  const fetchOpenActivities = useCallback(async () => {
+    if (myCircles.length === 0) {
+      setOpenActivities([]);
+      setActivityLoadError(false);
+      setPartialActivityLoadError(false);
+      return;
+    }
+
+    setIsLoadingActivities(true);
+    try {
+      const results = await Promise.all(
+        myCircles.map(async (circle) => {
+          const [pollResult, callResult, wheelResult] = await Promise.allSettled([
+            getPollsApi(circle.id),
+            getActiveCallApi(circle.id),
+            getActiveLiveWheelApi(circle.id),
+          ]);
+          const activities: HomeOpenActivity[] = [];
+          let successfulRequests = 0;
+
+          if (pollResult.status === 'fulfilled') {
+            successfulRequests += 1;
+            pollResult.value
+              .filter((poll: GroupPollEntity) => !poll.isClosed && !hasPollEnded(poll))
+              .forEach((poll) => {
+                activities.push({
+                  id: poll.id,
+                  kind: 'poll',
+                  circleId: circle.id,
+                  circleName: circle.name,
+                  circleAvatarUrl: circle.avatarUrl,
+                  title: poll.question,
+                  sortTime: new Date(poll.createdAt).getTime(),
+                });
+              });
+          }
+
+          if (callResult.status === 'fulfilled') {
+            successfulRequests += 1;
+            if (callResult.value) {
+              const call: CallSessionDetailEntity = callResult.value;
+              activities.push({
+                id: call.id,
+                kind: 'call',
+                circleId: circle.id,
+                circleName: circle.name,
+                circleAvatarUrl: circle.avatarUrl,
+                title: '',
+                callType: call.callType,
+                sortTime: new Date(call.startedAt).getTime(),
+              });
+            }
+          }
+
+          if (wheelResult.status === 'fulfilled') {
+            successfulRequests += 1;
+            const wheel: LiveWheelSession | null = wheelResult.value;
+            if (
+              wheel &&
+              wheel.stageStatus !== 'finished' &&
+              Date.now() <= wheel.startedAt + wheel.durationMs
+            ) {
+              activities.push({
+                id: wheel.id,
+                kind: 'wheel',
+                circleId: circle.id,
+                circleName: circle.name,
+                circleAvatarUrl: circle.avatarUrl,
+                title: wheel.wheelTitle,
+                sortTime: wheel.startedAt,
+              });
+            }
+          }
+
+          return {
+            activities,
+            successfulRequests,
+            failedRequests: 3 - successfulRequests,
+          };
+        }),
+      );
+      const successfulRequests = results.reduce(
+        (total, result) => total + result.successfulRequests,
+        0,
+      );
+      const failedRequests = results.reduce(
+        (total, result) => total + result.failedRequests,
+        0,
+      );
+      setOpenActivities(
+        results
+          .flatMap((result) => result.activities)
+          .sort((a, b) => b.sortTime - a.sortTime)
+          .slice(0, 8),
+      );
+      setActivityLoadError(successfulRequests === 0);
+      setPartialActivityLoadError(successfulRequests > 0 && failedRequests > 0);
+    } finally {
+      setIsLoadingActivities(false);
+    }
+  }, [myCircles]);
+
+  useEffect(() => {
+    void fetchOpenActivities();
+  }, [fetchOpenActivities]);
 
   // Notifications socket & initial count
   useEffect(() => {
@@ -211,18 +342,27 @@ export default function HomeScreen() {
     };
   }, []);
 
-  // Filtered and sorted circles
+  useFocusEffect(
+    useCallback(() => {
+      let isFocused = true;
+      getUnreadCountApi()
+        .then((res) => {
+          if (isFocused && res.success && res.data) {
+            setUnreadCount(res.data.unreadCount);
+          }
+        })
+        .catch((error) => {
+          console.error('Failed to refresh unread notification count:', error);
+        });
+      return () => {
+        isFocused = false;
+      };
+    }, []),
+  );
+
+  // Circles sorted by most recent activity.
   const filteredCircles = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    let list = [...myCircles];
-    if (q) {
-      const cleanQ = q.replace(/^@/, '');
-      list = list.filter(
-        (c) =>
-          c.name.toLowerCase().includes(q) ||
-          (c.handle && c.handle.toLowerCase().includes(cleanQ)),
-      );
-    }
+    const list = [...myCircles];
     // Sort by most recent activity (updatedAt desc)
     list.sort((a, b) => {
       const timeA = new Date(a.updatedAt || a.createdAt || 0).getTime();
@@ -230,7 +370,7 @@ export default function HomeScreen() {
       return timeB - timeA;
     });
     return list;
-  }, [myCircles, searchQuery]);
+  }, [myCircles]);
 
   // Open Circle Workspace: always enters at Home hub per Brief Mục 4.3 & 9
   const handleOpenCircle = (circle: CircleListItem) => {
@@ -255,16 +395,35 @@ export default function HomeScreen() {
     });
   };
 
+  const handleOpenActivity = (activity: HomeOpenActivity) => {
+    Haptics.selectionAsync();
+    const circle = myCircles.find((item) => item.id === activity.circleId);
+    if (circle) setActiveCircle(circle);
+    router.push({
+      pathname: '/circle/[id]' as any,
+      params: {
+        id: activity.circleId,
+        tab: activity.kind === 'call' ? 'chat' : 'tools',
+        ...(activity.kind === 'call'
+          ? { joinCallId: activity.id }
+          : {
+              tool: activity.kind === 'poll' ? 'poll' : 'wheel',
+              ...(activity.kind === 'poll' ? { toolTargetId: activity.id } : {}),
+            }),
+      },
+    });
+  };
+
   const onRefresh = async () => {
     Haptics.selectionAsync();
-    await Promise.allSettled([refetch(), fetchUpcomingEvents()]);
+    await Promise.allSettled([refetch(), fetchUpcomingEvents(), fetchOpenActivities()]);
   };
 
   const topClearance = Math.max(insets.top + 8, Platform.OS === 'ios' ? 52 : 36);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
-      {/* 4.2 Header: Brand, Search, New Group, Notifications */}
+      {/* Header: Brand and notifications */}
       <View style={[styles.headerBar, { paddingTop: topClearance }]} pointerEvents="box-none">
         <View
           style={[
@@ -290,59 +449,13 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Action Controls: Search, New Circle, Notifications */}
+        {/* Notifications */}
         <View style={styles.headerRightGroup} pointerEvents="auto">
-          {/* Search Toggle */}
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => {
               Haptics.selectionAsync();
-              setIsSearchActive((prev) => !prev);
-              if (isSearchActive) setSearchQuery('');
-            }}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            style={[
-              styles.headerActionBtn,
-              {
-                backgroundColor: isSearchActive
-                  ? `${colors.primary}20`
-                  : isGlass
-                  ? glassTheme.colors.glassBg
-                  : colors.surface,
-                borderColor: isSearchActive ? colors.primary : isGlass ? glassTheme.colors.glassBorder : colors.hairline,
-              },
-            ]}
-            accessibilityLabel={t.common.search}
-          >
-            <Search size={17} color={isSearchActive ? colors.sage : colors.text} />
-          </TouchableOpacity>
-
-          {/* Create Circle Entry on Home Header (Brief Mục 4.2 & 4.4) */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => {
-              Haptics.selectionAsync();
-              setCreateModalVisible(true);
-            }}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            style={[
-              styles.headerActionBtn,
-              {
-                backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
-                borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
-              },
-            ]}
-            accessibilityLabel={t.home.createCircleBtn}
-          >
-            <Plus size={18} color={colors.text} strokeWidth={2.4} />
-          </TouchableOpacity>
-
-          {/* Notifications Bell with Unread Coral Dot */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => {
-              Haptics.selectionAsync();
-              setNotificationModalVisible(true);
+              router.push('/notifications' as any);
             }}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             style={[
@@ -376,45 +489,130 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* Search Bar when expanded */}
-        {isSearchActive && (
-          <View
-            style={[
-              styles.searchBarContainer,
-              {
-                backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <Search size={16} color={colors.subtle} />
-            <TextInput
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder={t.home.searchCirclesPlaceholder || 'Tìm kiếm nhóm...'}
-              placeholderTextColor={colors.subtle}
-              autoFocus
-              style={[styles.searchInput, { color: colors.text }]}
-            />
-            {Boolean(searchQuery) && (
-              <TouchableOpacity
-                onPress={() => setSearchQuery('')}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              >
-                <X size={15} color={colors.subtle} />
-              </TouchableOpacity>
-            )}
+        <View style={styles.openActivitiesSection}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleWithIcon}>
+              <Sparkles size={15} color={colors.text} />
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                {t.home.activeActivitiesTitle}
+              </Text>
+            </View>
           </View>
-        )}
+
+          {isLoadingActivities ? (
+            <View style={[styles.openActivitiesState, { backgroundColor: colors.surface }]}>
+              <ActivityIndicator size="small" color={colors.primary} />
+            </View>
+          ) : activityLoadError ? (
+            <View style={[styles.openActivitiesState, { backgroundColor: colors.surface }]}>
+              <Text style={[styles.openActivitiesEmptyText, { color: colors.subtle }]}>
+                {t.home.activityLoadError}
+              </Text>
+              <TouchableOpacity
+                onPress={() => void fetchOpenActivities()}
+                accessibilityRole="button"
+                style={styles.activityRetryButton}
+              >
+                <Text style={[styles.activityRetryText, { color: colors.primary }]}>
+                  {t.common.retry}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : openActivities.length === 0 ? (
+            <View style={[styles.openActivitiesState, { backgroundColor: colors.surface }]}>
+              <Text style={[styles.openActivitiesEmptyText, { color: colors.subtle }]}>
+                {t.home.noActiveActivities}
+              </Text>
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.openActivitiesRail}
+            >
+              {openActivities.map((activity) => {
+                const activityLabel =
+                  activity.kind === 'poll'
+                    ? t.hub.activePoll
+                    : activity.kind === 'call'
+                    ? t.hub.activeCall
+                    : t.nav.luckyWheel;
+                const activityTitle =
+                  activity.kind === 'call'
+                    ? activity.callType === CallType.VIDEO
+                      ? t.calls.groupVideoCall
+                      : t.calls.voiceRoomTitle
+                    : activity.title;
+                return (
+                  <TouchableOpacity
+                    key={`${activity.kind}:${activity.id}`}
+                    activeOpacity={0.82}
+                    onPress={() => handleOpenActivity(activity)}
+                    accessibilityRole="button"
+                    style={[
+                      styles.openActivityCard,
+                      { backgroundColor: colors.surface, borderColor: colors.hairline },
+                    ]}
+                  >
+                    <View style={styles.activityCardTopRow}>
+                      <View style={[styles.activityTypePill, { backgroundColor: colors.wash }]}>
+                        {activity.kind === 'poll' ? (
+                          <Vote size={12} color={colors.text} />
+                        ) : activity.kind === 'call' ? (
+                          <PhoneCall size={12} color={colors.text} />
+                        ) : (
+                          <Sparkles size={12} color={colors.text} />
+                        )}
+                        <Text style={[styles.activityTypeText, { color: colors.text }]}>
+                          {activityLabel}
+                        </Text>
+                      </View>
+                      {activity.circleAvatarUrl ? (
+                        <RNImage
+                          source={{ uri: activity.circleAvatarUrl }}
+                          style={styles.activityCircleAvatar}
+                          accessible={false}
+                        />
+                      ) : (
+                        <View style={[styles.activityCircleAvatar, { backgroundColor: colors.primary }]}>
+                          <Text style={[styles.activityCircleInitial, { color: colors.onPrimary }]}>
+                            {getInitials(activity.circleName)}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text
+                      style={[styles.openActivityTitle, { color: colors.text }]}
+                      numberOfLines={2}
+                    >
+                      {activityTitle}
+                    </Text>
+                    <Text
+                      style={[styles.openActivityCircleName, { color: colors.subtle }]}
+                      numberOfLines={1}
+                    >
+                      {activity.circleName}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
+          {!isLoadingActivities && partialActivityLoadError && (
+            <Text style={[styles.openActivitiesPartialNote, { color: colors.warning }]}>
+              {t.home.partialActivityLoadError}
+            </Text>
+          )}
+        </View>
 
         {/* 4.2 Khu vực sự kiện sắp diễn ra (LIÊN NHÓM, ẨN HOÀN TOÀN KHI RỖNG) */}
         {upcomingEvents.length > 0 && (
           <View style={styles.upcomingSection}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleWithIcon}>
-                <Calendar size={15} color={colors.sage} />
+                <Calendar size={15} color={colors.text} />
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  {t.home.upcomingSectionTitle || 'Sự kiện sắp diễn ra'}
+                  {t.home.upcomingSectionTitle}
                 </Text>
               </View>
               <TouchableOpacity
@@ -425,8 +623,8 @@ export default function HomeScreen() {
                 }}
                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.sage }}>
-                  {locale === 'vi' ? 'Lịch chung' : 'All Events'} ›
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.subtle }}>
+                  {t.home.showMoreEvents} ›
                 </Text>
               </TouchableOpacity>
             </View>
@@ -457,24 +655,27 @@ export default function HomeScreen() {
                         style={[
                           styles.upcomingTimePill,
                           {
-                            backgroundColor: `${colors.primary}18`,
-                            borderColor: `${colors.primary}35`,
+                            backgroundColor: colors.wash,
+                            borderColor: colors.hairline,
                           },
                         ]}
                       >
-                        <Clock size={11} color={colors.sage} />
-                        <Text style={[styles.upcomingTimeText, { color: colors.sage }]}>
+                        <Clock size={11} color={colors.subtle} />
+                        <Text style={[styles.upcomingTimeText, { color: colors.subtle }]}>
                           {timeStr}
                         </Text>
                       </View>
 
-                      {ev.circleName ? (
-                        <View style={[styles.eventCircleTag, { backgroundColor: colors.wash }]}>
-                          <Text
-                            style={[styles.eventCircleTagText, { color: colors.subtle }]}
-                            numberOfLines={1}
-                          >
-                            {ev.circleName}
+                      {ev.circleAvatarUrl ? (
+                        <RNImage
+                          source={{ uri: ev.circleAvatarUrl }}
+                          style={styles.eventCircleAvatar}
+                          accessibilityLabel={ev.circleName || undefined}
+                        />
+                      ) : ev.circleName ? (
+                        <View style={[styles.eventCircleAvatar, { backgroundColor: colors.primary }]}>
+                          <Text style={[styles.activityCircleInitial, { color: colors.onPrimary }]}>
+                            {getInitials(ev.circleName)}
                           </Text>
                         </View>
                       ) : null}
@@ -499,7 +700,7 @@ export default function HomeScreen() {
                         <View style={styles.eventFooterItem}>
                           <Users size={11} color={colors.subtle} />
                           <Text style={[styles.eventFooterText, { color: colors.subtle }]}>
-                            {rsvpCount} {locale === 'vi' ? 'người tham gia' : 'participants'}
+                            {t.home.eventParticipantsCount.replace('{count}', String(rsvpCount))}
                           </Text>
                         </View>
                       )}
@@ -527,7 +728,7 @@ export default function HomeScreen() {
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             >
               <Text style={{ fontSize: 13, fontWeight: '600', color: colors.sage }}>
-                {locale === 'vi' ? 'Tạo nhóm' : 'New Circle'} ›
+                {t.home.createCircleBtn} ›
               </Text>
             </TouchableOpacity>
           </View>
@@ -556,26 +757,13 @@ export default function HomeScreen() {
                 <Users size={32} color={colors.sage} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                {searchQuery
-                  ? locale === 'vi'
-                    ? 'Không tìm thấy nhóm phù hợp'
-                    : 'No matching groups found'
-                  : locale === 'vi'
-                  ? 'Chưa tham gia nhóm nào'
-                  : 'No circles joined yet'}
+                {t.home.emptyCirclesTitle}
               </Text>
               <Text style={[styles.emptySubtitle, { color: colors.subtle }]}>
-                {searchQuery
-                  ? locale === 'vi'
-                    ? 'Thử tìm kiếm với tên hoặc handle khác'
-                    : 'Try searching with another name or handle'
-                  : locale === 'vi'
-                  ? 'Tạo không gian kết nối riêng tư cho nhóm bạn hoặc gia đình ngay hôm nay.'
-                  : 'Create a private space for your friends or family today.'}
+                {t.home.emptyCirclesDesc}
               </Text>
 
-              {!searchQuery && (
-                <View style={styles.emptyActionRow}>
+              <View style={styles.emptyActionRow}>
                   <TouchableOpacity
                     activeOpacity={0.82}
                     onPress={() => setCreateModalVisible(true)}
@@ -600,8 +788,7 @@ export default function HomeScreen() {
                       {t.home.joinWithCodeBtn}
                     </Text>
                   </TouchableOpacity>
-                </View>
-              )}
+              </View>
             </View>
           ) : (
             /* Danh sách các nhóm với hoạt động tổng hợp */
@@ -685,9 +872,9 @@ export default function HomeScreen() {
                         }}
                         style={[styles.activityPill, { backgroundColor: colors.wash }]}
                       >
-                        <Camera size={12} color={colors.sage} />
+                        <Camera size={12} color={colors.text} />
                         <Text style={[styles.activityPillText, { color: colors.text }]}>
-                          {locale === 'vi' ? 'Khoảnh khắc' : 'Moments'}
+                          {t.moments.title}
                         </Text>
                       </TouchableOpacity>
 
@@ -705,9 +892,9 @@ export default function HomeScreen() {
                         }}
                         style={[styles.activityPill, { backgroundColor: colors.wash }]}
                       >
-                        <MessageSquare size={12} color={colors.sage} />
+                        <MessageSquare size={12} color={colors.text} />
                         <Text style={[styles.activityPillText, { color: colors.text }]}>
-                          {locale === 'vi' ? 'Trò chuyện' : 'Chat'}
+                          {t.chat.title}
                         </Text>
                       </TouchableOpacity>
 
@@ -725,9 +912,9 @@ export default function HomeScreen() {
                         }}
                         style={[styles.activityPill, { backgroundColor: colors.wash }]}
                       >
-                        <Sparkles size={12} color={colors.warning} />
+                        <Sparkles size={12} color={colors.text} />
                         <Text style={[styles.activityPillText, { color: colors.text }]}>
-                          {locale === 'vi' ? 'Tiện ích' : 'Tools'}
+                          {t.nav.groupTools}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -738,14 +925,6 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
-
-      {/* Floating Glass Notification Center Modal */}
-      <MobileNotificationCenterModal
-        visible={notificationModalVisible}
-        onClose={() => setNotificationModalVisible(false)}
-        unreadCount={unreadCount}
-        onUnreadCountChange={setUnreadCount}
-      />
 
       {/* Modals tạo nhóm và tham gia nhóm */}
       <CreateCircleModal />
@@ -846,20 +1025,87 @@ const styles = StyleSheet.create({
     paddingBottom: 110,
     gap: 20,
   },
-  searchBarContainer: {
+  openActivitiesSection: {
+    gap: 10,
+  },
+  openActivitiesState: {
+    minHeight: 64,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  openActivitiesEmptyText: {
+    fontSize: 12,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  openActivitiesPartialNote: {
+    fontSize: 11,
+    fontWeight: '500',
+    paddingHorizontal: 2,
+  },
+  activityRetryButton: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityRetryText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  openActivitiesRail: {
+    gap: 10,
+    paddingVertical: 2,
+  },
+  openActivityCard: {
+    width: 220,
+    minHeight: 128,
+    padding: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  activityCardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 18,
-    borderWidth: 1,
-    gap: 10,
-    marginBottom: 4,
+    justifyContent: 'space-between',
   },
-  searchInput: {
-    flex: 1,
+  activityTypePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  activityTypeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  activityCircleAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityCircleInitial: {
+    fontSize: 8,
+    fontWeight: '800',
+  },
+  openActivityTitle: {
     fontSize: 14,
-    padding: 0,
+    fontWeight: '700',
+    lineHeight: 19,
+  },
+  openActivityCircleName: {
+    fontSize: 11,
+    fontWeight: '500',
   },
   upcomingSection: {
     gap: 10,
@@ -918,15 +1164,12 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '700',
   },
-  eventCircleTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    maxWidth: 90,
-  },
-  eventCircleTagText: {
-    fontSize: 10,
-    fontWeight: '600',
+  eventCircleAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   upcomingCardTitle: {
     fontSize: 14,

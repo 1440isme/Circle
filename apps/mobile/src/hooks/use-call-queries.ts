@@ -17,12 +17,22 @@ export const CALL_KEYS = {
   iceServers: () => [...CALL_KEYS.all, 'iceServers'] as const,
 };
 
+export async function getActiveCallApi(
+  circleId: string,
+): Promise<CallSessionDetailEntity | null> {
+  const res = await mobileApiRequest<CallSessionDetailEntity>(
+    `/circles/${circleId}/calls/active`,
+  );
+  return res.data ?? null;
+}
+
 /**
  * Fetch ICE server configurations (STUN & TURN).
  */
-export function useIceServersQuery() {
+export function useIceServersQuery(enabled = true) {
   return useQuery({
     queryKey: CALL_KEYS.iceServers(),
+    enabled,
     queryFn: async () => {
       const res = await mobileApiRequest<IceServersResponse>('/calls/ice-servers');
       const data: any = (res as any)?.data || res;
@@ -43,11 +53,7 @@ export function useActiveCallQuery(circleId: string | null) {
     queryFn: async () => {
       if (!circleId) return null;
       try {
-        const res = await mobileApiRequest<CallSessionDetailEntity>(
-          `/circles/${circleId}/calls/active`,
-        );
-        const data: any = (res as any)?.data || res;
-        return data || null;
+        return await getActiveCallApi(circleId);
       } catch {
         return null;
       }

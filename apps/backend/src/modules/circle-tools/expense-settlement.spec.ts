@@ -4,6 +4,7 @@ import {
   computePlanningSheetSummary,
   encodeExpenseParticipantSelection,
   EXPENSE_SETTLEMENT_NOTES_METADATA_KEY,
+  getExpenseMemberLabel,
   getExpenseParticipantIds,
 } from '@circle/shared';
 
@@ -58,7 +59,9 @@ describe('planning expense settlement', () => {
       members,
     ).slice(0, 2);
 
-    expect(computeExpenseSettlement(sheetWithNotes, members, attendeeIds)).toEqual([
+    expect(
+      computeExpenseSettlement(sheetWithNotes, members, attendeeIds, 'Chưa gán'),
+    ).toEqual([
       {
         memberId: 'member-1',
         displayName: 'An',
@@ -109,11 +112,91 @@ describe('planning expense settlement', () => {
       ],
     };
 
-    const entries = computeExpenseSettlement(sheet, members, members.map((member) => member.id));
+    const entries = computeExpenseSettlement(
+      sheet,
+      members,
+      members.map((member) => member.id),
+      'Chưa gán',
+    );
 
     expect(entries.map((entry) => entry.share)).toEqual([334, 333, 333]);
     expect(entries.reduce((total, entry) => total + entry.share, 0)).toBe(1000);
     expect(entries[0]?.paid).toBe(1000);
+  });
+
+  it('keeps unresolved payers and stale split recipients in an unassigned settlement row', () => {
+    const sheet = {
+      columns: [
+        { id: 'payer', columnTitle: 'Người trả', columnType: 'member' },
+        { id: 'amount', columnTitle: 'Số tiền', columnType: 'currency' },
+        { id: 'split', columnTitle: 'Phân chia', columnType: 'member' },
+      ],
+      rows: [
+        {
+          cells: [
+            { columnId: 'payer', cellValue: 'member:member-3' },
+            { columnId: 'amount', cellValue: '1000' },
+            {
+              columnId: 'split',
+              cellValue: encodeExpenseParticipantSelection(['member-1', 'member-3']),
+            },
+          ],
+        },
+      ],
+    };
+
+    const entries = computeExpenseSettlement(
+      sheet,
+      members,
+      ['member-1', 'member-2'],
+      'Chưa gán',
+    );
+
+    expect(entries).toEqual([
+      {
+        memberId: 'member-1',
+        displayName: 'An',
+        paid: 0,
+        share: 500,
+        balance: -500,
+        notes: '',
+      },
+      {
+        memberId: 'member-2',
+        displayName: 'Bình',
+        paid: 0,
+        share: 0,
+        balance: 0,
+        notes: '',
+      },
+      {
+        memberId: '__UNASSIGNED_EXPENSE_SETTLEMENT__',
+        displayName: 'Chưa gán',
+        paid: 1000,
+        share: 500,
+        balance: 500,
+        notes: '',
+      },
+    ]);
+    expect(entries.reduce((total, entry) => total + entry.balance, 0)).toBe(0);
+  });
+
+  it('labels payer and split members outside the selected participant list as unassigned', () => {
+    const labels = { allParticipants: 'Tất cả', unassigned: 'Chưa gán' };
+    const attendeeIds = ['member-1', 'member-2'];
+
+    expect(
+      getExpenseMemberLabel('member:member-3', members, labels, undefined, attendeeIds),
+    ).toBe('Chưa gán');
+    expect(
+      getExpenseMemberLabel(
+        encodeExpenseParticipantSelection(['member-1', 'member-3']),
+        members,
+        labels,
+        undefined,
+        attendeeIds,
+      ),
+    ).toBe('An, Chưa gán');
   });
 
   it('excludes split selections from the total and average calculation', () => {

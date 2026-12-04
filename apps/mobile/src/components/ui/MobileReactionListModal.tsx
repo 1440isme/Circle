@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Modal,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   Image as RNImage,
 } from 'react-native';
+import { Text } from './UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Smile } from 'lucide-react-native';
 import { Emoji } from './Emoji';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
 export interface MobileReactionListModalProps {
   visible: boolean;
@@ -92,29 +92,22 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
   const headerTitle = title || t?.chat?.reactorsListTitle || t?.moments?.reactionsTitle || 'Người thả cảm xúc';
 
   return (
-    <Modal
+    <MobileUtilitySheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      heightPreset="half"
+      hideNavBar
+      scrollable={false}
     >
-      <View style={styles.overlay}>
-        <TouchableOpacity
-          style={styles.scrim}
-          activeOpacity={1}
-          onPress={onClose}
-        />
-
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: isDark ? colors.elevated : colors.surface,
-              borderColor: colors.hairline,
-              paddingBottom: Math.max(insets.bottom, 20),
-            },
-          ]}
-        >
+      <View
+        style={[
+          styles.sheet,
+          {
+            backgroundColor: isDark ? colors.elevated : colors.surface,
+            paddingBottom: Math.max(insets.bottom, 20),
+          },
+        ]}
+      >
           {/* Top grabber */}
           <View style={[styles.grabber, { backgroundColor: colors.hairline }]} />
 
@@ -296,9 +289,8 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
               </View>
             )}
           </ScrollView>
-        </View>
       </View>
-    </Modal>
+    </MobileUtilitySheetModal>
   );
 };
 

@@ -18,6 +18,7 @@ interface CircleState {
   addCircleModalVisible: boolean;
   createModalVisible: boolean;
   joinModalVisible: boolean;
+  circlePickerVisible: boolean;
   manageModalVisible: boolean;
   manageActiveTab: CircleManageTab;
   clearChatRequested: boolean;
@@ -26,6 +27,7 @@ interface CircleState {
   setAddCircleModalVisible: (open: boolean) => void;
   setCreateModalVisible: (open: boolean) => void;
   setJoinModalVisible: (open: boolean) => void;
+  setCirclePickerVisible: (open: boolean) => void;
   setManageModalVisible: (open: boolean, tab?: CircleManageTab) => void;
   setManageActiveTab: (tab: CircleManageTab) => void;
   setClearChatRequested: (requested: boolean) => void;
@@ -37,6 +39,7 @@ export const useCircleStore = create<CircleState>((set) => ({
   addCircleModalVisible: false,
   createModalVisible: false,
   joinModalVisible: false,
+  circlePickerVisible: false,
   manageModalVisible: false,
   manageActiveTab: 'menu',
   clearChatRequested: false,
@@ -49,6 +52,7 @@ export const useCircleStore = create<CircleState>((set) => ({
   setAddCircleModalVisible: (open) => set({ addCircleModalVisible: open }),
   setCreateModalVisible: (open) => set({ createModalVisible: open }),
   setJoinModalVisible: (open) => set({ joinModalVisible: open }),
+  setCirclePickerVisible: (open) => set({ circlePickerVisible: open }),
   setManageModalVisible: (open, tab = 'menu') =>
     set({ manageModalVisible: open, manageActiveTab: tab }),
   setManageActiveTab: (tab) => set({ manageActiveTab: tab }),

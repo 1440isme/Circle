@@ -55,6 +55,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { ConfirmModal } from '../ui/ConfirmModal';
 import {
   ALL_EXPENSE_PARTICIPANTS,
+  buildTripExpenseInitialRows,
   computePlanningSheetSummary,
   computeTripExpectedPerPerson,
   computeExpenseSettlement,
@@ -318,10 +319,11 @@ const ExpenseSettlementDetailsButton: React.FC<ExpenseSettlementDetailsButtonPro
             sheet,
             members,
             getExpenseParticipantIds(sheet.metadata, members),
+            t.collab.unassignedMember,
             currentUserId,
           )
         : [],
-    [isOpen, sheet, members, currentUserId],
+    [isOpen, sheet, members, currentUserId, t.collab.unassignedMember],
   );
   const persistNotes = useCallback((draft: Record<string, string>) => {
     const save = saveQueueRef.current.then(async () => {
@@ -866,13 +868,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
         title: t.collab.tripExpenseSheetTitle.replace('{itinerary}', activeSheet.title),
         templateType: 'expense',
         locale,
-        initialRows: [{
-          0: '',
-          1: '',
-          2: '',
-          3: ALL_EXPENSE_PARTICIPANTS,
-          4: '',
-        }],
+        initialRows: buildTripExpenseInitialRows(activeSheet),
       });
       queryClient.setQueryData<PlanningSheetEntity[]>(
         TOOLS_KEYS.planningSheets(circleId),
@@ -1618,6 +1614,10 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                         unassigned: t.collab.unassignedMember,
                                       },
                                       currentUserId,
+                                      activeSheet?.templateType === 'expense' &&
+                                        (isExpensePayerColumn(col) || isExpenseSplitColumn(col))
+                                        ? activeExpenseParticipantIds
+                                        : undefined,
                                     )
                                   : cell?.cellValue || t.collab.unassignedMember;
 

@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
   Platform,
   Modal,
-  TextInput,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { WebView } from 'react-native-webview';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,9 +45,11 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useSendMessageMutation, useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
+import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 
 interface MobileLocationViewProps {
   circleId: string;
+  onBack?: () => void;
   onRegisterBack?: (handler: (() => boolean) | null) => void;
 }
 
@@ -65,7 +67,7 @@ function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
   return R * c;
 }
 
-export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId }) => {
+export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId, onBack }) => {
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const isGlass = uiStyle === 'glass';
@@ -73,7 +75,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   const { t } = useLanguageStore();
   const user = useAuthStore((s) => s.user);
   const insets = useSafeAreaInsets();
-  const topClearance = Platform.OS === 'ios' ? 52 : 36;
+  const topClearance = Math.max(insets.top + 8, 16);
 
   const [locations, setLocations] = useState<LiveLocationEntity[]>([]);
   const [meetingPoint, setMeetingPoint] = useState<CircleMeetingPointEntity | null>(null);
@@ -126,6 +128,13 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status === 'granted') {
+          const lastKnown = await Location.getLastKnownPositionAsync().catch(() => null);
+          if (isMounted && lastKnown) {
+            setMyCoords({
+              lat: lastKnown.coords.latitude,
+              lng: lastKnown.coords.longitude,
+            });
+          }
           const loc = await Location.getCurrentPositionAsync({
             accuracy: Location.Accuracy.Balanced,
           });
@@ -589,6 +598,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       maxZoom: 19,
       subdomains: 'abcd'
     }).addTo(map);
+    setTimeout(function() { if (map) map.invalidateSize(); }, 250);
 
     var markersGroup = L.featureGroup().addTo(map);
 
@@ -718,129 +728,77 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     : colors.surface;
   const pillBorderColor = isGlass ? glassTheme.colors.glassBorder : colors.hairline;
 
-  const durationCycleInner = (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-      onPress={handleCycleDuration}
-      style={styles.durationTouch}
-      accessibilityLabel={t.collab.startLiveShare}
-    >
-      <Clock size={12} color={colors.primary} />
-      <Text style={[styles.durationCycleText, { color: colors.text }]}>
-        {selectedDuration}m
-      </Text>
-    </TouchableOpacity>
-  );
-
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
       {/* Floating Top Toolbar */}
-      <View
-        pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          top: topClearance,
-          left: 60,
-          right: 16,
-          zIndex: 30,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          gap: 8,
-        }}
+      <MobileUtilityHeader
+        title={t.nav.liveLocation}
+        onBack={onBack}
+        top={topClearance}
       >
         {/* Meeting Point Button */}
-        <TouchableOpacity
-          activeOpacity={0.75}
+        <MobileUtilityIconButton
           onPress={() => {
             setMeetingTitle(meetingPoint?.title || '');
             setMeetingAddress(meetingPoint?.address || '');
             setIsMeetingModalOpen(true);
           }}
-          style={[
-            styles.iconActionBtn,
-            {
-              backgroundColor: pillSurfaceColor,
-              borderColor: pillBorderColor,
-            },
-          ]}
           accessibilityLabel={t.collab.setMeetingPoint}
         >
-          <Flag size={15} color={colors.primary} />
-        </TouchableOpacity>
+          <Flag size={16} color={colors.primary} />
+        </MobileUtilityIconButton>
 
         {/* Cycle Duration Button when not sharing */}
         {!isSharing ? (
-          isGlass ? (
-            <BlurView
-              intensity={glassTheme.blur.intensity}
-              tint={glassTheme.blur.tint}
-              style={[
-                styles.durationCycleShell,
-                { backgroundColor: pillSurfaceColor, borderColor: pillBorderColor },
-              ]}
-            >
-              {durationCycleInner}
-            </BlurView>
-          ) : (
-            <View
-              style={[
-                styles.durationCycleShell,
-                { backgroundColor: pillSurfaceColor, borderColor: pillBorderColor },
-              ]}
-            >
-              {durationCycleInner}
-            </View>
-          )
+          <MobileUtilityIconButton
+            pill
+            onPress={handleCycleDuration}
+            accessibilityLabel={t.collab.startLiveShare}
+          >
+            <Clock size={13} color={colors.primary} />
+            <Text style={[styles.durationCycleText, { color: colors.text }]}>
+              {selectedDuration}m
+            </Text>
+          </MobileUtilityIconButton>
         ) : null}
 
-        <View style={styles.topActionsRow}>
-          {isSharing ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleStopSharing}
-              style={styles.stopBtn}
-            >
-              <Text style={styles.stopBtnText}>{t.collab.stopLiveShare}</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleStartSharing}
-              disabled={isLoading}
-              style={[styles.startBtn, { backgroundColor: colors.primary }]}
-            >
-              {isLoading ? (
-                <ActivityIndicator size="small" color={colors.onPrimary} />
-              ) : (
-                <>
-                  <Radio size={14} color={colors.onPrimary} />
-                  <Text style={[styles.startBtnText, { color: colors.onPrimary }]}>
-                    {t.collab.startLiveShare}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            activeOpacity={0.7}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            onPress={loadLocations}
-            style={[
-              styles.iconActionBtn,
-              {
-                backgroundColor: pillSurfaceColor,
-                borderColor: pillBorderColor,
-              },
-            ]}
-            accessibilityLabel={t.common.refresh}
+        {isSharing ? (
+          <MobileUtilityIconButton
+            pill
+            danger
+            onPress={handleStopSharing}
+            accessibilityLabel={t.collab.stopLiveShare}
           >
-            <RotateCw size={15} color={colors.subtle} />
-          </TouchableOpacity>
-        </View>
-      </View>
+            <Text style={styles.stopBtnText}>{t.collab.stopLiveShare}</Text>
+          </MobileUtilityIconButton>
+        ) : (
+          <MobileUtilityIconButton
+            pill
+            primary
+            onPress={handleStartSharing}
+            disabled={isLoading}
+            accessibilityLabel={t.collab.startLiveShare}
+          >
+            {isLoading ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <>
+                <Radio size={14} color={colors.onPrimary} />
+                <Text style={[styles.startBtnText, { color: colors.onPrimary }]}>
+                  {t.collab.startLiveShare}
+                </Text>
+              </>
+            )}
+          </MobileUtilityIconButton>
+        )}
+
+        <MobileUtilityIconButton
+          onPress={loadLocations}
+          accessibilityLabel={t.common.refresh}
+        >
+          <RotateCw size={16} color={colors.text} />
+        </MobileUtilityIconButton>
+      </MobileUtilityHeader>
 
       {/* Meeting Point Banner if set */}
       {meetingPoint && (
@@ -956,19 +914,22 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
             activeOpacity={0.85}
             onPress={handleSendToChat}
             disabled={isSendingToChat || !myCoords}
-            style={[styles.floatingCheckinBtn, { backgroundColor: colors.primary }]}
+            style={[
+              styles.floatingCheckinBtn,
+              {
+                backgroundColor: colors.primary,
+                opacity: isSendingToChat || !myCoords ? 0.7 : 1,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={t.collab.sendStaticLocationHint}
           >
             {isSendingToChat ? (
               <ActivityIndicator size="small" color={colors.onPrimary} />
             ) : chatSentSuccess ? (
               <CheckCircle2 size={15} color={colors.onPrimary} />
             ) : (
-              <>
-                <Send size={14} color={colors.onPrimary} />
-                <Text style={[styles.floatingCheckinText, { color: colors.onPrimary }]}>
-                  {t.collab.sendStaticLocationHint}
-                </Text>
-              </>
+              <Send size={16} color={colors.onPrimary} />
             )}
           </TouchableOpacity>
         </View>
@@ -1101,7 +1062,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   startBtn: {
-    height: 38,
+    height: 36,
     paddingHorizontal: 14,
     borderRadius: 999,
     flexDirection: 'row',
@@ -1118,7 +1079,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   stopBtn: {
-    height: 38,
+    height: 36,
     paddingHorizontal: 14,
     borderRadius: 999,
     backgroundColor: '#DC2626',
@@ -1136,9 +1097,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   iconActionBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: webUserRadius.capsule,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1151,7 +1112,7 @@ const styles = StyleSheet.create({
   },
   meetingBannerCard: {
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: webUserRadius.surface,
     paddingHorizontal: 12,
     paddingVertical: 8,
     flexDirection: 'row',
@@ -1200,7 +1161,7 @@ const styles = StyleSheet.create({
   floatingActionGroup: {
     position: 'absolute',
     right: 16,
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
     gap: 8,
     zIndex: 20,
@@ -1208,7 +1169,7 @@ const styles = StyleSheet.create({
   floatingCircleBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: webUserRadius.capsule,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1219,21 +1180,16 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   floatingCheckinBtn: {
+    width: 44,
     height: 44,
-    paddingHorizontal: 16,
     borderRadius: 22,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
     elevation: 3,
-  },
-  floatingCheckinText: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   // Modal
   modalBackdrop: {
@@ -1244,7 +1200,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalCard: {
-    borderRadius: 16,
+    borderRadius: webUserRadius.surface,
     borderWidth: 1,
     padding: 20,
     width: '100%',

@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   Modal,
   Platform,
@@ -14,6 +12,8 @@ import {
   useWindowDimensions,
   DeviceEventEmitter,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
@@ -366,28 +366,20 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={onClose}
-        />
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardContainer}
-        >
-          <View
-            style={[
-              styles.sheetContainer,
-              {
-                backgroundColor: isDark ? colors.elevated : '#FFFFFF',
-                borderColor: colors.hairline,
-                paddingBottom: 12,
-              },
-            ]}
-          >
+    <MobileUtilitySheetModal
+      visible={visible}
+      onClose={onClose}
+      heightPreset="full"
+      hideNavBar
+      scrollable={false}
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+          paddingBottom: 12,
+        }}
+      >
             {/* Header */}
             <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
               <View style={styles.headerLeft}>
@@ -693,10 +685,8 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </KeyboardAvoidingView>
       </View>
-    </Modal>
+    </MobileUtilitySheetModal>
   );
 };
 
@@ -792,9 +782,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   scrollBody: {
-    flexGrow: 1,
-    flexShrink: 1,
-    maxHeight: 460,
+    flex: 1,
   },
   scrollContent: {
     paddingHorizontal: 16,

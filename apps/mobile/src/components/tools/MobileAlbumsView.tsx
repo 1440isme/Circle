@@ -1,12 +1,12 @@
+import { MobileMediaPreview } from '../ui/MobileMediaPreview';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { webUserRadius } from '../ui/control-styles';
 import {
   View,
-  Text,
   Image,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   Modal,
   FlatList,
@@ -16,12 +16,12 @@ import {
   Linking,
   Alert,
 } from 'react-native';
+import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import {
   FolderOpen,
-  ArrowLeft,
   Plus,
   Trash2,
   X,
@@ -61,6 +61,7 @@ import { uploadMobileMedia } from '../../services/storage-upload.service';
 import { SharedAlbumEntity, PhotoEntity, MediaHubResponse } from '@circle/types';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { copyTextSafe } from '../../utils/clipboard';
 
 interface MobileAlbumsViewProps {
@@ -103,6 +104,8 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const linkItems = mediaHub.links || [];
   const fileItems = mediaHub.files || [];
 
+  const [selectedHubFile, setSelectedHubFile] = useState<{ fileName: string; fileUrl: string } | null>(null);
+  const [hubFileError, setHubFileError] = useState<string | null>(null);
   const [selectedHubPhoto, setSelectedHubPhoto] = useState<any | null>(null);
 
   // Inline feedback & notice banner
@@ -687,14 +690,6 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     setTimeout(() => setCopiedLinkId(null), 2000);
   };
 
-  const handleDownloadFile = async (url: string) => {
-    try {
-      await Linking.openURL(url);
-    } catch {
-      showNotice(t.common.error, 'error');
-    }
-  };
-
   const formatFileSize = (bytes?: number) => {
     if (!bytes) return '0 KB';
     if (bytes < 1024) return `${bytes} B`;
@@ -1036,75 +1031,42 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             gap: 8,
           }}
         >
-          {/* Row 1: Back + Album Title + Search Icon + Filter + Thêm ảnh + 3 Dots (More) */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {/* Back button */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              onPress={() => {
-                setIsConfirmingDeleteAlbum(false);
-                setIsSelectionMode(false);
-                setSelectedPhotoIds(new Set());
-                setSelectedAlbum(null);
-                loadAlbums();
-              }}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
-              accessibilityLabel={t.common.back}
-            >
-              <ArrowLeft size={16} color={colors.text} />
-            </TouchableOpacity>
-
-            {/* Album Title (display only, rename is inside 3 dots menu) */}
-            <View style={{ flex: 1, minWidth: 0, paddingHorizontal: 4 }}>
-              <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>
-                {selectedAlbum.albumTitle}
-              </Text>
-            </View>
-
+          <MobileUtilityHeader
+            title={selectedAlbum.albumTitle}
+            position="relative"
+            onBack={() => {
+              setIsConfirmingDeleteAlbum(false);
+              setIsSelectionMode(false);
+              setSelectedPhotoIds(new Set());
+              setSelectedAlbum(null);
+              loadAlbums();
+            }}
+          >
             {/* ScanSearch Icon: Tìm kiếm bằng hình ảnh trong album */}
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={handleImageSearch}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
               accessibilityLabel={t.collab.imageSearchBtn}
             >
               <ScanSearch size={16} color={colors.primary} />
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
 
             {/* Filter Button (có bộ lọc như ở ngoài) */}
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={handleOpenAlbumFilterModal}
-              style={[
-                styles.headerIconBtn,
-                hasActiveAlbumFilters
-                  ? { backgroundColor: colors.primary }
-                  : { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
+              selected={hasActiveAlbumFilters}
               accessibilityLabel={t.collab.filterBySender}
             >
               <Filter
-                size={14}
-                color={hasActiveAlbumFilters ? colors.onPrimary : colors.subtle}
+                size={15}
+                color={hasActiveAlbumFilters ? colors.onPrimary : colors.text}
               />
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
 
             {/* + Thêm ảnh Button */}
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={handlePickAndUploadPhotos}
               disabled={isUploading}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: colors.primary, borderColor: colors.primary },
-              ]}
+              primary
               accessibilityLabel={t.collab.addPhotosBtn}
             >
               {isUploading ? (
@@ -1112,22 +1074,16 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               ) : (
                 <Plus size={16} color={colors.onPrimary} />
               )}
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
 
             {/* 3 Chấm Dọc (Đổi tên, Chọn, Xóa) */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            <MobileUtilityIconButton
               onPress={() => setIsMoreMenuOpen(true)}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
               accessibilityLabel={t.collab.moreOptions || 'Tùy chọn khác'}
             >
               <MoreVertical size={16} color={colors.text} />
-            </TouchableOpacity>
-          </View>
+            </MobileUtilityIconButton>
+          </MobileUtilityHeader>
         </View>
 
         {/* Inline 2-step Confirm Bar for Deleting Album */}
@@ -1751,23 +1707,18 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
         {/* Photo Lightbox */}
         {selectedPhoto && (
-          <Modal visible transparent animationType="fade" onRequestClose={closePhoto}>
-            <View style={styles.lightboxBackdrop}>
-              <View style={styles.lightboxHeader}>
-                <View style={styles.lightboxCounterBadge}>
-                  <Text style={styles.lightboxCounterText}>
-                    {selectedPhotoIndex + 1} / {filteredAlbumPhotos.length}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.lightboxCloseBtn}
-                  onPress={closePhoto}
-                  accessibilityLabel={t.common.close}
-                >
-                  <X size={20} color="#FFFFFF" />
-                </TouchableOpacity>
+          <MobileMediaPreview
+            visible
+            onClose={closePhoto}
+            closeDisabled={isDeletingPhoto}
+            header={
+              <View style={styles.lightboxCounterBadge}>
+                <Text style={styles.lightboxCounterText}>
+                  {selectedPhotoIndex + 1} / {filteredAlbumPhotos.length}
+                </Text>
               </View>
-
+            }
+          >
               <FlatList
                 horizontal
                 pagingEnabled
@@ -1850,8 +1801,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   </>
                 )}
               </View>
-            </View>
-          </Modal>
+          </MobileMediaPreview>
         )}
       </View>
     );
@@ -1876,85 +1826,53 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           gap: 8,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {/* Clean Back Button (< icon only, NO 'Tiện ích nhóm' text!) */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => onBack?.()}
-            style={[
-              styles.headerIconBtn,
-              { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-            ]}
-            accessibilityLabel={t.common.back}
-          >
-            <ArrowLeft size={16} color={colors.text} />
-          </TouchableOpacity>
-
-          {/* TAB TITLE: CÓ TÊN GẦN NÚT QUAY LẠI CHO CẢ 3 TAB */}
-          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>
-              {activeTab === 'media'
-                ? t.collab.tabMedia
-                : activeTab === 'links'
-                ? t.collab.tabLinks
-                : t.collab.tabFiles}
-            </Text>
-          </View>
-
+        <MobileUtilityHeader
+          title={
+            activeTab === 'media'
+              ? t.collab.tabMedia
+              : activeTab === 'links'
+              ? t.collab.tabLinks
+              : t.collab.tabFiles
+          }
+          position="relative"
+          onBack={() => onBack?.()}
+        >
           {/* TAB MEDIA: ScanSearch Icon */}
           {activeTab === 'media' && (
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={handleImageSearch}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
               accessibilityLabel={t.collab.imageSearchBtn}
             >
               <ScanSearch size={16} color={colors.primary} />
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
           )}
 
           {/* TAB LINKS & FILES: Search Icon (khi nào ấn mới mở rộng ra) */}
           {(activeTab === 'links' || activeTab === 'files') && (
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <MobileUtilityIconButton
               onPress={() => {
                 setIsHubSearchOpen((prev) => !prev);
                 if (isHubSearchOpen) setSearchQuery('');
               }}
-              style={[
-                styles.headerIconBtn,
-                isHubSearchOpen || searchQuery
-                  ? { backgroundColor: colors.primary }
-                  : { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-              ]}
+              selected={Boolean(isHubSearchOpen || searchQuery)}
               accessibilityLabel={t.common.searchPlaceholder}
             >
               <Search
-                size={14}
-                color={isHubSearchOpen || searchQuery ? colors.onPrimary : colors.subtle}
+                size={15}
+                color={isHubSearchOpen || searchQuery ? colors.onPrimary : colors.text}
               />
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
           )}
 
           {/* Filter Button (GOM TẤT CẢ CHỖ LỌC VÀO 1 NÚT LỌC DUY NHẤT) */}
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <MobileUtilityIconButton
             onPress={handleOpenUnifiedFilterModal}
-            style={[
-              styles.headerIconBtn,
-              hasActiveFilters
-                ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                : { backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)' },
-            ]}
+            selected={hasActiveFilters}
             accessibilityLabel={t.collab.filterBySender}
           >
-            <Filter size={15} color={hasActiveFilters ? colors.onPrimary : colors.subtle} />
-          </TouchableOpacity>
-        </View>
+            <Filter size={15} color={hasActiveFilters ? colors.onPrimary : colors.text} />
+          </MobileUtilityIconButton>
+        </MobileUtilityHeader>
 
         {/* Row 2: Expandable Search Bar in Media Hub (khi nào ấn vào icon tìm kiếm mới mở rộng ra) */}
         {(activeTab === 'links' || activeTab === 'files') && isHubSearchOpen && (
@@ -2338,8 +2256,16 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               </View>
             ) : (
               filteredFileItems.map((item) => (
-                <View
+                <TouchableOpacity
                   key={item.id}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setHubFileError(null);
+                    setSelectedHubFile({
+                      fileName: item.fileName || t.chat.attachDocument,
+                      fileUrl: item.fileUrl,
+                    });
+                  }}
                   style={[
                     styles.linkCard,
                     { backgroundColor: colors.surface, borderColor: colors.hairline },
@@ -2361,14 +2287,12 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                       {item.sender?.user?.profile?.displayName || t.collab.memberDefault}
                     </Text>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => handleDownloadFile(item.fileUrl)}
+                  <View
                     style={[styles.linkActionBtn, { backgroundColor: colors.wash }]}
-                    accessibilityLabel={t.collab.downloadFileAction}
                   >
                     <Download size={15} color={colors.primary} />
-                  </TouchableOpacity>
-                </View>
+                  </View>
+                </TouchableOpacity>
               ))
             )}
           </ScrollView>
@@ -2886,20 +2810,29 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         </KeyboardAvoidingView>
       </Modal>
 
+      {selectedHubFile && (
+        <MobileMediaPreview
+          visible
+          onClose={() => setSelectedHubFile(null)}
+          source={{
+            kind: 'file',
+            name: selectedHubFile.fileName,
+            error: hubFileError,
+            onOpen: () => {
+              setHubFileError(null);
+              void Linking.openURL(selectedHubFile.fileUrl).catch(() => setHubFileError(t.chat.fileLoadError));
+            },
+          }}
+        />
+      )}
+
       {/* Lightbox for Hub Photos */}
       {selectedHubPhoto && (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setSelectedHubPhoto(null)}>
-          <View style={styles.lightboxBackdrop}>
-            <TouchableOpacity
-              style={styles.lightboxCloseBtn}
-              onPress={() => setSelectedHubPhoto(null)}
-              accessibilityLabel={t.common.close}
-            >
-              <X size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-
-            <Image source={{ uri: selectedHubPhoto.fileUrl }} style={styles.lightboxImage} resizeMode="contain" />
-
+        <MobileMediaPreview
+          visible
+          onClose={() => setSelectedHubPhoto(null)}
+          source={{ kind: 'image', uri: selectedHubPhoto.fileUrl, label: selectedHubPhoto.caption || t.collab.albumPhotoFallback }}
+        >
             <View style={[styles.lightboxFooter, { bottom: Math.max(insets.bottom + 20, 30) }]}>
               <Text style={styles.lightboxCaption}>
                 {selectedHubPhoto.caption ||
@@ -2909,8 +2842,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   )}
               </Text>
             </View>
-          </View>
-        </Modal>
+        </MobileMediaPreview>
       )}
     </View>
   );
@@ -3036,7 +2968,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       width: photoSize,
       height: photoSize,
       margin: 3,
-      borderRadius: 10,
+      borderRadius: webUserRadius.button,
       overflow: 'hidden',
       backgroundColor: colors.wash,
     },
@@ -3102,7 +3034,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : 'rgba(220, 38, 38, 0.08)',
       borderWidth: 1,
       borderColor: '#DC2626',
-      borderRadius: 10,
+      borderRadius: webUserRadius.button,
       paddingHorizontal: 12,
       paddingVertical: 8,
       marginBottom: 12,
@@ -3123,7 +3055,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
     },
     input: {
       borderWidth: 1,
-      borderRadius: 10,
+      borderRadius: webUserRadius.button,
       paddingHorizontal: 12,
       paddingVertical: 8,
       fontSize: 13,
@@ -3146,7 +3078,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
     submitBtn: {
       paddingHorizontal: 16,
       paddingVertical: 9,
-      borderRadius: 10,
+      borderRadius: webUserRadius.button,
       minWidth: 100,
       alignItems: 'center',
       justifyContent: 'center',
@@ -3161,17 +3093,8 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       justifyContent: 'center',
       alignItems: 'center',
     },
-    lightboxHeader: {
-      position: 'absolute',
-      top: 50,
-      left: 20,
-      right: 20,
-      zIndex: 10,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
     lightboxCounterBadge: {
+      alignSelf: 'flex-start',
       backgroundColor: 'rgba(0,0,0,0.5)',
       paddingHorizontal: 12,
       paddingVertical: 6,
@@ -3182,16 +3105,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       fontSize: 13,
       fontWeight: '600',
     },
-    lightboxCloseBtn: {
-      position: 'absolute',
-      top: 50,
-      right: 20,
-      zIndex: 10,
-      backgroundColor: 'rgba(255,255,255,0.2)',
-      padding: 8,
-      borderRadius: 20,
-    },
-    lightboxImage: {
+      lightboxImage: {
       width: '100%',
       height: '72%',
     },
@@ -3334,7 +3248,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       alignItems: 'center',
       gap: 12,
       padding: 12,
-      borderRadius: 16,
+      borderRadius: webUserRadius.surface,
       borderWidth: 1,
       marginBottom: 10,
     },

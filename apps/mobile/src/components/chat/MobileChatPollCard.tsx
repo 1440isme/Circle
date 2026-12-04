@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
 import { Check, Lock, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
@@ -14,6 +14,7 @@ import { getPollApi, votePollApi } from '../../services/circle-tools.service';
 import { ApiError } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity } from '@circle/types';
+import { MobileChatActivityCard } from './MobileChatActivityCard';
 
 interface MobileChatPollCardProps {
   circleId: string;
@@ -95,6 +96,23 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
 
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
   const isClosed = Boolean(poll?.isClosed || (poll?.deadline && new Date(poll.deadline) <= new Date()));
+  const statusBadge = (
+    <View
+      style={[
+        styles.statusBadge,
+        { backgroundColor: isClosed || isDeleted ? colors.wash : `${colors.primary}18` },
+      ]}
+    >
+      <Text
+        style={[
+          styles.statusBadgeText,
+          { color: isClosed || isDeleted ? colors.subtle : colors.primary },
+        ]}
+      >
+        {isClosed || isDeleted ? t.collab.pollClosedBadge : t.collab.pollOpenBadge}
+      </Text>
+    </View>
+  );
 
   const options = poll?.options || initialOptions.map((opt, idx) => ({
     id: `opt-${idx}`,
@@ -106,12 +124,23 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
 
   const totalVotes = options.reduce((sum, opt) => sum + (opt.votes?.length || 0), 0);
   const myVotes = poll?.userVotedOptionIds ?? (poll?.userVotedOptionId ? [poll.userVotedOptionId] : []);
-  const [draftVotes, setDraftVotes] = useState<string[]>([]);
-  const ballot = draftVotes.filter((id) => options.some((option) => option.id === id));
-  const canVote = Boolean(poll && !isClosed && myVotes.length === 0);
-  const toggleOption = (id: string) => setDraftVotes(poll?.isMultipleChoice
-    ? ballot.includes(id) ? ballot.filter((selected) => selected !== id) : [...ballot, id]
-    : [id]);
+  const [draftVotes, setDraftVotes] = useState<string[] | null>(null);
+  const [changeLogs, setChangeLogs] = useState<Array<{ id: string; text: string }>>([]);
+  const ballot = (draftVotes ?? []).filter((id) => options.some((option) => option.id === id));
+  const hasBallotChange =
+    ballot.length > 0 &&
+    (myVotes.length === 0 ||
+      ballot.length !== myVotes.length ||
+      ballot.some((id) => !myVotes.includes(id)));
+  const canVote = Boolean(poll && !isClosed);
+  const toggleOption = (id: string) => {
+    const base = draftVotes !== null ? ballot : myVotes;
+    setDraftVotes(
+      poll?.isMultipleChoice
+        ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
+        : [id],
+    );
+  };
 
   // Compute vote interaction logs
   const voteLogs = useMemo(() => {
@@ -134,35 +163,33 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         });
       });
     });
-    return logs;
-  }, [poll?.options, poll?.isAnonymous, user?.id, t]);
+    return [...logs, ...changeLogs];
+  }, [poll?.options, poll?.isAnonymous, user?.id, t, changeLogs]);
 
   if (isDeleted) {
     return (
-      <View
-        style={[
-          styles.deletedCard,
-          {
-            backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
-            borderColor: colors.hairline,
-          },
-        ]}
-      >
-        <AlertCircle size={15} color={colors.subtle} style={{ marginTop: 1 }} />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.deletedTitle, { color: colors.text }]} numberOfLines={1}>
-            {question}
-          </Text>
+      <MobileChatActivityCard title={question} status={statusBadge}>
+        <View style={styles.deletedMessage}>
+          <AlertCircle size={15} color={colors.subtle} />
           <Text style={[styles.deletedText, { color: colors.subtle }]}>
             {t.chat.pollDeletedOrNotFound}
           </Text>
         </View>
-      </View>
+      </MobileChatActivityCard>
     );
   }
 
   const handleVote = async () => {
-    if (!canVote || isVoting || !ballot.length) return;
+    if (!canVote || isVoting || !hasBallotChange) return;
+
+    const prevNames = myVotes
+      .map((id) => options.find((o) => o.id === id)?.optionText)
+      .filter(Boolean)
+      .join(', ');
+    const nextNames = ballot
+      .map((id) => options.find((o) => o.id === id)?.optionText)
+      .filter(Boolean)
+      .join(', ');
 
     try {
       setNotice(null);
@@ -170,6 +197,16 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
       Haptics.selectionAsync();
       const updated = await votePollApi(circleId, pollId, { optionIds: ballot });
       setPoll(updated);
+      setDraftVotes(null);
+      if (myVotes.length > 0 && prevNames && nextNames && prevNames !== nextNames) {
+        setChangeLogs((prev) => [
+          ...prev,
+          {
+            id: `change-${Date.now()}`,
+            text: `${t.collab.meLabel || 'Bạn'}: ${prevNames} → ${nextNames}`,
+          },
+        ]);
+      }
     } catch {
       setNotice(t.collab.votePollError);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -195,49 +232,79 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     ? (isHexColorLight(textColor) ? colors.canvas : '#FFFFFF')
     : colors.onPrimary;
 
-  return (
-    <View style={styles.container}>
-      {/* Badges */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-        {isClosed && (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 3.5,
-              paddingHorizontal: 6,
-              paddingVertical: 2,
-              borderRadius: 6,
-              backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+  const activityLogs = voteLogs.length > 0 ? (
+    <View style={styles.activityLogsContainer}>
+      {voteLogs.length <= 3 ? (
+        <View style={{ width: '100%', alignItems: 'center', gap: 4 }}>
+          {voteLogs.map((log) => (
+            <View key={log.id} style={styles.singleLogItem}>
+              <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
+              <Text style={[styles.logText, { color: colors.subtle }]}>
+                {log.text}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <View style={{ width: '100%', alignItems: 'center', gap: 4 }}>
+          {(isExpandedLogs ? voteLogs : voteLogs.slice(-2)).map((log) => (
+            <View key={log.id} style={styles.singleLogItem}>
+              <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
+              <Text style={[styles.logText, { color: colors.subtle }]}>
+                {log.text}
+              </Text>
+            </View>
+          ))}
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => {
+              Haptics.selectionAsync();
+              setIsExpandedLogs(!isExpandedLogs);
             }}
+            style={[
+              styles.viewMoreBtn,
+              {
+                backgroundColor: `${colors.primary}14`,
+                borderColor: colors.hairline,
+              },
+            ]}
           >
-            <Lock size={10} color={colors.subtle} />
-            <Text style={{ fontSize: 10, fontWeight: '700', color: colors.subtle }}>
-              {t.collab.pollClosedBadge || 'Đã kết thúc'}
+            <Text style={[styles.viewMoreText, { color: colors.primary }]}>
+              {isExpandedLogs
+                ? (t.common.collapse || 'Thu gọn')
+                : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length - 2)) || `Xem thêm (${voteLogs.length - 2})`)}
             </Text>
-          </View>
-        )}
-        {(poll as any)?.isMultipleChoice && (
-          <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#6366f120' }}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: '#6366f1' }}>
-              {t.collab.pollIsMultipleChoice || 'Nhiều lựa chọn'}
-            </Text>
-          </View>
-        )}
-        {(poll as any)?.isAnonymous && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#10b98120' }}>
-            <Lock size={10} color="#10b981" />
-            <Text style={{ fontSize: 10, fontWeight: '700', color: '#10b981' }}>
-              {t.collab.pollIsAnonymous || 'Ẩn danh'}
-            </Text>
-          </View>
-        )}
-      </View>
+            {isExpandedLogs ? (
+              <ChevronUp size={11} color={colors.primary} />
+            ) : (
+              <ChevronDown size={11} color={colors.primary} />
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  ) : undefined;
 
-      {/* Question */}
-      <Text style={[styles.questionText, { color: textColor }]}>
-        {question}
-      </Text>
+  return (
+    <MobileChatActivityCard title={question} status={statusBadge} footer={activityLogs}>
+      <View style={styles.container}>
+        {(poll as any)?.isMultipleChoice || (poll as any)?.isAnonymous ? (
+          <View style={styles.pollMetaRow}>
+            {(poll as any)?.isMultipleChoice && (
+              <Text style={[styles.pollMeta, { color: colors.primary, backgroundColor: `${colors.primary}14` }]}>
+                {t.collab.pollIsMultipleChoice}
+              </Text>
+            )}
+            {(poll as any)?.isAnonymous && (
+              <View style={[styles.pollMetaWithIcon, { backgroundColor: `${colors.primary}14` }]}>
+                <Lock size={10} color={colors.primary} />
+                <Text style={[styles.pollMetaText, { color: colors.primary }]}>
+                  {t.collab.pollIsAnonymous}
+                </Text>
+              </View>
+            )}
+          </View>
+        ) : null}
 
       {notice && (
         <Text style={{ fontSize: 11, color: '#DC2626', fontWeight: '600', marginTop: -2 }}>
@@ -251,7 +318,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         {options.map((option: any) => {
           const voteCount = option.votes?.length || 0;
           const percentage = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
-          const isSelected = (myVotes.length ? myVotes : ballot).includes(option.id);
+          const isSelected = (draftVotes !== null ? ballot : myVotes).includes(option.id);
 
           return (
             <TouchableOpacity
@@ -360,101 +427,67 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         })}
       </View>
 
-      {canVote && (
-        <TouchableOpacity accessibilityRole="button" disabled={!ballot.length || isVoting}
+      {canVote && hasBallotChange && (
+        <TouchableOpacity accessibilityRole="button" disabled={isVoting}
           onPress={handleVote}
-          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: ballot.length && !isVoting ? 1 : 0.5 }}>
-          <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{t.collab.pollSubmitVote}</Text>
+          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: !isVoting ? 1 : 0.5 }}>
+          <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{myVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}</Text>
         </TouchableOpacity>
       )}
-
-      {/* Inline Activity Logs for Votes */}
-      {voteLogs.length > 0 && (
-        <View style={styles.activityLogsContainer}>
-          {voteLogs.length === 1 ? (
-            <View style={styles.singleLogItem}>
-              <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
-              <Text style={[styles.logText, { color: colors.subtle }]}>
-                {voteLogs[0].text}
-              </Text>
-            </View>
-          ) : (
-            <View style={{ width: '100%', alignItems: 'center', gap: 4 }}>
-              {(isExpandedLogs ? voteLogs : [voteLogs[voteLogs.length - 1]]).map((log) => (
-                <View key={log.id} style={styles.singleLogItem}>
-                  <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
-                  <Text style={[styles.logText, { color: colors.subtle }]}>
-                    {log.text}
-                  </Text>
-                </View>
-              ))}
-
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setIsExpandedLogs(!isExpandedLogs);
-                }}
-                style={[
-                  styles.viewMoreBtn,
-                  {
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-                    borderColor: colors.hairline,
-                  },
-                ]}
-              >
-                <Text style={[styles.viewMoreText, { color: colors.primary }]}>
-                  {isExpandedLogs
-                    ? (t.common.collapse || 'Thu gọn')
-                    : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length)) || `Xem thêm (${voteLogs.length})`)}
-                </Text>
-                {isExpandedLogs ? (
-                  <ChevronUp size={11} color={colors.primary} />
-                ) : (
-                  <ChevronDown size={11} color={colors.primary} />
-                )}
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-      )}
-    </View>
+      </View>
+    </MobileChatActivityCard>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    minWidth: 230,
-    maxWidth: 290,
-    paddingVertical: 2,
-    gap: 8,
+    width: '100%',
+    gap: 9,
   },
-  deletedCard: {
+  deletedMessage: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 8,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    minWidth: 230,
-  },
-  deletedTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  deletedWrap: {
-    paddingVertical: 6,
-    paddingHorizontal: 4,
+    minHeight: 36,
   },
   deletedText: {
     fontSize: 11,
     fontStyle: 'italic',
   },
-  questionText: {
-    fontSize: 13,
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  statusBadgeText: {
+    fontSize: 10,
     fontWeight: '700',
-    lineHeight: 18,
+  },
+  pollMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  pollMeta: {
+    overflow: 'hidden',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 10,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  pollMetaWithIcon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  pollMetaText: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   optionsList: {
     gap: 6,
@@ -511,10 +544,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   activityLogsContainer: {
-    marginTop: 4,
-    paddingTop: 6,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(150,150,150,0.2)',
     alignItems: 'center',
     width: '100%',
   },

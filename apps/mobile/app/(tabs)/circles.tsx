@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -9,6 +8,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { Text } from '../../src/components/ui/UserTypography';
 import {
   Users,
   Plus,
@@ -230,16 +230,16 @@ export default function CirclesTab() {
                       {item.name}
                     </Text>
                     {isOwner ? (
-                      <View style={[styles.badge, { backgroundColor: `${colors.warning}20` }]}>
-                        <Crown size={11} color={colors.warning} />
-                        <Text style={[styles.badgeText, { color: colors.warning }]}>
+                      <View style={[styles.badge, { backgroundColor: colors.wash }]}>
+                        <Crown size={11} color={colors.text} />
+                        <Text style={[styles.badgeText, { color: colors.text }]}>
                           {t.circle.memberRoleOwner}
                         </Text>
                       </View>
                     ) : isAdmin ? (
-                      <View style={[styles.badge, { backgroundColor: `${colors.primary}20` }]}>
-                        <ShieldCheck size={11} color={colors.sage} />
-                        <Text style={[styles.badgeText, { color: colors.sage }]}>
+                      <View style={[styles.badge, { backgroundColor: colors.wash }]}>
+                        <ShieldCheck size={11} color={colors.subtle} />
+                        <Text style={[styles.badgeText, { color: colors.subtle }]}>
                           {t.circle.memberRoleAdmin}
                         </Text>
                       </View>
@@ -266,7 +266,7 @@ export default function CirclesTab() {
                     <View style={[styles.metaPill, { backgroundColor: colors.wash }]}>
                       <Users size={12} color={colors.subtle} />
                       <Text style={[styles.metaText, { color: colors.subtle }]}>
-                        {t.circle.membersCount.replace('{count}', String(item.memberCount || 1))}
+                        {t.circle.membersCount.replace('{count}', String(item.memberCount))}
                       </Text>
                     </View>
                   </View>

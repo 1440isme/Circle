@@ -17,7 +17,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.circle.mobile",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "Allow CIRCLE to save moments to your photo library."
       }
     },
     "android": {
@@ -37,7 +38,8 @@
       "expo-secure-store",
       "expo-camera",
       "expo-dual-camera",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

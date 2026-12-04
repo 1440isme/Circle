@@ -1,16 +1,16 @@
 ﻿import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   useWindowDimensions,
   Image as RNImage,
+  FlatList,
   ScrollView,
-  Modal,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import {
   X,
@@ -23,27 +23,40 @@ import {
   ChevronRight,
   Flame,
   Trash2,
+  Download,
+  MoreHorizontal,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { useMyMomentsQuery, useDeleteMomentMutation } from '../../hooks/use-circle-queries';
-import { getItem, setItem } from '../../services/storage';
-import { MomentEntity, SharedAlbumEntity } from '@circle/types';
-import { parseMomentPhotoParts, getMomentOsmTileUrl, resolveMomentLocationData } from '@circle/shared';
-import { getAlbumsApi, addPhotosApi } from '../../services/circle-tools.service';
+import { useMyMomentsQuery, useDeleteMomentMutation, useRetryMomentProcessingMutation } from '../../hooks/use-circle-queries';
+import { MomentEntity } from '@circle/types';
+import { getCurrentMomentStreak, getMomentDayKey, parseMomentPhotoParts, getMomentOsmTileUrl, resolveMomentLocationData, isMomentVideoUrl } from '@circle/shared';
 import { resolveMobileMediaUrl } from '../../services/api';
+import { MomentVideoPlayer } from './MomentVideoPlayer';
+import { MobileConfirmModal } from '../ui/MobileConfirmModal';
+import { getGlassTheme } from '../../constants/glass-theme';
+import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
 import { styles } from './moment-history.styles';
 
+export interface MomentImageSelection {
+  mainUrl: string;
+  pipUrl: string | null;
+  cornerIndex: number;
+  caption: string | null;
+  mediaType?: MomentEntity['mediaType'];
+  photoLibraryVideoUrl?: string;
+}
+
+export type MomentSaveResult = 'saved' | 'savedSingle' | 'savedDual' | 'dualFailed' | 'permissionDenied' | 'downloadFailed' | 'videoNotReady' | 'failed';
+
 interface MomentHistoryViewProps {
-  circleId?: string;
-  onClose?: () => void;
-  allCircleMoments?: MomentEntity[];
-  capturedPhotoUrl?: string | null;
-  containerHeight?: number;
+  circleId: string;
+  joinedAt?: string;
+  bottomClearance: number;
   viewMode?: 'month' | 'map';
   onViewModeChange?: (mode: 'month' | 'map') => void;
-  hideInternalHeader?: boolean;
+  onSaveImage: (selection: MomentImageSelection) => Promise<MomentSaveResult>;
 }
 
 interface MomentLocation {
@@ -115,7 +128,7 @@ export function getOsmTileUrl(
   return getMomentOsmTileUrl(lat, lng, zoom, isDark, MAPBOX_TOKEN);
 }
 
-export function resolveMomentLocation(
+function resolveMomentLocation(
   m: any,
   _fallbackIndex: number = 0,
   opts?: {
@@ -135,19 +148,23 @@ export function resolveMomentLocation(
 
 export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   circleId,
-  onClose,
-  allCircleMoments = [],
-  capturedPhotoUrl,
-  containerHeight,
+  joinedAt,
+  bottomClearance,
   viewMode: controlledViewMode,
   onViewModeChange,
-  hideInternalHeader = false,
+  onSaveImage,
 }) => {
-  const { colors, resolvedTheme } = useThemeStore();
+  const { colors, resolvedTheme, uiStyle } = useThemeStore();
   const { locale, t } = useLanguageStore();
   const isDark = resolvedTheme === 'dark';
+  const glass = getGlassTheme(isDark, uiStyle);
   const dateLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
+  const now = new Date();
+  const today = now.toDateString();
+  const todayKey = getMomentDayKey(now);
+  const currentMonthKey = todayKey.slice(0, 7);
   const { width: screenWidth } = useWindowDimensions();
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
 
   const [internalViewMode, setInternalViewMode] = useState<'month' | 'map'>('month');
@@ -155,208 +172,148 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   const setViewMode = onViewModeChange || setInternalViewMode;
   const [selectedDayMoments, setSelectedDayMoments] = useState<any[] | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState<number>(0);
-  const [activePinMoment, setActivePinMoment] = useState<MomentLocation | null>(null);
+  const [controlsBottom, setControlsBottom] = useState(48);
+  const positionCalendarAtEnd = useRef(true);
+  const calendarSize = useRef({ contentHeight: 0, viewportHeight: 0 });
+  const scrollCalendarToEnd = () => {
+    const { contentHeight, viewportHeight } = calendarSize.current;
+    if (positionCalendarAtEnd.current && viewportHeight > 0 && contentHeight > viewportHeight) {
+      calendarList.current?.scrollToOffset({ offset: contentHeight - viewportHeight, animated: false });
+    }
+  };
   const [activeCluster, setActiveCluster] = useState<MapClusterPin | null>(null);
-  const [selectedMonthFilter, setSelectedMonthFilter] = useState<string>('all');
+  const [lightboxActionsOpen, setLightboxActionsOpen] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [lightboxSwapped, setLightboxSwapped] = useState<boolean>(false);
-  const [isSaveAlbumModalOpen, setIsSaveAlbumModalOpen] = useState(false);
-  const [albums, setAlbums] = useState<SharedAlbumEntity[]>([]);
-  const [isLoadingAlbums, setIsLoadingAlbums] = useState(false);
-  const [isSavingPhoto, setIsSavingPhoto] = useState(false);
-
-  const effectiveCircleId = circleId || (allCircleMoments?.[0] as any)?.circleId;
-
-  const handleOpenSaveAlbumModal = async () => {
-    if (!effectiveCircleId) {
-      Alert.alert('ThÃ´ng bÃ¡o', 'KhÃ´ng tÃ¬m tháº¥y thÃ´ng tin VÃ²ng trÃ²n Ä‘á»ƒ lÆ°u album.');
-      return;
-    }
-    setIsSaveAlbumModalOpen(true);
-    setIsLoadingAlbums(true);
-    try {
-      const data = await getAlbumsApi(effectiveCircleId);
-      setAlbums(data);
-    } catch (err: any) {
-      Alert.alert('Lá»—i', err.message || 'KhÃ´ng thá»ƒ táº£i danh sÃ¡ch album');
-    } finally {
-      setIsLoadingAlbums(false);
-    }
-  };
-
-  const handleSaveToAlbum = async (albumId: string, albumTitle: string, photoUrl: string) => {
-    if (!effectiveCircleId) return;
-    setIsSavingPhoto(true);
-    try {
-      await addPhotosApi(effectiveCircleId, albumId, { photos: [{ fileUrl: photoUrl }] });
-      setIsSaveAlbumModalOpen(false);
-      Alert.alert('ThÃ nh cÃ´ng', `ÄÃ£ lÆ°u áº£nh khoáº£nh kháº¯c vÃ o Album "${albumTitle}"!`);
-    } catch (err: any) {
-      Alert.alert('Lá»—i', err.message || 'KhÃ´ng thá»ƒ lÆ°u áº£nh vÃ o album');
-    } finally {
-      setIsSavingPhoto(false);
-    }
-  };
-
-  const [lightboxConfirmMode, setLightboxConfirmMode] = useState<'delete' | 'hide' | null>(null);
+  const [confirmLightboxDelete, setConfirmLightboxDelete] = useState(false);
   const [lightboxActionError, setLightboxActionError] = useState<string | null>(null);
   const [isLightboxProcessing, setIsLightboxProcessing] = useState<boolean>(false);
   const webViewRef = useRef<WebView>(null);
+  const selectedMapPinId = useRef<string | null>(null);
+
+  const selectMapCluster = (cluster: MapClusterPin | null) => {
+    selectedMapPinId.current = cluster?.id ?? null;
+    setActiveCluster(cluster);
+    webViewRef.current?.injectJavaScript(
+      `window.selectPin?.(${JSON.stringify(selectedMapPinId.current)}); true;`,
+    );
+  };
 
   // Queries
-  const { data: myServerMoments = [] } = useMyMomentsQuery();
-  const deleteMomentMutation = useDeleteMomentMutation(null);
+  const {
+    data: myServerMoments,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isPending,
+    isError,
+    error,
+    refetch,
+  } = useMyMomentsQuery(user?.id, circleId);
+  const circleMoments = useMemo(() => myServerMoments?.filter((moment) =>
+    moment.visibilities?.some((visibility) => visibility.circleId === circleId),
+  ) ?? [], [myServerMoments, circleId]);
+  const retryProcessing = useRetryMomentProcessingMutation();
+  const processingMoments = circleMoments.filter(({ processingStatus }) =>
+    processingStatus === 'PROCESSING' || processingStatus === 'FAILED',
+  );
+  const showRequestStatus = Boolean(user?.id && (isPending || isError));
+  const showHistoryStatus = showRequestStatus || processingMoments.length > 0;
+  const deleteMomentMutation = useDeleteMomentMutation();
+  const [failedMomentToDelete, setFailedMomentToDelete] = useState<string | null>(null);
 
   const currentLightboxMoment =
     selectedDayMoments && selectedDayMoments.length > 0
       ? selectedDayMoments[activePhotoIndex]
       : null;
 
-  const isOwnLightboxMoment = Boolean(
-    currentLightboxMoment &&
-      (currentLightboxMoment.authorId === user?.id ||
-        currentLightboxMoment.author?.id === user?.id ||
-        currentLightboxMoment.userId === user?.id),
-  );
-
   const closeLightbox = () => {
+    if (isLightboxProcessing) return;
     setSelectedDayMoments(null);
-    setLightboxConfirmMode(null);
+    setLightboxActionsOpen(false);
+    setSaveNotice(null);
+    setConfirmLightboxDelete(false);
     setLightboxActionError(null);
     setIsLightboxProcessing(false);
   };
 
   const handleRequestDeleteCurrentLightboxMoment = () => {
-    if (!currentLightboxMoment || currentLightboxMoment.id === 'captured-today') return;
+    if (!user || currentLightboxMoment?.authorId !== user.id) return;
     setLightboxActionError(null);
-    setLightboxConfirmMode(isOwnLightboxMoment ? 'delete' : 'hide');
+    setConfirmLightboxDelete(true);
   };
 
   const handleConfirmLightboxAction = async () => {
-    if (!currentLightboxMoment || currentLightboxMoment.id === 'captured-today') return;
-    if (lightboxConfirmMode === 'delete') {
-      try {
-        setIsLightboxProcessing(true);
-        setLightboxActionError(null);
-        await deleteMomentMutation.mutateAsync(currentLightboxMoment.id);
-        closeLightbox();
-      } catch (err: any) {
-        setLightboxActionError(err?.message || t.moments.deleteMomentError);
-      } finally {
-        setIsLightboxProcessing(false);
-      }
-    } else if (lightboxConfirmMode === 'hide') {
-      try {
-        setIsLightboxProcessing(true);
-        setLightboxActionError(null);
-        const stored = await getItem('circle_hidden_moments');
-        const list = stored ? JSON.parse(stored) : [];
-        if (!list.includes(currentLightboxMoment.id)) {
-          list.push(currentLightboxMoment.id);
-          await setItem('circle_hidden_moments', JSON.stringify(list));
-        }
-        closeLightbox();
-      } catch (err: any) {
-        setLightboxActionError(err?.message || t.moments.deleteMomentError);
-      } finally {
-        setIsLightboxProcessing(false);
-      }
+    if (!selectedDayMoments || !user || currentLightboxMoment?.authorId !== user.id || !confirmLightboxDelete || isLightboxProcessing) return;
+
+    setIsLightboxProcessing(true);
+    setLightboxActionError(null);
+    try {
+      await deleteMomentMutation.mutateAsync(currentLightboxMoment.id);
+
+      const remaining = selectedDayMoments.filter((moment) => moment.id !== currentLightboxMoment.id);
+      setSelectedDayMoments(remaining.length ? remaining : null);
+      setActivePhotoIndex(Math.max(0, Math.min(activePhotoIndex, remaining.length - 1)));
+      setConfirmLightboxDelete(false);
+      setLightboxSwapped(false);
+      selectMapCluster(null);
+    } catch (error) {
+      setLightboxActionError(error instanceof Error ? error.message : t.moments.deleteMomentError);
+    } finally {
+      setIsLightboxProcessing(false);
     }
   };
 
-  // Combine and deduplicate moments authored by the account owner or visible in circle
   const myMoments = useMemo(() => {
-    const rawList: any[] = [];
+    if (!user?.id) return [];
 
-    if (Array.isArray(myServerMoments) && myServerMoments.length > 0) {
-      rawList.push(...myServerMoments);
+    const moments = new Map<string, NonNullable<ReturnType<typeof normalizeMoment>>>();
+    for (const item of circleMoments) {
+      if (item.processingStatus && item.processingStatus !== 'READY') continue;
+      if (item?.authorId !== user.id) continue;
+      const moment = normalizeMoment(item);
+      if (moment?.mainUrl) moments.set(moment.id, moment);
     }
-
-    if (Array.isArray(allCircleMoments) && allCircleMoments.length > 0) {
-      rawList.push(...allCircleMoments);
-    }
-
-    if (capturedPhotoUrl) {
-      rawList.push({
-        id: 'captured-today',
-        photoUrl: capturedPhotoUrl,
-        createdAt: new Date().toISOString(),
-        authorId: user?.id,
-      });
-    }
-
-    const map = new Map<string, any>();
-    for (const item of rawList) {
-      const norm = normalizeMoment(item);
-      if (norm && norm.mainUrl) {
-        map.set(norm.id, norm);
-      }
-    }
-
-    return Array.from(map.values()).sort(
-      (a, b) => b.dateObj.getTime() - a.dateObj.getTime(),
-    );
-  }, [myServerMoments, allCircleMoments, capturedPhotoUrl, user?.id]);
+    return Array.from(moments.values()).sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
+  }, [circleMoments, user?.id]);
 
   // Global set of dates (YYYY-MM-DD) that have moments
-  const allActiveDateKeys = useMemo(() => {
-    const set = new Set<string>();
-    myMoments.forEach((m) => {
-      const d = m.dateObj;
-      const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-      set.add(k);
-    });
-    return set;
-  }, [myMoments]);
+  const allActiveDateKeys = useMemo(
+    () => new Set(myMoments.map(({ dateObj }) => getMomentDayKey(dateObj))),
+    [myMoments],
+  );
 
-  // STREAK Má»šI NHáº¤T: Chá»‰ tÃ­nh vÃ  ná»‘i chuá»—i liÃªn tiáº¿p káº¿t thÃºc á»Ÿ áº£nh má»›i nháº¥t
-  // CÃ¡c chuá»—i rá»i ráº¡c cÅ© trong quÃ¡ khá»© khÃ´ng ná»‘i ("streak lÃ  cÃ¡i má»›i nháº¥t thui chá»© ko pháº£i cÃ¡i nÃ o cÅ©ng ná»‘i")
-  const latestStreakKeysSet = useMemo(() => {
-    if (allActiveDateKeys.size === 0) return new Set<string>();
-
-    const sortedDescDates = Array.from(allActiveDateKeys).sort((a, b) => b.localeCompare(a));
-    const newestDateKey = sortedDescDates[0];
-
-    const [yStr, mStr, dStr] = newestDateKey.split('-');
-    let curr = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1, parseInt(dStr, 10));
-
-    const streakKeys = [newestDateKey];
-
-    // Äi lÃ¹i tá»«ng ngÃ y vá» trÆ°á»›c:
-    while (true) {
-      curr.setDate(curr.getDate() - 1);
-      const prevKey = curr.getFullYear() + '-' + String(curr.getMonth() + 1).padStart(2, '0') + '-' + String(curr.getDate()).padStart(2, '0');
-      if (allActiveDateKeys.has(prevKey)) {
-        streakKeys.push(prevKey);
-      } else {
-        break;
-      }
-    }
-
-    // Chá»‰ khi cÃ³ tá»« 2 ngÃ y liÃªn tiáº¿p trá»Ÿ lÃªn má»›i táº¡o thÃ nh chuá»—i ná»‘i!
-    if (streakKeys.length >= 2) {
-      return new Set<string>(streakKeys);
-    }
-
-    return new Set<string>();
-  }, [allActiveDateKeys]);
+  const latestStreakKeysSet = useMemo(
+    () => getCurrentMomentStreak(allActiveDateKeys, todayKey),
+    [allActiveDateKeys, todayKey],
+  );
 
   // Group moments by Month & Year with Calendar calculation & Streak detection
   const monthlyCalendars = useMemo(() => {
-    const monthKeysSet = new Set<string>();
+    const getMonthKey = (date: Date) => getMomentDayKey(date).slice(0, 7);
+    const joinDate = joinedAt ? new Date(joinedAt) : undefined;
+    const hasJoinDate = joinDate !== undefined && Number.isFinite(joinDate.getTime());
+    const firstMonthKey = hasJoinDate
+      ? getMonthKey(joinDate)
+      : myMoments.reduce((earliest, moment) => {
+          const monthKey = getMonthKey(moment.dateObj);
+          return monthKey < earliest ? monthKey : earliest;
+        }, currentMonthKey);
+    const currentYear = Number(currentMonthKey.slice(0, 4));
+    const currentMonth = Number(currentMonthKey.slice(5, 7));
+    const month = new Date(currentYear, currentMonth - 1, 1);
+    const momentsByMonth = new Map<string, typeof myMoments>();
+    momentsByMonth.set(currentMonthKey, []);
+    month.setMonth(month.getMonth() - 1);
+    while (getMonthKey(month) >= firstMonthKey) {
+      momentsByMonth.set(getMonthKey(month), []);
+      month.setMonth(month.getMonth() - 1);
+    }
+    for (const moment of myMoments) {
+      momentsByMonth.get(getMonthKey(moment.dateObj))?.push(moment);
+    }
 
-    // Always include current month
-    const now = new Date();
-    monthKeysSet.add(now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0'));
-
-    myMoments.forEach((m) => {
-      const d = m.dateObj;
-      monthKeysSet.add(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
-    });
-
-    // Sáº¯p xáº¿p theo thá»© tá»± thá»i gian tá»± nhiÃªn: thÃ¡ng trÆ°á»›c á»Ÿ trÃªn, thÃ¡ng sau á»Ÿ dÆ°á»›i (vÃ­ dá»¥ thÃ¡ng 9 á»Ÿ trÃªn thÃ¡ng 10)
-    const sortedMonthKeys = Array.from(monthKeysSet).sort((a, b) => a.localeCompare(b));
-
-    return sortedMonthKeys.map((key) => {
+    return Array.from(momentsByMonth).reverse().map(([key, monthMoments]) => {
       const [yStr, mStr] = key.split('-');
       const year = parseInt(yStr, 10);
       const month = parseInt(mStr, 10);
@@ -367,11 +324,6 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       const totalDays = new Date(year, month, 0).getDate();
       // Monday = index 0
       const startDayIndex = (new Date(year, month - 1, 1).getDay() + 6) % 7;
-
-      const monthMoments = myMoments.filter((m) => {
-        const d = m.dateObj;
-        return d.getFullYear() === year && d.getMonth() + 1 === month;
-      });
 
       const days = [];
       let daysWithPhotosCount = 0;
@@ -386,15 +338,13 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
           daysWithPhotosCount++;
         }
 
-        const dateObj = new Date(year, month - 1, dayNum);
-        const prevDateObj = new Date(year, month - 1, dayNum - 1);
         const nextDateObj = new Date(year, month - 1, dayNum + 1);
 
         const currentKey = year + '-' + String(month).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
         const nextKey = nextDateObj.getFullYear() + '-' + String(nextDateObj.getMonth() + 1).padStart(2, '0') + '-' + String(nextDateObj.getDate()).padStart(2, '0');
 
         // CHá»ˆ THUá»˜C STREAK Náº¾U THUá»˜C CHUá»–I Má»šI NHáº¤T
-        const isPartOfStreak = hasPhotos && latestStreakKeysSet.has(currentKey);
+        const isPartOfStreak = latestStreakKeysSet.size > 1 && hasPhotos && latestStreakKeysSet.has(currentKey);
         // CHá»ˆ Ná»I Cáº¦U SANG PHáº¢I Náº¾U Cáº¢ HÃ”M NAY VÃ€ HÃ”M SAU Äá»€U THUá»˜C CHUá»–I Má»šI NHáº¤T
         const connectsRight = hasPhotos && latestStreakKeysSet.has(currentKey) && latestStreakKeysSet.has(nextKey);
 
@@ -418,7 +368,8 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
         moments: monthMoments,
       };
     });
-  }, [myMoments, latestStreakKeysSet, t]);
+  }, [myMoments, latestStreakKeysSet, currentMonthKey, joinedAt, t]);
+  const calendarList = useRef<FlatList<(typeof monthlyCalendars)[number]>>(null);
 
   // Assign location coordinates only to moments that have real GPS metadata
   const momentsWithLocations: MomentLocation[] = useMemo(() => {
@@ -448,19 +399,10 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   }, [myMoments, isDark, locale, t]);
 
   // Filtered moments on map by month
-  const mapFilteredLocations = useMemo(() => {
-    if (selectedMonthFilter === 'all') return momentsWithLocations;
-    return momentsWithLocations.filter((item) => {
-      const d = new Date(item.moment.createdAt);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      return key === selectedMonthFilter;
-    });
-  }, [momentsWithLocations, selectedMonthFilter]);
-
   // Group moments into location clusters for map view (Apple Photos Places style)
   const clusters = useMemo<MapClusterPin[]>(() => {
     const map = new Map<string, MapClusterPin>();
-    mapFilteredLocations.forEach((item) => {
+    momentsWithLocations.forEach((item) => {
       const key = `${item.name}-${item.lat.toFixed(3)}-${item.lng.toFixed(3)}`;
       const rawPinSrc =
         item.moment.photoUrl ||
@@ -486,7 +428,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       }
     });
     return Array.from(map.values());
-  }, [mapFilteredLocations]);
+  }, [momentsWithLocations]);
 
   // Leaflet HTML template for OpenStreetMap tiles map
   const mapHtml = useMemo(() => {
@@ -717,6 +659,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       window.recenter = recenter;
 
       renderPins(rawPins, null);
+      window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'MAP_READY' }));
     }
     startMap();
   </script>
@@ -727,12 +670,13 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   const handleWebViewMessage = (event: any) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
-      if (data.type === 'SELECT_PIN') {
-        const found = clusters.find((c) => c.id === data.id);
-        if (found) {
-          setActiveCluster(found);
-          webViewRef.current?.injectJavaScript(`window.selectPin('${found.id}'); true;`);
-        }
+      if (data.type === 'MAP_READY') {
+        webViewRef.current?.injectJavaScript(
+          `window.selectPin?.(${JSON.stringify(selectedMapPinId.current)}); true;`,
+        );
+      } else if (data.type === 'SELECT_PIN') {
+        const cluster = clusters.find((item) => item.id === data.id);
+        if (cluster) selectMapCluster(cluster);
       }
     } catch {}
   };
@@ -754,78 +698,143 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
-      {/* Sub-Header Toolbar with Switcher Tabs */}
-      {!hideInternalHeader && (
-        <View style={[styles.subHeader, { borderBottomColor: colors.hairline }]}>
-          <View style={styles.titleColumn}>
-            <Text style={[styles.titleText, { color: colors.text }]}>
-              {t.moments.myMomentsTitle}
-            </Text>
-            <Text style={[styles.subtitleText, { color: colors.subtle }]}>
-              {myMoments.length} {t.moments.momentsUnit}
-            </Text>
-          </View>
-
-          {/* Switcher Tabs: Month vs Map */}
-          <View style={[styles.segmentedBar, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setViewMode('month')}
-              style={[
-                styles.segmentBtn,
-                viewMode === 'month' && [styles.segmentBtnActive, { backgroundColor: colors.primary }],
-              ]}
-            >
-              <Calendar
-                size={13}
-                color={viewMode === 'month' ? colors.onPrimary : colors.subtle}
-              />
-              <Text
-                style={[
-                  styles.segmentLabel,
-                  { color: viewMode === 'month' ? colors.onPrimary : colors.subtle },
-                ]}
+      <View pointerEvents="box-none" style={styles.floatingControls}
+        onLayout={({ nativeEvent: { layout } }) => setControlsBottom(layout.y + layout.height)}>
+        <View style={[styles.segmentedBar, { backgroundColor: glass.colors.glassBgSheet, borderColor: colors.hairline }]}>
+          {([
+            { mode: 'month', Icon: Calendar, label: t.moments.timeMode },
+            { mode: 'map', Icon: MapIcon, label: t.moments.locationMode },
+          ] as const).map(({ mode, Icon, label }) => {
+            const selected = viewMode === mode;
+            const color = selected ? colors.onPrimary : colors.subtle;
+            return (
+              <TouchableOpacity
+                key={mode}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (mode !== viewMode && mode === 'month') {
+                    positionCalendarAtEnd.current = true;
+                    calendarSize.current = { contentHeight: 0, viewportHeight: 0 };
+                  }
+                  setViewMode(mode);
+                }}
+                hitSlop={{ top: 6, bottom: 6 }}
+                style={[styles.segmentBtn, selected && { backgroundColor: colors.primary }]}
               >
-                {t.moments.calendarMode}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setViewMode('map')}
-              style={[
-                styles.segmentBtn,
-                viewMode === 'map' && [styles.segmentBtnActive, { backgroundColor: colors.primary }],
-              ]}
-            >
-              <MapIcon
-                size={13}
-                color={viewMode === 'map' ? colors.onPrimary : colors.subtle}
-              />
-              <Text
-                style={[
-                  styles.segmentLabel,
-                  { color: viewMode === 'map' ? colors.onPrimary : colors.subtle },
-                ]}
-              >
-                {t.moments.placesMode}
-              </Text>
-            </TouchableOpacity>
-          </View>
+                <Icon size={14} color={color} />
+                <Text style={[styles.segmentLabel, { color }]}>{label}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
-      )}
+      </View>
 
       {/* =========================================================================
           MODE 1: CALENDAR GRID WITH STREAK CONNECTORS & STACK THUMBNAILS
          ========================================================================= */}
+      {showRequestStatus && (
+        <View style={{ paddingHorizontal: 14, paddingTop: controlsBottom + 8, alignItems: 'center' }}>
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>
+            {isError ? error?.message || t.common.unknownError : t.common.loading}
+          </Text>
+          {isError && (
+            <TouchableOpacity accessibilityRole="button" onPress={() => void refetch()}
+              style={{ minHeight: 48, justifyContent: 'center' }}>
+              <Text style={{ color: colors.primary }}>{t.common.retry}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+      {processingMoments.length > 0 && (
+        <View style={{ paddingHorizontal: 14, paddingTop: showRequestStatus ? 0 : controlsBottom + 8 }}>
+          <ScrollView style={{ maxHeight: 144, flexGrow: 0 }} nestedScrollEnabled>
+            {processingMoments.map((moment) => (
+              <View key={moment.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 6 }}>
+                <Text accessibilityLiveRegion="polite" style={{ color: colors.text, flex: 1 }}>
+                  {moment.processingStatus === 'FAILED' ? t.moments.processingFailed : t.moments.processing}
+                </Text>
+                {moment.processingStatus === 'FAILED' && (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <TouchableOpacity accessibilityRole="button" disabled={retryProcessing.isPending || deleteMomentMutation.isPending}
+                      onPress={() => retryProcessing.mutate(moment.id)} style={{ padding: 8, minHeight: 48, justifyContent: 'center' }}>
+                      <Text style={{ color: colors.primary }}>{t.moments.retryProcessing}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="button" disabled={retryProcessing.isPending || deleteMomentMutation.isPending}
+                      onPress={() => {
+                        deleteMomentMutation.reset();
+                        setFailedMomentToDelete(moment.id);
+                      }} style={{ padding: 8, minHeight: 48, minWidth: 48, justifyContent: 'center' }}>
+                      <Text style={{ color: colors.danger }}>{t.common.delete}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            ))}
+          </ScrollView>
+          <MobileConfirmModal
+            visible={failedMomentToDelete !== null}
+            title={t.moments.deleteTitle}
+            description={t.moments.deleteConfirm}
+            confirmLabel={t.common.delete}
+            isLoading={deleteMomentMutation.isPending}
+            onClose={() => setFailedMomentToDelete(null)}
+            onConfirm={() => {
+              if (!failedMomentToDelete || deleteMomentMutation.isPending) return;
+              deleteMomentMutation.mutate(failedMomentToDelete, { onSuccess: () => setFailedMomentToDelete(null) });
+            }}
+          >
+            {deleteMomentMutation.isError ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{t.moments.deleteMomentError}</Text> : undefined}
+          </MobileConfirmModal>
+        </View>
+      )}
       {viewMode === 'month' && (
-        <ScrollView
-          style={styles.monthScrollView}
-          contentContainerStyle={styles.monthContentContainer}
+        <FlatList
+          ref={calendarList}
+          data={monthlyCalendars}
+          keyExtractor={(calendar) => calendar.key}
+          onLayout={({ nativeEvent: { layout } }) => {
+            calendarSize.current.viewportHeight = layout.height;
+            if (monthlyCalendars.length > 1) scrollCalendarToEnd();
+          }}
+          onContentSizeChange={(_, height) => {
+            calendarSize.current.contentHeight = height;
+            if (monthlyCalendars.length > 1) scrollCalendarToEnd();
+          }}
+          onScrollBeginDrag={() => { positionCalendarAtEnd.current = false; }}
+          initialNumToRender={3}
+          windowSize={5}
+          style={[styles.monthScrollView, { marginBottom: bottomClearance }]}
+          contentContainerStyle={[styles.monthContentContainer, { paddingTop: showHistoryStatus ? 8 : controlsBottom + 8 }]}
           showsVerticalScrollIndicator={false}
-        >
-          {monthlyCalendars.map((cal) => (
-            <View key={cal.key} style={styles.calendarCard}>
+          onStartReached={() => {
+            if (hasNextPage && !isFetchingNextPage) void fetchNextPage({ cancelRefetch: false });
+          }}
+          onStartReachedThreshold={0.25}
+          ListFooterComponent={
+            <View style={styles.basicSummaryRow}>
+              {/* Pill 1: Photo icon + Total */}
+              <View style={[styles.basicStatPill, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+                <ImageIcon size={16} color={colors.sage} />
+                <Text style={[styles.basicStatNumber, { color: colors.text }]}>
+                  {myMoments.length}
+                </Text>
+              </View>
+
+              {/* Pill 2: Streak flame + Count */}
+              <View style={[styles.basicStatPill, { backgroundColor: colors.surface, borderColor: latestStreakKeysSet.size >= 2 ? colors.sage : colors.hairline }]}>
+                <Flame size={16} color={latestStreakKeysSet.size >= 2 ? colors.danger : colors.subtle} />
+                <Text style={[styles.basicStatNumber, { color: latestStreakKeysSet.size >= 2 ? colors.danger : colors.text }]}>
+                  {latestStreakKeysSet.size}
+                </Text>
+              </View>
+            </View>
+          }
+          ListHeaderComponent={
+            isFetchingNextPage ? <ActivityIndicator color={colors.primary} accessibilityLabel={t.common.loading} /> : undefined
+          }
+          renderItem={({ item: cal }) => (
+            <View style={styles.calendarCard}>
               {/* Month Card Header */}
               <View style={styles.calendarHeaderRow}>
                 <View style={styles.calendarTitleWrap}>
@@ -833,17 +842,8 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                     {cal.label}
                   </Text>
                   <Text style={[styles.calendarSubStats, { color: colors.subtle }]}>
-                    {cal.daysWithPhotosCount} {t.moments.activeDaysUnit} â€¢ {cal.totalPhotos}{' '}
-                    {t.moments.photosUnit}
+                    {`${cal.daysWithPhotosCount} ${t.moments.activeDaysUnit}, ${cal.totalPhotos} ${t.moments.momentsUnit}`}
                   </Text>
-                </View>
-
-                <View style={styles.headerBadgesRow}>
-                  <View style={[styles.monthBadge, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}>
-                    <Text style={[styles.monthBadgeText, { color: colors.text }]}>
-                      {cal.totalPhotos} {t.moments.photosUnit}
-                    </Text>
-                  </View>
                 </View>
               </View>
 
@@ -875,10 +875,11 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
 
                 {/* Actual Month Days */}
                 {cal.days.map((dayItem) => {
+                  const dayDate = new Date(cal.year, cal.month - 1, dayItem.day);
+                  const isToday = dayDate.toDateString() === today;
                   const hasPhotos = dayItem.moments.length > 0;
                   const latestPhoto = hasPhotos ? dayItem.moments[0] : null;
                   const mainUrl = latestPhoto?.mainUrl || parseDualPhotos(latestPhoto?.photoUrl || (latestPhoto as any)?.imageUrl || (latestPhoto as any)?.mediaUrl).mainUrl;
-                  const isMultiple = dayItem.moments.length > 1;
                   const isPartOfStreak = Boolean(dayItem.isPartOfStreak);
 
                   if (!hasPhotos) {
@@ -891,7 +892,8 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                             width: cellWidth,
                             height: cellWidth,
                             backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
-                            borderColor: colors.hairline,
+                            borderColor: isToday ? colors.primary : colors.hairline,
+                            borderWidth: isToday ? 2 : 1,
                           },
                         ]}
                       >
@@ -910,10 +912,10 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                       activeOpacity={0.85}
                       onPress={() => {
                         setLightboxSwapped(false);
-                        setLightboxConfirmMode(null);
+                        setConfirmLightboxDelete(false);
                         setLightboxActionError(null);
                         setActivePhotoIndex(0);
-                        setSelectedDayMoments(dayItem.moments);
+                        setSelectedDayMoments([...dayItem.moments].reverse());
                       }}
                       style={[styles.photoDayCell, { width: cellWidth, height: cellWidth }]}
                     >
@@ -940,8 +942,8 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                             width: cellWidth,
                             height: cellWidth,
                             backgroundColor: colors.surface,
-                            borderColor: isPartOfStreak ? colors.primary : colors.hairline,
-                            borderWidth: isPartOfStreak ? 2.5 : 1,
+                            borderColor: isToday || isPartOfStreak ? colors.primary : colors.hairline,
+                            borderWidth: isToday || isPartOfStreak ? 2.5 : 1,
                           },
                           isPartOfStreak && {
                             shadowColor: colors.primary,
@@ -969,42 +971,14 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                             <Flame size={8} color={colors.onPrimary} />
                           </View>
                         )}
-
-                        {/* Multiple Photos Badge: "+5" */}
-                        {isMultiple && (
-                          <View style={[styles.multipleBadge, { backgroundColor: isDark ? 'rgba(0,0,0,0.75)' : 'rgba(30,30,30,0.85)' }]}>
-                            <Text style={[styles.multipleBadgeText, { color: '#FFFFFF' }]}>
-                              +{dayItem.moments.length}
-                            </Text>
-                          </View>
-                        )}
                       </View>
                     </TouchableOpacity>
                   );
                 })}
               </View>
             </View>
-          ))}
-
-          {/* Summary footer pills */}
-          <View style={styles.basicSummaryRow}>
-            {/* Pill 1: Photo icon + Total */}
-            <View style={[styles.basicStatPill, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-              <ImageIcon size={16} color={colors.sage} />
-              <Text style={[styles.basicStatNumber, { color: colors.text }]}>
-                {myMoments.length}
-              </Text>
-            </View>
-
-            {/* Pill 2: Streak flame + Count */}
-            <View style={[styles.basicStatPill, { backgroundColor: colors.surface, borderColor: latestStreakKeysSet.size >= 2 ? colors.sage : colors.hairline }]}>
-              <Flame size={16} color={latestStreakKeysSet.size >= 2 ? colors.danger : colors.subtle} />
-              <Text style={[styles.basicStatNumber, { color: latestStreakKeysSet.size >= 2 ? colors.danger : colors.text }]}>
-                {latestStreakKeysSet.size}
-              </Text>
-            </View>
-          </View>
-        </ScrollView>
+          )}
+        />
       )}
 
       {/* =========================================================================
@@ -1012,56 +986,6 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
          ========================================================================= */}
       {viewMode === 'map' && (
         <View style={styles.mapRoot}>
-          {/* Top Month Filter Horizon Scroll */}
-          <View style={[styles.mapFilterStrip, { borderBottomColor: colors.hairline }]}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mapFilterScroll}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => setSelectedMonthFilter('all')}
-                style={[
-                  styles.filterPill,
-                  {
-                    backgroundColor: selectedMonthFilter === 'all' ? colors.primary : colors.surface,
-                    borderColor: colors.hairline,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterPillText,
-                    { color: selectedMonthFilter === 'all' ? colors.onPrimary : colors.text },
-                  ]}
-                >
-                  {t.common.all} ({momentsWithLocations.length})
-                </Text>
-              </TouchableOpacity>
-
-              {monthlyCalendars.map((cal) => (
-                <TouchableOpacity
-                  key={cal.key}
-                  activeOpacity={0.8}
-                  onPress={() => setSelectedMonthFilter(cal.key)}
-                  style={[
-                    styles.filterPill,
-                    {
-                      backgroundColor: selectedMonthFilter === cal.key ? colors.primary : colors.surface,
-                      borderColor: colors.hairline,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.filterPillText,
-                      { color: selectedMonthFilter === cal.key ? colors.onPrimary : colors.text },
-                    ]}
-                  >
-                    {cal.label} ({cal.totalPhotos})
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-
           {/* Real Interactive Leaflet / CartoDB Map via WebView */}
           <View style={styles.mapWebViewContainer}>
             <WebView
@@ -1084,8 +1008,8 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityLabel={t.moments.recenterMap}
                 onPress={() => {
-                  webViewRef.current?.injectJavaScript('window.recenter(); true;');
-                  setActiveCluster(null);
+                  selectMapCluster(null);
+                  webViewRef.current?.injectJavaScript('window.recenter?.(); true;');
                 }}
                 style={[
                   styles.mapControlBtn,
@@ -1101,7 +1025,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
               <View
                 style={[
                   styles.pinBottomCard,
-                  { backgroundColor: colors.surface, borderColor: colors.hairline },
+                  { backgroundColor: colors.surface, borderColor: colors.primary, bottom: bottomInset + 76 },
                 ]}
               >
                 <View style={styles.pinCardContent}>
@@ -1137,7 +1061,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                     activeOpacity={0.8}
                     onPress={() => {
                       setLightboxSwapped(false);
-                      setLightboxConfirmMode(null);
+                      setConfirmLightboxDelete(false);
                       setLightboxActionError(null);
                       setActivePhotoIndex(0);
                       setSelectedDayMoments(activeCluster.moments);
@@ -1156,8 +1080,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   accessibilityLabel={t.common.close}
                   onPress={() => {
-                    setActiveCluster(null);
-                    webViewRef.current?.injectJavaScript('window.selectPin(null); true;');
+                    selectMapCluster(null);
                   }}
                   style={styles.pinCardCloseBtn}
                 >
@@ -1173,312 +1096,322 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
           FULL-SCREEN PHOTO DETAIL LIGHTBOX MODAL (SUPPORTS SWIPING DAY PHOTOS)
          ========================================================================= */}
       {selectedDayMoments && selectedDayMoments.length > 0 && (
-        <Modal
-          visible={Boolean(selectedDayMoments)}
-          animationType="fade"
-          transparent
-          onRequestClose={closeLightbox}
+        <MobileMediaPreview
+          visible
+          layout="card"
+          onClose={closeLightbox}
+          closeDisabled={isLightboxProcessing}
+          header={
+            <View>
+              <Text style={styles.detailDateText}>
+                {new Date(selectedDayMoments[activePhotoIndex]!.createdAt).toLocaleDateString(dateLocale, {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </Text>
+              {selectedDayMoments.length > 1 && (
+                <Text style={styles.detailMultiCountText}>
+                  {t.moments.photoCounterOfTotal
+                    .replace('{current}', String(activePhotoIndex + 1))
+                    .replace('{total}', String(selectedDayMoments.length))}
+                </Text>
+              )}
+            </View>
+          }
+          actions={
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t.chat.moreActions}
+              accessibilityState={{ expanded: lightboxActionsOpen }}
+              disabled={isLightboxProcessing}
+              onPress={() => setLightboxActionsOpen((open) => !open)}
+              style={mobilePreviewActionStyle}
+            >
+              <MoreHorizontal size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          }
         >
-          <View style={styles.detailBackdrop}>
-            <View style={styles.detailCardWrapper}>
-              {/* Header Bar */}
-              <View style={[styles.detailHeaderBar, { width: screenWidth - 36 }]}>
-                <View>
-                  <Text style={styles.detailDateText}>
-                    {new Date(selectedDayMoments[activePhotoIndex]!.createdAt).toLocaleDateString(dateLocale, {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+          {lightboxActionsOpen && currentLightboxMoment && (
+            <View style={[styles.detailActionMenu, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={isLightboxProcessing}
+                style={styles.detailActionRow}
+                onPress={async () => {
+                  const { mainUrl, pipUrl, cornerIndex } = parseDualPhotos(currentLightboxMoment.photoUrl);
+                  setLightboxActionsOpen(false);
+                  setSaveNotice(null);
+                  setLightboxActionError(null);
+                  setIsLightboxProcessing(true);
+                  const saved = await onSaveImage({
+                    mainUrl: lightboxSwapped ? pipUrl || mainUrl : mainUrl,
+                    pipUrl: lightboxSwapped ? mainUrl : pipUrl,
+                    cornerIndex,
+                    caption: currentLightboxMoment.caption || null,
+                    mediaType: currentLightboxMoment.mediaType,
+                    photoLibraryVideoUrl: currentLightboxMoment.photoLibraryVideoUrl,
+                  });
+                  setIsLightboxProcessing(false);
+                  if (saved === 'saved') setSaveNotice(t.moments.saveToDeviceSuccess);
+                  if (saved === 'savedSingle') setSaveNotice(t.moments.singleSaveSuccess);
+                  if (saved === 'savedDual') setSaveNotice(t.moments.dualSaveSuccess);
+                  if (saved === 'dualFailed') setLightboxActionError(t.moments.dualSaveFailed);
+                  if (saved === 'videoNotReady') setLightboxActionError(t.moments.saveVideoNotReady);
+                  if (saved === 'permissionDenied') setLightboxActionError(t.moments.libraryPermissionMsg);
+                  if (saved === 'downloadFailed') setLightboxActionError(t.moments.saveDownloadError);
+                  if (saved === 'failed') setLightboxActionError(t.moments.saveToDeviceError);
+                }}
+              >
+                <Download size={16} color={colors.text} />
+                <Text style={{ color: colors.text }}>{t.common.save}</Text>
+              </TouchableOpacity>
+              {user && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={styles.detailActionRow}
+                  onPress={() => {
+                    setLightboxActionsOpen(false);
+                    handleRequestDeleteCurrentLightboxMoment();
+                  }}
+                >
+                  <Trash2 size={16} color={colors.danger} />
+                  <Text style={{ color: colors.danger }}>{t.common.delete}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+          {saveNotice && (
+            <Text accessibilityRole="alert" style={[styles.saveNotice, { color: colors.text, backgroundColor: colors.surface }]}>
+              {saveNotice}
+            </Text>
+          )}
+
+          {/* Inline 2-step confirmation & error pill inside lightbox */}
+          {(confirmLightboxDelete || lightboxActionError) && (
+            <View
+              style={[
+                styles.lightboxInlineBar,
+                {
+                  width: screenWidth - 36,
+                  backgroundColor: colors.surface,
+                  borderColor: lightboxActionError ? colors.danger : colors.hairline,
+                },
+              ]}
+            >
+              <Text style={[styles.lightboxInlineText, { color: lightboxActionError ? colors.danger : colors.text }]}>
+                {lightboxActionError
+                  ? lightboxActionError
+                  : t.moments.deleteForeverConfirm}
+              </Text>
+
+              {lightboxActionError ? (
+                <TouchableOpacity
+                  onPress={() => setLightboxActionError(null)}
+                  style={[styles.lightboxInlineBtn, { borderColor: colors.hairline, borderWidth: 1 }]}
+                >
+                  <Text style={[styles.lightboxInlineBtnText, { color: colors.text }]}>
+                    {t.common.dismiss}
                   </Text>
-                  {selectedDayMoments.length > 1 && (
-                    <Text style={styles.detailMultiCountText}>
-                      {t.moments.photoCounterOfTotal
-                        .replace('{current}', String(activePhotoIndex + 1))
-                        .replace('{total}', String(selectedDayMoments.length))}
+                </TouchableOpacity>
+              ) : (
+                <View style={styles.lightboxInlineActions}>
+                  <TouchableOpacity
+                    disabled={isLightboxProcessing}
+                    onPress={() => setConfirmLightboxDelete(false)}
+                    style={[styles.lightboxInlineBtn, { borderColor: colors.hairline, borderWidth: 1 }]}
+                  >
+                    <Text style={[styles.lightboxInlineBtnText, { color: colors.subtle }]}>
+                      {t.common.cancel}
                     </Text>
-                  )}
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    disabled={isLightboxProcessing}
+                    onPress={handleConfirmLightboxAction}
+                    style={[styles.lightboxInlineBtn, { backgroundColor: '#DC2626' }]}
+                  >
+                    {isLightboxProcessing ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={[styles.lightboxInlineBtnText, { color: '#FFFFFF' }]}>
+                        {t.common.delete}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
+
+          {/* Media Container 1:1 Square Card */}
+          {(() => {
+            const currentMoment = selectedDayMoments[activePhotoIndex]!;
+            const rawMomentSrc = currentMoment.photoUrl || (currentMoment as any)?.imageUrl || (currentMoment as any)?.mediaUrl;
+            const { mainUrl, pipUrl } = parseDualPhotos(rawMomentSrc);
+            const displayMain = lightboxSwapped ? pipUrl || mainUrl : mainUrl;
+            const displayPip = lightboxSwapped ? mainUrl : pipUrl;
+            const cardDim = screenWidth - 36;
+
+            return (
+              <View style={[styles.detailPhotoContainer, { width: cardDim, height: cardDim }]}>
+                {isMomentVideoUrl(displayMain, currentMoment.mediaType) ? (
+                  <MomentVideoPlayer uri={displayMain} style={styles.detailMainImage} />
+                ) : (
+                  <RNImage
+                    source={{ uri: displayMain }}
+                    style={styles.detailMainImage}
+                    resizeMode="cover"
+                  />
+                )}
+
+                {/* Dual PiP Floating Window */}
+                {displayPip && (
+                  <TouchableOpacity
+                    activeOpacity={0.9}
+                    onPress={() => setLightboxSwapped(!lightboxSwapped)}
+                    style={styles.detailPipWindow}
+                  >
+                    <RNImage
+                      source={{ uri: displayPip }}
+                      style={styles.detailPipImage}
+                      resizeMode="cover"
+                    />
+                  </TouchableOpacity>
+                )}
+
+                {/* Caption Overlay */}
+                {currentMoment.caption && (
+                  <View style={styles.detailCaptionBox}>
+                    <Text style={styles.detailCaptionText}>{currentMoment.caption}</Text>
+                  </View>
+                )}
+
+                {/* Navigation Arrows if Day has Multiple Photos */}
+                {selectedDayMoments.length > 1 && (
+                  <>
+                    {activePhotoIndex > 0 && (
+                      <TouchableOpacity
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        disabled={isLightboxProcessing}
+                        accessibilityLabel={t.moments.prevStory}
+                        onPress={() => {
+                          setLightboxSwapped(false);
+                          setLightboxActionsOpen(false);
+                          setSaveNotice(null);
+                          setConfirmLightboxDelete(false);
+                          setLightboxActionError(null);
+                          setActivePhotoIndex((prev) => Math.max(prev - 1, 0));
+                        }}
+                        style={[styles.navArrowBtn, { left: 10 }]}
+                      >
+                        <ChevronLeft size={20} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    )}
+                    {activePhotoIndex < selectedDayMoments.length - 1 && (
+                      <TouchableOpacity
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        disabled={isLightboxProcessing}
+                        accessibilityLabel={t.moments.nextStory}
+                        onPress={() => {
+                          setLightboxSwapped(false);
+                          setLightboxActionsOpen(false);
+                          setSaveNotice(null);
+                          setConfirmLightboxDelete(false);
+                          setLightboxActionError(null);
+                          setActivePhotoIndex((prev) => Math.min(prev + 1, selectedDayMoments.length - 1));
+                        }}
+                        style={[styles.navArrowBtn, { right: 10 }]}
+                      >
+                        <ChevronRight size={20} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    )}
+                  </>
+                )}
+              </View>
+            );
+          })()}
+
+          {/* Mini Map Location Card below Photo */}
+          {(() => {
+            const currentMoment = selectedDayMoments[activePhotoIndex]!;
+            const locInfo = resolveMomentLocation(currentMoment, activePhotoIndex, {
+              fallbackName: t.moments.capturedLocation,
+              fallbackAddress: t.moments.capturedAreaFallback,
+              isDark,
+              locale,
+            });
+
+            if (!locInfo) return <View style={styles.detailLocationSlot} />;
+
+            return (
+              <View
+                style={[
+                  styles.detailLocationCard,
+                  {
+                    width: screenWidth - 36,
+                    backgroundColor: colors.surface,
+                    borderColor: colors.hairline,
+                  },
+                ]}
+              >
+                {/* Left: Mini Map Image Tile snippet with Pin */}
+                <View style={[styles.detailMiniMapWrap, { backgroundColor: colors.elevated }]}>
+                  <RNImage
+                    source={{ uri: locInfo.staticMapUrl }}
+                    style={styles.detailMiniMapImg}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.detailMiniMapCenterPin}>
+                    <View style={[styles.detailMiniMapPinCircle, { backgroundColor: colors.primary, borderColor: colors.onPrimary }]}>
+                      <MapPin size={11} color={colors.onPrimary} />
+                    </View>
+                  </View>
                 </View>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  {currentLightboxMoment?.id !== 'captured-today' && (
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityLabel={isOwnLightboxMoment ? t.moments.deleteMomentForeverAction : t.moments.deleteForMeAction}
-                      onPress={handleRequestDeleteCurrentLightboxMoment}
-                      style={styles.detailDeleteBtn}
+                {/* Right: Location & Address text column */}
+                <View style={styles.detailLocationInfoCol}>
+                  <View style={styles.detailLocationTitleRow}>
+                    <MapPin size={13} color={colors.sage} />
+                    <Text
+                      style={[styles.detailLocationTitle, { color: colors.text }]}
+                      numberOfLines={1}
                     >
-                      <Trash2 size={16} color="#FCA5A5" />
-                    </TouchableOpacity>
-                  )}
+                      {locInfo.name}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[styles.detailLocationAddress, { color: colors.subtle }]}
+                    numberOfLines={1}
+                  >
+                    {locInfo.address}
+                  </Text>
 
                   <TouchableOpacity
+                    activeOpacity={0.8}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    accessibilityLabel={t.common.close}
-                    onPress={closeLightbox}
-                    style={styles.detailCloseBtn}
+                    onPress={() => {
+                      const cluster = clusters.find((item) =>
+                        item.moments.some((moment) => moment.id === currentMoment.id),
+                      );
+                      closeLightbox();
+                      selectMapCluster(cluster ?? null);
+                      setViewMode('map');
+                    }}
+                    style={styles.detailViewMapLink}
                   >
-                    <X size={20} color="#FFFFFF" />
+                    <Text style={[styles.detailViewMapLinkText, { color: colors.sage }]}>
+                      {t.moments.viewOnLargeMap}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
+            );
+          })()}
 
-              {/* Inline 2-step confirmation & error pill inside lightbox */}
-              {(lightboxConfirmMode || lightboxActionError) && (
-                <View
-                  style={[
-                    styles.lightboxInlineBar,
-                    {
-                      width: screenWidth - 36,
-                      backgroundColor: colors.surface,
-                      borderColor: lightboxActionError ? colors.danger : colors.hairline,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.lightboxInlineText, { color: lightboxActionError ? colors.danger : colors.text }]}>
-                    {lightboxActionError
-                      ? lightboxActionError
-                      : lightboxConfirmMode === 'delete'
-                      ? t.moments.deleteForeverConfirm
-                      : t.moments.hideMomentConfirm}
-                  </Text>
-
-                  {lightboxActionError ? (
-                    <TouchableOpacity
-                      onPress={() => setLightboxActionError(null)}
-                      style={[styles.lightboxInlineBtn, { borderColor: colors.hairline, borderWidth: 1 }]}
-                    >
-                      <Text style={[styles.lightboxInlineBtnText, { color: colors.text }]}>
-                        {t.common.dismiss}
-                      </Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <View style={styles.lightboxInlineActions}>
-                      <TouchableOpacity
-                        disabled={isLightboxProcessing}
-                        onPress={() => setLightboxConfirmMode(null)}
-                        style={[styles.lightboxInlineBtn, { borderColor: colors.hairline, borderWidth: 1 }]}
-                      >
-                        <Text style={[styles.lightboxInlineBtnText, { color: colors.subtle }]}>
-                          {t.common.cancel}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        disabled={isLightboxProcessing}
-                        onPress={handleConfirmLightboxAction}
-                        style={[styles.lightboxInlineBtn, { backgroundColor: '#DC2626' }]}
-                      >
-                        {isLightboxProcessing ? (
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                        ) : (
-                          <Text style={[styles.lightboxInlineBtnText, { color: '#FFFFFF' }]}>
-                            {lightboxConfirmMode === 'delete'
-                              ? t.moments.deleteMomentForeverAction
-                              : t.moments.deleteForMeAction}
-                          </Text>
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </View>
-              )}
-
-              {/* Media Container 1:1 Square Card */}
-              {(() => {
-                const currentMoment = selectedDayMoments[activePhotoIndex]!;
-                const rawMomentSrc = currentMoment.photoUrl || (currentMoment as any)?.imageUrl || (currentMoment as any)?.mediaUrl;
-                const { mainUrl, pipUrl } = parseDualPhotos(rawMomentSrc);
-                const displayMain = lightboxSwapped ? pipUrl || mainUrl : mainUrl;
-                const displayPip = lightboxSwapped ? mainUrl : pipUrl;
-                const cardDim = screenWidth - 36;
-
-                return (
-                  <View style={[styles.detailPhotoContainer, { width: cardDim, height: cardDim }]}>
-                    <RNImage
-                      source={{ uri: displayMain }}
-                      style={styles.detailMainImage}
-                      resizeMode="cover"
-                    />
-
-                    {/* Dual PiP Floating Window */}
-                    {displayPip && (
-                      <TouchableOpacity
-                        activeOpacity={0.9}
-                        onPress={() => setLightboxSwapped(!lightboxSwapped)}
-                        style={styles.detailPipWindow}
-                      >
-                        <RNImage
-                          source={{ uri: displayPip }}
-                          style={styles.detailPipImage}
-                          resizeMode="cover"
-                        />
-                      </TouchableOpacity>
-                    )}
-
-                    {/* Caption Overlay */}
-                    {currentMoment.caption && (
-                      <View style={styles.detailCaptionBox}>
-                        <Text style={styles.detailCaptionText}>{currentMoment.caption}</Text>
-                      </View>
-                    )}
-
-                    {/* Navigation Arrows if Day has Multiple Photos */}
-                    {selectedDayMoments.length > 1 && (
-                      <>
-                        {activePhotoIndex > 0 && (
-                          <TouchableOpacity
-                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                            accessibilityLabel={t.moments.prevStory}
-                            onPress={() => {
-                              setLightboxSwapped(false);
-                              setLightboxConfirmMode(null);
-                              setLightboxActionError(null);
-                              setActivePhotoIndex((prev) => Math.max(prev - 1, 0));
-                            }}
-                            style={[styles.navArrowBtn, { left: 10 }]}
-                          >
-                            <ChevronLeft size={20} color="#FFFFFF" />
-                          </TouchableOpacity>
-                        )}
-                        {activePhotoIndex < selectedDayMoments.length - 1 && (
-                          <TouchableOpacity
-                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                            accessibilityLabel={t.moments.nextStory}
-                            onPress={() => {
-                              setLightboxSwapped(false);
-                              setLightboxConfirmMode(null);
-                              setLightboxActionError(null);
-                              setActivePhotoIndex((prev) => Math.min(prev + 1, selectedDayMoments.length - 1));
-                            }}
-                            style={[styles.navArrowBtn, { right: 10 }]}
-                          >
-                            <ChevronRight size={20} color="#FFFFFF" />
-                          </TouchableOpacity>
-                        )}
-                      </>
-                    )}
-                  </View>
-                );
-              })()}
-
-              {/* Mini Map Location Card below Photo */}
-              {(() => {
-                const currentMoment = selectedDayMoments[activePhotoIndex]!;
-                const locInfo = resolveMomentLocation(currentMoment, activePhotoIndex, {
-                  fallbackName: t.moments.capturedLocation,
-                  fallbackAddress: t.moments.capturedAreaFallback,
-                  isDark,
-                  locale,
-                });
-
-                if (!locInfo) {
-                  return (
-                    <View
-                      style={[
-                        styles.detailLocationCard,
-                        {
-                          width: screenWidth - 36,
-                          backgroundColor: colors.surface,
-                          borderColor: colors.hairline,
-                          paddingVertical: 12,
-                          paddingHorizontal: 14,
-                        },
-                      ]}
-                    >
-                      <MapPin size={14} color={colors.subtle} />
-                      <Text style={[styles.detailLocationAddress, { color: colors.subtle, marginLeft: 8 }]}>
-                        {t.moments.noLocationData}
-                      </Text>
-                    </View>
-                  );
-                }
-
-                return (
-                  <View
-                    style={[
-                      styles.detailLocationCard,
-                      {
-                        width: screenWidth - 36,
-                        backgroundColor: colors.surface,
-                        borderColor: colors.hairline,
-                      },
-                    ]}
-                  >
-                    {/* Left: Mini Map Image Tile snippet with Pin */}
-                    <View style={[styles.detailMiniMapWrap, { backgroundColor: colors.elevated }]}>
-                      <RNImage
-                        source={{ uri: locInfo.staticMapUrl }}
-                        style={styles.detailMiniMapImg}
-                        resizeMode="cover"
-                      />
-                      <View style={styles.detailMiniMapCenterPin}>
-                        <View style={[styles.detailMiniMapPinCircle, { backgroundColor: colors.primary, borderColor: colors.onPrimary }]}>
-                          <MapPin size={11} color={colors.onPrimary} />
-                        </View>
-                      </View>
-                    </View>
-
-                    {/* Right: Location & Address text column */}
-                    <View style={styles.detailLocationInfoCol}>
-                      <View style={styles.detailLocationTitleRow}>
-                        <MapPin size={13} color={colors.sage} />
-                        <Text
-                          style={[styles.detailLocationTitle, { color: colors.text }]}
-                          numberOfLines={1}
-                        >
-                          {locInfo.name}
-                        </Text>
-                      </View>
-                      <Text
-                        style={[styles.detailLocationAddress, { color: colors.subtle }]}
-                        numberOfLines={1}
-                      >
-                        {locInfo.address}
-                      </Text>
-
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        onPress={() => {
-                          closeLightbox();
-                          setViewMode('map');
-                          setTimeout(() => {
-                            webViewRef.current?.injectJavaScript(`window.selectPin && window.selectPin('${locInfo.id}'); true;`);
-                          }, 500);
-                        }}
-                        style={styles.detailViewMapLink}
-                      >
-                        <Text style={[styles.detailViewMapLinkText, { color: colors.sage }]}>
-                          {t.moments.viewOnLargeMap}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                );
-              })()}
-
-              {/* Reactions Footer */}
-              {Array.isArray(selectedDayMoments[activePhotoIndex]?.reactions) &&
-                selectedDayMoments[activePhotoIndex]!.reactions!.length > 0 && (
-                  <View style={styles.detailReactionsRow}>
-                    <Text style={styles.detailReactionsText}>
-                      {t.moments.reactionSummaryFromFriends.replace(
-                        '{count}',
-                        String(selectedDayMoments[activePhotoIndex]!.reactions!.length),
-                      )}
-                    </Text>
-                  </View>
-                )}
-            </View>
-          </View>
-        </Modal>
+        </MobileMediaPreview>
       )}
     </View>
   );
 };
-
-export const MomentHistoryModal = MomentHistoryView;
-

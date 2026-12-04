@@ -78,6 +78,7 @@ export class ApiError extends Error {
 interface RequestOptions extends RequestInit {
   skipAuth?: boolean;
   retryCount?: number;
+  onResponse?: (response: Response) => void;
 }
 
 let isRefreshing = false;
@@ -121,7 +122,7 @@ export async function mobileApiRequest<T>(
   endpoint: string,
   options: RequestOptions = {},
 ): Promise<ApiResponse<T>> {
-  const { skipAuth = false, retryCount = 0, headers = {}, ...customConfig } = options;
+  const { skipAuth = false, retryCount = 0, headers = {}, onResponse, ...customConfig } = options;
   const t = useLanguageStore.getState().t;
 
   const currentLocale = useLanguageStore.getState().locale;
@@ -197,6 +198,7 @@ export async function mobileApiRequest<T>(
   }
 
   const resData: ApiResponse<T> = await response.json();
+  onResponse?.(response);
 
   if (!response.ok) {
     const rawDetails = (resData as any)?.details;

@@ -1,4 +1,5 @@
 import { MAX_STORAGE_FILE_BYTES } from '@circle/shared';
+import { File } from 'expo-file-system';
 import { StorageFolder, DirectUploadResponse } from '@circle/types';
 import { mobileApiRequest, getApiBaseUrl } from './api';
 import { useLanguageStore } from '../stores/language.store';
@@ -10,6 +11,24 @@ export interface MobileUploadOptions {
   base64?: string;
   fileName?: string;
   contentType?: string;
+  momentDraftId?: string;
+  momentPart?: "main" | "pip";
+  onTiming?: (timing: MomentUploadBreakdown) => void;
+}
+
+export interface MomentUploadBreakdown {
+  fileBytes: number;
+  base64Bytes: number;
+  encodeMs: number;
+  serializeMs: number;
+  requestMs: number;
+  backendMs?: number;
+  backendReceiveBodyMs?: number;
+  backendDecodeMs?: number;
+  imageKitMs?: number;
+  verificationMs?: number;
+  outsideBackendHandlerMs?: number;
+  receiptReused: boolean;
 }
 
 function resolveMobilePublicUrl(url: string): string {
@@ -27,6 +46,9 @@ export async function uploadMobileMedia({
   uri,
   base64,
   fileName,
+  momentDraftId,
+  momentPart,
+  onTiming,
   contentType = 'image/jpeg',
 }: MobileUploadOptions): Promise<{ publicUrl: string; key: string }> {
   const { storage: t } = useLanguageStore.getState().t;
@@ -47,6 +69,7 @@ export async function uploadMobileMedia({
     return { publicUrl: resolveMobilePublicUrl(uri), key: uri };
   }
 
+  const encodeStartedAt = performance.now();
   // 1. Resolve base64 payload
   let base64Payload = base64;
   if (!base64Payload && uri && uri.startsWith('data:')) {
@@ -55,25 +78,38 @@ export async function uploadMobileMedia({
       : uri.replace(/^data:[^;]+;base64,/, '');
   }
 
-  // If still no base64 and we have a local file:// uri, convert blob to base64 for reliable transfer
+  // ViewShot on iOS can return a bare absolute path for its temporary JPEG.
+  // Resolve it as a device file so fetch cannot resolve it against Metro.
+  const momentFileUri = folder === 'moments' && uri
+    ? uri.startsWith('/') && !uri.startsWith('//') ? `file://${uri}` : uri
+    : undefined;
   if (!base64Payload && uri) {
     try {
-      const response = await fetch(uri);
-      const blob = await response.blob();
-      if (blob.size > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
-      base64Payload = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const result = (reader.result as string) || '';
-          resolve(
-            result.includes(';base64,')
-              ? result.split(';base64,')[1]!
-              : result.replace(/^data:[^;]+;base64,/, ''),
-          );
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
+      if (momentFileUri?.startsWith('file://')) {
+        const file = new File(momentFileUri);
+        if (file.size > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
+        base64Payload = await file.base64();
+      } else {
+        const response = await fetch(uri);
+        if (folder === 'moments' && (!response.ok || response.headers.get('content-type')?.includes('json'))) {
+          throw new Error(t.invalidFileType);
+        }
+        const blob = await response.blob();
+        if (blob.size > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
+        base64Payload = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const result = (reader.result as string) || '';
+            resolve(
+              result.includes(';base64,')
+                ? result.split(';base64,')[1]!
+                : result.replace(/^data:[^;]+;base64,/, ''),
+            );
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      }
     } catch (error) {
       if (error instanceof Error && error.message === t.fileTooLarge) throw error;
       throw new Error(t.uploadFailed);
@@ -87,10 +123,38 @@ export async function uploadMobileMedia({
   if (byteLength <= 0) throw new Error(t.invalidFileType);
   if (byteLength > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
 
+  const serializeStartedAt = performance.now();
+  const squareMoment = folder === 'moments' && contentType.startsWith('image/') ? true : undefined;
+  const body = JSON.stringify({ folder, circleId, fileName: resolvedFileName, contentType, base64Data: encoded, momentDraftId, momentPart, squareMoment });
+  const requestStartedAt = performance.now();
+  let serverTiming: string | null = null;
   const { data } = await mobileApiRequest<DirectUploadResponse>('/storage/upload', {
     method: 'POST',
-    body: JSON.stringify({ folder, circleId, fileName: resolvedFileName, contentType, base64Data: encoded }),
+    body,
+    onResponse: onTiming ? (response) => { serverTiming = response.headers.get('Server-Timing'); } : undefined,
   });
   if (!data?.publicUrl) throw new Error(t.uploadFailed);
+  if (onTiming) {
+    const requestMs = Math.round(performance.now() - requestStartedAt);
+    const timings = new Map((serverTiming ?? '').split(',').flatMap((entry) => {
+      const match = /^\s*([a-z]+);dur=(\d+(?:\.\d+)?)\s*$/.exec(entry);
+      return match ? [[match[1], Number(match[2])] as const] : [];
+    }));
+    const backendMs = timings.get('backend');
+    onTiming({
+      fileBytes: byteLength,
+      base64Bytes: encoded.length,
+      encodeMs: Math.round(serializeStartedAt - encodeStartedAt),
+      serializeMs: Math.round(requestStartedAt - serializeStartedAt),
+      requestMs,
+      backendMs,
+      backendReceiveBodyMs: timings.get('requestbody'),
+      backendDecodeMs: timings.get('decode'),
+      imageKitMs: timings.get('imagekit'),
+      verificationMs: timings.get('verification'),
+      outsideBackendHandlerMs: backendMs === undefined ? undefined : Math.max(0, Math.round(requestMs - backendMs)),
+      receiptReused: timings.has('reused'),
+    });
+  }
   return { publicUrl: resolveMobilePublicUrl(data.publicUrl), key: data.key };
 }

@@ -1,15 +1,15 @@
 import React from 'react';
 import {
-  Modal,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   Image as RNImage,
 } from 'react-native';
+import { Text } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Pin, Image as ImageIcon } from 'lucide-react-native';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
 interface PinnedMessagesModalProps {
   visible: boolean;
@@ -31,56 +31,46 @@ export const PinnedMessagesModal: React.FC<PinnedMessagesModalProps> = ({
   t,
 }) => {
   const insets = useSafeAreaInsets();
-  if (!visible) return null;
 
   return (
-    <Modal
+    <MobileUtilitySheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      heightPreset="full"
+      hideNavBar
+      scrollable={false}
     >
-      <View style={styles.overlay}>
-        {/* Scrim dismissal */}
-        <TouchableOpacity
-          style={styles.scrim}
-          activeOpacity={1}
-          onPress={onClose}
-        />
+      <View
+        style={[
+          styles.sheetContainer,
+          {
+            backgroundColor: colors.surface,
+            paddingBottom: Math.max(insets.bottom, 20),
+          },
+        ]}
+      >
+        {/* Top grabber */}
+        <View style={[styles.grabber, { backgroundColor: colors.hairline }]} />
 
-        {/* Bottom Sheet Card */}
-        <View
-          style={[
-            styles.sheetContainer,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.hairline,
-              paddingBottom: Math.max(insets.bottom, 20),
-            },
-          ]}
-        >
-          {/* Top grabber */}
-          <View style={[styles.grabber, { backgroundColor: colors.hairline }]} />
-
-          {/* Header */}
-          <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
-            <View style={styles.headerTitleWrap}>
-              <Pin size={16} color={colors.sage} />
-              <Text style={[styles.headerTitle, { color: colors.text }]}>
-                {t.chat.pinnedMessagesTitle.replace('{count}', String(pinnedMessages.length))}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={onClose}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={[styles.closeBtn, { backgroundColor: colors.wash }]}
-              accessibilityLabel={t.common.close}
-            >
-              <X size={16} color={colors.subtle} />
-            </TouchableOpacity>
+        {/* Header */}
+        <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
+          <View style={styles.headerTitleWrap}>
+            <Pin size={16} color={colors.primary} />
+            <Text style={[styles.headerTitle, { color: colors.text }]}>
+              {t.chat.pinnedMessagesTitle.replace('{count}', String(pinnedMessages.length))}
+            </Text>
           </View>
+
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={onClose}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={[styles.closeBtn, { backgroundColor: colors.wash }]}
+            accessibilityLabel={t.common.close}
+          >
+            <X size={16} color={colors.subtle} />
+          </TouchableOpacity>
+        </View>
 
           {/* List of Pinned Messages */}
           <ScrollView
@@ -191,9 +181,8 @@ export const PinnedMessagesModal: React.FC<PinnedMessagesModalProps> = ({
               })
             )}
           </ScrollView>
-        </View>
       </View>
-    </Modal>
+    </MobileUtilitySheetModal>
   );
 };
 
@@ -207,11 +196,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
   },
   sheetContainer: {
+    flex: 1,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: StyleSheet.hairlineWidth,
-    maxHeight: '75%',
-    minHeight: 260,
     overflow: 'hidden',
   },
   grabber: {

@@ -8,6 +8,21 @@ export interface ParsedMomentPhotoParts {
   cornerIndex: number;
 }
 
+export function getMomentDayKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export function getCurrentMomentStreak(activeDays: ReadonlySet<string>, todayKey: string): Set<string> {
+  const [year, month, day] = todayKey.split('-').map(Number);
+  const date = new Date(year!, month! - 1, day!);
+  const streak = new Set<string>();
+  for (let key = todayKey; activeDays.has(key); key = getMomentDayKey(date)) {
+    streak.add(key);
+    date.setDate(date.getDate() - 1);
+  }
+  return streak;
+}
+
 /**
  * Parses a raw Moment `photoUrl` containing optional `#pip=` and `#corner=` hash metadata,
  * stripping trailing metadata tags (`#lat=`, `#lng=`, `#loc=`, `#addr=`) from both URLs.
@@ -147,4 +162,17 @@ export function resolveMomentLocationData(
   }
 
   return null;
+}
+
+export function buildMomentCaption(
+  caption: string,
+  author: string | null | undefined,
+  labels: { photoReplyPrefix: string; replyToAuthorPrefix: string },
+): string | undefined {
+  const text = caption.trim();
+  if (!author) return text || undefined;
+  if (!text) return labels.replyToAuthorPrefix.replace('{author}', () => author);
+  return labels.photoReplyPrefix.replace(/\{(author|caption)\}/g, (_, field) =>
+    field === 'author' ? author : text,
+  );
 }

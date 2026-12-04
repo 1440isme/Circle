@@ -1,10 +1,13 @@
 import {
   BadRequestException,
+  ConflictException,
+  GoneException,
   ForbiddenException,
   Injectable,
   Optional,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import {
@@ -17,6 +20,7 @@ import { MomentEntity, MessageEntity } from '@circle/types';
 
 import { ImageKitStorageService, mapMomentMedia, parsePrivateMedia } from '../storage/imagekit-storage.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
+import { MomentProcessingWorker } from './moment-processing.worker';
 
 const MOMENT_INCLUDE = {
   author: {
@@ -67,6 +71,7 @@ export class MomentsService {
     private readonly chatGateway: ChatGateway,
     @Optional() private readonly notificationEvents?: NotificationEventsService,
     @Optional() private readonly imageKit?: ImageKitStorageService,
+    @Optional() private readonly processingWorker?: MomentProcessingWorker,
   ) {}
 
   /**
@@ -92,8 +97,12 @@ export class MomentsService {
       return {
         id: m.id,
         authorId: m.authorId,
-        photoUrl: this.imageKit ? mapMomentMedia(m.photoUrl, (url) => this.imageKit!.signPrivateMedia(url)) : m.photoUrl,
+        processingStatus: m.processingStatus ?? 'READY',
+        photoUrl: m.processingStatus && m.processingStatus !== 'READY' ? '' : this.imageKit ? mapMomentMedia(m.photoUrl, (url) => this.imageKit!.signPrivateMedia(url)) : m.photoUrl,
         mediaType: m.mediaType || 'IMAGE',
+        ...(m.mediaType === 'VIDEO' && (!m.processingStatus || m.processingStatus === 'READY') && {
+          photoLibraryVideoUrl: this.imageKit?.signMomentVideoForPhotos(m.photoUrl),
+        }),
         caption: m.caption,
         locationName: m.locationName || null,
         address: m.address || null,
@@ -177,7 +186,9 @@ export class MomentsService {
       throw new ForbiddenException(dict.circle.privateForbidden);
     }
 
+    const mediaUrls: string[] = [];
     mapMomentMedia(dto.photoUrl, (url) => {
+      mediaUrls.push(url);
       const ref = parsePrivateMedia(url);
       if (ref && (ref.folder !== 'moments' || ref.scope !== userId)) {
         throw new ForbiddenException(dict.circle.privateForbidden);
@@ -185,23 +196,68 @@ export class MomentsService {
       return url;
     });
 
-    // Create Moment and its MomentVisibility mappings in a single transaction
-    const moment = await this.prisma.moment.create({
-      data: {
-        authorId: userId,
-        photoUrl: dto.photoUrl.trim(),
-        mediaType: (dto.mediaType as any) || 'IMAGE',
-        caption: dto.caption?.trim() || null,
-        locationName: dto.locationName?.trim() || null,
-        address: dto.address?.trim() || null,
-        latitude: dto.latitude !== undefined && dto.latitude !== null ? Number(dto.latitude) : null,
-        longitude: dto.longitude !== undefined && dto.longitude !== null ? Number(dto.longitude) : null,
-        visibilities: {
-          create: dto.circleIds.map((circleId) => ({ circleId })),
-        },
-      },
-      include: MOMENT_INCLUDE,
-    });
+    const data = {
+      authorId: userId,
+      photoUrl: dto.photoUrl.trim(),
+      mediaType: dto.mediaType === 'VIDEO' ? 'VIDEO' as const : 'IMAGE' as const,
+      caption: dto.caption?.trim() || null,
+      locationName: dto.locationName?.trim() || null,
+      address: dto.address?.trim() || null,
+      latitude: dto.latitude ?? null,
+      longitude: dto.longitude ?? null,
+      visibilities: { create: [...new Set(dto.circleIds)].map((circleId) => ({ circleId })) },
+    };
+
+    if (dto.clientDraftId) {
+      const draftId = dto.clientDraftId;
+      const identity = { authorId: userId, clientDraftId: draftId };
+      const findExisting = () => this.prisma.moment.findUnique({
+        where: { authorId_clientDraftId: identity }, include: MOMENT_INCLUDE,
+      });
+      const existing = await findExisting();
+      if (existing?.deletedAt) throw new GoneException();
+      if (existing) return this.transformMoments([existing], userId)[0]!;
+
+      try {
+        const staged = await this.prisma.$transaction(async (tx) => {
+          const files = await tx.momentProcessingFile.findMany({
+            where: { ownerId: userId, draftId },
+          });
+          const main = files.find(({ part }) => part === 'main');
+          const pip = files.find(({ part }) => part === 'pip');
+          if (files.some((file) => !['PENDING', 'READY'].includes(file.status) || file.momentId !== null) ||
+              !main?.imageKitId || main.publicUrl !== mediaUrls[0] ||
+              mediaUrls.length !== (pip ? 2 : 1) ||
+              (pip && (!pip.imageKitId || pip.publicUrl !== mediaUrls[1] || data.mediaType === 'VIDEO'))) {
+            throw new BadRequestException(dict.validation.momentPhotoUrlInvalid);
+          }
+          const ready = files.every((file) => file.status === 'READY');
+          const moment = await tx.moment.create({
+            data: { ...data, clientDraftId: draftId, processingStatus: ready ? 'READY' : 'PROCESSING', publicationPending: ready },
+            include: MOMENT_INCLUDE,
+          });
+          const linked = await tx.momentProcessingFile.updateMany({
+            where: { id: { in: files.map(({ id }) => id) }, momentId: null },
+            data: { momentId: moment.id },
+          });
+          if (linked.count !== files.length) throw new ConflictException();
+          return moment;
+        });
+        this.processingWorker?.wake();
+        return this.transformMoments([staged], userId)[0]!;
+      } catch (error) {
+        const replay = await findExisting();
+        if (replay?.deletedAt) throw new GoneException();
+        if (replay) return this.transformMoments([replay], userId)[0]!;
+        throw error;
+      }
+    }
+
+    if (this.imageKit && await this.prisma.momentProcessingFile.findFirst({
+      where: { publicUrl: { in: mediaUrls } }, select: { id: true },
+    })) throw new BadRequestException(dict.validation.momentPhotoUrlInvalid);
+
+    const moment = await this.prisma.moment.create({ data, include: MOMENT_INCLUDE });
 
     await this.notificationEvents?.notifyMoment(userId, moment.id, dto.circleIds);
 
@@ -209,6 +265,28 @@ export class MomentsService {
     this.chatGateway.broadcastMomentNew?.(dto.circleIds, formatted);
 
     return formatted;
+  }
+
+  async retryProcessing(userId: string, id: string): Promise<MomentEntity> {
+    const moment = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.moment.findFirst({
+        where: { id, authorId: userId, deletedAt: null }, include: MOMENT_INCLUDE,
+      });
+      if (!existing) throw new NotFoundException();
+      if (existing.processingStatus !== 'FAILED') return existing;
+      const claimed = await tx.moment.updateMany({
+        where: { id, processingStatus: 'FAILED', deletedAt: null },
+        data: { processingStatus: 'PROCESSING' },
+      });
+      if (!claimed.count) return tx.moment.findUniqueOrThrow({ where: { id }, include: MOMENT_INCLUDE });
+      await tx.momentProcessingFile.updateMany({
+        where: { momentId: id, status: 'FAILED' },
+        data: { status: 'PENDING', attempts: 0, nextAttemptAt: new Date(), leaseToken: null, leaseUntil: null },
+      });
+      return { ...existing, processingStatus: 'PROCESSING' as const };
+    });
+    this.processingWorker?.wake();
+    return this.transformMoments([moment], userId)[0]!;
   }
 
   private resolvePageLimit(limit?: number): number {
@@ -242,13 +320,14 @@ export class MomentsService {
     const moments = await this.prisma.moment.findMany({
       where: {
         deletedAt: null,
+        processingStatus: 'READY',
         visibilities: {
           some: {
             circleId: { in: circleIds },
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
       ...(cursor && { skip: 1, cursor: { id: cursor } }),
       include: MOMENT_INCLUDE,
@@ -262,7 +341,7 @@ export class MomentsService {
    */
   async getMyMoments(
     userId: string,
-    pagination?: { cursor?: string; limit?: number },
+    pagination?: { cursor?: string; limit?: number; circleId?: string },
   ): Promise<MomentEntity[]> {
     const take = this.resolvePageLimit(pagination?.limit);
     const cursor = pagination?.cursor?.trim();
@@ -271,8 +350,9 @@ export class MomentsService {
       where: {
         authorId: userId,
         deletedAt: null,
+        ...(pagination?.circleId && { visibilities: { some: { circleId: pagination.circleId } } }),
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
       ...(cursor && { skip: 1, cursor: { id: cursor } }),
       include: MOMENT_INCLUDE,
@@ -308,11 +388,12 @@ export class MomentsService {
     const moments = await this.prisma.moment.findMany({
       where: {
         deletedAt: null,
+        processingStatus: 'READY',
         visibilities: {
           some: { circleId },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
       ...(cursor && { skip: 1, cursor: { id: cursor } }),
       include: MOMENT_INCLUDE,
@@ -339,7 +420,7 @@ export class MomentsService {
       },
     });
 
-    if (!moment || moment.deletedAt) {
+    if (!moment || moment.deletedAt || (moment.processingStatus && moment.processingStatus !== 'READY')) {
       throw new NotFoundException(dict.moments.momentNotFound);
     }
 
@@ -362,66 +443,29 @@ export class MomentsService {
       throw new ForbiddenException(dict.circle.privateForbidden);
     }
 
-    // Check if user already has any reaction on this moment (1 reaction per user rule)
-    const existingList = await this.prisma.momentReaction.findMany({
-      where: {
-        momentId,
-        userId,
-      },
-    });
+    const where = { momentId, userId };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const reacted = await this.prisma.$transaction(async (tx) => {
+          const existing = await tx.momentReaction.findMany({ where });
+          if (existing.length) await tx.momentReaction.deleteMany({ where });
+          if (existing.some((reaction) => reaction.emoji === emoji)) return false;
 
-    if (existingList.length > 0) {
-      const matchSame = existingList.find((r) => r.emoji === emoji);
-      // Clean up previous reaction(s) to guarantee exactly 1 reaction per user
-      await this.prisma.momentReaction.deleteMany({
-        where: {
-          momentId,
-          userId,
-        },
-      });
+          await tx.momentReaction.create({ data: { ...where, emoji } });
+          return true;
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-      if (matchSame) {
-        // Tapped same emoji -> toggled off
-        this.chatGateway.broadcastMomentReaction?.(circleIds, {
-          momentId,
-          userId,
-          emoji,
-          reacted: false,
-        });
-        return { reacted: false, emoji };
+        this.chatGateway.broadcastMomentReaction?.(circleIds, { momentId, userId, emoji, reacted });
+        return { reacted, emoji };
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) ||
+            !['P2002', 'P2034'].includes(error.code)) {
+          throw error;
+        }
       }
-
-      // Tapped different emoji -> switch to new emoji
-      await this.prisma.momentReaction.create({
-        data: {
-          momentId,
-          userId,
-          emoji,
-        },
-      });
-      this.chatGateway.broadcastMomentReaction?.(circleIds, {
-        momentId,
-        userId,
-        emoji,
-        reacted: true,
-      });
-      return { reacted: true, emoji };
     }
 
-    await this.prisma.momentReaction.create({
-      data: {
-        momentId,
-        userId,
-        emoji,
-      },
-    });
-    this.chatGateway.broadcastMomentReaction?.(circleIds, {
-      momentId,
-      userId,
-      emoji,
-      reacted: true,
-    });
-    return { reacted: true, emoji };
+    throw new ConflictException();
   }
 
   /**
@@ -484,7 +528,7 @@ export class MomentsService {
       },
     });
 
-    if (!moment || moment.deletedAt) {
+    if (!moment || moment.deletedAt || (moment.processingStatus && moment.processingStatus !== 'READY')) {
       throw new NotFoundException(dict.moments.momentNotFound || dict.auth.userNotFound);
     }
 

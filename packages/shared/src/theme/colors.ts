@@ -23,6 +23,8 @@ export interface ColorTokens {
   glass: string;
   glassBorder: string;
   sheetBg: string;
+  groupedCanvas: string;
+  scrim: string;
 }
 
 export type UIStyle = 'flat' | 'glass';
@@ -282,6 +284,8 @@ export const CircleColors: { light: ColorTokens; dark: ColorTokens } = {
     glass: 'rgba(255, 255, 255, 0.88)',
     glassBorder: 'rgba(227, 227, 232, 0.80)',
     sheetBg: 'rgba(255, 255, 255, 0.96)',
+    groupedCanvas: '#F2F2F7',
+    scrim: 'rgba(0, 0, 0, 0.45)',
   },
   dark: {
     primary: '#34D399', // Clean Mint Green (Canonical Dark Primary)
@@ -308,6 +312,8 @@ export const CircleColors: { light: ColorTokens; dark: ColorTokens } = {
     glass: 'rgba(22, 24, 28, 0.85)',
     glassBorder: 'rgba(255, 255, 255, 0.08)',
     sheetBg: 'rgba(22, 24, 28, 0.94)',
+    groupedCanvas: '#0B0C0E',
+    scrim: 'rgba(0, 0, 0, 0.45)',
   },
 };
 

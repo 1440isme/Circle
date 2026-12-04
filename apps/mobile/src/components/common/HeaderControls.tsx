@@ -1,12 +1,14 @@
 import React from 'react';
-import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
-import { Sun, Moon, Laptop, Globe } from 'lucide-react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text } from '../ui/UserTypography';
+import { Sun, Moon, Laptop } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { mobileIconButtonStyle, mobileIconHitSlop } from '../ui/control-styles';
 
 export const HeaderControls: React.FC = () => {
   const { colors, theme, resolvedTheme, setTheme } = useThemeStore();
-  const { locale, setLocale } = useLanguageStore();
+  const { locale, setLocale, t } = useLanguageStore();
 
   const isDark = resolvedTheme === 'dark';
 
@@ -27,7 +29,7 @@ export const HeaderControls: React.FC = () => {
     return isDark ? (
       <Moon size={16} color={colors.sage} />
     ) : (
-      <Sun size={16} color={colors.peach} />
+      <Sun size={16} color={colors.subtle} />
     );
   };
 
@@ -37,13 +39,10 @@ export const HeaderControls: React.FC = () => {
       <TouchableOpacity
         onPress={cycleTheme}
         activeOpacity={0.7}
-        style={[
-          styles.circleBtn,
-          {
-            backgroundColor: colors.wash,
-            borderColor: colors.hairline,
-          },
-        ]}
+        style={mobileIconButtonStyle(colors)}
+        hitSlop={mobileIconHitSlop}
+        accessibilityRole="button"
+        accessibilityLabel={t.nav.appearance}
       >
         {renderThemeIcon()}
       </TouchableOpacity>
@@ -52,13 +51,9 @@ export const HeaderControls: React.FC = () => {
       <TouchableOpacity
         onPress={toggleLocale}
         activeOpacity={0.7}
-        style={[
-          styles.circleBtn,
-          {
-            backgroundColor: colors.wash,
-            borderColor: colors.hairline,
-          },
-        ]}
+        style={mobileIconButtonStyle(colors)}
+        hitSlop={mobileIconHitSlop}
+        accessibilityRole="button"
       >
         <Text style={[styles.langText, { color: colors.text }]}>
           {locale.toUpperCase()}
@@ -72,15 +67,7 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  circleBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
   },
   langText: {
     fontSize: 11,

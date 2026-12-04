@@ -16,4 +16,7 @@ export class DirectUploadDto implements DirectUploadInput {
   contentType!: string;
   base64Data!: string;
   key?: string;
+  squareMoment?: true;
+  momentDraftId?: string;
+  momentPart?: "main" | "pip";
 }
