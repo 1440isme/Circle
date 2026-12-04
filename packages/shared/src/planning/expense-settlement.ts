@@ -300,3 +300,62 @@ export function computeExpenseSettlement(
 
   return entries;
 }
+
+/**
+ * Extracts expense rows from a trip itinerary sheet so opening/creating
+ * a linked expense sheet carries over all activities and amounts.
+ */
+export function buildTripExpenseInitialRows(
+  tripSheet: ExpenseSheetLike,
+): Array<Record<number, string>> {
+  const columns = tripSheet.columns || [];
+  const rows = tripSheet.rows || [];
+  if (columns.length === 0 || rows.length === 0) {
+    return [{ 0: '', 1: '', 2: '', 3: ALL_EXPENSE_PARTICIPANTS, 4: '' }];
+  }
+
+  const findColByKeywords = (keywords: string[]) =>
+    columns.find((col) => {
+      const title = normalize(col.columnTitle);
+      return keywords.some((kw) => title.includes(kw));
+    });
+
+  const activityCol =
+    findColByKeywords(['hoạt động', 'activity', 'hạng mục', 'mục']) ||
+    columns.find((col) => col.columnType !== 'date' && col.columnType !== 'currency');
+  const locationCol = findColByKeywords(['địa điểm', 'location']);
+  const actualCostCol = findColByKeywords(['thực tế', 'actual']);
+  const estimatedCostCol = findColByKeywords(['dự kiến', 'estimated']);
+  const fallbackCurrencyCol = columns.find((col) => col.columnType === 'currency');
+  const notesCol = findColByKeywords(['ghi chú', 'note']);
+
+  const mapped: Array<Record<number, string>> = [];
+  for (const row of rows) {
+    const cellMap = new Map(row.cells.map((c) => [c.columnId, c.cellValue || '']));
+    const activityVal = activityCol ? cellMap.get(activityCol.id)?.trim() || '' : '';
+    const locationVal = locationCol ? cellMap.get(locationCol.id)?.trim() || '' : '';
+    const itemTitle =
+      activityVal && locationVal && activityCol?.id !== locationCol?.id
+        ? `${activityVal} (${locationVal})`
+        : activityVal || locationVal;
+
+    const actualNum = actualCostCol ? parseVnd(cellMap.get(actualCostCol.id)) : 0;
+    const estNum = estimatedCostCol ? parseVnd(cellMap.get(estimatedCostCol.id)) : 0;
+    const fallbackNum = fallbackCurrencyCol ? parseVnd(cellMap.get(fallbackCurrencyCol.id)) : 0;
+    const amount = actualNum > 0 ? actualNum : estNum > 0 ? estNum : fallbackNum;
+    const noteVal = notesCol ? cellMap.get(notesCol.id)?.trim() || '' : '';
+
+    if (!itemTitle && amount <= 0 && !noteVal) continue;
+    mapped.push({
+      0: itemTitle,
+      1: amount > 0 ? String(amount) : '',
+      2: '',
+      3: ALL_EXPENSE_PARTICIPANTS,
+      4: noteVal,
+    });
+  }
+
+  return mapped.length > 0
+    ? mapped
+    : [{ 0: '', 1: '', 2: '', 3: ALL_EXPENSE_PARTICIPANTS, 4: '' }];
+}

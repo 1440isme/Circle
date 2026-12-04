@@ -517,6 +517,7 @@ interface MobileSwipeMessageBubbleProps {
   onLongPress: (pageY?: number) => void;
   onSwipeReply: () => void;
   onOpenReactions?: (msg: any) => void;
+  onOpenPinnedModal?: () => void;
   onRetry?: (msg: any) => void;
   onPreviewImage?: (url: string, fileName?: string) => void;
   onJumpToMessage?: (messageId: string) => void;
@@ -547,6 +548,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
   onLongPress,
   onSwipeReply,
   onOpenReactions,
+  onOpenPinnedModal,
   onRetry,
   onPreviewImage,
   onJumpToMessage,
@@ -573,9 +575,76 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
   const otherAccentColor = activeBubbleTheme.otherAccent || colors.sage;
   const otherReplyBg = activeBubbleTheme.otherReplyBg || colors.wash;
 
+  const firstLinkUrl = useMemo(() => {
+    if (
+      msg.deletedAt ||
+      msg.fileUrl ||
+      !msg.content ||
+      typeof msg.content !== 'string' ||
+      msg.content.startsWith('[')
+    ) {
+      return null;
+    }
+    const match = msg.content.match(/(?:https?:\/\/|www\.)[^\s<]+/i);
+    if (!match?.[0]) return null;
+    const cleaned = match[0].replace(/[.,;:!?'"\]]+$/, '');
+    return cleaned.startsWith('http') ? cleaned : `https://${cleaned}`;
+  }, [msg.deletedAt, msg.fileUrl, msg.content]);
+
+  const { data: linkPreview } = useQuery<{
+    url: string;
+    domain: string;
+    title?: string;
+    description?: string;
+    image?: string;
+    siteName?: string;
+  } | null>({
+    queryKey: ['link-preview', firstLinkUrl],
+    queryFn: async () => {
+      if (!firstLinkUrl) return null;
+      const res = await mobileApiRequest<{
+        url: string;
+        domain: string;
+        title?: string;
+        description?: string;
+        image?: string;
+        siteName?: string;
+      } | null>(`/chat/link-preview?url=${encodeURIComponent(firstLinkUrl)}`);
+      return res.data ?? null;
+    },
+    enabled: Boolean(firstLinkUrl),
+    staleTime: 15 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    retry: false,
+  });
+
   const renderMobileContentWithMentions = (content: string) => {
-    const parts = content.split(/(@[a-zA-Z0-9_\.\u00C0-\u024F\u1EA0-\u1EF9]+)/g);
+    const tokenRegex = /((?:https?:\/\/|www\.)[^\s<]+|@[a-zA-Z0-9_\.\u00C0-\u024F\u1EA0-\u1EF9]+)/g;
+    const parts = content.split(tokenRegex);
     return parts.map((part, index) => {
+      if (!part) return null;
+      if (/^(?:https?:\/\/|www\.)/i.test(part)) {
+        const cleanUrl = part.replace(/[.,;:!?'"\]]+$/, '');
+        const trailing = part.slice(cleanUrl.length);
+        const href = cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`;
+        return (
+          <React.Fragment key={index}>
+            <Text
+              onPress={() => {
+                Linking.openURL(href).catch(() => onNotice?.(t.chat.openLinkError, 'error'));
+              }}
+              style={{
+                textDecorationLine: 'underline',
+                fontWeight: '600',
+                color: isSenderMe ? senderTextColor : otherAccentColor,
+              }}
+            >
+              {cleanUrl}
+            </Text>
+            {trailing ? <Text>{trailing}</Text> : null}
+          </React.Fragment>
+        );
+      }
       if (part.startsWith('@') && part.length > 1) {
         return (
           <Text
@@ -928,7 +997,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           pointerEvents="none"
         >
           <View style={{ transform: [{ scaleX: -1 }] }}>
-            <Reply size={15} color={colors.sage} />
+            <Reply size={15} color={colors.subtle} />
           </View>
         </Animated.View>
 
@@ -951,10 +1020,14 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
 
           {/* Pinned badge */}
           {Boolean(msg.isPinned) && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 2, paddingHorizontal: 4 }}>
-              <Pin size={10} color={colors.subtle} />
+            <TouchableOpacity
+              activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 4, left: 6, right: 6 }}
+              onPress={() => onOpenPinnedModal?.()}
+              style={{ marginBottom: 2, paddingHorizontal: 4 }}
+            >
               <Text style={{ fontSize: 10, color: colors.subtle }}>{t.chat.pinnedBadge}</Text>
-            </View>
+            </TouchableOpacity>
           )}
 
           {/* Messenger-style Edited label ABOVE message bubble */}
@@ -1479,29 +1552,81 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                   )}
                 </View>
               ) : Boolean(msg.content && msg.content.trim()) ? (
-                <Text
-                  style={[
-                    styles.messageText,
-                    { color: isSenderMe ? senderTextColor : otherTextColor },
-                    hasImage && { paddingHorizontal: 6, paddingTop: 4 },
-                  ]}
-                >
-                  {renderMobileContentWithMentions(msg.content)}
-                </Text>
+                <View>
+                  <Text
+                    style={[
+                      styles.messageText,
+                      { color: isSenderMe ? senderTextColor : otherTextColor },
+                      hasImage && { paddingHorizontal: 6, paddingTop: 4 },
+                    ]}
+                  >
+                    {renderMobileContentWithMentions(msg.content)}
+                  </Text>
+                  {linkPreview && (linkPreview.title || linkPreview.description || linkPreview.image) && (
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        if (firstLinkUrl) Linking.openURL(firstLinkUrl).catch(() => onNotice?.(t.chat.openLinkError, 'error'));
+                      }}
+                      style={{
+                        marginTop: 8,
+                        borderRadius: 12,
+                        overflow: 'hidden',
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: isSenderMe ? 'rgba(255,255,255,0.22)' : colors.hairline,
+                        backgroundColor: isSenderMe ? 'rgba(0,0,0,0.12)' : colors.canvas,
+                      }}
+                    >
+                      {linkPreview.image ? (
+                        <RNImage
+                          source={{ uri: linkPreview.image }}
+                          style={{ width: '100%', height: 110 }}
+                          resizeMode="cover"
+                        />
+                      ) : null}
+                      <View style={{ padding: 9, gap: 2 }}>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontSize: 10,
+                            fontWeight: '600',
+                            textTransform: 'uppercase',
+                            color: isSenderMe ? senderTextColor : colors.subtle,
+                            opacity: 0.8,
+                          }}
+                        >
+                          {linkPreview.siteName || linkPreview.domain}
+                        </Text>
+                        {linkPreview.title ? (
+                          <Text
+                            numberOfLines={2}
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: '700',
+                              color: isSenderMe ? senderTextColor : colors.text,
+                            }}
+                          >
+                            {linkPreview.title}
+                          </Text>
+                        ) : null}
+                        {linkPreview.description ? (
+                          <Text
+                            numberOfLines={2}
+                            style={{
+                              fontSize: 11,
+                              color: isSenderMe ? senderTextColor : colors.subtle,
+                              opacity: 0.85,
+                            }}
+                          >
+                            {linkPreview.description}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </TouchableOpacity>
+                  )}
+                </View>
               ) : null}
 
-
-            {/* Pinned Bubble Indicator */}
-            {Boolean(msg.isPinned) && (
-              <View
-                style={[
-                  styles.pinnedBubblePill,
-                  { backgroundColor: isSenderMe ? 'rgba(0,0,0,0.2)' : colors.wash },
-                ]}
-              >
-                <Pin size={10} color={isSenderMe ? senderTextColor : colors.warning} fill={isSenderMe ? senderTextColor : colors.warning} />
-              </View>
-            )}
 
             </TouchableOpacity>
 
@@ -1673,6 +1798,7 @@ export interface CircleChatFullscreenViewProps {
   headerHeight: number;
   isHeaderMenuOpen: boolean;
   onHeaderMenuOpenChange: (open: boolean) => void;
+  openPinnedSignal?: number;
   onClose: () => void;
   onStartCall?: (type: 'audio' | 'video') => void;
   onOpenTool?: (tool: string) => void;
@@ -1691,6 +1817,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   headerHeight,
   isHeaderMenuOpen,
   onHeaderMenuOpenChange,
+  openPinnedSignal,
   onClose,
   onStartCall,
   onOpenTool,
@@ -1792,9 +1919,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           return;
         }
       }
-      Linking.openURL(url).catch(() => {});
+      Linking.openURL(url).catch(() => showChatNotice(t.chat.fileLoadError, 'error'));
     } catch {
-      Linking.openURL(url).catch(() => {});
+      Linking.openURL(url).catch(() => showChatNotice(t.chat.fileLoadError, 'error'));
     }
   };
   const [isSocketConnected, setIsSocketConnected] = useState(true);
@@ -1830,6 +1957,12 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     }
   };
   const [isPinnedModalVisible, setIsPinnedModalVisible] = useState(false);
+
+  useEffect(() => {
+    if (openPinnedSignal && openPinnedSignal > 0) {
+      setIsPinnedModalVisible(true);
+    }
+  }, [openPinnedSignal]);
   const [isSearchModalVisible, setIsSearchModalVisible] = useState(false);
   const [isFullEmojiModalVisible, setIsFullEmojiModalVisible] = useState(false);
   const [targetReactMessageId, setTargetReactMessageId] = useState<string | null>(null);
@@ -2730,6 +2863,82 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         </View>
       )}
 
+      {/* Floating Pinned Message Header Tier 2 */}
+      {pinnedMessages.length > 0 && (() => {
+        const latestPinned = pinnedMessages[0];
+        const pinnedPreview =
+          latestPinned?.content?.trim() ||
+          ((latestPinned as any)?.mediaUrl || (latestPinned as any)?.attachments?.length
+            ? t.chat.imageAttachment
+            : t.chat.pinnedBadge);
+        return (
+          <View
+            pointerEvents="box-none"
+            style={[styles.floatingPinnedBannerWrapper, { top: headerHeight + 6 }]}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                paddingLeft: 10,
+                paddingRight: 8,
+                paddingVertical: 6,
+                borderRadius: 12,
+                backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
+                borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
+                borderWidth: StyleSheet.hairlineWidth,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: isDark ? 0.22 : 0.06,
+                shadowRadius: 5,
+                elevation: 2,
+              }}
+            >
+              <View
+                style={{
+                  width: 3,
+                  height: 18,
+                  borderRadius: 2,
+                  backgroundColor: colors.subtle,
+                }}
+              />
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => latestPinned?.id && handleJumpToMessage(latestPinned.id)}
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}
+                accessibilityRole="button"
+                accessibilityLabel={t.chat.viewPinned}
+              >
+                <Pin size={13} color={colors.subtle} />
+                <Text
+                  numberOfLines={1}
+                  style={{ flex: 1, fontSize: 12.5, fontWeight: '500', color: colors.text }}
+                >
+                  {pinnedPreview}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.7}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => setIsPinnedModalVisible(true)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel={t.chat.viewPinned}
+              >
+                {pinnedMessages.length > 1 && (
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>
+                    {pinnedMessages.length}
+                  </Text>
+                )}
+                <ChevronRight size={14} color={colors.subtle} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        );
+      })()}
+
       {/* Chat Messages and Composer Area */}
       <View style={{ flex: 1 }}>
 
@@ -2752,7 +2961,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             contentContainerStyle={[
               styles.messagesScrollContent,
               {
-                paddingTop: headerHeight + 8,
+                paddingTop: headerHeight + (pinnedMessages.length > 0 ? 52 : 8),
                 paddingBottom: isKeyboardVisible ? 70 : (insets.bottom > 0 ? insets.bottom + 75 : 85),
               },
             ]}
@@ -2922,6 +3131,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                                     setTargetReactionMessage(targetMsg);
                                     setIsReactionListOpen(true);
                                   }}
+                                  onOpenPinnedModal={() => setIsPinnedModalVisible(true)}
                                   onRetry={handleRetry}
                                   onPreviewImage={handleOpenImagePreview}
                                   onJumpToMessage={handleJumpToMessage}
@@ -3050,6 +3260,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                                       setTargetReactionMessage(targetMsg);
                                       setIsReactionListOpen(true);
                                     }}
+                                    onOpenPinnedModal={() => setIsPinnedModalVisible(true)}
                                     onRetry={handleRetry}
                                     onPreviewImage={handleOpenImagePreview}
                                     onJumpToMessage={handleJumpToMessage}
@@ -3155,7 +3366,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       borderBottomColor: colors.hairline,
                     }}
                   >
-                    <FileText size={18} color={colors.sage} />
+                    <FileText size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {t.chat.attachFile}
                     </Text>
@@ -3177,7 +3388,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       borderBottomColor: colors.hairline,
                     }}
                   >
-                    <Calendar size={18} color={colors.sage} />
+                    <Calendar size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {t.collab?.createEventTitle || 'Tạo sự kiện mới'}
                     </Text>
@@ -3199,7 +3410,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       borderBottomColor: colors.hairline,
                     }}
                   >
-                    <BarChart3 size={18} color={colors.sage} />
+                    <BarChart3 size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {t.collab.createPoll}
                     </Text>
@@ -3221,7 +3432,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       borderBottomColor: colors.hairline,
                     }}
                   >
-                    <Compass size={18} color={colors.sage} />
+                    <Compass size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {t.luckyWheel.createRandomWheel}
                     </Text>
@@ -3245,7 +3456,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     {isLocatingChat ? (
                       <ActivityIndicator size="small" color={colors.sage} />
                     ) : (
-                      <MapPin size={18} color={colors.sage} />
+                      <MapPin size={18} color={colors.text} />
                     )}
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
                       {isLocatingChat ? t.collab.locationRetrieving : t.collab.sendStaticLocation}
@@ -3484,7 +3695,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       onPress={() => handleSelectMention(name)}
                       style={[styles.mentionPill, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
                     >
-                      <Text style={[styles.mentionPillText, { color: colors.sage }]}>@{name}</Text>
+                      <Text style={[styles.mentionPillText, { color: colors.text }]}>@{name}</Text>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
@@ -3831,7 +4042,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                           onPress={() => {
                             triggerSelectionHaptic();
                             const url = `https://www.google.com/maps/search/?api=1&query=${locData.lat},${locData.lng}`;
-                            Linking.openURL(url).catch(() => {});
+                            Linking.openURL(url).catch(() => showChatNotice(t.chat.openLinkError, 'error'));
                             setActiveActionMessage(null);
                             setActiveActionLayout(null);
                             setConfirmRecallId(null);

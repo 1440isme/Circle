@@ -55,6 +55,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { ConfirmModal } from '../ui/ConfirmModal';
 import {
   ALL_EXPENSE_PARTICIPANTS,
+  buildTripExpenseInitialRows,
   computePlanningSheetSummary,
   computeTripExpectedPerPerson,
   computeExpenseSettlement,
@@ -867,13 +868,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
         title: t.collab.tripExpenseSheetTitle.replace('{itinerary}', activeSheet.title),
         templateType: 'expense',
         locale,
-        initialRows: [{
-          0: '',
-          1: '',
-          2: '',
-          3: ALL_EXPENSE_PARTICIPANTS,
-          4: '',
-        }],
+        initialRows: buildTripExpenseInitialRows(activeSheet),
       });
       queryClient.setQueryData<PlanningSheetEntity[]>(
         TOOLS_KEYS.planningSheets(circleId),

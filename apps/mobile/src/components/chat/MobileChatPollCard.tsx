@@ -124,12 +124,23 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
 
   const totalVotes = options.reduce((sum, opt) => sum + (opt.votes?.length || 0), 0);
   const myVotes = poll?.userVotedOptionIds ?? (poll?.userVotedOptionId ? [poll.userVotedOptionId] : []);
-  const [draftVotes, setDraftVotes] = useState<string[]>([]);
-  const ballot = draftVotes.filter((id) => options.some((option) => option.id === id));
-  const canVote = Boolean(poll && !isClosed && myVotes.length === 0);
-  const toggleOption = (id: string) => setDraftVotes(poll?.isMultipleChoice
-    ? ballot.includes(id) ? ballot.filter((selected) => selected !== id) : [...ballot, id]
-    : [id]);
+  const [draftVotes, setDraftVotes] = useState<string[] | null>(null);
+  const [changeLogs, setChangeLogs] = useState<Array<{ id: string; text: string }>>([]);
+  const ballot = (draftVotes ?? []).filter((id) => options.some((option) => option.id === id));
+  const hasBallotChange =
+    ballot.length > 0 &&
+    (myVotes.length === 0 ||
+      ballot.length !== myVotes.length ||
+      ballot.some((id) => !myVotes.includes(id)));
+  const canVote = Boolean(poll && !isClosed);
+  const toggleOption = (id: string) => {
+    const base = draftVotes !== null ? ballot : myVotes;
+    setDraftVotes(
+      poll?.isMultipleChoice
+        ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
+        : [id],
+    );
+  };
 
   // Compute vote interaction logs
   const voteLogs = useMemo(() => {
@@ -152,8 +163,8 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         });
       });
     });
-    return logs;
-  }, [poll?.options, poll?.isAnonymous, user?.id, t]);
+    return [...logs, ...changeLogs];
+  }, [poll?.options, poll?.isAnonymous, user?.id, t, changeLogs]);
 
   if (isDeleted) {
     return (
@@ -169,7 +180,16 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   }
 
   const handleVote = async () => {
-    if (!canVote || isVoting || !ballot.length) return;
+    if (!canVote || isVoting || !hasBallotChange) return;
+
+    const prevNames = myVotes
+      .map((id) => options.find((o) => o.id === id)?.optionText)
+      .filter(Boolean)
+      .join(', ');
+    const nextNames = ballot
+      .map((id) => options.find((o) => o.id === id)?.optionText)
+      .filter(Boolean)
+      .join(', ');
 
     try {
       setNotice(null);
@@ -177,6 +197,16 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
       Haptics.selectionAsync();
       const updated = await votePollApi(circleId, pollId, { optionIds: ballot });
       setPoll(updated);
+      setDraftVotes(null);
+      if (myVotes.length > 0 && prevNames && nextNames && prevNames !== nextNames) {
+        setChangeLogs((prev) => [
+          ...prev,
+          {
+            id: `change-${Date.now()}`,
+            text: `${t.collab.meLabel || 'Bạn'}: ${prevNames} → ${nextNames}`,
+          },
+        ]);
+      }
     } catch {
       setNotice(t.collab.votePollError);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -204,16 +234,20 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
 
   const activityLogs = voteLogs.length > 0 ? (
     <View style={styles.activityLogsContainer}>
-      {voteLogs.length === 1 ? (
-        <View style={styles.singleLogItem}>
-          <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
-          <Text style={[styles.logText, { color: colors.subtle }]}>
-            {voteLogs[0].text}
-          </Text>
+      {voteLogs.length <= 3 ? (
+        <View style={{ width: '100%', alignItems: 'center', gap: 4 }}>
+          {voteLogs.map((log) => (
+            <View key={log.id} style={styles.singleLogItem}>
+              <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
+              <Text style={[styles.logText, { color: colors.subtle }]}>
+                {log.text}
+              </Text>
+            </View>
+          ))}
         </View>
       ) : (
         <View style={{ width: '100%', alignItems: 'center', gap: 4 }}>
-          {(isExpandedLogs ? voteLogs : [voteLogs[voteLogs.length - 1]]).map((log) => (
+          {(isExpandedLogs ? voteLogs : voteLogs.slice(-2)).map((log) => (
             <View key={log.id} style={styles.singleLogItem}>
               <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
               <Text style={[styles.logText, { color: colors.subtle }]}>
@@ -238,7 +272,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
             <Text style={[styles.viewMoreText, { color: colors.primary }]}>
               {isExpandedLogs
                 ? (t.common.collapse || 'Thu gọn')
-                : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length - 1)) || `Xem thêm (${voteLogs.length - 1})`)}
+                : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length - 2)) || `Xem thêm (${voteLogs.length - 2})`)}
             </Text>
             {isExpandedLogs ? (
               <ChevronUp size={11} color={colors.primary} />
@@ -284,7 +318,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         {options.map((option: any) => {
           const voteCount = option.votes?.length || 0;
           const percentage = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
-          const isSelected = (myVotes.length ? myVotes : ballot).includes(option.id);
+          const isSelected = (draftVotes !== null ? ballot : myVotes).includes(option.id);
 
           return (
             <TouchableOpacity
@@ -393,11 +427,11 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         })}
       </View>
 
-      {canVote && (
-        <TouchableOpacity accessibilityRole="button" disabled={!ballot.length || isVoting}
+      {canVote && hasBallotChange && (
+        <TouchableOpacity accessibilityRole="button" disabled={isVoting}
           onPress={handleVote}
-          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: ballot.length && !isVoting ? 1 : 0.5 }}>
-          <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{t.collab.pollSubmitVote}</Text>
+          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: !isVoting ? 1 : 0.5 }}>
+          <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{myVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}</Text>
         </TouchableOpacity>
       )}
       </View>

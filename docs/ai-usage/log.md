@@ -8496,6 +8496,160 @@
 - **Commit:** `4e7a3b9`
 - **PR:** #146
 
+---
+
+## AI-0251: Chuẩn Hóa UI Tiện Ích Mobile Theo Lịch & Sự Kiện, Sheet Modal Dùng Chung & Đồng Bộ Planning/Chat/Poll
+
+- **Date:** 2026-12-04 00:08:00 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen (Medium)
+- **Purpose:** Chuẩn hóa đồng bộ giao diện các màn hình tiện ích Mobile theo chuẩn của Lịch & Sự kiện thông qua các component dùng chung (`MobileUtilityHeader`, `MobileUtilityIconButton`, `MobileUtilityFab`, `MobileUtilitySheetModal`), sửa lỗi backend `@circle/shared` và cải thiện trải nghiệm chi tiết:
+  1. **Header & Nút bấm dùng chung (`MobileUtilityHeader`, `MobileUtilityFab`):** Bỏ khung capsule ở tiêu đề header, đồng bộ nút tròn `36x36`, màu `primary`/`onPrimary`/`glassBg` và nút `+` hành động chính dưới góc phải.
+  2. **Animated Bottom Sheet dùng chung (`MobileUtilitySheetModal`):** Tách riêng animation fade nền mờ và slide sheet từ dưới lên (`full` / `half` / `auto`), thay thế các popup `fade` và modal trượt kéo nền đen trên toàn bộ tiện ích, chat (`PinnedMessagesModal`, `FullEmojiPickerModal`, `MobileReactionListModal`, `MobileCreateEventModal`, `MobileCreatePollModal`, `MobileLiveWheelPickerModal`) và `CircleSwitcherModal`.
+  3. **Bảng Kế Hoạch (`MobilePlanningView`, `CirclePlanningView`, `@circle/shared`):** Đưa nút Khoản chi / + Cột / + Dòng lên header, tối ưu card chia tiền cho Mobile, bổ sung `buildTripExpenseInitialRows` để tạo bảng Khoản chi có sẵn dữ liệu từ lịch trình `trip`, hỗ trợ sửa tên cột và ẩn/hiện thao tác xoá dòng/cột khi chạm vào tiêu đề.
+  4. **Chat, Poll, Thông báo & Vị trí:** Khôi phục thanh tin nhắn ghim header tầng 2, hỗ trợ link clickable + Link Preview Card trên Mobile, cho phép đổi lựa chọn bình chọn (`votePoll`), chuyển tab Thông báo sang pill segmented bar, và cải thiện khởi tạo bản đồ vị trí.
+- **Files Affected:**
+  - `packages/shared/src/planning/expense-settlement.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/web/src/components/tools/CirclePlanningView.tsx`
+  - `apps/mobile/app/circle/[id].tsx`
+  - `apps/mobile/src/components/common/MobileUtilityHeader.tsx`
+  - `apps/mobile/src/components/common/MobileUtilitySheetModal.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`
+  - `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`
+  - `apps/mobile/src/components/chat/MobileLiveWheelPickerModal.tsx`
+  - `apps/mobile/src/components/chat/PinnedMessagesModal.tsx`
+  - `apps/mobile/src/components/circle/CircleSwitcherModal.tsx`
+  - `apps/mobile/src/components/notifications/MobileNotificationCenterModal.tsx`
+  - `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+  - `apps/mobile/src/components/tools/MobileAnonymousView.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/tools/MobileLocationView.tsx`
+  - `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/tools/MobileWheelView.tsx`
+  - `apps/mobile/src/components/ui/FullEmojiPickerModal.tsx`
+  - `apps/mobile/src/components/ui/MobileReactionListModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Tái cấu trúc component dùng chung, animation modal, mapping dữ liệu `trip` -> `expense`, link preview và các chỉnh sửa UI/UX theo chỉ đạo của kỹ sư.
+- **Human Modifications:** Trương Công Bình định hướng chuẩn UI Lịch & Sự kiện, yêu cầu dùng chung component, quy chuẩn fade backdrop + slide sheet, sửa lỗi thực tế khi kiểm thử.
+- **Verification Method:**
+  - `npm run build --workspace=@circle/shared`: PASS.
+  - `cd apps/mobile && npx tsc --noEmit`: PASS (0 errors).
+  - `cd apps/web && npx tsc --noEmit`: PASS (0 errors).
+  - `cd apps/backend && npx tsc --noEmit`: PASS (0 errors).
+  - `bash ./scripts/check-agent-map.sh`: PASS.
+- **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/memory/MEMORY.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **Branch:** `refactor/mobile-utility-ui-standard`
+
+---
+
+## AI-0252: Tinh Chỉnh Poll, Thẻ Tương Tác Ngữ Cảnh Trong Chat & Bảng Màu Trung Tính Mobile
+
+- **Date:** 2026-12-04 00:23:00 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen (Medium)
+- **Purpose:** Hoàn thiện các tinh chỉnh UX theo phản hồi kiểm thử thực tế trên Mobile:
+  1. **Poll (Backend & Mobile):** Cho phép thêm phương án mới khi sửa cuộc bình chọn đã có lượt vote (`updatePoll`), ẩn nút gửi bình chọn khi chưa đổi lựa chọn, và hiển thị log đổi lựa chọn ngay dưới thẻ Poll trong chat.
+  2. **Thẻ Tiện Ích Ngữ Cảnh Trong Chat:** Mở khóa nút bình chọn RSVP trên thẻ sự kiện chat khi sự kiện mới tạo hoặc đang diễn ra (`!isCancelled && !isEnded`), đồng bộ màu sắc trung tính cho thẻ sự kiện và thẻ kế hoạch trong chat.
+  3. **Bảng Màu Trung Tính & Đồng Nhất Icon:** Giảm màu xanh tràn lan và loại bỏ các icon màu vàng/đỏ lạc quẻ trên Home chính, Home của Circle, và menu `+` / thanh ghim trong Chat, chỉ giữ màu nhấn `primary` cho hành động chính.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/mobile/app/(tabs)/index.tsx`
+  - `apps/mobile/app/(tabs)/circles.tsx`
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPlanningCard.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Cập nhật logic `updatePoll`, `hasBallotChange`, `changeLogs`, điều kiện RSVP thẻ chat và đồng bộ palette trung tính cho Mobile.
+- **Human Modifications:** Trương Công Bình kiểm thử thực tế và chỉ đạo tinh chỉnh luồng Poll, ngữ cảnh thẻ chat và bảng màu trung tính.
+- **Verification Method:**
+  - `cd apps/mobile && npx tsc --noEmit`: PASS (0 errors).
+  - `cd apps/backend && npx tsc --noEmit`: PASS (0 errors).
+  - `bash ./scripts/check-agent-map.sh`: PASS.
+- **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/memory/MEMORY.md`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **Branch:** `refactor/mobile-utility-ui-standard`
+
+## AI-0253: Xử Lý Review PR #158 — Đồng Bộ Đổi Phiếu Poll Lên Web, Bổ Sung Test Backend, Cập Nhật Playbook COL-14/COL-15 & Liên Kết Issue #159
+
+- **Date:** 2026-12-04 00:47:41 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Purpose:** Xử lý ba điểm review của Ninh Thị Mỹ Hạnh trên PR #158:
+  1. **Quyết định quy tắc poll (P1):** Trương Công Bình phê duyệt thay đổi quy tắc — được đổi lá phiếu trước khi poll đóng/hết hạn; sau vote đầu tiên, câu hỏi/chế độ chọn/lựa chọn đã có bị khoá, được thêm lựa chọn mới ở cuối và đổi hạn. Playbook `07-circle-collaboration.md` (COL-14, COL-15) được cập nhật ghi rõ quyết định này để duyệt cùng PR.
+  2. **Đồng bộ Web (P2):** `ChatPollCard` và `CirclePollView` trên web bỏ khoá phiếu sau khi gửi, cho chọn lại từ lá phiếu hiện tại, nút "Đổi phiếu" (`pollChangeVote`) chỉ bật khi lựa chọn thay đổi, ghi log đổi phiếu cục bộ giống Mobile; chuỗi gợi ý `pollBallotFinal` (VI/EN) sửa khớp quy tắc mới.
+  3. **Truy vết (P2):** Tạo Issue #159, cập nhật tiêu đề và mô tả PR #158 (dòng Tracing, Parent Epic #25, `Closes #159`). Đổi tên nhánh theo chuẩn `<type>/<issue-id>-<slug>` thực hiện qua giao diện GitHub.
+- **Files Affected:**
+  - `apps/web/src/components/chat/ChatPollCard.tsx`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Đồng bộ logic đổi phiếu lên hai bề mặt web theo đúng mẫu Mobile (hasBallotChange, draft khởi tạo từ phiếu hiện tại, change log), 8 test case backend mới cho votePoll/updatePoll (đổi phiếu, gửi lại no-op, poll đóng/hết hạn, thêm/sửa/xoá lựa chọn và đổi câu hỏi sau khi có vote), cập nhật văn bản COL-14/COL-15 và nội dung Issue #159.
+- **Human Modifications:** Trương Công Bình ra quyết định phê duyệt quy tắc đổi phiếu và yêu cầu đồng bộ lên web; Ninh Thị Mỹ Hạnh review PR #158 và nêu ba điểm cần xử lý.
+- **Verification Method:**
+  - `cd apps/backend && npx jest`: PASS (318 passed, 1 skipped; riêng `circle-tools.service.spec.ts` 72/72).
+  - `npx tsc --noEmit` tại `apps/backend`, `apps/web`, `apps/mobile`: PASS (0 errors).
+  - `bash ./scripts/check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh`: PASS.
+- **Official Source Checked:** `agentic/playbooks/07-circle-collaboration.md` (COL-14, COL-15), review của PR #158.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **Branch:** `refactor/mobile-utility-ui-standard`
+- **Commit:** (xem lịch sử commit của PR #158)
+- **PR:** https://github.com/1440isme/Circle/pull/158
+- **Related Issue:** #159
+- **Parent Epic:** #25
+
+## AI-0254: Xử Lý Re-Review PR #158 — Draft-Exists Cho Poll, Nhãn Đổi Phiếu Mobile, Token Màu Sheet/Header, Báo Lỗi Mở Liên Kết & Đối Chiếu Invariant Playbook
+
+- **Date:** 2026-12-04 00:58:42 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Purpose:** Xử lý năm điểm P2 trong re-review của Ninh Thị Mỹ Hạnh trên PR #158:
+  1. **Draft rỗng bị ghi đè bởi phiếu đã ghi (4 component):** `ChatPollCard`, `CirclePollView` (web), `MobileChatPollCard`, `MobilePollView` (mobile) nay theo dõi trạng thái "đã có draft" tách khỏi nội dung draft (`null` / key vắng mặt), nên bỏ chọn lựa chọn cuối cùng rồi chọn lại không tự khôi phục lựa chọn cũ; sau khi gửi thành công draft được xoá hẳn.
+  2. **Nhãn nút Mobile:** `MobileChatPollCard` và `MobilePollView` hiển thị `pollChangeVote` khi đã có phiếu, khớp Web.
+  3. **Token màu:** `MobileUtilitySheetModal` dùng token mới `colors.groupedCanvas` cho nền sheet và `colors.scrim` cho backdrop (bổ sung vào `ColorTokens` cả hai theme, giữ nguyên giá trị hiển thị); nút danger trong `MobileUtilityHeader` dùng `colors.danger` thay hex cứng.
+  4. **Lỗi mở liên kết bị nuốt:** mọi `Linking.openURL(...).catch(() => {})` trong `CircleChatFullscreenView` nay báo qua `showChatNotice` (khoá i18n mới `chat.openLinkError` VI/EN; riêng fallback lưu ảnh dùng `chat.fileLoadError`).
+  5. **Playbook:** đối chiếu invariant ở mục 5 và checklist COL-13..15 của `07-circle-collaboration.md` với ngoại lệ append-only của COL-15 (thêm lựa chọn ở cuối + đổi hạn; đổi phiếu trước khi poll đóng).
+- **Files Affected:**
+  - `apps/web/src/components/chat/ChatPollCard.tsx`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/common/MobileUtilitySheetModal.tsx`
+  - `apps/mobile/src/components/common/MobileUtilityHeader.tsx`
+  - `packages/shared/src/theme/colors.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Toàn bộ thay đổi trên theo đúng mô tả findings của reviewer.
+- **Human Modifications:** Trương Công Bình uỷ quyền xử lý toàn bộ re-review; Ninh Thị Mỹ Hạnh nêu năm findings khi re-review.
+- **Verification Method:**
+  - `npx tsc --noEmit` tại `apps/web` và `apps/mobile`: PASS (0 errors).
+  - `bash ./scripts/check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh`: PASS.
+- **Official Source Checked:** Re-review của PR #158, `packages/shared/src/theme/colors.ts`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **Branch:** `refactor/mobile-utility-ui-standard`
+- **Commit:** (xem lịch sử commit của PR #158)
+- **PR:** https://github.com/1440isme/Circle/pull/158
+- **Related Issue:** #159
+- **Parent Epic:** #25
+---
+
 ## AI-0255: Lọc lịch sử cá nhân và tính chuỗi Moment theo Circle
 
 - **Date:** 2026-12-03 23:30:11 +07:00

@@ -38,7 +38,8 @@ import { ColorTheme } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useSendMessageMutation } from '../../hooks/use-circle-queries';
-import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
+import { MobileUtilityHeader, MobileUtilityFab } from '../common/MobileUtilityHeader';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
 interface MobilePollViewProps {
   notificationPollId?: string;
@@ -323,6 +324,11 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
       setIsVoting(true);
       const updated = await votePollApi(circleId, pollId, { optionIds });
       setPolls((current) => current.map((poll) => poll.id === pollId ? updated : poll));
+      setBallots((current) => {
+        const next = { ...current };
+        delete next[pollId];
+        return next;
+      });
       showNotice(t.collab.pollVoteSubmitted, 'success');
       loadPolls(true);
     } catch (err: any) {
@@ -397,7 +403,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
       {/* Polls List (Floating glass controls with scroll-under content) */}
       {isLoading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.sage} />
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : polls.length === 0 ? (
         <View style={[styles.emptyContainer, { paddingTop: topClearance }]}>
@@ -429,14 +435,24 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
           {polls.map((poll) => {
             const isClosed = hasPollEnded(poll, Math.max(Date.now(), pollClock));
               const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
+              const hasDraft = ballots[poll.id] !== undefined;
               const ballot = (ballots[poll.id] ?? []).filter((id) => poll.options.some((option) => option.id === id));
-              const canVote = !isClosed && recordedVotes.length === 0;
-              const toggleOption = (id: string) => setBallots((current) => ({
-                ...current,
-                [poll.id]: poll.isMultipleChoice
-                  ? ballot.includes(id) ? ballot.filter((selected) => selected !== id) : [...ballot, id]
-                  : [id],
-              }));
+              const activeSelection = hasDraft ? ballot : recordedVotes;
+              const hasBallotChange =
+                ballot.length > 0 &&
+                (recordedVotes.length === 0 ||
+                  ballot.length !== recordedVotes.length ||
+                  ballot.some((id) => !recordedVotes.includes(id)));
+              const canVote = !isClosed;
+              const toggleOption = (id: string) => {
+                const base = hasDraft ? ballot : recordedVotes;
+                setBallots((current) => ({
+                  ...current,
+                  [poll.id]: poll.isMultipleChoice
+                    ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
+                    : [id],
+                }));
+              };
             const isConfirmingThis = confirmAction?.pollId === poll.id;
             const totalVotesLabel =
               poll.totalVotes === 0
@@ -626,7 +642,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                 {/* Options */}
                 <View style={styles.optionsList}>
                   {poll.options.map((opt) => {
-                    const isSelected = (recordedVotes.length ? recordedVotes : ballot).includes(opt.id);
+                    const isSelected = activeSelection.includes(opt.id);
 
                     return (
                       <TouchableOpacity
@@ -700,14 +716,14 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       </TouchableOpacity>
                     );
                   })}
-                  {canVote && (
+                  {canVote && hasBallotChange && (
                     <TouchableOpacity
                       accessibilityRole="button"
-                      disabled={ballot.length === 0 || isVoting}
+                      disabled={isVoting}
                       onPress={() => handleVote(poll.id, ballot)}
-                      style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: ballot.length && !isVoting ? 1 : 0.5 }}
+                      style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: !isVoting ? 1 : 0.5 }}
                     >
-                      <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{t.collab.pollSubmitVote}</Text>
+                      <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{recordedVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -759,55 +775,31 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
         </ScrollView>
       )}
 
-      {/* Floating Action Button (FAB) */}
-      <TouchableOpacity
-        activeOpacity={0.85}
+      <MobileUtilityFab
+        label={t.collab.createPoll}
         onPress={handleOpenCreateModal}
-        style={[
-          styles.fab,
-          {
-            bottom: bottomClearance,
-            backgroundColor: colors.primary,
-            shadowColor: colors.primary,
-          },
-        ]}
-        accessibilityLabel={t.collab.createPoll}
-      >
-        <Plus size={18} color={colors.onPrimary} />
-        <Text style={[styles.fabText, { color: colors.onPrimary }]}>{t.collab.createPoll}</Text>
-      </TouchableOpacity>
+        bottom={bottomClearance}
+      />
 
-      {/* Modal: Create Poll */}
-      <Modal
+      {/* Modal: Create Poll (Apple Sheet) */}
+      <MobileUtilitySheetModal
         visible={isCreateModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsCreateModalOpen(false)}
+        title={editingPoll ? t.collab.pollEditTitle : t.collab.pollCreateModalTitle}
+        submitLabel={editingPoll ? t.common.save : t.collab.pollCreateSubmit}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={handleSavePoll}
+        isSubmitting={isCreating}
+        submitDisabled={editEnded}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalBackdrop}
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderColor: colors.hairline,
+            borderWidth: 1,
+            borderRadius: 16,
+            padding: 16,
+          }}
         >
-          <View
-            style={[
-              styles.modalCard,
-              { backgroundColor: colors.surface, borderColor: colors.hairline },
-            ]}
-          >
-            <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>
-                {editingPoll ? t.collab.pollEditTitle : t.collab.pollCreateModalTitle}
-              </Text>
-              <TouchableOpacity
-                onPress={() => setIsCreateModalOpen(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityLabel={t.common.close}
-              >
-                <X size={18} color={colors.subtle} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
             {/* Quick Template Chips */}
             {!editingPoll && (
             <View style={{ marginBottom: 12 }}>
@@ -881,7 +873,6 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
               }}
               placeholder={t.collab.pollQuestionExample}
               placeholderTextColor={colors.subtle}
-              autoFocus={!editEnded && !editingPoll?.contentLocked}
               editable={!editEnded && !editingPoll?.contentLocked}
             />
 
@@ -890,7 +881,11 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
             </Text>
             <View>
               <View style={styles.optionsInputGroup}>
-                {options.map((opt, idx) => (
+                {options.map((opt, idx) => {
+                  const isLockedOption = Boolean(
+                    editEnded || (editingPoll?.contentLocked && idx < (editingPoll?.poll?.options?.length ?? 0)),
+                  );
+                  return (
                   <View key={idx} style={styles.optionInputRow}>
                     <TextInput
                       style={[
@@ -900,10 +895,11 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                           backgroundColor: colors.canvas,
                           borderColor: colors.hairline,
                           color: colors.text,
+                          opacity: isLockedOption ? 0.65 : 1,
                         },
                       ]}
                       value={opt}
-                      editable={!editEnded && !editingPoll?.contentLocked}
+                      editable={!isLockedOption}
                       onChangeText={(val) => handleOptionChange(idx, val)}
                       placeholder={t.collab.pollOptionPlaceholder.replace(
                         '{index}',
@@ -911,7 +907,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       )}
                       placeholderTextColor={colors.subtle}
                     />
-                    {!editEnded && !editingPoll?.contentLocked && options.length > 2 && (
+                    {!isLockedOption && options.length > 2 && (
                       <TouchableOpacity
                         onPress={() => handleRemoveOptionField(idx)}
                         style={styles.removeOptionBtn}
@@ -922,17 +918,18 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       </TouchableOpacity>
                     )}
                   </View>
-                ))}
+                  );
+                })}
               </View>
             </View>
 
-            {!editEnded && !editingPoll?.contentLocked && options.length < 10 && (
+            {!editEnded && options.length < 10 && (
               <TouchableOpacity
                 onPress={handleAddOptionField}
                 style={styles.addOptionBtn}
               >
-                <Plus size={13} color={colors.sage} />
-                <Text style={[styles.addOptionBtnText, { color: colors.sage }]}>
+                <Plus size={13} color={colors.primary} />
+                <Text style={[styles.addOptionBtnText, { color: colors.primary }]}>
                   {t.collab.addOption}
                 </Text>
               </TouchableOpacity>
@@ -1002,35 +999,8 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                 {formError}
               </Text>
             ) : null}
-
-            </ScrollView>
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                onPress={() => setIsCreateModalOpen(false)}
-                disabled={isCreating}
-                style={styles.modalCancelBtn}
-              >
-                <Text style={[styles.modalCancelText, { color: colors.subtle }]}>
-                  {t.common.cancel}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleSavePoll}
-                disabled={isCreating || editEnded}
-                style={[styles.modalSubmitBtn, { backgroundColor: colors.primary }]}
-              >
-                {isCreating ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <Text style={[styles.modalSubmitText, { color: colors.onPrimary }]}>
-                    {editingPoll ? t.common.save : t.collab.pollCreateSubmit}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        </View>
+      </MobileUtilitySheetModal>
     </View>
   );
 };

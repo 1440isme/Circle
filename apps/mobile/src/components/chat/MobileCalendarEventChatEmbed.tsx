@@ -844,7 +844,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         )}
 
         {/* Quick 3 RSVP Options Buttons */}
-        {!isCancelled && !isStarted && (
+        {!isCancelled && !isEnded && (
           <View style={styles.quickRsvpRow}>
             <TouchableOpacity
               activeOpacity={0.7}
@@ -853,13 +853,13 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
               style={[
                 styles.quickRsvpBtn,
                 {
-                  backgroundColor: myRsvp === EventRsvpStatus.YES ? '#059669' : (effectiveColors.wash || '#F8FAFC'),
-                  borderColor: myRsvp === EventRsvpStatus.YES ? '#059669' : (effectiveColors.hairline || '#E2E8F0'),
+                  backgroundColor: myRsvp === EventRsvpStatus.YES ? (effectiveColors.primary || '#10B981') : (effectiveColors.wash || '#F8FAFC'),
+                  borderColor: myRsvp === EventRsvpStatus.YES ? (effectiveColors.primary || '#10B981') : (effectiveColors.hairline || '#E2E8F0'),
                 },
               ]}
             >
-              <Check size={11} color={myRsvp === EventRsvpStatus.YES ? '#FFFFFF' : '#059669'} />
-              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.YES ? '#FFFFFF' : (effectiveColors.text || '#0F172A') }]}>
+              <Check size={11} color={myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || '#FFFFFF') : (effectiveColors.subtle || '#64748B')} />
+              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || '#FFFFFF') : (effectiveColors.text || '#0F172A') }]}>
                 Tham gia ({rsvps?.yesCount || 0})
               </Text>
             </TouchableOpacity>
@@ -871,13 +871,13 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
               style={[
                 styles.quickRsvpBtn,
                 {
-                  backgroundColor: myRsvp === EventRsvpStatus.MAYBE ? '#D97706' : (effectiveColors.wash || '#F8FAFC'),
-                  borderColor: myRsvp === EventRsvpStatus.MAYBE ? '#D97706' : (effectiveColors.hairline || '#E2E8F0'),
+                  backgroundColor: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.primary || '#10B981') : (effectiveColors.wash || '#F8FAFC'),
+                  borderColor: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.primary || '#10B981') : (effectiveColors.hairline || '#E2E8F0'),
                 },
               ]}
             >
-              <HelpCircle size={11} color={myRsvp === EventRsvpStatus.MAYBE ? '#FFFFFF' : '#D97706'} />
-              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.MAYBE ? '#FFFFFF' : (effectiveColors.text || '#0F172A') }]}>
+              <HelpCircle size={11} color={myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || '#FFFFFF') : (effectiveColors.subtle || '#64748B')} />
+              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || '#FFFFFF') : (effectiveColors.text || '#0F172A') }]}>
                 Có thể ({rsvps?.maybeCount || 0})
               </Text>
             </TouchableOpacity>

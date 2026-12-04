@@ -74,12 +74,21 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
 
   const totalVotes = options.reduce((sum, opt) => sum + (opt.votes?.length || 0), 0);
   const myVotes = poll?.userVotedOptionIds ?? (poll?.userVotedOptionId ? [poll.userVotedOptionId] : []);
-  const [draftVotes, setDraftVotes] = useState<string[]>([]);
-  const ballot = draftVotes.filter((id) => options.some((option) => option.id === id));
-  const canVote = Boolean(poll && !isClosed && myVotes.length === 0);
-  const toggleOption = (id: string) => setDraftVotes(poll?.isMultipleChoice
-    ? ballot.includes(id) ? ballot.filter((selected) => selected !== id) : [...ballot, id]
-    : [id]);
+  const [draftVotes, setDraftVotes] = useState<string[] | null>(null);
+  const [changeLogs, setChangeLogs] = useState<Array<{ id: string; text: string }>>([]);
+  const ballot = (draftVotes ?? []).filter((id) => options.some((option) => option.id === id));
+  const hasBallotChange =
+    ballot.length > 0 &&
+    (myVotes.length === 0 ||
+      ballot.length !== myVotes.length ||
+      ballot.some((id) => !myVotes.includes(id)));
+  const canVote = Boolean(poll && !isClosed);
+  const toggleOption = (id: string) => {
+    const base = draftVotes !== null ? ballot : myVotes;
+    setDraftVotes(poll?.isMultipleChoice
+      ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
+      : [id]);
+  };
 
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
   const [voteError, setVoteError] = useState(false);
@@ -105,11 +114,19 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
         });
       });
     });
-    return logs;
-  }, [poll?.options, poll?.isAnonymous, user?.id, t]);
+    return [...logs, ...changeLogs];
+  }, [poll?.options, poll?.isAnonymous, user?.id, t, changeLogs]);
 
   const handleVote = async () => {
-    if (!canVote || voteMutation.isPending || !ballot.length) return;
+    if (!canVote || voteMutation.isPending || !hasBallotChange) return;
+    const prevNames = myVotes
+      .map((id) => options.find((o: any) => o.id === id)?.optionText)
+      .filter(Boolean)
+      .join(', ');
+    const nextNames = ballot
+      .map((id) => options.find((o: any) => o.id === id)?.optionText)
+      .filter(Boolean)
+      .join(', ');
     try {
       setVoteError(false);
       playReactionPopSound();
@@ -117,6 +134,16 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
         pollId,
         input: { optionIds: ballot },
       });
+      setDraftVotes(null);
+      if (myVotes.length > 0 && prevNames && nextNames && prevNames !== nextNames) {
+        setChangeLogs((prev) => [
+          ...prev,
+          {
+            id: `change-${Date.now()}`,
+            text: `${t.collab.meLabel || 'Bạn'}: ${prevNames} → ${nextNames}`,
+          },
+        ]);
+      }
     } catch {
       setVoteError(true);
     }
@@ -196,7 +223,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
         {!isDeleted && options.map((option: any) => {
           const voteCount = option.votes?.length || 0;
           const percentage = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
-          const isSelected = (myVotes.length ? myVotes : ballot).includes(option.id);
+          const isSelected = (draftVotes !== null ? ballot : myVotes).includes(option.id);
 
           return (
             <button
@@ -256,9 +283,9 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
       </div>
 
       {canVote && !isError && (
-        <button type="button" disabled={!ballot.length || voteMutation.isPending} onClick={handleVote}
+        <button type="button" disabled={!hasBallotChange || voteMutation.isPending} onClick={handleVote}
           className="min-h-11 rounded-xl bg-circle-primary px-3 text-xs font-semibold text-circle-charcoal disabled:opacity-50">
-          {t.collab.pollSubmitVote}
+          {myVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}
         </button>
       )}
       </div>

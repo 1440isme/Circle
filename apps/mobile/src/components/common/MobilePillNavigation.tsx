@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Platform,
   StyleSheet,
@@ -6,6 +5,7 @@ import {
   View,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
+import type { LucideIcon } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 
@@ -22,11 +22,7 @@ export function getMobilePillNavigationClearance(bottomInset: number, bottomOffs
 type PillNavigationItem = {
   key: string;
   accessibilityLabel: string;
-  Icon: React.ComponentType<{
-    size?: number;
-    color?: string;
-    strokeWidth?: number;
-  }>;
+  Icon: LucideIcon;
   onPress: () => void;
   active?: boolean;
   primary?: boolean;

@@ -2,7 +2,8 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
 import { useLanguageStore } from '../../stores/language.store';
-import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
+import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { webUserRadius } from '../ui/control-styles';
@@ -5057,39 +5058,22 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           gap: 8,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {/* Nút Quay lại (< icon only) */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => {
-              if (isYearView) {
-                setIsYearView(false);
-                Haptics.selectionAsync();
-              } else {
-                onBack?.();
-              }
-            }}
-            style={[
-              styles.headerIconBtn,
-              { backgroundColor: isDark ? 'rgba(22, 24, 28, 0.85)' : 'rgba(255, 255, 255, 0.88)', borderColor: colors.hairline, borderWidth: 1 },
-            ]}
-            accessibilityLabel={t.common.back}
-          >
-            <ArrowLeft size={16} color={colors.text} />
-          </TouchableOpacity>
-
-          {/* CHỮ LỊCH NHÓM BỎ KHUNG, GHI DẠNG LABEL NHƯ FILE PHƯƠNG TIỆN */}
-          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-              {t.nav.calendarEvents}
-            </Text>
-          </View>
-
+        <MobileUtilityHeader
+          title={t.nav.calendarEvents}
+          position="relative"
+          onBack={() => {
+            if (isYearView) {
+              setIsYearView(false);
+              Haptics.selectionAsync();
+            } else {
+              onBack?.();
+            }
+          }}
+        >
           {/* KHI ẤN VÀO NĂM: NÚT DẠNG XEM MẤT ĐI, THAY BẰNG NÚT HÔM NAY ĐẨY LÊN TRÊN ĐÓ */}
           {isYearView ? (
-            <TouchableOpacity
-              activeOpacity={0.7}
+            <MobileUtilityIconButton
+              pill
               onPress={() => {
                 const now = new Date();
                 setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1));
@@ -5097,28 +5081,19 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 scrollToYear(now.getFullYear(), true);
                 Haptics.selectionAsync();
               }}
-              style={[
-                styles.headerTodayPillBtn,
-                { backgroundColor: isDark ? 'rgba(22, 24, 28, 0.85)' : 'rgba(255, 255, 255, 0.88)', borderColor: colors.hairline, borderWidth: 1 },
-              ]}
               accessibilityLabel={t.collab.today}
             >
               <Text style={[styles.headerTodayPillText, { color: colors.text }]}>
                 {t.collab.today}
               </Text>
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
           ) : (
             /* NÚT DẠNG XEM: ĐỂ MỖI ICON THÔI (THEO THÁNG / THEO LỊCH TRÌNH) */
-            <TouchableOpacity
-              activeOpacity={0.7}
+            <MobileUtilityIconButton
               onPress={() => {
                 setIsViewModeModalOpen(true);
                 Haptics.selectionAsync();
               }}
-              style={[
-                styles.headerIconBtn,
-                { backgroundColor: isDark ? 'rgba(22, 24, 28, 0.85)' : 'rgba(255, 255, 255, 0.88)', borderColor: colors.hairline, borderWidth: 1 },
-              ]}
               accessibilityLabel={calendarTab === 'month' ? t.collab.monthView : t.collab.upcomingView}
             >
               {calendarTab === 'month' ? (
@@ -5126,12 +5101,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               ) : (
                 <Clock size={16} color={colors.primary} />
               )}
-            </TouchableOpacity>
+            </MobileUtilityIconButton>
           )}
 
-          {/* NÚT TÌM KIẾM (FLOATING PILL BUTTON) */}
-          <TouchableOpacity
-            activeOpacity={0.7}
+          {/* NÚT TÌM KIẾM */}
+          <MobileUtilityIconButton
             onPress={() => {
               if (isSearchActive) {
                 handleCloseSearch();
@@ -5139,21 +5113,16 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 handleOpenSearch();
               }
             }}
-            style={[
-              styles.headerIconBtn,
-              isSearchActive
-                ? { backgroundColor: CircleColors.light.primary }
-                : { backgroundColor: isDark ? 'rgba(22, 24, 28, 0.85)' : 'rgba(255, 255, 255, 0.88)', borderColor: colors.hairline, borderWidth: 1 },
-            ]}
+            selected={isSearchActive}
             accessibilityLabel={t.collab.calendarSearchTitle}
           >
             <Search size={16} color={isSearchActive ? colors.onPrimary : colors.text} />
-          </TouchableOpacity>
+          </MobileUtilityIconButton>
 
           {/* NÚT HÔM NAY KHI Ở TAB LỊCH TRÌNH */}
           {calendarTab === 'upcoming' && !isYearView && (
-            <TouchableOpacity
-              activeOpacity={0.7}
+            <MobileUtilityIconButton
+              pill
               onPress={() => {
                 if (currentTargetDateKey && groupLayoutsRef.current[currentTargetDateKey] !== undefined) {
                   scheduleScrollRef.current?.scrollTo({
@@ -5163,19 +5132,15 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 }
                 Haptics.selectionAsync();
               }}
-              style={[
-                styles.headerTodayPillBtn,
-                { backgroundColor: isDark ? 'rgba(22, 24, 28, 0.85)' : 'rgba(255, 255, 255, 0.88)', borderColor: colors.hairline, borderWidth: 1 },
-              ]}
-              accessibilityLabel="Hôm nay"
+              accessibilityLabel={t.collab.today}
             >
-              <Text style={styles.headerTodayPillText}>Hôm nay</Text>
-            </TouchableOpacity>
+              <Text style={[styles.headerTodayPillText, { color: colors.primary }]}>{t.collab.today}</Text>
+            </MobileUtilityIconButton>
           )}
 
-          {/* NÚT TẠO LỊCH (FLOATING PILL BUTTON) */}
-          <TouchableOpacity
-            activeOpacity={0.7}
+          {/* NÚT TẠO LỊCH */}
+          <MobileUtilityIconButton
+            primary
             onPress={() => {
               if (isYearView) {
                 setIsYearView(false);
@@ -5183,12 +5148,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               handleOpenCreateModal();
               Haptics.selectionAsync();
             }}
-            style={[styles.headerAddBtn, { backgroundColor: colors.primary }]}
             accessibilityLabel={t.collab.createEvent}
           >
             <Plus size={16} color={colors.onPrimary} />
-          </TouchableOpacity>
-        </View>
+          </MobileUtilityIconButton>
+        </MobileUtilityHeader>
 
         {/* HÀNG TÌM KIẾM DƯỚI FLOATING BAR KHI SEARCH ACTIVE */}
         {isSearchActive && (
@@ -5960,13 +5924,15 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         </>
       )}
 
-      {/* Add Event Modal - Mở to sẵn lên trên, chuẩn Apple HIG */}
-      <Modal visible={isAddModalOpen} transparent animationType="slide">
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={[styles.appleModalContent, isDark && { backgroundColor: colors.canvas }]}>
+      {/* Add Event Modal - Mở to sẵn lên trên, chuẩn Apple HIG (Fade backdrop + Slide sheet) */}
+      <MobileUtilitySheetModal
+        visible={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        heightPreset="full"
+        hideNavBar
+        scrollable={false}
+      >
+        <View style={[styles.appleModalContent, { flex: 1, height: '100%' }, isDark && { backgroundColor: colors.canvas }]}>
             {/* Apple Navigation Bar */}
             <View style={[styles.appleNavBar, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
               <TouchableOpacity
@@ -6478,8 +6444,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             {/* Scope Confirmation Modal cho Lưu / Sửa */}
             {renderScopeSaveModal()}
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      </MobileUtilitySheetModal>
     
       {/* Màn hình Chi tiết lịch hẹn (Full-Screen View, không phải popup) */}
       {detailEvent && renderDetailScreen()}

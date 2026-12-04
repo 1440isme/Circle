@@ -1,10 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   Image as RNImage,
-  Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -21,6 +19,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { triggerSelectionHaptic } from '../../services/sound.service';
 import { Text } from '../ui/UserTypography';
 import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -43,10 +42,18 @@ export function CircleSwitcherModal() {
   const pendingAction = useRef<(() => void) | null>(null);
   const { data: circles = [], isLoading, isError, refetch } = useMyCirclesQuery();
 
+  useEffect(() => {
+    if (!visible && pendingAction.current) {
+      const action = pendingAction.current;
+      pendingAction.current = null;
+      const timer = setTimeout(action, 220);
+      return () => clearTimeout(timer);
+    }
+  }, [visible]);
+
   const runAfterClose = (action: () => void) => {
-    if (Platform.OS === 'ios') pendingAction.current = action;
+    pendingAction.current = action;
     setVisible(false);
-    if (Platform.OS !== 'ios') action();
   };
 
   const handleSelectCircle = (circle: CircleListItem) => {
@@ -62,36 +69,23 @@ export function CircleSwitcherModal() {
   };
 
   return (
-    <Modal
+    <MobileUtilitySheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={() => setVisible(false)}
-      onDismiss={() => {
-        const action = pendingAction.current;
-        pendingAction.current = null;
-        action?.();
-      }}
+      onClose={() => setVisible(false)}
+      heightPreset="auto"
+      hideNavBar
+      scrollable={false}
     >
-      <View style={styles.overlay}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.common.close}
-          onPress={() => setVisible(false)}
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.charcoal, opacity: 0.48 }]}
-        />
-        <View
-          accessibilityViewIsModal
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.sheetBg,
-              borderColor: colors.hairline,
-              paddingBottom: Math.max(insets.bottom, 16),
-              maxHeight: screenHeight * 0.84,
-            },
-          ]}
-        >
+      <View
+        accessibilityViewIsModal
+        style={[
+          styles.sheet,
+          {
+            backgroundColor: colors.sheetBg,
+            paddingBottom: Math.max(insets.bottom, 16),
+          },
+        ]}
+      >
           <View style={styles.header}>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
               {t.nav.yourCircles}
@@ -192,9 +186,8 @@ export function CircleSwitcherModal() {
               <ChevronRight size={17} color={colors.subtle} />
             </TouchableOpacity>
           </View>
-        </View>
       </View>
-    </Modal>
+    </MobileUtilitySheetModal>
   );
 }
 
@@ -207,9 +200,6 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderTopLeftRadius: webUserRadius.dialog,
-    borderTopRightRadius: webUserRadius.dialog,
     paddingTop: 8,
     overflow: 'hidden',
   },

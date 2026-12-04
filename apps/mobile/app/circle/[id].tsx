@@ -661,39 +661,6 @@ export default function CircleWorkspaceScreen() {
         onRequestClose={handleHierarchicalBack}
       >
         <View style={{ flex: 1, backgroundColor: colors.canvas }} {...toolEdgePan.panHandlers}>
-          {selectedTool !== 'album' && selectedTool !== 'calendar' &&
-            selectedTool !== 'anonymous' && (
-            <View
-              pointerEvents="box-none"
-              style={{
-                position: 'absolute',
-                top: Math.max(insets.top + 8, 16),
-                left: 14,
-                zIndex: 100,
-              }}
-            >
-              <TouchableOpacity
-                activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                onPress={handleHierarchicalBack}
-                style={[
-                  styles.navCircleBtn,
-                  {
-                    backgroundColor: isGlass
-                      ? glassTheme.colors.glassBg
-                      : colors.wash,
-                    borderColor: isGlass
-                      ? glassTheme.colors.glassBorder
-                      : colors.hairline,
-                  },
-                ]}
-                accessibilityLabel={t.common.back}
-              >
-                <ArrowLeft size={18} color={colors.text} />
-              </TouchableOpacity>
-            </View>
-          )}
-
           <View style={{ flex: 1 }}>
             {selectedTool === 'album' ? (
               <MobileAlbumsView
@@ -716,6 +683,7 @@ export default function CircleWorkspaceScreen() {
             ) : selectedTool === 'planning' ? (
               <MobilePlanningView
                 circleId={circleId}
+                onBack={handleHierarchicalBack}
                 onRegisterBack={(handler) => {
                   toolSubLevelBackRef.current = handler;
                 }}

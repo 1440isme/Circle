@@ -2,13 +2,10 @@ import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ScrollView,
-  useWindowDimensions,
 } from 'react-native';
 import { Text } from './UserTypography';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
@@ -16,6 +13,7 @@ import { useLanguageStore } from '../../stores/language.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { EMOJI_CATEGORIES } from '@circle/shared';
 import { Emoji } from './Emoji';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
 interface FullEmojiPickerModalProps {
   visible: boolean;
@@ -36,13 +34,10 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
   const isDark = resolvedTheme === 'dark';
   const glassTheme = getGlassTheme(isDark, uiStyle);
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
 
   const [activeCategoryId, setActiveCategoryId] = useState<string>(
     EMOJI_CATEGORIES[0]?.id || 'smileys',
   );
-
-  if (!visible) return null;
 
   const currentCategory =
     EMOJI_CATEGORIES.find((c) => c.id === activeCategoryId) || EMOJI_CATEGORIES[0];
@@ -118,50 +113,25 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
   );
 
   return (
-    <Modal
+    <MobileUtilitySheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      heightPreset="half"
+      hideNavBar
+      scrollable={false}
     >
-      <View style={styles.backdrop}>
-        <TouchableOpacity
-          style={styles.dismissOverlay}
-          activeOpacity={1}
-          onPress={onClose}
-        />
-
-        {uiStyle === 'glass' ? (
-          <BlurView
-            intensity={glassTheme.blur.intensity}
-            tint={glassTheme.blur.tint}
-            style={[
-              styles.sheetContainer,
-              {
-                maxHeight: screenHeight * 0.62,
-                backgroundColor: glassTheme.colors.glassBgSheet,
-                borderColor: glassTheme.colors.glassBorder,
-              },
-            ]}
-          >
-            {sheetInner}
-          </BlurView>
-        ) : (
-          <View
-            style={[
-              styles.sheetContainer,
-              {
-                maxHeight: screenHeight * 0.62,
-                backgroundColor: glassTheme.colors.glassBgSheet,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            {sheetInner}
-          </View>
-        )}
+      <View
+        style={[
+          styles.sheetContainer,
+          {
+            flex: 1,
+            backgroundColor: colors.surface,
+          },
+        ]}
+      >
+        {sheetInner}
       </View>
-    </Modal>
+    </MobileUtilitySheetModal>
   );
 };
 
@@ -175,10 +145,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetContainer: {
-    minHeight: 380,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
+    flex: 1,
     overflow: 'hidden',
   },
   headerRow: {

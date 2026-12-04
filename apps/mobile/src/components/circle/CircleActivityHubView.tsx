@@ -330,8 +330,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         >
           <View style={styles.blockHeaderRow}>
             <View style={styles.blockTitleWithIcon}>
-              <View style={[styles.blockIconBubble, { backgroundColor: `${colors.primary}18` }]}>
-                <Calendar size={15} color={colors.primary} />
+              <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
+                <Calendar size={15} color={colors.text} />
               </View>
               <Text style={[styles.blockTitleText, { color: colors.text }]}>
                 {t.home.upcomingSectionTitle}
@@ -343,10 +343,10 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
               onPress={() => onOpenTool('calendar')}
               style={styles.blockSeeAllBtn}
             >
-              <Text style={[styles.blockSeeAllText, { color: colors.primary }]}>
+              <Text style={[styles.blockSeeAllText, { color: colors.subtle }]}>
                 {t.home.upcomingEventsTitle}
               </Text>
-              <ChevronRight size={13} color={colors.primary} />
+              <ChevronRight size={13} color={colors.subtle} />
             </TouchableOpacity>
           </View>
 
@@ -355,9 +355,9 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             onPress={() => onOpenTool('calendar')}
             style={styles.eventSummary}
           >
-            <View style={[styles.eventDateMark, { backgroundColor: `${colors.primary}14` }]}>
-              <Calendar size={16} color={colors.primary} />
-              <Text style={[styles.eventDateMarkText, { color: colors.primary }]} numberOfLines={2}>
+            <View style={[styles.eventDateMark, { backgroundColor: colors.wash }]}>
+              <Calendar size={16} color={colors.text} />
+              <Text style={[styles.eventDateMarkText, { color: colors.text }]} numberOfLines={2}>
                 {formatEventDay(nearestEvent.startTime)}
               </Text>
             </View>
@@ -367,14 +367,14 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
               </Text>
               {nearestEvent.location ? (
                 <View style={styles.eventLocationRow}>
-                  <MapPin size={12} color={colors.primary} />
+                  <MapPin size={12} color={colors.subtle} />
                   <Text style={[styles.eventLocationText, { color: colors.subtle }]} numberOfLines={1}>
                     {nearestEvent.location}
                   </Text>
                 </View>
               ) : null}
               <View style={styles.eventTimeRow}>
-                <Clock size={12} color={colors.primary} />
+                <Clock size={12} color={colors.subtle} />
                 <Text style={[styles.timePillText, { color: colors.subtle }]} numberOfLines={1}>
                   {formatEventTime(nearestEvent.startTime)}
                 </Text>
@@ -400,7 +400,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             >
               <Check
                 size={13}
-                color={userRsvpStatus === EventRsvpStatus.YES ? colors.onPrimary : colors.primary}
+                color={userRsvpStatus === EventRsvpStatus.YES ? colors.onPrimary : colors.subtle}
               />
               <Text
                 style={[
@@ -428,7 +428,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             >
               <HelpCircle
                 size={13}
-                color={userRsvpStatus === EventRsvpStatus.MAYBE ? colors.onPrimary : colors.primary}
+                color={userRsvpStatus === EventRsvpStatus.MAYBE ? colors.onPrimary : colors.subtle}
               />
               <Text
                 style={[
@@ -456,7 +456,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             >
               <X
                 size={13}
-                color={userRsvpStatus === EventRsvpStatus.NO ? colors.onPrimary : colors.primary}
+                color={userRsvpStatus === EventRsvpStatus.NO ? colors.onPrimary : colors.subtle}
               />
               <Text
                 style={[
@@ -488,15 +488,15 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         >
           <View style={styles.blockHeaderRow}>
             <View style={styles.blockTitleWithIcon}>
-              <View style={[styles.blockIconBubble, { backgroundColor: `${colors.primary}18` }]}>
-                <Camera size={15} color={colors.primary} />
+              <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
+                <Camera size={15} color={colors.text} />
               </View>
               <Text style={[styles.blockTitleText, { color: colors.text }]}>
                 {t.moments.title}
               </Text>
               {unseenMomentsCount > 0 && (
-                <View style={[styles.activityCountBadge, { backgroundColor: `${colors.primary}18` }]}>
-                  <Text style={[styles.activityCountText, { color: colors.primary }]}>
+                <View style={[styles.activityCountBadge, { backgroundColor: colors.wash }]}>
+                  <Text style={[styles.activityCountText, { color: colors.text }]}>
                     {t.common.newCount.replace('{count}', String(unseenMomentsCount))}
                   </Text>
                 </View>
@@ -508,10 +508,10 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
               onPress={() => void handleOpenMoments()}
               style={styles.blockSeeAllBtn}
             >
-              <Text style={[styles.blockSeeAllText, { color: colors.primary }]}>
+              <Text style={[styles.blockSeeAllText, { color: colors.subtle }]}>
                 {t.common.all}
               </Text>
-              <ChevronRight size={13} color={colors.primary} />
+              <ChevronRight size={13} color={colors.subtle} />
             </TouchableOpacity>
           </View>
 
@@ -534,7 +534,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 />
               ) : (
                 <View style={[styles.featuredMomentImage, styles.momentEmptyPreview]}>
-                  <Camera size={28} color={colors.primary} />
+                  <Camera size={28} color={colors.subtle} />
                   <Text
                     style={[styles.momentEmptyText, { color: colors.subtle }]}
                     numberOfLines={2}
@@ -595,15 +595,15 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         >
         <View style={styles.blockHeaderRow}>
           <View style={styles.blockTitleWithIcon}>
-            <View style={[styles.blockIconBubble, { backgroundColor: `${colors.primary}18` }]}>
-              <MessageSquare size={15} color={colors.primary} />
+            <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
+              <MessageSquare size={15} color={colors.text} />
             </View>
             <Text style={[styles.blockTitleText, { color: colors.text }]}>
               {t.chat.title}
             </Text>
             {unreadMessagesCount > 0 && (
-              <View style={[styles.activityCountBadge, { backgroundColor: `${colors.primary}18` }]}>
-                <Text style={[styles.activityCountText, { color: colors.primary }]}>
+              <View style={[styles.activityCountBadge, { backgroundColor: colors.wash }]}>
+                <Text style={[styles.activityCountText, { color: colors.text }]}>
                   {unreadMessagesCount}
                 </Text>
               </View>
@@ -611,10 +611,10 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           </View>
 
           <View style={styles.blockSeeAllBtn}>
-            <Text style={[styles.blockSeeAllText, { color: colors.primary }]}>
+            <Text style={[styles.blockSeeAllText, { color: colors.subtle }]}>
               {t.nav.chatChannels}
             </Text>
-            <ChevronRight size={13} color={colors.primary} />
+            <ChevronRight size={13} color={colors.subtle} />
           </View>
         </View>
 
@@ -639,7 +639,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                     { backgroundColor: colors.wash },
                   ]}
                 >
-                  <Text style={[styles.miniChatAuthor, { color: colors.primary }]} numberOfLines={1}>
+                  <Text style={[styles.miniChatAuthor, { color: colors.subtle }]} numberOfLines={1}>
                     {senderName}
                   </Text>
                   <Text style={[styles.miniChatContent, { color: colors.text }]} numberOfLines={2}>
@@ -708,8 +708,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         >
           <View style={styles.blockHeaderRow}>
             <View style={styles.blockTitleWithIcon}>
-              <View style={[styles.blockIconBubble, { backgroundColor: `${colors.primary}18` }]}>
-                <Vote size={15} color={colors.primary} />
+              <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
+                <Vote size={15} color={colors.text} />
               </View>
               <Text style={[styles.blockTitleText, { color: colors.text }]}>
                 {t.collab.pollTitle}
@@ -721,10 +721,10 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
               onPress={() => onOpenTool('poll')}
               style={styles.blockSeeAllBtn}
             >
-              <Text style={[styles.blockSeeAllText, { color: colors.sage }]}>
+              <Text style={[styles.blockSeeAllText, { color: colors.subtle }]}>
                 {t.common.all}
               </Text>
-              <ChevronRight size={13} color={colors.sage} />
+              <ChevronRight size={13} color={colors.subtle} />
             </TouchableOpacity>
           </View>
 
@@ -806,8 +806,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
       >
         <View style={styles.blockHeaderRow}>
           <View style={styles.blockTitleWithIcon}>
-            <View style={[styles.blockIconBubble, { backgroundColor: `${colors.primary}18` }]}>
-              <Sparkles size={15} color={colors.warning} />
+            <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
+              <Sparkles size={15} color={colors.text} />
             </View>
             <Text style={[styles.blockTitleText, { color: colors.text }]}>
               {t.nav.groupTools}
@@ -822,8 +822,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             onPress={() => onOpenTool('calendar')}
             style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
           >
-            <View style={[styles.toolIconFrame, { backgroundColor: `${colors.primary}18` }]}>
-              <Calendar size={18} color={colors.sage} />
+            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
+              <Calendar size={18} color={colors.text} />
             </View>
             <Text style={[styles.toolGridLabel, { color: colors.text }]}>
               {locale === 'vi' ? 'Lịch nhóm' : 'Calendar'}
@@ -836,8 +836,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             onPress={() => onOpenTool('planning')}
             style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
           >
-            <View style={[styles.toolIconFrame, { backgroundColor: `${colors.primary}18` }]}>
-              <FileSpreadsheet size={18} color={colors.sage} />
+            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
+              <FileSpreadsheet size={18} color={colors.text} />
             </View>
             <Text style={[styles.toolGridLabel, { color: colors.text }]}>
               {t.nav.planningSheet}
@@ -850,8 +850,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             onPress={() => onOpenTool('poll')}
             style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
           >
-            <View style={[styles.toolIconFrame, { backgroundColor: `${colors.primary}18` }]}>
-              <Vote size={18} color={colors.sage} />
+            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
+              <Vote size={18} color={colors.text} />
             </View>
             <Text style={[styles.toolGridLabel, { color: colors.text }]}>
               {t.nav.groupPoll}
@@ -864,8 +864,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             onPress={() => onOpenTool('location')}
             style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
           >
-            <View style={[styles.toolIconFrame, { backgroundColor: `${colors.primary}18` }]}>
-              <Navigation size={18} color={colors.sage} />
+            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
+              <Navigation size={18} color={colors.text} />
             </View>
             <Text style={[styles.toolGridLabel, { color: colors.text }]}>
               {t.nav.liveLocation}
@@ -878,8 +878,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             onPress={() => onOpenTool('album')}
             style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
           >
-            <View style={[styles.toolIconFrame, { backgroundColor: `${colors.primary}18` }]}>
-              <ImageIcon size={18} color={colors.sage} />
+            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
+              <ImageIcon size={18} color={colors.text} />
             </View>
             <Text style={[styles.toolGridLabel, { color: colors.text }]}>
               {t.nav.photoAlbum}
@@ -892,8 +892,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             onPress={() => onOpenTool('anonymous')}
             style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
           >
-            <View style={[styles.toolIconFrame, { backgroundColor: `${colors.coral}18` }]}>
-              <HeartHandshake size={18} color={colors.coral} />
+            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
+              <HeartHandshake size={18} color={colors.text} />
             </View>
             <Text style={[styles.toolGridLabel, { color: colors.text }]}>
               {t.nav.reflectionMailbox}

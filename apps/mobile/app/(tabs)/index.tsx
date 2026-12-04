@@ -492,7 +492,7 @@ export default function HomeScreen() {
         <View style={styles.openActivitiesSection}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionTitleWithIcon}>
-              <Sparkles size={15} color={colors.sage} />
+              <Sparkles size={15} color={colors.text} />
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
                 {t.home.activeActivitiesTitle}
               </Text>
@@ -555,15 +555,15 @@ export default function HomeScreen() {
                     ]}
                   >
                     <View style={styles.activityCardTopRow}>
-                      <View style={[styles.activityTypePill, { backgroundColor: `${colors.primary}18` }]}>
+                      <View style={[styles.activityTypePill, { backgroundColor: colors.wash }]}>
                         {activity.kind === 'poll' ? (
-                          <Vote size={12} color={colors.primary} />
+                          <Vote size={12} color={colors.text} />
                         ) : activity.kind === 'call' ? (
-                          <PhoneCall size={12} color={colors.primary} />
+                          <PhoneCall size={12} color={colors.text} />
                         ) : (
-                          <Sparkles size={12} color={colors.primary} />
+                          <Sparkles size={12} color={colors.text} />
                         )}
-                        <Text style={[styles.activityTypeText, { color: colors.primary }]}>
+                        <Text style={[styles.activityTypeText, { color: colors.text }]}>
                           {activityLabel}
                         </Text>
                       </View>
@@ -610,7 +610,7 @@ export default function HomeScreen() {
           <View style={styles.upcomingSection}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleWithIcon}>
-                <Calendar size={15} color={colors.sage} />
+                <Calendar size={15} color={colors.text} />
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
                   {t.home.upcomingSectionTitle}
                 </Text>
@@ -623,7 +623,7 @@ export default function HomeScreen() {
                 }}
                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.sage }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.subtle }}>
                   {t.home.showMoreEvents} ›
                 </Text>
               </TouchableOpacity>
@@ -655,13 +655,13 @@ export default function HomeScreen() {
                         style={[
                           styles.upcomingTimePill,
                           {
-                            backgroundColor: `${colors.primary}18`,
-                            borderColor: `${colors.primary}35`,
+                            backgroundColor: colors.wash,
+                            borderColor: colors.hairline,
                           },
                         ]}
                       >
-                        <Clock size={11} color={colors.sage} />
-                        <Text style={[styles.upcomingTimeText, { color: colors.sage }]}>
+                        <Clock size={11} color={colors.subtle} />
+                        <Text style={[styles.upcomingTimeText, { color: colors.subtle }]}>
                           {timeStr}
                         </Text>
                       </View>
@@ -872,7 +872,7 @@ export default function HomeScreen() {
                         }}
                         style={[styles.activityPill, { backgroundColor: colors.wash }]}
                       >
-                        <Camera size={12} color={colors.sage} />
+                        <Camera size={12} color={colors.text} />
                         <Text style={[styles.activityPillText, { color: colors.text }]}>
                           {t.moments.title}
                         </Text>
@@ -892,7 +892,7 @@ export default function HomeScreen() {
                         }}
                         style={[styles.activityPill, { backgroundColor: colors.wash }]}
                       >
-                        <MessageSquare size={12} color={colors.sage} />
+                        <MessageSquare size={12} color={colors.text} />
                         <Text style={[styles.activityPillText, { color: colors.text }]}>
                           {t.chat.title}
                         </Text>
@@ -912,7 +912,7 @@ export default function HomeScreen() {
                         }}
                         style={[styles.activityPill, { backgroundColor: colors.wash }]}
                       >
-                        <Sparkles size={12} color={colors.warning} />
+                        <Sparkles size={12} color={colors.text} />
                         <Text style={[styles.activityPillText, { color: colors.text }]}>
                           {t.nav.groupTools}
                         </Text>
