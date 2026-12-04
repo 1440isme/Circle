@@ -54,10 +54,12 @@ export class MomentsController {
     @CurrentUser() user: AuthUserData,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('circleId') circleId?: string,
   ) {
     return this.momentsService.getMyMoments(user.id, {
       cursor,
       limit: limit ? Number(limit) : undefined,
+      circleId,
     });
   }
 

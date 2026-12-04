@@ -341,7 +341,7 @@ export class MomentsService {
    */
   async getMyMoments(
     userId: string,
-    pagination?: { cursor?: string; limit?: number },
+    pagination?: { cursor?: string; limit?: number; circleId?: string },
   ): Promise<MomentEntity[]> {
     const take = this.resolvePageLimit(pagination?.limit);
     const cursor = pagination?.cursor?.trim();
@@ -350,6 +350,7 @@ export class MomentsService {
       where: {
         authorId: userId,
         deletedAt: null,
+        ...(pagination?.circleId && { visibilities: { some: { circleId: pagination.circleId } } }),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,

@@ -390,15 +390,15 @@ export function useCircleMomentsQuery(circleId: string | null, poll = false) {
   });
 }
 
-export function useMyMomentsQuery(userId?: string) {
+export function useMyMomentsQuery(userId?: string, circleId?: string) {
   return useInfiniteQuery({
     initialPageParam: undefined as string | undefined,
     select: flattenMomentPages<MomentEntity>,
     getNextPageParam: getNextMomentCursor,
-    queryKey: MOMENT_KEYS.me(userId),
+    queryKey: MOMENT_KEYS.me(userId, circleId),
     enabled: Boolean(userId),
     refetchOnMount: 'always',
-    queryFn: ({ pageParam }) => momentApi.mine(pageParam),
+    queryFn: ({ pageParam }) => momentApi.mine(pageParam, circleId),
     refetchInterval: (query) => query.state.data?.pages.some((page) =>
       page.items.some((moment) => moment.processingStatus === 'PROCESSING'),
     ) ? 3000 : false,

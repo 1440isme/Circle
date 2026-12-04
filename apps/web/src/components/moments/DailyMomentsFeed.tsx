@@ -296,7 +296,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-white dark:bg-circle-dark-surface">
       {isHistoryViewActive ? (
-        <MomentHistoryView key={user?.id} />
+        <MomentHistoryView key={`${user?.id}:${targetCircleId}`} circleId={targetCircleId} />
       ) : (
         <div ref={feedScrollRef} className="custom-scrollbar relative flex min-h-0 w-full flex-1 snap-y snap-mandatory flex-col overflow-y-auto pt-14 lg:pt-2">
           {/* Inline error banner */}

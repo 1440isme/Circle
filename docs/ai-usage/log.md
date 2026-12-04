@@ -8648,3 +8648,25 @@
 - **PR:** https://github.com/1440isme/Circle/pull/158
 - **Related Issue:** #159
 - **Parent Epic:** #25
+---
+
+## AI-0255: Lọc lịch sử cá nhân và tính chuỗi Moment theo Circle
+
+- **Date:** 2026-12-03 23:30:11 +07:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #156
+- **Purpose:** Đồng bộ phạm vi của Khoảnh khắc của tôi với Circle đang mở và tính chuỗi từ ngày hiện tại.
+- **Prompt Summary:** Khi đổi Circle trên Mobile hoặc Web, chỉ hiển thị bài của người dùng đã chia sẻ vào Circle được chọn. Cho phép xóa bài xử lý thất bại sau xác nhận. Đếm chuỗi ngày đăng liên tiếp từ hôm nay và dừng tại ngày trống đầu tiên.
+- **Files Affected:** Moment controller, service và test backend, API client dùng chung, cùng hook và màn lịch sử Moment trên Mobile và Web.
+- **AI-Generated Portion:** Bộ lọc trước phân trang, phân tách cache theo Circle, thao tác xóa có xác nhận và hàm tính chuỗi dùng chung.
+- **Human Modifications:** Kỹ sư xác nhận lịch sử phải theo Circle và chuỗi phải bắt đầu từ ngày hiện tại.
+- **Verification Method:** 26 test Moments backend, ba trường hợp tính chuỗi, build shared và typecheck Mobile/Web.
+- **Official Source Checked:** Playbook `04-realtime-sharing.md` và API, hook, màn lịch sử hiện tại trong repo.
+- **Security & License Check:** Truy vấn lịch sử giữ điều kiện tác giả. Thao tác xóa tiếp tục dùng quyền tác giả đã có.
+- **AI Errors / Hallucinations Found:** Không ghi nhận trong kiểm thử tự động. Còn cần thử chuyển Circle trên điện thoại thật.
+- **Mobile calendar follow-up:** Hiển thị mọi tháng từ lúc tham gia Circle, xếp tháng cũ trước, mở ở tháng mới nhất và chừa chỗ cho thanh điều hướng dưới. Tự tải trang cũ khi cuộn lên đầu. Ca kiểm tra tháng trống qua năm mới, TypeScript Mobile và build shared đã qua.
+- **Peer review:** Đổi mã từ AI-0251 để tránh trùng với PR #158. Bổ sung ba unit test chuỗi Moment và trạng thái lỗi có nút thử lại trên Web.
+- **Commit:** 07db590
+- **PR:** https://github.com/1440isme/Circle/pull/157
