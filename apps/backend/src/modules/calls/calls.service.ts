@@ -80,7 +80,7 @@ export class CallsService {
     });
 
     if (!member) {
-      throw new ForbiddenException('Bạn không phải là thành viên của nhóm này');
+      throw new ForbiddenException('Bạn không phải là thành viên của Vòng tròn này');
     }
 
     // Check if there is already an active call in this circle
@@ -211,7 +211,7 @@ export class CallsService {
     });
 
     if (!member) {
-      throw new ForbiddenException('Bạn không phải là thành viên của nhóm này');
+      throw new ForbiddenException('Bạn không phải là thành viên của Vòng tròn này');
     }
 
     // Check if participant already active
@@ -317,7 +317,7 @@ export class CallsService {
     });
 
     if (!member) {
-      throw new ForbiddenException('Bạn không thuộc nhóm này');
+      throw new ForbiddenException('Bạn không thuộc Vòng tròn này');
     }
 
     // Mark current member leftAt
@@ -628,7 +628,7 @@ export class CallsService {
     });
 
     if (!isMember) {
-      throw new ForbiddenException('Bạn không thuộc nhóm này');
+      throw new ForbiddenException('Bạn không thuộc Vòng tròn này');
     }
 
     const activeSession = await this.prisma.callSession.findFirst({
@@ -687,7 +687,7 @@ export class CallsService {
     });
 
     if (!isMember) {
-      throw new ForbiddenException('Bạn không thuộc nhóm này');
+      throw new ForbiddenException('Bạn không thuộc Vòng tròn này');
     }
 
     const sessions = await this.prisma.callSession.findMany({

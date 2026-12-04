@@ -8771,7 +8771,8 @@
   - **Resolution / Fix:** Rewrote the affected strings using Unicode escapes and verified the resulting UTF-8 text.
 - **Follow-up:** Updated the invitation confirmation and standardized Vietnamese user-facing group terminology.
 - **Bilingual follow-up:** Matched Web and Mobile invitation copy and localized push payloads using the language registered by each device. A mocked Expo test verifies both languages in a single batch. The first test compile caught unchecked array access, which was corrected before rerunning all 64 tests.
-- **Commit:** bfccd34 (flow), 1d43609 (Vietnamese copy); bilingual follow-up pending
+- **Terminology correction:** Restored the original Circle terminology in both languages per user request, retaining the invitation confirmation and per-device localization.
+- **Commit:** bfccd34 (flow), 1d43609 (Vietnamese copy), 4a201e5 (bilingual delivery); terminology correction pending
 - **PR:** Pending
 
 ---

@@ -144,7 +144,7 @@ export class CircleToolsService {
     });
 
     if (!member) {
-      throw new ForbiddenException('Bạn không phải là thành viên của nhóm này');
+      throw new ForbiddenException('Bạn không phải là thành viên của vòng tròn này');
     }
 
     return member;
@@ -229,7 +229,7 @@ export class CircleToolsService {
     });
 
     if (!album) {
-      throw new NotFoundException('Không tìm thấy album trong nhóm này');
+      throw new NotFoundException('Không tìm thấy album trong vòng tròn này');
     }
 
     return {
@@ -270,7 +270,7 @@ export class CircleToolsService {
     }
 
     if (album.createdById && album.createdById !== member.id && member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ người tạo hoặc chủ nhóm mới có quyền sửa album');
+      throw new ForbiddenException('Chỉ người tạo hoặc chủ vòng tròn mới có quyền sửa album');
     }
 
     return this.prisma.sharedAlbum.update({
@@ -294,7 +294,7 @@ export class CircleToolsService {
     }
 
     if (album.createdById && album.createdById !== member.id && member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ người tạo hoặc chủ nhóm mới có quyền xóa album');
+      throw new ForbiddenException('Chỉ người tạo hoặc chủ vòng tròn mới có quyền xóa album');
     }
 
     await this.prisma.sharedAlbum.delete({
@@ -372,12 +372,12 @@ export class CircleToolsService {
     });
 
     if (!photo || photo.sharedAlbum?.circleId !== circleId) {
-      throw new NotFoundException('Không tìm thấy ảnh trong nhóm này');
+      throw new NotFoundException('Không tìm thấy ảnh trong vòng tròn này');
     }
 
     // Rule: Uploader can delete, or Circle OWNER can delete any photo
     if (photo.uploaderId && photo.uploaderId !== member.id && member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ người tải lên hoặc chủ nhóm mới có quyền xóa ảnh này');
+      throw new ForbiddenException('Chỉ người tải lên hoặc chủ vòng tròn mới có quyền xóa ảnh này');
     }
 
     await this.prisma.photo.delete({
@@ -903,7 +903,7 @@ export class CircleToolsService {
     }
 
     if (wheel.createdById && wheel.createdById !== member.id && member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ người tạo hoặc chủ nhóm mới có quyền xóa vòng quay');
+      throw new ForbiddenException('Chỉ người tạo hoặc chủ vòng tròn mới có quyền xóa vòng quay');
     }
 
     await this.prisma.decisionWheel.delete({
@@ -932,7 +932,7 @@ export class CircleToolsService {
     });
 
     if (!channel) {
-      throw new NotFoundException('Không tìm thấy kênh trò chuyện của nhóm');
+      throw new NotFoundException('Không tìm thấy kênh trò chuyện của vòng tròn');
     }
 
     const senderName =
@@ -2288,7 +2288,7 @@ export class CircleToolsService {
     }
 
     if (folder.createdById && folder.createdById !== member.id && member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ người tạo hoặc chủ nhóm mới có quyền xóa thư mục');
+      throw new ForbiddenException('Chỉ người tạo hoặc chủ vòng tròn mới có quyền xóa thư mục');
     }
 
     await this.prisma.wheelFolder.delete({
@@ -2476,7 +2476,7 @@ export class CircleToolsService {
 
     // Only Circle OWNER can moderate/delete anonymous posts
     if (member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ chủ nhóm mới có quyền gỡ lời nhắn ẩn danh vi phạm');
+      throw new ForbiddenException('Chỉ chủ vòng tròn mới có quyền gỡ lời nhắn ẩn danh vi phạm');
     }
 
     const post = await this.prisma.anonymousPost.findFirst({
@@ -2629,7 +2629,7 @@ export class CircleToolsService {
     this.assertCalendarEventEditor(
       event,
       member,
-      'Chỉ người tạo hoặc chủ nhóm mới có quyền sửa sự kiện',
+      'Chỉ người tạo hoặc chủ vòng tròn mới có quyền sửa sự kiện',
     );
 
     if (dto.startTime) {
@@ -2699,7 +2699,7 @@ export class CircleToolsService {
     this.assertCalendarEventEditor(
       event,
       member,
-      'Chỉ người tạo hoặc chủ nhóm mới có quyền hủy sự kiện',
+      'Chỉ người tạo hoặc chủ vòng tròn mới có quyền hủy sự kiện',
     );
 
     if (event.isCancelled) {
@@ -2736,7 +2736,7 @@ export class CircleToolsService {
     this.assertCalendarEventEditor(
       event,
       member,
-      'Chỉ người tạo hoặc chủ nhóm mới có quyền xóa sự kiện',
+      'Chỉ người tạo hoặc chủ vòng tròn mới có quyền xóa sự kiện',
     );
 
     // Broadcast cancellation announcement to circle chat before deleting
@@ -3847,7 +3847,7 @@ export class CircleToolsService {
     }
 
     if (sheet.createdById !== member.id && member.role !== 'OWNER') {
-      throw new ForbiddenException('Chỉ người tạo hoặc chủ nhóm mới có quyền xóa bảng kế hoạch');
+      throw new ForbiddenException('Chỉ người tạo hoặc chủ vòng tròn mới có quyền xóa bảng kế hoạch');
     }
 
     await this.prisma.planningSheet.delete({
@@ -4391,7 +4391,7 @@ export class CircleToolsService {
     }
 
     if (!this.canManagePoll(member, poll)) {
-      throw new ForbiddenException('Chỉ người tạo hoặc quản trị viên nhóm mới có quyền đóng cuộc bình chọn');
+      throw new ForbiddenException('Chỉ người tạo hoặc quản trị viên vòng tròn mới có quyền đóng cuộc bình chọn');
     }
 
     await this.prisma.groupPoll.update({
@@ -4419,7 +4419,7 @@ export class CircleToolsService {
     }
 
     if (!this.canManagePoll(member, poll)) {
-      throw new ForbiddenException('Chỉ người tạo hoặc quản trị viên nhóm mới có quyền xóa cuộc bình chọn');
+      throw new ForbiddenException('Chỉ người tạo hoặc quản trị viên vòng tròn mới có quyền xóa cuộc bình chọn');
     }
 
     await this.prisma.groupPoll.delete({

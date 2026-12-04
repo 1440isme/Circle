@@ -90,7 +90,7 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       client.to(`circle:${data.circleId}`).emit('call:incoming', {
         callSessionId: result.callSession.id,
         circleId: data.circleId,
-        circleName: result.callSession.circle?.name || 'Nhóm',
+        circleName: result.callSession.circle?.name || 'Vòng tròn',
         callType: result.callSession.callType,
         caller: {
           userId,

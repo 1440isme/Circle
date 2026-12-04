@@ -74,7 +74,7 @@ export class PushNotificationService {
       if (payload.type === 'CHAT_MESSAGE') {
         safeTitle = 'CIRCLE';
         const isEn = payload.metadata?.locale === 'en';
-        const circleName = payload.metadata?.circleName || (isEn ? 'Circle' : 'Nhóm');
+        const circleName = payload.metadata?.circleName || (isEn ? 'Circle' : 'Vòng tròn');
         safeBody = isEn
           ? `You have a new message in ${circleName}`
           : `Bạn có tin nhắn mới trong ${circleName}`;
