@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Vote, Check, Clock, CheckCircle2, Lock, ChevronDown, ChevronUp } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -75,7 +75,8 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   const totalVotes = options.reduce((sum, opt) => sum + (opt.votes?.length || 0), 0);
   const myVotes = poll?.userVotedOptionIds ?? (poll?.userVotedOptionId ? [poll.userVotedOptionId] : []);
   const [draftVotes, setDraftVotes] = useState<string[] | null>(null);
-  const [changeLogs, setChangeLogs] = useState<Array<{ id: string; text: string }>>([]);
+  const [changeLogs, setChangeLogs] = useState<Array<{ id: string; memberKey: string; text: string }>>([]);
+  const prevVotesByMemberRef = useRef<Map<string, string> | null>(null);
   const ballot = (draftVotes ?? []).filter((id) => options.some((option) => option.id === id));
   const hasBallotChange =
     ballot.length > 0 &&
@@ -93,40 +94,96 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
   const [voteError, setVoteError] = useState(false);
 
-  // Compute vote interaction logs
-  const voteLogs = useMemo(() => {
-    if (!poll?.options || poll.isAnonymous) return [];
-    const logs: Array<{ id: string; text: string }> = [];
+  useEffect(() => {
+    if (!poll?.options || poll.isAnonymous) return;
+    const currentByMember = new Map<string, { actorName: string; optionNames: string[] }>();
     poll.options.forEach((opt: any) => {
       (opt.votes || []).forEach((v: any) => {
         const isMe = v.member?.userId === user?.id || (v as any).memberId === user?.id;
+        const memberKey = v.member?.userId || (v as any).memberId || v.id;
         const actorName = isMe
           ? (t.collab.meLabel || 'Bạn')
           : (v.member?.user?.profile?.displayName || t.collab.memberDefault || 'Thành viên');
-        const text = isMe
-          ? (t.collab.pollVotedLogMe || 'Bạn đã bình chọn cho "{option}"').replace('{option}', opt.optionText)
-          : (t.collab.pollVotedLog || '{actor} đã bình chọn cho "{option}"')
-              .replace('{actor}', actorName)
-              .replace('{option}', opt.optionText);
-        logs.push({
-          id: v.id || `${opt.id}-${v.memberId || Math.random()}`,
-          text,
-        });
+        const existing = currentByMember.get(memberKey);
+        if (existing) {
+          existing.optionNames.push(opt.optionText);
+        } else {
+          currentByMember.set(memberKey, { actorName, optionNames: [opt.optionText] });
+        }
       });
     });
+
+    const nextSummaryMap = new Map<string, string>();
+    currentByMember.forEach((entry, memberKey) => {
+      nextSummaryMap.set(memberKey, entry.optionNames.join(', '));
+    });
+
+    if (prevVotesByMemberRef.current !== null) {
+      const additions: Array<{ id: string; memberKey: string; text: string }> = [];
+      currentByMember.forEach((entry, memberKey) => {
+        const prevSummary = prevVotesByMemberRef.current?.get(memberKey);
+        const nextSummary = entry.optionNames.join(', ');
+        if (prevSummary && nextSummary && prevSummary !== nextSummary) {
+          additions.push({
+            id: `change-${memberKey}-${Date.now()}-${additions.length}`,
+            memberKey,
+            text: `${entry.actorName}: ${prevSummary} → ${nextSummary}`,
+          });
+        }
+      });
+      if (additions.length > 0) {
+        setChangeLogs((prev) => [...prev, ...additions]);
+      }
+    }
+    prevVotesByMemberRef.current = nextSummaryMap;
+  }, [poll?.options, poll?.isAnonymous, user?.id, t.collab.meLabel, t.collab.memberDefault]);
+
+  // Compute vote interaction logs uniformly for all members
+  const voteLogs = useMemo(() => {
+    if (!poll?.options || poll.isAnonymous) return [];
+    const byMember = new Map<string, { id: string; isMe: boolean; actorName: string; optionNames: string[] }>();
+
+    poll.options.forEach((opt: any) => {
+      (opt.votes || []).forEach((v: any) => {
+        const isMe = v.member?.userId === user?.id || (v as any).memberId === user?.id;
+        const memberKey = v.member?.userId || (v as any).memberId || v.id;
+        const actorName = isMe
+          ? (t.collab.meLabel || 'Bạn')
+          : (v.member?.user?.profile?.displayName || t.collab.memberDefault || 'Thành viên');
+        const existing = byMember.get(memberKey);
+        if (existing) {
+          existing.optionNames.push(opt.optionText);
+        } else {
+          byMember.set(memberKey, {
+            id: v.id || `${opt.id}-${memberKey}`,
+            isMe,
+            actorName,
+            optionNames: [opt.optionText],
+          });
+        }
+      });
+    });
+
+    const changedKeys = new Set(changeLogs.map((c) => c.memberKey));
+    const logs: Array<{ id: string; text: string }> = [];
+    byMember.forEach((entry, memberKey) => {
+      if (changedKeys.has(memberKey)) return;
+      const summary = entry.optionNames.join(', ');
+      logs.push({
+        id: entry.id,
+        text: entry.isMe
+          ? (t.collab.pollVotedLogMe || 'Bạn đã bình chọn cho "{option}"').replace('{option}', summary)
+          : (t.collab.pollVotedLog || '{actor} đã bình chọn cho "{option}"')
+              .replace('{actor}', entry.actorName)
+              .replace('{option}', summary),
+      });
+    });
+
     return [...logs, ...changeLogs];
   }, [poll?.options, poll?.isAnonymous, user?.id, t, changeLogs]);
 
   const handleVote = async () => {
     if (!canVote || voteMutation.isPending || !hasBallotChange) return;
-    const prevNames = myVotes
-      .map((id) => options.find((o: any) => o.id === id)?.optionText)
-      .filter(Boolean)
-      .join(', ');
-    const nextNames = ballot
-      .map((id) => options.find((o: any) => o.id === id)?.optionText)
-      .filter(Boolean)
-      .join(', ');
     try {
       setVoteError(false);
       playReactionPopSound();
@@ -135,15 +192,6 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
         input: { optionIds: ballot },
       });
       setDraftVotes(null);
-      if (myVotes.length > 0 && prevNames && nextNames && prevNames !== nextNames) {
-        setChangeLogs((prev) => [
-          ...prev,
-          {
-            id: `change-${Date.now()}`,
-            text: `${t.collab.meLabel || 'Bạn'}: ${prevNames} → ${nextNames}`,
-          },
-        ]);
-      }
     } catch {
       setVoteError(true);
     }

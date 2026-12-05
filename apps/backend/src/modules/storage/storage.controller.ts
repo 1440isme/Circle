@@ -19,6 +19,7 @@ import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { StorageService } from './storage.service';
 import { ImageKitStorageService, type MomentUploadTiming } from './imagekit-storage.service';
+import { CloudinaryVideoService } from './cloudinary-video.service';
 import { PresignedUploadDto, DirectUploadDto } from './dto/storage.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -31,6 +32,7 @@ export class StorageController {
   constructor(
     private readonly storageService: StorageService,
     private readonly imageKit: ImageKitStorageService,
+    private readonly cloudinaryVideo: CloudinaryVideoService,
   ) {}
 
   /**
@@ -95,18 +97,39 @@ export class StorageController {
       throw new ServiceUnavailableException(t.storage.momentSquareUnavailable);
     }
 
+    const isVideoUpload =
+      dto.contentType.toLowerCase().startsWith('video/') ||
+      /\.(mp4|mov|webm|m4v)$/i.test(dto.fileName);
+
     const timing: MomentUploadTiming | undefined = dto.folder === 'moments' ? {} : undefined;
-    const result = this.imageKit.enabled
-      ? await this.imageKit.upload(userId, dto, buffer, locale, timing)
-      : await this.storageService.saveDirectUpload(
-        userId,
-        dto.folder,
-        dto.fileName,
-        dto.contentType,
-        buffer,
-        dto.key,
+    let result: DirectUploadResponse;
+    if (isVideoUpload && this.cloudinaryVideo.enabled) {
+      const scope = dto.folder === 'attachments' ? dto.circleId : userId;
+      if (dto.folder === 'attachments' && dto.circleId) {
+        await this.imageKit.assertCircleMember(userId, dto.circleId, locale);
+      }
+      const preparedVideo = await this.imageKit.prepareVideoForStorage(buffer, dto.fileName, dto.contentType);
+      result = await this.cloudinaryVideo.uploadVideo(
+        scope || userId,
+        dto,
+        preparedVideo.buffer,
+        preparedVideo.fileName,
+        preparedVideo.contentType,
         locale,
       );
+    } else {
+      result = this.imageKit.enabled
+        ? await this.imageKit.upload(userId, dto, buffer, locale, timing)
+        : await this.storageService.saveDirectUpload(
+          userId,
+          dto.folder,
+          dto.fileName,
+          dto.contentType,
+          buffer,
+          dto.key,
+          locale,
+        );
+    }
 
     if (timing && response) {
       const metrics = [`backend;dur=${(performance.now() - startedAt).toFixed(1)}`, `decode;dur=${decodeMs.toFixed(2)}`];

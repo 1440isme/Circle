@@ -163,6 +163,8 @@ export default function CircleWorkspaceScreen() {
   }, []);
 
   const exitWorkspace = useCallback(() => {
+    setSelectedTool('menu');
+    setIsChatMenuOpen(false);
     if (router.canGoBack()) {
       router.back();
     } else {

@@ -69,8 +69,7 @@ export function isMomentVideoUrl(url?: string | null, mediaType?: string | null)
   if (!url) return false;
   const normalized = url.toLowerCase();
   return (
-    normalized.includes('.webm') ||
-    normalized.includes('.mp4') ||
+    /\.(webm|mp4|mov|m4v)([?#]|$)/.test(normalized) ||
     normalized.startsWith('data:video/') ||
     normalized.includes('/video/')
   );

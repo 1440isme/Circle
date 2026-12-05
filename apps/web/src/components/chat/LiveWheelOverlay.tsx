@@ -1309,19 +1309,19 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl border shadow-sm font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer shrink-0 ${
                 activeTab === 'results' && !isPanelCollapsed
-                  ? 'bg-amber-500 text-white border-amber-600 shadow-md'
+                  ? 'bg-circle-primary text-circle-charcoal border-circle-primary shadow-md'
                   : 'bg-white/92 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text'
               }`}
               title={t.luckyWheel.resultsTab}
             >
-              <Trophy className={`w-4 h-4 ${activeTab === 'results' && !isPanelCollapsed ? 'text-white' : 'text-amber-500'}`} />
+              <Trophy className={`w-4 h-4 ${activeTab === 'results' && !isPanelCollapsed ? 'text-circle-charcoal' : 'text-circle-sage dark:text-circle-primary'}`} />
               <span>{t.luckyWheel.resultsTab}</span>
               {resultLinesCount > 0 && (
                 <span
                   className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                     activeTab === 'results' && !isPanelCollapsed
-                      ? 'bg-white/20 text-white'
-                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                      ? 'bg-circle-charcoal/15 text-circle-charcoal'
+                      : 'bg-circle-primary/15 text-circle-sage dark:text-circle-primary'
                   }`}
                 >
                   {resultLinesCount}
@@ -1827,7 +1827,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   onClick={() => setActiveTab('results')}
                   className={`flex items-center justify-center gap-1.5 min-w-24 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                     activeTab === 'results'
-                      ? 'bg-amber-500 text-white shadow-xs font-bold'
+                      ? 'bg-circle-primary text-circle-charcoal shadow-xs font-bold'
                       : 'bg-circle-wash/60 dark:bg-circle-dark-wash/40 text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-charcoal dark:hover:text-circle-dark-text'
                   }`}
                 >
@@ -1837,8 +1837,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     <span
                       className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                         activeTab === 'results'
-                          ? 'bg-white/20 text-white'
-                          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          ? 'bg-circle-charcoal/15 text-circle-charcoal'
+                          : 'bg-circle-primary/15 text-circle-sage dark:text-circle-primary'
                       }`}
                     >
                       {resultLinesCount}
@@ -1909,7 +1909,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       title={t.luckyWheel.sortResults}
                       aria-label={t.luckyWheel.sortResults}
                     >
-                      <ArrowDownAZ className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                      <ArrowDownAZ className="w-4 h-4 text-circle-sage dark:text-circle-primary" />
                     </button>
 
                     {/* Nút Gửi bảng kết quả vào tin nhắn */}
@@ -2180,7 +2180,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                         title={!canEdit ? (t.luckyWheel.viewOnlyDesc || 'Chỉ chủ phòng mới có quyền thao tác') : t.luckyWheel.sortAZ}
                         aria-label={t.luckyWheel.sortAZ}
                       >
-                        <ArrowDownAZ className="w-4 h-4 text-indigo-500" />
+                        <ArrowDownAZ className="w-4 h-4 text-circle-sage dark:text-circle-primary" />
                       </button>
 
                       {/* Save as Initial Button */}
@@ -2212,7 +2212,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                         title={!canEdit ? (t.luckyWheel.viewOnlyDesc || 'Chỉ chủ phòng mới có quyền thao tác') : t.luckyWheel.resetOptions}
                         aria-label={t.luckyWheel.resetOptions}
                       >
-                        <RotateCcw className="w-4 h-4 text-amber-500" />
+                        <RotateCcw className="w-4 h-4 text-circle-sage dark:text-circle-primary" />
                       </button>
                     </div>
 
@@ -2259,54 +2259,46 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
           onClick={handleDismissCombinedResultsModal}
         >
           <div
-            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-amber-300/60 dark:border-amber-500/30 bg-white dark:bg-circle-dark-surface text-circle-charcoal dark:text-white shadow-2xl animate-scaleUp flex flex-col"
+            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text shadow-2xl animate-scaleUp flex flex-col"
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Celebration Header Background Glow */}
-            <div className="relative pt-7 pb-3 px-6 flex flex-col items-center text-center bg-gradient-to-b from-amber-400/15 via-circle-wash to-transparent">
+            {/* Clean Header */}
+            <div className="relative pt-7 pb-4 px-6 flex flex-col items-center text-center border-b border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/50 dark:bg-circle-dark-canvas/50">
               <button
                 type="button"
                 onClick={handleDismissCombinedResultsModal}
-                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="absolute top-4 right-4 p-1.5 rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 title={t.luckyWheel.close}
               >
                 <X className="w-4 h-4" />
               </button>
 
-              {/* Glowing Golden Trophy Icon */}
-              <div className="relative mb-2.5 flex items-center justify-center">
-                <div className="absolute inset-0 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 blur-lg opacity-40 animate-pulse" />
-                <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 flex items-center justify-center shadow-md shadow-amber-500/30 text-white">
-                  <Trophy className="w-7 h-7" />
-                </div>
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-circle-primary/15 text-circle-sage dark:text-circle-primary">
+                <Trophy className="w-6 h-6" />
               </div>
 
-              {/* Header Title */}
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5">
-                <span>🎉</span>
-                <span>{t.luckyWheel.winnerTitle}</span>
+              <h3 className="text-lg sm:text-xl font-bold text-circle-charcoal dark:text-white tracking-tight">
+                {t.luckyWheel.winnerTitle}
               </h3>
             </div>
 
             {/* Single Winner Showcase */}
             {combinedResultsModal.length === 1 && (
-              <div className="p-6 pt-2 pb-6 flex flex-col items-center">
-                <div className="w-full relative overflow-hidden rounded-2xl border-2 border-amber-300/80 dark:border-amber-500/40 bg-gradient-to-b from-amber-50/90 via-white to-amber-50/40 dark:from-amber-950/30 dark:via-circle-dark-surface dark:to-amber-950/20 p-5 flex flex-col items-center justify-center text-center shadow-sm">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-800 dark:text-amber-300 text-xs font-bold uppercase tracking-wider mb-2.5">
+              <div className="p-6 flex flex-col items-center">
+                <div className="w-full rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/70 dark:bg-circle-dark-canvas/70 p-5 flex flex-col items-center justify-center text-center">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-circle-primary/15 text-circle-sage dark:text-circle-primary text-xs font-semibold mb-2.5">
                     <Compass className="w-3.5 h-3.5" />
                     <span className="truncate max-w-[220px]">{combinedResultsModal[0]!.wheelTitle}</span>
                   </div>
 
-                  <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight select-all leading-tight drop-shadow-xs my-1">
+                  <span className="text-2xl sm:text-3xl font-bold text-circle-charcoal dark:text-white tracking-tight select-all leading-tight my-1">
                     {combinedResultsModal[0]!.result}
                   </span>
 
-                  <p className="text-xs text-amber-700/80 dark:text-amber-400/80 font-medium mt-2 flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{t.luckyWheel.luckyChoiceBadge}</span>
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <p className="text-xs text-circle-slate dark:text-circle-dark-muted font-medium mt-2">
+                    {t.luckyWheel.luckyChoiceBadge}
                   </p>
                 </div>
 
@@ -2314,7 +2306,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   <button
                     type="button"
                     onClick={handleDismissCombinedResultsModal}
-                    className="w-full py-3 px-6 rounded-2xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-sm shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-2.5 px-6 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white font-semibold text-sm shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                     <span>{t.luckyWheel.close}</span>
@@ -2330,7 +2322,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           combinedResultsModal[0]!.resultIndex,
                         )
                       }
-                      className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      className="w-full py-2 px-4 rounded-full text-xs font-semibold text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{t.luckyWheel.removeResult}</span>
@@ -2342,18 +2334,18 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
             {/* Multiple Winners Showcase (Spin All) */}
             {combinedResultsModal.length > 1 && (
-              <div className="p-6 pt-2 pb-6 flex flex-col">
+              <div className="p-6 flex flex-col">
                 <div className="flex flex-col gap-2.5 max-h-[50vh] overflow-y-auto pr-1">
                   {combinedResultsModal.map((item) => (
                     <div
                       key={item.wheelId}
-                      className="flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-amber-50/70 to-circle-wash dark:from-amber-950/20 dark:to-circle-dark-wash border border-amber-200/60 dark:border-white/10 transition-all"
+                      className="flex items-center justify-between p-3.5 rounded-2xl bg-circle-canvas/70 dark:bg-circle-dark-canvas/70 border border-circle-hairline dark:border-circle-dark-hairline transition-all"
                     >
                       <div className="flex flex-col min-w-0 pr-3">
-                        <span className="text-[11px] font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider truncate mb-0.5">
+                        <span className="text-[11px] font-semibold text-circle-sage dark:text-circle-primary uppercase tracking-wider truncate mb-0.5">
                           {item.wheelTitle}
                         </span>
-                        <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">
+                        <span className="text-base sm:text-lg font-bold text-circle-charcoal dark:text-white truncate">
                           {item.result}
                         </span>
                       </div>

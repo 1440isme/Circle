@@ -14,7 +14,7 @@
 
 ## User Preferences & Rules
 
-- Báo cáo/giao tiếp với nhóm: tiếng Việt. Code, commit, tài liệu kỹ thuật: tiếng Anh. — 2026-10-25
+- Giao tiếp trực tiếp với kỹ sư trong phiên làm việc: tiếng Việt. Code, commit, PR description, PR review/comment, Issue description/comment, và tài liệu kỹ thuật: **100% tiếng Anh (cấm tuyệt đối tiếng Việt)**. — cập nhật 2026-12-05
 - Conventional Commits; branch dạng `<type>/<issue-id>-<slug>`; không commit thẳng vào `main`/`develop`. — theo AGENTS.md, 2026-10-25
 - Mọi tương tác AI đáng kể phải có entry `AI-XXXX` trong `docs/ai-usage/log.md` (tự động; hỏng tự động thì báo trong PR, không bịa entry). — theo AGENTS.md, 2026-10-25
 - Trước khi implement tính năng: đọc playbook của module + cross-cutting gate trong `agentic/playbooks/`; báo cáo cuối có mục "Playbook conformance". — chốt 2026-10-25
@@ -54,6 +54,7 @@
 - [correction] Trải nghiệm Chỉnh sửa Tin nhắn & Tương tác Inline (Messenger Style): Tin nhắn sau khi edit phải hiển thị nhãn "đã chỉnh sửa" (hoặc "edited") ở phía trên. Khi người dùng bấm vào chữ đó, hiển thị nội dung tin nhắn trước khi sửa ngay trong cùng box/bubble đó với độ mờ hơn (opacity thấp hơn) nằm ở phía trên nội dung mới (giống Messenger), KHÔNG mở popup hay modal. Mọi thao tác nhỏ trong ứng dụng phải triển khai inline tiện lợi nhất, cấm điều hướng sang màn hình khác chỉ để thực hiện hành động nhỏ. — theo Bình, 2026-11-09.
 - [correction] **Unified Frosted-Flat UI & Clean Obsidian Dark Theme:** Hợp nhất Flat UI và Liquid Glass thành một ngôn ngữ thiết kế duy nhất (bỏ tùy chọn chọn giao diện khỏi System Settings trên cả Web và Mobile; bỏ bóng đổ nặng và viền bóng loáng; giữ cấu trúc phẳng trung tính + kính mờ nhẹ cho thanh nổi/popover). Dark theme dùng bảng màu Obsidian Clean (`#0B0C0E` canvas, `#16181B` surface, `#26292E` hairline). — chốt bởi Bình, 2026-11-24.
 - [correction] **Menu mở rộng & Cài đặt Circle chuẩn mực:** Menu `(+)` thanh chat phải đồng bộ 1:1 giữa Web và Mobile (Đính kèm tệp, Bình chọn, Vị trí) và dùng icon đơn sắc đồng nhất (cấm mỗi nút một màu). Cài đặt Vòng tròn tổ chức theo cụm Card giống System Settings; hành động nguy hiểm (Giải tán/Rời nhóm) chỉ đặt trong Vùng nguy hiểm ở Tab 4; chọn màu chủ đề ở Tab 1 giữ nguyên tab, thông báo inline tại chỗ; nút Back/Close trong `EditProfileModal` tách biệt theo mode và bo tròn `rounded-full`. — chốt bởi Bình, 2026-11-24.
+- [correction] **Cấm tuyệt đối tiếng Việt trong GitHub PR/Issue & Tài liệu kỹ thuật (English-Only GitHub & Technical Artifacts):** Toàn bộ PR description, PR review, PR comment, Issue description/comment, commit message, code, và tài liệu kỹ thuật bắt buộc viết **100% bằng tiếng Anh**. Tuyệt đối không pha trộn hoặc dùng tiếng Việt trong các nội dung này. — chốt bởi Bình, 2026-12-05.
 
 ## Decisions (chỉ mục — chi tiết ở ADR/topic)
 

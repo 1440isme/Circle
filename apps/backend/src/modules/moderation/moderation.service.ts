@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { MemberStatus, Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { locales } from '@circle/shared';
@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { PrismaService } from '../../database/prisma.service';
 import { updateAccountStatus } from '../admin/admin-account-status';
 import { ChatGateway } from '../chat/chat.gateway';
+import { ImageKitStorageService } from '../storage/imagekit-storage.service';
 
 const key = z.string().min(1).max(80);
 const target = z.object({ kind: z.enum(['MESSAGE', 'MOMENT', 'USER', 'CIRCLE']), circleId: key, targetId: key });
@@ -34,7 +35,25 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ModerationService.name);
   private retentionTimer?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly db: PrismaService, private readonly chat: ChatGateway) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly chat: ChatGateway,
+    @Optional() private readonly imageKit?: ImageKitStorageService,
+  ) {}
+
+  private resolveEvidenceMedia<T extends { mediaUrl?: string | null }>(item: T): T {
+    if (!item?.mediaUrl) return item;
+    return { ...item, mediaUrl: this.imageKit?.resolveCloudMediaUrl(item.mediaUrl) ?? item.mediaUrl };
+  }
+
+  private resolveEvidencePayload(evidence: any) {
+    if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) return evidence;
+    return {
+      ...evidence,
+      ...(evidence.snapshot && { snapshot: this.resolveEvidenceMedia(evidence.snapshot) }),
+      ...(Array.isArray(evidence.nearby) && { nearby: evidence.nearby.map((entry: any) => this.resolveEvidenceMedia(entry)) }),
+    };
+  }
 
   onModuleInit() {
     const purge = () => void this.db.moderationReport.updateMany({
@@ -100,7 +119,11 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
     const parsed = target.safeParse(input);
     if (!parsed.success) throw new BadRequestException();
     const { snapshot, nearby } = await this.evidence(this.db, userId, parsed.data);
-    return { snapshot, nearby, fingerprint: evidenceFingerprint({ snapshot, nearby }) };
+    return {
+      snapshot: this.resolveEvidenceMedia(snapshot),
+      nearby: nearby.map((item) => this.resolveEvidenceMedia(item)),
+      fingerprint: evidenceFingerprint({ snapshot, nearby }),
+    };
   }
 
   async report(userId: string, input: z.infer<typeof reportSchema>) {
@@ -230,7 +253,13 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
       const expired = Boolean(item.evidenceExpiresAt && item.evidenceExpiresAt <= new Date());
       await db.moderationAudit.create({ data: { caseId: id, actorId, action: expired ? 'VIEW_CASE' : 'VIEW_EVIDENCE' } });
       const circle = await db.circle.findUnique({ where: { id: item.circleId }, select: { name: true } });
-      return { ...item, circleName: circle?.name ?? null, reports: item.reports.map((entry) => expired ? { ...entry, evidence: null } : entry) };
+      return {
+        ...item,
+        circleName: circle?.name ?? null,
+        reports: item.reports.map((entry) =>
+          expired ? { ...entry, evidence: null } : { ...entry, evidence: this.resolveEvidencePayload(entry.evidence) },
+        ),
+      };
     });
   }
 
@@ -250,6 +279,9 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
             evidenceExpiresAt: hold ? null : new Date(now.getTime() + expiryMs),
           } });
           await db.moderationAudit.create({ data: { caseId: id, actorId, action: input.action, reason: input.reason } });
+          await db.adminAuditLog.create({
+            data: { actorId, action: `MODERATION_${input.action}`, targetType: 'MODERATION_CASE', targetId: id, reason: input.reason },
+          });
           return { status: item.status, recalled: undefined, suspendedUserId: null };
         }
         if (item.closedAt || (item.assigneeId && item.assigneeId !== actorId)) throw new ConflictException();
@@ -288,6 +320,9 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
           ...(completed && { openKey: null, closedAt: now, evidenceExpiresAt: new Date(now.getTime() + expiryMs) }),
         } });
         await db.moderationAudit.create({ data: { caseId: id, actorId, action: input.action, reason: input.reason || null } });
+        await db.adminAuditLog.create({
+          data: { actorId, action: `MODERATION_${input.action}`, targetType: 'MODERATION_CASE', targetId: id, reason: input.reason || null },
+        });
         const t = locales.vi.moderation;
         if (completed || input.action === 'REQUEST') {
           const reporters = await db.user.findMany({

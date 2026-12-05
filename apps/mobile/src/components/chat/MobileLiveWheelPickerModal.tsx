@@ -525,7 +525,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                         style={[
                           styles.counterValue,
                           {
-                            color: activeParsed.length < 2 ? '#D97706' : colors.primary,
+                            color: activeParsed.length < 2 ? colors.subtle : colors.primary,
                           },
                         ]}
                       >
@@ -585,7 +585,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                         ]}
                         onPress={handleSortAZ}
                       >
-                        <ArrowDownAZ size={16} color="#6366F1" />
+                        <ArrowDownAZ size={16} color={colors.primary} />
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -618,7 +618,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                         ]}
                         onPress={handleReset}
                       >
-                        <RotateCcw size={16} color="#D97706" />
+                        <RotateCcw size={16} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -1047,13 +1047,11 @@ const styles = StyleSheet.create({
   winnerHeaderText: {
     fontSize: 10.5,
     fontWeight: 'bold',
-    color: '#B45309',
     textTransform: 'uppercase',
   },
   winnerText: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#D97706',
     textAlign: 'center',
   },
   promptText: {

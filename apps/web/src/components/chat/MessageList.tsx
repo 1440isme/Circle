@@ -281,8 +281,15 @@ export const MessageList: React.FC<MessageListProps> = ({
       const lastMsg = currentCluster?.messages[currentCluster.messages.length - 1];
       const lastMsgTime = lastMsg ? new Date(lastMsg.sentAt).getTime() : 0;
       const isWithin3Min = msgTime - lastMsgTime < 3 * 60 * 1000;
-      const isCalendarMsg = Boolean(msg.content?.startsWith('[CALENDAR_EVENT]:'));
-      const lastIsCalendar = Boolean(lastMsg?.content?.startsWith('[CALENDAR_EVENT]:'));
+      const isStandaloneCard = (content?: string | null) =>
+        Boolean(
+          content?.startsWith('[CALENDAR_EVENT]:') ||
+            content?.startsWith('[LIVE_WHEEL]:') ||
+            content?.startsWith('[GROUP_POLL]:') ||
+            content?.startsWith('[PLANNING_SHEET]:'),
+        );
+      const isCalendarMsg = isStandaloneCard(msg.content);
+      const lastIsCalendar = isStandaloneCard(lastMsg?.content);
 
       if (
         !isCalendarMsg &&
@@ -393,7 +400,12 @@ export const MessageList: React.FC<MessageListProps> = ({
                 {clusters.map((cluster, clusterIdx) => {
                   const isCalendarCluster =
                     cluster.messages.length === 1 &&
-                    Boolean(cluster.messages[0].content?.startsWith('[CALENDAR_EVENT]:'));
+                    Boolean(
+                      cluster.messages[0].content?.startsWith('[CALENDAR_EVENT]:') ||
+                        cluster.messages[0].content?.startsWith('[LIVE_WHEEL]:') ||
+                        cluster.messages[0].content?.startsWith('[GROUP_POLL]:') ||
+                        cluster.messages[0].content?.startsWith('[PLANNING_SHEET]:'),
+                    );
 
                   if (isCalendarCluster) {
                     const msg = cluster.messages[0];

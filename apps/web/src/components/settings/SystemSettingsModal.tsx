@@ -58,12 +58,14 @@ interface SystemSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultTab?: SettingsTabId;
+  focusedModerationCaseId?: string | null;
 }
 
 export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   isOpen,
   onClose,
   defaultTab = 'appearance',
+  focusedModerationCaseId = null,
 }) => {
   const t = useLanguageStore((s) => s.t);
   const { locale, setLocale } = useLanguageStore();
@@ -730,7 +732,10 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             {activeTab === 'help' && (
               <div className="space-y-4">
                 <SupportPanel />
-                <MyReports />
+                <MyReports
+                  defaultOpen={Boolean(focusedModerationCaseId)}
+                  focusedCaseId={focusedModerationCaseId}
+                />
                 <div>
                   <p className="text-xs font-bold text-circle-charcoal dark:text-white">
                     {t.common.help}

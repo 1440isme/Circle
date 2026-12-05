@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutDashboard, Users, Network, ShieldCheck, Flag, LifeBuoy, LogOut, Menu } from 'lucide-react';
+import { LayoutDashboard, Users, Network, ShieldCheck, Flag, LifeBuoy, LogOut, Menu, ScrollText } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -14,6 +14,7 @@ const links = [
   { href: '/admin/circles', label: 'circles', detailLabel: 'circleDetails', Icon: Network },
   { href: '/admin/moderation', label: 'moderationCases', detailLabel: 'moderationDetails', Icon: Flag },
   { href: '/admin/support', label: 'supportCases', detailLabel: 'supportDetails', Icon: LifeBuoy },
+  { href: '/admin/audit-logs', label: 'auditLogs', Icon: ScrollText },
 ] as const;
 
 export function AdminShell({ email, children }: { email: string; children: ReactNode }) {
@@ -62,53 +63,93 @@ export function AdminShell({ email, children }: { email: string; children: React
   }
 
   return (
-    <div className="min-h-screen bg-circle-canvas text-circle-charcoal dark:bg-circle-dark-canvas dark:text-circle-dark-text lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="relative z-20 border-b border-circle-hairline bg-circle-surface dark:border-circle-dark-hairline dark:bg-circle-dark-surface lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
+    <div className="min-h-screen bg-circle-canvas text-circle-charcoal dark:bg-circle-dark-canvas dark:text-circle-dark-text lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+      <aside className="relative z-20 border-b border-circle-hairline bg-white/90 backdrop-blur-md dark:border-circle-dark-hairline dark:bg-circle-dark-surface/90 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex min-h-16 items-center justify-between gap-3 px-4 lg:px-5">
-          <Link href="/admin/dashboard" className="flex items-center gap-3 rounded-lg focus-visible:outline-circle-primary">
-            <ShieldCheck size={23} className="text-circle-primary" aria-hidden="true" />
-            <div><p className="text-sm font-bold tracking-tight">{t.common.appName}</p><p className="text-xs text-circle-slate dark:text-circle-dark-muted">{t.admin.workspace}</p></div>
+          <Link href="/admin/dashboard" className="flex items-center gap-2.5 rounded-xl focus-visible:outline-circle-primary">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-circle-primary text-circle-charcoal shadow-xs">
+              <span className="text-sm font-black leading-none">C</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold tracking-tight">{t.common.appName}</p>
+              <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted">{t.admin.workspace}</p>
+            </div>
           </Link>
-          <button type="button" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-circle-wash focus-visible:outline-circle-primary dark:hover:bg-circle-dark-wash lg:hidden" aria-controls="admin-navigation" aria-expanded={open} aria-label={t.admin.navigation} onClick={() => setOpen(!open)}>
-            <Menu size={20} aria-hidden="true" />
+          <button
+            type="button"
+            className="grid h-10 w-10 place-items-center rounded-full border border-circle-hairline bg-white text-circle-charcoal hover:bg-black/[0.04] focus-visible:outline-circle-primary dark:border-circle-dark-hairline dark:bg-circle-dark-canvas dark:text-white dark:hover:bg-white/[0.06] lg:hidden"
+            aria-controls="admin-navigation"
+            aria-expanded={open}
+            aria-label={t.admin.navigation}
+            onClick={() => setOpen(!open)}
+          >
+            <Menu size={18} aria-hidden="true" />
           </button>
         </div>
         <div id="admin-navigation" className={`${open ? 'flex' : 'hidden'} flex-1 flex-col lg:flex`}>
-          <nav aria-label={t.admin.navigation} className="grid gap-1 px-3 pb-3 lg:px-4 lg:pt-5">
+          <nav aria-label={t.admin.navigation} className="grid gap-1 px-3 pb-3 lg:px-3.5 lg:pt-3">
             {links.map(({ href, label, Icon }) => {
               const count = label === 'moderationCases' ? inbox?.pendingReports : label === 'supportCases' ? inbox?.supportOpen : undefined;
               const active = pathname === href || pathname.startsWith(href + '/');
-              return <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium focus-visible:outline-circle-primary ${active ? 'bg-circle-wash dark:bg-circle-dark-wash' : 'text-circle-slate hover:bg-circle-wash/60 dark:text-circle-dark-muted dark:hover:bg-circle-dark-wash/60'}`}>
-                <Icon size={17} className={active ? 'text-circle-primary' : ''} aria-hidden="true" />
-                <span className="flex-1">{t.admin[label]}</span>
-                {!!count && <span className="rounded-full bg-circle-primary/15 px-2 py-0.5 text-xs font-semibold tabular-nums" aria-label={`${t.support.OPEN}: ${count}`}>{count}</span>}
-              </Link>;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setOpen(false)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-circle-primary ${
+                    active
+                      ? 'bg-black/[0.05] font-semibold text-circle-charcoal dark:bg-white/[0.08] dark:text-white'
+                      : 'font-medium text-circle-slate hover:bg-black/[0.03] hover:text-circle-charcoal dark:text-circle-dark-muted dark:hover:bg-white/[0.04] dark:hover:text-white'
+                  }`}
+                >
+                  <Icon size={16} className={active ? 'text-circle-sage dark:text-circle-primary' : ''} aria-hidden="true" />
+                  <span className="flex-1 truncate">{t.admin[label]}</span>
+                  {!!count && (
+                    <span
+                      className="rounded-full bg-circle-primary/20 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-circle-charcoal dark:text-circle-primary"
+                      aria-label={`${t.support.OPEN}: ${count}`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </Link>
+              );
             })}
           </nav>
-          <div className="mt-auto border-t border-circle-hairline px-4 py-3 dark:border-circle-dark-hairline lg:px-5 lg:py-4">
-            <p className="truncate text-sm font-medium" title={email}>{email}</p>
-            <p className="text-xs text-circle-slate dark:text-circle-dark-muted">{t.admin.adminRole}</p>
-            <button type="button" onClick={logout} disabled={signingOut} className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-sm font-medium text-circle-slate hover:bg-circle-wash hover:text-circle-charcoal focus-visible:outline-circle-primary disabled:opacity-60 dark:text-circle-dark-muted dark:hover:bg-circle-dark-wash dark:hover:text-circle-dark-text">
-              <LogOut size={16} aria-hidden="true" /> {t.admin.signOut}
+          <div className="mt-auto border-t border-circle-hairline px-4 py-3.5 dark:border-circle-dark-hairline lg:px-4">
+            <div className="rounded-xl border border-circle-hairline bg-circle-canvas/60 px-3 py-2.5 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas/60">
+              <p className="truncate text-xs font-semibold" title={email}>{email}</p>
+              <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted">{t.admin.adminRole}</p>
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              disabled={signingOut}
+              className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-full border border-circle-hairline px-3 text-[13px] font-medium text-circle-slate hover:bg-rose-500/10 hover:text-rose-600 focus-visible:outline-circle-primary disabled:opacity-60 dark:border-circle-dark-hairline dark:text-circle-dark-muted dark:hover:text-rose-400 transition-colors cursor-pointer"
+            >
+              <LogOut size={15} aria-hidden="true" /> {t.admin.signOut}
             </button>
           </div>
         </div>
       </aside>
-      <div className="min-w-0">
-        <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-circle-hairline px-4 dark:border-circle-dark-hairline sm:px-7">
-          <h1 className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-base font-semibold tracking-tight sm:text-lg">
+      <div className="min-w-0 flex flex-col">
+        <header className="sticky top-0 z-10 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-circle-hairline bg-white/85 px-4 backdrop-blur-md dark:border-circle-dark-hairline dark:bg-circle-dark-canvas/85 sm:px-7">
+          <h1 className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-base font-bold tracking-tight sm:text-lg">
             {detailLabel && currentPage ? (
               <>
-                <Link href={currentPage.href} className="rounded-sm hover:underline focus-visible:outline-circle-primary">{t.admin[currentPage.label]}</Link>
-                <span aria-hidden="true" className="font-normal text-circle-slate dark:text-circle-dark-muted">/</span>
+                <Link href={currentPage.href} className="rounded-sm text-circle-slate hover:text-circle-charcoal dark:text-circle-dark-muted dark:hover:text-white transition-colors focus-visible:outline-circle-primary">
+                  {t.admin[currentPage.label]}
+                </Link>
+                <span aria-hidden="true" className="font-normal text-circle-slate/60 dark:text-circle-dark-muted/60">/</span>
                 <span>{detailLabel}</span>
               </>
             ) : currentPage ? t.admin[currentPage.label] : t.admin.overview}
           </h1>
           <div className="flex shrink-0 items-center gap-2"><ThemeToggle /><LanguageSwitcher /></div>
         </header>
-        {failed && <p role="alert" className="mx-auto max-w-7xl px-4 pt-4 text-sm text-circle-coral sm:px-7">{t.admin.error}</p>}
-        <main className="mx-auto max-w-7xl px-4 py-7 sm:px-7 lg:px-9 lg:py-9">{children}</main>
+        {failed && <p role="alert" className="mx-auto w-full max-w-7xl px-4 pt-4 text-sm text-circle-coral sm:px-7">{t.admin.error}</p>}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-7 lg:px-8 lg:py-7">{children}</main>
       </div>
     </div>
   );

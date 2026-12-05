@@ -396,12 +396,21 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
     try {
       setIsSavingMeetingPoint(true);
+      const title = meetingTitle.trim();
+      const address = meetingAddress.trim() || undefined;
       const saved = await setMeetingPointApi(circleId, {
-        title: meetingTitle.trim(),
-        address: meetingAddress.trim() || undefined,
+        title,
+        address,
         latitude: lat,
         longitude: lng,
       });
+      if (defaultChannel?.id) {
+        const payload = { lat, lng, title, address };
+        void sendMessageMutation.mutateAsync({
+          content: `[LOCATION_PIN]:${JSON.stringify(payload)}`,
+          type: MessageType.TEXT,
+        }).catch(() => {});
+      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setMeetingPoint(saved);
       setIsMeetingModalOpen(false);
@@ -473,7 +482,11 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         })
       : 'null';
 
-    const tileTheme = isDark ? 'dark_all' : 'light_all';
+    const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN || '';
+    const mapboxStyle = isDark ? 'dark-v11' : 'streets-v12';
+    const tileUrl = MAPBOX_TOKEN
+      ? `https://api.mapbox.com/styles/v1/mapbox/${mapboxStyle}/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`
+      : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
     const canvasBg = isDark ? '#131316' : '#FFFFFF';
     const tagBg = isDark ? 'rgba(22, 22, 26, 0.92)' : 'rgba(23, 23, 26, 0.88)';
     const borderSurface = isDark ? '#1D1D21' : '#FFFFFF';
@@ -486,7 +499,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
     html, body {
       width: 100%;
       height: 100%;
@@ -594,9 +607,10 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       attributionControl: false
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/${tileTheme}/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      subdomains: 'abcd'
+    L.tileLayer('${tileUrl}', {
+      maxZoom: ${MAPBOX_TOKEN ? 22 : 19},
+      tileSize: ${MAPBOX_TOKEN ? 512 : 256},
+      zoomOffset: ${MAPBOX_TOKEN ? -1 : 0}
     }).addTo(map);
     setTimeout(function() { if (map) map.invalidateSize(); }, 250);
 
@@ -670,42 +684,50 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       map.panTo([lat, lng], { animate: true });
     };
 
+    var mapEl = map.getContainer();
     var pressTimer = null;
     var pressStart = null;
 
-    map.on('touchstart', function(e) {
-      if (e.originalEvent && e.originalEvent.touches && e.originalEvent.touches.length === 1) {
-        pressStart = { x: e.originalEvent.touches[0].clientX, y: e.originalEvent.touches[0].clientY };
-        var latlng = e.latlng;
-        pressTimer = setTimeout(function() {
-          if (window.ReactNativeWebView) {
-            window.ReactNativeWebView.postMessage(JSON.stringify({
-              type: 'MAP_LONG_PRESS',
-              lat: latlng.lat,
-              lng: latlng.lng
-            }));
-          }
-        }, 500);
-      }
-    });
-
-    map.on('touchmove', function(e) {
-      if (pressTimer && pressStart && e.originalEvent && e.originalEvent.touches && e.originalEvent.touches.length === 1) {
-        var dx = Math.abs(e.originalEvent.touches[0].clientX - pressStart.x);
-        var dy = Math.abs(e.originalEvent.touches[0].clientY - pressStart.y);
-        if (dx > 12 || dy > 12) {
-          clearTimeout(pressTimer);
-          pressTimer = null;
-        }
-      }
-    });
-
-    map.on('touchend touchcancel', function() {
+    function clearPress() {
       if (pressTimer) {
         clearTimeout(pressTimer);
         pressTimer = null;
       }
-    });
+      pressStart = null;
+    }
+
+    mapEl.addEventListener('touchstart', function(e) {
+      clearPress();
+      if (!e.touches || e.touches.length !== 1) return;
+      var touch = e.touches[0];
+      pressStart = { x: touch.clientX, y: touch.clientY };
+      pressTimer = setTimeout(function() {
+        pressTimer = null;
+        var latlng = map.mouseEventToLatLng(touch);
+        if (window.ReactNativeWebView && latlng) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'MAP_LONG_PRESS',
+            lat: latlng.lat,
+            lng: latlng.lng
+          }));
+        }
+      }, 480);
+    }, { passive: true });
+
+    mapEl.addEventListener('touchmove', function(e) {
+      if (!pressTimer || !pressStart || !e.touches || e.touches.length !== 1) {
+        clearPress();
+        return;
+      }
+      var dx = Math.abs(e.touches[0].clientX - pressStart.x);
+      var dy = Math.abs(e.touches[0].clientY - pressStart.y);
+      if (dx > 12 || dy > 12) {
+        clearPress();
+      }
+    }, { passive: true });
+
+    mapEl.addEventListener('touchend', clearPress, { passive: true });
+    mapEl.addEventListener('touchcancel', clearPress, { passive: true });
 
     map.on('contextmenu', function(e) {
       if (window.ReactNativeWebView) {
@@ -893,7 +915,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
           >
             <Flag size={11} color={colors.primary} />
             <Text style={{ fontSize: 10, color: colors.subtle, fontWeight: '700' }}>
-              {t.collab.rightClickOrLongPressDropHint || 'Nhấn giữ trên bản đồ để đặt điểm hẹn'}
+              {t.collab.longPressDropHint}
             </Text>
           </View>
         </View>

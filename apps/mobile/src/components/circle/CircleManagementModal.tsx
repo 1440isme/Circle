@@ -79,6 +79,7 @@ import {
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { mobileApiRequest } from '../../services/api';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   CIRCLE_MIN_MEMBERS,
   CIRCLE_MAX_MEMBERS,
@@ -88,7 +89,7 @@ import {
   MessageBubbleThemes,
   MessageTheme,
 } from '@circle/shared';
-import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificationSettingsInput, MemberRole, PublicUserEntity } from '@circle/types';
+import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificationSettingsInput, MemberRole, PublicUserEntity, ModerationReason } from '@circle/types';
 import { sendMobileCircleThemeUpdate } from '../../services/socket';
 
 function getInitials(name: string): string {
@@ -188,11 +189,19 @@ export function CircleManagementModal() {
   const [allowAiProcessing, setAllowAiProcessing] = useState<boolean>(true);
 
   // Tab 5: Reports & Help
+  const queryClient = useQueryClient();
   const [isReportOpen, setIsReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState('spam');
+  const [reportReason, setReportReason] = useState<ModerationReason>('SPAM');
+  const [customReportText, setCustomReportText] = useState('');
+  const [reportFieldError, setReportFieldError] = useState<string | null>(null);
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+
   const [isReportUserOpen, setIsReportUserOpen] = useState(false);
   const [reportedUserId, setReportedUserId] = useState('');
-  const [reportUserReason, setReportUserReason] = useState('harassment');
+  const [reportUserReason, setReportUserReason] = useState<ModerationReason>('HARASSMENT');
+  const [customReportUserText, setCustomReportUserText] = useState('');
+  const [reportUserFieldError, setReportUserFieldError] = useState<string | null>(null);
+  const [isSubmittingUserReport, setIsSubmittingUserReport] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   // Feedback Banners & Inline Confirmation
@@ -668,38 +677,67 @@ export function CircleManagementModal() {
 
   const handleSubmitReportCircle = async () => {
     if (!circleId) return;
-    setSubModalError(null);
+    setReportFieldError(null);
+    if (reportReason === 'OTHER' && !customReportText.trim()) {
+      setReportFieldError(t.circle.reportReasonOtherRequired);
+      return;
+    }
     try {
-      await createReportMutation.mutateAsync({
-        targetType: 'CIRCLE',
-        reason: reportReason,
+      setIsSubmittingReport(true);
+      await mobileApiRequest('/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          kind: 'CIRCLE',
+          circleId,
+          targetId: circleId,
+          reason: reportReason,
+          note: customReportText.trim() || undefined,
+        }),
       });
+      void queryClient.invalidateQueries({ queryKey: ['my-reports'] });
       setIsReportOpen(false);
+      setCustomReportText('');
       setSuccessMessage(t.circle.reportSubmittedSuccess);
       setTimeout(() => setSuccessMessage(null), 3500);
     } catch (err: any) {
-      setSubModalError(err?.message || t.circle.reportSendError || t.common.unknownError);
+      setReportFieldError(err?.message || t.circle.reportSendError || t.common.unknownError);
+    } finally {
+      setIsSubmittingReport(false);
     }
   };
 
   const handleSubmitReportUser = async () => {
-    setSubModalError(null);
+    setReportUserFieldError(null);
     if (!reportedUserId || !circleId) {
-      setSubModalError(t.circle.selectMemberError);
+      setReportUserFieldError(t.circle.selectMemberError);
+      return;
+    }
+    if (reportUserReason === 'OTHER' && !customReportUserText.trim()) {
+      setReportUserFieldError(t.circle.reportReasonOtherRequired);
       return;
     }
     try {
-      await createReportMutation.mutateAsync({
-        targetType: 'USER',
-        targetUserId: reportedUserId,
-        reason: reportUserReason,
+      setIsSubmittingUserReport(true);
+      await mobileApiRequest('/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          kind: 'USER',
+          circleId,
+          targetId: reportedUserId,
+          reason: reportUserReason,
+          note: customReportUserText.trim() || undefined,
+        }),
       });
+      void queryClient.invalidateQueries({ queryKey: ['my-reports'] });
       setIsReportUserOpen(false);
       setReportedUserId('');
+      setCustomReportUserText('');
       setSuccessMessage(t.circle.userReportSuccess);
       setTimeout(() => setSuccessMessage(null), 3500);
     } catch (err: any) {
-      setSubModalError(err?.message || t.circle.reportSendError || t.common.unknownError);
+      setReportUserFieldError(err?.message || t.circle.reportSendError || t.common.unknownError);
+    } finally {
+      setIsSubmittingUserReport(false);
     }
   };
 
@@ -1664,44 +1702,241 @@ export function CircleManagementModal() {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.tabContent}>
               <View style={styles.sectionGroupWrapper}>
                 <Text style={[styles.sectionGroupTitle, { color: colors.subtle }]}>
-                  {t.circle.reportViolationHeader}
+                  {t.circle.reportsViolationTitle || t.circle.reportViolationHeader}
                 </Text>
                 <View style={[styles.menuSectionCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  {/* 1. Báo cáo người dùng vi phạm (Opens popup) */}
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      setSubModalError(null);
-                      setIsReportUserOpen(true);
-                    }}
-                    style={[styles.menuRowItem, { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth }]}
-                  >
-                    <UserX size={18} color={colors.text} />
-                    <View style={styles.menuRowContent}>
-                      <Text style={[styles.menuRowTitle, { color: colors.text }]}>
-                        {t.circle.reportUserTitle}
+                  {/* 1. Báo cáo Vòng tròn (Inline expandable, matching Web) */}
+                  <View style={{ borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth }}>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        setReportFieldError(null);
+                        setIsReportOpen((prev) => !prev);
+                        setIsReportUserOpen(false);
+                      }}
+                      style={styles.menuRowItem}
+                    >
+                      <Flag size={18} color="#F59E0B" />
+                      <View style={styles.menuRowContent}>
+                        <Text style={[styles.menuRowTitle, { color: colors.text }]}>
+                          {t.circle.reportCircleTitle}
+                        </Text>
+                        <Text style={[{ fontSize: 12, marginTop: 2 }, { color: colors.subtle }]} numberOfLines={2}>
+                          {t.circle.reportCircleDesc}
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 12, fontWeight: '600', color: colors.subtle }}>
+                        {isReportOpen ? t.common.collapse : t.circle.reportCircleBtn}
                       </Text>
-                    </View>
-                    <ChevronRight size={18} color={colors.subtle} />
-                  </TouchableOpacity>
+                    </TouchableOpacity>
 
-                  {/* 2. Báo cáo Vòng tròn (Opens popup) */}
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      setSubModalError(null);
-                      setIsReportOpen(true);
-                    }}
-                    style={styles.menuRowItem}
-                  >
-                    <Flag size={18} color={colors.text} />
-                    <View style={styles.menuRowContent}>
-                      <Text style={[styles.menuRowTitle, { color: colors.text }]}>
-                        {t.circle.reportCircleTitle}
+                    {isReportOpen && (
+                      <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 10 }}>
+                        <Text style={[styles.label, { color: colors.text }]}>{t.circle.reportReasonLabel}</Text>
+                        <View style={{ gap: 6 }}>
+                          {(['HARASSMENT', 'THREAT', 'SPAM', 'PRIVACY', 'OTHER'] as ModerationReason[]).map((r) => {
+                            const selected = reportReason === r;
+                            return (
+                              <TouchableOpacity
+                                key={r}
+                                onPress={() => setReportReason(r)}
+                                style={[
+                                  styles.radioRow,
+                                  {
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 8,
+                                    borderRadius: 10,
+                                    borderWidth: 1,
+                                    borderColor: selected ? '#F59E0B' : colors.hairline,
+                                    backgroundColor: selected ? 'rgba(245, 158, 11, 0.1)' : colors.canvas,
+                                  },
+                                ]}
+                              >
+                                <View style={[styles.radioCircle, { borderColor: selected ? '#D97706' : colors.subtle }]}>
+                                  {selected && <View style={[styles.radioDot, { backgroundColor: '#D97706' }]} />}
+                                </View>
+                                <Text style={[styles.radioLabel, { color: colors.text }]}>{t.moderation[r]}</Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                        <TextInput
+                          value={customReportText}
+                          onChangeText={setCustomReportText}
+                          placeholder={reportReason === 'OTHER' ? t.circle.reportReasonOtherPlaceholder : t.moderation.note}
+                          placeholderTextColor={colors.subtle}
+                          multiline
+                          maxLength={1000}
+                          style={{
+                            borderWidth: 1,
+                            borderColor: colors.hairline,
+                            borderRadius: 10,
+                            padding: 10,
+                            minHeight: 68,
+                            color: colors.text,
+                            backgroundColor: colors.canvas,
+                            textAlignVertical: 'top',
+                            fontSize: 13,
+                          }}
+                        />
+                        {reportFieldError && (
+                          <Text style={{ color: colors.danger, fontSize: 12 }}>{reportFieldError}</Text>
+                        )}
+                        <View style={styles.btnRow}>
+                          <TouchableOpacity
+                            onPress={() => setIsReportOpen(false)}
+                            style={[styles.actionBtn, { backgroundColor: colors.wash }]}
+                          >
+                            <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.cancel}</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={handleSubmitReportCircle}
+                            disabled={isSubmittingReport}
+                            style={[styles.actionBtn, { backgroundColor: '#D97706' }]}
+                          >
+                            {isSubmittingReport ? (
+                              <ActivityIndicator color="#FFFFFF" size="small" />
+                            ) : (
+                              <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>{t.circle.sendReportBtn}</Text>
+                            )}
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+
+                  {/* 2. Báo cáo thành viên (Inline expandable, matching Web) */}
+                  <View>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        setReportUserFieldError(null);
+                        setIsReportUserOpen((prev) => !prev);
+                        setIsReportOpen(false);
+                      }}
+                      style={styles.menuRowItem}
+                    >
+                      <UserX size={18} color="#F59E0B" />
+                      <View style={styles.menuRowContent}>
+                        <Text style={[styles.menuRowTitle, { color: colors.text }]}>
+                          {t.circle.reportUserTitle}
+                        </Text>
+                        <Text style={[{ fontSize: 12, marginTop: 2 }, { color: colors.subtle }]} numberOfLines={2}>
+                          {t.circle.reportUserDesc}
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 12, fontWeight: '600', color: colors.subtle }}>
+                        {isReportUserOpen ? t.common.collapse : t.circle.reportUserBtn}
                       </Text>
-                    </View>
-                    <ChevronRight size={18} color={colors.subtle} />
-                  </TouchableOpacity>
+                    </TouchableOpacity>
+
+                    {isReportUserOpen && (
+                      <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 10 }}>
+                        <Text style={[styles.label, { color: colors.text }]}>{t.circle.selectReportUserPrompt}</Text>
+                        <ScrollView style={{ maxHeight: 140 }} nestedScrollEnabled>
+                          {members.filter((m) => m.userId !== user?.id).map((m) => {
+                            const mName = m.nickname || m.user?.profile?.displayName || m.user?.email || t.chat.defaultMemberName;
+                            const isSelected = reportedUserId === m.userId;
+                            return (
+                              <TouchableOpacity
+                                key={m.id}
+                                onPress={() => {
+                                  setReportUserFieldError(null);
+                                  setReportedUserId(m.userId);
+                                }}
+                                style={[
+                                  styles.radioRow,
+                                  {
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 8,
+                                    borderRadius: 10,
+                                    marginBottom: 4,
+                                    backgroundColor: isSelected ? `${colors.primary}15` : colors.canvas,
+                                  },
+                                ]}
+                              >
+                                <View style={[styles.radioCircle, { borderColor: isSelected ? colors.sage : colors.subtle }]}>
+                                  {isSelected && <View style={[styles.radioDot, { backgroundColor: colors.sage }]} />}
+                                </View>
+                                <Text style={[styles.radioLabel, { color: colors.text }]}>{mName}</Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </ScrollView>
+
+                        <Text style={[styles.label, { color: colors.text }]}>{t.circle.reportReasonLabel}</Text>
+                        <View style={{ gap: 6 }}>
+                          {(['HARASSMENT', 'THREAT', 'SPAM', 'PRIVACY', 'OTHER'] as ModerationReason[]).map((r) => {
+                            const selected = reportUserReason === r;
+                            return (
+                              <TouchableOpacity
+                                key={r}
+                                onPress={() => setReportUserReason(r)}
+                                style={[
+                                  styles.radioRow,
+                                  {
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 8,
+                                    borderRadius: 10,
+                                    borderWidth: 1,
+                                    borderColor: selected ? '#F59E0B' : colors.hairline,
+                                    backgroundColor: selected ? 'rgba(245, 158, 11, 0.1)' : colors.canvas,
+                                  },
+                                ]}
+                              >
+                                <View style={[styles.radioCircle, { borderColor: selected ? '#D97706' : colors.subtle }]}>
+                                  {selected && <View style={[styles.radioDot, { backgroundColor: '#D97706' }]} />}
+                                </View>
+                                <Text style={[styles.radioLabel, { color: colors.text }]}>{t.moderation[r]}</Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+
+                        <TextInput
+                          value={customReportUserText}
+                          onChangeText={setCustomReportUserText}
+                          placeholder={reportUserReason === 'OTHER' ? t.circle.reportDetailPlaceholder : t.moderation.note}
+                          placeholderTextColor={colors.subtle}
+                          multiline
+                          maxLength={1000}
+                          style={{
+                            borderWidth: 1,
+                            borderColor: colors.hairline,
+                            borderRadius: 10,
+                            padding: 10,
+                            minHeight: 68,
+                            color: colors.text,
+                            backgroundColor: colors.canvas,
+                            textAlignVertical: 'top',
+                            fontSize: 13,
+                          }}
+                        />
+                        {reportUserFieldError && (
+                          <Text style={{ color: colors.danger, fontSize: 12 }}>{reportUserFieldError}</Text>
+                        )}
+                        <View style={styles.btnRow}>
+                          <TouchableOpacity
+                            onPress={() => setIsReportUserOpen(false)}
+                            style={[styles.actionBtn, { backgroundColor: colors.wash }]}
+                          >
+                            <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.cancel}</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={handleSubmitReportUser}
+                            disabled={isSubmittingUserReport}
+                            style={[styles.actionBtn, { backgroundColor: '#D97706' }]}
+                          >
+                            {isSubmittingUserReport ? (
+                              <ActivityIndicator color="#FFFFFF" size="small" />
+                            ) : (
+                              <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>{t.circle.sendReportBtn}</Text>
+                            )}
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+                  </View>
                 </View>
               </View>
 
@@ -1941,165 +2176,6 @@ export function CircleManagementModal() {
                   </TouchableOpacity>
                 </View>
               </KeyboardAvoidingView>
-            </Modal>
-          )}
-
-          {/* =========================================================================
-              POPUP MODAL 6: REPORT USER
-             ========================================================================= */}
-          {isReportUserOpen && (
-            <Modal
-              transparent
-              animationType="slide"
-              visible={isReportUserOpen}
-              onRequestClose={() => setIsReportUserOpen(false)}
-            >
-              <View style={styles.subModalOverlay}>
-                <View style={[styles.subModalCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  <Text style={[styles.subModalTitle, { color: colors.text }]}>
-                    {t.circle.reportUserBtn}
-                  </Text>
-                  {subModalError && (
-                    <View style={[styles.bannerBox, { backgroundColor: `${colors.danger}15`, borderColor: `${colors.danger}40`, marginBottom: 4 }]}>
-                      <AlertTriangle size={15} color={colors.danger} />
-                      <Text style={[styles.bannerText, { color: colors.danger }]}>{subModalError}</Text>
-                    </View>
-                  )}
-                  <Text style={[styles.label, { color: colors.text }]}>{t.circle.reportUserPrompt}</Text>
-                  <ScrollView style={{ maxHeight: 120 }}>
-                    {members.filter((m) => m.userId !== user?.id).map((m) => {
-                      const mName = m.nickname || m.user?.profile?.displayName || m.user?.email || t.chat.defaultMemberName;
-                      const isSelected = reportedUserId === m.userId;
-                      return (
-                        <TouchableOpacity
-                          key={m.id}
-                          onPress={() => {
-                            setSubModalError(null);
-                            setReportedUserId(m.userId);
-                          }}
-                          style={[
-                            styles.radioRow,
-                            isSelected && { backgroundColor: `${colors.primary}15`, borderRadius: 8, paddingHorizontal: 6 },
-                          ]}
-                        >
-                          <View style={[styles.radioCircle, { borderColor: isSelected ? colors.sage : colors.subtle }]}>
-                            {isSelected && <View style={[styles.radioDot, { backgroundColor: colors.sage }]} />}
-                          </View>
-                          <Text style={[styles.radioLabel, { color: colors.text }]}>{mName}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-
-                  <Text style={[styles.label, { color: colors.text, marginTop: 6 }]}>{t.circle.reportReasonSelectPrompt}</Text>
-                  {[
-                    { key: 'harassment', label: t.circle.reasonHarassment },
-                    { key: 'spam', label: t.circle.reasonSpam },
-                    { key: 'inappropriate', label: t.circle.reasonInappropriate },
-                  ].map((r) => (
-                    <TouchableOpacity
-                      key={r.key}
-                      onPress={() => setReportUserReason(r.key)}
-                      style={styles.radioRow}
-                    >
-                      <View style={[styles.radioCircle, { borderColor: reportUserReason === r.key ? colors.sage : colors.subtle }]}>
-                        {reportUserReason === r.key && <View style={[styles.radioDot, { backgroundColor: colors.sage }]} />}
-                      </View>
-                      <Text style={[styles.radioLabel, { color: colors.text }]}>{r.label}</Text>
-                    </TouchableOpacity>
-                  ))}
-
-                  <View style={styles.btnRow}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setSubModalError(null);
-                        setIsReportUserOpen(false);
-                      }}
-                      style={[styles.actionBtn, { backgroundColor: colors.wash }]}
-                    >
-                      <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.cancel}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={handleSubmitReportUser}
-                      disabled={createReportMutation.isPending}
-                      style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
-                    >
-                      {createReportMutation.isPending ? (
-                        <ActivityIndicator color="#FFFFFF" size="small" />
-                      ) : (
-                        <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>{t.circle.sendReportBtn}</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            </Modal>
-          )}
-
-          {/* =========================================================================
-              POPUP MODAL 7: REPORT CIRCLE
-             ========================================================================= */}
-          {isReportOpen && (
-            <Modal
-              transparent
-              animationType="slide"
-              visible={isReportOpen}
-              onRequestClose={() => setIsReportOpen(false)}
-            >
-              <View style={styles.subModalOverlay}>
-                <View style={[styles.subModalCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  <Text style={[styles.subModalTitle, { color: colors.text }]}>
-                    {t.circle.reportCircleBtn}
-                  </Text>
-                  {subModalError && (
-                    <View style={[styles.bannerBox, { backgroundColor: `${colors.danger}15`, borderColor: `${colors.danger}40`, marginBottom: 4 }]}>
-                      <AlertTriangle size={15} color={colors.danger} />
-                      <Text style={[styles.bannerText, { color: colors.danger }]}>{subModalError}</Text>
-                    </View>
-                  )}
-                  <Text style={[styles.label, { color: colors.text }]}>{t.circle.reportReasonLabel}</Text>
-                  {[
-                    { key: 'harassment', label: t.circle.reasonHarassment },
-                    { key: 'spam', label: t.circle.reasonSpam },
-                    { key: 'inappropriate', label: t.circle.reasonIllegal },
-                    { key: 'impersonation', label: t.circle.reasonImpersonation },
-                  ].map((r) => (
-                    <TouchableOpacity
-                      key={r.key}
-                      onPress={() => setReportReason(r.key)}
-                      style={styles.radioRow}
-                    >
-                      <View style={[styles.radioCircle, { borderColor: reportReason === r.key ? colors.sage : colors.subtle }]}>
-                        {reportReason === r.key && <View style={[styles.radioDot, { backgroundColor: colors.sage }]} />}
-                      </View>
-                      <Text style={[styles.radioLabel, { color: colors.text }]}>{r.label}</Text>
-                    </TouchableOpacity>
-                  ))}
-
-                  <View style={styles.btnRow}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setSubModalError(null);
-                        setIsReportOpen(false);
-                      }}
-                      style={[styles.actionBtn, { backgroundColor: colors.wash }]}
-                    >
-                      <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.cancel}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={handleSubmitReportCircle}
-                      disabled={createReportMutation.isPending}
-                      style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
-                    >
-                      {createReportMutation.isPending ? (
-                        <ActivityIndicator color="#FFFFFF" size="small" />
-                      ) : (
-                        <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>{t.circle.sendReportBtn}</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
             </Modal>
           )}
 

@@ -8704,6 +8704,37 @@
 - **Commit:** 07db590
 - **PR:** https://github.com/1440isme/Circle/pull/157
 
+## AI-0256: Chat — Cho Phép Chọn Và Gửi Video Từ Nút Ảnh Trong Khung Chat (Mobile + Web)
+
+- **Date:** 2026-12-04 12:23:03 +07:00
+- **Developer:** Trương Công Bình (MSSV: 23110184)
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Purpose:** Triển khai CHT-05 (Gửi video) của playbook 05-chat ở luồng composer: nút ảnh trong khung chat cho chọn cả ảnh và video trên Mobile và Web; video được xem trước (thumbnail + thời lượng + dung lượng) và phát inline trong bubble thay vì hiển thị dạng thẻ tài liệu.
+  - Mobile: `ImagePicker` mở `mediaTypes: ['images', 'videos']`; preview composer dùng `MomentVideoPlayer` ở chế độ first-frame kèm thời lượng/dung lượng; `isDocumentAttachment` không còn xếp mp4/mov/webm vào nhóm tài liệu nên bubble video dùng layout media không viền và phát inline bằng `MomentVideoPlayer`, chạm để mở player lớn có sẵn.
+  - Web: input ảnh nhận `image/*,video/*`; trạng thái đính kèm có thêm `isVideo`, video không bị gắn `#asFile=1` khi gửi; preview composer hiện khung hình đầu của video; `MessageBubble` nhận diện `isVideoAttachment` và phát bằng thẻ `<video controls>`, loại khỏi nhánh thẻ tệp.
+  - Bổ sung khoá i18n `chat.videoAttachment` (VI/EN). Giới hạn dung lượng giữ nguyên theo cấu hình hiện tại (8 MB), video vượt giới hạn bị chặn trước upload với thông báo có sẵn.
+- **Files Affected:**
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/web/src/components/chat/ChatComposer.tsx`
+  - `apps/web/src/components/chat/MessageBubble.tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Toàn bộ thay đổi trên.
+- **Human Modifications:** Trương Công Bình giao yêu cầu: nút ảnh trong khung chat phải cho chọn cả video, áp dụng cả Mobile và Web.
+- **Verification Method:**
+  - `npx tsc --noEmit` tại `apps/web` và `apps/mobile`: PASS (0 errors); build `packages/shared`: PASS.
+  - `bash ./scripts/check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh`: PASS.
+  - Chưa kiểm chứng trên thiết bị thật: hành vi `allowsEditing` khi chọn video trong Expo ImagePicker và phát video inline trong bubble Mobile cần thử trên iPhone thật (Expo Go).
+- **Official Source Checked:** Playbook `05-chat.md` mục CHT-05 và CHT-08; `packages/shared/src/constants/storage.ts`.
+- **Security & License Check:** An toàn tuyệt đối, zero secrets leaks. Upload tiếp tục đi qua pipeline storage hiện tại (presigned, kiểm tra dung lượng phía client và backend).
+- **Branch:** `feat/160-chat-video-picker`
+- **Commit:** (xem lịch sử commit của PR)
+- **PR:** https://github.com/1440isme/Circle/pull/164
+- **Related Issue:** #160
+- **Parent Epic:** #25
+
 ---
 
 ## AI-0257: Standardize Circle Tools User Projections

@@ -29,6 +29,10 @@ interface CircleState {
   setManageModalVisible: (open: boolean, tab?: CircleManageTab) => void;
   setManageActiveTab: (tab: CircleManageTab) => void;
   setClearChatRequested: (requested: boolean) => void;
+  systemSettingsSubView: 'appearance' | 'security' | 'sessions' | 'language' | 'help' | null;
+  focusedModerationCaseId: string | null;
+  openSystemSettings: (tab?: 'appearance' | 'security' | 'sessions' | 'language' | 'help', moderationCaseId?: string | null) => void;
+  closeSystemSettings: () => void;
   setRevokedCircleNotice: (notice: { circleId: string; circleName?: string } | null) => void;
 }
 
@@ -57,5 +61,10 @@ export const useCircleStore = create<CircleState>((set) => ({
     set({ manageModalVisible: open, manageActiveTab: tab }),
   setManageActiveTab: (tab) => set({ manageActiveTab: tab }),
   setClearChatRequested: (requested) => set({ clearChatRequested: requested }),
+  systemSettingsSubView: null,
+  focusedModerationCaseId: null,
+  openSystemSettings: (tab = 'help', moderationCaseId = null) =>
+    set({ systemSettingsSubView: tab, focusedModerationCaseId: moderationCaseId }),
+  closeSystemSettings: () => set({ systemSettingsSubView: null, focusedModerationCaseId: null }),
   setRevokedCircleNotice: (notice) => set({ revokedCircleNotice: notice }),
 }));

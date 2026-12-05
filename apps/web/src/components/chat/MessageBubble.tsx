@@ -241,6 +241,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
       fileUrlStr.startsWith('data:image/') ||
       /\.(jpeg|jpg|gif|png|webp|svg|avif|heic|heif)$/i.test(cleanFileUrl) ||
       fileUrlStr.includes('#pip='));
+  const isVideoAttachment =
+    !isForcedFile &&
+    !isMomentReply &&
+    message.type === MessageType.FILE &&
+    Boolean(message.fileUrl) &&
+    /\.(mp4|webm|mov|m4v)$/i.test(cleanFileUrl);
 
   // Determine corner radius styles for smart stacking
   const getBubbleRadius = () => {
@@ -290,9 +296,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     } catch {}
   }
 
-  const isImageMessage = Boolean(isImageAttachment || isMomentReply);
+  const isImageMessage = Boolean(isImageAttachment || isVideoAttachment || isMomentReply);
   const isFileMessage = Boolean(
-    message.type === MessageType.FILE && !isImageAttachment && !isMomentReply && message.fileUrl,
+    message.type === MessageType.FILE && !isImageAttachment && !isVideoAttachment && !isMomentReply && message.fileUrl,
   );
   const isCallSummary = message.content?.startsWith('[CALL_SUMMARY]:');
   let callSummaryData: {
@@ -826,7 +832,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           {attachment.privateAttachment && (attachment.error || attachmentActionError) && (
             <p role="alert" className="px-2 py-1 text-xs">{t.chat.fileLoadError}</p>
           )}
-          {attachment.privateAttachment && !attachment.url && !attachment.error && isImageAttachment && (
+          {attachment.privateAttachment && !attachment.url && !attachment.error && (isImageAttachment || isVideoAttachment) && (
             <p role="status" className="px-2 py-1 text-xs">{t.common.loading}</p>
           )}
           {/* Attachment: Image (Standard Non-Moment Image) */}
@@ -847,8 +853,33 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             </div>
           )}
 
+          {/* Attachment: Video (Standard Non-Moment Video) */}
+          {!isMomentReply && isVideoAttachment && attachment.url && (
+            <div
+              className={`${message.content ? 'mt-1.5 ' : ''}relative group/vid inline-block`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <video
+                src={attachment.url}
+                controls
+                preload="metadata"
+                playsInline
+                className="max-h-72 w-auto max-w-sm rounded-2xl border border-white/20 dark:border-black/20 shadow-sm block"
+              />
+              <button
+                type="button"
+                onClick={handleOpenPreview}
+                aria-label={t.chat.videoAttachment}
+                title={t.chat.videoAttachment}
+                className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 group-hover/vid:opacity-100 focus:opacity-100 hover:bg-black/75 transition-opacity shadow-sm"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Attachment: Document / Generic File */}
-          {message.type === MessageType.FILE && !isImageAttachment && message.fileUrl && (
+          {message.type === MessageType.FILE && !isImageAttachment && !isVideoAttachment && message.fileUrl && (
             <div
               onClick={(e) => {
                 e.stopPropagation();

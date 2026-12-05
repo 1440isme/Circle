@@ -927,6 +927,7 @@ export interface LiveWheelMessagePayload {
   stageStatus: 'idle' | 'spinning' | 'finished';
   startedAt: number;
   allowMembersToEdit?: boolean;
+  results?: { wheelTitle: string; winner: string }[];
 }
 
 export interface CreateLiveStageInput {

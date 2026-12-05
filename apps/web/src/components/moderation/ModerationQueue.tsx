@@ -19,8 +19,9 @@ type Details = ModerationSummary & {
   audit: { id: string; actorId: string; reason: string | null; action: Decision; createdAt: string }[];
 };
 const statuses: ModerationStatus[] = ['OPEN','REVIEWING','NEEDS_EVIDENCE','RESOLVED','DISMISSED'];
-const button = 'min-h-11 rounded-lg border border-circle-hairline bg-circle-canvas px-3 text-sm hover:bg-circle-wash focus-visible:outline-circle-primary disabled:opacity-50 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas dark:hover:bg-circle-dark-wash';
-const panel = 'space-y-3 rounded-xl border border-circle-hairline p-4 dark:border-circle-dark-hairline';
+const button = 'min-h-9 rounded-full border border-circle-hairline bg-circle-canvas/60 px-4 text-[13px] hover:bg-black/[0.04] focus-visible:outline-circle-primary disabled:opacity-50 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas dark:hover:bg-white/[0.06] cursor-pointer';
+const field = 'min-h-10 rounded-xl border border-circle-hairline bg-circle-canvas/60 px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-circle-primary/40 disabled:opacity-50 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas';
+const panel = 'space-y-3 rounded-2xl border border-circle-hairline bg-circle-canvas/30 p-4 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas/50';
 
 async function request<T>(route: string, options: RequestInit = {}) {
   const response = await fetch(`/api/admin/moderation${route}`, { ...options, cache: 'no-store', headers: { 'Content-Type': 'application/json' } });
@@ -69,19 +70,19 @@ export function ModerationQueue({ caseId = '', showAllStatuses = false }: { case
         {!item.assigneeId && <button className={adminButton} disabled={mutate.isPending} onClick={() => mutate.mutate('CLAIM')}>{labels.CLAIM}</button>}
         {item.assigneeId && !['RESOLVED','DISMISSED'].includes(item.status) && <>
           <form className="grid max-w-xl gap-2" onSubmit={(event) => { event.preventDefault(); mutate.mutate(decision); }}>
-            <select className={button} aria-label={labels.title} value={decision} onChange={(event) => setDecision(event.target.value as Decision)}>
+            <select className={field} aria-label={labels.title} value={decision} onChange={(event) => setDecision(event.target.value as Decision)}>
               <option value="DISMISS">{labels.DISMISS}</option><option value="REQUEST">{labels.REQUEST}</option>
               {item.subjectUserId && <><option value="WARN">{labels.WARN}</option><option value="SUSPEND">{labels.SUSPEND}</option></>}
               {['MESSAGE','MOMENT'].includes(item.kind) && <option value="REMOVE">{labels.REMOVE}</option>}
             </select>
-            <label className="grid gap-1">{labels.reason}<textarea className={`${button} py-2`} value={reason} required maxLength={decision === 'SUSPEND' ? 400 : 1000} onChange={(event) => setReason(event.target.value)} /></label>
-            <button className={adminButton} disabled={mutate.isPending || !reason.trim()}>{t.common.confirm}</button>
+            <label className="grid gap-1 text-xs font-medium">{labels.reason}<textarea className={`${field} py-2`} value={reason} required maxLength={decision === 'SUSPEND' ? 400 : 1000} onChange={(event) => setReason(event.target.value)} /></label>
+            <button className="h-10 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-[13px] font-semibold text-circle-charcoal hover:text-white disabled:opacity-50 transition-colors cursor-pointer" disabled={mutate.isPending || !reason.trim()}>{t.common.confirm}</button>
           </form>
           {item.subjectUserId && <Link href={`/admin/users/${encodeURIComponent(item.subjectUserId)}`} className="inline-block py-2 text-sm underline">{labels.lockAccount}</Link>}
         </>}
         {['RESOLVED','DISMISSED'].includes(item.status) && (!item.evidenceExpiresAt || Date.parse(item.evidenceExpiresAt) > Date.now()) && (
           <form className="grid max-w-xl gap-2" onSubmit={(event) => { event.preventDefault(); mutate.mutate(item.evidenceExpiresAt ? 'HOLD' : 'RELEASE'); }}>
-            <label className="grid gap-1">{labels.reason}<textarea className={`${button} py-2`} value={reason} required maxLength={1000} onChange={(event) => setReason(event.target.value)} /></label>
+            <label className="grid gap-1 text-xs font-medium">{labels.reason}<textarea className={`${field} py-2`} value={reason} required maxLength={1000} onChange={(event) => setReason(event.target.value)} /></label>
             <button className={adminButton} disabled={mutate.isPending || !reason.trim()}>{item.evidenceExpiresAt ? labels.HOLD : labels.RELEASE}</button>
           </form>
         )}

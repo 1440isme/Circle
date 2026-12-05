@@ -107,7 +107,7 @@ export function AdminDashboard() {
       
       <AdminSurface className="overflow-hidden">
         <AdminFilterBar>
-          <div className="flex flex-wrap gap-1 rounded-lg bg-circle-canvas p-1 dark:bg-circle-dark-canvas">
+          <div className="flex flex-wrap gap-1 rounded-full bg-circle-canvas p-1 dark:bg-circle-dark-canvas">
             {([7, 30, 90] as const).map((days) => <button key={days} type="button" className={`${adminButton} border-transparent`} onClick={() => {
               const range = preset(days, days === 7 ? 'day' : 'week');
               setFilters(range); setQuery(range);

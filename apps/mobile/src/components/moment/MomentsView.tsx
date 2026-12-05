@@ -1583,6 +1583,17 @@ export function MomentsView({
   const [isTakingPhoto, setIsTakingPhoto] = useState<boolean>(false);
   const [isScreenFlashing, setIsScreenFlashing] = useState<boolean>(false);
 
+  useEffect(() => {
+    if (!isActive) {
+      setIsActionMenuOpen(false);
+      setIsScreenFlashing(false);
+      setSelectedMomentForReactors(null);
+      setDualCaptureFailure(null);
+      setFullEmojiTargetMomentId(null);
+      setReportMomentId(undefined);
+    }
+  }, [isActive]);
+
   const [captionText, setCaptionText] = useState<string>('');
   const [replyingToAuthor, setReplyingToAuthor] = useState<string | null>(null);
 
@@ -3930,16 +3941,20 @@ export function MomentsView({
         </TouchableOpacity>
       </Modal>
 
-      {/* Screen Flash: Chá»›p sÃ¡ng tráº¯ng toÃ n mÃ n hÃ¬nh khi chá»¥p camera trÆ°á»›c (dÃ¹ng Modal Ä‘á»ƒ vÆ°á»£t qua SurfaceView camera trÃªn Android) */}
-      <Modal
-        visible={isScreenFlashing}
-        transparent={true}
-        animationType="none"
-        statusBarTranslucent={true}
-        onRequestClose={() => {}}
-      >
-        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />
-      </Modal>
+      {/* Screen Flash: dùng Modal chỉ trên Android để vượt qua SurfaceView camera; iOS dùng View thường để tránh kẹt RCTModalHostView khi back */}
+      {Platform.OS === 'android' ? (
+        <Modal
+          visible={isScreenFlashing}
+          transparent={true}
+          animationType="none"
+          statusBarTranslucent={true}
+          onRequestClose={() => {}}
+        >
+          <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />
+        </Modal>
+      ) : isScreenFlashing ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', zIndex: 999 }]} />
+      ) : null}
 
       {/* MOMENT REACTORS MODAL (Reusing unified MobileReactionListModal) */}
       {circleId && reportMomentId && <MobileReportDialog key={reportMomentId} target={{ kind: 'MOMENT', circleId, targetId: reportMomentId }} onClose={() => setReportMomentId(undefined)} onReported={() => { void hideMomentLocally(reportMomentId); }} />}

@@ -54,7 +54,7 @@ export const ThemeToggle: React.FC<{ compact?: boolean }> = ({ compact = true })
     ) : resolvedTheme === 'dark' ? (
       <Moon className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary" />
     ) : (
-      <Sun className="h-3.5 w-3.5 text-amber-500" />
+      <Sun className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary" />
     );
 
   const currentLabel =

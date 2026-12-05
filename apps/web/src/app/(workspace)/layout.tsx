@@ -60,14 +60,14 @@ export default function WorkspaceLayout({
   };
 
   // If user visits specific workspace tools directly (e.g. /calendar, /albums), auto-select first circle if none active.
-  // But on /chat or /, allow activeCircle to stay null to show the Welcome Onboarding Hub when user clicks logo or has no circle.
+  // On /, allow activeCircle to stay null to show the Welcome Onboarding Hub when user clicks logo or has no circle.
   useEffect(() => {
-    if (!activeCircle && circles.length > 0 && pathname !== '/chat' && pathname !== '/') {
+    if (!activeCircle && circles.length > 0 && pathname !== '/') {
       setActiveCircle(circles[0]);
     }
   }, [activeCircle, circles, pathname, setActiveCircle]);
 
-  const hasActiveCircle = Boolean(activeCircle);
+  const hasActiveCircle = Boolean(activeCircle) && pathname !== '/';
 
   return (
     <AppShell>

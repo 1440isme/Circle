@@ -945,18 +945,57 @@ export class CircleToolsService {
       member.nickname ||
       'Thành viên';
 
-    const resultsListText = results
-      .map((r, i) => `🏆 ${r.wheelTitle || `Vòng quay ${i + 1}`}: ${r.winner}`)
-      .join('\n');
+    const existingCard = await this.prisma.message.findFirst({
+      where: {
+        channelId: channel.id,
+        deletedAt: null,
+        content: { startsWith: '[LIVE_WHEEL]:' },
+      },
+      orderBy: { sentAt: 'desc' },
+    });
 
-    const content = `🎯 [KẾT QUẢ VÒNG QUAY NGẪU NHIÊN]\n━━━━━━━━━━━━━━━━━━━━\n${resultsListText}\n━━━━━━━━━━━━━━━━━━━━\n(Được chia sẻ bởi ${senderName})`;
+    if (existingCard?.content) {
+      try {
+        const payload = JSON.parse(existingCard.content.replace('[LIVE_WHEEL]:', ''));
+        payload.results = results;
+        payload.stageStatus = 'finished';
+        const updatedMsg = await this.prisma.message.update({
+          where: { id: existingCard.id },
+          data: { content: `[LIVE_WHEEL]:${JSON.stringify(payload)}` },
+          include: {
+            sender: { include: { user: { select: PUBLIC_TOOL_USER_SELECT } } },
+            reactions: { include: { member: { include: { user: { select: PUBLIC_TOOL_USER_SELECT } } } } },
+            pinnedRecord: true,
+          },
+        });
+        if (this.chatGateway && updatedMsg) {
+          this.chatGateway.broadcastMessageUpdated(channel.id, updatedMsg);
+        }
+        return { success: true, message: updatedMsg };
+      } catch {}
+    }
+
+    const fallbackPayload = {
+      type: 'LIVE_WHEEL',
+      sessionId: `live-wheel-result-${Date.now()}`,
+      circleId,
+      channelId: channel.id,
+      wheelTitle: results[0]?.wheelTitle || 'Vòng quay ngẫu nhiên',
+      creatorId: userId,
+      creatorName: senderName,
+      creatorAvatar: member.user?.profile?.avatarUrl ?? null,
+      participants: [],
+      stageStatus: 'finished',
+      startedAt: Date.now(),
+      results,
+    };
 
     const rawMessage = await this.prisma.message.create({
       data: {
         channelId: channel.id,
         memberId: member.id,
         type: 'TEXT',
-        content,
+        content: `[LIVE_WHEEL]:${JSON.stringify(fallbackPayload)}`,
       },
       include: {
         sender: {
@@ -1756,90 +1795,7 @@ export class CircleToolsService {
       member.nickname ||
       'Thành viên';
 
-    let messageId: string | undefined = undefined;
-
-    if (channel) {
-      const summaryLines = wheelsList
-        .filter((w) => w.winningOption)
-        .map((w, idx) => `🎡 Vòng ${idx + 1} (${w.wheelTitle}): ${w.winningOption?.optionLabel}`)
-        .join('\n');
-      const content = `🎯 [VÒNG QUAY NGẪU NHIÊN TRỰC TIẾP]\n━━━━━━━━━━━━━━━━━━━━\n${summaryLines}\n━━━━━━━━━━━━━━━━━━━━\n🏆 Kết quả: ${combinedWinners}\n👤 Lượt quay của: ${senderName}\n━━━━━━━━━━━━━━━━━━━━`;
-      const rawMessage = await this.prisma.message.create({
-        data: {
-          channelId: channel.id,
-          memberId: member.id,
-          type: 'TEXT',
-          content,
-        },
-        include: {
-          sender: {
-            include: {
-              user: { select: INTERNAL_CHAT_USER_SELECT },
-            },
-          },
-          reactions: {
-            include: {
-              member: {
-                include: {
-                  user: { select: INTERNAL_CHAT_USER_SELECT },
-                },
-              },
-            },
-          },
-          pinnedRecord: true,
-        },
-      });
-
-      messageId = rawMessage.id;
-
-      if (this.chatGateway) {
-        const formattedMessage: MessageEntity = {
-          id: rawMessage.id,
-          channelId: rawMessage.channelId,
-          memberId: rawMessage.memberId,
-          type: rawMessage.type as any,
-          content: rawMessage.content,
-          replyToId: rawMessage.replyToId,
-          sentAt: rawMessage.sentAt.toISOString(),
-          updatedAt: rawMessage.updatedAt.toISOString(),
-          sender: {
-            id: rawMessage.sender.id,
-            circleId: rawMessage.sender.circleId,
-            userId: rawMessage.sender.userId,
-            role: rawMessage.sender.role as any,
-            nickname: rawMessage.sender.nickname,
-            joinedAt: rawMessage.sender.joinedAt ? rawMessage.sender.joinedAt.toISOString() : new Date().toISOString(),
-            updatedAt: rawMessage.sender.updatedAt ? rawMessage.sender.updatedAt.toISOString() : new Date().toISOString(),
-            user: rawMessage.sender.user
-              ? {
-                  id: rawMessage.sender.user.id,
-                  email: rawMessage.sender.user.email,
-                  isActivated: rawMessage.sender.user.isActivated,
-                  globalRole: rawMessage.sender.user.globalRole as any,
-                  createdAt: rawMessage.sender.user.createdAt ? rawMessage.sender.user.createdAt.toISOString() : new Date().toISOString(),
-                  updatedAt: rawMessage.sender.user.updatedAt ? rawMessage.sender.user.updatedAt.toISOString() : new Date().toISOString(),
-                  profile: rawMessage.sender.user.profile
-                    ? {
-                        id: rawMessage.sender.user.profile.id,
-                        userId: rawMessage.sender.user.profile.userId,
-                        displayName: rawMessage.sender.user.profile.displayName,
-                        avatarUrl: rawMessage.sender.user.profile.avatarUrl,
-                        bio: rawMessage.sender.user.profile.bio,
-                        dateOfBirth: rawMessage.sender.user.profile.dateOfBirth ? rawMessage.sender.user.profile.dateOfBirth.toISOString() : null,
-                        updatedAt: rawMessage.sender.user.profile.updatedAt ? rawMessage.sender.user.profile.updatedAt.toISOString() : new Date().toISOString(),
-                      }
-                    : null,
-                }
-              : undefined,
-          },
-          reactions: [],
-          reactionCounts: {},
-          userReactions: [],
-          isPinned: false,
-        };
-        this.chatGateway.broadcastNewMessage(channel.id, formattedMessage);
-      }
-    }
+    const messageId: string | undefined = undefined;
 
     let participants = previousSession?.participants || [];
     if (!participants.some((p) => p.userId === userId)) {
@@ -2021,14 +1977,7 @@ export class CircleToolsService {
       }
     }
 
-    // 1. Tự động gửi kết quả vào tin nhắn chat nếu có kết quả
-    if (results && results.length > 0) {
-      try {
-        await this.shareWheelResultsToChat(circleId, userId, results);
-      } catch (err) {}
-    }
-
-    // 2. Cập nhật TẤT CẢ các tin nhắn interactive card chưa finished thành finished
+    // 1. Cập nhật TẤT CẢ các tin nhắn interactive card chưa finished thành finished và gắn kết quả trực tiếp vào card
     try {
       const activeMsgs = await this.prisma.message.findMany({
         where: {
@@ -2044,6 +1993,9 @@ export class CircleToolsService {
             const payload = JSON.parse(msg.content.replace('[LIVE_WHEEL]:', ''));
             if (payload.stageStatus !== 'finished') {
               payload.stageStatus = 'finished';
+              if (results && results.length > 0) {
+                payload.results = results;
+              }
               const updatedMsg = await this.prisma.message.update({
                 where: { id: msg.id },
                 data: { content: `[LIVE_WHEEL]:${JSON.stringify(payload)}` },
