@@ -1,7 +1,7 @@
 ﻿import { Platform, StyleSheet } from 'react-native';
 
-const SHUTTER_SIZE = 92;
-export const SHUTTER_RING_SIZE = 84;
+const SHUTTER_SIZE = 104;
+export const SHUTTER_RING_SIZE = 96;
 
 export const styles = StyleSheet.create({
   container: {
@@ -240,8 +240,8 @@ export const styles = StyleSheet.create({
     marginTop: 2,
   },
   fixedControlsArea: {
-    minHeight: 94,
-    marginTop: 8,
+    minHeight: 108,
+    marginTop: 26,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
@@ -257,21 +257,21 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   recordingStopSquare: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 7,
     backgroundColor: '#FFFFFF',
   },
   shutterControlsBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 32,
+    gap: 34,
   },
   sideControlBtn: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     borderWidth: 1.2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -298,9 +298,9 @@ export const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   momentMainShutterInner: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 82,
+    height: 82,
+    borderRadius: 41,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -308,30 +308,30 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 34,
   },
   reviewActionBtn: {
-    flexDirection: 'row',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 1.2,
     alignItems: 'center',
-    gap: 6,
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    borderWidth: 1,
     justifyContent: 'center',
   },
+  reviewActionSpacer: {
+    width: 54,
+    height: 54,
+  },
   sendMomentBtn: {
-    width: 48,
-    flexDirection: 'row',
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    height: 48,
-    borderRadius: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
     elevation: 6,
   },
   historyCueBtn: {
@@ -340,7 +340,7 @@ export const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 4,
     paddingHorizontal: 8,
-    marginTop: 10,
+    marginTop: 18,
   },
   historyCueThumb: {
     width: 26,
@@ -883,5 +883,62 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 18,
     textAlign: 'center',
+  },
+  quickAudienceStrip: {
+    width: '100%',
+    marginTop: 24,
+  },
+  quickAudienceList: {
+    paddingHorizontal: 20,
+    gap: 14,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    flexGrow: 1,
+  },
+  quickAudienceItem: {
+    width: 60,
+    alignItems: 'center',
+    gap: 6,
+  },
+  quickAudienceAvatarWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  quickAudienceAvatarInner: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickAudienceAvatarImg: {
+    width: '100%',
+    height: '100%',
+  },
+  quickAudienceInitials: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  quickAudienceCheckBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickAudienceLabel: {
+    fontSize: 11.5,
+    textAlign: 'center',
+    maxWidth: 60,
   },
 });

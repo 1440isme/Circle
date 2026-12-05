@@ -68,7 +68,7 @@ import {
 import { useThemeStore } from '../../stores/theme.store';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { getMobileSocket } from '../../services/socket';
-import type { MomentEntity } from '@circle/types';
+import type { CircleEntity, MomentEntity } from '@circle/types';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useLanguageStore } from '../../stores/language.store';
 import { getMobilePillNavigationClearance, MobilePillNavigation } from '../common/MobilePillNavigation';
@@ -833,6 +833,9 @@ interface MomentsViewProps {
   circleId: string;
   circleName: string;
   isActive?: boolean;
+  quickCaptureOnly?: boolean;
+  availableCircles?: CircleEntity[];
+  onQuickMomentSent?: () => void;
   selectedMemberId?: string | 'all';
   onSelectMemberId?: (id: string | 'all') => void;
   isHistoryActive?: boolean;
@@ -862,6 +865,9 @@ export function MomentsView({
   circleId,
   circleName,
   isActive = true,
+  quickCaptureOnly = false,
+  availableCircles = [],
+  onQuickMomentSent,
   selectedMemberId: controlledMemberId,
   onSelectMemberId,
   isHistoryActive: controlledHistoryActive,
@@ -1038,7 +1044,8 @@ export function MomentsView({
   });
 
   // Queries & Mutations
-  const { data: moments = [], hasNextPage, fetchNextPage, isFetchingNextPage } = useCircleMomentsQuery(circleId);
+  const activeQueryCircleId = quickCaptureOnly ? null : circleId;
+  const { data: moments = [], hasNextPage, fetchNextPage, isFetchingNextPage } = useCircleMomentsQuery(activeQueryCircleId);
   const loadMoreMoments = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
@@ -1054,10 +1061,54 @@ export function MomentsView({
       </Text>
     </TouchableOpacity>
   ) : null, [colors.primary, hasNextPage, isFetchingNextPage, loadMoreMoments, t.common.loading, t.moments.loadMore]);
-  const { data: members = [] } = useCircleMembersQuery(circleId);
+  const { data: members = [] } = useCircleMembersQuery(activeQueryCircleId);
   const createMomentMutation = useCreateMomentMutation();
   const retryMomentProcessing = useRetryMomentProcessingMutation();
-  const { data: ownMoments } = useMyMomentsQuery(outgoingDraft?.serverId ? user?.id : undefined);
+  const { data: ownMoments } = useMyMomentsQuery(!quickCaptureOnly && outgoingDraft?.serverId ? user?.id : undefined);
+
+  // Quick-capture multi-circle audience state (default: All circles)
+  const [selectAllCircles, setSelectAllCircles] = useState(true);
+  const [selectedCircleIds, setSelectedCircleIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!quickCaptureOnly) return;
+    const validIds = new Set(availableCircles.map((c) => c.id));
+    setSelectedCircleIds((prev) => {
+      const filtered = prev.filter((id) => validIds.has(id));
+      if (filtered.length === prev.length) return prev;
+      if (filtered.length === 0) setSelectAllCircles(true);
+      return filtered;
+    });
+  }, [quickCaptureOnly, availableCircles]);
+
+  const handleSelectAllCircles = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectAllCircles(true);
+    setSelectedCircleIds([]);
+  }, []);
+
+  const handleToggleCircleSelection = useCallback((id: string) => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (selectAllCircles) {
+      setSelectAllCircles(false);
+      setSelectedCircleIds([id]);
+      return;
+    }
+    setSelectedCircleIds((prev) => {
+      const exists = prev.includes(id);
+      const next = exists ? prev.filter((cid) => cid !== id) : [...prev, id];
+      if (next.length === 0 || (availableCircles.length > 0 && next.length >= availableCircles.length)) {
+        setSelectAllCircles(true);
+        return [];
+      }
+      return next;
+    });
+  }, [selectAllCircles, availableCircles.length]);
+
+  const targetCircleIds = useMemo(() => {
+    if (!quickCaptureOnly) return circleId ? [circleId] : [];
+    return selectAllCircles ? availableCircles.map((c) => c.id) : selectedCircleIds;
+  }, [quickCaptureOnly, circleId, selectAllCircles, availableCircles, selectedCircleIds]);
   const queuedMoment = ownMoments?.find((moment) => moment.id === outgoingDraft?.serverId);
   const readyDraftId = queuedMoment?.processingStatus === 'READY' ? queuedMoment.id : undefined;
   useEffect(() => {
@@ -1285,7 +1336,7 @@ export function MomentsView({
   const momentCardWidth = windowWidth - 12;
   const momentFrameSize = Math.min(
     momentCardWidth,
-    listHeight > 0 ? listHeight - 195 : 380
+    listHeight > 0 ? listHeight - (quickCaptureOnly ? 255 : 235) : 360
   );
 
   // Dual Camera PIP position state (4 corners: top-left -> top-right -> bottom-right -> bottom-left)
@@ -1631,7 +1682,7 @@ export function MomentsView({
     setIsFeedFilterVisible(visible);
     if (!visible) setIsFilterDropdownOpen(false);
   }, []);
-  const showMemberFilter = !isHistoryViewActive && (isGridViewActive || isFeedFilterVisible);
+  const showMemberFilter = !quickCaptureOnly && !isHistoryViewActive && (isGridViewActive || isFeedFilterVisible);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState<boolean>(false);
   const [actionConfirmMode, setActionConfirmMode] = useState<'delete' | 'hide' | null>(null);
   const [isActionProcessing, setIsActionProcessing] = useState<boolean>(false);
@@ -1903,7 +1954,7 @@ export function MomentsView({
   };
 
   const handleSendMoment = async () => {
-    if (!capturedPhotoUrl || !circleId || momentSendInProgress.current) return;
+    if (!capturedPhotoUrl || targetCircleIds.length === 0 || momentSendInProgress.current) return;
     momentSendInProgress.current = true;
     setIsSendingMoment(true);
     const startedAt = performance.now();
@@ -1919,12 +1970,14 @@ export function MomentsView({
       const pip = !isVideo ? dualPipPhotoUrl : null;
       let preparedParts = 0;
       const uploadBreakdown: Partial<Record<'main' | 'pip', MomentUploadBreakdown & { prepareWaitMs: number } | { cached: true }>> = {};
-      setOutgoingDraft({ id: draftId, circleId, mainUri: capturedPhotoUrl, pipUri: pip, corner: pipCornerIndex, isVideo });
-      setSelectedMemberId('all');
-      await new Promise<void>((resolve) => requestAnimationFrame(() => {
-        scrollToFirstMoment();
-        resolve();
-      }));
+      if (!quickCaptureOnly) {
+        setOutgoingDraft({ id: draftId, circleId, mainUri: capturedPhotoUrl, pipUri: pip, corner: pipCornerIndex, isVideo });
+        setSelectedMemberId('all');
+        await new Promise<void>((resolve) => requestAnimationFrame(() => {
+          scrollToFirstMoment();
+          resolve();
+        }));
+      }
       const locationAtSend = capturedLocationRef.current;
       const pendingLocation = locationPromiseRef.current;
       const sendLocation = !locationAtSend && pendingLocation ? Promise.race([
@@ -1985,7 +2038,7 @@ export function MomentsView({
         address: locData?.address || null,
         latitude: locData?.latitude ?? null,
         longitude: locData?.longitude ?? null,
-        circleIds: [circleId],
+        circleIds: targetCircleIds,
       });
       if (__DEV__) {
         console.debug('[Moments] Post timing (ms)', {
@@ -2006,7 +2059,17 @@ export function MomentsView({
       setCapturedMediaType('IMAGE');
       capturedLocationRef.current = null;
       locationPromiseRef.current = null;
-      setOutgoingDraft((draft) => draft?.id === draftId ? { ...draft, serverId: created.id } : draft);
+      if (quickCaptureOnly) {
+        momentSendInProgress.current = false;
+        momentDraftId.current = null;
+        draftUploads.current = {};
+        setSelectAllCircles(true);
+        setSelectedCircleIds([]);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        onQuickMomentSent?.();
+      } else {
+        setOutgoingDraft((draft) => draft?.id === draftId ? { ...draft, serverId: created.id } : draft);
+      }
     } catch (err: any) {
       momentSendInProgress.current = false;
       setOutgoingDraft((draft) => draft?.id === momentDraftId.current ? { ...draft, uploadFailed: true } : draft);
@@ -2106,18 +2169,23 @@ export function MomentsView({
   const visibleDraft = outgoingDraft?.circleId === circleId ? outgoingDraft : null;
 
   // Prepare full feed items (Page 0 = Camera, Page 1..N = Filtered Moments or Empty)
-  const feedItems: FeedItem[] = useMemo(() => [
-    { type: 'camera', id: 'camera-view' },
-    ...(visibleDraft ? [{ type: 'draft' as const, id: visibleDraft.id, data: visibleDraft }] : []),
-    ...(filteredMoments.length === 0
-      ? visibleDraft ? [] : [{ type: 'empty' as const, id: 'empty-view' }]
-      : filteredMoments.map((m: any, idx: number) => ({
-        type: 'moment' as const,
-        id: m.id || `moment-${idx}`,
-        data: m,
-        index: idx,
-      }))),
-  ], [filteredMoments, visibleDraft]);
+  const feedItems: FeedItem[] = useMemo(() => {
+    if (quickCaptureOnly) {
+      return [{ type: 'camera', id: 'camera-view' }];
+    }
+    return [
+      { type: 'camera', id: 'camera-view' },
+      ...(visibleDraft ? [{ type: 'draft' as const, id: visibleDraft.id, data: visibleDraft }] : []),
+      ...(filteredMoments.length === 0
+        ? visibleDraft ? [] : [{ type: 'empty' as const, id: 'empty-view' }]
+        : filteredMoments.map((m: any, idx: number) => ({
+          type: 'moment' as const,
+          id: m.id || `moment-${idx}`,
+          data: m,
+          index: idx,
+        }))),
+    ];
+  }, [quickCaptureOnly, filteredMoments, visibleDraft]);
 
   // Active Moment / Photo Resolution for Action Menu (Há»— trá»£ nháº¥n giá»¯ áº£nh báº¥t ká»³ hoáº·c áº£nh trang hiá»‡n táº¡i)
   const currentFeedItem = feedItems[currentPageIndex] || feedItems[0];
@@ -2839,24 +2907,38 @@ export function MomentsView({
                     onPress={handleRetake}
                     style={[styles.reviewActionBtn, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
                   >
-                    <RotateCcw size={20} color={colors.text} />
+                    <RotateCcw size={22} color={colors.text} />
                   </TouchableOpacity>
 
                   <TouchableOpacity
                     activeOpacity={0.85}
-                    disabled={isSendingMoment}
+                    disabled={isSendingMoment || targetCircleIds.length === 0}
                     accessibilityRole="button"
-                    accessibilityState={{ disabled: isSendingMoment, busy: isSendingMoment }}
-                    accessibilityLabel={t.moments.sendToCircle.replace('{name}', circleName)}
+                    accessibilityState={{ disabled: isSendingMoment || targetCircleIds.length === 0, busy: isSendingMoment }}
+                    accessibilityLabel={
+                      quickCaptureOnly
+                        ? selectAllCircles
+                          ? t.moments.sendToAllCircles
+                          : t.moments.sendToCircles.replace('{count}', String(targetCircleIds.length))
+                        : t.moments.sendToCircle.replace('{name}', circleName)
+                    }
                     onPress={handleSendMoment}
-                    style={[styles.sendMomentBtn, { backgroundColor: colors.primary }]}
+                    style={[
+                      styles.sendMomentBtn,
+                      {
+                        backgroundColor: colors.primary,
+                        opacity: targetCircleIds.length === 0 ? 0.45 : 1,
+                      },
+                    ]}
                   >
                     {isSendingMoment ? (
                       <ActivityIndicator color={colors.onPrimary} size="small" />
                     ) : (
-                      <Send size={20} color={colors.onPrimary} />
+                      <Send size={28} color={colors.onPrimary} />
                     )}
                   </TouchableOpacity>
+
+                  <View style={styles.reviewActionSpacer} />
                 </View>
               ) : (
                 <View style={styles.shutterControlsBar}>
@@ -2874,7 +2956,7 @@ export function MomentsView({
                       },
                     ]}
                   >
-                    <Layers size={26} color={isDualMode ? colors.sage : colors.text} />
+                    <Layers size={22} color={isDualMode ? colors.sage : colors.text} />
                   </TouchableOpacity>
 
                   {/* Center Button: Single Round Shutter Button with Circular Progress Ring Countdown */}
@@ -2967,46 +3049,169 @@ export function MomentsView({
                       },
                     ]}
                   >
-                    <RefreshCw size={26} color={colors.text} />
+                    <RefreshCw size={22} color={colors.text} />
                   </TouchableOpacity>
                 </View>
               )}
             </View>
 
             {/* NÃºt xem Lá»‹ch sá»­ cÃ³ áº£nh mini + chá»¯ "Lá»‹ch sá»­" + mÅ©i tÃªn xuá»‘ng (ghi trá»±c tiáº¿p khÃ´ng khung viá»n) */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              disabled={isTakingPhoto || isRecordingVideo}
-              accessibilityRole="button"
-              accessibilityLabel={t.moments.historyTitle}
-              onPress={scrollToFirstMoment}
-              style={[
-                styles.historyCueBtn,
-                (isTakingPhoto || isRecordingVideo) && { opacity: 0 },
-              ]}
-            >
-              {latestMomentPhoto ? (
-                <View style={[styles.historyCueThumb, { backgroundColor: colors.wash }]} pointerEvents="none">
-                  {latestMomentIsVideo ? (
-                    <MomentVideoPlayer
-                      key={latestMomentPhoto}
-                      uri={latestMomentPhoto}
-                      style={StyleSheet.absoluteFill}
-                      surfaceType="textureView"
-                      firstFrameOnly
-                    />
-                  ) : (
-                    <RNImage source={{ uri: latestMomentPhoto }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-                  )}
+            {quickCaptureOnly ? (
+              capturedPhotoUrl && availableCircles.length > 0 ? (
+                <View style={styles.quickAudienceStrip}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.quickAudienceList}
+                  >
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      disabled={isSendingMoment}
+                      onPress={handleSelectAllCircles}
+                      style={styles.quickAudienceItem}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.moments.allCirclesShort}
+                      accessibilityState={{ selected: selectAllCircles }}
+                    >
+                      <View
+                        style={[
+                          styles.quickAudienceAvatarWrap,
+                          {
+                            borderColor: selectAllCircles ? colors.primary : colors.hairline,
+                            backgroundColor: selectAllCircles ? `${colors.primary}18` : colors.surface,
+                          },
+                        ]}
+                      >
+                        <Users size={20} color={selectAllCircles ? colors.primary : colors.subtle} />
+                        {selectAllCircles && (
+                          <View
+                            style={[
+                              styles.quickAudienceCheckBadge,
+                              { backgroundColor: colors.primary, borderColor: colors.canvas },
+                            ]}
+                          >
+                            <Check size={10} color={colors.onPrimary} strokeWidth={3} />
+                          </View>
+                        )}
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                        style={[
+                          styles.quickAudienceLabel,
+                          {
+                            color: selectAllCircles ? colors.primary : colors.subtle,
+                            fontWeight: selectAllCircles ? '700' : '500',
+                          },
+                        ]}
+                      >
+                        {t.moments.allCirclesShort}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {availableCircles.map((circle) => {
+                      const isSelected = !selectAllCircles && selectedCircleIds.includes(circle.id);
+                      const circleAvatarUri = circle.avatarUrl ? resolveMobileMediaUrl(circle.avatarUrl) : null;
+                      return (
+                        <TouchableOpacity
+                          key={circle.id}
+                          activeOpacity={0.8}
+                          disabled={isSendingMoment}
+                          onPress={() => handleToggleCircleSelection(circle.id)}
+                          style={styles.quickAudienceItem}
+                          accessibilityRole="button"
+                          accessibilityLabel={circle.name}
+                          accessibilityState={{ selected: selectAllCircles || isSelected }}
+                        >
+                          <View
+                            style={[
+                              styles.quickAudienceAvatarWrap,
+                              {
+                                borderColor: isSelected ? colors.primary : colors.hairline,
+                                backgroundColor: isSelected ? `${colors.primary}14` : colors.surface,
+                                opacity: selectAllCircles ? 0.72 : isSelected ? 1 : 0.65,
+                              },
+                            ]}
+                          >
+                            <View style={[styles.quickAudienceAvatarInner, { backgroundColor: colors.wash }]}>
+                              {circleAvatarUri ? (
+                                <RNImage
+                                  source={{ uri: circleAvatarUri }}
+                                  style={styles.quickAudienceAvatarImg}
+                                  resizeMode="cover"
+                                />
+                              ) : (
+                                <Text style={[styles.quickAudienceInitials, { color: colors.text }]}>
+                                  {getInitials(circle.name)}
+                                </Text>
+                              )}
+                            </View>
+                            {isSelected && (
+                              <View
+                                style={[
+                                  styles.quickAudienceCheckBadge,
+                                  { backgroundColor: colors.primary, borderColor: colors.canvas },
+                                ]}
+                              >
+                                <Check size={10} color={colors.onPrimary} strokeWidth={3} />
+                              </View>
+                            )}
+                          </View>
+                          <Text
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                            style={[
+                              styles.quickAudienceLabel,
+                              {
+                                color: isSelected ? colors.text : colors.subtle,
+                                fontWeight: isSelected ? '700' : '500',
+                              },
+                            ]}
+                          >
+                            {circle.name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
                 </View>
-              ) : (
-                <View style={[styles.historyCueThumb, { backgroundColor: `${colors.sage}18`, alignItems: 'center', justifyContent: 'center' }]}>
-                  <History size={14} color={colors.sage} />
-                </View>
-              )}
-              <Text style={[styles.historyCueText, { color: colors.text }]}>{t.moments.historyTitle}</Text>
-              <ChevronDown size={18} color={colors.subtle} />
-            </TouchableOpacity>
+              ) : null
+            ) : (
+              <TouchableOpacity
+                activeOpacity={0.7}
+                disabled={isTakingPhoto || isRecordingVideo}
+                accessibilityRole="button"
+                accessibilityLabel={t.moments.historyTitle}
+                onPress={scrollToFirstMoment}
+                style={[
+                  styles.historyCueBtn,
+                  (isTakingPhoto || isRecordingVideo) && { opacity: 0 },
+                ]}
+              >
+                {latestMomentPhoto ? (
+                  <View style={[styles.historyCueThumb, { backgroundColor: colors.wash }]} pointerEvents="none">
+                    {latestMomentIsVideo ? (
+                      <MomentVideoPlayer
+                        key={latestMomentPhoto}
+                        uri={latestMomentPhoto}
+                        style={StyleSheet.absoluteFill}
+                        surfaceType="textureView"
+                        firstFrameOnly
+                      />
+                    ) : (
+                      <RNImage source={{ uri: latestMomentPhoto }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                    )}
+                  </View>
+                ) : (
+                  <View style={[styles.historyCueThumb, { backgroundColor: `${colors.sage}18`, alignItems: 'center', justifyContent: 'center' }]}>
+                    <History size={14} color={colors.sage} />
+                  </View>
+                )}
+                <Text style={[styles.historyCueText, { color: colors.text }]}>{t.moments.historyTitle}</Text>
+                <ChevronDown size={18} color={colors.subtle} />
+              </TouchableOpacity>
+            )}
           </Animated.View>
         </View>
       );
@@ -3209,6 +3414,16 @@ export function MomentsView({
     handleSelectReactors,
     handleReactMoment,
     setQuickReactionTargetId,
+    quickCaptureOnly,
+    availableCircles,
+    selectAllCircles,
+    selectedCircleIds,
+    targetCircleIds,
+    handleSelectAllCircles,
+    handleToggleCircleSelection,
+    t.moments.allCirclesShort,
+    t.moments.sendToAllCircles,
+    t.moments.sendToCircles,
   ]);
 
   return (
@@ -3472,7 +3687,7 @@ export function MomentsView({
         </View>
       )}
 
-      {isHistoryViewActive && (
+      {!quickCaptureOnly && isHistoryViewActive && (
         <MomentHistoryView
           key={`${user?.id}:${circleId}`}
           circleId={circleId}
@@ -3483,7 +3698,7 @@ export function MomentsView({
           onSaveImage={handleSaveImage}
         />
       )}
-      {!isHistoryViewActive && (isGridViewActive || incomingFeed) && (
+      {!quickCaptureOnly && !isHistoryViewActive && (isGridViewActive || incomingFeed) && (
         <Animated.View
           pointerEvents={swapping ? 'none' : 'auto'}
           needsOffscreenAlphaCompositing={incomingGrid}
@@ -3631,7 +3846,7 @@ export function MomentsView({
             snapToAlignment="start"
             decelerationRate="fast"
             disableIntervalMomentum={true}
-            scrollEnabled={!isPinchingCamera}
+            scrollEnabled={!quickCaptureOnly && !isPinchingCamera}
             showsVerticalScrollIndicator={false}
             onScroll={handleFeedScroll}
             scrollEventThrottle={16}
@@ -3654,7 +3869,7 @@ export function MomentsView({
           - NÃºt bÃªn pháº£i: "TÃ¹y chá»n chia sáº» & Quáº£n lÃ½ áº£nh" (Share / Action Button)
           - Tá»± Ä‘á»™ng áº©n khi má»Ÿ bÃ n phÃ­m Ä‘á»ƒ khÃ´ng bá»‹ Ä‘áº©y lÃªn trÃªn
          ========================================================================= */}
-      {!isKeyboardVisible && (
+      {!quickCaptureOnly && !isKeyboardVisible && (
         <MobilePillNavigation
           bottomInset={insets.bottom}
           bottomOffset={4}
