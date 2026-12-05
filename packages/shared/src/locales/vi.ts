@@ -618,7 +618,7 @@ export const vi = {
     chatChannels: 'Kênh Trò Chuyện',
     generalDiscussion: 'Thảo luận chung',
     confessionCorner: 'Góc tâm sự & Chuyện vui',
-    groupTools: 'Tiện ích Nhóm',
+    groupTools: 'Tiện ích',
     photoAlbum: 'File phương tiện, file và liên kết',
     calendarEvents: 'Lịch nhóm',
     planningSheet: 'Bảng kế hoạch',
@@ -689,9 +689,9 @@ export const vi = {
     circleFeedTitle: 'Bảng tin Vòng tròn',
     circleFeedSubtitle: 'Chia sẻ, trò chuyện và lưu giữ kỷ niệm cùng các thành viên',
     backToHome: 'Về Trang chủ',
-    upcomingSectionTitle: 'Sự kiện sắp diễn ra',
+    upcomingSectionTitle: 'Sự kiện sắp tới',
     eventParticipantsCount: '{count} người tham gia',
-    activeActivitiesTitle: 'Hoạt động đang mở trong các Vòng tròn',
+    activeActivitiesTitle: 'Hoạt động đang diễn ra',
     activityLoadError: 'Không thể tải hoạt động của các Vòng tròn.',
     partialActivityLoadError: 'Không thể tải một phần hoạt động của các Vòng tròn.',
     noActiveActivities: 'Hiện không có cuộc gọi, bình chọn hoặc hoạt động trực tiếp nào đang mở.',
@@ -1239,7 +1239,7 @@ export const vi = {
     locationAccessHint: 'Cần cấp quyền truy cập vị trí để gắn địa điểm.',
   },
   chat: {
-    title: 'Trò chuyện nhóm',
+    title: 'Trò chuyện',
     sendMessageSuccess: 'Gửi tin nhắn thành công',
     backToLatestMessages: 'Về tin nhắn mới nhất',
     messageNotFound: 'Không tìm thấy tin nhắn',
@@ -1505,7 +1505,7 @@ export const vi = {
 
   collab: {
 
-    groupTools: 'Tiện ích nhóm',
+    groupTools: 'Tiện ích',
     pollTitle: 'Thăm dò ý kiến',
     createPoll: 'Tạo bình chọn',
     createPollHint: 'Hỏi ý kiến các thành viên trong nhóm về bất kỳ chủ đề nào',

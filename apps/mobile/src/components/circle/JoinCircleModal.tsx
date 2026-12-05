@@ -1,31 +1,27 @@
 import React, { useState } from 'react';
-import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
+import { mobileIconButtonStyle } from '../ui/control-styles';
 import {
-  Modal,
   View,
   TouchableOpacity,
   StyleSheet,
-  Platform,
-  KeyboardAvoidingView,
   ActivityIndicator,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
-import { BlurView } from 'expo-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, AlertCircle, Clock } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
-import { getGlassTheme } from '../../constants/glass-theme';
 import { useJoinCircleMutation } from '../../hooks/use-circle-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { createCircleSchemas, extractInviteCode } from '@circle/shared';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
 export function JoinCircleModal() {
-  const { colors, resolvedTheme, uiStyle } = useThemeStore();
+  const { colors } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
-  const isDark = resolvedTheme === 'dark';
-  const glassTheme = getGlassTheme(isDark, uiStyle);
+  const insets = useSafeAreaInsets();
 
   const visible = useCircleStore((s) => s.joinModalVisible);
   const setVisible = useCircleStore((s) => s.setJoinModalVisible);
@@ -87,35 +83,25 @@ export function JoinCircleModal() {
   const canSubmit = inviteCode.trim().length >= 4;
 
   return (
-    <Modal
+    <MobileUtilitySheetModal
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={handleClose}
+      onClose={handleClose}
+      heightPreset="auto"
+      hideNavBar
+      scrollable={false}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.modalOverlay}
+      <View
+        {...edgePan.panHandlers}
+        style={[
+          styles.dialogContainer,
+          {
+            backgroundColor: colors.surface,
+            paddingBottom: Math.max(insets.bottom, 20),
+          },
+        ]}
       >
-        {uiStyle === 'glass' && (
-          <BlurView
-            intensity={glassTheme.blur.intensity}
-            tint={glassTheme.blur.tint}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
-
-        <View
-          {...edgePan.panHandlers}
-          style={[
-            styles.dialogContainer,
-            {
-              backgroundColor: glassTheme.colors.glassBgSheet,
-              borderColor:
-                uiStyle === 'glass' ? glassTheme.colors.glassBorder : colors.hairline,
-            },
-          ]}
-        >
+          {/* Sheet Handle */}
+          <View style={[styles.sheetHandle, { backgroundColor: colors.hairline }]} />
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
@@ -228,7 +214,7 @@ export function JoinCircleModal() {
               activeOpacity={0.7}
               onPress={() => {
                 handleClose();
-                setCreateModalVisible(true);
+                setTimeout(() => setCreateModalVisible(true), 220);
               }}
               style={styles.switchLinkBtn}
             >
@@ -269,31 +255,23 @@ export function JoinCircleModal() {
             </TouchableOpacity>
           </View>
           )}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      </View>
+    </MobileUtilitySheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    padding: 20,
-  },
   dialogContainer: {
     width: '100%',
-    maxWidth: 448,
-    borderRadius: webUserRadius.dialog,
-    borderWidth: 1,
-    padding: 22,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 24,
-    elevation: 20,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   header: {
     flexDirection: 'row',

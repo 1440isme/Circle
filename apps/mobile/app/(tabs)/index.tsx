@@ -34,8 +34,7 @@ import { useAuthStore } from '../../src/stores/auth.store';
 import { useCircleStore } from '../../src/stores/circle.store';
 import { useMyCirclesQuery, CircleListItem } from '../../src/hooks/use-circle-queries';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CreateCircleModal } from '../../src/components/circle/CreateCircleModal';
-import { JoinCircleModal } from '../../src/components/circle/JoinCircleModal';
+import { resolveMobileMediaUrl } from '../../src/services/api';
 import { getUnreadCountApi } from '../../src/services/notifications.service';
 import { getMobileSocket } from '../../src/services/socket';
 import {
@@ -71,43 +70,45 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function formatEventTime(dateStr: string, locale: string): string {
-  const d = new Date(dateStr);
-  const now = new Date();
-  const isToday = d.toDateString() === now.toDateString();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(now.getDate() + 1);
-  const isTomorrow = d.toDateString() === tomorrow.toDateString();
+function toLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
-  const time = d.toLocaleTimeString(locale === 'vi' ? 'vi-VN' : 'en-US', {
+function buildNextSevenDays(locale: string): Array<{
+  key: string;
+  weekdayLabel: string;
+  dayNumber: string;
+  isToday: boolean;
+}> {
+  const intlLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
+  const weekdayFmt = new Intl.DateTimeFormat(intlLocale, { weekday: 'short' });
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  return Array.from({ length: 7 }, (_, offset) => {
+    const d = new Date(startOfToday);
+    d.setDate(startOfToday.getDate() + offset);
+    return {
+      key: toLocalDateKey(d),
+      weekdayLabel: weekdayFmt.format(d),
+      dayNumber: String(d.getDate()),
+      isToday: offset === 0,
+    };
+  });
+}
+
+function formatEventStartClock(startStr: string, locale: string): string {
+  const intlLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
+  const d = new Date(startStr);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat(intlLocale, {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
-  });
-
-  if (isToday) return locale === 'vi' ? `Hôm nay, ${time}` : `Today, ${time}`;
-  if (isTomorrow) return locale === 'vi' ? `Ngày mai, ${time}` : `Tomorrow, ${time}`;
-
-  const dayMonth = d.toLocaleDateString(locale === 'vi' ? 'vi-VN' : 'en-US', {
-    day: 'numeric',
-    month: 'short',
-  });
-  return `${dayMonth}, ${time}`;
-}
-
-function formatRelativeTime(dateStr: string, locale: string): string {
-  const diffSec = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
-  if (diffSec < 60) return locale === 'vi' ? 'Vừa xong' : 'Just now';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} ${locale === 'vi' ? 'phút trước' : 'm ago'}`;
-  const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} ${locale === 'vi' ? 'giờ trước' : 'h ago'}`;
-  const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 7) return `${diffDay} ${locale === 'vi' ? 'ngày trước' : 'd ago'}`;
-  return new Date(dateStr).toLocaleDateString(locale === 'vi' ? 'vi-VN' : 'en-US', {
-    day: 'numeric',
-    month: 'short',
-  });
+  }).format(d);
 }
 
 const EMPTY_CIRCLES: CircleListItem[] = [];
@@ -139,7 +140,7 @@ export default function HomeScreen() {
   // Notifications state
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Multi-circle upcoming events
+  // Multi-circle upcoming events (next 7 calendar days)
   const [upcomingEvents, setUpcomingEvents] = useState<
     Array<CalendarEventEntity & {
       circleName?: string;
@@ -147,12 +148,16 @@ export default function HomeScreen() {
       circleId: string;
     }>
   >([]);
+  const nextSevenDays = useMemo(() => buildNextSevenDays(locale), [locale]);
+  const [selectedEventDateKey, setSelectedEventDateKey] = useState<string>(() =>
+    toLocalDateKey(new Date()),
+  );
   const [openActivities, setOpenActivities] = useState<HomeOpenActivity[]>([]);
   const [isLoadingActivities, setIsLoadingActivities] = useState(false);
   const [activityLoadError, setActivityLoadError] = useState(false);
   const [partialActivityLoadError, setPartialActivityLoadError] = useState(false);
 
-  // Fetch upcoming events across user's circles
+  // Fetch upcoming events across user's circles (non-cancelled, within next 7 days)
   const fetchUpcomingEvents = useCallback(async () => {
     if (!myCircles || myCircles.length === 0) {
       setUpcomingEvents([]);
@@ -167,10 +172,26 @@ export default function HomeScreen() {
         circleAvatarUrl?: string | null;
         circleId: string;
       }> = [];
+      const now = new Date();
+      const nowMs = now.getTime();
+      const sevenDayEnd = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 6,
+        23,
+        59,
+        59,
+        999,
+      );
+      const maxWindowMs = sevenDayEnd.getTime();
+
       results.forEach((res, idx) => {
         if (res.status === 'fulfilled' && Array.isArray(res.value)) {
           const c = myCircles[idx];
           res.value.forEach((ev) => {
+            if (ev.isCancelled) return;
+            const startMs = new Date(ev.startTime).getTime();
+            if (Number.isNaN(startMs) || startMs < nowMs || startMs > maxWindowMs) return;
             collected.push({
               ...ev,
               circleId: ev.circleId || c.id,
@@ -183,11 +204,32 @@ export default function HomeScreen() {
       collected.sort(
         (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
       );
-      setUpcomingEvents(collected.slice(0, 6));
+      setUpcomingEvents(collected);
     } catch {
       setUpcomingEvents([]);
     }
   }, [myCircles]);
+
+  const eventsByDateKey = useMemo(() => {
+    const map = new Map<string, typeof upcomingEvents>();
+    upcomingEvents.forEach((ev) => {
+      const d = new Date(ev.startTime);
+      if (Number.isNaN(d.getTime())) return;
+      const key = toLocalDateKey(d);
+      const existing = map.get(key);
+      if (existing) {
+        existing.push(ev);
+      } else {
+        map.set(key, [ev]);
+      }
+    });
+    return map;
+  }, [upcomingEvents]);
+
+  const selectedDayEvents = useMemo(
+    () => eventsByDateKey.get(selectedEventDateKey) ?? [],
+    [eventsByDateKey, selectedEventDateKey],
+  );
 
   useEffect(() => {
     fetchUpcomingEvents();
@@ -605,8 +647,8 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* 4.2 Khu vực sự kiện sắp diễn ra (LIÊN NHÓM, ẨN HOÀN TOÀN KHI RỖNG) */}
-        {upcomingEvents.length > 0 && (
+        {/* 4.2 Upcoming events across all joined circles — Mini Calendar (7 days) + Scrollable Event List */}
+        {myCircles.length > 0 && (
           <View style={styles.upcomingSection}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleWithIcon}>
@@ -615,122 +657,191 @@ export default function HomeScreen() {
                   {t.home.upcomingSectionTitle}
                 </Text>
               </View>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  router.push('/(tabs)/calendar' as any);
-                }}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.subtle }}>
-                  {t.home.showMoreEvents} ›
-                </Text>
-              </TouchableOpacity>
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.upcomingCardsRail}
+            <View
+              style={[
+                styles.miniCalendarCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.hairline,
+                },
+              ]}
             >
-              {upcomingEvents.map((ev) => {
-                const timeStr = formatEventTime(ev.startTime, locale);
-                const rsvpCount = ev.rsvps?.length || 0;
-                return (
-                  <TouchableOpacity
-                    key={ev.id}
-                    activeOpacity={0.82}
-                    onPress={() => handleOpenEventContext(ev.circleId, ev.id)}
-                    style={[
-                      styles.upcomingCard,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.hairline,
-                      },
-                    ]}
-                  >
-                    <View style={styles.upcomingCardTop}>
-                      <View
+              {/* 7-day horizontal strip (fits full width without horizontal scroll) */}
+              <View style={styles.miniCalendarRow}>
+                {nextSevenDays.map((day) => {
+                  const isSelected = day.key === selectedEventDateKey;
+                  const hasEvents = (eventsByDateKey.get(day.key)?.length ?? 0) > 0;
+                  const isTodaySelected = day.isToday && isSelected;
+
+                  return (
+                    <TouchableOpacity
+                      key={day.key}
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedEventDateKey(day.key);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${day.weekdayLabel} ${day.dayNumber}`}
+                      accessibilityState={{ selected: isSelected }}
+                      style={[
+                        styles.miniDayCell,
+                        isTodaySelected
+                          ? { backgroundColor: colors.primary }
+                          : day.isToday
+                            ? { backgroundColor: `${colors.primary}18` }
+                            : isSelected
+                              ? {
+                                  backgroundColor: colors.wash,
+                                  borderWidth: 1,
+                                  borderColor: colors.primary,
+                                }
+                              : null,
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
                         style={[
-                          styles.upcomingTimePill,
+                          styles.miniDayWeekday,
                           {
-                            backgroundColor: colors.wash,
-                            borderColor: colors.hairline,
+                            color: isTodaySelected
+                              ? colors.onPrimary
+                              : day.isToday
+                                ? colors.primary
+                                : colors.subtle,
                           },
                         ]}
                       >
-                        <Clock size={11} color={colors.subtle} />
-                        <Text style={[styles.upcomingTimeText, { color: colors.subtle }]}>
-                          {timeStr}
-                        </Text>
-                      </View>
+                        {day.weekdayLabel}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.miniDayNumber,
+                          {
+                            color: isTodaySelected
+                              ? colors.onPrimary
+                              : day.isToday
+                                ? colors.primary
+                                : colors.text,
+                            fontWeight: isSelected || day.isToday ? '800' : '600',
+                          },
+                        ]}
+                      >
+                        {day.dayNumber}
+                      </Text>
+                      <View
+                        style={[
+                          styles.miniDayDot,
+                          {
+                            backgroundColor: isTodaySelected ? colors.onPrimary : colors.primary,
+                            opacity: hasEvents ? 1 : 0,
+                          },
+                        ]}
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
 
-                      {ev.circleAvatarUrl ? (
-                        <RNImage
-                          source={{ uri: ev.circleAvatarUrl }}
-                          style={styles.eventCircleAvatar}
-                          accessibilityLabel={ev.circleName || undefined}
-                        />
-                      ) : ev.circleName ? (
-                        <View style={[styles.eventCircleAvatar, { backgroundColor: colors.primary }]}>
-                          <Text style={[styles.activityCircleInitial, { color: colors.onPrimary }]}>
-                            {getInitials(ev.circleName)}
+              {/* Selected Day Events (scrollable 2-3 rows across all joined circles, or compact empty state) */}
+              <View style={[styles.miniPreviewDivider, { borderTopColor: colors.hairline }]}>
+                {selectedDayEvents.length > 0 ? (
+                  <ScrollView
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator={true}
+                    style={styles.miniEventsScroll}
+                    contentContainerStyle={styles.miniEventsScrollContent}
+                  >
+                    {selectedDayEvents.map((ev, index) => (
+                      <TouchableOpacity
+                        key={ev.id}
+                        activeOpacity={0.78}
+                        onPress={() => handleOpenEventContext(ev.circleId, ev.id)}
+                        accessibilityRole="button"
+                        style={[
+                          styles.miniEventRow,
+                          index > 0 && {
+                            borderTopWidth: StyleSheet.hairlineWidth,
+                            borderTopColor: colors.hairline,
+                            paddingTop: 8,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.miniEventTimeBadge, { backgroundColor: colors.wash }]}>
+                          <Clock size={11} color={colors.primary} />
+                          <Text style={[styles.miniEventTimeText, { color: colors.text }]}>
+                            {formatEventStartClock(ev.startTime, locale)}
                           </Text>
                         </View>
-                      ) : null}
-                    </View>
 
-                    <Text style={[styles.upcomingCardTitle, { color: colors.text }]} numberOfLines={2}>
-                      {(ev as any).title || ev.eventTitle}
-                    </Text>
-
-                    <View style={styles.upcomingCardFooter}>
-                      {ev.location ? (
-                        <View style={styles.eventFooterItem}>
-                          <MapPin size={11} color={colors.subtle} />
+                        <View style={styles.miniEventInfo}>
                           <Text
-                            style={[styles.eventFooterText, { color: colors.subtle }]}
+                            style={[styles.miniEventTitle, { color: colors.text }]}
                             numberOfLines={1}
                           >
-                            {ev.location}
+                            {(ev as any).title || ev.eventTitle}
                           </Text>
+                          {ev.location ? (
+                            <View style={styles.upcomingMetaRow}>
+                              <MapPin size={11} color={colors.subtle} />
+                              <Text
+                                style={[styles.upcomingMetaText, { color: colors.subtle }]}
+                                numberOfLines={1}
+                              >
+                                {ev.location}
+                              </Text>
+                            </View>
+                          ) : null}
                         </View>
-                      ) : (
-                        <View style={styles.eventFooterItem}>
-                          <Users size={11} color={colors.subtle} />
-                          <Text style={[styles.eventFooterText, { color: colors.subtle }]}>
-                            {t.home.eventParticipantsCount.replace('{count}', String(rsvpCount))}
-                          </Text>
+
+                        <View style={styles.upcomingAgendaRight}>
+                          {ev.circleAvatarUrl ? (
+                            <RNImage
+                              source={{
+                                uri: resolveMobileMediaUrl(ev.circleAvatarUrl),
+                              }}
+                              style={styles.eventCircleAvatar}
+                              accessibilityLabel={ev.circleName || undefined}
+                            />
+                          ) : ev.circleName ? (
+                            <View
+                              style={[styles.eventCircleAvatar, { backgroundColor: colors.primary }]}
+                            >
+                              <Text
+                                style={[styles.activityCircleInitial, { color: colors.onPrimary }]}
+                              >
+                                {getInitials(ev.circleName)}
+                              </Text>
+                            </View>
+                          ) : null}
+                          <ChevronRight size={15} color={colors.subtle} style={{ opacity: 0.6 }} />
                         </View>
-                      )}
-                      <ChevronRight size={13} color={colors.subtle} />
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                ) : (
+                  <View style={styles.miniEmptyDayRow}>
+                    <Text
+                      style={[styles.miniEmptyDayText, { color: colors.subtle }]}
+                      numberOfLines={1}
+                    >
+                      {t.collab.noEventsOnDay}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
           </View>
         )}
 
-        {/* 4.3 Danh sách nhóm (Thẻ nhóm & Tóm tắt hoạt động gộp) */}
+        {/* 4.3 Circles list */}
         <View style={styles.circlesSection}>
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              {t.home.myCirclesHeading || 'Nhóm của bạn'}
+              {t.home.myCirclesHeading}
             </Text>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                Haptics.selectionAsync();
-                setCreateModalVisible(true);
-              }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.sage }}>
-                {t.home.createCircleBtn} ›
-              </Text>
-            </TouchableOpacity>
           </View>
 
           {isLoadingCircles ? (
@@ -795,10 +906,7 @@ export default function HomeScreen() {
             <View style={styles.circlesListStack}>
               {filteredCircles.map((circle) => {
                 const memberCount = circle.memberCount || (circle as any)._count?.members || 1;
-                const activityTime = formatRelativeTime(
-                  circle.updatedAt || circle.createdAt || new Date().toISOString(),
-                  locale,
-                );
+                const circleAvatarUri = circle.avatarUrl ? resolveMobileMediaUrl(circle.avatarUrl) : null;
 
                 return (
                   <TouchableOpacity
@@ -815,9 +923,9 @@ export default function HomeScreen() {
                   >
                     <View style={styles.circleCardTopRow}>
                       {/* Avatar nhóm */}
-                      {circle.avatarUrl ? (
+                      {circleAvatarUri ? (
                         <RNImage
-                          source={{ uri: circle.avatarUrl }}
+                          source={{ uri: circleAvatarUri }}
                           style={styles.circleAvatarImg}
                         />
                       ) : (
@@ -844,11 +952,8 @@ export default function HomeScreen() {
                           </Text>
                         </View>
 
-                        <Text style={[styles.circleSubText, { color: colors.subtle }]}>
-                          {t.home.membersCountShort
-                            ? t.home.membersCountShort.replace('{count}', String(memberCount))
-                            : `${memberCount} ${locale === 'vi' ? 'thành viên' : 'members'}`}{' '}
-                          · {activityTime}
+                        <Text style={[styles.circleSubText, { color: colors.subtle }]} numberOfLines={1}>
+                          {t.home.membersCountShort.replace('{count}', String(memberCount))}
                         </Text>
                       </View>
 
@@ -856,9 +961,8 @@ export default function HomeScreen() {
                       <ChevronRight size={17} color={colors.subtle} style={{ opacity: 0.6 }} />
                     </View>
 
-                    {/* Tóm tắt hoạt động mới nhất của nhóm (Brief Mục 4.3 - Interactive Action Chips) */}
+                    {/* Quick Circle Navigation Pills (responsive equal-width fit) */}
                     <View style={[styles.activityPillsRow, { borderColor: colors.hairline }]}>
-                      {/* Pill Khoảnh khắc */}
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={(e) => {
@@ -873,12 +977,15 @@ export default function HomeScreen() {
                         style={[styles.activityPill, { backgroundColor: colors.wash }]}
                       >
                         <Camera size={12} color={colors.text} />
-                        <Text style={[styles.activityPillText, { color: colors.text }]}>
+                        <Text
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                          style={[styles.activityPillText, { color: colors.text }]}
+                        >
                           {t.moments.title}
                         </Text>
                       </TouchableOpacity>
 
-                      {/* Pill Trò chuyện */}
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={(e) => {
@@ -893,12 +1000,15 @@ export default function HomeScreen() {
                         style={[styles.activityPill, { backgroundColor: colors.wash }]}
                       >
                         <MessageSquare size={12} color={colors.text} />
-                        <Text style={[styles.activityPillText, { color: colors.text }]}>
+                        <Text
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                          style={[styles.activityPillText, { color: colors.text }]}
+                        >
                           {t.chat.title}
                         </Text>
                       </TouchableOpacity>
 
-                      {/* Pill Tiện ích */}
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={(e) => {
@@ -913,7 +1023,11 @@ export default function HomeScreen() {
                         style={[styles.activityPill, { backgroundColor: colors.wash }]}
                       >
                         <Sparkles size={12} color={colors.text} />
-                        <Text style={[styles.activityPillText, { color: colors.text }]}>
+                        <Text
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                          style={[styles.activityPillText, { color: colors.text }]}
+                        >
                           {t.nav.groupTools}
                         </Text>
                       </TouchableOpacity>
@@ -925,10 +1039,6 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
-
-      {/* Modals tạo nhóm và tham gia nhóm */}
-      <CreateCircleModal />
-      <JoinCircleModal />
     </View>
   );
 }
@@ -1130,39 +1240,99 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  upcomingCardsRail: {
-    gap: 12,
-    paddingVertical: 2,
+  sectionActionLink: {
+    fontSize: 13,
+    fontWeight: '600',
   },
-  upcomingCard: {
-    width: 230,
-    padding: 14,
+  miniCalendarCard: {
     borderRadius: 20,
     borderWidth: 1,
-    gap: 8,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    paddingHorizontal: Platform.OS === 'web' ? 16 : 10,
+    paddingVertical: Platform.OS === 'web' ? 14 : 10,
+    gap: 10,
   },
-  upcomingCardTop: {
+  miniCalendarRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: Platform.OS === 'web' ? 8 : 3,
   },
-  upcomingTimePill: {
+  miniDayCell: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: Platform.OS === 'web' ? 60 : 54,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    gap: 2,
+  },
+  miniDayWeekday: {
+    fontSize: Platform.OS === 'web' ? 11 : 10,
+    fontWeight: '600',
+  },
+  miniDayNumber: {
+    fontSize: Platform.OS === 'web' ? 16 : 15,
+    lineHeight: 20,
+  },
+  miniDayDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    marginTop: 1,
+  },
+  miniPreviewDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+  },
+  miniEventsScroll: {
+    maxHeight: 162,
+  },
+  miniEventsScrollContent: {
+    gap: 8,
+  },
+  miniEventRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+  },
+  miniEventTimeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 5,
     borderRadius: 10,
-    borderWidth: 1,
   },
-  upcomingTimeText: {
-    fontSize: 10.5,
+  miniEventTimeText: {
+    fontSize: 12,
     fontWeight: '700',
+  },
+  miniEventInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  miniEventTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  upcomingMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  upcomingMetaText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
+  upcomingAgendaRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   eventCircleAvatar: {
     width: 28,
@@ -1171,26 +1341,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  upcomingCardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    lineHeight: 18,
-    minHeight: 36,
-  },
-  upcomingCardFooter: {
-    flexDirection: 'row',
+  miniEmptyDayRow: {
+    paddingVertical: 6,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 2,
+    justifyContent: 'center',
   },
-  eventFooterItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flex: 1,
-  },
-  eventFooterText: {
-    fontSize: 11,
+  miniEmptyDayText: {
+    fontSize: 12.5,
     fontWeight: '500',
   },
   circlesSection: {
@@ -1255,19 +1412,24 @@ const styles = StyleSheet.create({
   activityPillsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    width: '100%',
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   activityPill: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
     borderRadius: 12,
   },
   activityPillText: {
+    flexShrink: 1,
     fontSize: 11,
     fontWeight: '600',
   },
