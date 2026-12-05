@@ -154,7 +154,6 @@ export default function MessagesTab() {
                       {circle.name}
                     </Text>
                     <Text style={[styles.circleHandle, { color: colors.subtle }]}>
-                      @{circle.handle} ·{' '}
                       {t.home.circleMembersCount.replace(
                         '{count}',
                         String(circle.memberCount),

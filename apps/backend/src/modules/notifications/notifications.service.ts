@@ -1,6 +1,6 @@
 import type { Locale } from '@circle/shared';
 import { BadRequestException, Injectable, NotFoundException, ForbiddenException, Inject, forwardRef, Logger } from '@nestjs/common';
-import { Notification, Prisma } from '@prisma/client';
+import { MemberStatus, Notification, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import { PushNotificationService } from './push-notification.service';
@@ -85,7 +85,7 @@ export class NotificationsService {
 
   async getCircleSettings(userId: string, circleId: string) {
     const member = await this.prisma.circleMember.findFirst({
-      where: { circleId, userId, circle: { deletedAt: null } },
+      where: { circleId, userId, status: MemberStatus.ACTIVE, circle: { deletedAt: null } },
       select: { notificationLevel: true, mutedUntil: true },
     });
     if (!member) throw new NotFoundException('Circle membership not found');

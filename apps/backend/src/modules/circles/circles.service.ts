@@ -8,12 +8,19 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { MemberRole, ChannelType, FriendshipStatus } from '@prisma/client';
+import {
+  MemberRole,
+  MemberStatus,
+  CircleMembershipAction,
+  ChannelType,
+  FriendshipStatus,
+} from '@prisma/client';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import {
+  CIRCLE_MAX_MEMBERS,
   CreateCircleInput,
   UpdateCircleInput,
   JoinCircleInput,
@@ -23,8 +30,10 @@ import {
   CreateReportInput,
   Locale,
   locales,
+  extractInviteCode,
+  getEffectiveCircleCapacity,
 } from '@circle/shared';
-import { NotificationType, SelectableFriendItem } from '@circle/types';
+import { CircleInvitePreview, NotificationType, SelectableFriendItem } from '@circle/types';
 
 import { ModerationService, reportSchema } from '../moderation/moderation.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
@@ -40,6 +49,36 @@ export class CirclesService {
     private readonly chatGateway?: ChatGateway,
     @Optional() private readonly notificationEvents?: NotificationEventsService,
   ) {}
+
+  /**
+   * Checks whether a CircleMember record represents an ACTIVE member.
+   * Rejects LEFT and REMOVED statuses; defaults legacy/mock records without status to active.
+   */
+  private isActiveMember(member?: { status?: MemberStatus } | null): boolean {
+    return Boolean(
+      member &&
+        member.status !== MemberStatus.LEFT &&
+        member.status !== MemberStatus.REMOVED,
+    );
+  }
+
+  private async recordMembershipHistory(
+    circleId: string,
+    userId: string,
+    action: CircleMembershipAction,
+    actorId?: string,
+    prismaClient: any = this.prisma,
+  ): Promise<void> {
+    if (!prismaClient?.circleMembershipHistory?.create) return;
+    await prismaClient.circleMembershipHistory.create({
+      data: {
+        circleId,
+        userId,
+        action,
+        ...(actorId ? { actorId } : {}),
+      },
+    });
+  }
 
   /**
    * Redis key helpers for Circle & Member caching
@@ -166,8 +205,8 @@ export class CirclesService {
       throw new BadRequestException(t.validation.circleNameMinLength);
     }
 
-    // Limit max members to 100
-    const maxMembers = input.maxMembers ? Math.min(input.maxMembers, 100) : 100;
+    // Limit max members (2-50, default 50)
+    const maxMembers = Math.min(input.maxMembers ?? CIRCLE_MAX_MEMBERS, CIRCLE_MAX_MEMBERS);
     if (uniqueMemberIds.length + 1 > maxMembers) {
       throw new BadRequestException(t.circle.circleFull);
     }
@@ -209,8 +248,16 @@ export class CirclesService {
           circleId: circle.id,
           userId,
           role: MemberRole.OWNER,
+          status: MemberStatus.ACTIVE,
         },
       });
+      await this.recordMembershipHistory(
+        circle.id,
+        userId,
+        CircleMembershipAction.JOINED,
+        userId,
+        tx,
+      );
 
       // Create default general text channel
       const defaultChannel = await tx.channel.create({
@@ -309,12 +356,13 @@ export class CirclesService {
         members: {
           some: {
             userId,
+            status: MemberStatus.ACTIVE,
           },
         },
       },
       include: {
         members: {
-          where: { userId },
+          where: { userId, status: MemberStatus.ACTIVE },
           select: {
             role: true,
             nickname: true,
@@ -332,7 +380,7 @@ export class CirclesService {
         },
         _count: {
           select: {
-            members: true,
+            members: { where: { status: MemberStatus.ACTIVE } },
           },
         },
       },
@@ -376,6 +424,7 @@ export class CirclesService {
       },
       include: {
         members: {
+          where: { status: MemberStatus.ACTIVE },
           include: {
             user: {
               select: {
@@ -391,7 +440,7 @@ export class CirclesService {
         },
         _count: {
           select: {
-            members: true,
+            members: { where: { status: MemberStatus.ACTIVE } },
           },
         },
       },
@@ -401,10 +450,12 @@ export class CirclesService {
       throw new NotFoundException(t.circle.notFound);
     }
 
-    const currentMember = circle.members.find((m) => m.userId === userId);
+    const currentMember = circle.members.find(
+      (m) => m.userId === userId && this.isActiveMember(m),
+    );
 
-    // If private circle, check membership
-    if (circle.isPrivate && !currentMember) {
+    // Only ACTIVE members can access Circle details, member roster, channels, and invite codes
+    if (!currentMember) {
       throw new ForbiddenException(t.circle.privateForbidden);
     }
 
@@ -442,7 +493,7 @@ export class CirclesService {
   }
 
   /**
-   * Updates Circle metadata (Requires OWNER or ADMIN role)
+   * Updates Circle metadata (General info for any member; restricted settings require OWNER role)
    */
   async update(circleId: string, userId: string, input: UpdateCircleInput, locale: Locale = 'vi') {
     const t = locales[locale] || locales.vi;
@@ -455,24 +506,32 @@ export class CirclesService {
       },
     });
 
-    if (!membership) {
+    if (!this.isActiveMember(membership)) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
-    // Chat info (name, avatar, themeColor) can be updated by all circle members.
-    // Restricted circle-level settings (isPrivate, maxMembers) require OWNER or ADMIN.
+    // General info (name, avatar, themeColor) can be updated by all circle members.
+    // Restricted circle-level settings (isPrivate, maxMembers) require OWNER.
     const isRestrictedSettingsUpdate =
       input.isPrivate !== undefined ||
       input.maxMembers !== undefined;
 
-    if (isRestrictedSettingsUpdate && membership.role !== MemberRole.OWNER && membership.role !== MemberRole.ADMIN) {
+    if (isRestrictedSettingsUpdate && membership!.role !== MemberRole.OWNER) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
-    const maxMembers =
-      input.maxMembers !== undefined && input.maxMembers !== null
-        ? Math.min(input.maxMembers, 100)
-        : input.maxMembers;
+    let maxMembers: number | undefined;
+    if (input.maxMembers !== undefined) {
+      maxMembers = getEffectiveCircleCapacity(input.maxMembers);
+      const currentMemberCount = await this.prisma.circleMember.count({
+        where: { circleId, status: MemberStatus.ACTIVE },
+      });
+      if (maxMembers < currentMemberCount) {
+        throw new BadRequestException(
+          t.circle.maxMembersBelowCurrent.replace('{count}', String(currentMemberCount)),
+        );
+      }
+    }
 
     const updatedCircle = await this.prisma.circle.update({
       where: { id: circleId },
@@ -506,6 +565,93 @@ export class CirclesService {
   }
 
   /**
+   * Returns minimal public preview metadata for an invite code without exposing private data.
+   */
+  async getInvitePreview(code: string, locale: Locale = 'vi') {
+    const t = locales[locale] || locales.vi;
+    const cleanCode = extractInviteCode(code);
+
+    if (!cleanCode) {
+      throw new NotFoundException(t.circle.inviteCodeNotFound);
+    }
+
+    const customInvite = await this.prisma.circleInvite.findUnique({
+      where: { code: cleanCode },
+      select: {
+        expiresAt: true,
+        maxUses: true,
+        useCount: true,
+        circle: {
+          select: {
+            name: true,
+            avatarUrl: true,
+            isPrivate: true,
+            maxMembers: true,
+            deletedAt: true,
+            _count: { select: { members: { where: { status: MemberStatus.ACTIVE } } } },
+          },
+        },
+      },
+    });
+
+    if (customInvite) {
+      if (!customInvite.circle || customInvite.circle.deletedAt !== null) {
+        throw new NotFoundException(t.circle.inviteCodeNotFound);
+      }
+      if (customInvite.expiresAt && customInvite.expiresAt < new Date()) {
+        throw new BadRequestException(t.circle.inviteCodeExpired);
+      }
+      if (customInvite.maxUses && customInvite.useCount >= customInvite.maxUses) {
+        throw new BadRequestException(t.circle.inviteCodeMaxUsesReached);
+      }
+      const maxMembers = getEffectiveCircleCapacity(customInvite.circle.maxMembers);
+      const memberCount = customInvite.circle._count.members;
+      if (memberCount >= maxMembers) {
+        throw new BadRequestException(t.circle.circleFull);
+      }
+      const data: CircleInvitePreview = {
+        name: customInvite.circle.name,
+        avatarUrl: customInvite.circle.avatarUrl,
+        memberCount,
+        maxMembers,
+        isPrivate: customInvite.circle.isPrivate,
+      };
+      return { success: true, statusCode: 200, data };
+    }
+
+    const circle = await this.prisma.circle.findUnique({
+      where: { inviteCode: cleanCode },
+      select: {
+        name: true,
+        avatarUrl: true,
+        isPrivate: true,
+        maxMembers: true,
+        deletedAt: true,
+        _count: { select: { members: { where: { status: MemberStatus.ACTIVE } } } },
+      },
+    });
+
+    if (!circle || circle.deletedAt !== null) {
+      throw new NotFoundException(t.circle.inviteCodeNotFound);
+    }
+
+    const maxMembers = getEffectiveCircleCapacity(circle.maxMembers);
+    const memberCount = circle._count.members;
+    if (memberCount >= maxMembers) {
+      throw new BadRequestException(t.circle.circleFull);
+    }
+
+    const data: CircleInvitePreview = {
+      name: circle.name,
+      avatarUrl: circle.avatarUrl,
+      memberCount,
+      maxMembers,
+      isPrivate: circle.isPrivate,
+    };
+    return { success: true, statusCode: 200, data };
+  }
+
+  /**
    * Joins a Circle using an invite code (supports custom invites with expiry & max uses, and default circle inviteCode)
    */
   async joinByInviteCode(userId: string, input: JoinCircleInput, locale: Locale = 'vi') {
@@ -519,7 +665,7 @@ export class CirclesService {
         circle: {
           include: {
             members: { where: { userId } },
-            _count: { select: { members: true } },
+            _count: { select: { members: { where: { status: MemberStatus.ACTIVE } } } },
           },
         },
       },
@@ -532,12 +678,13 @@ export class CirclesService {
       if (customInvite.maxUses !== null && customInvite.useCount >= customInvite.maxUses) {
         throw new BadRequestException(t.circle.inviteCodeMaxUsesReached);
       }
-      if (customInvite.circle.members && customInvite.circle.members.length > 0) {
+      const existingCustomMember = customInvite.circle.members?.[0];
+      if (this.isActiveMember(existingCustomMember)) {
         throw new ConflictException(t.circle.alreadyMember);
       }
       if (
-        customInvite.circle.maxMembers !== null &&
-        customInvite.circle._count.members >= customInvite.circle.maxMembers
+        customInvite.circle._count.members >=
+        getEffectiveCircleCapacity(customInvite.circle.maxMembers)
       ) {
         throw new BadRequestException(t.circle.circleFull);
       }
@@ -577,6 +724,7 @@ export class CirclesService {
           circleId: circle.id, actorId: userId, targetId: circle.id, ownerOnly: true,
           type: NotificationType.CIRCLE_JOIN_REQUEST,
         });
+        this.chatGateway?.emitCircleMembersUpdated(circle.id, 'JOIN_REQUEST_CREATED');
 
         return {
           success: true,
@@ -596,13 +744,22 @@ export class CirclesService {
         };
       }
 
-      // Public circle: instant join
+      // Public circle: instant join (restore existing LEFT/REMOVED membership or create new)
       await this.prisma.$transaction([
-        this.prisma.circleMember.create({
-          data: {
+        this.prisma.circleMember.upsert({
+          where: { circleId_userId: { circleId: customInvite.circleId, userId } },
+          update: {
+            role: MemberRole.MEMBER,
+            status: MemberStatus.ACTIVE,
+            leftAt: null,
+            removedAt: null,
+            clearedChatAt: null,
+          },
+          create: {
             circleId: customInvite.circleId,
             userId,
             role: MemberRole.MEMBER,
+            status: MemberStatus.ACTIVE,
           },
         }),
         this.prisma.circleInvite.update({
@@ -611,7 +768,15 @@ export class CirclesService {
         }),
       ]);
 
+      await this.recordMembershipHistory(
+        customInvite.circleId,
+        userId,
+        existingCustomMember ? CircleMembershipAction.REJOINED : CircleMembershipAction.JOINED,
+        userId,
+      );
       await this.invalidateMembershipCache(customInvite.circleId, [userId]);
+      await this.chatGateway?.grantUserToCircle(customInvite.circleId, userId);
+      this.chatGateway?.emitCircleMembersUpdated(customInvite.circleId, 'MEMBER_JOINED');
 
       return {
         success: true,
@@ -642,7 +807,7 @@ export class CirclesService {
           where: { userId },
         },
         _count: {
-          select: { members: true },
+          select: { members: { where: { status: MemberStatus.ACTIVE } } },
         },
       },
     });
@@ -651,11 +816,12 @@ export class CirclesService {
       throw new NotFoundException(t.circle.inviteCodeNotFound);
     }
 
-    if (circle.members && circle.members.length > 0) {
+    const existingMember = circle.members?.[0];
+    if (this.isActiveMember(existingMember)) {
       throw new ConflictException(t.circle.alreadyMember);
     }
 
-    if (circle.maxMembers !== null && circle._count.members >= circle.maxMembers) {
+    if (circle._count.members >= getEffectiveCircleCapacity(circle.maxMembers)) {
       throw new BadRequestException(t.circle.circleFull);
     }
 
@@ -692,6 +858,7 @@ export class CirclesService {
         circleId: circle.id, actorId: userId, targetId: circle.id, ownerOnly: true,
         type: NotificationType.CIRCLE_JOIN_REQUEST,
       });
+      this.chatGateway?.emitCircleMembersUpdated(circle.id, 'JOIN_REQUEST_CREATED');
 
       return {
         success: true,
@@ -711,16 +878,33 @@ export class CirclesService {
       };
     }
 
-    // Public circle: instant join
-    await this.prisma.circleMember.create({
-      data: {
+    // Public circle: instant join (restore existing LEFT/REMOVED membership or create new)
+    await this.prisma.circleMember.upsert({
+      where: { circleId_userId: { circleId: circle.id, userId } },
+      update: {
+        role: MemberRole.MEMBER,
+        status: MemberStatus.ACTIVE,
+        leftAt: null,
+        removedAt: null,
+        clearedChatAt: null,
+      },
+      create: {
         circleId: circle.id,
         userId,
         role: MemberRole.MEMBER,
+        status: MemberStatus.ACTIVE,
       },
     });
 
+    await this.recordMembershipHistory(
+      circle.id,
+      userId,
+      existingMember ? CircleMembershipAction.REJOINED : CircleMembershipAction.JOINED,
+      userId,
+    );
     await this.invalidateMembershipCache(circle.id, [userId]);
+    await this.chatGateway?.grantUserToCircle(circle.id, userId);
+    this.chatGateway?.emitCircleMembersUpdated(circle.id, 'MEMBER_JOINED');
 
     return {
       success: true,
@@ -758,7 +942,7 @@ export class CirclesService {
       },
     });
 
-    if (!member || member.role !== MemberRole.OWNER) {
+    if (!member || !this.isActiveMember(member) || member.role !== MemberRole.OWNER) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
@@ -817,7 +1001,7 @@ export class CirclesService {
       },
     });
 
-    if (!member || member.role !== MemberRole.OWNER) {
+    if (!member || !this.isActiveMember(member) || member.role !== MemberRole.OWNER) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
@@ -864,19 +1048,52 @@ export class CirclesService {
       const circle = await tx.circle.findFirst({
         where: { id: invitation.targetId, deletedAt: null },
         include: {
-          members: { where: { userId }, select: { id: true } },
-          _count: { select: { members: true } },
+          members: { where: { userId }, select: { id: true, status: true } },
+          _count: { select: { members: { where: { status: MemberStatus.ACTIVE } } } },
         },
       });
       if (!circle) throw new NotFoundException(t.circle.notFound);
 
-      if (!circle.members.length) {
-        if (circle._count.members >= Math.min(circle.maxMembers ?? 100, 100)) {
+      const existingMember = circle.members[0];
+      if (!this.isActiveMember(existingMember)) {
+        if (circle._count.members >= getEffectiveCircleCapacity(circle.maxMembers)) {
           throw new BadRequestException(t.circle.circleFull);
         }
-        await tx.circleMember.create({
-          data: { circleId: circle.id, userId, role: MemberRole.MEMBER },
-        });
+        if (existingMember) {
+          await tx.circleMember.update({
+            where: { id: existingMember.id },
+            data: {
+              role: MemberRole.MEMBER,
+              status: MemberStatus.ACTIVE,
+              leftAt: null,
+              removedAt: null,
+              clearedChatAt: null,
+            },
+          });
+          await this.recordMembershipHistory(
+            circle.id,
+            userId,
+            CircleMembershipAction.REJOINED,
+            userId,
+            tx,
+          );
+        } else {
+          await tx.circleMember.create({
+            data: {
+              circleId: circle.id,
+              userId,
+              role: MemberRole.MEMBER,
+              status: MemberStatus.ACTIVE,
+            },
+          });
+          await this.recordMembershipHistory(
+            circle.id,
+            userId,
+            CircleMembershipAction.JOINED,
+            userId,
+            tx,
+          );
+        }
       }
 
       await tx.circleJoinRequest.updateMany({
@@ -907,6 +1124,8 @@ export class CirclesService {
     }, { isolationLevel: 'Serializable' });
 
     await this.invalidateMembershipCache(circle.id, [userId]);
+    await this.chatGateway?.grantUserToCircle(circle.id, userId);
+    this.chatGateway?.emitCircleMembersUpdated(circle.id, 'MEMBER_JOINED');
     return { success: true, statusCode: 200, message: t.circle.joinSuccess, data: circle };
   }
 
@@ -921,14 +1140,14 @@ export class CirclesService {
     const caller = await this.prisma.circleMember.findUnique({
       where: { circleId_userId: { circleId, userId } },
     });
-    if (!caller) {
+    if (!this.isActiveMember(caller)) {
       throw new ForbiddenException(t.circle.privateForbidden);
     }
 
     const circle = await this.prisma.circle.findUnique({
       where: { id: circleId },
       include: {
-        _count: { select: { members: true } },
+        _count: { select: { members: { where: { status: MemberStatus.ACTIVE } } } },
       },
     });
 
@@ -936,9 +1155,9 @@ export class CirclesService {
       throw new NotFoundException(t.circle.notFound);
     }
 
-    // Filter out users already in circle
+    // Filter out users who are ALREADY ACTIVE members in circle (allow re-inviting LEFT/REMOVED users)
     const existingMembers = await this.prisma.circleMember.findMany({
-      where: { circleId, userId: { in: memberIds } },
+      where: { circleId, userId: { in: memberIds }, status: MemberStatus.ACTIVE },
       select: { userId: true },
     });
     const existingUserIds = new Set(existingMembers.map((m) => m.userId));
@@ -953,8 +1172,8 @@ export class CirclesService {
       };
     }
 
-    // Check capacity (max 100)
-    const effectiveMax = circle.maxMembers !== null ? Math.min(circle.maxMembers, 100) : 100;
+    // Check capacity (max 50)
+    const effectiveMax = getEffectiveCircleCapacity(circle.maxMembers);
     const projectedCount = circle._count.members + newMemberIds.length;
     if (projectedCount > effectiveMax) {
       throw new BadRequestException(t.circle.circleFull);
@@ -985,17 +1204,15 @@ export class CirclesService {
       throw new NotFoundException(t.circle.notFound);
     }
 
-    if (circle.isPrivate) {
-      const membership = await this.prisma.circleMember.findUnique({
-        where: { circleId_userId: { circleId, userId } },
-      });
-      if (!membership) {
-        throw new ForbiddenException(t.circle.privateForbidden);
-      }
+    const membership = await this.prisma.circleMember.findUnique({
+      where: { circleId_userId: { circleId, userId } },
+    });
+    if (!this.isActiveMember(membership)) {
+      throw new ForbiddenException(t.circle.privateForbidden);
     }
 
     const members = await this.prisma.circleMember.findMany({
-      where: { circleId },
+      where: { circleId, status: MemberStatus.ACTIVE },
       include: {
         user: {
           select: {
@@ -1041,7 +1258,7 @@ export class CirclesService {
       where: { circleId_userId: { circleId, userId } },
     });
 
-    if (!caller || caller.role !== MemberRole.OWNER) {
+    if (!this.isActiveMember(caller) || caller!.role !== MemberRole.OWNER) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
@@ -1049,25 +1266,53 @@ export class CirclesService {
       where: { id: targetMemberId },
     });
 
-    if (!target || target.circleId !== circleId) {
+    if (!target || !this.isActiveMember(target) || target.circleId !== circleId) {
       throw new NotFoundException(t.circle.notFound);
     }
 
     // Cannot remove owner
-    if (target.role === MemberRole.OWNER) {
+    if (target!.role === MemberRole.OWNER) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
     // Cannot remove self via kick (use leave instead)
-    if (target.id === caller.id) {
+    if (target!.id === caller!.id) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
-    await this.prisma.circleMember.delete({
+    // Soft-remove membership to preserve all historical data created by this member
+    await this.prisma.circleMember.update({
       where: { id: targetMemberId },
+      data: {
+        status: MemberStatus.REMOVED,
+        removedAt: new Date(),
+      },
     });
 
-    await this.invalidateMembershipCache(circleId, [target.userId]);
+    await this.recordMembershipHistory(
+      circleId,
+      target!.userId,
+      CircleMembershipAction.REMOVED,
+      userId,
+    );
+    const circleInfo = await this.prisma.circle.findUnique({
+      where: { id: circleId },
+      select: { name: true },
+    });
+
+    await this.invalidateMembershipCache(circleId, [target!.userId]);
+    await this.chatGateway?.revokeUserFromCircle(
+      circleId,
+      target!.userId,
+      'REMOVED',
+      circleInfo?.name,
+    );
+    this.chatGateway?.emitCircleMembersUpdated(circleId, 'MEMBER_REMOVED');
+    await this.notificationEvents?.notifyDirectUser(
+      target!.userId,
+      circleId,
+      NotificationType.CIRCLE_MEMBER_REMOVED,
+    );
 
     return {
       success: true,
@@ -1092,7 +1337,7 @@ export class CirclesService {
       where: { circleId_userId: { circleId, userId } },
     });
 
-    if (!caller) {
+    if (!this.isActiveMember(caller)) {
       throw new ForbiddenException(t.circle.privateForbidden);
     }
 
@@ -1100,7 +1345,7 @@ export class CirclesService {
       where: { id: targetMemberId },
     });
 
-    if (!target || target.circleId !== circleId) {
+    if (!target || !this.isActiveMember(target) || target.circleId !== circleId) {
       throw new NotFoundException(t.circle.notFound);
     }
 
@@ -1115,6 +1360,7 @@ export class CirclesService {
     });
 
     await this.invalidateMembershipCache(circleId, [target.userId]);
+    this.chatGateway?.emitCircleMembersUpdated(circleId, 'NICKNAME_UPDATED');
 
     return {
       success: true,
@@ -1139,26 +1385,54 @@ export class CirclesService {
 
     const caller = await this.prisma.circleMember.findUnique({
       where: { circleId_userId: { circleId, userId } },
+      include: {
+        user: { select: { email: true, profile: { select: { displayName: true } } } },
+      },
     });
 
-    if (!caller) {
+    if (!this.isActiveMember(caller)) {
       throw new NotFoundException(t.circle.notFound);
     }
 
-    if (caller.role === MemberRole.OWNER) {
+    if (caller!.role === MemberRole.OWNER) {
       const memberCount = await this.prisma.circleMember.count({
-        where: { circleId },
+        where: { circleId, status: MemberStatus.ACTIVE },
       });
       if (memberCount > 1) {
         throw new ForbiddenException(t.circle.ownerCannotLeaveMustTransfer);
       }
     }
 
-    await this.prisma.circleMember.delete({
-      where: { id: caller.id },
+    // Soft-leave membership to preserve all historical data created by this member
+    await this.prisma.circleMember.update({
+      where: { id: caller!.id },
+      data: {
+        status: MemberStatus.LEFT,
+        leftAt: new Date(),
+      },
     });
 
+    await this.recordMembershipHistory(
+      circleId,
+      userId,
+      CircleMembershipAction.LEFT,
+      userId,
+    );
     await this.invalidateMembershipCache(circleId, [userId]);
+    await this.chatGateway?.revokeUserFromCircle(circleId, userId, 'LEFT');
+    this.chatGateway?.emitCircleMembersUpdated(circleId, 'MEMBER_LEFT');
+    const leaverName =
+      caller?.nickname?.trim() ||
+      (caller as any)?.user?.profile?.displayName?.trim() ||
+      (caller as any)?.user?.email?.split('@')[0] ||
+      undefined;
+    await this.notificationEvents?.notifyCircle({
+      circleId,
+      actorId: userId,
+      targetId: circleId,
+      type: NotificationType.CIRCLE_MEMBER_LEFT,
+      memberName: leaverName,
+    });
 
     return {
       success: true,
@@ -1182,7 +1456,7 @@ export class CirclesService {
       where: { circleId_userId: { circleId, userId } },
     });
 
-    if (!caller || caller.role !== MemberRole.OWNER) {
+    if (!this.isActiveMember(caller) || caller!.role !== MemberRole.OWNER) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
@@ -1190,22 +1464,23 @@ export class CirclesService {
       where: { id: newOwnerMemberId },
     });
 
-    if (!target || target.circleId !== circleId || target.id === caller.id) {
+    if (!this.isActiveMember(target) || target!.circleId !== circleId || target!.id === caller!.id) {
       throw new NotFoundException(t.circle.notFound);
     }
 
     await this.prisma.$transaction([
       this.prisma.circleMember.update({
-        where: { id: caller.id },
+        where: { id: caller!.id },
         data: { role: MemberRole.MEMBER },
       }),
       this.prisma.circleMember.update({
-        where: { id: target.id },
+        where: { id: target!.id },
         data: { role: MemberRole.OWNER },
       }),
     ]);
 
-    await this.invalidateMembershipCache(circleId, [caller.userId, target.userId]);
+    await this.invalidateMembershipCache(circleId, [caller!.userId, target!.userId]);
+    this.chatGateway?.emitCircleMembersUpdated(circleId, 'OWNERSHIP_TRANSFERRED');
 
     return {
       success: true,
@@ -1228,7 +1503,7 @@ export class CirclesService {
     const circle = await this.prisma.circle.findUnique({
       where: { id: circleId },
       include: {
-        members: { where: { userId } },
+        members: { where: { userId, status: MemberStatus.ACTIVE } },
       },
     });
 
@@ -1240,8 +1515,10 @@ export class CirclesService {
       throw new ConflictException(t.circle.joinRequestAlreadyMember);
     }
 
-    const currentMemberCount = await this.prisma.circleMember.count({ where: { circleId } });
-    if (circle.maxMembers !== null && currentMemberCount >= circle.maxMembers) {
+    const currentMemberCount = await this.prisma.circleMember.count({
+      where: { circleId, status: MemberStatus.ACTIVE },
+    });
+    if (currentMemberCount >= getEffectiveCircleCapacity(circle.maxMembers)) {
       throw new BadRequestException(t.circle.circleFull);
     }
 
@@ -1275,6 +1552,7 @@ export class CirclesService {
     await this.notificationEvents?.notifyCircle({
       circleId, actorId: userId, targetId: circleId, ownerOnly: true, type: NotificationType.CIRCLE_JOIN_REQUEST,
     });
+    this.chatGateway?.emitCircleMembersUpdated(circleId, 'JOIN_REQUEST_CREATED');
 
     return {
       success: true,
@@ -1293,7 +1571,7 @@ export class CirclesService {
       where: { circleId_userId: { circleId, userId } },
     });
 
-    if (!caller || caller.role !== MemberRole.OWNER) {
+    if (!this.isActiveMember(caller) || caller!.role !== MemberRole.OWNER) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
@@ -1334,7 +1612,7 @@ export class CirclesService {
       where: { circleId_userId: { circleId, userId } },
     });
 
-    if (!caller || caller.role !== MemberRole.OWNER) {
+    if (!this.isActiveMember(caller) || caller!.role !== MemberRole.OWNER) {
       throw new ForbiddenException(t.circle.updateForbidden);
     }
 
@@ -1351,16 +1629,34 @@ export class CirclesService {
         where: { id: circleId },
         select: { maxMembers: true },
       });
-      const currentMemberCount = await this.prisma.circleMember.count({ where: { circleId } });
-      if (circleData?.maxMembers !== null && circleData?.maxMembers !== undefined && currentMemberCount >= circleData.maxMembers) {
+      const currentMemberCount = await this.prisma.circleMember.count({
+        where: { circleId, status: MemberStatus.ACTIVE },
+      });
+      if (currentMemberCount >= getEffectiveCircleCapacity(circleData?.maxMembers)) {
         throw new BadRequestException(t.circle.circleFull);
       }
+
+      const existingMembership = await this.prisma.circleMember.findUnique({
+        where: { circleId_userId: { circleId, userId: request.userId } },
+        select: { id: true },
+      });
 
       await this.prisma.$transaction([
         this.prisma.circleMember.upsert({
           where: { circleId_userId: { circleId, userId: request.userId } },
-          update: { role: MemberRole.MEMBER },
-          create: { circleId, userId: request.userId, role: MemberRole.MEMBER },
+          update: {
+            role: MemberRole.MEMBER,
+            status: MemberStatus.ACTIVE,
+            leftAt: null,
+            removedAt: null,
+            clearedChatAt: null,
+          },
+          create: {
+            circleId,
+            userId: request.userId,
+            role: MemberRole.MEMBER,
+            status: MemberStatus.ACTIVE,
+          },
         }),
         this.prisma.circleJoinRequest.update({
           where: { id: requestId },
@@ -1368,9 +1664,21 @@ export class CirclesService {
         }),
       ]);
 
+      await this.recordMembershipHistory(
+        circleId,
+        request.userId,
+        existingMembership ? CircleMembershipAction.REJOINED : CircleMembershipAction.JOINED,
+        userId,
+      );
       await this.invalidateMembershipCache(circleId, [request.userId]);
+      await this.chatGateway?.grantUserToCircle(circleId, request.userId);
+      this.chatGateway?.emitCircleMembersUpdated(circleId, 'JOIN_REQUEST_APPROVED');
       await this.notificationEvents?.notifyCircle({
-        circleId, actorId: userId, targetId: circleId, userIds: [request.userId], type: NotificationType.CIRCLE_INVITE,
+        circleId,
+        actorId: userId,
+        targetId: circleId,
+        userIds: [request.userId],
+        type: NotificationType.CIRCLE_JOIN_APPROVED,
       });
 
       return {
@@ -1383,6 +1691,7 @@ export class CirclesService {
         where: { id: requestId },
         data: { status: 'REJECTED' },
       });
+      this.chatGateway?.emitCircleMembersUpdated(circleId, 'JOIN_REQUEST_REJECTED');
 
       return {
         success: true,
@@ -1400,7 +1709,7 @@ export class CirclesService {
     const circle = await this.prisma.circle.findUnique({
       where: { id: circleId },
       include: {
-        members: { where: { userId } },
+        members: { where: { userId, status: MemberStatus.ACTIVE } },
       },
     });
 

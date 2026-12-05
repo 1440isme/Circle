@@ -154,6 +154,16 @@ export interface CircleEntity extends BaseEntity {
   isPrivate: boolean;
   maxMembers?: number | null;
   themeColor?: string | null;
+  role?: MemberRole;
+  memberCount?: number;
+}
+
+export interface CircleInvitePreview {
+  name: string;
+  avatarUrl?: string | null;
+  memberCount: number;
+  maxMembers: number;
+  isPrivate: boolean;
 }
 
 export interface CircleDetailResponse extends CircleEntity {
@@ -1360,6 +1370,9 @@ export interface ClearChatResult {
 export enum NotificationType {
   CIRCLE_INVITE = 'CIRCLE_INVITE',
   CIRCLE_JOIN_REQUEST = 'CIRCLE_JOIN_REQUEST',
+  CIRCLE_JOIN_APPROVED = 'CIRCLE_JOIN_APPROVED',
+  CIRCLE_MEMBER_REMOVED = 'CIRCLE_MEMBER_REMOVED',
+  CIRCLE_MEMBER_LEFT = 'CIRCLE_MEMBER_LEFT',
   CHAT_MESSAGE = 'CHAT_MESSAGE',
   CALENDAR_EVENT = 'CALENDAR_EVENT',
   CALENDAR_CHANGED = 'CALENDAR_CHANGED',

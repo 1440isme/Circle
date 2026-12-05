@@ -8753,7 +8753,7 @@
 ## AI-0259: Require consent for invitations to an existing Circle
 
 - **Date:** 2026-12-04 22:31:00 +07:00
-- **Developer:** BH-bonnie (repository Git identity)
+- **Developer:** Ninh Thị Mỹ Hạnh
 - **Tool:** Codex
 - **Model:** GPT-6
 - **Related Issue:** #169
@@ -8773,6 +8773,85 @@
 - **Bilingual follow-up:** Matched Web and Mobile invitation copy and localized push payloads using the language registered by each device. A mocked Expo test verifies both languages in a single batch. The first test compile caught unchecked array access, which was corrected before rerunning all 64 tests.
 - **Terminology correction:** Restored the original Circle terminology in both languages per user request, retaining the invitation confirmation and per-device localization.
 - **Commit:** bfccd34 (flow), 1d43609 (Vietnamese copy), 4a201e5 (bilingual delivery); terminology correction pending
+- **PR:** Pending
+
+---
+
+## AI-0260: Hoàn thiện Circle Settings, Quy tắc truy cập dữ liệu nhóm (soft membership), Realtime & Link tham gia (#169)
+
+- **Date:** 2026-12-05 16:33:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #169
+- **Purpose:** Đồng bộ và hoàn thiện toàn bộ luồng Tạo nhóm, Tham gia nhóm (link mời + preview công khai), Cài đặt nhóm (Web & Mobile parity), quy tắc truy cập dữ liệu nhóm theo trạng thái thành viên `ACTIVE`/`LEFT`/`REMOVED` kèm lịch sử tham gia, thông báo & đồng bộ realtime khi kick/rời nhóm/chuyển quyền/duyệt tham gia, dọn code chết và tối ưu truy vấn DB/cache.
+- **Prompt Summary:** Tinh chỉnh UI/UX Cài đặt Vòng tròn (Web & Mobile), đồng bộ quy tắc truy cập dữ liệu nhóm (không xóa cứng thành viên, bảo toàn dữ liệu, thu hồi API & WebSocket khi rời/bị kick, khôi phục khi tham gia lại), bổ sung thông báo và realtime khi kick/rời/duyệt/chuyển quyền, hiển thị hộp thoại khi bị xóa khỏi nhóm, tạo trang `/join/[code]` + API `GET /circles/invite-preview/:code`, đồng bộ shared invite helpers và dọn code thừa.
+- **Files Affected:**
+  - `apps/backend/prisma/schema.prisma`
+  - `apps/backend/prisma/migrations/20261205024600_circle_member_soft_status_history/migration.sql`
+  - `apps/backend/src/modules/circles/circles.controller.ts`
+  - `apps/backend/src/modules/circles/circles.service.ts`
+  - `apps/backend/src/modules/circles/circles.service.spec.ts`
+  - `apps/backend/src/modules/circles/circle-membership-access.spec.ts`
+  - `apps/backend/src/modules/chat/chat.gateway.ts`
+  - `apps/backend/src/modules/chat/chat.service.ts`
+  - `apps/backend/src/modules/moments/moments.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/calls/calls.service.ts`
+  - `apps/backend/src/modules/storage/imagekit-storage.service.ts`
+  - `apps/backend/src/modules/notifications/notification-events.service.ts`
+  - `apps/backend/src/modules/notifications/notifications.service.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`
+  - `apps/backend/src/modules/moderation/moderation.service.ts`
+  - `apps/backend/src/modules/admin/admin.service.ts`
+  - `packages/types/src/index.ts`
+  - `packages/shared/src/utils/circle-capacity.ts`
+  - `packages/shared/src/utils/circle-invite.ts`
+  - `packages/shared/src/utils/notifications.ts`
+  - `packages/shared/src/validators/circle.validator.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `packages/shared/test/circle-capacity.test.cjs`
+  - `packages/shared/test/circle-invite.test.cjs`
+  - `apps/web/src/app/(workspace)/layout.tsx`
+  - `apps/web/src/app/join/page.tsx`
+  - `apps/web/src/app/join/[code]/page.tsx`
+  - `apps/web/src/hooks/use-circle-queries.ts`
+  - `apps/web/src/stores/circle.store.ts`
+  - `apps/web/src/components/circle/CircleManagementModal.tsx`
+  - `apps/web/src/components/circle/CreateCircleModal.tsx`
+  - `apps/web/src/components/circle/JoinCircleModal.tsx`
+  - `apps/web/src/components/circle/CircleMemberPicker.tsx`
+  - `apps/web/src/components/chat/ClearChatModal.tsx`
+  - `apps/web/src/components/navigation/Sidebar.tsx`
+  - `apps/web/src/components/presence/PresenceRail.tsx`
+  - `apps/web/src/components/profile/EditProfileModal.tsx`
+  - `apps/mobile/app/_layout.tsx`
+  - `apps/mobile/app/(tabs)/_layout.tsx`
+  - `apps/mobile/app/(tabs)/circles.tsx`
+  - `apps/mobile/app/(tabs)/messages.tsx`
+  - `apps/mobile/app/join/[code].tsx`
+  - `apps/mobile/metro.config.js`
+  - `apps/mobile/src/hooks/use-circle-queries.ts`
+  - `apps/mobile/src/stores/circle.store.ts`
+  - `apps/mobile/src/components/circle/CircleManagementModal.tsx`
+  - `apps/mobile/src/components/circle/CreateCircleModal.tsx`
+  - `apps/mobile/src/components/circle/JoinCircleModal.tsx`
+  - `apps/mobile/src/components/circle/CircleMemberPicker.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/profile/EditProfileModal.tsx`
+  - `docs/capabilities/circles-membership.md`
+  - `agentic/memory/2026-12-05.md`
+- **AI-Generated Portion:** ~85% (schema migration, backend services & gateway enforcement, shared helpers, Web & Mobile UI/hooks, unit tests).
+- **Human Modifications:** Kỹ sư chỉ đạo chi tiết toàn bộ quy tắc nghiệp vụ, rà soát UX thực tế trên Web & Mobile, phản hồi sửa realtime/modal bị kick/link tham gia/nền đặc và chỉ đạo audit 3 giai đoạn.
+- **Verification Method:** `npx prisma validate && npx prisma generate && npx prisma migrate deploy`, `npm run build --workspace=@circle/types --workspace=@circle/shared`, `node --test packages/shared/test/circle-capacity.test.cjs packages/shared/test/circle-invite.test.cjs` (5/5 pass), `apps/backend` `tsc --noEmit` + `npm test` (20/20 active suites, 345/345 tests pass), `apps/web` `tsc --noEmit` + ESLint trên 10 file sửa (0 errors), `apps/mobile` `tsc --noEmit` (0 errors), `scripts/check-agent-map.sh` (149/149 OK), `git diff --check`.
+- **Official Source Checked:** Prisma schema/migration docs, NestJS WebSockets Gateway docs, Next.js App Router dynamic routes, Expo Router deep linking.
+- **Security & License Check:** Không chứa secrets/credentials/tokens; không thêm thư viện GPL; quyền truy cập dữ liệu Circle được kiểm tra bắt buộc bằng `status: MemberStatus.ACTIVE` ở Backend REST, WebSocket và private media storage.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Trong lần đầu viết `getInvitePreview`, AI dùng nhầm tên trường `isRevoked` và `usedCount` thay vì `useCount` (và quên rebuild `packages/shared/dist` trước khi chạy Jest).
+  - **Root Cause:** Không đối chiếu trực tiếp `CircleInvite` model trong `schema.prisma` trước khi chọn field.
+  - **Resolution / Fix:** Đã sửa dùng đúng `useCount` (mã bị thu hồi bị xóa cứng nên trả `NotFoundException`), rebuild `@circle/types` và `@circle/shared`, và xác nhận toàn bộ 62/62 test trong `circles` pass.
+- **Commit:** Pending
 - **PR:** Pending
 
 ---

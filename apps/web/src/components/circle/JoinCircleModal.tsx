@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { KeyRound, X, Loader2, AlertCircle } from 'lucide-react';
-import { createCircleSchemas } from '@circle/shared';
+import { createCircleSchemas, extractInviteCode } from '@circle/shared';
 import { useJoinCircleMutation } from '../../hooks/use-circle-queries';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -43,7 +43,7 @@ export const JoinCircleModal: React.FC = () => {
   }
 
   const handleCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const rawVal = extractInviteCode(e.target.value);
     setInviteCode(rawVal);
     if (fieldError) setFieldError(null);
     if (serverError) setServerError(null);
@@ -153,7 +153,7 @@ export const JoinCircleModal: React.FC = () => {
                 value={inviteCode}
                 onChange={handleCodeChange}
                 placeholder={t.circle.inviteCodePlaceholder}
-                maxLength={16}
+                maxLength={200}
                 autoFocus
                 className={`w-full rounded-2xl border py-3 px-4 text-center font-mono text-lg font-bold tracking-widest uppercase transition-all bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/40 dark:placeholder:text-circle-dark-muted/40 placeholder:font-normal placeholder:tracking-normal focus:bg-white dark:focus:bg-circle-dark-elevated focus:outline-none focus:ring-2 ${
                   fieldError

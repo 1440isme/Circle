@@ -57,7 +57,7 @@ describe('NotificationEventsService', () => {
     expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: 'circle', deletedAt: null },
       select: expect.objectContaining({
-        members: expect.objectContaining({ where: { userId: { not: 'sender' } } }),
+        members: expect.objectContaining({ where: { status: 'ACTIVE', userId: { not: 'sender' } } }),
       }),
     }));
     expect(createNotification).toHaveBeenCalledTimes(2);
@@ -93,12 +93,12 @@ describe('NotificationEventsService', () => {
 
     expect(findFirst).toHaveBeenNthCalledWith(1, expect.objectContaining({
       select: expect.objectContaining({
-        members: expect.objectContaining({ where: { userId: { not: 'sender', in: ['invitee'] } } }),
+        members: expect.objectContaining({ where: { status: 'ACTIVE', userId: { not: 'sender', in: ['invitee'] } } }),
       }),
     }));
     expect(findFirst).toHaveBeenNthCalledWith(2, expect.objectContaining({
       select: expect.objectContaining({
-        members: expect.objectContaining({ where: { userId: { not: 'sender' }, role: 'OWNER' } }),
+        members: expect.objectContaining({ where: { status: 'ACTIVE', userId: { not: 'sender' }, role: 'OWNER' } }),
       }),
     }));
   });

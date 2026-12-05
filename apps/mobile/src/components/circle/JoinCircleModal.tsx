@@ -11,14 +11,14 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
-import { X, AlertCircle } from 'lucide-react-native';
+import { X, AlertCircle, Clock } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useJoinCircleMutation } from '../../hooks/use-circle-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
-import { createCircleSchemas } from '@circle/shared';
+import { createCircleSchemas, extractInviteCode } from '@circle/shared';
 
 export function JoinCircleModal() {
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
@@ -34,6 +34,7 @@ export function JoinCircleModal() {
   const [inviteCode, setInviteCode] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
 
   const joinCircleMutation = useJoinCircleMutation();
 
@@ -41,21 +42,24 @@ export function JoinCircleModal() {
     setInviteCode('');
     setFieldError(null);
     setServerError(null);
+    setPendingNotice(null);
     setVisible(false);
   };
 
   const edgePan = useEdgeSwipeDismiss({ onDismiss: handleClose });
 
   const handleCodeChange = (text: string) => {
-    const formatted = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const formatted = extractInviteCode(text);
     setInviteCode(formatted);
     if (fieldError) setFieldError(null);
     if (serverError) setServerError(null);
+    if (pendingNotice) setPendingNotice(null);
   };
 
   const handleSubmit = async () => {
     setFieldError(null);
     setServerError(null);
+    setPendingNotice(null);
 
     const schemas = createCircleSchemas(locale);
     const parsed = schemas.joinCircleSchema.safeParse({ inviteCode });
@@ -67,10 +71,14 @@ export function JoinCircleModal() {
     }
 
     try {
-      await joinCircleMutation.mutateAsync({
+      const res = await joinCircleMutation.mutateAsync({
         inviteCode: parsed.data.inviteCode,
       });
-      handleClose();
+      if (res?.isPending) {
+        setPendingNotice(t.circle.joinRequestSent);
+      } else {
+        handleClose();
+      }
     } catch (err: any) {
       setServerError(err?.message || t.circle.inviteCodeNotFound);
     }
@@ -147,13 +155,51 @@ export function JoinCircleModal() {
 
           {/* Input field */}
           <View style={styles.inputGroup}>
+            {pendingNotice ? (
+              <View
+                style={{
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingVertical: 12,
+                }}
+              >
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 24,
+                    backgroundColor: `${colors.warning}18`,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Clock size={22} color={colors.warning} />
+                </View>
+                <Text style={[styles.label, { color: colors.text, textAlign: 'center' }]}>
+                  {t.circle.privacyPrivate}
+                </Text>
+                <Text style={{ fontSize: 13, color: colors.subtle, textAlign: 'center', lineHeight: 19 }}>
+                  {pendingNotice}
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={handleClose}
+                  style={[styles.submitBtn, { backgroundColor: colors.primary, width: '100%', marginTop: 6 }]}
+                >
+                  <Text style={[styles.submitBtnText, { color: colors.onPrimary }]}>
+                    {t.common.confirm}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <>
             <Text style={[styles.label, { color: colors.text }]}>
               {t.circle.inviteCodeLabel}
             </Text>
             <TextInput
               value={inviteCode}
               onChangeText={handleCodeChange}
-              maxLength={8}
+              maxLength={200}
               autoCapitalize="characters"
               placeholder={t.circle.inviteCodePlaceholder}
               placeholderTextColor={colors.subtle}
@@ -171,9 +217,12 @@ export function JoinCircleModal() {
                 {fieldError}
               </Text>
             ) : null}
+              </>
+            )}
           </View>
 
           {/* Action buttons */}
+          {!pendingNotice && (
           <View style={styles.footer}>
             <TouchableOpacity
               activeOpacity={0.7}
@@ -219,6 +268,7 @@ export function JoinCircleModal() {
               )}
             </TouchableOpacity>
           </View>
+          )}
         </View>
       </KeyboardAvoidingView>
     </Modal>

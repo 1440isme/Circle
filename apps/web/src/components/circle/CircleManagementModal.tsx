@@ -25,8 +25,6 @@ import {
   Flag,
   HelpCircle,
   Search,
-  CheckSquare,
-  Square,
   ChevronRight,
   UserCheck,
   Camera,
@@ -40,18 +38,16 @@ import {
   UserMinus,
   VolumeX,
   Volume2,
-  ChevronDown,
   Trash2,
   Palette,
-  History,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguageStore } from '@/stores/language.store';
 import { useCircleStore } from '@/stores/circle.store';
 import { useSoundStore } from '@/stores/sound.store';
 import { sendCircleThemeUpdate } from '@/lib/socket';
-import { searchPublicUsersApi } from '@/lib/auth';
 import {
+  useCircleDetailQuery,
   useCircleMembersQuery,
   useCircleJoinRequestsQuery,
   useUpdateCircleMutation,
@@ -64,12 +60,29 @@ import {
   useDeleteCircleMutation,
   useCreateReportMutation,
 } from '@/hooks/use-circle-queries';
+import { useClearChatMutation } from '@/hooks/use-chat-queries';
 import { useUploadMedia } from '@/hooks/use-upload-media';
 import { apiRequest } from '@/lib/api';
-import { getActiveCircleMute } from '@circle/shared';
-import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificationSettingsInput, MemberRole, PublicUserEntity } from '@circle/types';
-import { MessageBubbleThemes, MessageTheme } from '@circle/shared';
+import {
+  CIRCLE_MIN_MEMBERS,
+  CIRCLE_MAX_MEMBERS,
+  buildCircleInviteLink,
+  getEffectiveCircleCapacity,
+  getActiveCircleMute,
+  MessageBubbleThemes,
+  MessageTheme,
+} from '@circle/shared';
+import {
+  CircleNotificationSettings,
+  CircleMuteDuration,
+  UpdateCircleNotificationSettingsInput,
+  MemberRole,
+  PublicUserEntity,
+  ClearChatMode,
+} from '@circle/types';
 import { ConfirmModal } from '../ui/ConfirmModal';
+import { ClearChatModal } from '../chat/ClearChatModal';
+import { CircleMemberPicker } from './CircleMemberPicker';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -77,20 +90,8 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-const AVATAR_PRESETS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=400&q=80',
-];
-
 type TabType = 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports';
 type MembersSubTab = 'roster' | 'requests';
-
-const getRecentSearchesKey = (userId?: string) =>
-  userId ? `circle_recent_user_searches_${userId}` : 'circle_recent_user_searches';
 
 export const CircleManagementModal: React.FC = () => {
   const { user } = useAuth();
@@ -111,11 +112,7 @@ export const CircleManagementModal: React.FC = () => {
     if (manageActiveTab === 'members' || manageActiveTab === 'requests') return 'members';
     if (manageActiveTab === 'privacySupport') return 'privacySupport';
     if (manageActiveTab === 'supportReports') return 'supportReports';
-    if (
-      manageActiveTab === 'circleSettings' ||
-      manageActiveTab === 'settings' ||
-      manageActiveTab === 'invites'
-    ) {
+    if (manageActiveTab === 'circleSettings') {
       return 'circleSettings';
     }
     return 'chatInfo';
@@ -130,6 +127,7 @@ export const CircleManagementModal: React.FC = () => {
   const [confirmTransferMemberId, setConfirmTransferMemberId] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState<boolean>(false);
   const [confirmDeleteCircle, setConfirmDeleteCircle] = useState<boolean>(false);
+  const [isClearChatModalOpen, setIsClearChatModalOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [themeSuccessNotice, setThemeSuccessNotice] = useState<boolean>(false);
@@ -138,7 +136,6 @@ export const CircleManagementModal: React.FC = () => {
   const [isEditingChatInfo, setIsEditingChatInfo] = useState<boolean>(false);
   const [formName, setFormName] = useState('');
   const [formAvatar, setFormAvatar] = useState('');
-  const [showAvatarPresets, setShowAvatarPresets] = useState(false);
 
   // Nickname Editing State
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
@@ -146,8 +143,7 @@ export const CircleManagementModal: React.FC = () => {
 
   // Add Member State
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
-  const [friendSearch, setFriendSearch] = useState('');
-  const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
+  const [selectedAddUsers, setSelectedAddUsers] = useState<PublicUserEntity[]>([]);
 
   // Tab 3: Section 1 - Thông báo (Notifications)
   const [notificationBusy, setNotificationBusy] = useState(false);
@@ -180,8 +176,8 @@ export const CircleManagementModal: React.FC = () => {
 
   // Tab 4: Circle-level settings
   const [formIsPrivate, setFormIsPrivate] = useState(false);
-  const [formMaxMembers, setFormMaxMembers] = useState<number | null>(null);
-  const [isCustomCapacity, setIsCustomCapacity] = useState<boolean>(false);
+  const [formMaxMembers, setFormMaxMembers] = useState<number>(CIRCLE_MAX_MEMBERS);
+  const [capacityInput, setCapacityInput] = useState<string>(String(CIRCLE_MAX_MEMBERS));
   const [formThemeColor, setFormThemeColor] = useState<MessageTheme>('sage');
 
   const prevModalOpenRef = useRef(false);
@@ -207,8 +203,8 @@ export const CircleManagementModal: React.FC = () => {
         setIsEditingChatInfo(false);
         setEditingMemberId(null);
         setIsAddMemberOpen(false);
-        setSelectedFriendIds([]);
-        setFriendSearch('');
+        setSelectedAddUsers([]);
+        setIsClearChatModalOpen(false);
         setIsReportOpen(false);
         setCustomReportText('');
         setReportFieldError(null);
@@ -217,14 +213,14 @@ export const CircleManagementModal: React.FC = () => {
         setCustomReportUserText('');
         setReportUserFieldError(null);
         setIsHelpOpen(false);
-        setShowAvatarPresets(false);
         setIsManageMutedMembersOpen(false);
         setMemberMuteSearch('');
         setFormName(activeCircle.name || '');
         setFormAvatar(activeCircle.avatarUrl || '');
         setFormIsPrivate(Boolean(activeCircle.isPrivate));
-        setFormMaxMembers(activeCircle.maxMembers ?? null);
-        setIsCustomCapacity(activeCircle.maxMembers !== null);
+        const effectiveCapacity = getEffectiveCircleCapacity(activeCircle.maxMembers);
+        setFormMaxMembers(effectiveCapacity);
+        setCapacityInput(String(effectiveCapacity));
         setFormThemeColor(((activeCircle as any).themeColor as MessageTheme) || 'sage');
 
         // Load personal preferences from localStorage if available
@@ -258,75 +254,28 @@ export const CircleManagementModal: React.FC = () => {
 
   const circleId = activeCircle?.id || '';
 
+  const { data: circleDetail } = useCircleDetailQuery(isManageModalOpen && circleId ? circleId : null);
   const { data: members = [], isLoading: isLoadingMembers } = useCircleMembersQuery(circleId);
-  const [addMemberSearchResults, setAddMemberSearchResults] = useState<PublicUserEntity[]>([]);
-  const [isSearchingAddMembers, setIsSearchingAddMembers] = useState(false);
-  const [addMemberRecentUsers, setAddMemberRecentUsers] = useState<PublicUserEntity[]>([]);
-  const addMemberSearchTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  useEffect(() => {
-    if (isAddMemberOpen && typeof window !== 'undefined') {
-      try {
-        const raw = localStorage.getItem(getRecentSearchesKey(user?.id));
-        setAddMemberRecentUsers(raw ? JSON.parse(raw) : []);
-      } catch {}
-    }
-  }, [isAddMemberOpen, user?.id]);
-
-  useEffect(() => {
-    const q = friendSearch.trim();
-    if (!q) {
-      setAddMemberSearchResults([]);
-      setIsSearchingAddMembers(false);
-      return;
-    }
-    setIsSearchingAddMembers(true);
-    if (addMemberSearchTimerRef.current) clearTimeout(addMemberSearchTimerRef.current);
-    addMemberSearchTimerRef.current = setTimeout(async () => {
-      try {
-        const res = await searchPublicUsersApi(q);
-        setAddMemberSearchResults(res || []);
-      } catch {
-        setAddMemberSearchResults([]);
-      } finally {
-        setIsSearchingAddMembers(false);
-      }
-    }, 250);
-    return () => {
-      if (addMemberSearchTimerRef.current) clearTimeout(addMemberSearchTimerRef.current);
-    };
-  }, [friendSearch]);
+  const generalChannelId =
+    circleDetail?.channels?.[0]?.id || (activeCircle as any)?.channels?.[0]?.id || '';
+  const clearChatMutation = useClearChatMutation(generalChannelId);
 
   const currentMember = members.find((m) => m.userId === user?.id);
   const isOwner =
     currentMember?.role === MemberRole.OWNER ||
-    (activeCircle as any)?.role === 'OWNER' ||
-    (activeCircle as any)?.role === MemberRole.OWNER ||
+    activeCircle?.role === MemberRole.OWNER ||
     (activeCircle as any)?.creatorId === user?.id ||
     (activeCircle as any)?.ownerId === user?.id;
-  const isOwnerOrAdmin =
-    isOwner ||
-    currentMember?.role === MemberRole.ADMIN ||
-    (activeCircle as any)?.role === 'ADMIN' ||
-    (activeCircle as any)?.role === MemberRole.ADMIN;
 
-  const { data: joinRequests = [] } = useCircleJoinRequestsQuery(circleId, isOwnerOrAdmin);
-
-  // Filter users who are NOT already in the circle
-  const availableSearchResults = addMemberSearchResults.filter(
-    (u) => !members.some((m) => m.userId === u.id)
-  );
-  const availableRecentUsers = addMemberRecentUsers.filter(
-    (u) => !members.some((m) => m.userId === u.id)
-  );
-  const displayedUsers = friendSearch.trim().length > 0 ? availableSearchResults : availableRecentUsers;
+  const { data: joinRequests = [] } = useCircleJoinRequestsQuery(circleId, isOwner);
 
   // Active Invite Code & Link
   const currentInviteCode = activeCircle?.inviteCode || '';
-  const inviteLink =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/join/${currentInviteCode}`
-      : `https://circle.app/join/${currentInviteCode}`;
+  const webOrigin =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (typeof window !== 'undefined' ? window.location.origin : 'https://circle.app');
+  const inviteLink = buildCircleInviteLink(currentInviteCode, webOrigin);
 
   // Mutations
   const updateCircleMutation = useUpdateCircleMutation(circleId);
@@ -382,7 +331,6 @@ export const CircleManagementModal: React.FC = () => {
       });
       if (res?.publicUrl) {
         setFormAvatar(res.publicUrl);
-        setShowAvatarPresets(false);
       }
     } catch (err: any) {
       setErrorMessage(err.message || t.circle.avatarUploadError);
@@ -420,7 +368,6 @@ export const CircleManagementModal: React.FC = () => {
   const handleCancelEditChatInfo = () => {
     setFormName(activeCircle?.name || '');
     setFormAvatar(activeCircle?.avatarUrl || '');
-    setShowAvatarPresets(false);
     setIsEditingChatInfo(false);
     setErrorMessage(null);
   };
@@ -434,47 +381,15 @@ export const CircleManagementModal: React.FC = () => {
     try {
       await updateCircleMutation.mutateAsync({
         isPrivate: next,
-        maxMembers: formMaxMembers,
       });
     } catch (err: any) {
+      setFormIsPrivate(!next);
       setErrorMessage(err?.message || t.circle.createError);
     }
   };
 
-  const handleCapacityChange = async (val: string) => {
-    if (!isOwner) return;
-    setErrorMessage(null);
-    if (val === 'limited') {
-      setIsCustomCapacity(true);
-      const initialCapacity = formMaxMembers || 50;
-      setFormMaxMembers(initialCapacity);
-      try {
-        await updateCircleMutation.mutateAsync({
-          isPrivate: formIsPrivate,
-          maxMembers: initialCapacity,
-        });
-      } catch (err: any) {
-        setErrorMessage(err?.message || t.circle.createError);
-      }
-    } else {
-      setIsCustomCapacity(false);
-      setFormMaxMembers(null);
-      try {
-        await updateCircleMutation.mutateAsync({
-          isPrivate: formIsPrivate,
-          maxMembers: null,
-        });
-      } catch (err: any) {
-        setErrorMessage(err?.message || t.circle.createError);
-      }
-    }
-  };
-
   const handleCustomCapacityChange = (val: string) => {
-    if (val === '') {
-      setFormMaxMembers(null);
-      return;
-    }
+    setCapacityInput(val);
     const parsed = parseInt(val, 10);
     if (!isNaN(parsed)) {
       setFormMaxMembers(parsed);
@@ -483,20 +398,23 @@ export const CircleManagementModal: React.FC = () => {
 
   const handleCustomCapacityBlur = async () => {
     if (!isOwner) return;
-    let target = formMaxMembers;
-    if (target === null || target < 2) {
-      target = 2;
-      setFormMaxMembers(2);
-    } else if (target > 100) {
-      target = 100;
-      setFormMaxMembers(100);
-    }
+    setErrorMessage(null);
+    const minAllowed = Math.max(CIRCLE_MIN_MEMBERS, members.length);
+    const parsed = parseInt(capacityInput.trim(), 10);
+    const clamped = isNaN(parsed)
+      ? Math.max(minAllowed, formMaxMembers)
+      : Math.min(Math.max(parsed, minAllowed), CIRCLE_MAX_MEMBERS);
+
+    setFormMaxMembers(clamped);
+    setCapacityInput(String(clamped));
     try {
       await updateCircleMutation.mutateAsync({
-        isPrivate: formIsPrivate,
-        maxMembers: target,
+        maxMembers: clamped,
       });
     } catch (err: any) {
+      const fallback = getEffectiveCircleCapacity(activeCircle?.maxMembers);
+      setFormMaxMembers(fallback);
+      setCapacityInput(String(fallback));
       setErrorMessage(err?.message || t.circle.createError);
     }
   };
@@ -542,42 +460,13 @@ export const CircleManagementModal: React.FC = () => {
   };
 
   // Tab 2: Add Members Flow
-  const handleToggleSelectFriend = (friendId: string, userObj?: PublicUserEntity) => {
-    setSelectedFriendIds((prev) => {
-      const exists = prev.includes(friendId);
-      if (exists) {
-        return prev.filter((id) => id !== friendId);
-      } else {
-        if (userObj && typeof window !== 'undefined') {
-          try {
-            const raw = localStorage.getItem(getRecentSearchesKey(user?.id));
-            const current: PublicUserEntity[] = raw ? JSON.parse(raw) : [];
-            const updated = [userObj, ...current.filter((u) => u.id !== userObj.id)].slice(0, 8);
-            localStorage.setItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
-            setAddMemberRecentUsers(updated);
-          } catch {}
-        }
-        return [...prev, friendId];
-      }
-    });
-  };
-
-  const handleSelectAllFriends = () => {
-    if (selectedFriendIds.length === displayedUsers.length) {
-      setSelectedFriendIds([]);
-    } else {
-      setSelectedFriendIds(displayedUsers.map((f) => f.id));
-    }
-  };
-
   const handleConfirmAddMembers = async () => {
-    if (selectedFriendIds.length === 0) return;
+    if (selectedAddUsers.length === 0) return;
     setErrorMessage(null);
     try {
-      await addMembersMutation.mutateAsync(selectedFriendIds);
+      await addMembersMutation.mutateAsync(selectedAddUsers.map((u) => u.id));
       setIsAddMemberOpen(false);
-      setSelectedFriendIds([]);
-      setFriendSearch('');
+      setSelectedAddUsers([]);
       setSuccessMessage(t.circle.addMembersSuccess);
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err: any) {
@@ -625,6 +514,19 @@ export const CircleManagementModal: React.FC = () => {
       setManageModalOpen(false);
     } catch (err: any) {
       setErrorMessage(err.message || t.circle.createError);
+    }
+  };
+
+  const handleClearChat = async (mode: ClearChatMode) => {
+    if (!generalChannelId) return;
+    setErrorMessage(null);
+    try {
+      await clearChatMutation.mutateAsync({ mode });
+      setIsClearChatModalOpen(false);
+      setSuccessMessage(t.chat.clearChatSuccess);
+      setTimeout(() => setSuccessMessage(null), 3000);
+    } catch (err: any) {
+      setErrorMessage(err?.message || t.chat.clearChatError);
     }
   };
 
@@ -785,7 +687,9 @@ export const CircleManagementModal: React.FC = () => {
     if (!isManageModalOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (confirmDeleteCircle) {
+      if (isClearChatModalOpen) {
+        setIsClearChatModalOpen(false);
+      } else if (confirmDeleteCircle) {
         setConfirmDeleteCircle(false);
       } else if (confirmLeave) {
         setConfirmLeave(false);
@@ -803,6 +707,7 @@ export const CircleManagementModal: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     isManageModalOpen,
+    isClearChatModalOpen,
     confirmDeleteCircle,
     confirmLeave,
     confirmTransferMemberId,
@@ -834,20 +739,26 @@ export const CircleManagementModal: React.FC = () => {
   });
 
   // Nav items definition matching SystemSettingsModal layout
-  const navItems = [
+  const allNavItems = [
     { id: 'chatInfo', label: t.circle.chatInfoTab, icon: MessageSquare },
     {
       id: 'members',
       label: t.circle.settingsTabMembers,
       icon: Users,
-      badge: joinRequests.length > 0 && isOwnerOrAdmin ? joinRequests.length : undefined,
+      badge: joinRequests.length > 0 && isOwner ? joinRequests.length : undefined,
     },
     { id: 'privacySupport', label: t.circle.notificationsAndPrivacyTab, icon: Bell },
     { id: 'circleSettings', label: t.circle.circleSettingsTab, icon: Sliders },
     { id: 'supportReports', label: t.circle.supportAndReportsTab, icon: HelpCircle },
   ];
+  const navItems = allNavItems.filter(
+    (item) => item.id !== 'circleSettings' || isOwner,
+  );
+  const visibleTab: TabType =
+    activeTab === 'circleSettings' && !isOwner ? 'chatInfo' : activeTab;
 
   return (
+    <>
     <div
       onClick={(e) => e.target === e.currentTarget && setManageModalOpen(false)}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
@@ -868,7 +779,7 @@ export const CircleManagementModal: React.FC = () => {
               {t.nav.circleSettings}
             </h2>
             <div className="flex items-center gap-3 mt-3 p-2 rounded-xl bg-white/60 dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-circle-primary/10 text-circle-sage dark:text-circle-dark-primary font-bold text-xs uppercase overflow-hidden">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-circle-primary/10 text-circle-sage dark:text-circle-dark-primary font-bold text-xs uppercase overflow-hidden">
                 {formAvatar ? (
                   <img src={formAvatar} alt={activeCircle.name} className="h-full w-full object-cover" />
                 ) : (
@@ -879,9 +790,6 @@ export const CircleManagementModal: React.FC = () => {
                 <h3 className="text-xs font-bold text-circle-charcoal dark:text-white truncate">
                   {activeCircle.name}
                 </h3>
-                <p className="text-[10px] text-circle-slate dark:text-white/60 font-mono truncate">
-                  @{activeCircle.handle}
-                </p>
               </div>
             </div>
           </div>
@@ -890,7 +798,7 @@ export const CircleManagementModal: React.FC = () => {
           <nav className="space-y-1 flex-1 overflow-y-auto custom-scrollbar">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = activeTab === item.id;
+              const isActive = visibleTab === item.id;
               return (
                 <button
                   key={item.id}
@@ -898,6 +806,7 @@ export const CircleManagementModal: React.FC = () => {
                   onClick={() => {
                     setActiveTab(item.id as TabType);
                     setIsAddMemberOpen(false);
+                    setSelectedAddUsers([]);
                   }}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-left ${
                     isActive
@@ -927,7 +836,7 @@ export const CircleManagementModal: React.FC = () => {
           {/* Panel Header */}
           <header className="flex items-center justify-between px-6 py-4 border-b border-circle-hairline dark:border-circle-dark-hairline shrink-0">
             <h3 className="text-base sm:text-lg font-bold text-circle-charcoal dark:text-white truncate">
-              {navItems.find((n) => n.id === activeTab)?.label}
+              {navItems.find((n) => n.id === visibleTab)?.label}
             </h3>
             <button
               type="button"
@@ -965,9 +874,9 @@ export const CircleManagementModal: React.FC = () => {
           {/* Content Body with clean custom-scrollbar */}
           <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 custom-scrollbar">
             {/* =========================================================================
-                TAB 1: THÔNG TIN ĐOẠN CHAT (CLUSTERED CARDS)
+                TAB 1: THÔNG TIN CHUNG (CLUSTERED CARDS)
                ========================================================================= */}
-            {activeTab === 'chatInfo' && (
+            {visibleTab === 'chatInfo' && (
               <div className="space-y-5">
                 {/* Cụm 1: HỒ SƠ VÒNG TRÒN */}
                 <div className="space-y-2">
@@ -993,33 +902,21 @@ export const CircleManagementModal: React.FC = () => {
                             <h4 className="text-lg font-bold text-circle-charcoal dark:text-white truncate">
                               {activeCircle.name}
                             </h4>
-                            {isOwner && (
-                              <button
-                                type="button"
-                                onClick={() => setIsEditingChatInfo(true)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-canvas dark:hover:bg-circle-dark-elevated text-xs font-semibold text-circle-charcoal dark:text-white transition-all"
-                                title={t.circle.editChatInfo}
-                              >
-                                <Pencil className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary" />
-                                <span>{t.circle.editChatInfo}</span>
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => setIsEditingChatInfo(true)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-canvas dark:hover:bg-circle-dark-elevated text-xs font-semibold text-circle-charcoal dark:text-white transition-all"
+                              title={t.circle.editChatInfo}
+                            >
+                              <Pencil className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary" />
+                              <span>{t.circle.editChatInfo}</span>
+                            </button>
                           </div>
-
-                          <p className="text-xs text-circle-slate dark:text-white/60 font-mono truncate">
-                            @{activeCircle.handle}
-                          </p>
 
                           <div className="pt-1 flex items-center justify-center sm:justify-start gap-3 text-xs text-circle-slate dark:text-white/60">
                             <span className="inline-flex items-center gap-1 font-medium">
                               <Users className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary" />
                               {members.length} {t.circle.settingsTabMembers.toLowerCase()}
-                            </span>
-                            <span>•</span>
-                            <span className="font-medium">
-                              {activeCircle.isPrivate
-                                ? t.circle.requireApprovalTitle
-                                : t.circle.privacyPublic}
                             </span>
                           </div>
                         </div>
@@ -1050,64 +947,21 @@ export const CircleManagementModal: React.FC = () => {
                                 </div>
                               )}
                             </div>
-
-                            <button
-                              type="button"
-                              disabled={isUploadingMedia}
-                              onClick={() => fileInputRef.current?.click()}
-                              className="absolute bottom-0 right-0 p-1.5 rounded-full bg-circle-primary text-circle-charcoal shadow-md hover:scale-110 active:scale-95 transition-all"
-                              title={t.circle.uploadFromDevice}
-                            >
-                              <Camera className="h-3.5 w-3.5 stroke-[2.5]" />
-                            </button>
                           </div>
 
-                          {/* Quick Avatar Presets */}
-                          <div className="w-full space-y-2 text-center pt-1">
-                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                              <button
-                                type="button"
-                                onClick={() => setFormAvatar('')}
-                                className={`flex h-8 w-8 items-center justify-center rounded-full border text-xs font-bold transition-all ${
-                                  !formAvatar
-                                    ? 'border-circle-primary ring-2 ring-circle-primary/30 bg-circle-primary text-circle-charcoal'
-                                    : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface text-circle-slate'
-                                }`}
-                                title={t.circle.defaultInitialsPreset}
-                              >
-                                {getInitials(formName || activeCircle.name)}
-                              </button>
-
-                              {AVATAR_PRESETS.map((preset, idx) => (
-                                <button
-                                  key={idx}
-                                  type="button"
-                                  onClick={() => setFormAvatar(preset)}
-                                  className={`relative h-8 w-8 rounded-full overflow-hidden border transition-all ${
-                                    formAvatar === preset
-                                      ? 'border-circle-primary ring-2 ring-circle-primary/40 scale-105'
-                                      : 'border-circle-hairline dark:border-circle-dark-hairline opacity-75 hover:opacity-100'
-                                  }`}
-                                >
-                                  <img src={preset} alt={`Preset ${idx + 1}`} className="h-full w-full object-cover" />
-                                </button>
-                              ))}
-
-                              <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                disabled={isUploadingMedia}
-                                className="flex h-8 w-8 items-center justify-center rounded-full border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white transition-all"
-                                title={t.circle.uploadFromDevice}
-                              >
-                                {isUploadingMedia ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-sage dark:text-circle-dark-primary" />
-                                ) : (
-                                  <Upload className="h-3.5 w-3.5" />
-                                )}
-                              </button>
-                            </div>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={isUploadingMedia}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface text-xs font-semibold text-circle-charcoal dark:text-white hover:bg-circle-wash/60 dark:hover:bg-circle-dark-elevated transition-all disabled:opacity-50"
+                          >
+                            {isUploadingMedia ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-sage dark:text-circle-dark-primary" />
+                            ) : (
+                              <Upload className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary" />
+                            )}
+                            <span>{t.circle.uploadFromDevice}</span>
+                          </button>
                         </div>
 
                         {/* Circle Name Field */}
@@ -1251,7 +1105,7 @@ export const CircleManagementModal: React.FC = () => {
             {/* =========================================================================
                 TAB 2: THÀNH VIÊN & YÊU CẦU THAM GIA (SEGMENTED SLIDER & PERSISTENT ADD BUTTON)
                ========================================================================= */}
-            {activeTab === 'members' && (
+            {visibleTab === 'members' && (
               <div className="space-y-4">
                 {/* Segmented SubTab Slider & Action Top Bar */}
                 <div className="flex items-center justify-between gap-3 pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline">
@@ -1268,7 +1122,7 @@ export const CircleManagementModal: React.FC = () => {
                     >
                       {t.circle.membersSubTab}
                     </button>
-                    {isOwnerOrAdmin && (
+                    {isOwner && (
                       <button
                         type="button"
                         onClick={() => setMembersSubTab('requests')}
@@ -1291,7 +1145,14 @@ export const CircleManagementModal: React.FC = () => {
                   {/* Nút Thêm thành viên — Luôn hiển thị ở cả 2 subtab */}
                   <button
                     type="button"
-                    onClick={() => setIsAddMemberOpen(!isAddMemberOpen)}
+                    onClick={() => {
+                      if (isAddMemberOpen) {
+                        setIsAddMemberOpen(false);
+                        setSelectedAddUsers([]);
+                      } else {
+                        setIsAddMemberOpen(true);
+                      }
+                    }}
                     className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-white dark:hover:text-white text-xs font-bold transition-all shadow-sm shrink-0"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
@@ -1299,184 +1160,43 @@ export const CircleManagementModal: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Sub-panel: Thêm bạn bè vào Vòng tròn */}
+                {/* Sub-panel: Mời thành viên vào Vòng tròn */}
                 {isAddMemberOpen && (
-                  <div className="p-4 rounded-2xl border border-circle-primary/30 bg-circle-primary/5 dark:bg-circle-primary/10 space-y-3.5 animate-fade-in shadow-sm">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text flex items-center gap-1.5">
-                        <UserPlus className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary" />
-                        <span>{t.circle.addMembersTitle}</span>
-                      </h4>
-                      <button
-                        type="button"
-                        onClick={() => setIsAddMemberOpen(false)}
-                        className="p-1 rounded-lg text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text hover:bg-white dark:hover:bg-circle-dark-surface"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    {/* Friend Search Input */}
-                    <div className="relative">
-                      <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-circle-slate dark:text-circle-dark-muted" />
-                      <input
-                        type="text"
-                        value={friendSearch}
-                        onChange={(e) => setFriendSearch(e.target.value)}
-                        placeholder={t.circle.friendsSearchPlaceholder}
-                        className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface pl-8 pr-3 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text focus:outline-none focus:ring-1 focus:ring-circle-primary"
-                      />
-                    </div>
-
-                    {/* Selectable Users List */}
-                    {friendSearch.trim().length > 0 ? (
-                      isSearchingAddMembers ? (
-                        <div className="flex items-center justify-center p-4 text-xs text-circle-slate dark:text-circle-dark-muted gap-2">
-                          <Loader2 className="h-4 w-4 animate-spin text-circle-sage dark:text-circle-primary" />
-                          <span>{t.circle.loadingFriends}</span>
-                        </div>
-                      ) : availableSearchResults.length === 0 ? (
-                        <div className="p-4 text-center text-xs text-circle-slate dark:text-circle-dark-muted">
-                          {t.circle.noSelectableFriends}
-                        </div>
-                      ) : (
-                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                          <div className="flex justify-end pb-1">
-                            <button
-                              type="button"
-                              onClick={handleSelectAllFriends}
-                              className="text-[11px] font-semibold text-circle-sage dark:text-circle-dark-primary hover:underline"
-                            >
-                              {selectedFriendIds.length === displayedUsers.length
-                                ? t.common.deselectAll
-                                : t.common.selectAll}
-                            </button>
-                          </div>
-                          {availableSearchResults.map((f) => {
-                            const isSelected = selectedFriendIds.includes(f.id);
-                            const initials = getInitials(f.displayName);
-                            return (
-                              <div
-                                key={f.id}
-                                onClick={() => handleToggleSelectFriend(f.id, f)}
-                                className={`flex items-center justify-between p-2 rounded-xl border cursor-pointer transition-all ${
-                                  isSelected
-                                    ? 'border-circle-primary bg-circle-primary/10'
-                                    : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-canvas/50 dark:hover:bg-circle-dark-elevated'
-                                }`}
-                              >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-circle-charcoal dark:bg-circle-dark-elevated text-white text-xs font-bold overflow-hidden">
-                                    {f.avatarUrl ? (
-                                      <img src={f.avatarUrl} alt={f.displayName} className="h-full w-full object-cover" />
-                                    ) : (
-                                      initials
-                                    )}
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text truncate">
-                                      {f.displayName}
-                                    </p>
-                                    <p className="text-[10px] font-mono text-circle-sage dark:text-circle-dark-primary truncate">
-                                      @{f.handle}
-                                    </p>
-                                  </div>
-                                </div>
-                                <div className="text-circle-sage dark:text-circle-dark-primary shrink-0 pl-2">
-                                  {isSelected ? (
-                                    <CheckSquare className="h-4 w-4" />
-                                  ) : (
-                                    <Square className="h-4 w-4 text-circle-slate/50 dark:text-circle-dark-muted/60" />
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )
-                    ) : availableRecentUsers.length > 0 ? (
-                      <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                        <div className="flex items-center justify-between px-1 text-[11px] text-circle-slate dark:text-circle-dark-muted font-medium">
-                          <span className="flex items-center gap-1.5">
-                            <History className="h-3 w-3" />
-                            {t.circle.recentSearches}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={handleSelectAllFriends}
-                            className="text-[11px] font-semibold text-circle-sage dark:text-circle-dark-primary hover:underline"
-                          >
-                            {selectedFriendIds.length === displayedUsers.length
-                              ? t.common.deselectAll
-                              : t.common.selectAll}
-                          </button>
-                        </div>
-                        {availableRecentUsers.map((f) => {
-                          const isSelected = selectedFriendIds.includes(f.id);
-                          const initials = getInitials(f.displayName);
-                          return (
-                            <div
-                              key={f.id}
-                              onClick={() => handleToggleSelectFriend(f.id, f)}
-                              className={`flex items-center justify-between p-2 rounded-xl border cursor-pointer transition-all ${
-                                isSelected
-                                  ? 'border-circle-primary bg-circle-primary/10'
-                                  : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-canvas/50 dark:hover:bg-circle-dark-elevated'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-circle-charcoal dark:bg-circle-dark-elevated text-white text-xs font-bold overflow-hidden">
-                                  {f.avatarUrl ? (
-                                    <img src={f.avatarUrl} alt={f.displayName} className="h-full w-full object-cover" />
-                                  ) : (
-                                    initials
-                                  )}
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text truncate">
-                                    {f.displayName}
-                                  </p>
-                                  <p className="text-[10px] font-mono text-circle-sage dark:text-circle-dark-primary truncate">
-                                    @{f.handle}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="text-circle-sage dark:text-circle-dark-primary shrink-0 pl-2">
-                                {isSelected ? (
-                                  <CheckSquare className="h-4 w-4" />
-                                ) : (
-                                  <Square className="h-4 w-4 text-circle-slate/50 dark:text-circle-dark-muted/60" />
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="p-4 text-center text-xs text-circle-slate dark:text-circle-dark-muted flex flex-col items-center justify-center gap-1.5">
-                        <Search className="h-4 w-4 opacity-40 text-circle-slate dark:text-circle-dark-muted" />
-                        <span>{t.circle.searchPrompt}</span>
-                      </div>
-                    )}
+                  <div className="p-4 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/30 dark:bg-circle-dark-surface space-y-3 animate-fade-in shadow-sm">
+                    <CircleMemberPicker
+                      label={t.circle.addMembersTitle}
+                      selectedUsers={selectedAddUsers}
+                      onChange={setSelectedAddUsers}
+                      excludeUserIds={members.map((m) => m.userId)}
+                      maxSelectable={Math.max(
+                        0,
+                        getEffectiveCircleCapacity(activeCircle.maxMembers) - members.length,
+                      )}
+                      onLimitReached={() => setErrorMessage(t.circle.circleFull)}
+                      isOpen={isAddMemberOpen}
+                    />
 
                     {/* Submit Add Members Button */}
-                    <div className="flex justify-end gap-2 pt-2">
+                    <div className="flex justify-end gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => setIsAddMemberOpen(false)}
+                        onClick={() => {
+                          setIsAddMemberOpen(false);
+                          setSelectedAddUsers([]);
+                        }}
                         className="px-3.5 py-1.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline text-xs font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-white dark:hover:bg-circle-dark-surface hover:text-circle-charcoal dark:hover:text-white transition-colors"
                       >
                         {t.common.cancel}
                       </button>
                       <button
                         type="button"
-                        disabled={selectedFriendIds.length === 0 || addMembersMutation.isPending}
+                        disabled={selectedAddUsers.length === 0 || addMembersMutation.isPending}
                         onClick={handleConfirmAddMembers}
                         className="px-4 py-1.5 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-white dark:hover:text-white text-xs font-bold transition-all disabled:opacity-50 shadow-sm"
                       >
                         {addMembersMutation.isPending
                           ? t.common.loading
-                          : `${t.circle.addMembersSubmit} (${selectedFriendIds.length})`}
+                          : `${t.circle.addMembersSubmit} (${selectedAddUsers.length})`}
                       </button>
                     </div>
                   </div>
@@ -1613,7 +1333,7 @@ export const CircleManagementModal: React.FC = () => {
                 )}
 
                 {/* SubTab 2: Join Requests List */}
-                {membersSubTab === 'requests' && isOwnerOrAdmin && (
+                {membersSubTab === 'requests' && isOwner && (
                   <div className="space-y-3 pt-1">
                     {joinRequests.length === 0 ? (
                       <p className="py-8 text-center text-xs text-circle-slate dark:text-circle-dark-muted">
@@ -1680,7 +1400,7 @@ export const CircleManagementModal: React.FC = () => {
             {/* =========================================================================
                 TAB 3: THÔNG BÁO & QUYỀN RIÊNG TƯ (CLUSTERED CARDS)
                ========================================================================= */}
-            {activeTab === 'privacySupport' && (
+            {visibleTab === 'privacySupport' && (
               <div className="space-y-5">
                 {/* Cụm 1: CÀI ĐẶT THÔNG BÁO */}
                 <div className="space-y-2">
@@ -2036,13 +1756,52 @@ export const CircleManagementModal: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Cụm 3: HÀNH ĐỘNG CÁ NHÂN (XÓA LỊCH SỬ TRÒ CHUYỆN & RỜI VÒNG TRÒN) */}
+                <div className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-circle-slate dark:text-white/60 px-1">
+                    {t.circle.actionsHeader}
+                  </span>
+                  <div className="rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/30 dark:bg-circle-dark-surface divide-y divide-circle-hairline/60 dark:divide-circle-dark-hairline/60 overflow-hidden">
+                    {Boolean(generalChannelId) && (
+                      <button
+                        type="button"
+                        onClick={() => setIsClearChatModalOpen(true)}
+                        className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-circle-wash/60 dark:hover:bg-white/5 transition-colors"
+                      >
+                        <span className="flex items-center gap-2.5 text-xs font-semibold text-circle-charcoal dark:text-white">
+                          <Trash2 className="h-4 w-4 shrink-0 text-circle-slate dark:text-white/60" />
+                          <span>{t.chat.clearChatAction}</span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-circle-slate dark:text-white/60" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isOwner && members.length > 1) {
+                          setErrorMessage(t.circle.cannotLeaveOwnerAlert);
+                        } else {
+                          setConfirmLeave(true);
+                        }
+                      }}
+                      className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-red-50/70 dark:hover:bg-red-950/30 transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5 text-xs font-semibold text-red-600 dark:text-red-400">
+                        <LogOut className="h-4 w-4 shrink-0" />
+                        <span>{t.circle.leaveCircle}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-red-400 dark:text-red-400/70" />
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 
             {/* =========================================================================
-                TAB 4: THIẾT LẬP VÒNG TRÒN & VÙNG NGUY HIỂM (CLUSTERED CARDS)
+                TAB 4: THIẾT LẬP VÒNG TRÒN (OWNER ONLY)
                ========================================================================= */}
-            {activeTab === 'circleSettings' && (
+            {visibleTab === 'circleSettings' && isOwner && (
               <div className="space-y-5">
                 {/* Cụm 1: QUY MÔ & PHÊ DUYỆT THAM GIA */}
                 <div className="space-y-2">
@@ -2063,9 +1822,8 @@ export const CircleManagementModal: React.FC = () => {
 
                       <button
                         type="button"
-                        disabled={!isOwner}
                         onClick={handleToggleApproval}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
+                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                           formIsPrivate ? 'bg-circle-primary' : 'bg-gray-300 dark:bg-gray-700'
                         }`}
                       >
@@ -2077,37 +1835,25 @@ export const CircleManagementModal: React.FC = () => {
                       </button>
                     </div>
 
-                    {/* Số lượng thành viên tối đa */}
+                    {/* Số lượng thành viên tối đa (2 - 50, mặc định 50) */}
                     <div className="pt-3.5 space-y-2">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <span className="text-xs font-semibold text-circle-charcoal dark:text-white flex items-center gap-1.5">
-                          <Users className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary" />
-                          <span>{t.circle.maxMembersLabel}</span>
-                        </span>
-
-                        <div className="relative shrink-0 w-full sm:w-52">
-                          <select
-                            disabled={!isOwner}
-                            value={isCustomCapacity || formMaxMembers !== null ? 'limited' : 'unlimited'}
-                            onChange={(e) => handleCapacityChange(e.target.value)}
-                            className="w-full appearance-none rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3 py-2 pr-8 text-xs font-semibold text-circle-charcoal dark:text-white focus:outline-none focus:ring-1 focus:ring-circle-primary shadow-xs cursor-pointer disabled:opacity-60"
-                          >
-                            <option value="unlimited">{t.circle.unlimited}</option>
-                            <option value="limited">{t.circle.limited}</option>
-                          </select>
-                          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-circle-slate dark:text-white/60">
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          </div>
+                        <div className="space-y-0.5">
+                          <span className="text-xs font-semibold text-circle-charcoal dark:text-white flex items-center gap-1.5">
+                            <Users className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary" />
+                            <span>{t.circle.maxMembersLabel}</span>
+                          </span>
+                          <p className="text-[11px] text-circle-slate dark:text-white/60">
+                            {t.circle.maxMembersHint}
+                          </p>
                         </div>
-                      </div>
 
-                      {(isCustomCapacity || formMaxMembers !== null) && (
-                        <div className="pt-1 animate-fade-in flex items-center gap-2">
+                        <div className="flex items-center shrink-0">
                           <input
                             type="number"
-                            min={2}
-                            max={10000}
-                            value={formMaxMembers ?? ''}
+                            min={CIRCLE_MIN_MEMBERS}
+                            max={CIRCLE_MAX_MEMBERS}
+                            value={capacityInput}
                             onChange={(e) => handleCustomCapacityChange(e.target.value)}
                             onBlur={handleCustomCapacityBlur}
                             onKeyDown={(e) => {
@@ -2116,41 +1862,31 @@ export const CircleManagementModal: React.FC = () => {
                                 e.currentTarget.blur();
                               }
                             }}
-                            disabled={!isOwner}
                             placeholder={t.circle.maxMembersPlaceholder}
-                            className="flex-1 rounded-xl border border-circle-primary bg-white dark:bg-circle-dark-canvas px-3 py-1.5 text-xs text-circle-charcoal dark:text-white focus:outline-none focus:ring-1 focus:ring-circle-primary shadow-xs"
+                            className="w-24 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-white focus:outline-none focus:ring-1 focus:ring-circle-primary shadow-xs"
                           />
-                          <span className="text-[11px] text-circle-slate dark:text-white/60 shrink-0">
-                            {t.circle.membersTitle.toLowerCase()}
-                          </span>
                         </div>
-                      )}
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Cụm 2: VÙNG NGUY HIỂM (DANGER ZONE) */}
+                {/* Cụm 2: GIẢI TÁN VÒNG TRÒN (OWNER ONLY) */}
                 <div className="space-y-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-red-500 dark:text-red-400 px-1">
-                    {t.circle.dangerZone}
-                  </span>
                   <div className="rounded-2xl border border-red-200 dark:border-red-900/40 bg-red-50/30 dark:bg-red-950/20 p-4 sm:p-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-circle-charcoal dark:text-white">
-                          {isOwner ? t.circle.deleteCircle : t.circle.leaveCircle}
-                        </p>
-                        <p className="text-xs text-circle-slate dark:text-white/60 mt-0.5 leading-relaxed">
-                          {isOwner ? t.circle.deleteCircleConfirm : t.circle.confirmLeaveWarning}
+                          {t.circle.deleteCircle}
                         </p>
                       </div>
                       <button
                         type="button"
-                        onClick={() => isOwner ? setConfirmDeleteCircle(true) : setConfirmLeave(true)}
+                        onClick={() => setConfirmDeleteCircle(true)}
                         className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer"
                       >
-                        {isOwner ? <Trash2 className="h-4 w-4" /> : <LogOut className="h-4 w-4" />}
-                        <span>{isOwner ? t.circle.deleteCircle : t.circle.leaveCircle}</span>
+                        <Trash2 className="h-4 w-4" />
+                        <span>{t.circle.deleteCircle}</span>
                       </button>
                     </div>
                   </div>
@@ -2161,7 +1897,7 @@ export const CircleManagementModal: React.FC = () => {
             {/* =========================================================================
                 TAB 5: TRỢ GIÚP & BÁO CÁO (CLUSTERED CARDS)
                ========================================================================= */}
-            {activeTab === 'supportReports' && (
+            {visibleTab === 'supportReports' && (
               <div className="space-y-5">
                 {/* Cụm 1: BÁO CÁO VI PHẠM */}
                 <div className="space-y-2">
@@ -2504,5 +2240,12 @@ export const CircleManagementModal: React.FC = () => {
         isLoading={deleteCircleMutation.isPending}
       />
     </div>
+    <ClearChatModal
+      isOpen={isClearChatModalOpen}
+      onClose={() => setIsClearChatModalOpen(false)}
+      onConfirm={handleClearChat}
+      isLoading={clearChatMutation.isPending}
+    />
+    </>
   );
 };

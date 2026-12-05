@@ -110,6 +110,20 @@ export class CirclesController {
   }
 
   /**
+   * GET /api/v1/circles/invite-preview/:code — Public summary preview of a Circle before joining
+   */
+  @Get('invite-preview/:code')
+  @HttpCode(HttpStatus.OK)
+  async getInvitePreview(
+    @Param('code') code: string,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    const locale = resolveLocale(circleLocale, acceptLanguage);
+    return this.circlesService.getInvitePreview(code, locale);
+  }
+
+  /**
    * GET /api/v1/circles/:idOrHandle — Get Circle details by ID or Handle
    */
   @Get(':idOrHandle')
