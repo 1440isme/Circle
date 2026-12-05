@@ -20,10 +20,14 @@ export const CALL_KEYS = {
 export async function getActiveCallApi(
   circleId: string,
 ): Promise<CallSessionDetailEntity | null> {
-  const res = await mobileApiRequest<CallSessionDetailEntity>(
+  const res = await mobileApiRequest<CallSessionDetailEntity | null>(
     `/circles/${circleId}/calls/active`,
   );
-  return res.data ?? null;
+  if (!res) return null;
+  if ('data' in res) return res.data ?? null;
+  return (res as unknown as CallSessionDetailEntity)?.id
+    ? (res as unknown as CallSessionDetailEntity)
+    : null;
 }
 
 /**

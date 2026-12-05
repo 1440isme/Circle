@@ -620,7 +620,7 @@ export const en: TranslationDictionary = {
     chatChannels: 'Chat Channels',
     generalDiscussion: 'General Discussion',
     confessionCorner: 'Confessions & Joy',
-    groupTools: 'Group Utilities',
+    groupTools: 'Tools',
     photoAlbum: 'Media, files & links',
     calendarEvents: 'Group Calendar',
     planningSheet: 'Planning',
@@ -691,9 +691,9 @@ export const en: TranslationDictionary = {
     circleFeedTitle: 'Circle Feed',
     circleFeedSubtitle: 'Share, chat and preserve memories with group members',
     backToHome: 'Back to Home',
-    upcomingSectionTitle: 'Upcoming Events',
+    upcomingSectionTitle: 'Upcoming events',
     eventParticipantsCount: '{count} participants',
-    activeActivitiesTitle: 'Live activity across your Circles',
+    activeActivitiesTitle: 'Ongoing activities',
     activityLoadError: 'Could not load Circle activity.',
     partialActivityLoadError: 'Some Circle activity could not be loaded.',
     noActiveActivities: 'No calls, polls, or live sessions are open right now.',
@@ -1165,6 +1165,9 @@ export const en: TranslationDictionary = {
     addMessagePlaceholder: 'Add a message...',
     retakePhoto: 'Retake',
     sendToCircle: 'Send to {name}',
+    allCirclesShort: 'All',
+    sendToAllCircles: 'Send to all circles',
+    sendToCircles: 'Send to {count} circles',
     historyTitle: 'History',
     noMomentsFromFilter: 'No moments from {name}',
     replyToAuthorPrefix: 'Replying to: @{author}',
@@ -1238,7 +1241,7 @@ export const en: TranslationDictionary = {
     locationAccessHint: 'Location permission is needed to attach location.',
   },
   chat: {
-    title: 'Group Chat',
+    title: 'Chat',
     sendMessageSuccess: 'Message sent successfully',
     backToLatestMessages: 'Back to latest messages',
     messageNotFound: 'Message not found',
@@ -1504,7 +1507,7 @@ export const en: TranslationDictionary = {
 
   collab: {
 
-    groupTools: 'Group Utilities',
+    groupTools: 'Tools',
     pollTitle: 'Group Poll',
     createPoll: 'Create Poll',
     createPollHint: 'Gather opinion from circle members on any topic',

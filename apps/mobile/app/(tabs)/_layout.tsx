@@ -16,13 +16,9 @@ import {
   User,
   Plus,
   Camera,
-  HeartHandshake,
-  Calendar,
   X,
   Sparkles,
   AlertCircle,
-  ChevronDown,
-  Check,
   KeyRound,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../src/stores/theme.store';
@@ -31,11 +27,11 @@ import { useCircleStore } from '../../src/stores/circle.store';
 import { useMyCirclesQuery } from '../../src/hooks/use-circle-queries';
 import { MobilePillNavigation } from '../../src/components/common/MobilePillNavigation';
 import { mobileControlStyles, mobileIconButtonStyle } from '../../src/components/ui/control-styles';
-import { getGlassTheme } from '../../src/constants/glass-theme';
 import { AddCircleModal } from '../../src/components/circle/AddCircleModal';
 import { CreateCircleModal } from '../../src/components/circle/CreateCircleModal';
 import { JoinCircleModal } from '../../src/components/circle/JoinCircleModal';
 import { CircleManagementModal } from '../../src/components/circle/CircleManagementModal';
+import { MomentsView } from '../../src/components/moment/MomentsView';
 
 interface CustomTabBarProps {
   state?: any;
@@ -131,19 +127,17 @@ function CustomLiquidTabBar({
 }
 
 export default function TabsLayout() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
   const [createModalVisible, setCreateModalVisible] = useState(false);
-  const [isPickingCircle, setIsPickingCircle] = useState(false);
+  const [quickMomentVisible, setQuickMomentVisible] = useState(false);
   const [sheetNotice, setSheetNotice] = useState<string | null>(null);
   const pendingCircleAction = useRef<(() => void) | null>(null);
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
   const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
   const setCircleCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
-  const setAddCircleModalVisible = useCircleStore((s) => s.setAddCircleModalVisible);
   const setManageModalVisible = useCircleStore((s) => s.setManageModalVisible);
   const { data: myCircles = [], isLoading: isLoadingCircles } = useMyCirclesQuery();
 
@@ -167,11 +161,8 @@ export default function TabsLayout() {
     }
   }, [activeCircle, myCircles, isLoadingCircles, setActiveCircle, setManageModalVisible]);
 
-  const targetCircle = myCircles.find(({ id }) => id === activeCircle?.id) ?? myCircles[0];
-
   const closeCreateSheet = () => {
     setSheetNotice(null);
-    setIsPickingCircle(false);
     setCreateModalVisible(false);
   };
 
@@ -184,29 +175,12 @@ export default function TabsLayout() {
     }
   };
 
-  const handleOpenCircleAction = (
-    tab: 'moments' | 'tools',
-    tool?: 'anonymous' | 'calendar',
-    fallbackNotice?: string,
-    action?: 'capture',
-  ) => {
-    if (!targetCircle) {
-      setSheetNotice(fallbackNotice || t.circle.noCircleJoinedYet);
+  const handleOpenQuickMoment = () => {
+    if (myCircles.length === 0) {
+      setSheetNotice(t.composer.momentAlertDesc || t.circle.noCircleJoinedYet);
       return;
     }
-    setSheetNotice(null);
-    setCreateModalVisible(false);
-    setIsPickingCircle(false);
-    setActiveCircle(targetCircle);
-    router.push({
-      pathname: '/circle/[id]',
-      params: {
-        id: targetCircle.id,
-        tab,
-        ...(tool ? { tool } : {}),
-        ...(action ? { action } : {}),
-      },
-    });
+    openCircleModal(() => setQuickMomentVisible(true));
   };
 
   return (
@@ -289,72 +263,6 @@ export default function TabsLayout() {
             </View>
 
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              {/* Target Circle Selector Chip (Mục 8 Brief: Đăng vào: [Tên nhóm] có thể đổi được) */}
-              {targetCircle ? (
-                <View style={{ marginBottom: 14 }}>
-                  <TouchableOpacity
-                    activeOpacity={0.75}
-                    onPress={() => setIsPickingCircle((prev) => !prev)}
-                    style={styles.targetCircle}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: isPickingCircle }}
-                  >
-                    <Text style={[styles.targetCirclePrefix, { color: colors.subtle }]}>
-                      {t.composer.postToTarget}
-                    </Text>
-                    <Text style={[styles.targetCircleName, { color: colors.sage }]} numberOfLines={1}>
-                      {targetCircle.name}
-                    </Text>
-                    <ChevronDown
-                      size={15}
-                      color={colors.sage}
-                      style={{
-                        transform: [{ rotate: isPickingCircle ? '180deg' : '0deg' }],
-                        marginLeft: 2,
-                      }}
-                    />
-                  </TouchableOpacity>
-
-                  {/* Dropdown list of circles when isPickingCircle is true */}
-                  {isPickingCircle && (
-                    <View>
-                      <ScrollView nestedScrollEnabled style={{ maxHeight: 180 }} showsVerticalScrollIndicator={false}>
-                        {myCircles.map((circle) => {
-                          const isSelected = circle.id === targetCircle.id;
-                          return (
-                            <TouchableOpacity
-                              key={circle.id}
-                              activeOpacity={0.7}
-                              onPress={() => {
-                                setActiveCircle(circle);
-                                setIsPickingCircle(false);
-                              }}
-                              style={[styles.circlePickerItem, mobileControlStyles.separatedRow, { borderColor: colors.hairline }]}
-                              accessibilityRole="button"
-                              accessibilityState={{ selected: isSelected }}
-                            >
-                              <Text
-                                numberOfLines={1}
-                                style={[
-                                  styles.circlePickerItemText,
-                                  {
-                                    color: isSelected ? colors.sage : colors.text,
-                                    fontWeight: isSelected ? '700' : '500',
-                                  },
-                                ]}
-                              >
-                                {circle.name}
-                              </Text>
-                              {isSelected && <Check size={16} color={colors.sage} />}
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </ScrollView>
-                    </View>
-                  )}
-                </View>
-              ) : null}
-
               {/* Inline Info Notice when no Circle is joined */}
               {sheetNotice ? (
                 <View
@@ -368,16 +276,14 @@ export default function TabsLayout() {
                 </View>
               ) : null}
 
-              {/* Action Grid */}
+              {/* Action List: Quick Moment, Join by Invite Code, Create Circle */}
               <View>
-                {/* Option 1: Khoảnh khắc (mở thẳng camera/capture với nhóm đích) */}
+                {/* Option 1: Quick Moment (capture-only camera with post-capture multi-circle selector) */}
                 <TouchableOpacity
                   style={[styles.optionItem, mobileControlStyles.separatedRow, { borderColor: colors.hairline }]}
                   accessibilityRole="button"
                   activeOpacity={0.8}
-                  onPress={() =>
-                    handleOpenCircleAction('moments', undefined, t.composer.momentAlertDesc, 'capture')
-                  }
+                  onPress={handleOpenQuickMoment}
                 >
                   <Camera size={20} color={colors.subtle} />
                   <View style={styles.optionContent}>
@@ -387,26 +293,24 @@ export default function TabsLayout() {
                   </View>
                 </TouchableOpacity>
 
-                {/* Option 2: Điều muốn nói */}
+                {/* Option 2: Join with invite code */}
                 <TouchableOpacity
                   style={[styles.optionItem, mobileControlStyles.separatedRow, { borderColor: colors.hairline }]}
                   accessibilityRole="button"
                   activeOpacity={0.8}
-                  onPress={() =>
-                    handleOpenCircleAction('tools', 'anonymous', t.composer.reflectionAlertDesc)
-                  }
+                  onPress={() => openCircleModal(() => setJoinModalVisible(true))}
                 >
-                  <HeartHandshake size={20} color={colors.subtle} />
+                  <KeyRound size={20} color={colors.subtle} />
                   <View style={styles.optionContent}>
                     <Text style={[styles.optionTitle, { color: colors.text }]}>
-                      {t.composer.reflectionTitle}
+                      {t.home.joinWithCodeBtn}
                     </Text>
                   </View>
                 </TouchableOpacity>
 
-                {/* Option 3: Tạo Vòng tròn mới */}
+                {/* Option 3: Create Circle */}
                 <TouchableOpacity
-                  style={[styles.optionItem, mobileControlStyles.separatedRow, { borderColor: colors.hairline }]}
+                  style={styles.optionItem}
                   accessibilityRole="button"
                   activeOpacity={0.8}
                   onPress={() => openCircleModal(() => setCircleCreateModalVisible(true))}
@@ -418,35 +322,44 @@ export default function TabsLayout() {
                     </Text>
                   </View>
                 </TouchableOpacity>
-
-                {/* Option 4: Lịch hẹn & Sự kiện */}
-                <TouchableOpacity
-                  style={[styles.optionItem, mobileControlStyles.separatedRow, { borderColor: colors.hairline }]}
-                  accessibilityRole="button"
-                  activeOpacity={0.8}
-                  onPress={() =>
-                    handleOpenCircleAction('tools', 'calendar', t.composer.eventAlertDesc)
-                  }
-                >
-                  <Calendar size={20} color={colors.subtle} />
-                  <View style={styles.optionContent}>
-                    <Text style={[styles.optionTitle, { color: colors.text }]}>
-                      {t.composer.eventTitle}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.optionItem}
-                  accessibilityRole="button"
-                  activeOpacity={0.8}
-                  onPress={() => openCircleModal(() => setJoinModalVisible(true))}
-                >
-                  <KeyRound size={20} color={colors.subtle} />
-                  <Text style={[styles.optionTitle, { color: colors.text }]}>{t.home.joinWithCodeBtn}</Text>
-                </TouchableOpacity>
               </View>
             </ScrollView>
           </View>
+        </View>
+      </Modal>
+
+      {/* Full-screen Quick Moment Capture Modal (capture-only, no history/mine/grid) */}
+      <Modal
+        visible={quickMomentVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setQuickMomentVisible(false)}
+      >
+        <View style={[styles.quickMomentModal, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
+          <View style={styles.quickMomentHeader}>
+            <View style={styles.quickMomentHeaderSpacer} />
+            <Text style={[styles.quickMomentTitle, { color: colors.text }]} numberOfLines={1}>
+              {t.composer.momentTitle}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setQuickMomentVisible(false)}
+              style={mobileIconButtonStyle(colors)}
+              accessibilityRole="button"
+              accessibilityLabel={t.common.close}
+            >
+              <X size={18} color={colors.text} />
+            </TouchableOpacity>
+          </View>
+          {quickMomentVisible ? (
+            <MomentsView
+              quickCaptureOnly
+              availableCircles={myCircles}
+              circleId={myCircles[0]?.id ?? ''}
+              circleName={myCircles[0]?.name ?? ''}
+              isActive={quickMomentVisible}
+              onQuickMomentSent={() => setQuickMomentVisible(false)}
+            />
+          ) : null}
         </View>
       </Modal>
 
@@ -520,31 +433,23 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-  targetCircle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-    gap: 6,
+  quickMomentModal: {
+    flex: 1,
   },
-  targetCirclePrefix: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  targetCircleName: {
-    fontSize: 12,
-    fontWeight: '700',
-    maxWidth: 160,
-  },
-  circlePickerItem: {
+  quickMomentHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 48,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
-  circlePickerItemText: {
-    fontSize: 13,
+  quickMomentHeaderSpacer: {
+    width: 40,
+  },
+  quickMomentTitle: {
     flex: 1,
-    marginRight: 8,
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
   },
 });

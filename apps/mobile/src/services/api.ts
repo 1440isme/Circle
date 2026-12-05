@@ -197,7 +197,30 @@ export async function mobileApiRequest<T>(
     });
   }
 
-  const resData: ApiResponse<T> = await response.json();
+  const rawText = await response.text();
+  let resData: ApiResponse<T>;
+  if (!rawText || !rawText.trim()) {
+    resData = {
+      success: response.ok,
+      statusCode: response.status,
+      data: null as T,
+      timestamp: new Date().toISOString(),
+    };
+  } else {
+    try {
+      resData = JSON.parse(rawText) as ApiResponse<T>;
+    } catch {
+      if (!response.ok) {
+        throw new ApiError(t.common.unknownError, response.status);
+      }
+      resData = {
+        success: true,
+        statusCode: response.status,
+        data: null as T,
+        timestamp: new Date().toISOString(),
+      };
+    }
+  }
   onResponse?.(response);
 
   if (!response.ok) {

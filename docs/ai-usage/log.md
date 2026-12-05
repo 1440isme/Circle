@@ -8932,3 +8932,37 @@
 - **PR:** https://github.com/1440isme/Circle/pull/170
 
 ---
+
+## AI-0265: Redesign Mobile Home Overview UI, Quick Moment Capture, 7-Day Mini Calendar & Active-Call Parsing Fix (#171)
+
+- **Date:** 2026-12-06 00:37:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Neon (Medium)
+- **Related Issue:** #171
+- **Purpose:** Redesign the mobile general Home (Overview) experience, simplify the Home `+` sheet with a capture-only Quick Moment flow and multi-circle avatar audience selector, refine Moment capture/review controls, redesign the Upcoming Events section into a 7-day Mini Calendar with scrollable multi-circle event rows, standardize Create/Join Circle modals on the shared `MobileUtilitySheetModal`, and fix false partial-activity error banners caused by empty HTTP 200 responses from active-call checks.
+- **Prompt Summary:** Redesign the mobile general Home (Overview) UI on a dedicated branch: (1) Simplify the Home `+` sheet by removing the pre-capture target Circle picker and keeping only Quick Moment, Join by Invite Code, and Create Circle; make Quick Moment capture-only (no history, mine, or grid views) with a post-capture multi-circle avatar strip defaulting to All. (2) Reposition the Moment shutter row lower with a larger primary shutter button and rebalance the post-capture Send/Retake and circle-strip layout for both regular and Quick Moment capture. (3) Update Home section and pill labels (`Hoạt động đang diễn ra`, `Sự kiện sắp tới`, `Trò chuyện`, `Tiện ích`), remove the external "Create Circle" header link and Circle card timestamps, and fix responsive overflow of the 3 quick-action buttons inside Circle cards. (4) Redesign Upcoming Events across all joined Circles into a compact 7-day Mini Calendar with event indicator dots and a 2–3 row scrollable selected-day event list. (5) Convert Create Circle and Join Circle modals to reuse `MobileUtilitySheetModal` (fading backdrop with independent bottom-sheet slide animation matching Create Event). (6) Diagnose and fix the `"Could not load some Circle activity"` warning on Home.
+- **Files Affected:**
+  - `apps/mobile/app/(tabs)/_layout.tsx`
+  - `apps/mobile/app/(tabs)/index.tsx`
+  - `apps/mobile/src/components/circle/CreateCircleModal.tsx`
+  - `apps/mobile/src/components/circle/JoinCircleModal.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `apps/mobile/src/components/moment/moments.styles.ts`
+  - `apps/mobile/src/hooks/use-call-queries.ts`
+  - `apps/mobile/src/services/api.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+- **AI-Generated Portion:** ~85% (Quick Moment capture-only mode, multi-circle avatar selector, 7-day Mini Calendar + scrollable event list, `MobileUtilitySheetModal` migration, empty-body JSON response handling, and localization updates).
+- **Human Modifications:** Engineer directed all UX/layout refinements iteratively based on real-device visual inspection (shutter proportions, review button centering, 7-day Mini Calendar + scrollable 2–3 row event preview, backdrop fade vs. sheet slide parity with Create Event, concise VI labels) and reviewed the consolidated AI log entry.
+- **Verification Method:** `npm --workspace=@circle/shared run build` (pass), `cd apps/mobile && npx tsc --noEmit` (0 errors), `node apps/mobile/src/components/moment/dual-moment-operations.test.cjs` (11/11 pass), `git diff --check` (clean), and live visual testing on mobile device via Expo.
+- **Official Source Checked:** React Native `Modal` / `Animated` / `ScrollView` docs, Expo Camera & Router docs, `Intl.DateTimeFormat` MDN specification.
+- **Security & License Check:** Zero secrets, credentials, or tokens; no new third-party dependencies or GPL-licensed code introduced; all API requests preserve existing JWT auth and membership checks.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initially referenced `t.calendar.noEventsOnDay` instead of `t.collab.noEventsOnDay` in `apps/mobile/app/(tabs)/index.tsx`, and removed the `Platform` import in `CreateCircleModal.tsx` while it was still used in `StyleSheet`.
+  - **Root Cause:** Assumed the `calendar` locale namespace without checking the parent object in `packages/shared/src/locales/vi.ts`, and over-pruned imports during the `MobileUtilitySheetModal` refactor.
+  - **Resolution / Fix:** Verified the exact namespace (`t.collab.noEventsOnDay`), restored `Platform` in `CreateCircleModal.tsx`, and confirmed `npx tsc --noEmit` exited with 0 errors.
+- **Commit:** 4252386, 8457b1e, ca682a4
+- **PR:** https://github.com/1440isme/Circle/pull/172
+
+---
