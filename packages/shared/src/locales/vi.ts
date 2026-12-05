@@ -2063,7 +2063,7 @@ export const vi = {
     batchDeletePhotosSuccess: 'Đã xóa {count} ảnh khỏi album',
     selectImageHint: 'Chạm để chọn từ thư viện ảnh',
     anonymousRemoveAction: 'Gỡ',
-    anonymousRemoveConfirm: 'Bạn có chắc chắn muốn gỡ bỏ lời nhắn này khỏi Vòng tròn?',
+    anonymousRemoveConfirm: 'Bạn có chắc chắn muốn gỡ bỏ lời nhắn này',
     calendarNoMatchingEvents: 'Không tìm thấy sự kiện phù hợp',
     calendarSearchTitle: 'Tìm kiếm sự kiện',
     calendarCancelTitle: 'Hủy sự kiện',

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import Image from 'next/image';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   Heart,
   Plus,
@@ -14,10 +15,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import type { AnonymousPostEntity, AnonymousPostPage, AnonymousPostReactionSocketPayload } from '@circle/types';
+import { apiRequest } from '../../lib/api';
 import { getSocket } from '../../lib/socket';
 import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
+import { ReactionListModal } from '../ui/ReactionListModal';
 import { ConfirmModal } from '../ui/ConfirmModal';
 import { PROMINENT_QUICK_EMOJIS } from '@circle/shared';
 import {
@@ -111,15 +115,13 @@ const formatPostDate = (isoString: string) => {
 };
 
 // Estimate card height for dynamic shortest-column waterfall balancing
-const estimateCardHeight = (content: string, reactionCount: number) => {
-  // Base chrome: card padding + sender tag + footer ~ 90px
+const estimateCardHeight = (content: string) => {
+  // Base chrome: card padding, timestamp tag, and footer ~ 90px
   const baseHeight = 90;
   // Estimated ~42 chars per line in a 3-column layout ~ 20px per line
   const lines = Math.max(1, Math.ceil(content.length / 42));
   const textHeight = lines * 20;
-  // Extra reaction wrap if many reactions
-  const extraReactions = reactionCount > 2 ? 24 : 0;
-  return baseHeight + textHeight + extraReactions;
+  return baseHeight + textHeight;
 };
 
 function useColumnCount(): number {
@@ -149,47 +151,53 @@ function useColumnCount(): number {
 
 export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circleId }) => {
   const { user } = useAuth();
-  const { t, locale } = useLanguageStore();
+  const { t } = useLanguageStore();
 
   const [isComposeModalOpen, setIsComposeModalOpen] = useState(false);
   const [content, setContent] = useState('');
   const [selectedTheme, setSelectedTheme] = useState('sunset');
   const [fullEmojiTargetPostId, setFullEmojiTargetPostId] = useState<string | null>(null);
   const [deletePostId, setDeletePostId] = useState<string | null>(null);
-  const [hoveredReactionPostId, setHoveredReactionPostId] = useState<string | null>(null);
-  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [reactorsPostId, setReactorsPostId] = useState<string | null>(null);
 
-  const handleReactionMouseEnter = (postId: string) => {
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
-      hoverTimeoutRef.current = null;
-    }
-    setHoveredReactionPostId(postId);
-  };
-
-  const handleReactionMouseLeave = () => {
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
-    }
-    // Giữ cảm xúc nổi lên trong 1.5s trước khi ẩn
-    hoverTimeoutRef.current = setTimeout(() => {
-      setHoveredReactionPostId(null);
-    }, 1500);
-  };
+  const {
+    data, isLoading, isError, hasNextPage, isFetching, isFetchingNextPage,
+    isFetchNextPageError, fetchNextPage, refetch,
+  } = useAnonymousPostsQuery(circleId);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    return () => {
-      if (hoverTimeoutRef.current) {
-        clearTimeout(hoverTimeoutRef.current);
-      }
-    };
-  }, []);
+    const target = loadMoreRef.current;
+    const root = scrollContainerRef.current;
+    if (!target || !root || !hasNextPage || isFetching || isFetchNextPageError) return;
 
-  const { data: posts = [], isLoading } = useAnonymousPostsQuery(circleId);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+    }, { root, rootMargin: '0px 0px 240px 0px' });
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError]);
+
+  const posts = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data]);
   const createMutation = useCreateAnonymousPostMutation(circleId);
   const deleteMutation = useDeleteAnonymousPostMutation(circleId);
   const reactMutation = useReactAnonymousPostMutation(circleId);
   const queryClient = useQueryClient();
+  const pendingReactions = useRef(new Set<string>());
+  const queryKey = useMemo(() => TOOLS_KEYS.anonymous(circleId), [circleId]);
+
+  const updatePost = useCallback((postId: string, changes: Partial<AnonymousPostEntity>) => {
+    queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (current) =>
+      current && {
+        ...current,
+        pages: current.pages.map((page) => page.items.some((post) => post.id === postId)
+          ? { ...page, items: page.items.map((post) => post.id === postId ? { ...post, ...changes } : post) }
+          : page),
+      },
+    );
+  }, [queryClient, queryKey]);
 
   const columnCount = useColumnCount();
 
@@ -203,10 +211,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
     );
 
     posts.forEach((post) => {
-      const estHeight = estimateCardHeight(
-        post.content,
-        post.reactions?.length || 0
-      );
+      const estHeight = estimateCardHeight(post.content);
 
       // Find the currently shortest column
       let shortestIdx = 0;
@@ -231,15 +236,27 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
     const socket = getSocket();
     if (!socket) return;
 
-    const handleReaction = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.anonymous(circleId) });
+    const handleReaction = async ({ circleId: eventCircleId, postId, userId }: AnonymousPostReactionSocketPayload) => {
+      if (eventCircleId !== circleId || (userId === user?.id && pendingReactions.current.has(postId))) return;
+      const current = queryClient.getQueryData<InfiniteData<AnonymousPostPage>>(queryKey);
+      if (!current?.pages.some((page) => page.items.some((post) => post.id === postId))) return;
+      try {
+        const { data: [updated] } = await apiRequest<AnonymousPostEntity[]>(
+          `/circles/${circleId}/anonymous-posts?postId=${encodeURIComponent(postId)}`,
+        );
+        if (updated) {
+          updatePost(postId, updated);
+        }
+      } catch {
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.anonymous(circleId) });
+      }
     };
 
     socket.on('circle:anonymous-post-reaction-updated', handleReaction);
     return () => {
       socket.off('circle:anonymous-post-reaction-updated', handleReaction);
     };
-  }, [circleId, queryClient]);
+  }, [circleId, queryClient, queryKey, updatePost, user?.id]);
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,44 +271,17 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
     setIsComposeModalOpen(false);
   };
 
-  const handleToggleReaction = (postId: string, emoji: string) => {
-    // Optimistic UI update: Rule 1 reaction per user
-    queryClient.setQueryData(TOOLS_KEYS.anonymous(circleId), (old: any) => {
-      if (!Array.isArray(old)) return old;
-      return old.map((p) => {
-        if (p.id !== postId) return p;
-        const curReactions = p.reactions ? [...p.reactions] : [];
-        const currentlyUserReacted = curReactions.find((r: any) => r.userReacted);
-
-        let nextReactions: any[] = [];
-
-        if (currentlyUserReacted && currentlyUserReacted.emoji === emoji) {
-          // Unreact the current emoji
-          nextReactions = curReactions
-            .map((r: any) => (r.emoji === emoji ? { ...r, count: r.count - 1, userReacted: false } : r))
-            .filter((r: any) => r.count > 0);
-        } else {
-          // Remove old reaction if exists
-          const cleaned = curReactions
-            .map((r: any) => (r.userReacted ? { ...r, count: r.count - 1, userReacted: false } : r))
-            .filter((r: any) => r.count > 0);
-
-          // Add / increment the new emoji
-          const existingTarget = cleaned.find((r: any) => r.emoji === emoji);
-          if (existingTarget) {
-            nextReactions = cleaned.map((r: any) =>
-              r.emoji === emoji ? { ...r, count: r.count + 1, userReacted: true } : r,
-            );
-          } else {
-            nextReactions = [...cleaned, { emoji, count: 1, userReacted: true }];
-          }
-        }
-
-        return { ...p, reactions: nextReactions };
-      });
-    });
-
-    reactMutation.mutate({ postId, emoji });
+  const handleToggleReaction = async (postId: string, emoji: string) => {
+    if (pendingReactions.current.has(postId)) return;
+    pendingReactions.current.add(postId);
+    try {
+      const { myReactions, reactors } = await reactMutation.mutateAsync({ postId, emoji });
+      updatePost(postId, { reactions: myReactions, reactors });
+    } catch {
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.anonymous(circleId) });
+    } finally {
+      pendingReactions.current.delete(postId);
+    }
   };
 
   return (
@@ -300,7 +290,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
       <div className="pointer-events-none absolute top-14 lg:top-4 left-0 right-0 z-20 flex flex-col items-center gap-2 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto w-full flex items-center justify-between gap-3">
           <div className="pointer-events-auto flex items-center gap-2">
-            {posts.length > 0 && (
+            {posts.length > 0 && !hasNextPage && (
               <div className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-xs font-semibold text-circle-slate dark:text-circle-dark-muted select-none">
                 <Heart className="h-3.5 w-3.5 text-rose-500 shrink-0" />
                 <span>{t.collab.anonymousCountLabel.replace('{count}', String(posts.length))}</span>
@@ -320,18 +310,24 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
       </div>
 
       {/* Scroll-under Content Layer */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 pt-28 lg:pt-18 pb-16">
+      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 pt-28 lg:pt-18 pb-16">
         <div className="max-w-6xl mx-auto w-full">
 
       {isLoading ? (
         <div className="flex-1 flex items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
         </div>
+      ) : isError && posts.length === 0 ? (
+        <button type="button" onClick={() => void refetch()} className="mx-auto block py-4 text-sm text-circle-slate dark:text-circle-dark-muted">
+          {t.collab.loadNotesError}
+        </button>
       ) : posts.length > 0 ? (
         <div className="flex gap-4 items-start w-full">
           {columnsData.map((colPosts, colIndex) => (
             <div key={colIndex} className="flex-1 flex flex-col gap-4 min-w-0">
               {colPosts.map((post) => {
+                const reactors = post.reactors ?? [];
+                const myReaction = post.reactions?.find((reaction) => reaction.userReacted);
                 const theme =
                   THEMES.find((th) => th.id === post.cardTheme) || THEMES[0]!;
                 return (
@@ -341,11 +337,12 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                   >
                     <div className="w-full min-w-0">
                       <div className="flex items-center justify-between mb-3">
-                        <span
+                        <time
+                          dateTime={post.postedAt}
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${theme.tagColor}`}
                         >
-                          {t.nav.anonymousSender}
-                        </span>
+                          {formatPostDate(post.postedAt)}
+                        </time>
                         <button
                           type="button"
                           onClick={() => setDeletePostId(post.id)}
@@ -366,125 +363,74 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                       </div>
                     </div>
 
-                    {/* Chân thiệp: Đẩy phần thả reaction xuống góc trái thay cho text "Điều muốn nói", góc phải là ngày giờ */}
                     <div className="mt-3 pt-2.5 border-t border-black/10 flex items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        {(() => {
-                          const myReaction = post.reactions?.find((r) => r.userReacted);
-                          const isHovered = hoveredReactionPostId === post.id;
-                          const otherReactions = (post.reactions || []).filter(
-                            (rx) => rx.emoji !== myReaction?.emoji && !rx.userReacted
-                          );
-
-                          return (
-                            <>
-                              {/* Nút phản hồi CHÍNH (ở vị trí trái tim): Rê chuột sẽ ấy cảm xúc lên (1-2s), ấn thả thì thay thế vào trái tim này, ko viền nền xanh */}
-                              <div
-                                className="relative flex items-center"
-                                onMouseEnter={() => handleReactionMouseEnter(post.id)}
-                                onMouseLeave={handleReactionMouseLeave}
+                      <div className="group/reaction relative shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleReaction(post.id, myReaction?.emoji || '❤️')}
+                          aria-pressed={Boolean(myReaction)}
+                          aria-label={myReaction
+                            ? t.moments.removeOwnReaction.replace('{emoji}', myReaction.emoji)
+                            : t.moments.reactWithHeart}
+                          className="inline-flex items-center justify-center rounded-full p-1.5 text-circle-slate hover:text-circle-primary dark:text-circle-dark-muted"
+                        >
+                          {myReaction
+                            ? <Emoji emoji={myReaction.emoji} size={18} />
+                            : <Heart className="h-[18px] w-[18px]" />}
+                        </button>
+                        <div className="invisible absolute bottom-full left-0 z-20 pb-1 group-hover/reaction:visible group-focus-within/reaction:visible">
+                          <div className="flex items-center gap-1 rounded-full border border-circle-hairline bg-circle-canvas p-1.5 shadow-sm dark:border-circle-dark-hairline dark:bg-circle-dark-surface">
+                            {PROMINENT_QUICK_EMOJIS.map((emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => handleToggleReaction(post.id, emoji)}
+                                aria-label={emoji}
+                                aria-pressed={myReaction?.emoji === emoji}
+                                className="p-1 hover:scale-110"
                               >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setHoveredReactionPostId(null);
-                                    handleToggleReaction(post.id, myReaction ? myReaction.emoji : '❤️');
-                                  }}
-                                  className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                                    myReaction
-                                      ? 'bg-white/90 border-black/15 shadow-2xs text-slate-800 scale-105'
-                                      : 'bg-white/80 border-black/10 text-slate-600 hover:text-rose-500 hover:border-rose-400/50 hover:scale-105 active:scale-95'
-                                  }`}
-                                  title={
-                                    myReaction
-                                      ? (locale === 'vi' ? `Đã thả ${myReaction.emoji} (Click để gỡ)` : `Reacted ${myReaction.emoji} (Click to remove)`)
-                                      : (locale === 'vi' ? 'Thả tim (Click để thích, rê chuột để chọn biểu cảm)' : 'Heart (Click to react, hover for more)')
-                                  }
-                                >
-                                  {myReaction ? (
-                                    <>
-                                      <Emoji emoji={myReaction.emoji} size={14} />
-                                      {myReaction.count > 0 && (
-                                        <span className="text-[10px] font-bold text-slate-700">
-                                          {myReaction.count}
-                                        </span>
-                                      )}
-                                    </>
-                                  ) : (
-                                    <Heart className="h-3.5 w-3.5" />
-                                  )}
-                                </button>
-
-                                {/* Quick Emoji Toolbar khi hover (nổi trên nút tim, giữ 1.5s mượt mà) */}
-                                {isHovered && (
-                                  <div
-                                    className="absolute bottom-full left-0 mb-2 flex items-center gap-0.5 p-1 rounded-full border border-black/10 bg-white/95 backdrop-blur-md shadow-lg z-30 pointer-events-auto animate-in fade-in slide-in-from-bottom-2 duration-150 before:absolute before:-bottom-2.5 before:left-0 before:right-0 before:h-3"
-                                    onMouseEnter={() => {
-                                      if (hoverTimeoutRef.current) {
-                                        clearTimeout(hoverTimeoutRef.current);
-                                        hoverTimeoutRef.current = null;
-                                      }
-                                    }}
-                                    onMouseLeave={handleReactionMouseLeave}
-                                  >
-                                    {PROMINENT_QUICK_EMOJIS.map((em) => {
-                                      const isSelected = myReaction?.emoji === em;
-                                      return (
-                                        <button
-                                          key={em}
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setHoveredReactionPostId(null);
-                                            handleToggleReaction(post.id, em);
-                                          }}
-                                          className={`flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/5 transition-transform hover:scale-125 active:scale-95 cursor-pointer ${
-                                            isSelected ? 'scale-110 bg-black/10' : ''
-                                          }`}
-                                          title={locale === 'vi' ? `Thả ${em}` : `React ${em}`}
-                                        >
-                                          <Emoji emoji={em} size={15} />
-                                        </button>
-                                      );
-                                    })}
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setHoveredReactionPostId(null);
-                                        setFullEmojiTargetPostId(post.id);
-                                      }}
-                                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-600 hover:bg-black/5 hover:text-black transition-colors cursor-pointer"
-                                      title={t.emoji.addOtherEmoji}
-                                    >
-                                      <Smile className="h-3.5 w-3.5" />
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* Các reactions khác của thành viên khác */}
-                              {otherReactions.map((rx) => (
-                                <button
-                                  key={rx.emoji}
-                                  type="button"
-                                  onClick={() => handleToggleReaction(post.id, rx.emoji)}
-                                  className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-all cursor-pointer bg-white/80 border-black/10 text-slate-700 hover:border-black/25"
-                                  title={locale === 'vi' ? `Biểu cảm ${rx.emoji}` : `React ${rx.emoji}`}
-                                >
-                                  <Emoji emoji={rx.emoji} size={13} />
-                                  <span className="text-[10px] font-bold">{rx.count}</span>
-                                </button>
-                              ))}
-                            </>
-                          );
-                        })()}
+                                <Emoji emoji={emoji} size={18} />
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => setFullEmojiTargetPostId(post.id)}
+                              className="p-1 text-circle-slate dark:text-circle-dark-muted"
+                              aria-label={t.emoji.addOtherEmoji}
+                            >
+                              <Smile className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
                       </div>
 
-                      {/* Góc phải: Thời gian đăng */}
-                      <span className="text-[10px] text-black/60 font-medium tracking-tight shrink-0">
-                        {formatPostDate(post.postedAt)}
-                      </span>
+                      {reactors.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setReactorsPostId(post.id)}
+                          aria-label={t.moments.viewReactions}
+                          title={t.moments.viewReactions}
+                          className="inline-flex shrink-0 items-center -space-x-2 rounded-full py-1 pr-1 transition-transform hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-circle-primary"
+                        >
+                          {reactors.slice(0, 5).map(({ id, name, avatarUrl, emoji }, index) => (
+                            <span key={id} className="relative block h-6 w-6 shrink-0" style={{ zIndex: 6 - index }}>
+                              <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-circle-surface bg-circle-primary text-[9px] font-bold leading-none text-circle-charcoal shadow-sm dark:border-circle-dark-surface">
+                                {avatarUrl ? (
+                                  <Image src={avatarUrl} alt="" width={24} height={24} unoptimized className="block h-full w-full object-cover" />
+                                ) : (name || t.moments.defaultAuthorName).slice(0, 2).toUpperCase()}
+                              </span>
+                              <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center overflow-hidden rounded-full border border-circle-hairline bg-circle-surface shadow-sm dark:border-circle-dark-hairline dark:bg-circle-dark-surface">
+                                <Emoji emoji={emoji} size={10} />
+                              </span>
+                            </span>
+                          ))}
+                          {reactors.length > 5 && (
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-circle-surface bg-circle-canvas text-[9px] font-bold text-circle-charcoal shadow-sm dark:border-circle-dark-surface dark:bg-circle-dark-canvas dark:text-circle-dark-text">
+                              +{reactors.length - 5}
+                            </span>
+                          )}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -511,6 +457,23 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
           </button>
         </div>
       )}
+          {hasNextPage && (
+            <div ref={loadMoreRef} className="flex min-h-px justify-center">
+              {isFetchingNextPage ? (
+                <div role="status" aria-label={t.common.loading} className="py-4">
+                  <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-circle-slate dark:text-circle-dark-muted" />
+                </div>
+              ) : isFetchNextPageError ? (
+                <button
+                  type="button"
+                  onClick={() => void fetchNextPage({ cancelRefetch: false })}
+                  className="my-4 rounded-full border border-circle-hairline px-4 py-2 text-sm text-circle-slate dark:border-circle-dark-hairline dark:text-circle-dark-muted"
+                >
+                  {t.common.retry}
+                </button>
+              ) : null}
+            </div>
+          )}
         </div>
       </div>
 
@@ -596,6 +559,12 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
       )}
 
       {/* Full Comprehensive Emoji Picker Modal */}
+      <ReactionListModal
+        isOpen={reactorsPostId !== null}
+        onClose={() => setReactorsPostId(null)}
+        title={t.moments.reactionsHeader}
+        reactions={posts.find((post) => post.id === reactorsPostId)?.reactors}
+      />
       <FullEmojiPickerModal
         isOpen={Boolean(fullEmojiTargetPostId)}
         onClose={() => setFullEmojiTargetPostId(null)}

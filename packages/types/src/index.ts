@@ -971,6 +971,12 @@ export interface AnonymousPostEntity {
   cardTheme?: string | null;
   postedAt: string;
   reactions?: AnonymousPostReactionSummary[];
+  reactors?: { id: string; emoji: string; name?: string; avatarUrl: string | null }[];
+}
+
+export interface AnonymousPostPage {
+  items: AnonymousPostEntity[];
+  nextCursor: string | null;
 }
 
 export interface ReactAnonymousPostInput {
@@ -990,9 +996,17 @@ export interface WheelSpunSocketPayload {
 
 export interface AnonymousPostReactionSocketPayload {
   postId: string;
+  circleId: string;
+  userId: string;
   reactions: { emoji: string; count: number }[];
   toggledEmoji: string;
   action: 'ADDED' | 'REMOVED';
+}
+
+export interface AnonymousPostReactionResult {
+  postId: string;
+  myReactions: AnonymousPostReactionSummary[];
+  reactors: NonNullable<AnonymousPostEntity['reactors']>;
 }
 
 export interface CreateAnonymousPostInput {

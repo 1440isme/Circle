@@ -1,16 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { webUserRadius } from '../ui/control-styles';
 import {
   View,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
+  FlatList,
   ActivityIndicator,
+  Image,
   Modal,
   Alert,
-  Platform,
-  KeyboardAvoidingView,
-  Keyboard,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
@@ -25,16 +24,21 @@ import {
 } from 'lucide-react-native';
 import {
   getAnonymousPostsApi,
+  getAnonymousPostsPageApi,
   createAnonymousPostApi,
   deleteAnonymousPostApi,
   reactAnonymousPostApi,
 } from '../../services/circle-tools.service';
-import { AnonymousPostEntity } from '@circle/types';
+import type { AnonymousPostEntity, AnonymousPostPage, AnonymousPostReactionSocketPayload } from '@circle/types';
+import { useAuthStore } from '../../stores/auth.store';
 import { getSocket } from '../../services/socket';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS } from '@circle/shared';
+import { MobileReactionListModal } from '../ui/MobileReactionListModal';
+import { Emoji } from '../ui/Emoji';
+import { resolveMobileMediaUrl } from '../../services/api';
+import { PROMINENT_QUICK_EMOJIS, updateWordsUnsaidPages } from '@circle/shared';
 
 interface MobileAnonymousViewProps {
   circleId: string;
@@ -111,6 +115,9 @@ const getThemeName = (id: string, t: any): string => {
   }
 };
 
+const PostSeparator = () => <View style={separatorStyles.gap} />;
+const separatorStyles = StyleSheet.create({ gap: { height: 12 } });
+
 const formatPostDate = (isoString: string) => {
   const d = new Date(isoString);
   const hours = String(d.getHours()).padStart(2, '0');
@@ -127,73 +134,76 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
   const { t } = useLanguageStore();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
-  const [posts, setPosts] = useState<AnonymousPostEntity[]>([]);
+  const [reactorsPostId, setReactorsPostId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(() => ['words-unsaid', circleId] as const, [circleId]);
+  const {
+    data, isLoading, isError, hasNextPage, isFetching, isFetchingNextPage,
+    isFetchNextPageError, fetchNextPage, refetch,
+  } = useInfiniteQuery({
+    queryKey,
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => getAnonymousPostsPageApi(circleId, pageParam),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+  const posts = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data]);
+  const userId = useAuthStore((state) => state.user?.id);
+  const pendingReactions = useRef(new Set<string>());
+
+  const updatePost = useCallback((postId: string, changes: Partial<AnonymousPostEntity>) => {
+    queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (current) =>
+      current && {
+        ...current,
+        pages: current.pages.map((page) => page.items.some((post) => post.id === postId)
+          ? { ...page, items: page.items.map((post) => post.id === postId ? { ...post, ...changes } : post) }
+          : page),
+      },
+    );
+  }, [queryClient, queryKey]);
 
   useEffect(() => {
-    let activeSocket: any = null;
-    const handleReactionUpdated = (data: any) => {
-      if (data.circleId === circleId) {
-        loadPosts();
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    const handleReactionUpdated = async (event: AnonymousPostReactionSocketPayload) => {
+      if (event.circleId !== circleId || (event.userId === userId && pendingReactions.current.has(event.postId))) return;
+      const current = queryClient.getQueryData<InfiniteData<AnonymousPostPage>>(queryKey);
+      if (!current?.pages.some((page) => page.items.some((post) => post.id === event.postId))) return;
+      try {
+        const [updated] = await getAnonymousPostsApi(circleId, event.postId);
+        if (active && updated) {
+          updatePost(updated.id, updated);
+        }
+      } catch {
+        if (active) void queryClient.invalidateQueries({ queryKey });
       }
     };
 
-    getSocket().then((s) => {
-      if (!s) return;
-      activeSocket = s;
-      s.on('circle:anonymous-post-reaction-updated', handleReactionUpdated);
+    void getSocket().then((socket) => {
+      if (!active || !socket) return;
+      socket.on('circle:anonymous-post-reaction-updated', handleReactionUpdated);
+      unsubscribe = () => socket.off('circle:anonymous-post-reaction-updated', handleReactionUpdated);
     });
 
     return () => {
-      if (activeSocket) {
-        activeSocket.off('circle:anonymous-post-reaction-updated', handleReactionUpdated);
-      }
+      active = false;
+      unsubscribe?.();
     };
-  }, [circleId]);
+  }, [circleId, userId, queryClient, queryKey, updatePost]);
 
   const handleToggleReaction = async (postId: string, emoji: string) => {
-    Haptics.selectionAsync();
-
-    // Optimistic UI update: Rule 1 reaction per user
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p;
-        const curReactions = p.reactions ? [...p.reactions] : [];
-        const currentlyUserReacted = curReactions.find((r) => r.userReacted);
-
-        let nextReactions: typeof curReactions = [];
-
-        if (currentlyUserReacted && currentlyUserReacted.emoji === emoji) {
-          // User unreacts their current emoji
-          nextReactions = curReactions
-            .map((r) => (r.emoji === emoji ? { ...r, count: r.count - 1, userReacted: false } : r))
-            .filter((r) => r.count > 0);
-        } else {
-          // Remove old reaction if exists
-          const cleaned = curReactions
-            .map((r) => (r.userReacted ? { ...r, count: r.count - 1, userReacted: false } : r))
-            .filter((r) => r.count > 0);
-
-          const existingTarget = cleaned.find((r) => r.emoji === emoji);
-          if (existingTarget) {
-            nextReactions = cleaned.map((r) =>
-              r.emoji === emoji ? { ...r, count: r.count + 1, userReacted: true } : r,
-            );
-          } else {
-            nextReactions = [...cleaned, { emoji, count: 1, userReacted: true }];
-          }
-        }
-
-        return { ...p, reactions: nextReactions };
-      }),
-    );
+    if (pendingReactions.current.has(postId)) return;
+    pendingReactions.current.add(postId);
+    void Haptics.selectionAsync();
 
     try {
-      await reactAnonymousPostApi(circleId, postId, emoji);
+      const { myReactions, reactors } = await reactAnonymousPostApi(circleId, postId, emoji);
+      updatePost(postId, { reactions: myReactions, reactors });
     } catch {
-      loadPosts();
+      void queryClient.invalidateQueries({ queryKey });
+    } finally {
+      pendingReactions.current.delete(postId);
     }
   };
-  const [isLoading, setIsLoading] = useState(true);
 
   // Quick reaction popup & Full emoji picker
   const [activeQuickReactionPostId, setActiveQuickReactionPostId] = useState<string | null>(null);
@@ -218,22 +228,6 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
     return () => onRegisterBack?.(null);
   }, [isComposeModalOpen, onRegisterBack]);
 
-  const loadPosts = async () => {
-    try {
-      setIsLoading(true);
-      const data = await getAnonymousPostsApi(circleId);
-      setPosts(data);
-    } catch (err: any) {
-      Alert.alert(t.common.error, err.message || t.collab.loadNotesError);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadPosts();
-  }, [circleId]);
-
   const handleCreatePost = async () => {
     if (!content.trim()) {
       Alert.alert(t.common.notice, t.collab.anonymousContentRequired || 'Vui lòng nhập nội dung tâm sự');
@@ -241,15 +235,19 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
     }
 
     try {
-      await createAnonymousPostApi(circleId, {
+      const created = await createAnonymousPostApi(circleId, {
         content: content.trim(),
         cardTheme: selectedTheme,
       });
+      await queryClient.cancelQueries({ queryKey });
+      const updated = queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (data) =>
+        updateWordsUnsaidPages(data, { created }),
+      );
+      if (!updated) void queryClient.invalidateQueries({ queryKey });
 
       setContent('');
       setIsComposeModalOpen(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      loadPosts();
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || t.collab.sendNoteError);
     }
@@ -264,7 +262,11 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
         onPress: async () => {
           try {
             await deleteAnonymousPostApi(circleId, postId);
-            loadPosts();
+            await queryClient.cancelQueries({ queryKey });
+            const updated = queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (data) =>
+              updateWordsUnsaidPages(data, { removedId: postId }),
+            );
+            if (!updated) void queryClient.invalidateQueries({ queryKey });
           } catch (err: any) {
             Alert.alert(t.common.error, err.message || t.collab.anonymousRemoveError || 'Không thể gỡ bài viết');
           }
@@ -286,7 +288,16 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
       />
 
       {/* Scroll-under Content Layer */}
-      <ScrollView
+      <FlatList
+        data={isLoading ? [] : posts}
+        keyExtractor={(post) => post.id}
+        ItemSeparatorComponent={PostSeparator}
+        onEndReachedThreshold={0.5}
+        onEndReached={() => {
+          if (hasNextPage && !isFetching && !isFetchNextPageError) {
+            void fetchNextPage({ cancelRefetch: false });
+          }
+        }}
         contentContainerStyle={[
           styles.content,
           {
@@ -295,130 +306,111 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
           },
         ]}
         showsVerticalScrollIndicator={false}
-      >
-        {isLoading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
-        ) : posts.length > 0 ? (
-          <View style={{ gap: 12 }}>
-            {posts.map((post) => {
-              const th = getMobileTheme(post.cardTheme);
-              return (
-                <View
-                  key={post.id}
-                  style={[
-                    styles.postCard,
-                    { backgroundColor: th.bg, borderColor: th.border },
-                  ]}
-                >
-                  <View style={styles.cardHeader}>
-                    <View style={[styles.tag, { backgroundColor: th.tagBg }]}>
-                      <Text style={[styles.tagText, { color: th.tagText }]}>
-                        {t.nav.anonymousSender}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => handleDeletePost(post.id)}
-                      accessibilityLabel={t.collab.anonymousRemoveTooltip}
-                    >
-                      <Trash2 size={14} color="#64748B" />
-                    </TouchableOpacity>
-                  </View>
-
-                  <Text style={[styles.cardContent, { color: th.text }]}>
-                    {post.content}
+        renderItem={({ item: post }) => {
+          const reactors = post.reactors ?? [];
+          const myReaction = post.reactions?.find((reaction) => reaction.userReacted);
+          const th = getMobileTheme(post.cardTheme);
+          return (
+            <View
+              key={post.id}
+              style={[
+                styles.postCard,
+                { backgroundColor: th.bg, borderColor: th.border },
+              ]}
+            >
+              <View style={styles.cardHeader}>
+                <View style={[styles.tag, { backgroundColor: th.tagBg }]}>
+                  <Text style={[styles.tagText, { color: th.tagText }]}>
+                    {formatPostDate(post.postedAt)}
                   </Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => handleDeletePost(post.id)}
+                  accessibilityLabel={t.collab.anonymousRemoveTooltip}
+                >
+                  <Trash2 size={14} color="#64748B" />
+                </TouchableOpacity>
+              </View>
 
-                  {/* Chân thiệp: Đẩy phần thả icon xuống góc trái (bỏ text Điều muốn nói), góc phải là ngày giờ */}
-                  <View style={[styles.cardFooter, { borderTopColor: 'rgba(0, 0, 0, 0.08)' }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flex: 1 }}>
-                      {(() => {
-                        const myReaction = post.reactions?.find((r) => r.userReacted);
-                        const otherReactions = (post.reactions || []).filter(
-                          (rx) => rx.emoji !== myReaction?.emoji && !rx.userReacted
-                        );
+              <Text style={[styles.cardContent, { color: th.text }]}>
+                {post.content}
+              </Text>
 
-                        return (
-                          <>
-                            {/* Nút Phản hồi chính: Thay thế icon đã chọn vào vị trí trái tim, ko viền nền xanh */}
-                            <TouchableOpacity
-                              activeOpacity={0.7}
-                              onPress={() => handleToggleReaction(post.id, myReaction ? myReaction.emoji : '❤️')}
-                              onLongPress={() => {
-                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                                setActiveQuickReactionPostId(post.id);
-                              }}
-                              delayLongPress={250}
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 3,
-                                paddingHorizontal: myReaction ? 8 : 0,
-                                width: myReaction ? undefined : 28,
-                                height: 28,
-                                borderRadius: 14,
-                                justifyContent: 'center',
-                                backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                                borderWidth: 1,
-                                borderColor: 'rgba(0, 0, 0, 0.12)',
-                              }}
-                              accessibilityLabel={
-                                myReaction
-                                  ? `Đã thả ${myReaction.emoji} (Chạm để gỡ)`
-                                  : 'Thả tim (Nhấn giữ để chọn biểu cảm)'
-                              }
-                            >
-                              {myReaction ? (
-                                <>
-                                  <Text style={{ fontSize: 13 }}>{myReaction.emoji}</Text>
-                                  {myReaction.count > 0 && (
-                                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>
-                                      {myReaction.count}
-                                    </Text>
-                                  )}
-                                </>
+              <View style={[styles.cardFooter, { borderTopColor: 'rgba(0, 0, 0, 0.08)' }]}>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => handleToggleReaction(post.id, myReaction?.emoji || '❤️')}
+                  onLongPress={() => setActiveQuickReactionPostId(post.id)}
+                  delayLongPress={250}
+                  hitSlop={8}
+                  style={styles.reactionButton}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: Boolean(myReaction) }}
+                  accessibilityLabel={myReaction
+                    ? t.moments.removeOwnReaction.replace('{emoji}', myReaction.emoji)
+                    : t.moments.reactWithHeart}
+                  accessibilityActions={[{ name: 'longpress', label: t.emoji.addOtherEmoji }]}
+                  onAccessibilityAction={({ nativeEvent }) => {
+                    if (nativeEvent.actionName === 'longpress') setActiveQuickReactionPostId(post.id);
+
+        }}
+                    >
+                      {myReaction
+                        ? <Emoji emoji={myReaction.emoji} size={19} />
+                        : <Heart size={19} color={colors.subtle} />}
+                    </TouchableOpacity>
+
+                    {reactors.length > 0 && (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={t.moments.viewReactions}
+                        activeOpacity={0.75}
+                        onPress={() => setReactorsPostId(post.id)}
+                        style={styles.reactorPreview}
+                      >
+                        {reactors.slice(0, 5).map(({ id, name, avatarUrl, emoji }, index) => (
+                          <View key={id} style={[styles.reactorItem, { marginLeft: index ? -8 : 0, zIndex: 6 - index }]}>
+                            <View style={styles.reactorAvatar}>
+                              {avatarUrl ? (
+                                <Image source={{ uri: resolveMobileMediaUrl(avatarUrl) }} resizeMode="cover" style={styles.reactorImage} />
                               ) : (
-                                <Heart size={14} color="#64748B" />
+                                <Text style={styles.reactorInitial}>{(name || t.moments.defaultAuthorName).slice(0, 2).toUpperCase()}</Text>
                               )}
-                            </TouchableOpacity>
-
-                            {/* Các reactions khác của thành viên khác */}
-                            {otherReactions.map((rx) => (
-                              <TouchableOpacity
-                                key={rx.emoji}
-                                activeOpacity={0.7}
-                                onPress={() => handleToggleReaction(post.id, rx.emoji)}
-                                style={{
-                                  flexDirection: 'row',
-                                  alignItems: 'center',
-                                  gap: 3,
-                                  paddingHorizontal: 7,
-                                  paddingVertical: 2,
-                                  borderRadius: 12,
-                                  backgroundColor: 'rgba(255, 255, 255, 0.85)',
-                                  borderWidth: 1,
-                                  borderColor: 'rgba(0, 0, 0, 0.1)',
-                                }}
-                              >
-                                <Text style={{ fontSize: 12 }}>{rx.emoji}</Text>
-                                <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748B' }}>
-                                  {rx.count}
-                                </Text>
-                              </TouchableOpacity>
-                            ))}
-                          </>
-                        );
-                      })()}
-                    </View>
-
-                    <Text style={[styles.footerText, { color: '#64748B' }]}>
-                      {formatPostDate(post.postedAt)}
-                    </Text>
+                            </View>
+                            <View style={styles.reactorEmojiBadge}>
+                              <Emoji emoji={emoji} size={10} />
+                            </View>
+                          </View>
+                        ))}
+                        {reactors.length > 5 && (
+                          <View style={[styles.reactorAvatar, styles.reactorMore]}>
+                            <Text style={styles.reactorMoreLabel}>+{reactors.length - 5}</Text>
+                          </View>
+                        )}
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
               );
-            })}
-          </View>
+        }}
+        ListFooterComponent={isFetchingNextPage ? (
+          <ActivityIndicator accessibilityLabel={t.common.loading} color={colors.primary} style={styles.pageLoader} />
+        ) : isFetchNextPageError ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => void fetchNextPage({ cancelRefetch: false })}
+            style={styles.createEmptyBtn}
+          >
+            <Text style={{ color: colors.text }}>{t.common.retry}</Text>
+          </TouchableOpacity>
+        ) : undefined}
+        ListEmptyComponent={isLoading ? (
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+        ) : isError ? (
+          <TouchableOpacity accessibilityRole="button" onPress={() => void refetch()} style={styles.emptyContainer}>
+            <Text style={{ color: colors.text }}>{t.collab.loadNotesError}</Text>
+          </TouchableOpacity>
         ) : (
           <View style={[styles.emptyContainer, { backgroundColor: colors.canvas }]}>
             <Heart size={48} color={isDark ? '#475569' : '#94A3B8'} />
@@ -435,7 +427,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
             </TouchableOpacity>
           </View>
         )}
-      </ScrollView>
+      />
 
       {/* Quick Reaction Popup Modal (Telegram/iMessage style) */}
       <Modal
@@ -553,6 +545,15 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
       </MobileUtilitySheetModal>
 
       {/* Full Emoji Picker Modal */}
+      <MobileReactionListModal
+        visible={reactorsPostId !== null}
+        onClose={() => setReactorsPostId(null)}
+        title={t.moments.reactionsHeader}
+        reactions={posts.find((post) => post.id === reactorsPostId)?.reactors}
+        colors={colors}
+        t={t}
+        isDark={isDark}
+      />
       <FullEmojiPickerModal
         visible={Boolean(fullEmojiTargetPostId)}
         onClose={() => setFullEmojiTargetPostId(null)}
@@ -573,61 +574,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flex: 1,
     backgroundColor: colors.canvas,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.hairline,
-    backgroundColor: colors.surface,
-  },
-  screenTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  screenSub: {
-    fontSize: 11,
-    color: colors.subtle,
-    marginTop: 2,
-  },
-  createBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: webUserRadius.button,
-  },
-  createBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
-  },
   content: {
     paddingHorizontal: 16,
-  },
-  fab: {
-    position: 'absolute',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: 999,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
-    zIndex: 20,
-  },
-  fabText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFF',
   },
   postCard: {
     borderRadius: webUserRadius.surface,
@@ -665,10 +613,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(0,0,0,0.05)',
   },
-  footerText: {
-    fontSize: 10,
-    color: colors.subtle,
-  },
   emptyContainer: {
     flex: 1,
     alignItems: 'center',
@@ -704,54 +648,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    justifyContent: 'flex-end',
-  },
-  modalBackdropTouch: {
-    flex: 1,
-  },
-  appleModalContent: {
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    height: '92%',
-    overflow: 'hidden',
-  },
-  appleNavBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  appleNavBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 4,
-    minWidth: 44,
-  },
-  appleNavTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
-    flex: 1,
-    marginHorizontal: 8,
-  },
-  appleCancelText: {
-    fontSize: 15,
-    fontWeight: '400',
-  },
-  appleAddText: {
-    fontSize: 15,
-    fontWeight: '600',
-    textAlign: 'right',
-  },
-  appleScrollView: {
-    padding: 16,
-  },
   appleGroupCard: {
     borderRadius: webUserRadius.surface,
     padding: 16,
@@ -762,9 +658,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 3,
     elevation: 1,
-  },
-  formGroup: {
-    marginBottom: 12,
   },
   label: {
     fontSize: 12,
@@ -783,10 +676,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-  },
-  themeBtnSelected: {
-    borderWidth: 2,
-    borderColor: '#0F172A',
   },
   themeBtnText: {
     fontSize: 10,
@@ -811,40 +700,65 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginTop: 6,
   },
 
-  reactionBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingTop: 8,
-    marginTop: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+  reactionButton: {
+    padding: 4,
   },
-  reactionBtn: {
+  pageLoader: {
+    paddingVertical: 16,
+  },
+  reactorPreview: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
+    flexShrink: 0,
     paddingVertical: 4,
+    paddingRight: 4,
+  },
+  reactorItem: {
+    position: 'relative',
+    flexShrink: 0,
+  },
+  reactorAvatar: {
+    width: 24,
+    height: 24,
     borderRadius: 12,
-    backgroundColor: isDark ? colors.elevated : 'rgba(255,255,255,0.6)',
+    borderWidth: 1.5,
+    borderColor: colors.surface,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    flexShrink: 0,
   },
-  reactionBtnActive: {
-    backgroundColor: isDark ? colors.surface : '#FFFFFF',
-    borderWidth: 1,
-    borderColor: colors.primary,
+  reactorImage: {
+    width: '100%',
+    height: '100%',
   },
-  reactionEmoji: {
-    fontSize: 14,
-  },
-  reactionCount: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.subtle,
-  },
-  reactionCountActive: {
-    color: colors.primary,
+  reactorInitial: {
+    color: colors.onPrimary,
+    fontSize: 9,
     fontWeight: '700',
+  },
+  reactorMore: {
+    marginLeft: -8,
+    backgroundColor: colors.canvas,
+  },
+  reactorMoreLabel: {
+    color: colors.text,
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  reactorEmojiBadge: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickReactionOverlay: {
     flex: 1,

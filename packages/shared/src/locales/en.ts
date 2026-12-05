@@ -2065,7 +2065,7 @@ export const en: TranslationDictionary = {
     batchDeletePhotosSuccess: 'Removed {count} photos from album',
     selectImageHint: 'Tap to choose from photo library',
     anonymousRemoveAction: 'Remove',
-    anonymousRemoveConfirm: 'Are you sure you want to remove this note from the Circle?',
+    anonymousRemoveConfirm: 'Are you sure you want to remove this note?',
     calendarNoMatchingEvents: 'No matching events found',
     calendarSearchTitle: 'Search events',
     calendarCancelTitle: 'Cancel Event',

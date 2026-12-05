@@ -8749,14 +8749,60 @@
 - **Commit:** 792a5bf
 - **PR:** https://github.com/1440isme/Circle/pull/161
 
+---
 
-## AI-0259: Require consent for invitations to an existing Circle
+## AI-0259: Refine and paginate Words Unsaid
+
+- **Date:** 2026-12-04 16:06:50
+- **Developer:** Ninh Th? M? H?nh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #167 (Epic #21). Covers the follow-up removal permission and performance decisions recorded in the task conversation. Working entries AI-0260 and AI-0261 were consolidated here for this PR.
+- **Purpose:** Show reactor identities inside the Circle, refine the Web and Mobile experience, and reduce feed and reaction refresh work.
+- **Prompt Summary:** Show avatars and emoji for existing and new reactions, preserve anonymous authorship, allow current members to remove notes, and load more notes automatically.
+- **Files Affected:** Circle Tools controller, service and tests, Web and Mobile Words Unsaid views and API clients, shared types, strings and cache tests, backend architecture notes and project memory.
+- **AI-Generated Portion:** API and UI changes, cache helpers, regression coverage, and documentation.
+- **Human Modifications:** The developer confirmed historical reactor visibility, the layouts, member removal permission, automatic pagination and the developer attribution.
+- **Verification Method:** Backend build, 335 backend tests passed with one skipped, 17 shared tests passed, Mobile typecheck, lint for the changed client files, agent map check, and Git whitespace check. Interactive browser/device checks and real PostgreSQL concurrency tests remain pending.
+- **Official Source Checked:** Repository collaboration playbook, cross-cutting gate, permission conventions, and existing Moment, Prisma, Socket.IO and React Query patterns.
+- **Security & License Check:** Circle membership is required for reads and writes. Deletion checks both the Circle and note ID. Author identity stays private. Reactor profiles are read through the authorized API. No new dependency or database migration.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Local checks initially reported an optional array entry, an unused fixture, and an invalid absent footer value.
+  - **Root Cause:** Strict TypeScript settings and the installed FlatList prop contract.
+  - **Resolution / Fix:** Corrected optional access, removed the old owner-only test fixture, and used an undefined footer when absent.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0262: Record Words Unsaid Member Removal Rule in Playbook COL-17
+
+- **Date:** 2026-12-05 00:03 +07:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark
+- **Related Issue:** #167
+- **Purpose:** Record the approved member-removal rule for the Words Unsaid feed in playbook COL-17 so the playbook and the implementation in PR #168 agree.
+- **Prompt Summary:** Peer review of PR #168 flagged that member removal of anonymous notes deviated from COL-17 and the previous OWNER-only implementation; the developer confirmed the rule as an approved product decision and instructed the playbook update and merge.
+- **Files Affected:** `agentic/playbooks/07-circle-collaboration.md`, `docs/ai-usage/log.md`.
+- **AI-Generated Portion:** Review verification (full backend suite, shared tests, typechecks, repository gates) and the COL-17 amendment text citing the decision.
+- **Human Modifications:** Trương Công Bình confirmed the member-removal rule as an approved product decision (2026-12-05) and directed the playbook update and merge.
+- **Verification Method:** Backend Jest 335 passed / 1 skipped, shared tests 17/17, TypeScript clean for backend, web and mobile, repository gates passed during review.
+- **Official Source Checked:** Playbook COL-16/COL-17, Issue #167, PR #168.
+- **Security & License Check:** No code change in this entry; the playbook amendment records a permission rule already implemented and reviewed in PR #168. No dependency added.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/168
+
+---
+
+## AI-0263: Require consent for invitations to an existing Circle
 
 - **Date:** 2026-12-04 22:31:00 +07:00
 - **Developer:** Ninh Thị Mỹ Hạnh
 - **Tool:** Codex
 - **Model:** GPT-6
-- **Related Issue:** #169
+- **Related Issue:** #169 (Parent Epic: #19)
 - **Purpose:** Prevent direct membership changes from Circle management before the selected user accepts.
 - **Prompt Summary:** Send a recipient-bound notification on Web and Mobile. Create the issue branch before editing.
 - **Files Affected:** Circle and notification backend modules and tests, Web and Mobile notification screens and Circle query hooks, shared locale files, capability documentation, and the daily project memory.
@@ -8772,18 +8818,18 @@
 - **Follow-up:** Updated the invitation confirmation and standardized Vietnamese user-facing group terminology.
 - **Bilingual follow-up:** Matched Web and Mobile invitation copy and localized push payloads using the language registered by each device. A mocked Expo test verifies both languages in a single batch. The first test compile caught unchecked array access, which was corrected before rerunning all 64 tests.
 - **Terminology correction:** Restored the original Circle terminology in both languages per user request, retaining the invitation confirmation and per-device localization.
-- **Commit:** bfccd34 (flow), 1d43609 (Vietnamese copy), 4a201e5 (bilingual delivery); terminology correction pending
-- **PR:** Pending
+- **Commit:** bfccd34, 1d43609, 4a201e5, c95ce1e
+- **PR:** https://github.com/1440isme/Circle/pull/170
 
 ---
 
-## AI-0260: Hoàn thiện Circle Settings, Quy tắc truy cập dữ liệu nhóm (soft membership), Realtime & Link tham gia (#169)
+## AI-0264: Hoàn thiện Circle Settings, Quy tắc truy cập dữ liệu nhóm (soft membership), Realtime & Link tham gia (#169)
 
 - **Date:** 2026-12-05 16:33:00
 - **Developer:** Ninh Thị Mỹ Hạnh
 - **Tool:** Antigravity IDE
 - **Model:** Gemini
-- **Related Issue:** #169
+- **Related Issue:** #169 (Parent Epic: #19)
 - **Purpose:** Đồng bộ và hoàn thiện toàn bộ luồng Tạo nhóm, Tham gia nhóm (link mời + preview công khai), Cài đặt nhóm (Web & Mobile parity), quy tắc truy cập dữ liệu nhóm theo trạng thái thành viên `ACTIVE`/`LEFT`/`REMOVED` kèm lịch sử tham gia, thông báo & đồng bộ realtime khi kick/rời nhóm/chuyển quyền/duyệt tham gia, dọn code chết và tối ưu truy vấn DB/cache.
 - **Prompt Summary:** Tinh chỉnh UI/UX Cài đặt Vòng tròn (Web & Mobile), đồng bộ quy tắc truy cập dữ liệu nhóm (không xóa cứng thành viên, bảo toàn dữ liệu, thu hồi API & WebSocket khi rời/bị kick, khôi phục khi tham gia lại), bổ sung thông báo và realtime khi kick/rời/duyệt/chuyển quyền, hiển thị hộp thoại khi bị xóa khỏi nhóm, tạo trang `/join/[code]` + API `GET /circles/invite-preview/:code`, đồng bộ shared invite helpers và dọn code thừa.
 - **Files Affected:**
@@ -8848,10 +8894,10 @@
 - **Official Source Checked:** Prisma schema/migration docs, NestJS WebSockets Gateway docs, Next.js App Router dynamic routes, Expo Router deep linking.
 - **Security & License Check:** Không chứa secrets/credentials/tokens; không thêm thư viện GPL; quyền truy cập dữ liệu Circle được kiểm tra bắt buộc bằng `status: MemberStatus.ACTIVE` ở Backend REST, WebSocket và private media storage.
 - **AI Errors / Hallucinations Found:**
-  - **Error Description:** Trong lần đầu viết `getInvitePreview`, AI dùng nhầm tên trường `isRevoked` và `usedCount` thay vì `useCount` (và quên rebuild `packages/shared/dist` trước khi chạy Jest).
-  - **Root Cause:** Không đối chiếu trực tiếp `CircleInvite` model trong `schema.prisma` trước khi chọn field.
-  - **Resolution / Fix:** Đã sửa dùng đúng `useCount` (mã bị thu hồi bị xóa cứng nên trả `NotFoundException`), rebuild `@circle/types` và `@circle/shared`, và xác nhận toàn bộ 62/62 test trong `circles` pass.
-- **Commit:** Pending
-- **PR:** Pending
+  - **Error Description:** Trong lần đầu viết `getInvitePreview`, AI dùng nhầm tên trường `isRevoked` và `usedCount` thay vì `useCount` (và quên rebuild `packages/shared/dist` trước khi chạy Jest); ngoài ra `segmentsRef.current[1]` ở Mobile `app/_layout.tsx:76` gây lỗi TS2493 khi check với `-p apps/mobile/tsconfig.json`.
+  - **Root Cause:** Không đối chiếu trực tiếp `CircleInvite` model trong `schema.prisma` và kiểu tuple trả về từ `useSegments()`.
+  - **Resolution / Fix:** Đã sửa dùng đúng `useCount`, rebuild `@circle/types` & `@circle/shared`, ép kiểu `(segmentsRef.current as string[])[1]`, và xác nhận toàn bộ test & typecheck pass 0 lỗi.
+- **Commit:** ae5305d
+- **PR:** https://github.com/1440isme/Circle/pull/170
 
 ---
