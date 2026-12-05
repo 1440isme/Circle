@@ -8936,7 +8936,7 @@
 ## AI-0265: Redesign Mobile Home Overview UI, Quick Moment Capture, 7-Day Mini Calendar & Active-Call Parsing Fix (#171)
 
 - **Date:** 2026-12-06 00:37:00
-- **Developer:** Trương Công Bình
+- **Developer:** Ninh Thị Mỹ Hạnh
 - **Tool:** Antigravity IDE
 - **Model:** Gemini 4 Neon (Medium)
 - **Related Issue:** #171
