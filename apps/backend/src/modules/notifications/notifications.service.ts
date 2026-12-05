@@ -1,5 +1,6 @@
+import type { Locale } from '@circle/shared';
 import { BadRequestException, Injectable, NotFoundException, ForbiddenException, Inject, forwardRef, Logger } from '@nestjs/common';
-import { Notification, Prisma } from '@prisma/client';
+import { MemberStatus, Notification, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import { PushNotificationService } from './push-notification.service';
@@ -84,7 +85,7 @@ export class NotificationsService {
 
   async getCircleSettings(userId: string, circleId: string) {
     const member = await this.prisma.circleMember.findFirst({
-      where: { circleId, userId, circle: { deletedAt: null } },
+      where: { circleId, userId, status: MemberStatus.ACTIVE, circle: { deletedAt: null } },
       select: { notificationLevel: true, mutedUntil: true },
     });
     if (!member) throw new NotFoundException('Circle membership not found');
@@ -251,7 +252,7 @@ export class NotificationsService {
   /**
    * Register or refresh device push token (upsert per deviceId)
    */
-  async registerDeviceToken(userId: string, dto: RegisterDeviceTokenDto) {
+  async registerDeviceToken(userId: string, dto: RegisterDeviceTokenDto, locale: Locale = 'vi') {
     // Invalidate any other user's active token on this same physical device (NOT-09)
     await this.prisma.deviceToken.updateMany({
       where: {
@@ -287,6 +288,7 @@ export class NotificationsService {
       },
     });
 
+    await this.pushService.setDeviceLocale(device.id, locale);
     return device;
   }
 

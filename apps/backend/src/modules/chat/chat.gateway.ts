@@ -11,6 +11,7 @@ import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Injectable, Logger } from '@nestjs/common';
+import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 
 @WebSocketGateway({
@@ -88,9 +89,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       }
       this.userSockets.get(userId)!.add(client.id);
 
-      // Join all circle rooms user is a member of & notify circles
+      // Join all circle rooms user is an ACTIVE member of & notify circles
       const memberships = await this.prisma.circleMember.findMany({
-        where: { userId },
+        where: { userId, status: MemberStatus.ACTIVE },
         select: { circleId: true },
       });
 
@@ -128,7 +129,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         // Fetch user circles to broadcast offline status
         try {
           const memberships = await this.prisma.circleMember.findMany({
-            where: { userId },
+            where: { userId, status: MemberStatus.ACTIVE },
             select: { circleId: true },
           });
 
@@ -159,9 +160,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.userId;
     if (!userId) return { success: false, error: 'Unauthorized' };
 
-    // Find all members of circle
+    // Find all ACTIVE members of circle
     const members = await this.prisma.circleMember.findMany({
-      where: { circleId: data.circleId },
+      where: { circleId: data.circleId, status: MemberStatus.ACTIVE },
       select: { userId: true },
     });
 
@@ -197,7 +198,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         circle: {
           include: {
             members: {
-              where: { userId },
+              where: { userId, status: MemberStatus.ACTIVE },
             },
           },
         },
@@ -233,6 +234,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     const userId = client.data.userId;
     if (!data?.channelId || !userId) return;
+    if (!client.rooms.has(`channel:${data.channelId}`)) return;
 
     const resolvedName =
       data.userName?.trim() ||
@@ -344,14 +346,76 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   @SubscribeMessage('circle:update-theme')
   async handleUpdateCircleTheme(
-    @ConnectedSocket() _client: Socket,
+    @ConnectedSocket() client: Socket,
     @MessageBody() data: { circleId: string; themeColor: string },
   ) {
-    if (!data?.circleId || !data?.themeColor) return;
+    const userId = client.data.userId;
+    if (!userId || !data?.circleId || !data?.themeColor) return;
+    const member = await this.prisma.circleMember.findFirst({
+      where: { circleId: data.circleId, userId, status: MemberStatus.ACTIVE },
+      select: { id: true },
+    });
+    if (!member) return;
     this.server?.to(`circle:${data.circleId}`).emit('circle:theme_updated', {
       circleId: data.circleId,
       themeColor: data.themeColor,
     });
+  }
+
+  /**
+   * Revokes all realtime Circle & Channel rooms from a user who left or was removed.
+   */
+  async revokeUserFromCircle(
+    circleId: string,
+    userId: string,
+    reason: 'REMOVED' | 'LEFT' = 'REMOVED',
+    circleName?: string,
+  ) {
+    if (!this.server) return;
+    try {
+      const channels = await this.prisma.channel.findMany({
+        where: { circleId },
+        select: { id: true },
+      });
+      const sockets = await this.server.in(`user:${userId}`).fetchSockets();
+      for (const socket of sockets) {
+        socket.leave(`circle:${circleId}`);
+        for (const ch of channels) {
+          socket.leave(`channel:${ch.id}`);
+        }
+      }
+      this.server.to(`user:${userId}`).emit('circle:membership-revoked', {
+        circleId,
+        reason,
+        ...(circleName ? { circleName } : {}),
+      });
+    } catch (err: any) {
+      this.logger.warn(`Failed to revoke socket rooms for user ${userId} in circle ${circleId}: ${err?.message}`);
+    }
+  }
+
+  /**
+   * Grants realtime Circle room access to connected sockets when a user joins or is re-added.
+   */
+  async grantUserToCircle(circleId: string, userId: string) {
+    if (!this.server) return;
+    try {
+      const sockets = await this.server.in(`user:${userId}`).fetchSockets();
+      for (const socket of sockets) {
+        socket.join(`circle:${circleId}`);
+      }
+      this.server.to(`user:${userId}`).emit('circle:membership-granted', { circleId });
+    } catch (err: any) {
+      this.logger.warn(`Failed to grant socket room for user ${userId} in circle ${circleId}: ${err?.message}`);
+    }
+  }
+
+  /**
+   * Notifies all connected ACTIVE members in a Circle that membership/roles/requests changed.
+   */
+  emitCircleMembersUpdated(circleId: string, reason: string) {
+    if (!this.server) return;
+    this.server.to(`circle:${circleId}`).emit('circle:members-updated', { circleId, reason });
   }
 
   broadcastWheelSpun(circleId: string, payload: any) {

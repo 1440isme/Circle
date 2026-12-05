@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
 import {
   Modal,
@@ -18,36 +18,20 @@ import {
   X,
   Globe,
   Lock,
-  Search,
-  Check,
   AlertCircle,
-  UserPlus,
-  History,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
-import { useAuthStore } from '../../stores/auth.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useCreateCircleMutation } from '../../hooks/use-circle-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
-import { createCircleSchemas } from '@circle/shared';
+import { CIRCLE_MAX_MEMBERS, createCircleSchemas } from '@circle/shared';
 import { PublicUserEntity } from '@circle/types';
-import { getStorageItem, setStorageItem } from '../../services/storage';
-import { searchPublicUsersApi } from '../../services/api';
-
-const getRecentSearchesKey = (userId?: string) =>
-  userId ? `circle_recent_user_searches_${userId}` : 'circle_recent_user_searches';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+import { CircleMemberPicker } from './CircleMemberPicker';
 
 export function CreateCircleModal() {
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
-  const user = useAuthStore((s) => s.user);
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const isDark = resolvedTheme === 'dark';
@@ -61,113 +45,21 @@ export function CreateCircleModal() {
   const [name, setName] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState<PublicUserEntity[]>([]);
-  const [friendSearch, setFriendSearch] = useState('');
-  const [searchResults, setSearchResults] = useState<PublicUserEntity[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [recentUsers, setRecentUsers] = useState<PublicUserEntity[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const searchTimerRef = useRef<NodeJS.Timeout | null>(null);
   const createCircleMutation = useCreateCircleMutation();
 
   const handleClose = () => {
     setName('');
     setIsPrivate(false);
     setSelectedUsers([]);
-    setFriendSearch('');
-    setSearchResults([]);
-    setIsSearching(false);
     setFieldErrors({});
     setServerError(null);
     setVisible(false);
   };
 
   const edgePan = useEdgeSwipeDismiss({ onDismiss: handleClose });
-
-  useEffect(() => {
-    if (visible) {
-      getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
-        if (raw) {
-          try {
-            setRecentUsers(JSON.parse(raw));
-          } catch {}
-        } else {
-          setRecentUsers([]);
-        }
-      });
-    }
-  }, [visible, user?.id]);
-
-  useEffect(() => {
-    const q = friendSearch.trim();
-    if (!q) {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
-
-    setIsSearching(true);
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    searchTimerRef.current = setTimeout(async () => {
-      try {
-        const res = await searchPublicUsersApi(q);
-        setSearchResults(res || []);
-      } catch {
-        setSearchResults([]);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 250);
-
-    return () => {
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    };
-  }, [friendSearch]);
-
-  const handleToggleUser = (targetUser: PublicUserEntity) => {
-    setSelectedUsers((prev) => {
-      const exists = prev.some((u) => u.id === targetUser.id);
-      if (exists) {
-        return prev.filter((u) => u.id !== targetUser.id);
-      } else {
-        if (prev.length >= 99) {
-          setServerError(locale === 'vi' ? 'Bạn chỉ có thể chọn tối đa 99 thành viên' : 'You can select up to 99 members');
-          return prev;
-        }
-        getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
-          let list: PublicUserEntity[] = [];
-          if (raw) {
-            try {
-              list = JSON.parse(raw);
-            } catch {}
-          }
-          const updated = [targetUser, ...list.filter((u) => u.id !== targetUser.id)].slice(0, 8);
-          setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
-          setRecentUsers(updated);
-        });
-        return [...prev, targetUser];
-      }
-    });
-    if (fieldErrors.name) {
-      setFieldErrors((prev) => ({ ...prev, name: '' }));
-    }
-  };
-
-  const handleRemoveSelected = (userId: string) => {
-    setSelectedUsers((prev) => prev.filter((u) => u.id !== userId));
-  };
-
-  const handleRemoveRecent = (userId: string) => {
-    const updated = recentUsers.filter((u) => u.id !== userId);
-    setRecentUsers(updated);
-    setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
-  };
-
-  const handleClearAllRecent = () => {
-    setRecentUsers([]);
-    setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify([]));
-  };
 
   const selectedFriendIds = selectedUsers.map((u) => u.id);
 
@@ -180,6 +72,7 @@ export function CreateCircleModal() {
       name: name.trim(),
       ...(selectedFriendIds.length > 0 ? { memberIds: selectedFriendIds } : {}),
       isPrivate,
+      maxMembers: CIRCLE_MAX_MEMBERS,
     };
 
     const validationResult = createCircleSchema.safeParse(payload);
@@ -203,7 +96,7 @@ export function CreateCircleModal() {
     }
   };
 
-  const canSubmit = name.trim().length >= 2 && selectedFriendIds.length <= 99;
+  const canSubmit = name.trim().length >= 2 && selectedFriendIds.length <= CIRCLE_MAX_MEMBERS - 1;
 
   return (
     <Modal
@@ -348,270 +241,23 @@ export function CreateCircleModal() {
             </View>
 
             {/* Field: Member Selector */}
-            <View style={styles.formGroup}>
-              <View style={styles.labelRow}>
-                <View style={styles.friendSectionHeader}>
-                  <UserPlus size={16} color={colors.sage} />
-                  <Text style={[styles.label, { color: colors.text }]}>
-                    {t.circle.selectFriendsLabel}
-                  </Text>
-                </View>
-                {selectedUsers.length > 0 && (
-                  <View style={[styles.counterBadge, { backgroundColor: colors.primary }]}>
-                    <Text style={[styles.counterText, { color: colors.onPrimary }]}>
-                      {selectedUsers.length}
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {/* Selected Members Chips */}
-              {selectedUsers.length > 0 && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.selectedChipsScroll}
-                >
-                  {selectedUsers.map((u) => (
-                    <View
-                      key={u.id}
-                      style={[
-                        styles.selectedChip,
-                        { backgroundColor: colors.surface, borderColor: colors.hairline },
-                      ]}
-                    >
-                      <Text style={[styles.selectedChipText, { color: colors.text }]}>
-                        {u.displayName}
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() => handleRemoveSelected(u.id)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      >
-                        <X size={12} color={colors.subtle} />
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-                </ScrollView>
-              )}
-
-              {/* Member Search Input */}
-              <View
-                style={[
-                  styles.searchBar,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.hairline,
-                  },
-                ]}
-              >
-                <Search size={16} color={colors.subtle} />
-                <TextInput
-                  value={friendSearch}
-                  onChangeText={setFriendSearch}
-                  placeholder={t.circle.friendsSearchPlaceholder}
-                  placeholderTextColor={colors.subtle}
-                  style={[styles.searchInput, { color: colors.text }]}
-                />
-                {friendSearch.length > 0 && (
-                  <TouchableOpacity onPress={() => setFriendSearch('')}>
-                    <X size={16} color={colors.subtle} />
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {/* Member List / Recent Searches */}
-              {friendSearch.trim().length > 0 ? (
-                isSearching ? (
-                  <ActivityIndicator
-                    style={{ marginVertical: 16 }}
-                    color={colors.sage}
-                  />
-                ) : searchResults.length === 0 ? (
-                  <View style={[styles.emptyFriendsBox, { backgroundColor: colors.wash }]}>
-                    <Text style={[styles.emptyFriendsText, { color: colors.subtle }]}>
-                      {t.circle.noFriendsFound}
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={styles.friendListContainer}>
-                    {searchResults.map((f) => {
-                      const isSelected = selectedUsers.some((u) => u.id === f.id);
-                      return (
-                        <TouchableOpacity
-                          key={f.id}
-                          activeOpacity={0.75}
-                          onPress={() => handleToggleUser(f)}
-                          style={[
-                            styles.friendItem,
-                            {
-                              backgroundColor: isSelected
-                                ? `${colors.sage}12`
-                                : colors.surface,
-                              borderColor: isSelected
-                                ? colors.sage
-                                : colors.hairline,
-                            },
-                          ]}
-                        >
-                          <View style={styles.friendLeft}>
-                            <View
-                              style={[
-                                styles.avatarPlaceholder,
-                                { backgroundColor: colors.wash },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.avatarText,
-                                  { color: colors.sage },
-                                ]}
-                              >
-                                {getInitials(f.displayName)}
-                              </Text>
-                            </View>
-                            <View style={styles.friendInfo}>
-                              <Text
-                                numberOfLines={1}
-                                style={[styles.friendName, { color: colors.text }]}
-                              >
-                                {f.displayName}
-                              </Text>
-                              <Text
-                                numberOfLines={1}
-                                style={[styles.friendHandle, { color: colors.sage }]}
-                              >
-                                @{f.handle}
-                              </Text>
-                            </View>
-                          </View>
-
-                          <View
-                            style={[
-                              styles.checkbox,
-                              {
-                                borderColor: isSelected
-                                  ? colors.primary
-                                  : colors.subtle,
-                                backgroundColor: isSelected
-                                  ? colors.primary
-                                  : 'transparent',
-                              },
-                            ]}
-                          >
-                            {isSelected && <Check size={14} color={colors.onPrimary} />}
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+            <CircleMemberPicker
+              label={t.circle.selectFriendsLabel}
+              selectedUsers={selectedUsers}
+              onChange={(users) => {
+                setSelectedUsers(users);
+                if (fieldErrors.name) {
+                  setFieldErrors((prev) => ({ ...prev, name: '' }));
+                }
+              }}
+              maxSelectable={CIRCLE_MAX_MEMBERS - 1}
+              onLimitReached={() =>
+                setServerError(
+                  t.circle.memberSelectionLimit.replace('{max}', String(CIRCLE_MAX_MEMBERS - 1)),
                 )
-              ) : recentUsers.length > 0 ? (
-                <View style={{ gap: 8 }}>
-                  <View style={styles.recentHeader}>
-                    <View style={styles.recentHeaderLeft}>
-                      <History size={13} color={colors.subtle} />
-                      <Text style={[styles.recentHeaderText, { color: colors.subtle }]}>
-                        {t.circle.recentSearches}
-                      </Text>
-                    </View>
-                    <TouchableOpacity onPress={handleClearAllRecent}>
-                      <Text style={[styles.recentClearText, { color: colors.sage }]}>
-                        {t.circle.clearRecentSearches}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  <View style={styles.friendListContainer}>
-                    {recentUsers.map((f) => {
-                      const isSelected = selectedUsers.some((u) => u.id === f.id);
-                      return (
-                        <TouchableOpacity
-                          key={f.id}
-                          activeOpacity={0.75}
-                          onPress={() => handleToggleUser(f)}
-                          style={[
-                            styles.friendItem,
-                            {
-                              backgroundColor: isSelected
-                                ? `${colors.sage}12`
-                                : colors.surface,
-                              borderColor: isSelected
-                                ? colors.sage
-                                : colors.hairline,
-                            },
-                          ]}
-                        >
-                          <View style={styles.friendLeft}>
-                            <View
-                              style={[
-                                styles.avatarPlaceholder,
-                                { backgroundColor: colors.wash },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.avatarText,
-                                  { color: colors.sage },
-                                ]}
-                              >
-                                {getInitials(f.displayName)}
-                              </Text>
-                            </View>
-                            <View style={styles.friendInfo}>
-                              <Text
-                                numberOfLines={1}
-                                style={[styles.friendName, { color: colors.text }]}
-                              >
-                                {f.displayName}
-                              </Text>
-                              <Text
-                                numberOfLines={1}
-                                style={[styles.friendHandle, { color: colors.sage }]}
-                              >
-                                @{f.handle}
-                              </Text>
-                            </View>
-                          </View>
-
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                            <TouchableOpacity
-                              onPress={() => handleRemoveRecent(f.id)}
-                              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                              style={styles.removeRecentBtn}
-                            >
-                              <X size={14} color={colors.subtle} />
-                            </TouchableOpacity>
-
-                            <View
-                              style={[
-                                styles.checkbox,
-                                {
-                                  borderColor: isSelected
-                                    ? colors.primary
-                                    : colors.subtle,
-                                  backgroundColor: isSelected
-                                    ? colors.primary
-                                    : 'transparent',
-                                },
-                              ]}
-                            >
-                              {isSelected && <Check size={14} color={colors.onPrimary} />}
-                            </View>
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-              ) : (
-                <View style={[styles.emptyFriendsBox, { backgroundColor: colors.wash }]}>
-                  <Search size={18} color={colors.subtle} style={{ opacity: 0.5, marginBottom: 4 }} />
-                  <Text style={[styles.emptyFriendsText, { color: colors.subtle }]}>
-                    {t.circle.searchPrompt}
-                  </Text>
-                </View>
-              )}
-            </View>
+              }
+              isOpen={visible}
+            />
           </ScrollView>
 
           {/* Action Buttons */}

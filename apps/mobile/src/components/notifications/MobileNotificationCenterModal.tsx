@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   View,
@@ -196,12 +197,16 @@ export function MobileNotificationCenterModal({
 
   const handleJoinFromInvite = async (item: NotificationEntity) => {
     const inviteCode = item.metadata?.inviteCode as string | undefined;
-    if (!inviteCode) return;
+    const recipientBound = item.metadata?.recipientBoundInvite === true;
+    if ((!inviteCode && !recipientBound) || isJoiningInvite) return;
+    const path = recipientBound
+      ? `/circles/member-invitations/${encodeURIComponent(item.id)}/accept`
+      : '/circles/join';
     setIsJoiningInvite(item.id);
     try {
-      const res = await mobileApiRequest<any>('/circles/join', {
+      const res = await mobileApiRequest<any>(path, {
         method: 'POST',
-        body: JSON.stringify({ inviteCode }),
+        ...(recipientBound ? {} : { body: JSON.stringify({ inviteCode }) }),
       });
       await queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
       if (!item.isRead) void handleMarkAsRead(item);
@@ -213,8 +218,8 @@ export function MobileNotificationCenterModal({
           params: { id: res.data.id, tab: 'chat' },
         });
       }
-    } catch (err) {
-      console.error('Failed to join from invite:', err);
+    } catch {
+      Alert.alert(t.acceptInviteError);
     } finally {
       setIsJoiningInvite(null);
     }
@@ -222,6 +227,10 @@ export function MobileNotificationCenterModal({
 
   // Tap handler: read and navigate
   const handleItemPress = (item: NotificationEntity) => {
+    if (item.type === NotificationType.CIRCLE_INVITE && item.metadata?.recipientBoundInvite === true) {
+      if (!item.isRead) void handleMarkAsRead(item);
+      return;
+    }
     if (item.type === NotificationType.CIRCLE_INVITE && item.metadata?.inviteCode) {
       void handleJoinFromInvite(item);
       return;
@@ -472,7 +481,7 @@ export function MobileNotificationCenterModal({
                       {((item.metadata?.circleId || item.metadata?.accountStatus || item.metadata?.supportEvent || item.metadata?.moderationEvent) ? getNotificationText(item.type, item.metadata, locale)?.content : null) ?? item.content}
                     </Text>
 
-                    {item.type === NotificationType.CIRCLE_INVITE && item.metadata?.inviteCode ? (
+                    {item.type === NotificationType.CIRCLE_INVITE && (item.metadata?.inviteCode || item.metadata?.recipientBoundInvite === true) ? (
                       <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center' }}>
                         <TouchableOpacity
                           activeOpacity={0.8}
@@ -492,7 +501,7 @@ export function MobileNotificationCenterModal({
                             <ActivityIndicator size="small" color={colors.onPrimary} />
                           )}
                           <Text style={{ fontSize: 12, fontWeight: '700', color: colors.onPrimary }}>
-                            {rootT.circle.joinCircleBtn || 'Tham gia'}
+                            {rootT.circle.joinCircleBtn}
                           </Text>
                         </TouchableOpacity>
                       </View>

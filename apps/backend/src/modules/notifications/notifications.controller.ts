@@ -5,11 +5,13 @@ import {
   Patch,
   Delete,
   Body,
+  Headers,
   Param,
   Query,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { resolveLocale } from '@circle/shared';
 import { NotificationsService } from './notifications.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthUserData, UpdateCircleNotificationSettingsInput } from '@circle/types';
@@ -101,8 +103,10 @@ export class DevicesController {
   async registerPushToken(
     @CurrentUser() user: AuthUserData,
     @Body() dto: RegisterDeviceTokenDto,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    const data = await this.notificationsService.registerDeviceToken(user.id, dto);
+    const data = await this.notificationsService.registerDeviceToken(user.id, dto, resolveLocale(circleLocale, acceptLanguage));
     return {
       success: true,
       data,

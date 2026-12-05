@@ -3,7 +3,6 @@ import {
   X,
   User,
   Check,
-  Image as ImageIcon,
   Loader2,
   Camera,
   Pencil,
@@ -24,15 +23,6 @@ interface EditProfileModalProps {
 }
 
 type ModalMode = 'view' | 'edit' | 'avatar';
-
-const AVATAR_PRESETS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=400&q=80',
-];
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -67,7 +57,6 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
   const [bio, setBio] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
-  const [showCustomUrlInput, setShowCustomUrlInput] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -130,7 +119,6 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
       }
       setSuccessMessage(null);
       setErrorMessage(null);
-      setShowCustomUrlInput(false);
       setMode('view');
     }
   }, [user, isOpen]);
@@ -374,94 +362,35 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
                       {currentInitials}
                     </span>
                   )}
+                  {isUploading && (
+                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                      <Loader2 className="h-5 w-5 animate-spin text-white" />
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Danh sách ảnh chọn nhanh */}
-              <div className="w-full">
-                <p className="text-xs font-semibold text-circle-slate dark:text-circle-dark-muted text-center mb-2">
-                  {t.auth.quickAvatarChoose}
-                </p>
-                <div className="flex items-center justify-center gap-2 flex-wrap">
-                  {/* Mặc định viết tắt */}
-                  <button
-                    type="button"
-                    onClick={() => setAvatarUrl('')}
-                    className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-bold transition-all ${
-                      !avatarUrl
-                        ? 'border-circle-primary ring-2 ring-circle-primary/30 bg-circle-primary text-circle-charcoal'
-                        : 'border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-elevated text-circle-slate dark:text-circle-dark-muted'
-                    }`}
-                    title={t.circle.defaultInitialsPreset}
-                  >
-                    {currentInitials}
-                  </button>
-
-                  {AVATAR_PRESETS.map((preset, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setAvatarUrl(preset)}
-                      className={`relative h-9 w-9 rounded-full overflow-hidden border transition-all ${
-                        avatarUrl === preset
-                          ? 'border-circle-primary ring-2 ring-circle-primary/40 scale-105'
-                          : 'border-circle-hairline dark:border-circle-dark-hairline opacity-75 hover:opacity-100'
-                      }`}
-                    >
-                      <img src={preset} alt={`Preset ${idx + 1}`} className="h-full w-full object-cover" />
-                    </button>
-                  ))}
-
-                  {/* Nút tải ảnh từ thiết bị lên Cloudflare R2 */}
-                  <button
-                    type="button"
-                    onClick={() => avatarFileInputRef.current?.click()}
-                    disabled={isUploading}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-elevated text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all"
-                    title={t.circle.uploadFromDevice}
-                  >
-                    {isUploading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-sage dark:text-circle-dark-primary" />
-                    ) : (
-                      <Upload className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowCustomUrlInput(!showCustomUrlInput)}
-                    className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-all ${
-                      showCustomUrlInput
-                        ? 'border-circle-primary bg-circle-primary/20 text-circle-sage dark:text-circle-dark-primary'
-                        : 'border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-elevated text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white'
-                    }`}
-                    title={t.circle.customUrlPreset}
-                  >
-                    <ImageIcon className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <input
-                  ref={avatarFileInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handleAvatarFileUpload}
-                />
-
-                {/* Nhập URL ảnh tự do */}
-                {showCustomUrlInput && (
-                  <div className="mt-3 animate-fadeIn">
-                    <input
-                      type="url"
-                      value={avatarUrl}
-                      onChange={(e) => setAvatarUrl(e.target.value)}
-                      placeholder="https://example.com/avatar.jpg"
-                      className="w-full rounded-lg border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas px-3 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate dark:placeholder:text-circle-dark-muted focus:border-circle-sage focus:outline-none transition-all"
-                    />
-                  </div>
+              <button
+                type="button"
+                onClick={() => avatarFileInputRef.current?.click()}
+                disabled={isUploading}
+                className="inline-flex items-center gap-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-elevated px-4 py-2 text-xs font-semibold text-circle-charcoal dark:text-white hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all disabled:opacity-50"
+              >
+                {isUploading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-sage dark:text-circle-dark-primary" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary" />
                 )}
-              </div>
+                <span>{t.circle.uploadFromDevice}</span>
+              </button>
+
+              <input
+                ref={avatarFileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleAvatarFileUpload}
+              />
             </div>
 
             {/* Nút lưu avatar */}

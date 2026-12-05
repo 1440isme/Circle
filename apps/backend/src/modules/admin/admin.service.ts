@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { MemberStatus, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
@@ -154,7 +154,7 @@ export class AdminService {
   async circleDetails(id: string) {
     const circle = await this.prisma.circle.findUnique({ where: { id }, select: {
       id: true, name: true, handle: true, deletedAt: true, createdAt: true, updatedAt: true, isPrivate: true,
-      members: { take: 50, orderBy: { joinedAt: 'asc' }, select: { role: true, joinedAt: true, user: { select: { id: true, email: true, profile: { select: { displayName: true } } } } } },
+      members: { where: { status: MemberStatus.ACTIVE }, take: 50, orderBy: { joinedAt: 'asc' }, select: { role: true, joinedAt: true, user: { select: { id: true, email: true, profile: { select: { displayName: true } } } } } },
     } });
     if (!circle) throw new NotFoundException();
     const moderationCases = await this.prisma.moderationCase.count({ where: { circleId: id } });

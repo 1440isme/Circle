@@ -55,7 +55,7 @@ export default function CirclesTab() {
   const handleOpenManage = (circle: CircleListItem, e?: any) => {
     e?.stopPropagation?.();
     setActiveCircle(circle);
-    setManageModalVisible(true, 'info');
+    setManageModalVisible(true, 'menu');
   };
 
   const handleSelectCircle = (circle: CircleListItem) => {

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Platform,
@@ -144,7 +144,28 @@ export default function TabsLayout() {
   const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
   const setCircleCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
   const setAddCircleModalVisible = useCircleStore((s) => s.setAddCircleModalVisible);
-  const { data: myCircles = [] } = useMyCirclesQuery();
+  const setManageModalVisible = useCircleStore((s) => s.setManageModalVisible);
+  const { data: myCircles = [], isLoading: isLoadingCircles } = useMyCirclesQuery();
+
+  useEffect(() => {
+    if (!activeCircle || isLoadingCircles) return;
+    const latest = myCircles.find((c) => c.id === activeCircle.id);
+    if (!latest) {
+      setManageModalVisible(false);
+      setActiveCircle(null);
+      return;
+    }
+    if (
+      latest.role !== activeCircle.role ||
+      latest.name !== activeCircle.name ||
+      latest.avatarUrl !== activeCircle.avatarUrl ||
+      latest.memberCount !== activeCircle.memberCount ||
+      latest.maxMembers !== activeCircle.maxMembers ||
+      latest.isPrivate !== activeCircle.isPrivate
+    ) {
+      setActiveCircle(latest);
+    }
+  }, [activeCircle, myCircles, isLoadingCircles, setActiveCircle, setManageModalVisible]);
 
   const targetCircle = myCircles.find(({ id }) => id === activeCircle?.id) ?? myCircles[0];
 

@@ -16,7 +16,7 @@ import {
 import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Image as ImageIcon, AlertCircle, CheckCircle2 } from 'lucide-react-native';
+import { X, Camera, AlertCircle, CheckCircle2 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
@@ -28,15 +28,6 @@ interface EditProfileModalProps {
   initialMode?: 'edit' | 'avatar';
   onClose: () => void;
 }
-
-const AVATAR_PRESETS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=400&q=80',
-  'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=400&q=80',
-];
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -59,7 +50,6 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
   const [bio, setBio] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
-  const [showCustomUrlInput, setShowCustomUrlInput] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
@@ -83,7 +73,6 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
       } else {
         setDateOfBirth('');
       }
-      setShowCustomUrlInput(false);
       setMode(initialMode);
     }
   }, [user, visible, initialMode]);
@@ -240,86 +229,25 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
                 <Text style={[styles.avatarInitials, { color: colors.text }]}>{initials}</Text>
               )}
             </View>
-            <Text style={[styles.avatarSectionTitle, { color: colors.subtle }]}>
-              {t.auth.quickAvatarChoose}
-            </Text>
 
-            {/* Avatar Presets Bar */}
-            <View style={styles.presetsRow}>
-              {/* Default Initials Option */}
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => setAvatarUrl('')}
-                style={[
-                  styles.presetBtn,
-                  {
-                    backgroundColor: !avatarUrl ? colors.primary : colors.wash,
-                    borderColor: !avatarUrl ? colors.primary : colors.hairline,
-                  },
-                ]}
-              >
-                <Text style={[styles.presetInitials, { color: !avatarUrl ? colors.onPrimary : colors.subtle }]}>
-                  {initials}
-                </Text>
-              </TouchableOpacity>
-
-              {AVATAR_PRESETS.map((preset, idx) => {
-                const isSelected = avatarUrl === preset;
-                return (
-                  <TouchableOpacity
-                    key={idx}
-                    activeOpacity={0.8}
-                    onPress={() => setAvatarUrl(preset)}
-                    style={[
-                      styles.presetBtn,
-                      { borderColor: isSelected ? colors.sage : colors.hairline },
-                      isSelected && { borderWidth: 2.5 },
-                    ]}
-                  >
-                    <RNImage source={{ uri: preset }} style={styles.presetThumb} resizeMode="cover" />
-                  </TouchableOpacity>
-                );
-              })}
-
-              {/* Custom URL Toggle Button */}
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => setShowCustomUrlInput(!showCustomUrlInput)}
-                style={[
-                  styles.presetBtn,
-                  {
-                    backgroundColor: showCustomUrlInput ? `${colors.sage}22` : colors.wash,
-                    borderColor: showCustomUrlInput ? colors.sage : colors.hairline,
-                  },
-                ]}
-              >
-                <ImageIcon size={14} color={showCustomUrlInput ? colors.sage : colors.subtle} />
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity accessibilityRole="button" disabled={isSubmitting} onPress={pickAvatar}>
-              <Text style={{ color: colors.primary, paddingVertical: 8 }}>{t.auth.uploadAvatarBtn}</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              activeOpacity={0.8}
+              disabled={isSubmitting}
+              onPress={pickAvatar}
+              style={[
+                styles.uploadAvatarBtn,
+                {
+                  backgroundColor: colors.wash,
+                  borderColor: colors.hairline,
+                },
+              ]}
+            >
+              <Camera size={16} color={colors.text} />
+              <Text style={[styles.uploadAvatarBtnText, { color: colors.text }]}>
+                {t.auth.uploadAvatarBtn}
+              </Text>
             </TouchableOpacity>
-            {showCustomUrlInput && (
-              <View style={styles.customUrlBox}>
-                <TextInput
-                  value={avatarUrl}
-                  onChangeText={setAvatarUrl}
-                  placeholder={t.circle.avatarUrlPlaceholder}
-                  placeholderTextColor={colors.subtle}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={[
-                    styles.customUrlInput,
-                    {
-                      backgroundColor: colors.wash,
-                      borderColor: colors.hairline,
-                      color: colors.text,
-                    },
-                  ]}
-                />
-              </View>
-            )}
           </View>
         ) : (
           /* EDIT PROFILE MODE */
@@ -599,8 +527,18 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '800',
   },
-  avatarSectionTitle: {
-    fontSize: 12,
+  uploadAvatarBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  uploadAvatarBtnText: {
+    fontSize: 13,
     fontWeight: '600',
   },
   feedbackBanner: {
@@ -618,41 +556,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
-  },
-  presetsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  presetBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  presetThumb: {
-    width: '100%',
-    height: '100%',
-  },
-  presetInitials: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  customUrlBox: {
-    width: '100%',
-    marginTop: 6,
-  },
-  customUrlInput: {
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 12,
   },
   inputGroup: {
     gap: 6,

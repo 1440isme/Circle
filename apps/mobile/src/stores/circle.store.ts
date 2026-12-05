@@ -7,10 +7,7 @@ export type CircleManageTab =
   | 'members'
   | 'privacySupport'
   | 'circleSettings'
-  | 'supportReports'
-  | 'info'
-  | 'requests'
-  | 'settings';
+  | 'supportReports';
 
 interface CircleState {
   activeCircleId: string | null;
@@ -22,6 +19,7 @@ interface CircleState {
   manageModalVisible: boolean;
   manageActiveTab: CircleManageTab;
   clearChatRequested: boolean;
+  revokedCircleNotice: { circleId: string; circleName?: string } | null;
   setActiveCircleId: (id: string | null) => void;
   setActiveCircle: (circle: CircleEntity | null) => void;
   setAddCircleModalVisible: (open: boolean) => void;
@@ -31,6 +29,7 @@ interface CircleState {
   setManageModalVisible: (open: boolean, tab?: CircleManageTab) => void;
   setManageActiveTab: (tab: CircleManageTab) => void;
   setClearChatRequested: (requested: boolean) => void;
+  setRevokedCircleNotice: (notice: { circleId: string; circleName?: string } | null) => void;
 }
 
 export const useCircleStore = create<CircleState>((set) => ({
@@ -43,6 +42,7 @@ export const useCircleStore = create<CircleState>((set) => ({
   manageModalVisible: false,
   manageActiveTab: 'menu',
   clearChatRequested: false,
+  revokedCircleNotice: null,
   setActiveCircleId: (id) => set({ activeCircleId: id }),
   setActiveCircle: (circle) =>
     set({
@@ -57,4 +57,5 @@ export const useCircleStore = create<CircleState>((set) => ({
     set({ manageModalVisible: open, manageActiveTab: tab }),
   setManageActiveTab: (tab) => set({ manageActiveTab: tab }),
   setClearChatRequested: (requested) => set({ clearChatRequested: requested }),
+  setRevokedCircleNotice: (notice) => set({ revokedCircleNotice: notice }),
 }));

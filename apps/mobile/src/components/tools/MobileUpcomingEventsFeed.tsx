@@ -28,6 +28,7 @@ import {
   respondCalendarEventRsvpApi,
 } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
+import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { CalendarEventEntity, EventRsvpStatus } from '@circle/types';
 
@@ -40,6 +41,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   circleId,
   onSelectEvent,
 }) => {
+  const t = useLanguageStore((state) => state.t);
   const user = useAuthStore((s) => s.user);
   const [events, setEvents] = useState<CalendarEventEntity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -120,7 +122,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
 
     try {
       await shareCalendarEventToChatApi(circleId, eventId);
-      Alert.alert('Thành công', 'Đã chia sẻ thẻ sự kiện vào kênh Chat của Vòng tròn');
+      Alert.alert(t.collab.shareToChatSuccess);
     } catch (err: any) {
       Alert.alert('Lỗi', err.message || 'Không thể chia sẻ vào chat');
     } finally {

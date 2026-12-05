@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Modal,
   View,
   ActivityIndicator,
   StyleSheet,
@@ -14,12 +15,13 @@ import { StatusBar } from 'expo-status-bar';
 import { BlurView } from 'expo-blur';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Shield, Lock, LogOut, Phone, PhoneOff, Video } from 'lucide-react-native';
+import { AlertCircle, Shield, Lock, LogOut, Phone, PhoneOff, Video, X } from 'lucide-react-native';
 import { CallType } from '@circle/types';
 import { useAuthStore } from '../src/stores/auth.store';
 import { useThemeStore } from '../src/stores/theme.store';
 import { useLanguageStore } from '../src/stores/language.store';
 import { useCircleStore } from '../src/stores/circle.store';
+import { useCircleMembershipRealtime } from '../src/hooks/use-circle-queries';
 import { getGlassTheme } from '../src/constants/glass-theme';
 import { getMobileSocket } from '../src/services/socket';
 import { isNativeCircleCallSupported } from '../src/hooks/use-native-circle-call';
@@ -63,6 +65,20 @@ function RootNavigator() {
   const { colors, resolvedTheme, uiStyle, initTheme } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
   const setActiveCircleId = useCircleStore((s) => s.setActiveCircleId);
+  const revokedCircleNotice = useCircleStore((s) => s.revokedCircleNotice);
+  const setRevokedCircleNotice = useCircleStore((s) => s.setRevokedCircleNotice);
+  const segmentsRef = useRef(segments);
+  segmentsRef.current = segments;
+
+  useCircleMembershipRealtime({
+    isInCircleScreen: () =>
+      segmentsRef.current[0] === 'circle' ||
+      (segmentsRef.current as string[])[1] === 'messages' ||
+      useCircleStore.getState().manageModalVisible,
+    onEject: () => {
+      router.replace('/(tabs)' as any);
+    },
+  });
 
   const isDark = resolvedTheme === 'dark';
   const glassTheme = getGlassTheme(isDark, uiStyle);
@@ -362,6 +378,78 @@ function RootNavigator() {
           </View>
         </View>
       ) : null}
+
+      <Modal
+        visible={Boolean(revokedCircleNotice)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRevokedCircleNotice(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0, 0, 0, 0.55)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: 24,
+          }}
+        >
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 360,
+              borderRadius: 20,
+              padding: 24,
+              backgroundColor: colors.surface,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: colors.hairline,
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <TouchableOpacity
+              activeOpacity={0.7}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              onPress={() => setRevokedCircleNotice(null)}
+              accessibilityLabel={t.common.close}
+              style={{
+                position: 'absolute',
+                top: 14,
+                right: 14,
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: colors.wash,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <X size={16} color={colors.text} />
+            </TouchableOpacity>
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                backgroundColor: `${colors.danger}18`,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <AlertCircle size={24} color={colors.danger} />
+            </View>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center' }}>
+              {t.notificationsCenter.events.CIRCLE_MEMBER_REMOVED.title}
+            </Text>
+            <Text style={{ fontSize: 14, color: colors.subtle, textAlign: 'center', lineHeight: 20 }}>
+              {t.notificationsCenter.events.CIRCLE_MEMBER_REMOVED.body.replace(
+                '{circle}',
+                revokedCircleNotice?.circleName || '',
+              )}
+            </Text>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }

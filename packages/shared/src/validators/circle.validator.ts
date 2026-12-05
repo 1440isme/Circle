@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { locales, Locale } from '../locales';
+import { CIRCLE_MIN_MEMBERS, CIRCLE_MAX_MEMBERS } from '../utils/circle-capacity';
 
 export const handleRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -26,14 +27,14 @@ export function createCircleSchemas(locale: Locale = 'vi') {
       .regex(handleRegex, v.circleHandleInvalid)
       .optional()
       .or(z.literal('')),
-    memberIds: z.array(z.string()).max(99).optional(),
+    memberIds: z.array(z.string()).max(CIRCLE_MAX_MEMBERS - 1).optional(),
     avatarUrl: z
       .string()
       .url(v.circleAvatarInvalid)
       .optional()
       .or(z.literal('')),
     isPrivate: z.boolean().optional(),
-    maxMembers: z.number().int().min(2).max(100).optional().nullable(),
+    maxMembers: z.number().int().min(CIRCLE_MIN_MEMBERS).max(CIRCLE_MAX_MEMBERS).optional(),
   });
 
   const updateCircleSchema = z.object({
@@ -49,7 +50,7 @@ export function createCircleSchemas(locale: Locale = 'vi') {
       .optional()
       .or(z.literal('')),
     isPrivate: z.boolean().optional(),
-    maxMembers: z.number().int().min(2).max(100).optional().nullable(),
+    maxMembers: z.number().int().min(CIRCLE_MIN_MEMBERS).max(CIRCLE_MAX_MEMBERS).optional(),
     themeColor: z.string().optional().nullable(),
   });
 

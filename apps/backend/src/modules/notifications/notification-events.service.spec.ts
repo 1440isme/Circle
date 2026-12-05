@@ -25,6 +25,22 @@ describe('NotificationEventsService', () => {
     );
   });
 
+  it('sends a recipient-bound invitation without a shared code', async () => {
+    findFirst.mockResolvedValue({ name: 'Circle' });
+
+    await service.notifyCircleInvite('sender', 'circle', ['recipient', 'sender']);
+
+    expect(createNotification).toHaveBeenCalledTimes(1);
+    expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'recipient',
+      type: NotificationType.CIRCLE_INVITE,
+      targetId: 'circle',
+      dedupeKey: 'circle-member-invitation:circle:recipient',
+      metadata: { circleId: 'circle', circleName: 'Circle', recipientBoundInvite: true },
+    }));
+    expect(createNotification.mock.calls[0][0]).toHaveProperty('deepLink', '/notifications');
+  });
+
   it('sends an in-app notification to allowed members without exposing message text', async () => {
     findFirst.mockResolvedValue({
       name: 'Circle QA',
@@ -41,7 +57,7 @@ describe('NotificationEventsService', () => {
     expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: 'circle', deletedAt: null },
       select: expect.objectContaining({
-        members: expect.objectContaining({ where: { userId: { not: 'sender' } } }),
+        members: expect.objectContaining({ where: { status: 'ACTIVE', userId: { not: 'sender' } } }),
       }),
     }));
     expect(createNotification).toHaveBeenCalledTimes(2);
@@ -77,12 +93,12 @@ describe('NotificationEventsService', () => {
 
     expect(findFirst).toHaveBeenNthCalledWith(1, expect.objectContaining({
       select: expect.objectContaining({
-        members: expect.objectContaining({ where: { userId: { not: 'sender', in: ['invitee'] } } }),
+        members: expect.objectContaining({ where: { status: 'ACTIVE', userId: { not: 'sender', in: ['invitee'] } } }),
       }),
     }));
     expect(findFirst).toHaveBeenNthCalledWith(2, expect.objectContaining({
       select: expect.objectContaining({
-        members: expect.objectContaining({ where: { userId: { not: 'sender' }, role: 'OWNER' } }),
+        members: expect.objectContaining({ where: { status: 'ACTIVE', userId: { not: 'sender' }, role: 'OWNER' } }),
       }),
     }));
   });

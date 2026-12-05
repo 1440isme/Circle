@@ -164,9 +164,6 @@ export const Sidebar: React.FC = () => {
                   <h4 className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text truncate">
                     {activeCircle?.name || t.circle.selectCircle}
                   </h4>
-                  <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted truncate font-mono">
-                    @{activeCircle?.handle || 'circle'}
-                  </p>
                 </div>
               </div>
               <ChevronDown className="h-3.5 w-3.5 text-circle-slate dark:text-circle-dark-muted shrink-0" />

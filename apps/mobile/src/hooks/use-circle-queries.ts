@@ -24,9 +24,10 @@ import {
 import {
   CircleDetailResponse,
   CircleEntity,
+  CircleInvitePreview,
   CircleMemberEntity,
-  CircleInviteEntity,
   CircleJoinRequestEntity,
+  MemberRole,
   SelectableFriendItem,
   MessageEntity,
   MediaHubChange,
@@ -154,7 +155,7 @@ export function useRecallCircleMessage(circleId: string) {
 }
 
 export interface CircleListItem extends CircleEntity {
-  role: string;
+  role: MemberRole;
   nickname: string | null;
   memberCount: number;
   channels: Array<{ id: string; name: string; type: string; topic: string | null }>;
@@ -232,7 +233,6 @@ export function useUpdateCircleMutation(circleId: string) {
     onSuccess: (updatedCircle) => {
       queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
       queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
       if (updatedCircle) {
         setActiveCircle(updatedCircle);
       }
@@ -247,7 +247,7 @@ export function useJoinCircleMutation() {
 
   return useMutation({
     mutationFn: async (input: JoinCircleInput) => {
-      const res = await mobileApiRequest<CircleEntity>('/circles/join', {
+      const res = await mobileApiRequest<CircleEntity & { isPending?: boolean }>('/circles/join', {
         method: 'POST',
         body: JSON.stringify(input),
       });
@@ -255,10 +255,10 @@ export function useJoinCircleMutation() {
     },
     onSuccess: (joinedCircle) => {
       queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
-      if (joinedCircle) {
+      if (joinedCircle && !joinedCircle.isPending) {
         setActiveCircle(joinedCircle);
+        setJoinModalVisible(false);
       }
-      setJoinModalVisible(false);
     },
   });
 }
@@ -275,29 +275,32 @@ export function useCircleMembersQuery(circleId: string | null) {
   });
 }
 
-export function useCircleInvitesQuery(circleId: string | null, isOwnerOrAdmin = false) {
+export function useCircleInvitePreviewQuery(code: string | null) {
   return useQuery({
-    queryKey: CIRCLE_KEYS.invites(circleId || ''),
+    queryKey: [...CIRCLE_KEYS.all, 'invite-preview', code || ''] as const,
     queryFn: async () => {
-      if (!circleId || !isOwnerOrAdmin) return [];
-      const res = await mobileApiRequest<CircleInviteEntity[]>(`/circles/${circleId}/invites`);
-      return res.data || [];
+      if (!code) return null;
+      const res = await mobileApiRequest<CircleInvitePreview>(
+        `/circles/invite-preview/${encodeURIComponent(code)}`,
+      );
+      return res.data;
     },
-    enabled: Boolean(circleId) && isOwnerOrAdmin,
+    enabled: Boolean(code),
+    retry: false,
   });
 }
 
-export function useCircleJoinRequestsQuery(circleId: string | null, isOwnerOrAdmin = false) {
+export function useCircleJoinRequestsQuery(circleId: string | null, isOwner = false) {
   return useQuery({
     queryKey: CIRCLE_KEYS.joinRequests(circleId || ''),
     queryFn: async () => {
-      if (!circleId || !isOwnerOrAdmin) return [];
+      if (!circleId || !isOwner) return [];
       const res = await mobileApiRequest<CircleJoinRequestEntity[]>(
         `/circles/${circleId}/join-requests`,
       );
       return res.data || [];
     },
-    enabled: Boolean(circleId) && isOwnerOrAdmin,
+    enabled: Boolean(circleId) && isOwner,
   });
 }
 
@@ -306,7 +309,7 @@ export function useAddMembersMutation(circleId: string) {
 
   return useMutation({
     mutationFn: async (input: AddMembersInput) => {
-      const res = await mobileApiRequest<CircleMemberEntity[]>(`/circles/${circleId}/members`, {
+      const res = await mobileApiRequest<string[]>(`/circles/${circleId}/members`, {
         method: 'POST',
         body: JSON.stringify(input),
       });
@@ -398,23 +401,6 @@ export function useReviewJoinRequestMutation(circleId: string) {
   });
 }
 
-export function useCreateInviteMutation(circleId: string) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (input: CreateInviteInput) => {
-      const res = await mobileApiRequest<CircleInviteEntity>(`/circles/${circleId}/invites`, {
-        method: 'POST',
-        body: JSON.stringify(input),
-      });
-      return res.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.invites(circleId) });
-    },
-  });
-}
-
 export function useTransferOwnershipMutation(circleId: string) {
   const queryClient = useQueryClient();
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
@@ -431,9 +417,9 @@ export function useTransferOwnershipMutation(circleId: string) {
       return res.data;
     },
     onSuccess: (updatedCircle) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
       queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
       queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       if (updatedCircle) {
         setActiveCircle(updatedCircle);
       }
@@ -1208,6 +1194,119 @@ export function useCreateReportMutation(circleId: string | null) {
       return res.data;
     },
   });
+}
+
+export function useCircleMembershipRealtime(options?: {
+  isInCircleScreen?: () => boolean;
+  onEject?: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+
+  useEffect(() => {
+    let active = true;
+    let attachedSocket: any = null;
+    let unsubscribeConn: (() => void) | null = null;
+
+    const handleMembersUpdated = (payload: { circleId?: string; reason?: string }) => {
+      if (!payload?.circleId) {
+        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+        return;
+      }
+      if (
+        payload.reason === 'JOIN_REQUEST_CREATED' ||
+        payload.reason === 'JOIN_REQUEST_REJECTED'
+      ) {
+        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(payload.circleId) });
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(payload.circleId) });
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      if (payload.reason === 'JOIN_REQUEST_APPROVED') {
+        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
+      }
+    };
+
+    const handleMembershipRevoked = (payload: {
+      circleId?: string;
+      reason?: 'REMOVED' | 'LEFT';
+      circleName?: string;
+    }) => {
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+      const store = useCircleStore.getState();
+      if (!payload?.circleId) return;
+
+      const isActiveCircle = store.activeCircle?.id === payload.circleId;
+      const inCircleScreen = optionsRef.current?.isInCircleScreen
+        ? optionsRef.current.isInCircleScreen()
+        : true;
+      const isOperatingInCircle = isActiveCircle && inCircleScreen;
+      const circleName =
+        payload.circleName || (isActiveCircle ? store.activeCircle?.name : undefined);
+
+      // Push out immediately if currently in the revoked Circle
+      if (isActiveCircle) {
+        store.setManageModalVisible(false);
+        store.setActiveCircle(null);
+        if (inCircleScreen) {
+          optionsRef.current?.onEject?.();
+        }
+      }
+
+      // Only show kicked modal when the user was actively operating inside that Circle
+      if (payload.reason !== 'LEFT' && isOperatingInCircle) {
+        store.setRevokedCircleNotice({ circleId: payload.circleId, circleName });
+      }
+    };
+
+    const handleMembershipGranted = () => {
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+    };
+
+    const detach = () => {
+      if (attachedSocket) {
+        attachedSocket.off('circle:members-updated', handleMembersUpdated);
+        attachedSocket.off('circle:membership-revoked', handleMembershipRevoked);
+        attachedSocket.off('circle:membership-granted', handleMembershipGranted);
+        attachedSocket = null;
+      }
+    };
+
+    const attach = async () => {
+      try {
+        const { getMobileSocket } = await import('../services/socket');
+        const socket = await getMobileSocket();
+        if (!active || !socket || socket === attachedSocket) return;
+        detach();
+        attachedSocket = socket;
+        socket.on('circle:members-updated', handleMembersUpdated);
+        socket.on('circle:membership-revoked', handleMembershipRevoked);
+        socket.on('circle:membership-granted', handleMembershipGranted);
+      } catch {
+        // ignore
+      }
+    };
+
+    void attach();
+    import('../services/socket')
+      .then(({ subscribeSocketConnection }) => {
+        if (!active) return;
+        unsubscribeConn = subscribeSocketConnection((connected) => {
+          if (connected) {
+            void attach();
+          }
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      unsubscribeConn?.();
+      detach();
+    };
+  }, [queryClient]);
 }
 
 

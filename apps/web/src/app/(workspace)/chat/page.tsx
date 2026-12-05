@@ -91,9 +91,6 @@ function ChatPageContent() {
                       <div className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-sage dark:group-hover:text-circle-primary truncate">
                         {c.name}
                       </div>
-                      <div className="text-[10px] text-circle-slate dark:text-circle-dark-muted font-mono truncate">
-                        @{c.handle}
-                      </div>
                     </div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-sage dark:group-hover:text-circle-primary shrink-0 transition-transform group-hover:translate-x-0.5" />

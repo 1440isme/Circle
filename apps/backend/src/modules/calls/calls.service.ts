@@ -7,6 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
 import {
@@ -72,7 +73,7 @@ export class CallsService {
     callType: CallType = CallType.AUDIO,
   ): Promise<InitiateCallResponse> {
     const member = await this.prisma.circleMember.findFirst({
-      where: { circleId, userId },
+      where: { circleId, userId, status: MemberStatus.ACTIVE },
       include: {
         circle: true,
         user: { include: { profile: true } },
@@ -207,7 +208,7 @@ export class CallsService {
     }
 
     const member = await this.prisma.circleMember.findFirst({
-      where: { circleId: session.circleId, userId },
+      where: { circleId: session.circleId, userId, status: MemberStatus.ACTIVE },
     });
 
     if (!member) {
@@ -313,7 +314,7 @@ export class CallsService {
     }
 
     const member = await this.prisma.circleMember.findFirst({
-      where: { circleId: session.circleId, userId },
+      where: { circleId: session.circleId, userId, status: MemberStatus.ACTIVE },
     });
 
     if (!member) {
@@ -431,13 +432,13 @@ export class CallsService {
 
       let member = fallbackUserId
         ? await this.prisma.circleMember.findFirst({
-            where: { circleId, userId: fallbackUserId },
+            where: { circleId, userId: fallbackUserId, status: MemberStatus.ACTIVE },
           })
         : null;
 
       if (!member) {
         member = await this.prisma.circleMember.findFirst({
-          where: { circleId },
+          where: { circleId, status: MemberStatus.ACTIVE },
           orderBy: { role: 'asc' },
         });
       }
@@ -553,7 +554,7 @@ export class CallsService {
     }
 
     const member = await this.prisma.circleMember.findFirst({
-      where: { circleId: session.circleId, userId },
+      where: { circleId: session.circleId, userId, status: MemberStatus.ACTIVE },
     });
 
     if (!member) {
@@ -624,7 +625,7 @@ export class CallsService {
     circleId: string,
   ): Promise<CallSessionDetailEntity | null> {
     const isMember = await this.prisma.circleMember.findFirst({
-      where: { circleId, userId },
+      where: { circleId, userId, status: MemberStatus.ACTIVE },
     });
 
     if (!isMember) {
@@ -683,7 +684,7 @@ export class CallsService {
     limit: number = 20,
   ): Promise<CallSessionDetailEntity[]> {
     const isMember = await this.prisma.circleMember.findFirst({
-      where: { circleId, userId },
+      where: { circleId, userId, status: MemberStatus.ACTIVE },
     });
 
     if (!isMember) {

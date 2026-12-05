@@ -9,7 +9,7 @@ import {
   forwardRef,
   Logger,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { MemberStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import {
   CreateSharedAlbumDto,
@@ -143,7 +143,11 @@ export class CircleToolsService {
       },
     });
 
-    if (!member) {
+    if (
+      !member ||
+      member.status === MemberStatus.LEFT ||
+      member.status === MemberStatus.REMOVED
+    ) {
       throw new ForbiddenException('Bạn không phải là thành viên của vòng tròn này');
     }
 
@@ -1903,7 +1907,7 @@ export class CircleToolsService {
 
     if (dto.newHostUserId) {
       const newHostMember = await this.prisma.circleMember.findFirst({
-        where: { circleId, userId: dto.newHostUserId },
+        where: { circleId, userId: dto.newHostUserId, status: MemberStatus.ACTIVE },
         include: { user: { select: INTERNAL_CHAT_USER_SELECT } },
       });
       if (newHostMember) {
@@ -3822,7 +3826,7 @@ export class CircleToolsService {
     const sheet = await this.getPlanningSheetById(circleId, sheetId, userId);
 
     const memberCount = await this.prisma.circleMember.count({
-      where: { circleId },
+      where: { circleId, status: MemberStatus.ACTIVE },
     });
 
     const summary = computePlanningSheetSummary(sheet as any, memberCount);

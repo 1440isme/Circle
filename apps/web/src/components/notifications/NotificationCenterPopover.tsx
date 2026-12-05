@@ -53,6 +53,7 @@ export function NotificationCenterPopover({
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
+  const [inviteError, setInviteError] = useState(false);
   const [navigationError, setNavigationError] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -186,12 +187,17 @@ export function NotificationCenterPopover({
 
   const handleJoinFromInvite = async (item: NotificationEntity) => {
     const inviteCode = item.metadata?.inviteCode as string | undefined;
-    if (!inviteCode) return;
+    const recipientBound = item.metadata?.recipientBoundInvite === true;
+    if ((!inviteCode && !recipientBound) || isJoiningInvite) return;
+    const path = recipientBound
+      ? `/circles/member-invitations/${encodeURIComponent(item.id)}/accept`
+      : '/circles/join';
+    setInviteError(false);
     setIsJoiningInvite(item.id);
     try {
-      const { data: circle } = await apiRequest<CircleEntity>('/circles/join', {
+      const { data: circle } = await apiRequest<CircleEntity>(path, {
         method: 'POST',
-        body: JSON.stringify({ inviteCode }),
+        ...(recipientBound ? {} : { body: JSON.stringify({ inviteCode }) }),
       });
       await queryClient.invalidateQueries({ queryKey: ['my-circles'] });
       if (!item.isRead) void handleMarkAsRead(item);
@@ -200,8 +206,8 @@ export function NotificationCenterPopover({
         router.push('/chat');
       }
       onClose();
-    } catch (err) {
-      console.error('Failed to join circle from invite:', err);
+    } catch {
+      setInviteError(true);
     } finally {
       setIsJoiningInvite(null);
     }
@@ -210,6 +216,10 @@ export function NotificationCenterPopover({
   // Click handler: mark read and deep link
   const handleNotificationClick = async (item: NotificationEntity) => {
     setNavigationError(false);
+    if (item.type === NotificationType.CIRCLE_INVITE && item.metadata?.recipientBoundInvite === true) {
+      if (!item.isRead) void handleMarkAsRead(item);
+      return;
+    }
     if (item.type === NotificationType.CIRCLE_INVITE && item.metadata?.inviteCode) {
       try {
         const { data } = await apiRequest<CircleListItem[]>('/circles');
@@ -299,9 +309,9 @@ export function NotificationCenterPopover({
       ref={popoverRef}
       className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl p-2 animate-fadeIn z-50 flex flex-col max-h-[82vh] overflow-hidden backdrop-blur-md bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-lg"
     >
-      {navigationError && (
+      {(navigationError || inviteError) && (
         <p role="status" className="px-4 py-2 text-xs text-circle-slate dark:text-circle-dark-muted">
-          {t.targetNotFound}
+          {inviteError ? t.acceptInviteError : t.targetNotFound}
         </p>
       )}
       {/* Popover Header */}
@@ -434,7 +444,7 @@ export function NotificationCenterPopover({
                   {((item.metadata?.circleId || item.metadata?.accountStatus || item.metadata?.supportEvent || item.metadata?.moderationEvent) ? getNotificationText(item.type, item.metadata, locale)?.content : null) ?? item.content}
                 </p>
 
-                {item.type === NotificationType.CIRCLE_INVITE && item.metadata?.inviteCode && (
+                {item.type === NotificationType.CIRCLE_INVITE && (item.metadata?.inviteCode || item.metadata?.recipientBoundInvite === true) && (
                   <div className="mt-2 flex items-center gap-2">
                     <button
                       type="button"
@@ -446,7 +456,7 @@ export function NotificationCenterPopover({
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-circle-primary text-circle-charcoal text-xs font-bold shadow-2xs hover:brightness-105 active:scale-95 transition-all disabled:opacity-50"
                     >
                       {isJoiningInvite === item.id && <Loader2 className="h-3 w-3 animate-spin" />}
-                      <span>{rootT.circle?.joinCircleBtn || 'Tham gia'}</span>
+                      <span>{rootT.circle.joinCircleBtn}</span>
                     </button>
                   </div>
                 )}
