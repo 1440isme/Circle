@@ -121,6 +121,7 @@ describe('ChatGateway', () => {
       const mockSocket: any = {
         id: 'sock_4',
         data: { userId: 'user_1', user: { email: 'test@circle.vn' } },
+        rooms: new Set(['sock_4', 'channel:chan_1']),
         to: jest.fn().mockReturnValue(mockTo),
       };
 

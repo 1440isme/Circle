@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { MemberRole } from '@prisma/client';
+import { MemberRole, MemberStatus } from '@prisma/client';
 import { NotificationType } from '@circle/types';
 import { getNotificationText } from '@circle/shared';
 import { PrismaService } from '../../database/prisma.service';
@@ -12,6 +12,7 @@ interface CircleNotification {
   targetId: string;
   channelId?: string;
   eventStart?: string;
+  memberName?: string;
   message?: string;
   userIds?: readonly string[];
   ownerOnly?: boolean;
@@ -45,7 +46,7 @@ export class NotificationEventsService {
     }
   }
 
-  async notifyCircleInvite(actorId: string, circleId: string, userIds: readonly string[], inviteCode: string): Promise<void> {
+  async notifyCircleInvite(actorId: string, circleId: string, userIds: readonly string[], inviteCode?: string): Promise<void> {
     try {
       const circle = await this.prisma.circle.findFirst({
         where: { id: circleId, deletedAt: null },
@@ -59,13 +60,13 @@ export class NotificationEventsService {
       const metadata = {
         circleId,
         circleName: circle.name,
-        inviteCode,
+        ...(inviteCode ? { inviteCode } : { recipientBoundInvite: true }),
       };
       const text = getNotificationText(NotificationType.CIRCLE_INVITE, metadata, 'vi');
       const title = text?.title || 'Lời mời tham gia Vòng tròn';
       const content = text?.content || `Bạn nhận được lời mời tham gia ${circle.name}.`;
 
-      await Promise.allSettled(
+      const deliveries = await Promise.allSettled(
         targetUserIds.map((targetUserId) =>
           this.notifications.createNotification({
             userId: targetUserId,
@@ -75,13 +76,62 @@ export class NotificationEventsService {
             targetType: 'circle',
             targetId: circleId,
             metadata,
-            deepLink: `/circles?joinCode=${inviteCode}`,
+            ...(inviteCode
+              ? { deepLink: `/circles?joinCode=${inviteCode}` }
+              : {
+                  deepLink: '/notifications',
+                  dedupeKey: `circle-member-invitation:${circleId}:${targetUserId}`,
+                }),
             sendPush: true,
           }),
         ),
       );
+      if (!inviteCode) {
+        const failure = deliveries.find((delivery) => delivery.status === 'rejected');
+        if (failure?.status === 'rejected') throw failure.reason;
+      }
     } catch (error) {
+      if (!inviteCode) throw error;
       this.logger.error(`Could not dispatch CIRCLE_INVITE notifications`, error instanceof Error ? error.stack : undefined);
+    }
+  }
+
+  async notifyDirectUser(
+    userId: string,
+    circleId: string,
+    type: NotificationType,
+    extraMetadata?: { memberName?: string },
+  ): Promise<void> {
+    try {
+      const circle = await this.prisma.circle.findFirst({
+        where: { id: circleId, deletedAt: null },
+        select: { name: true },
+      });
+      if (!circle) return;
+
+      const metadata = {
+        circleId,
+        circleName: circle.name,
+        ...(extraMetadata?.memberName ? { memberName: extraMetadata.memberName } : {}),
+      };
+      const text = getNotificationText(type, metadata, 'vi');
+      if (!text) return;
+
+      await this.notifications.createNotification({
+        userId,
+        type,
+        title: text.title,
+        content: text.content,
+        targetType: 'circle',
+        targetId: circleId,
+        metadata,
+        sendPush: true,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Could not dispatch direct ${type} notification for circle ${circleId}`,
+        error instanceof Error ? error.stack : undefined,
+      );
     }
   }
 
@@ -93,6 +143,7 @@ export class NotificationEventsService {
           name: true,
           members: {
             where: {
+              status: MemberStatus.ACTIVE,
               userId: { not: event.actorId, ...(event.userIds && { in: [...new Set(event.userIds)] }) },
               ...(event.ownerOnly && { role: MemberRole.OWNER }),
               ...(event.membershipAt && { joinedAt: { lte: event.membershipAt } }),
@@ -130,6 +181,7 @@ export class NotificationEventsService {
           circleName: circle.name,
           ...(event.channelId && { channelId: event.channelId }),
           ...(event.eventStart && { eventStart: event.eventStart }),
+          ...(event.memberName && { memberName: event.memberName }),
           mention,
         };
         const { title, content } = getNotificationText(event.type, metadata, 'vi')!;

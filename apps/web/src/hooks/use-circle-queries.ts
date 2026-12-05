@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../lib/api';
+import { getSocket, subscribeSocketConnection } from '../lib/socket';
 import {
   CreateCircleInput,
   UpdateCircleInput,
@@ -11,8 +13,8 @@ import {
 import {
   CircleDetailResponse,
   CircleEntity,
+  CircleInvitePreview,
   CircleMemberEntity,
-  CircleInviteEntity,
   CircleJoinRequestEntity,
   SelectableFriendItem,
   MemberRole,
@@ -25,12 +27,11 @@ export const CIRCLE_KEYS = {
   detail: (idOrHandle: string) => [...CIRCLE_KEYS.all, 'detail', idOrHandle] as const,
   friends: () => [...CIRCLE_KEYS.all, 'friends', 'selectable'] as const,
   members: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'members'] as const,
-  invites: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'invites'] as const,
   joinRequests: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'join-requests'] as const,
 };
 
 export interface CircleListItem extends CircleEntity {
-  role: string;
+  role: MemberRole;
   nickname: string | null;
   memberCount: number;
   channels: Array<{ id: string; name: string; type: string; topic: string | null }>;
@@ -147,15 +148,18 @@ export function useCircleMembersQuery(circleId: string | null) {
   });
 }
 
-export function useCircleInvitesQuery(circleId: string | null, enabled: boolean = true) {
+export function useCircleInvitePreviewQuery(code: string | null) {
   return useQuery({
-    queryKey: CIRCLE_KEYS.invites(circleId || ''),
+    queryKey: [...CIRCLE_KEYS.all, 'invite-preview', code || ''] as const,
     queryFn: async () => {
-      if (!circleId) return [];
-      const res = await apiRequest<CircleInviteEntity[]>(`/circles/${circleId}/invites`);
+      if (!code) return null;
+      const res = await apiRequest<CircleInvitePreview>(
+        `/circles/invite-preview/${encodeURIComponent(code)}`,
+      );
       return res.data;
     },
-    enabled: Boolean(circleId) && enabled,
+    enabled: Boolean(code),
+    retry: false,
   });
 }
 
@@ -170,24 +174,6 @@ export function useCircleJoinRequestsQuery(circleId: string | null, enabled: boo
     enabled: Boolean(circleId) && enabled,
   });
 }
-
-export function useCreateInviteMutation(circleId: string) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (input: CreateInviteInput) => {
-      const res = await apiRequest<CircleInviteEntity>(`/circles/${circleId}/invites`, {
-        method: 'POST',
-        body: JSON.stringify(input),
-      });
-      return res.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.invites(circleId) });
-    },
-  });
-}
-
 
 export function useRemoveMemberMutation(circleId: string) {
   const queryClient = useQueryClient();
@@ -239,6 +225,11 @@ export function useTransferOwnershipMutation(circleId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
       queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      const current = useCircleStore.getState().activeCircle;
+      if (current && current.id === circleId) {
+        useCircleStore.getState().setActiveCircle({ ...current, role: MemberRole.MEMBER });
+      }
     },
   });
 }
@@ -288,7 +279,7 @@ export function useAddCircleMembersMutation(circleId: string) {
 
   return useMutation({
     mutationFn: async (memberIds: string[]) => {
-      const res = await apiRequest<{ success: boolean; addedCount: number }>(
+      const res = await apiRequest<string[]>(
         `/circles/${circleId}/members`,
         {
           method: 'POST',
@@ -341,5 +332,90 @@ export function useCreateReportMutation(circleId: string) {
       return res.data;
     },
   });
+}
+
+export function useCircleMembershipRealtime() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    let attachedSocket: ReturnType<typeof getSocket> = null;
+
+    const handleMembersUpdated = (payload: { circleId?: string; reason?: string }) => {
+      if (!payload?.circleId) {
+        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+        return;
+      }
+      if (
+        payload.reason === 'JOIN_REQUEST_CREATED' ||
+        payload.reason === 'JOIN_REQUEST_REJECTED'
+      ) {
+        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(payload.circleId) });
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(payload.circleId) });
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      if (payload.reason === 'JOIN_REQUEST_APPROVED') {
+        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
+      }
+    };
+
+    const handleMembershipRevoked = (payload: {
+      circleId?: string;
+      reason?: 'REMOVED' | 'LEFT';
+      circleName?: string;
+    }) => {
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+      const store = useCircleStore.getState();
+      if (!payload?.circleId) return;
+
+      const isCurrentlyInCircle = store.activeCircle?.id === payload.circleId;
+      const circleName =
+        payload.circleName || (isCurrentlyInCircle ? store.activeCircle?.name : undefined);
+
+      // Always eject immediately if currently inside the revoked circle
+      if (isCurrentlyInCircle) {
+        store.setManageModalOpen(false);
+        store.setActiveCircle(null);
+      }
+
+      // Only show kicked modal if the user was actively inside that Circle
+      if (payload.reason !== 'LEFT' && isCurrentlyInCircle) {
+        store.setRevokedCircleNotice({ circleId: payload.circleId, circleName });
+      }
+    };
+
+    const handleMembershipGranted = () => {
+      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+    };
+
+    const attach = () => {
+      const socket = getSocket();
+      if (!socket || socket === attachedSocket) return;
+      if (attachedSocket) {
+        attachedSocket.off('circle:members-updated', handleMembersUpdated);
+        attachedSocket.off('circle:membership-revoked', handleMembershipRevoked);
+        attachedSocket.off('circle:membership-granted', handleMembershipGranted);
+      }
+      attachedSocket = socket;
+      socket.on('circle:members-updated', handleMembersUpdated);
+      socket.on('circle:membership-revoked', handleMembershipRevoked);
+      socket.on('circle:membership-granted', handleMembershipGranted);
+    };
+
+    attach();
+    const unsub = subscribeSocketConnection((connected) => {
+      if (connected) attach();
+    });
+
+    return () => {
+      unsub();
+      if (attachedSocket) {
+        attachedSocket.off('circle:members-updated', handleMembersUpdated);
+        attachedSocket.off('circle:membership-revoked', handleMembershipRevoked);
+        attachedSocket.off('circle:membership-granted', handleMembershipGranted);
+      }
+    };
+  }, [queryClient]);
 }
 

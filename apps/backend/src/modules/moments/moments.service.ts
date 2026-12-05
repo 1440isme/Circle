@@ -7,7 +7,7 @@ import {
   Optional,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import {
@@ -170,11 +170,12 @@ export class MomentsService {
       throw new BadRequestException(dict.validation.momentCirclesRequired);
     }
 
-    // Verify user is a member of all selected circles
+    // Verify user is an ACTIVE member of all selected circles
     const memberships = await this.prisma.circleMember.findMany({
       where: {
         userId,
         circleId: { in: dto.circleIds },
+        status: MemberStatus.ACTIVE,
       },
       select: { circleId: true },
     });
@@ -302,9 +303,9 @@ export class MomentsService {
     _locale: Locale = 'vi',
     pagination?: { cursor?: string; limit?: number },
   ): Promise<MomentEntity[]> {
-    // 1. Get all circles user is currently a member of
+    // 1. Get all circles user is currently an ACTIVE member of
     const memberships = await this.prisma.circleMember.findMany({
-      where: { userId },
+      where: { userId, status: MemberStatus.ACTIVE },
       select: { circleId: true },
     });
 
@@ -372,9 +373,9 @@ export class MomentsService {
   ): Promise<MomentEntity[]> {
     const dict = locales[locale] || locales.vi;
 
-    // Verify user is a member of this Circle
+    // Verify user is an ACTIVE member of this Circle
     const member = await this.prisma.circleMember.findFirst({
-      where: { userId, circleId },
+      where: { userId, circleId, status: MemberStatus.ACTIVE },
       select: { id: true },
     });
 
@@ -429,12 +430,13 @@ export class MomentsService {
       throw new ForbiddenException(dict.moments.cannotReactOwnMoment);
     }
 
-    // Verify user has access to this moment (member of at least one visible circle)
+    // Verify user has access to this moment (ACTIVE member of at least one visible circle)
     const circleIds = moment.visibilities.map((v) => v.circleId);
     const membership = await this.prisma.circleMember.findFirst({
       where: {
         userId,
         circleId: { in: circleIds },
+        status: MemberStatus.ACTIVE,
       },
       select: { id: true },
     });
@@ -555,7 +557,11 @@ export class MomentsService {
       },
     });
 
-    if (!member) {
+    if (
+      !member ||
+      member.status === MemberStatus.LEFT ||
+      member.status === MemberStatus.REMOVED
+    ) {
       throw new ForbiddenException(dict.chat.notCircleMember);
     }
 

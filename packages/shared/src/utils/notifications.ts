@@ -3,6 +3,7 @@ import { Locale, locales } from '../locales';
 type NotificationMetadata = {
   circleId?: string;
   circleName?: string;
+  memberName?: string;
   channelId?: string;
   eventStart?: string;
   mention?: boolean;
@@ -51,9 +52,12 @@ export function getNotificationText(type: string, data: NotificationMetadata, lo
   const template = templates[key as keyof typeof templates];
   if (!template || typeof template.body !== 'string') return null;
 
+  const fallbackMember = locale === 'vi' ? 'Một thành viên' : 'A member';
   return {
     title: template.title,
-    content: template.body.replace('{circle}', data.circleName ?? ''),
+    content: template.body
+      .replace('{circle}', data.circleName ?? '')
+      .replace('{member}', data.memberName?.trim() || fallbackMember),
   };
 }
 
@@ -63,6 +67,7 @@ export function getCircleNotificationDestination(item: {
   targetId?: string | null;
   metadata?: NotificationMetadata | null;
 }) {
+  if (item.type === 'CIRCLE_MEMBER_REMOVED') return null;
   const circleId = item.metadata?.circleId ?? (item.targetType === 'circle' ? item.targetId : null);
   if (!circleId) return null;
 

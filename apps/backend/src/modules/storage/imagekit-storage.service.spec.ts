@@ -39,7 +39,12 @@ describe(ImageKitStorageService.name, () => {
     findFirst.mockResolvedValue({ id: 'membership' });
     const url = new URL(await service.getDeliveryUrl('member', 'circle123', objectName, 'en'));
     expect(findFirst).toHaveBeenCalledWith({
-      where: { circleId: 'circle123', userId: 'member', circle: { deletedAt: null } },
+      where: {
+        circleId: 'circle123',
+        userId: 'member',
+        status: 'ACTIVE',
+        circle: { deletedAt: null },
+      },
       select: { id: true },
     });
     expect(url.origin).toBe('https://ik.imagekit.io');

@@ -49,6 +49,21 @@ export class CirclesController {
     return this.circlesService.create(user.id, dto, locale);
   }
 
+  @Post('member-invitations/:notificationId/accept')
+  @HttpCode(HttpStatus.OK)
+  async acceptMemberInvitation(
+    @CurrentUser() user: AuthUserData,
+    @Param('notificationId') notificationId: string,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.circlesService.acceptMemberInvitation(
+      user.id,
+      notificationId,
+      resolveLocale(circleLocale, acceptLanguage),
+    );
+  }
+
   /**
    * POST /api/v1/circles/join — Join a Circle via invite code
    */
@@ -92,6 +107,20 @@ export class CirclesController {
       data,
       timestamp: new Date().toISOString(),
     };
+  }
+
+  /**
+   * GET /api/v1/circles/invite-preview/:code — Public summary preview of a Circle before joining
+   */
+  @Get('invite-preview/:code')
+  @HttpCode(HttpStatus.OK)
+  async getInvitePreview(
+    @Param('code') code: string,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    const locale = resolveLocale(circleLocale, acceptLanguage);
+    return this.circlesService.getInvitePreview(code, locale);
   }
 
   /**
@@ -174,7 +203,7 @@ export class CirclesController {
   }
 
   /**
-   * POST /api/v1/circles/:id/members — Add new members to Circle
+   * POST /api/v1/circles/:id/members — Invite new members to Circle
    */
   @Post(':id/members')
   @HttpCode(HttpStatus.OK)

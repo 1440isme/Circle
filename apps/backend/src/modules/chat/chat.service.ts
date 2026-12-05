@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
+import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ChatGateway } from './chat.gateway';
 import {
@@ -60,7 +61,11 @@ export class ChatService {
       },
     });
 
-    if (!member) {
+    if (
+      !member ||
+      member.status === MemberStatus.LEFT ||
+      member.status === MemberStatus.REMOVED
+    ) {
       throw new ForbiddenException(t.chat.notCircleMember);
     }
 

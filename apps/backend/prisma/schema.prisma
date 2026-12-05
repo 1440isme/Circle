@@ -36,6 +36,19 @@ enum MemberRole {
   MEMBER
 }
 
+enum MemberStatus {
+  ACTIVE
+  LEFT
+  REMOVED
+}
+
+enum CircleMembershipAction {
+  JOINED
+  LEFT
+  REMOVED
+  REJOINED
+}
+
 enum ChannelType {
   TEXT
   VOICE
@@ -103,8 +116,10 @@ model User {
   filedReports           CircleReport[]          @relation("ReportedBy")
   receivedReports        CircleReport[]          @relation("ReportedUser")
   calendarEventRsvps     CalendarEventRsvp[]
-  calendarReminders      CalendarReminderDelivery[]
-  anonymousPostReactions AnonymousPostReaction[]
+  calendarReminders        CalendarReminderDelivery[]
+  anonymousPostReactions   AnonymousPostReaction[]
+  membershipHistories      CircleMembershipHistory[] @relation("MembershipHistoryUser")
+  actedMembershipHistories CircleMembershipHistory[] @relation("MembershipHistoryActor")
 
   @@index([email])
   @@index([growthCampaignId, createdAt])
@@ -229,7 +244,8 @@ model Circle {
   growthCampaign   GrowthCampaign? @relation(fields: [growthCampaignId], references: [id], onDelete: SetNull)
 
 
-  members            CircleMember[]
+  members             CircleMember[]
+  membershipHistories CircleMembershipHistory[]
   channels           Channel[]
   invites            CircleInvite[]
   joinRequests       CircleJoinRequest[]
@@ -253,16 +269,19 @@ model Circle {
 }
 
 model CircleMember {
-  id                String     @id @default(cuid())
+  id                String       @id @default(cuid())
   circleId          String
   userId            String
-  role              MemberRole @default(MEMBER)
+  role              MemberRole   @default(MEMBER)
+  status            MemberStatus @default(ACTIVE)
   nickname          String?
-  notificationLevel String     @default("ALL") // ALL | MENTIONS | NONE
+  notificationLevel String       @default("ALL") // ALL | MENTIONS | NONE
   mutedUntil        DateTime?
   clearedChatAt     DateTime?
-  joinedAt          DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
+  joinedAt          DateTime     @default(now())
+  leftAt            DateTime?
+  removedAt         DateTime?
+  updatedAt         DateTime     @updatedAt
 
   circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -285,6 +304,24 @@ model CircleMember {
   @@unique([circleId, userId])
   @@index([circleId])
   @@index([userId])
+  @@index([circleId, status])
+  @@index([userId, status])
+}
+
+model CircleMembershipHistory {
+  id        String                 @id @default(cuid())
+  circleId  String
+  userId    String
+  action    CircleMembershipAction
+  actorId   String?
+  createdAt DateTime               @default(now())
+
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  user   User   @relation("MembershipHistoryUser", fields: [userId], references: [id], onDelete: Cascade)
+  actor  User?  @relation("MembershipHistoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([circleId, userId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model CircleInvite {

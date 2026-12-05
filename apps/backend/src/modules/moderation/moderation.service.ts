@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { MemberStatus, Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { locales } from '@circle/shared';
 import { z } from 'zod';
@@ -69,7 +69,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
 
   private async evidence(db: Prisma.TransactionClient, reporterId: string, input: z.infer<typeof target>) {
     const member = await db.circleMember.findFirst({
-      where: { userId: reporterId, circleId: input.circleId, circle: { deletedAt: null } },
+      where: { userId: reporterId, circleId: input.circleId, status: MemberStatus.ACTIVE, circle: { deletedAt: null } },
       select: { clearedChatAt: true, circle: { select: { name: true, handle: true, avatarUrl: true } } },
     });
     if (!member) throw new NotFoundException();

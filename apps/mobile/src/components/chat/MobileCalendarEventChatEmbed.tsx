@@ -208,7 +208,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   const [pendingVoteStatus, setPendingVoteStatus] = useState<EventRsvpStatus | null>(null);
 
   const eventId = data?.eventId || data?.id;
-  const eventTitle = data?.eventTitle || data?.title || 'Sự kiện Vòng tròn';
+  const eventTitle = data?.eventTitle || data?.title || t.chat.calendarEventCardTitle;
 
   // Recurrence & Description Parsing
   const { cleanDesc, recurrenceConfig } = useMemo(

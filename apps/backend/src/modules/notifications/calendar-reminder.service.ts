@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { NotificationType } from '@circle/types';
 import { getNotificationText } from '@circle/shared';
+import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from './notifications.service';
 
@@ -58,7 +59,7 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
           startTime: { gt: now },
           isCancelled: false,
           rsvps: { some: { userId, status: 'YES' } },
-          circle: { deletedAt: null, members: { some: { userId } } },
+          circle: { deletedAt: null, members: { some: { userId, status: MemberStatus.ACTIVE } } },
         },
         select: { circleId: true, startTime: true, circle: { select: { name: true } } },
       });
@@ -72,9 +73,9 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
 
       const member = await tx.circleMember.findUnique({
         where: { circleId_userId: { circleId: event.circleId, userId } },
-        select: { mutedUntil: true },
+        select: { mutedUntil: true, status: true },
       });
-      if (!member) return null;
+      if (!member || member.status !== MemberStatus.ACTIVE) return null;
 
       const metadata = { circleId: event.circleId, circleName: event.circle.name, eventStart: event.startTime.toISOString() };
       const text = getNotificationText(NotificationType.CALENDAR_REMINDER, metadata, 'vi')!;

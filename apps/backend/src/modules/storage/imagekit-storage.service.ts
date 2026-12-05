@@ -17,6 +17,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { CIRCLE_ATTACHMENT_ROUTE, Locale, locales, parseCircleAttachment } from '@circle/shared';
 import { DirectUploadResponse } from '@circle/types';
+import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { DirectUploadDto } from './dto/storage.dto';
 import { readJpegDimensions } from './jpeg-dimensions';
@@ -84,7 +85,7 @@ export class ImageKitStorageService {
       throw new BadRequestException(locales[locale].storage.invalidFileType);
     }
     const member = await this.prisma.circleMember.findFirst({
-      where: { circleId, userId, circle: { deletedAt: null } },
+      where: { circleId, userId, status: MemberStatus.ACTIVE, circle: { deletedAt: null } },
       select: { id: true },
     });
     if (!member) throw new ForbiddenException(locales[locale].chat.notCircleMember);

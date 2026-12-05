@@ -11,7 +11,7 @@ interface CircleState {
   isJoinModalOpen: boolean;
   isManageModalOpen: boolean;
   isMobileDrawerOpen: boolean;
-  manageActiveTab: 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports' | 'settings' | 'invites' | 'requests';
+  manageActiveTab: 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports' | 'requests';
   activeCallStageSession: any | null;
   setActiveCallStageSession: (session: any | null) => void;
   setActiveCircleId: (id: string | null) => void;
@@ -24,7 +24,7 @@ interface CircleState {
   setMobileDrawerOpen: (open: boolean) => void;
   setManageModalOpen: (
     open: boolean,
-    tab?: 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports' | 'settings' | 'invites' | 'requests',
+    tab?: 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports' | 'requests',
   ) => void;
   targetCalendarDate: string | null;
   targetCalendarEventId: string | null;
@@ -46,6 +46,8 @@ interface CircleState {
   focusedModerationCaseId: string | null;
   openSystemSettings: (tab?: 'appearance' | 'security' | 'sessions' | 'language' | 'help', moderationCaseId?: string | null) => void;
   closeSystemSettings: () => void;
+  revokedCircleNotice: { circleId: string; circleName?: string } | null;
+  setRevokedCircleNotice: (notice: { circleId: string; circleName?: string } | null) => void;
 }
 
 export const useCircleStore = create<CircleState>((set) => ({
@@ -60,7 +62,7 @@ export const useCircleStore = create<CircleState>((set) => ({
   isJoinModalOpen: false,
   isManageModalOpen: false,
   isMobileDrawerOpen: false,
-  manageActiveTab: 'settings',
+  manageActiveTab: 'chatInfo',
   setActiveCircleId: (id) => set({ activeCircleId: id }),
   targetLocationCoords: null,
   setTargetLocationCoords: (coords) => set({ targetLocationCoords: coords }),
@@ -74,6 +76,8 @@ export const useCircleStore = create<CircleState>((set) => ({
   setTargetPollId: (pollId) => set({ targetPollId: pollId }),
   activePlanningSheetId: null,
   setActivePlanningSheetId: (sheetId) => set({ activePlanningSheetId: sheetId }),
+  revokedCircleNotice: null,
+  setRevokedCircleNotice: (notice) => set({ revokedCircleNotice: notice }),
   setActiveCircle: (circle) => {
     set((state) => {
       if (!circle) {

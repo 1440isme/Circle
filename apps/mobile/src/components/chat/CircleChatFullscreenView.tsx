@@ -147,7 +147,7 @@ import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
 import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, isMomentVideoUrl } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
-import { MobileActionChoiceModal } from '../../components/ui/MobileActionChoiceModal';
+import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
 import { MobileAlbumsView } from '../../components/tools/MobileAlbumsView';
 import { MobileCalendarView } from '../../components/tools/MobileCalendarView';
 import { MobileWheelView } from '../../components/tools/MobileWheelView';
@@ -4489,46 +4489,30 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         t={t}
         isDark={isDark}
       />
-      <MobileActionChoiceModal
+      <MobileConfirmModal
         visible={isClearChatModalOpen}
         onClose={() => {
           if (!isClearingChat) setIsClearChatModalOpen(false);
         }}
         title={t.chat.clearChatModalTitle}
-        description={t.chat.clearChatModalDesc}
-        icon={<Trash2 size={20} color={colors.danger} />}
-        options={[
-          {
-            id: 'FOR_ME',
-            title: t.chat.clearChatForMeTitle,
-            description: t.chat.clearChatForMeDesc,
-            isDefault: true,
-            variant: 'default',
-          },
-          {
-            id: 'EVERYONE',
-            title: t.chat.clearChatEveryoneTitle,
-            description: t.chat.clearChatEveryoneDesc,
-            variant: 'danger',
-          },
-        ]}
-        defaultSelectedId={clearChatMode}
+        description={t.chat.clearChatForMeDesc}
         confirmLabel={t.chat.clearChatAction}
         cancelLabel={t.chat.cancelBtn}
-        confirmVariant="danger"
-        warningText={(selectedId) =>
-          selectedId === 'EVERYONE' ? t.chat.clearChatIrreversibleWarning : null
-        }
-        errorText={clearChatError}
+        variant="danger"
         isLoading={isClearingChat}
-        onConfirm={async (selectedId) => {
-          setClearChatMode(selectedId as ClearChatMode);
-          await handleConfirmClearChat(selectedId as ClearChatMode);
+        onConfirm={async () => {
+          setClearChatMode('FOR_ME');
+          await handleConfirmClearChat('FOR_ME');
         }}
-        colors={colors}
-        isDark={isDark}
-        t={t}
-      />
+      >
+        {clearChatError ? (
+          <View style={{ paddingBottom: 12 }}>
+            <Text style={{ fontSize: 12, color: colors.danger, fontWeight: '600' }}>
+              {clearChatError}
+            </Text>
+          </View>
+        ) : undefined}
+      </MobileConfirmModal>
       <FullEmojiPickerModal
         visible={isFullEmojiModalVisible}
         onClose={() => setIsFullEmojiModalVisible(false)}

@@ -1,5 +1,5 @@
 import { getCircleNotificationDestination } from '@circle/shared';
-import { NotificationEntity } from '@circle/types';
+import { NotificationEntity, NotificationType } from '@circle/types';
 import type { useRouter } from 'expo-router';
 import { useCircleStore } from '../stores/circle.store';
 
@@ -20,6 +20,10 @@ export function openMobileNotification(router: Router, item: NotificationTarget)
       typeof item.metadata?.moderationCaseId === 'string' ? item.metadata.moderationCaseId : null,
     );
     router.push('/(tabs)/profile' as Parameters<Router['push']>[0]);
+    return;
+  }
+  if (item.type === NotificationType.CIRCLE_INVITE && item.deepLink === '/notifications') {
+    router.push('/notifications');
     return;
   }
   const target = getCircleNotificationDestination(item);

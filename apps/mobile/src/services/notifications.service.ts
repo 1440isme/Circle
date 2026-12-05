@@ -5,6 +5,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { mobileApiRequest } from './api';
+import { useLanguageStore } from '../stores/language.store';
 import { NotificationEntity, DevicePlatform } from '@circle/types';
 
 // Configure foreground notification behavior (NOT-03: display banner/badge softly without sound lock)
@@ -145,6 +146,7 @@ export async function initPushNotifications(
       .catch(() => {});
 
     let disposed = false;
+    let unsubscribeLocale: (() => void) | undefined;
     const registerDevice = async () => {
       // 1. Android notification channels
       if (Platform.OS === 'android') {
@@ -181,12 +183,23 @@ export async function initPushNotifications(
 
       // 4. Register with backend
       const deviceId = await getDeviceId();
-      if (!disposed) await registerPushTokenApi(pushToken, deviceId);
+      if (disposed) return;
+      const registerCurrentLocale = () => {
+        if (!disposed) return registerPushTokenApi(pushToken, deviceId).catch(() => undefined);
+      };
+      let registration = Promise.resolve().then(registerCurrentLocale);
+      unsubscribeLocale = useLanguageStore.subscribe((state, previous) => {
+        if (state.locale !== previous.locale) {
+          registration = registration.then(registerCurrentLocale);
+        }
+      });
+      await registration;
     };
     void registerDevice().catch(() => {});
 
     return () => {
       disposed = true;
+      unsubscribeLocale?.();
       responseSub.remove();
     };
   } catch (err) {

@@ -50,18 +50,18 @@ import {
   Camera,
   Bot,
   UserMinus,
-  History,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useCircleStore, CircleManageTab } from '../../stores/circle.store';
+import { getApiBaseUrl } from '../../services/api';
 import { useSoundStore } from '../../stores/sound.store';
 import { triggerSelectionHaptic } from '../../services/sound.service';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { copyTextSafe } from '../../utils/clipboard';
-import { searchPublicUsersApi } from '../../services/api';
 import { MobileConfirmModal } from '../ui/MobileConfirmModal';
+import { CircleMemberPicker } from './CircleMemberPicker';
 import {
   useCircleDetailQuery,
   useCircleMembersQuery,
@@ -79,10 +79,17 @@ import {
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { mobileApiRequest } from '../../services/api';
-import { getActiveCircleMute } from '@circle/shared';
-import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificationSettingsInput, MemberRole, PublicUserEntity, ModerationReason } from '@circle/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { MessageBubbleThemes, MessageTheme } from '@circle/shared';
+import {
+  CIRCLE_MIN_MEMBERS,
+  CIRCLE_MAX_MEMBERS,
+  buildCircleInviteLink,
+  getEffectiveCircleCapacity,
+  getActiveCircleMute,
+  MessageBubbleThemes,
+  MessageTheme,
+} from '@circle/shared';
+import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificationSettingsInput, MemberRole, PublicUserEntity, ModerationReason } from '@circle/types';
 import { sendMobileCircleThemeUpdate } from '../../services/socket';
 
 function getInitials(name: string): string {
@@ -90,18 +97,6 @@ function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
-
-const AVATAR_PRESETS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80',
-];
-
-const getRecentSearchesKey = (userId?: string) =>
-  userId ? `circle_recent_user_searches_${userId}` : 'circle_recent_user_searches';
 
 export function CircleManagementModal() {
   const {
@@ -137,12 +132,11 @@ export function CircleManagementModal() {
 
   const { data: members = [], isLoading: isLoadingMembers } = useCircleMembersQuery(circleId);
   const currentMember = members.find((m) => m.userId === user?.id);
-  const userRole = (circle as any)?.role || currentMember?.role;
-  const isOwner = userRole === MemberRole.OWNER || userRole === 'OWNER';
-  const isOwnerOrAdmin = isOwner || userRole === MemberRole.ADMIN || userRole === 'ADMIN';
+  const userRole = circle?.role || currentMember?.role;
+  const isOwner = userRole === MemberRole.OWNER;
 
   const { data: joinRequests = [], isLoading: isLoadingRequests } =
-    useCircleJoinRequestsQuery(circleId, isOwnerOrAdmin);
+    useCircleJoinRequestsQuery(circleId, isOwner);
 
   // Mutations
   const updateNicknameMutation = useUpdateNicknameMutation(circleId || '');
@@ -155,18 +149,16 @@ export function CircleManagementModal() {
   const updateCircleMutation = useUpdateCircleMutation(circleId || '');
   const createReportMutation = useCreateReportMutation(circleId || '');
 
-  // Tab 1: Chat Info States (Pencil Edit Mode & Avatar Picker)
+  // Tab 1: Chat Info States (Pencil Edit Mode & Avatar Upload)
   const [isEditingChatInfo, setIsEditingChatInfo] = useState(false);
   const [formName, setFormName] = useState('');
   const [formAvatar, setFormAvatar] = useState('');
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
-  const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
 
-  // Tab 4: Circle Settings States (Auto-Save, Capacity Popup)
+  // Tab 4: Circle Settings States (Auto-Save)
   const [formIsPrivate, setFormIsPrivate] = useState(false);
-  const [formMaxMembers, setFormMaxMembers] = useState<number | null>(null);
-  const [isCapacityModalOpen, setIsCapacityModalOpen] = useState(false);
-  const [tempCapacityInput, setTempCapacityInput] = useState('');
+  const [formMaxMembers, setFormMaxMembers] = useState<number>(CIRCLE_MAX_MEMBERS);
+  const [tempCapacityInput, setTempCapacityInput] = useState(String(CIRCLE_MAX_MEMBERS));
   const [formThemeColor, setFormThemeColor] = useState<MessageTheme>(
     ((circle as any)?.themeColor as MessageTheme) || 'sage'
   );
@@ -178,52 +170,7 @@ export function CircleManagementModal() {
   const [editingMember, setEditingMember] = useState<{ id: string; nickname: string; name: string } | null>(null);
   const [nicknameInput, setNicknameInput] = useState('');
   const [isAddFriendsOpen, setIsAddFriendsOpen] = useState(false);
-  const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
-  const [friendSearch, setFriendSearch] = useState('');
-  const [memberSearch, setMemberSearch] = useState('');
-
-  const [addMemberSearchResults, setAddMemberSearchResults] = useState<PublicUserEntity[]>([]);
-  const [isSearchingAddMembers, setIsSearchingAddMembers] = useState(false);
-  const [addMemberRecentUsers, setAddMemberRecentUsers] = useState<PublicUserEntity[]>([]);
-  const addMemberSearchTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    if (isAddFriendsOpen) {
-      getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
-        if (raw) {
-          try {
-            setAddMemberRecentUsers(JSON.parse(raw));
-          } catch {}
-        } else {
-          setAddMemberRecentUsers([]);
-        }
-      });
-    }
-  }, [isAddFriendsOpen, user?.id]);
-
-  useEffect(() => {
-    const q = friendSearch.trim();
-    if (!q) {
-      setAddMemberSearchResults([]);
-      setIsSearchingAddMembers(false);
-      return;
-    }
-    setIsSearchingAddMembers(true);
-    if (addMemberSearchTimerRef.current) clearTimeout(addMemberSearchTimerRef.current);
-    addMemberSearchTimerRef.current = setTimeout(async () => {
-      try {
-        const res = await searchPublicUsersApi(q);
-        setAddMemberSearchResults(res || []);
-      } catch {
-        setAddMemberSearchResults([]);
-      } finally {
-        setIsSearchingAddMembers(false);
-      }
-    }, 250);
-    return () => {
-      if (addMemberSearchTimerRef.current) clearTimeout(addMemberSearchTimerRef.current);
-    };
-  }, [friendSearch]);
+  const [selectedAddUsers, setSelectedAddUsers] = useState<PublicUserEntity[]>([]);
 
   // Tab 3: Notifications & Privacy States & Popups
   const [notificationBusy, setNotificationBusy] = useState(false);
@@ -292,8 +239,9 @@ export function CircleManagementModal() {
       setFormName(circle.name || '');
       setFormAvatar(circle.avatarUrl || '');
       setFormIsPrivate(Boolean(circle.isPrivate));
-      setFormMaxMembers(circle.maxMembers ?? null);
-      setTempCapacityInput(circle.maxMembers ? String(circle.maxMembers) : '');
+      const effectiveCapacity = getEffectiveCircleCapacity(circle.maxMembers);
+      setFormMaxMembers(effectiveCapacity);
+      setTempCapacityInput(String(effectiveCapacity));
       setFormThemeColor(((circle as any)?.themeColor as MessageTheme) || 'sage');
       setMembersSubTab('roster');
       setErrorMessage(null);
@@ -302,17 +250,13 @@ export function CircleManagementModal() {
       setPendingConfirm(null);
       setIsConfirmBusy(false);
       setIsAddFriendsOpen(false);
-      setSelectedFriendIds([]);
-      setFriendSearch('');
-      setMemberSearch('');
+      setSelectedAddUsers([]);
       setIsReportOpen(false);
       setIsReportUserOpen(false);
       setIsHelpOpen(false);
       setIsManageMutedMembersOpen(false);
-      setIsAvatarPickerOpen(false);
       setIsMuteDurationModalOpen(false);
       setIsMsgLevelModalOpen(false);
-      setIsCapacityModalOpen(false);
       setEditingMember(null);
 
       if (circle?.id) {
@@ -337,10 +281,8 @@ export function CircleManagementModal() {
     setEditingMember(null);
     setIsAddFriendsOpen(false);
     setIsManageMutedMembersOpen(false);
-    setIsAvatarPickerOpen(false);
     setIsMuteDurationModalOpen(false);
     setIsMsgLevelModalOpen(false);
-    setIsCapacityModalOpen(false);
     setIsReportOpen(false);
     setIsReportUserOpen(false);
     setErrorMessage(null);
@@ -364,7 +306,16 @@ export function CircleManagementModal() {
   };
 
   const inviteCode = circle?.inviteCode || '';
-  const inviteLink = `https://circle.app/join?code=${inviteCode}`;
+  const webOrigin = (() => {
+    const envWeb = process.env.EXPO_PUBLIC_WEB_URL?.trim();
+    if (envWeb) return envWeb.replace(/\/+$/, '');
+    const apiUrl = getApiBaseUrl();
+    if (/localhost|127\.0\.0\.1|^https?:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(apiUrl)) {
+      return apiUrl.replace(/\/api\/v1\/?$/, '').replace(/:4000$/, ':3000');
+    }
+    return 'https://circle.app';
+  })();
+  const inviteLink = buildCircleInviteLink(inviteCode, webOrigin);
 
   const handleShareInvite = async () => {
     if (!circle) return;
@@ -527,24 +478,26 @@ export function CircleManagementModal() {
     try {
       await updateCircleMutation.mutateAsync({
         isPrivate: nextPrivate,
-        maxMembers: formMaxMembers,
       });
     } catch (err: any) {
+      setFormIsPrivate(!nextPrivate);
       setErrorMessage(err?.message || t.circle.createError);
     }
   };
 
-  // Tab 4: Capacity Change (Auto-Save via Popup)
-  const handleApplyCapacity = async (max: number | null) => {
+  // Tab 4: Capacity Change (Inline Auto-Save)
+  const handleApplyCapacity = async (max: number) => {
     if (!isOwner) return;
     setFormMaxMembers(max);
-    setIsCapacityModalOpen(false);
+    setTempCapacityInput(String(max));
     try {
       await updateCircleMutation.mutateAsync({
-        isPrivate: formIsPrivate,
         maxMembers: max,
       });
     } catch (err: any) {
+      const fallback = getEffectiveCircleCapacity(circle?.maxMembers);
+      setFormMaxMembers(fallback);
+      setTempCapacityInput(String(fallback));
       setErrorMessage(err?.message || t.circle.createError);
     }
   };
@@ -588,46 +541,13 @@ export function CircleManagementModal() {
   };
 
   // Tab 2: Add Members Flow
-  const handleToggleSelectFriend = (friendId: string, userObj?: PublicUserEntity) => {
-    setSelectedFriendIds((prev) => {
-      const exists = prev.includes(friendId);
-      if (exists) {
-        return prev.filter((id) => id !== friendId);
-      } else {
-        if (userObj) {
-          getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
-            let list: PublicUserEntity[] = [];
-            if (raw) {
-              try {
-                list = JSON.parse(raw);
-              } catch {}
-            }
-            const updated = [userObj, ...list.filter((u) => u.id !== userObj.id)].slice(0, 8);
-            setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
-            setAddMemberRecentUsers(updated);
-          });
-        }
-        return [...prev, friendId];
-      }
-    });
-  };
-
-  const handleSelectAllFriends = () => {
-    if (selectedFriendIds.length === displayedAddUsers.length) {
-      setSelectedFriendIds([]);
-    } else {
-      setSelectedFriendIds(displayedAddUsers.map((f) => f.id));
-    }
-  };
-
   const handleConfirmAddMembers = async () => {
-    if (selectedFriendIds.length === 0 || !circleId) return;
+    if (selectedAddUsers.length === 0 || !circleId) return;
     setSubModalError(null);
     try {
-      await addMembersMutation.mutateAsync({ memberIds: selectedFriendIds });
+      await addMembersMutation.mutateAsync({ memberIds: selectedAddUsers.map((u) => u.id) });
       setIsAddFriendsOpen(false);
-      setSelectedFriendIds([]);
-      setFriendSearch('');
+      setSelectedAddUsers([]);
       setSuccessMessage(t.circle.addMembersSuccess);
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err: any) {
@@ -823,39 +743,18 @@ export function CircleManagementModal() {
 
   if (!circle) return null;
 
-  const filteredMembers = members.filter((m) => {
-    const q = memberSearch.toLowerCase().trim();
-    if (!q) return true;
-    const name = m.user?.profile?.displayName || m.user?.email || '';
-    const nick = m.nickname || '';
-    return name.toLowerCase().includes(q) || nick.toLowerCase().includes(q);
-  });
-
-  const availableSearchResults = addMemberSearchResults.filter(
-    (u) => !members.some((m) => m.userId === u.id),
-  );
-  const availableRecentUsers = addMemberRecentUsers.filter(
-    (u) => !members.some((m) => m.userId === u.id),
-  );
-  const displayedAddUsers =
-    friendSearch.trim().length > 0 ? availableSearchResults : availableRecentUsers;
-
   const getSubHeaderTitle = () => {
     switch (activeTab) {
       case 'chatInfo':
-      case 'info':
         return t.circle.chatInfoTab;
       case 'members':
         return t.circle.settingsTabMembers;
       case 'privacySupport':
         return t.circle.notificationsAndPrivacyTab;
       case 'circleSettings':
-      case 'settings':
         return t.circle.circleSettingsTab;
       case 'supportReports':
         return t.circle.supportAndReportsTab;
-      case 'requests':
-        return `${t.circle.joinRequestsTitle} (${joinRequests.length})`;
       default:
         return t.nav.circleSettings;
     }
@@ -1025,36 +924,26 @@ export function CircleManagementModal() {
                       />
                     </View>
 
-                    <View style={styles.formField}>
-                      <Text style={[styles.label, { color: colors.text }]}>{t.circle.selectAvatarPreset}</Text>
-                      <View style={styles.avatarPresetsGrid}>
-                        {AVATAR_PRESETS.map((presetUrl, idx) => {
-                          const isSelected = formAvatar === presetUrl;
-                          return (
-                            <TouchableOpacity
-                              key={idx}
-                              activeOpacity={0.8}
-                              onPress={() => setFormAvatar(presetUrl)}
-                              style={[
-                                styles.presetAvatarBtn,
-                                { borderColor: isSelected ? colors.sage : colors.hairline },
-                                isSelected && { borderWidth: 2.5 },
-                              ]}
-                            >
-                              <RNImage source={{ uri: presetUrl }} style={styles.presetAvatarImg} />
-                              {isSelected && (
-                                <View style={[styles.presetCheckBadge, { backgroundColor: colors.primary }]}>
-                                  <Check size={11} color={colors.onPrimary} />
-                                </View>
-                              )}
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-                    </View>
-
-                    <TouchableOpacity accessibilityRole="button" disabled={isUploadingAvatar} onPress={pickAvatar}>
-                      <Text style={{ color: colors.primary, paddingVertical: 8 }}>{t.auth.uploadAvatarBtn}</Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      activeOpacity={0.8}
+                      disabled={isUploadingAvatar}
+                      onPress={pickAvatar}
+                      style={[
+                        styles.smallOutlineBtn,
+                        {
+                          borderColor: colors.hairline,
+                          backgroundColor: colors.wash,
+                          alignSelf: 'flex-start',
+                          paddingVertical: 8,
+                          paddingHorizontal: 12,
+                        },
+                      ]}
+                    >
+                      <Camera size={14} color={colors.text} />
+                      <Text style={[styles.smallOutlineBtnText, { color: colors.text }]}>
+                        {t.auth.uploadAvatarBtn}
+                      </Text>
                     </TouchableOpacity>
                     <View style={styles.inlineEditActions}>
                       <TouchableOpacity
@@ -1101,6 +990,11 @@ export function CircleManagementModal() {
                       </Text>
                     </View>
                     <View style={styles.menuRowRight}>
+                      {joinRequests.length > 0 && isOwner && (
+                        <View style={[styles.requestCountBadge, { backgroundColor: '#DC2626' }]}>
+                          <Text style={styles.requestCountText}>{joinRequests.length}</Text>
+                        </View>
+                      )}
                       <View style={[styles.countBadge, { backgroundColor: colors.wash }]}>
                         <Text style={[styles.countBadgeText, { color: colors.text }]}>{members.length}</Text>
                       </View>
@@ -1125,8 +1019,8 @@ export function CircleManagementModal() {
                 </View>
               </View>
 
-              {/* Group 2: Quản trị Vòng tròn (Owner/Admin) */}
-              {isOwnerOrAdmin && (
+              {/* Group 2: Quản trị Vòng tròn (Owner only) */}
+              {isOwner && (
                 <View style={styles.sectionGroupWrapper}>
                   <Text style={[styles.sectionGroupTitle, { color: colors.subtle }]}>
                     {t.circle.administrationHeader}
@@ -1144,11 +1038,6 @@ export function CircleManagementModal() {
                         </Text>
                       </View>
                       <View style={styles.menuRowRight}>
-                        {joinRequests.length > 0 && isOwner && (
-                          <View style={[styles.requestCountBadge, { backgroundColor: '#DC2626' }]}>
-                            <Text style={styles.requestCountText}>{joinRequests.length}</Text>
-                          </View>
-                        )}
                         <ChevronRight size={18} color={colors.subtle} />
                       </View>
                     </TouchableOpacity>
@@ -1199,6 +1088,62 @@ export function CircleManagementModal() {
                 </View>
               </View>
 
+              {/* Group: Mã mời & Liên kết tham gia */}
+              <View style={styles.sectionGroupWrapper}>
+                <Text style={[styles.sectionGroupTitle, { color: colors.subtle }]}>
+                  {t.circle.inviteCodeAndLink}
+                </Text>
+                <View style={[styles.menuSectionCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+                  {/* 1. Mã mời tham gia */}
+                  <View style={[styles.preferenceRow, { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.codeLabel, { color: colors.subtle }]}>
+                        {t.circle.inviteCodeLabel}:
+                      </Text>
+                      <Text style={[styles.codeText, { color: colors.text }]}>{inviteCode || '------'}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={handleCopyCode}
+                      style={[styles.smallPrimaryBtn, { backgroundColor: colors.primary }]}
+                    >
+                      {copiedCode ? <Check size={14} color={colors.onPrimary} /> : <Copy size={14} color={colors.onPrimary} />}
+                      <Text style={[styles.smallPrimaryBtnText, { color: colors.onPrimary }]}>
+                        {copiedCode ? t.circle.copiedInviteCode : t.circle.copyCodeBtn}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* 2. Liên kết tham gia */}
+                  <View style={styles.preferenceRow}>
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text style={[styles.codeLabel, { color: colors.subtle }]}>
+                        {t.circle.linkTitle}:
+                      </Text>
+                      <Text numberOfLines={1} style={[styles.inviteLinkTextClean, { color: colors.text }]}>
+                        {inviteLink}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <TouchableOpacity
+                        onPress={handleCopyLink}
+                        style={[styles.smallOutlineBtn, { borderColor: colors.hairline, backgroundColor: colors.surface }]}
+                      >
+                        {copiedLink ? <Check size={14} color={colors.sage} /> : <Copy size={14} color={colors.text} />}
+                        <Text style={[styles.smallOutlineBtnText, { color: colors.text }]}>
+                          {copiedLink ? t.chat.copySuccess : t.chat.copyAction}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={handleShareInvite}
+                        style={[styles.smallOutlineBtn, { borderColor: colors.hairline, backgroundColor: colors.surface }]}
+                      >
+                        <Share2 size={14} color={colors.text} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              </View>
+
               {/* Group 3: Trợ giúp & Báo cáo */}
               <View style={styles.sectionGroupWrapper}>
                 <Text style={[styles.sectionGroupTitle, { color: colors.subtle }]}>
@@ -1220,64 +1165,6 @@ export function CircleManagementModal() {
                   </TouchableOpacity>
                 </View>
               </View>
-
-              {/* Group 4: Hành động */}
-              <View style={styles.sectionGroupWrapper}>
-                <Text style={[styles.sectionGroupTitle, { color: colors.subtle }]}>
-                  {t.circle.actionsHeader}
-                </Text>
-                <View style={[styles.menuSectionCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={handleOpenClearChat}
-                    style={[
-                      styles.menuRowItem,
-                      { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth },
-                    ]}
-                  >
-                    <Trash2 size={18} color={colors.subtle} />
-                    <View style={styles.menuRowContent}>
-                      <Text style={[styles.menuRowTitle, { color: colors.text }]}>
-                        {t.circle.clearHistoryBtn || t.chat.clearChatAction}
-                      </Text>
-                    </View>
-                    <ChevronRight size={18} color={colors.subtle} />
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={handleLeaveCircle}
-                    style={[
-                      styles.menuRowItem,
-                      isOwner && { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth },
-                    ]}
-                  >
-                    <LogOut size={18} color={colors.coral} />
-                    <View style={styles.menuRowContent}>
-                      <Text style={[styles.menuRowTitle, { color: colors.coral }]}>
-                        {t.circle.leaveCircle}
-                      </Text>
-                    </View>
-                    <ChevronRight size={18} color={colors.subtle} />
-                  </TouchableOpacity>
-
-                  {isOwner && (
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={handleDeleteCircle}
-                      style={styles.menuRowItem}
-                    >
-                      <Trash2 size={18} color={colors.danger} />
-                      <View style={styles.menuRowContent}>
-                        <Text style={[styles.menuRowTitle, { color: colors.danger }]}>
-                          {t.circle.deleteCircle}
-                        </Text>
-                      </View>
-                      <ChevronRight size={18} color={colors.subtle} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
             </ScrollView>
           )}
 
@@ -1287,7 +1174,7 @@ export function CircleManagementModal() {
           {activeTab === 'members' && (
             <View style={styles.membersContainer}>
               {/* Segmented Subtabs: Thành viên (X) | Yêu cầu tham gia (Y) - Only for Owner/Admin */}
-              {isOwnerOrAdmin && (
+              {isOwner && (
                 <View style={[styles.segmentedSubTabs, { backgroundColor: colors.wash, borderColor: colors.hairline }]}>
                   <TouchableOpacity
                     activeOpacity={0.8}
@@ -1331,17 +1218,6 @@ export function CircleManagementModal() {
 
               {/* Action Toolbar: + Thêm thành viên is ALWAYS visible */}
               <View style={styles.memberControlsRow}>
-                <View style={[styles.searchBar, { backgroundColor: colors.surface, borderColor: colors.hairline, flex: 1 }]}>
-                  <Search size={15} color={colors.subtle} />
-                  <TextInput
-                    value={memberSearch}
-                    onChangeText={setMemberSearch}
-                    placeholder={t.circle.friendsSearchPlaceholder}
-                    placeholderTextColor={colors.subtle}
-                    style={[styles.searchInput, { color: colors.text }]}
-                  />
-                </View>
-
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() => {
@@ -1363,7 +1239,7 @@ export function CircleManagementModal() {
                   <ActivityIndicator style={{ marginVertical: 30 }} color={colors.sage} />
                 ) : (
                   <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.memberList}>
-                    {filteredMembers.map((m) => {
+                    {members.map((m) => {
                       const realDisplayName = m.user?.profile?.displayName || m.user?.email?.split('@')[0] || t.circle.memberFallback;
                       const hasNickname = Boolean(m.nickname && m.nickname.trim().length > 0);
                       const displayTitle = hasNickname ? m.nickname : realDisplayName;
@@ -1678,13 +1554,52 @@ export function CircleManagementModal() {
                   </View>
                 </View>
               </View>
+
+              {/* Hành động cá nhân: Xóa lịch sử trò chuyện & Rời Vòng tròn */}
+              <View style={styles.sectionGroupWrapper}>
+                <Text style={[styles.sectionGroupTitle, { color: colors.subtle }]}>
+                  {t.circle.actionsHeader}
+                </Text>
+                <View style={[styles.menuSectionCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={handleOpenClearChat}
+                    style={[
+                      styles.menuRowItem,
+                      { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth },
+                    ]}
+                  >
+                    <Trash2 size={18} color={colors.subtle} />
+                    <View style={styles.menuRowContent}>
+                      <Text style={[styles.menuRowTitle, { color: colors.text }]}>
+                        {t.circle.clearHistoryBtn || t.chat.clearChatAction}
+                      </Text>
+                    </View>
+                    <ChevronRight size={18} color={colors.subtle} />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={handleLeaveCircle}
+                    style={styles.menuRowItem}
+                  >
+                    <LogOut size={18} color={colors.coral} />
+                    <View style={styles.menuRowContent}>
+                      <Text style={[styles.menuRowTitle, { color: colors.coral }]}>
+                        {t.circle.leaveCircle}
+                      </Text>
+                    </View>
+                    <ChevronRight size={18} color={colors.subtle} />
+                  </TouchableOpacity>
+                </View>
+              </View>
             </ScrollView>
           )}
 
           {/* =========================================================================
               SUB-VIEW 4: CIRCLE GROUP SETTINGS (Thiết lập Vòng tròn)
              ========================================================================= */}
-          {(activeTab === 'circleSettings' || activeTab === 'settings') && (
+          {activeTab === 'circleSettings' && isOwner && (
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.tabContent}>
               {/* Section 1: Cần trưởng nhóm phê duyệt & Giới hạn thành viên */}
               <View style={styles.sectionGroupWrapper}>
@@ -1696,7 +1611,7 @@ export function CircleManagementModal() {
                   <View
                     style={[
                       styles.preferenceRow,
-                      isOwner && { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth },
+                      { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth },
                     ]}
                   >
                     <View style={{ flex: 1, paddingRight: 10 }}>
@@ -1706,91 +1621,49 @@ export function CircleManagementModal() {
                     </View>
                     <Switch
                       value={formIsPrivate}
-                      disabled={!isOwner}
                       onValueChange={handleToggleApproval}
                       trackColor={{ false: colors.hairline, true: colors.primary }}
                     />
                   </View>
 
-                  {isOwner && (
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        setTempCapacityInput(formMaxMembers ? String(formMaxMembers) : '');
-                        setIsCapacityModalOpen(true);
-                      }}
-                      style={styles.menuRowItem}
-                    >
-                      <Users size={18} color={colors.text} />
-                      <View style={styles.menuRowContent}>
-                        <Text style={[styles.menuRowTitle, { color: colors.text }]}>
-                          {t.circle.capacityLimitBtn || t.circle.maxMembersLabel}
-                        </Text>
-                        <Text style={[styles.menuRowSub, { color: colors.subtle }]}>
-                          {formMaxMembers
-                            ? t.circle.circleCapacityCount
-                                .replace('{count}', String(members.length))
-                                .replace('{max}', String(formMaxMembers))
-                            : t.circle.unlimited}
-                        </Text>
-                      </View>
-                      <ChevronRight size={18} color={colors.subtle} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-
-              {/* Section 2: Mã mời & Liên kết tham gia */}
-              <View style={styles.sectionGroupWrapper}>
-                <Text style={[styles.sectionGroupTitle, { color: colors.subtle }]}>
-                  {t.circle.inviteCodeAndLink}
-                </Text>
-                <View style={[styles.menuSectionCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  {/* 1. Mã mời tham gia */}
-                  <View style={[styles.preferenceRow, { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.codeLabel, { color: colors.subtle }]}>
-                        {t.circle.inviteCodeLabel}:
-                      </Text>
-                      <Text style={[styles.codeText, { color: colors.text }]}>{inviteCode || '------'}</Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={handleCopyCode}
-                      style={[styles.smallPrimaryBtn, { backgroundColor: colors.primary }]}
-                    >
-                      {copiedCode ? <Check size={14} color={colors.onPrimary} /> : <Copy size={14} color={colors.onPrimary} />}
-                      <Text style={[styles.smallPrimaryBtnText, { color: colors.onPrimary }]}>
-                        {copiedCode ? t.circle.copiedInviteCode : t.circle.copyCodeBtn}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* 2. Liên kết tham gia */}
+                  {/* Số lượng thành viên tối đa (Ô nhập liệu trực tiếp 2 - 50, mặc định 50) */}
                   <View style={styles.preferenceRow}>
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <Text style={[styles.codeLabel, { color: colors.subtle }]}>
-                        {t.circle.linkTitle}:
+                    <View style={{ flex: 1, paddingRight: 12, gap: 2 }}>
+                      <Text style={[styles.prefTitle, { color: colors.text }]}>
+                        {t.circle.maxMembersLabel}
                       </Text>
-                      <Text numberOfLines={1} style={[styles.inviteLinkTextClean, { color: colors.text }]}>
-                        {inviteLink}
+                      <Text style={[styles.subtleText, { color: colors.subtle }]}>
+                        {t.circle.maxMembersHint}
                       </Text>
                     </View>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
-                      <TouchableOpacity
-                        onPress={handleCopyLink}
-                        style={[styles.smallOutlineBtn, { borderColor: colors.hairline, backgroundColor: colors.surface }]}
-                      >
-                        {copiedLink ? <Check size={14} color={colors.sage} /> : <Copy size={14} color={colors.text} />}
-                        <Text style={[styles.smallOutlineBtnText, { color: colors.text }]}>
-                          {copiedLink ? t.chat.copySuccess : t.chat.copyAction}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={handleShareInvite}
-                        style={[styles.smallOutlineBtn, { borderColor: colors.hairline, backgroundColor: colors.surface }]}
-                      >
-                        <Share2 size={14} color={colors.text} />
-                      </TouchableOpacity>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <TextInput
+                        keyboardType="number-pad"
+                        value={tempCapacityInput}
+                        onChangeText={setTempCapacityInput}
+                        onEndEditing={() => {
+                          const minAllowed = Math.max(CIRCLE_MIN_MEMBERS, members.length);
+                          const parsed = parseInt(tempCapacityInput.trim(), 10);
+                          const clamped = isNaN(parsed)
+                            ? Math.max(minAllowed, formMaxMembers)
+                            : Math.min(Math.max(parsed, minAllowed), CIRCLE_MAX_MEMBERS);
+                          handleApplyCapacity(clamped);
+                        }}
+                        placeholder={t.circle.maxMembersPlaceholder}
+                        placeholderTextColor={colors.subtle}
+                        style={[
+                          styles.input,
+                          {
+                            width: 72,
+                            height: 36,
+                            paddingHorizontal: 10,
+                            textAlign: 'center',
+                            backgroundColor: colors.wash,
+                            borderColor: colors.hairline,
+                            color: colors.text,
+                          },
+                        ]}
+                      />
                     </View>
                   </View>
                 </View>
@@ -2102,28 +1975,6 @@ export function CircleManagementModal() {
                   )}
                 </View>
               </View>
-
-              {/* Rời Vòng tròn */}
-              <View style={styles.sectionGroupWrapper}>
-                <Text style={[styles.sectionGroupTitle, { color: colors.subtle }]}>
-                  {t.circle.actionsHeader}
-                </Text>
-                <View style={[styles.menuSectionCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={handleLeaveCircle}
-                    style={styles.menuRowItem}
-                  >
-                    <LogOut size={18} color={colors.coral} />
-                    <View style={styles.menuRowContent}>
-                      <Text style={[styles.menuRowTitle, { color: colors.coral }]}>
-                        {t.circle.leaveCircle}
-                      </Text>
-                    </View>
-                    <ChevronRight size={18} color={colors.subtle} />
-                  </TouchableOpacity>
-                </View>
-              </View>
             </ScrollView>
           )}
 
@@ -2221,84 +2072,6 @@ export function CircleManagementModal() {
                   </TouchableOpacity>
                 </View>
               </View>
-            </Modal>
-          )}
-
-          {/* =========================================================================
-              POPUP MODAL 3: CAPACITY SELECTOR
-             ========================================================================= */}
-          {isCapacityModalOpen && (
-            <Modal
-              transparent
-              animationType="fade"
-              visible={isCapacityModalOpen}
-              onRequestClose={() => setIsCapacityModalOpen(false)}
-            >
-              <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                style={styles.subModalOverlay}
-              >
-                <View style={[styles.subModalCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  <Text style={[styles.subModalTitle, { color: colors.text }]}>
-                    {t.circle.maxMembersLabel}
-                  </Text>
-
-                  {/* Option 1: Không giới hạn */}
-                  <TouchableOpacity
-                    onPress={() => handleApplyCapacity(null)}
-                    style={[
-                      styles.popupOptionItem,
-                      { backgroundColor: formMaxMembers === null ? `${colors.primary}15` : colors.wash },
-                    ]}
-                  >
-                    <Text style={[styles.popupOptionText, { color: colors.text }]}>{t.circle.unlimited}</Text>
-                    {formMaxMembers === null && <Check size={16} color={colors.sage} />}
-                  </TouchableOpacity>
-
-                  {/* Option 2: Giới hạn số lượng */}
-                  <View style={{ gap: 8, marginTop: 4 }}>
-                    <Text style={[styles.label, { color: colors.text }]}>{t.circle.orSetCustomLimit}</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <TextInput
-                        keyboardType="number-pad"
-                        value={tempCapacityInput}
-                        onChangeText={setTempCapacityInput}
-                        placeholder={t.circle.maxMembersPlaceholder || '2 - 100'}
-                        placeholderTextColor={colors.subtle}
-                        style={[
-                          styles.input,
-                          { backgroundColor: colors.wash, borderColor: colors.sage, color: colors.text, flex: 1 },
-                        ]}
-                      />
-                      <Text style={[styles.subtleText, { color: colors.subtle }]}>
-                        {t.circle.membersSubTab || t.circle.memberFallback}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.btnRow}>
-                    <TouchableOpacity
-                      onPress={() => setIsCapacityModalOpen(false)}
-                      style={[styles.actionBtn, { backgroundColor: colors.wash }]}
-                    >
-                      <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.cancel}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => {
-                        const parsed = parseInt(tempCapacityInput.trim(), 10);
-                        if (!isNaN(parsed) && parsed >= 2) {
-                          handleApplyCapacity(Math.min(100, parsed));
-                        } else {
-                          handleApplyCapacity(null);
-                        }
-                      }}
-                      style={[styles.actionBtn, { backgroundColor: colors.primary }]}
-                    >
-                      <Text style={[styles.actionBtnText, { color: colors.onPrimary }]}>{t.circle.applyBtn}</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </KeyboardAvoidingView>
             </Modal>
           )}
 
@@ -2403,59 +2176,6 @@ export function CircleManagementModal() {
                   </TouchableOpacity>
                 </View>
               </KeyboardAvoidingView>
-            </Modal>
-          )}
-
-          {/* =========================================================================
-              POPUP MODAL 5: AVATAR PICKER (Presets)
-             ========================================================================= */}
-          {isAvatarPickerOpen && (
-            <Modal
-              transparent
-              animationType="fade"
-              visible={isAvatarPickerOpen}
-              onRequestClose={() => setIsAvatarPickerOpen(false)}
-            >
-              <View style={styles.subModalOverlay}>
-                <View style={[styles.subModalCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  <Text style={[styles.subModalTitle, { color: colors.text }]}>
-                    {t.circle.groupAvatarPickerTitle}
-                  </Text>
-                  <View style={styles.avatarPresetsGrid}>
-                    {AVATAR_PRESETS.map((presetUrl, idx) => {
-                      const isSelected = formAvatar === presetUrl;
-                      return (
-                        <TouchableOpacity
-                          key={idx}
-                          activeOpacity={0.8}
-                          onPress={() => {
-                            setFormAvatar(presetUrl);
-                            setIsAvatarPickerOpen(false);
-                          }}
-                          style={[
-                            styles.presetAvatarBtn,
-                            { borderColor: isSelected ? colors.sage : colors.hairline },
-                            isSelected && { borderWidth: 2.5 },
-                          ]}
-                        >
-                          <RNImage source={{ uri: presetUrl }} style={styles.presetAvatarImg} />
-                          {isSelected && (
-                            <View style={[styles.presetCheckBadge, { backgroundColor: colors.primary }]}>
-                              <Check size={11} color={colors.onPrimary} />
-                            </View>
-                          )}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setIsAvatarPickerOpen(false)}
-                    style={[styles.actionBtn, { backgroundColor: colors.wash, marginTop: 8 }]}
-                  >
-                    <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.close}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
             </Modal>
           )}
 
@@ -2565,6 +2285,7 @@ export function CircleManagementModal() {
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       onPress={() => {
                         setSubModalError(null);
+                        setSelectedAddUsers([]);
                         setIsAddFriendsOpen(false);
                       }}
                       style={mobileIconButtonStyle(colors)}
@@ -2580,130 +2301,25 @@ export function CircleManagementModal() {
                     </View>
                   )}
 
-                  <View style={[styles.searchBar, { backgroundColor: colors.surface, borderColor: colors.hairline, marginBottom: 8 }]}>
-                    <Search size={15} color={colors.subtle} />
-                    <TextInput
-                      value={friendSearch}
-                      onChangeText={setFriendSearch}
-                      placeholder={t.circle.friendsSearchPlaceholder}
-                      placeholderTextColor={colors.subtle}
-                      style={[styles.searchInput, { color: colors.text }]}
+                  <ScrollView style={{ maxHeight: 360 }} keyboardShouldPersistTaps="handled">
+                    <CircleMemberPicker
+                      selectedUsers={selectedAddUsers}
+                      onChange={setSelectedAddUsers}
+                      excludeUserIds={members.map((m) => m.userId)}
+                      maxSelectable={Math.max(
+                        0,
+                        getEffectiveCircleCapacity(circle.maxMembers) - members.length,
+                      )}
+                      onLimitReached={() => setSubModalError(t.circle.circleFull)}
+                      isOpen={isAddFriendsOpen}
                     />
-                  </View>
-
-                  <View style={styles.selectAllRow}>
-                    <TouchableOpacity onPress={handleSelectAllFriends}>
-                      <Text style={[styles.linkText, { color: colors.sage }]}>
-                        {selectedFriendIds.length === displayedAddUsers.length && displayedAddUsers.length > 0
-                          ? t.moments.deselectAll
-                          : t.moments.selectAll}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  <ScrollView style={{ maxHeight: 240 }}>
-                    {friendSearch.trim().length > 0 ? (
-                      isSearchingAddMembers ? (
-                        <ActivityIndicator style={{ marginVertical: 20 }} color={colors.sage} />
-                      ) : availableSearchResults.length === 0 ? (
-                        <View style={[styles.emptyBox, { backgroundColor: colors.wash }]}>
-                          <Text style={[styles.emptyText, { color: colors.subtle }]}>
-                            {t.circle.noSelectableFriends}
-                          </Text>
-                        </View>
-                      ) : (
-                        availableSearchResults.map((f) => {
-                          const isSelected = selectedFriendIds.includes(f.id);
-                          return (
-                            <TouchableOpacity
-                              key={f.id}
-                              onPress={() => handleToggleSelectFriend(f.id, f)}
-                              style={[
-                                styles.friendSelectItem,
-                                { backgroundColor: isSelected ? `${colors.primary}12` : colors.surface, borderColor: colors.hairline },
-                              ]}
-                            >
-                              <View style={styles.memberLeft}>
-                                <View style={[styles.avatarBox, { backgroundColor: colors.wash }]}>
-                                  <Text style={[styles.avatarText, { color: colors.sage }]}>
-                                    {getInitials(f.displayName)}
-                                  </Text>
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                  <Text style={[styles.memberName, { color: colors.text }]}>{f.displayName}</Text>
-                                  <Text style={[styles.handleSubText, { color: colors.sage }]}>
-                                    @{f.handle}
-                                  </Text>
-                                </View>
-                              </View>
-                              <View
-                                style={[
-                                  styles.checkbox,
-                                  {
-                                    borderColor: isSelected ? colors.primary : colors.subtle,
-                                    backgroundColor: isSelected ? colors.primary : 'transparent',
-                                  },
-                                ]}
-                              >
-                                {isSelected && <Check size={14} color={colors.onPrimary} />}
-                              </View>
-                            </TouchableOpacity>
-                          );
-                        })
-                      )
-                    ) : availableRecentUsers.length > 0 ? (
-                      availableRecentUsers.map((f) => {
-                        const isSelected = selectedFriendIds.includes(f.id);
-                        return (
-                          <TouchableOpacity
-                            key={f.id}
-                            onPress={() => handleToggleSelectFriend(f.id, f)}
-                            style={[
-                              styles.friendSelectItem,
-                              { backgroundColor: isSelected ? `${colors.primary}12` : colors.surface, borderColor: colors.hairline },
-                            ]}
-                          >
-                            <View style={styles.memberLeft}>
-                              <View style={[styles.avatarBox, { backgroundColor: colors.wash }]}>
-                                <Text style={[styles.avatarText, { color: colors.sage }]}>
-                                  {getInitials(f.displayName)}
-                                </Text>
-                              </View>
-                              <View style={{ flex: 1 }}>
-                                <Text style={[styles.memberName, { color: colors.text }]}>{f.displayName}</Text>
-                                <Text style={[styles.handleSubText, { color: colors.sage }]}>
-                                  @{f.handle}
-                                </Text>
-                              </View>
-                            </View>
-                            <View
-                              style={[
-                                styles.checkbox,
-                                {
-                                  borderColor: isSelected ? colors.primary : colors.subtle,
-                                  backgroundColor: isSelected ? colors.primary : 'transparent',
-                                },
-                              ]}
-                            >
-                              {isSelected && <Check size={14} color={colors.onPrimary} />}
-                            </View>
-                          </TouchableOpacity>
-                        );
-                      })
-                    ) : (
-                      <View style={[styles.emptyBox, { backgroundColor: colors.wash }]}>
-                        <Search size={18} color={colors.subtle} style={{ opacity: 0.5, marginBottom: 4 }} />
-                        <Text style={[styles.emptyText, { color: colors.subtle }]}>
-                          {t.circle.searchPrompt}
-                        </Text>
-                      </View>
-                    )}
                   </ScrollView>
 
                   <View style={styles.btnRow}>
                     <TouchableOpacity
                       onPress={() => {
                         setSubModalError(null);
+                        setSelectedAddUsers([]);
                         setIsAddFriendsOpen(false);
                       }}
                       style={[styles.actionBtn, { backgroundColor: colors.wash }]}
@@ -2712,12 +2328,12 @@ export function CircleManagementModal() {
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={handleConfirmAddMembers}
-                      disabled={selectedFriendIds.length === 0 || addMembersMutation.isPending}
+                      disabled={selectedAddUsers.length === 0 || addMembersMutation.isPending}
                       style={[
                         styles.actionBtn,
                         {
                           backgroundColor:
-                            selectedFriendIds.length > 0 && !addMembersMutation.isPending
+                            selectedAddUsers.length > 0 && !addMembersMutation.isPending
                               ? colors.primary
                               : `${colors.primary}50`,
                         },
@@ -2727,7 +2343,7 @@ export function CircleManagementModal() {
                         <ActivityIndicator color={colors.onPrimary} size="small" />
                       ) : (
                         <Text style={[styles.actionBtnText, { color: colors.onPrimary }]}>
-                          {t.circle.addMembersSubmit} ({selectedFriendIds.length})
+                          {t.circle.addMembersSubmit} ({selectedAddUsers.length})
                         </Text>
                       )}
                     </TouchableOpacity>
@@ -3139,32 +2755,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  avatarPresetsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  presetAvatarBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  presetAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  presetCheckBadge: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   segmentedSubTabs: {
     flexDirection: 'row',
     padding: 4,
@@ -3198,6 +2788,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     alignItems: 'center',
+    justifyContent: 'flex-end',
   },
   searchBar: {
     flexDirection: 'row',
@@ -3587,28 +3178,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.2,
     padding: 20,
     gap: 10,
-  },
-  selectAllRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingBottom: 4,
-  },
-  friendSelectItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   emptyBox: {
     padding: 24,
