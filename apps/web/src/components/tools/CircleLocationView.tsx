@@ -486,12 +486,21 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     const lng = meetingPointLng ?? currentCoords?.lng ?? 106.6958;
 
     try {
+      const title = meetingPointTitle.trim();
+      const address = meetingPointAddress.trim() || undefined;
       await setMeetingPointMutation.mutateAsync({
-        title: meetingPointTitle.trim(),
-        address: meetingPointAddress.trim() || undefined,
+        title,
+        address,
         latitude: lat,
         longitude: lng,
       });
+      if (defaultChannel?.id) {
+        const payload = { lat, lng, title, address };
+        void sendMessageMutation.mutateAsync({
+          content: `[LOCATION_PIN]:${JSON.stringify(payload)}`,
+          type: MessageType.TEXT,
+        }).catch(() => {});
+      }
       setIsMeetingPointModalOpen(false);
       setMeetingPointTitle('');
       setMeetingPointAddress('');
@@ -706,7 +715,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
           </div>
           <div className="glass px-3 py-1.5 rounded-full hidden sm:flex items-center gap-1.5 text-[10px] font-semibold text-circle-primary dark:text-circle-dark-primary shadow-md">
             <Flag className="w-3 h-3 text-circle-primary dark:text-circle-dark-primary" />
-            <span>{t.collab.rightClickOrLongPressDropHint || 'Nhấp chuột phải trên bản đồ để đặt điểm hẹn'}</span>
+            <span>{t.collab.rightClickDropHint}</span>
           </div>
         </div>
       </div>

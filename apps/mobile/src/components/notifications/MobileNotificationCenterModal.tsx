@@ -400,7 +400,7 @@ export function MobileNotificationCenterModal({
 
           {/* Scroll-under Content List */}
           <ScrollView
-            style={[styles.scrollList, isScreen && styles.screenScrollList]}
+            style={isScreen ? styles.screenScrollList : styles.scrollList}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >

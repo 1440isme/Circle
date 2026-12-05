@@ -5,8 +5,23 @@ import type { FormEventHandler, ReactNode } from 'react';
 import Link from 'next/link';
 import { useLanguageStore } from '../../stores/language.store';
 
-export const adminControl = 'h-10 min-w-0 rounded-lg border border-circle-hairline bg-circle-canvas px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-circle-primary/40 disabled:opacity-50 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas';
-export const adminButton = `${adminControl} inline-flex items-center justify-center gap-2 font-medium hover:bg-circle-wash dark:hover:bg-circle-dark-wash`;
+export const adminControl = 'h-9 min-w-0 rounded-xl border border-circle-hairline bg-circle-canvas/60 px-3 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-circle-primary/40 disabled:opacity-50 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas';
+export const adminButton = 'h-9 min-w-0 rounded-full border border-circle-hairline bg-circle-canvas/60 px-4 text-[13px] font-medium inline-flex items-center justify-center gap-2 outline-none transition-colors hover:bg-black/[0.04] focus-visible:ring-2 focus-visible:ring-circle-primary/40 disabled:opacity-50 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas dark:hover:bg-white/[0.06] cursor-pointer';
+
+export function exportAdminCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const escape = (cell: string | number | null | undefined) => {
+    const raw = cell == null ? '' : String(cell);
+    return `"${raw.replace(/"/g, '""')}"`;
+  };
+  const csv = [headers.map(escape).join(','), ...rows.map((row) => row.map(escape).join(','))].join('\r\n');
+  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 export function AdminFilterBar({ children, onSubmit, search, actions }: {
   children?: ReactNode;
@@ -42,7 +57,7 @@ export function AdminSelect({ label, value, onChange, options }: {
 }
 
 export function AdminBadge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'active' | 'danger' }) {
-  return <span className={`inline-flex max-w-full items-center rounded-full px-2.5 py-1 text-xs font-medium ${tone === 'danger' ? 'bg-circle-coral/10 text-circle-coral' : tone === 'active' ? 'bg-circle-wash dark:bg-circle-dark-wash' : 'bg-circle-canvas text-circle-slate dark:bg-circle-dark-canvas dark:text-circle-dark-muted'}`}>{children}</span>;
+  return <span className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${tone === 'danger' ? 'border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400' : tone === 'active' ? 'border-circle-primary/30 bg-circle-primary/15 text-circle-charcoal dark:text-circle-primary' : 'border-circle-hairline bg-black/[0.03] text-circle-slate dark:border-circle-dark-hairline dark:bg-white/[0.05] dark:text-circle-dark-muted'}`}>{children}</span>;
 }
 
 export interface AdminColumn<T> { key: string; label: string; render: (item: T) => ReactNode; primary?: boolean }
@@ -53,7 +68,7 @@ export function AdminList<T extends { id: string }>({
   toolbar: ReactNode; page: number; hasNext: boolean; onPageChange: (page: number) => void;
 }) {
   const { t, locale } = useLanguageStore();
-  return <section className="overflow-hidden rounded-xl border border-circle-hairline bg-circle-surface dark:border-circle-dark-hairline dark:bg-circle-dark-surface">
+  return <section className="overflow-hidden rounded-2xl border border-circle-hairline bg-white dark:border-circle-dark-hairline dark:bg-circle-dark-surface">
     {toolbar}
     {error ? <div role="alert" className="flex flex-wrap items-center gap-3 px-5 py-10 text-sm"><p>{t.admin.error}</p><button className={adminButton} onClick={onRetry}>{t.admin.retry}</button></div> :
       loading ? <div role="status" aria-label={t.common.loading} className="space-y-4 p-5">{[0, 1, 2].map((row) => <div key={row} className="h-12 rounded-lg bg-circle-wash motion-safe:animate-pulse dark:bg-circle-dark-wash" />)}</div> :
@@ -104,19 +119,19 @@ export function AdminDetailLayout({ backHref, backLabel, eyebrow, title, badges,
 }
 
 export function AdminKindBadge({ children }: { children: ReactNode }) {
-  return <span className="inline-flex min-h-7 items-center rounded-md border border-circle-primary/25 bg-circle-primary/10 px-2.5 py-1 text-xs font-semibold leading-4 text-circle-charcoal dark:text-circle-dark-text">{children}</span>;
+  return <span className="inline-flex min-h-6 items-center rounded-full border border-circle-primary/25 bg-circle-primary/10 px-2.5 py-0.5 text-[11px] font-semibold leading-4 text-circle-charcoal dark:text-circle-dark-text">{children}</span>;
 }
 
-export function AdminSurface({ children, className = '' }: { children: ReactNode; className?: string }) { return <section className={`rounded-xl border border-circle-hairline bg-circle-surface dark:border-circle-dark-hairline dark:bg-circle-dark-surface ${className}`}>{children}</section>; }
+export function AdminSurface({ children, className = '' }: { children: ReactNode; className?: string }) { return <section className={`rounded-2xl border border-circle-hairline bg-white dark:border-circle-dark-hairline dark:bg-circle-dark-surface ${className}`}>{children}</section>; }
 export function AdminMetricCard({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
   const content = <>
-    <p className="text-sm text-circle-slate dark:text-circle-dark-muted">{label}</p>
-    <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
+    <p className="text-xs font-medium text-circle-slate dark:text-circle-dark-muted">{label}</p>
+    <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums">{value}</p>
   </>;
 
-  return <AdminSurface className="relative">
+  return <AdminSurface className="relative overflow-hidden">
     {href ? (
-      <Link href={href} className="block h-full rounded-xl p-4 transition-colors hover:bg-circle-wash focus-visible:outline-circle-primary dark:hover:bg-circle-dark-wash sm:p-5">
+      <Link href={href} className="block h-full rounded-2xl p-4 transition-colors hover:bg-black/[0.02] focus-visible:outline-circle-primary dark:hover:bg-white/[0.03] sm:p-5">
         {content}
         <ChevronRight size={16} className="absolute bottom-4 right-4 text-circle-slate dark:text-circle-dark-muted" aria-hidden="true" />
       </Link>

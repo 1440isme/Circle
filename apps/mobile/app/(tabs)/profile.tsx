@@ -28,6 +28,7 @@ import {
 import { useThemeStore } from '../../src/stores/theme.store';
 import { useLanguageStore } from '../../src/stores/language.store';
 import { useAuthStore } from '../../src/stores/auth.store';
+import { useCircleStore } from '../../src/stores/circle.store';
 import { EditProfileModal } from '../../src/components/profile/EditProfileModal';
 import { SystemSettingsSubViewContent } from '../../src/components/settings/SystemSettingsModal';
 import { useSessionsQuery } from '../../src/hooks/use-session-queries';
@@ -63,10 +64,19 @@ export default function ProfileTab() {
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricError, setBiometricError] = useState<string | null>(null);
   const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const storeSubView = useCircleStore((s) => s.systemSettingsSubView);
+  const focusedModerationCaseId = useCircleStore((s) => s.focusedModerationCaseId);
+  const closeSystemSettings = useCircleStore((s) => s.closeSystemSettings);
   const [activeSettingsSubView, setActiveSettingsSubView] = useState<
     'appearance' | 'security' | 'sessions' | 'language' | 'help' | null
-  >(null);
+  >(storeSubView);
   const { data: sessions = [] } = useSessionsQuery();
+
+  useEffect(() => {
+    if (storeSubView !== null) {
+      setActiveSettingsSubView(storeSubView);
+    }
+  }, [storeSubView]);
 
   useEffect(() => {
     async function loadBiometrics() {
@@ -144,7 +154,10 @@ export default function ProfileTab() {
         >
           <TouchableOpacity
             activeOpacity={0.7}
-            onPress={() => setActiveSettingsSubView(null)}
+            onPress={() => {
+              setActiveSettingsSubView(null);
+              closeSystemSettings();
+            }}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             style={[styles.headerBackBtn, { backgroundColor: colors.surface, borderColor: colors.hairline }]}
             accessibilityLabel={t.common.back}
@@ -156,7 +169,10 @@ export default function ProfileTab() {
           </Text>
           <View style={{ width: 36 }} />
         </View>
-        <SystemSettingsSubViewContent subView={activeSettingsSubView} />
+        <SystemSettingsSubViewContent
+          subView={activeSettingsSubView}
+          focusedCaseId={focusedModerationCaseId}
+        />
       </View>
     );
   }
@@ -269,7 +285,6 @@ export default function ProfileTab() {
                   {t.common.theme}
                 </Text>
                 <Text style={[styles.menuRowSubtitle, { color: colors.subtle }]}>
-                  {uiStyle === 'flat' ? t.nav.flatDesignDefault : t.nav.liquidGlass} •{' '}
                   {theme === 'dark' ? t.common.themeDark : theme === 'light' ? t.common.themeLight : t.common.themeSystem}
                 </Text>
               </View>

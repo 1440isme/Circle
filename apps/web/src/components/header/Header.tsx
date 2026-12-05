@@ -32,7 +32,11 @@ export const Header: React.FC = () => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [isSystemSettingsModalOpen, setIsSystemSettingsModalOpen] = useState(false);
+  const isSystemSettingsModalOpen = useCircleStore((s) => s.isSystemSettingsOpen);
+  const systemSettingsTab = useCircleStore((s) => s.systemSettingsTab);
+  const focusedModerationCaseId = useCircleStore((s) => s.focusedModerationCaseId);
+  const openSystemSettings = useCircleStore((s) => s.openSystemSettings);
+  const closeSystemSettings = useCircleStore((s) => s.closeSystemSettings);
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
 
@@ -122,8 +126,7 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              setActiveCircle(null);
-              router.push('/chat');
+              router.push('/');
             }}
             className="inline-flex h-9 sm:h-10 items-center gap-2 pl-1 sm:pl-1.5 pr-3.5 sm:pr-4 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 shadow-xs hover:border-circle-slate dark:hover:border-circle-dark-muted transition-all select-none group active:scale-95"
             title={t.common.appName}
@@ -232,7 +235,7 @@ export const Header: React.FC = () => {
                     <button
                       onClick={() => {
                         setShowMenu(false);
-                        setIsSystemSettingsModalOpen(true);
+                        openSystemSettings('appearance');
                       }}
                       className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-canvas dark:hover:bg-circle-dark-elevated transition-colors"
                     >
@@ -296,7 +299,9 @@ export const Header: React.FC = () => {
       {/* System Settings Modal (Theme, Language, Active Sessions) */}
       <SystemSettingsModal
         isOpen={isSystemSettingsModalOpen}
-        onClose={() => setIsSystemSettingsModalOpen(false)}
+        onClose={closeSystemSettings}
+        defaultTab={systemSettingsTab}
+        focusedModerationCaseId={focusedModerationCaseId}
       />
     </>
   );

@@ -83,6 +83,7 @@ import {
   Search,
   Hash,
   Download,
+  Play,
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
@@ -1365,7 +1366,14 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     style={styles.bubbleImageWrapper}
                   >
                     {isMomentVideoUrl(attachment.url) || isMomentVideoUrl(msg.fileName) ? (
-                      <MomentVideoPlayer uri={attachment.url} style={styles.bubbleImageContent} />
+                      <View style={styles.bubbleImageContent}>
+                        <MomentVideoPlayer uri={attachment.url} firstFrameOnly style={styles.bubbleImageContent} />
+                        <View pointerEvents="none" style={styles.bubbleVideoPlayOverlay}>
+                          <View style={styles.bubbleVideoPlayBadge}>
+                            <Play size={18} color="#FFFFFF" fill="#FFFFFF" />
+                          </View>
+                        </View>
+                      </View>
                     ) : (
                       <RNImage
                         source={{ uri: attachment.url }}
@@ -2552,8 +2560,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     try {
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images', 'videos'],
-        allowsEditing: true,
+        allowsEditing: false,
         quality: 0.8,
+        videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
       });
 
       if (res.canceled) return;
@@ -3548,53 +3557,75 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
             {/* Selected attachment preview */}
             {selectedAttachment && (
-              <View
-                style={[
-                  styles.attachmentPreviewBar,
-                  { backgroundColor: colors.surface, borderColor: colors.hairline },
-                ]}
-              >
-                <View style={styles.attachmentImgBox}>
+              selectedAttachment.contentType.startsWith('image/') ||
+              selectedAttachment.contentType.startsWith('video/') ? (
+                <View
+                  style={[
+                    styles.mediaPreviewCard,
+                    { backgroundColor: colors.surface, borderColor: colors.hairline },
+                  ]}
+                >
                   {selectedAttachment.contentType.startsWith('image/') ? (
                     <RNImage source={{ uri: selectedAttachment.uri }} style={styles.attachmentThumb} resizeMode="cover" />
-                  ) : selectedAttachment.contentType.startsWith('video/') ? (
-                    <MomentVideoPlayer uri={selectedAttachment.uri} firstFrameOnly style={styles.attachmentThumb} />
                   ) : (
-                    <FileText size={20} color={colors.sage} />
+                    <View style={styles.attachmentThumb}>
+                      <MomentVideoPlayer uri={selectedAttachment.uri} firstFrameOnly style={styles.attachmentThumb} />
+                      <View pointerEvents="none" style={styles.bubbleVideoPlayOverlay}>
+                        <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                      </View>
+                    </View>
                   )}
                   {isUploadingMedia && (
                     <View style={[styles.uploadingOverlay, { backgroundColor: colors.canvas }]}>
                       <ActivityIndicator size="small" color={colors.sage} />
                     </View>
                   )}
+                  <TouchableOpacity
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => setSelectedAttachment(null)}
+                    disabled={isUploadingMedia}
+                    style={styles.mediaPreviewRemoveBtn}
+                    accessibilityLabel={t.chat.removeAttachment}
+                  >
+                    <X size={13} color="#FFFFFF" />
+                  </TouchableOpacity>
                 </View>
-                <View style={{ flex: 1, marginLeft: 8 }}>
-                  <Text numberOfLines={1} style={[styles.attachmentTitle, { color: colors.text }]}>
-                    {selectedAttachment.fileName ??
-                      (selectedAttachment.contentType.startsWith('video/')
-                        ? t.chat.videoAttachment
-                        : t.chat.imageAttachment)}
-                  </Text>
-                  <Text numberOfLines={1} style={[styles.attachmentSub, { color: colors.subtle }]}>
-                    {isUploadingMedia
-                      ? t.common.loading
-                      : selectedAttachment.contentType.startsWith('video/')
-                        ? ([formatAttachmentDuration(selectedAttachment.durationMs), formatAttachmentSize(selectedAttachment.fileSize)]
-                            .filter(Boolean)
-                            .join(' • ') || t.chat.attachDocument)
-                        : t.chat.attachDocument}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  onPress={() => setSelectedAttachment(null)}
-                  disabled={isUploadingMedia}
-                  style={[styles.removeAttachmentBtn, { backgroundColor: colors.wash }]}
-                  accessibilityLabel={t.chat.removeAttachment}
+              ) : (
+                <View
+                  style={[
+                    styles.attachmentPreviewBar,
+                    { backgroundColor: colors.surface, borderColor: colors.hairline },
+                  ]}
                 >
-                  <X size={14} color={colors.subtle} />
-                </TouchableOpacity>
-              </View>
+                  <View style={styles.attachmentImgBox}>
+                    <FileText size={20} color={colors.sage} />
+                    {isUploadingMedia && (
+                      <View style={[styles.uploadingOverlay, { backgroundColor: colors.canvas }]}>
+                        <ActivityIndicator size="small" color={colors.sage} />
+                      </View>
+                    )}
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 8 }}>
+                    <Text numberOfLines={1} style={[styles.attachmentTitle, { color: colors.text }]}>
+                      {selectedAttachment.fileName ?? t.chat.attachDocument}
+                    </Text>
+                    <Text numberOfLines={1} style={[styles.attachmentSub, { color: colors.subtle }]}>
+                      {isUploadingMedia
+                        ? t.common.loading
+                        : formatAttachmentSize(selectedAttachment.fileSize) || t.chat.attachDocument}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    onPress={() => setSelectedAttachment(null)}
+                    disabled={isUploadingMedia}
+                    style={[styles.removeAttachmentBtn, { backgroundColor: colors.wash }]}
+                    accessibilityLabel={t.chat.removeAttachment}
+                  >
+                    <X size={14} color={colors.subtle} />
+                  </TouchableOpacity>
+                </View>
+              )
             )}
 
             {/* Reply Quote Preview Floating Pill */}
@@ -4270,7 +4301,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             onClose={() => setPreviewingImageUrl(null)}
             source={isFile
               ? { kind: 'file', name: previewFileName!, uri: displayMain }
-              : { kind: isVideo ? 'video' : 'image', uri: displayMain, square: Boolean(displayPip) || isVideo }}
+              : { kind: isVideo ? 'video' : 'image', uri: displayMain, square: Boolean(displayPip) }}
             actions={!isFile && (
               <>
                 {displayPip && (
@@ -5440,6 +5471,25 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 18,
   },
+  bubbleVideoPlayOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.18)',
+  },
+  bubbleVideoPlayBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.58)',
+    paddingLeft: 2,
+  },
   momentCardContainer: {
     width: 230,
     borderRadius: 18,
@@ -5663,6 +5713,26 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 16,
     borderWidth: 1,
+  },
+  mediaPreviewCard: {
+    width: 72,
+    height: 72,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+    alignSelf: 'flex-start',
+  },
+  mediaPreviewRemoveBtn: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   attachmentImgBox: {
     width: 44,

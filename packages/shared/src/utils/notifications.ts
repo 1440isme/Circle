@@ -7,6 +7,8 @@ type NotificationMetadata = {
   eventStart?: string;
   mention?: boolean;
   accountStatus?: 'suspended' | 'restored';
+  accountWarning?: boolean;
+  roleChanged?: 'USER' | 'ADMIN';
   reason?: string;
   supportEvent?: 'reopened' | 'responseNotice' | 'RESOLVED';
   moderationEvent?: 'result' | 'reason';
@@ -17,6 +19,20 @@ export function getNotificationText(type: string, data: NotificationMetadata, lo
     const t = locales[locale].admin;
     return {
       title: data.accountStatus === 'suspended' ? t.accountSuspended : t.accountRestored,
+      content: t.accountStatusReason.replace('{reason}', () => data.reason ?? ''),
+    };
+  }
+  if (type === 'SYSTEM' && data.accountWarning && typeof data.reason === 'string') {
+    const t = locales[locale].admin;
+    return {
+      title: t.accountWarned,
+      content: t.accountStatusReason.replace('{reason}', () => data.reason ?? ''),
+    };
+  }
+  if (type === 'SYSTEM' && data.roleChanged && typeof data.reason === 'string') {
+    const t = locales[locale].admin;
+    return {
+      title: data.roleChanged === 'ADMIN' ? t.rolePromotedNotice : t.roleDemotedNotice,
       content: t.accountStatusReason.replace('{reason}', () => data.reason ?? ''),
     };
   }

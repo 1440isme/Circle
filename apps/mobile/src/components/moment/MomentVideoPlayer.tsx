@@ -8,9 +8,23 @@ export interface MomentVideoPlayerProps {
   surfaceType?: 'surfaceView' | 'textureView';
   firstFrameOnly?: boolean;
   controls?: boolean;
+  nativeControls?: boolean;
+  contentFit?: 'cover' | 'contain';
+  allowsFullscreen?: boolean;
 }
 
-export const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({ uri, isMuted = true, style, surfaceType, firstFrameOnly = false, controls = false }) => {
+export const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({
+  uri,
+  isMuted = true,
+  style,
+  surfaceType,
+  firstFrameOnly = false,
+  controls = false,
+  nativeControls = false,
+  contentFit,
+  allowsFullscreen = false,
+}) => {
+  const showControls = Boolean(nativeControls || controls);
   const player = useVideoPlayer(uri, (p: any) => {
     p.loop = !firstFrameOnly;
     p.muted = isMuted;
@@ -27,12 +41,12 @@ export const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({
       surfaceType={surfaceType}
       onFirstFrameRender={firstFrameOnly ? () => player.pause() : undefined}
       style={style}
-      contentFit={controls ? "contain" : "cover"}
-      nativeControls={controls}
-      fullscreenOptions={{ enable: false }}
+      contentFit={contentFit ?? (showControls ? 'contain' : 'cover')}
+      nativeControls={showControls}
+      fullscreenOptions={{ enable: allowsFullscreen }}
       allowsPictureInPicture={false}
-      showsTimecodes={false}
-      controllerAutoShow={false}
+      showsTimecodes={showControls}
+      controllerAutoShow={showControls}
     />
   );
 });

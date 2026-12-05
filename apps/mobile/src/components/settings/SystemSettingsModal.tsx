@@ -158,7 +158,6 @@ export function SystemSettingsModal({
                   {t.nav.appearance}
                 </Text>
                 <Text style={[styles.menuRowSubtitle, { color: colors.subtle }]}>
-                  {uiStyle === 'flat' ? t.nav.flatDesignDefault : t.nav.liquidGlass} •{' '}
                   {theme === 'dark' ? t.common.themeDark : theme === 'light' ? t.common.themeLight : t.common.themeSystem}
                 </Text>
               </View>
@@ -337,8 +336,10 @@ export function SystemSettingsModal({
 
 export function SystemSettingsSubViewContent({
   subView,
+  focusedCaseId = null,
 }: {
   subView: 'appearance' | 'security' | 'sessions' | 'language' | 'help';
+  focusedCaseId?: string | null;
 }) {
   const { colors, theme, setTheme } = useThemeStore();
   const { locale, setLocale, t } = useLanguageStore();
@@ -996,7 +997,10 @@ export function SystemSettingsSubViewContent({
         >
           <View style={styles.sectionBlock}>
           <MobileSupportPanel />
-                <MobileMyReports />
+                <MobileMyReports
+                  defaultOpen={Boolean(focusedCaseId)}
+                  focusedCaseId={focusedCaseId}
+                />
             <Text style={[styles.sectionTitle, { color: colors.subtle }]}>
               {t.nav.aboutAndSupport}
             </Text>

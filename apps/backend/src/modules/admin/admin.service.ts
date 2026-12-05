@@ -1,10 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { getNotificationText } from '@circle/shared';
+import { GlobalRole } from '@circle/types';
+import * as bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
@@ -15,6 +19,29 @@ import { ChatGateway } from '../chat/chat.gateway';
 const directoryQuery = z.object({
   search: z.string().trim().max(120).default(''),
   page: z.coerce.number().int().min(1).max(10000).default(1),
+  status: z.enum(['all', 'active', 'suspended', 'inactive', 'archived']).optional(),
+  role: z.enum(['all', 'USER', 'ADMIN']).optional(),
+});
+const auditLogsQuery = z.object({
+  search: z.string().trim().max(120).default(''),
+  action: z.string().trim().max(64).optional(),
+  targetType: z.string().trim().max(32).optional(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+});
+export const createUserSchema = z.object({
+  email: z.string().trim().email().max(254),
+  displayName: z.string().trim().min(1).max(60),
+  password: z.string().min(8).max(100),
+  globalRole: z.enum(['USER', 'ADMIN']).default('USER'),
+  isActivated: z.boolean().default(true),
+  reason: z.string().trim().max(500).optional(),
+});
+export const userRoleSchema = z.object({
+  role: z.enum(['USER', 'ADMIN']),
+  reason: z.string().trim().min(1).max(500),
+});
+export const userActionReasonSchema = z.object({
+  reason: z.string().trim().min(1).max(500),
 });
 export const campaignSchema = z.object({ label: z.string().trim().min(1).max(120) });
 export const campaignStatusSchema = z.object({ isActive: z.boolean() });
@@ -86,16 +113,67 @@ export class AdminService {
   }
 
   async users(query: unknown) {
-    const { search, skip } = this.directoryParams(query);
+    const { search, skip, status, role } = this.directoryParams(query);
     const match = { contains: search, mode: 'insensitive' as const };
+    const where: Prisma.UserWhereInput = {
+      deletedAt: null,
+      ...(search ? { OR: [{ id: search }, { email: match }, { profile: { displayName: match } }, { profile: { handle: match } }] } : {}),
+      ...(role && role !== 'all' ? { globalRole: role } : {}),
+      ...(status === 'active'
+        ? { suspendedAt: null, isActivated: true }
+        : status === 'suspended'
+          ? { suspendedAt: { not: null } }
+          : status === 'inactive'
+            ? { isActivated: false, suspendedAt: null }
+            : {}),
+    };
     const rows = await this.prisma.user.findMany({
-      where: { deletedAt: null, OR: [{ id: search }, { email: match }, { profile: { displayName: match } }, { profile: { handle: match } }] },
-      select: { id: true, email: true, globalRole: true, isActivated: true, suspendedAt: true, profile: { select: { displayName: true, handle: true } } },
+      where,
+      select: { id: true, email: true, globalRole: true, isActivated: true, suspendedAt: true, createdAt: true, profile: { select: { displayName: true, handle: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       skip,
       take: pageSize + 1,
     });
     return { items: rows.slice(0, pageSize), hasNext: rows.length > pageSize };
+  }
+
+  async createUser(actorId: string, input: z.infer<typeof createUserSchema>) {
+    const email = input.email.toLowerCase();
+    const existing = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (existing) throw new ConflictException('Email is already registered');
+
+    const passwordHash = await bcrypt.hash(input.password, 12);
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email,
+          passwordHash,
+          globalRole: input.globalRole,
+          isActivated: input.isActivated,
+          profile: { create: { displayName: input.displayName } },
+        },
+        select: {
+          id: true,
+          email: true,
+          globalRole: true,
+          isActivated: true,
+          suspendedAt: true,
+          createdAt: true,
+          profile: { select: { displayName: true, handle: true } },
+        },
+      });
+      await tx.adminAuditLog.create({
+        data: {
+          actorId,
+          action: 'USER_CREATED',
+          targetType: 'USER',
+          targetId: created.id,
+          reason: input.reason?.trim() || 'Created by administrator',
+          metadata: { email: created.email, globalRole: created.globalRole, isActivated: created.isActivated },
+        },
+      });
+      return created;
+    });
   }
 
   async userDetails(id: string) {
@@ -108,19 +186,127 @@ export class AdminService {
           where: { circle: { deletedAt: null } },
           take: 50,
           orderBy: { joinedAt: 'desc' },
-          select: { circle: { select: { id: true, name: true } } },
+          select: { role: true, circle: { select: { id: true, name: true } } },
         },
       },
     });
     if (!user) throw new NotFoundException();
-    const [history, reports, supportCases] = await Promise.all([this.prisma.adminAccountAudit.findMany({
-      where: { targetId: id },
-      select: { id: true, actorId: true, suspended: true, reason: true, createdAt: true },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: 50,
-    }), this.prisma.moderationReport.count({ where: { case: { subjectUserId: id } } }), this.prisma.supportCase.count({ where: { userId: id } })]);
+    const [history, reports, supportCases, ownedCirclesCount, warningsCount] = await Promise.all([
+      this.prisma.adminAccountAudit.findMany({
+        where: { targetId: id },
+        select: { id: true, actorId: true, suspended: true, reason: true, createdAt: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 50,
+      }),
+      this.prisma.moderationReport.count({ where: { case: { subjectUserId: id } } }),
+      this.prisma.supportCase.count({ where: { userId: id } }),
+      this.prisma.circleMember.count({ where: { userId: id, role: 'OWNER', circle: { deletedAt: null } } }),
+      this.prisma.adminAuditLog.count({ where: { targetType: 'USER', targetId: id, action: 'USER_WARNED' } }),
+    ]);
     const { memberships, ...profile } = user;
-    return { profile, memberships, history, reports, supportCases };
+    return { profile, memberships, history, reports, supportCases, ownedCirclesCount, warningsCount };
+  }
+
+  async changeUserRole(actorId: string, targetId: string, input: z.infer<typeof userRoleSchema>) {
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        const activeAdmin = { globalRole: GlobalRole.ADMIN, isActivated: true, deletedAt: null, suspendedAt: null };
+        const actor = await tx.user.findFirst({ where: { ...activeAdmin, id: actorId }, select: { id: true } });
+        if (!actor) throw new ForbiddenException();
+
+        const target = await tx.user.findUnique({
+          where: { id: targetId },
+          select: { globalRole: true, isActivated: true, deletedAt: true, suspendedAt: true },
+        });
+        if (!target || target.deletedAt) throw new NotFoundException();
+        if (target.globalRole === input.role) throw new ConflictException('Account role has not changed');
+
+        if (
+          target.globalRole === GlobalRole.ADMIN &&
+          input.role === 'USER' &&
+          target.isActivated &&
+          !target.suspendedAt &&
+          (await tx.user.count({ where: activeAdmin })) <= 1
+        ) {
+          throw new ConflictException('The last active administrator cannot be demoted');
+        }
+
+        const now = new Date();
+        await tx.user.update({
+          where: { id: targetId },
+          data: input.role === 'USER' ? { globalRole: input.role, sessionsValidAfter: now } : { globalRole: input.role },
+        });
+        if (input.role === 'USER') {
+          await tx.refreshToken.updateMany({ where: { userId: targetId }, data: { isRevoked: true } });
+        }
+        await tx.adminAuditLog.create({
+          data: {
+            actorId,
+            action: 'USER_ROLE_CHANGED',
+            targetType: 'USER',
+            targetId,
+            reason: input.reason,
+            metadata: { before: target.globalRole, after: input.role },
+          },
+        });
+        const metadata = { roleChanged: input.role, reason: input.reason };
+        const text = getNotificationText('SYSTEM', metadata, 'vi')!;
+        await tx.notification.create({
+          data: { userId: targetId, type: 'SYSTEM', metadata, ...text },
+        });
+        return { id: targetId, globalRole: input.role };
+      }, { isolationLevel: 'Serializable' });
+      return result;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException('Account role changed concurrently. Reload and try again.');
+      }
+      throw error;
+    }
+  }
+
+  async warnUser(actorId: string, targetId: string, input: z.infer<typeof userActionReasonSchema>) {
+    const target = await this.prisma.user.findFirst({ where: { id: targetId, deletedAt: null }, select: { id: true } });
+    if (!target) throw new NotFoundException();
+    await this.prisma.$transaction(async (tx) => {
+      const metadata = { accountWarning: true, reason: input.reason };
+      const text = getNotificationText('SYSTEM', metadata, 'vi')!;
+      await tx.notification.create({
+        data: { userId: targetId, type: 'SYSTEM', metadata, ...text },
+      });
+      await tx.adminAuditLog.create({
+        data: {
+          actorId,
+          action: 'USER_WARNED',
+          targetType: 'USER',
+          targetId,
+          reason: input.reason,
+        },
+      });
+    });
+    return { warned: true };
+  }
+
+  async revokeUserSessions(actorId: string, targetId: string, input: z.infer<typeof userActionReasonSchema>) {
+    const target = await this.prisma.user.findFirst({ where: { id: targetId, deletedAt: null }, select: { id: true } });
+    if (!target) throw new NotFoundException();
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: targetId }, data: { sessionsValidAfter: now } });
+      await tx.refreshToken.updateMany({ where: { userId: targetId }, data: { isRevoked: true } });
+      await tx.deviceToken.updateMany({ where: { userId: targetId, status: 'ACTIVE' }, data: { status: 'INVALID' } });
+      await tx.adminAuditLog.create({
+        data: {
+          actorId,
+          action: 'USER_SESSIONS_REVOKED',
+          targetType: 'USER',
+          targetId,
+          reason: input.reason,
+        },
+      });
+    });
+    this.chat.server.in(`user:${targetId}`).disconnectSockets(true);
+    return { revoked: true };
   }
 
   async changeAccountStatus(actorId: string, targetId: string, input: z.infer<typeof accountStatusSchema>) {
@@ -139,10 +325,18 @@ export class AdminService {
   }
 
   async circles(query: unknown) {
-    const { search, skip } = this.directoryParams(query);
+    const { search, skip, status } = this.directoryParams(query);
     const match = { contains: search, mode: 'insensitive' as const };
+    const where: Prisma.CircleWhereInput = {
+      ...(status === 'active'
+        ? { deletedAt: null }
+        : status === 'archived'
+          ? { deletedAt: { not: null } }
+          : {}),
+      ...(search ? { OR: [{ name: match }, { handle: match }] } : {}),
+    };
     const rows = await this.prisma.circle.findMany({
-      where: { deletedAt: null, OR: [{ name: match }, { handle: match }] },
+      where,
       select: { id: true, name: true, handle: true, deletedAt: true, createdAt: true, isPrivate: true, _count: { select: { members: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       skip,
@@ -162,9 +356,52 @@ export class AdminService {
   }
 
   async changeCircleStatus(id: string, actorId: string, input: z.infer<typeof circleStatusSchema>) {
-    const result = await this.prisma.circle.updateMany({ where: { id, deletedAt: input.archived ? null : { not: null } }, data: { deletedAt: input.archived ? new Date() : null } });
-    if (!result.count) throw new NotFoundException();
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.circle.updateMany({ where: { id, deletedAt: input.archived ? null : { not: null } }, data: { deletedAt: input.archived ? new Date() : null } });
+      if (!result.count) throw new NotFoundException();
+      await tx.adminAuditLog.create({
+        data: {
+          actorId,
+          action: input.archived ? 'CIRCLE_ARCHIVED' : 'CIRCLE_RESTORED',
+          targetType: 'CIRCLE',
+          targetId: id,
+          reason: input.reason,
+        },
+      });
+    });
     return { id, archived: input.archived, actorId, reason: input.reason };
+  }
+
+  async auditLogs(query: unknown) {
+    const parsed = auditLogsQuery.safeParse(query);
+    if (!parsed.success) throw new BadRequestException('Invalid audit logs query');
+    const { search, action, targetType, page } = parsed.data;
+    const skip = (page - 1) * pageSize;
+    const match = { contains: search, mode: 'insensitive' as const };
+    const where: Prisma.AdminAuditLogWhereInput = {
+      ...(action && action !== 'all' ? { action } : {}),
+      ...(targetType && targetType !== 'all' ? { targetType } : {}),
+      ...(search ? { OR: [{ targetId: match }, { actorId: match }, { reason: match }] } : {}),
+    };
+    const rows = await this.prisma.adminAuditLog.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip,
+      take: pageSize + 1,
+    });
+    const slice = rows.slice(0, pageSize);
+    const actorIds = Array.from(new Set(slice.map((row) => row.actorId)));
+    const actors = actorIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: actorIds } },
+          select: { id: true, email: true, profile: { select: { displayName: true } } },
+        })
+      : [];
+    const actorMap = new Map(actors.map((actor) => [actor.id, actor]));
+    return {
+      items: slice.map((row) => ({ ...row, actor: actorMap.get(row.actorId) ?? null })),
+      hasNext: rows.length > pageSize,
+    };
   }
 
 }

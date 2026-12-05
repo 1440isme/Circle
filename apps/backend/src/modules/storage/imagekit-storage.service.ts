@@ -9,8 +9,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomUUID } from 'node:crypto';
-import { extname } from 'node:path';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import { CIRCLE_ATTACHMENT_ROUTE, Locale, locales, parseCircleAttachment } from '@circle/shared';
 import { DirectUploadResponse } from '@circle/types';
 import { PrismaService } from '../../database/prisma.service';
@@ -27,6 +31,8 @@ export interface MomentUploadTiming {
 
 const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.heic', '.heif']);
 const momentVideoExtensions = new Set(['.mp4', '.mov', '.webm']);
+const transcodableVideoExtensions = new Set(['.webm', '.mov', '.m4v']);
+const execFileAsync = promisify(execFile);
 const privateMediaPattern = /^\/api\/v1\/storage\/private-media\/(moments|albums)\/([\w-]{1,64})\/([0-9a-f-]{36}\.[a-z0-9]{1,10})$/;
 
 export function parsePrivateMedia(value: string) {
@@ -110,18 +116,23 @@ export class ImageKitStorageService {
     scope: string, dto: DirectUploadDto, buffer: Buffer, locale: Locale, deferVerification = false,
     timing?: MomentUploadTiming,
   ): Promise<DirectUploadResponse & { imageKitId: string; mediaReady: boolean }> {
-    const extension = extname(dto.fileName).toLowerCase();
-    const isMomentVideo = dto.folder === 'moments' && momentVideoExtensions.has(extension);
+    const rawExtension = extname(dto.fileName).toLowerCase();
+    const isMomentVideo = dto.folder === 'moments' && momentVideoExtensions.has(rawExtension);
     const requiresSquareImage = dto.squareMoment && !isMomentVideo;
-    const expectsJpeg = deferVerification && requiresSquareImage && (extension === '.jpg' || extension === '.jpeg');
+    const expectsJpeg = deferVerification && requiresSquareImage && (rawExtension === '.jpg' || rawExtension === '.jpeg');
     const dimensions = expectsJpeg ? readJpegDimensions(buffer) : null;
     if (expectsJpeg && !dimensions) throw new BadRequestException(locales[locale].storage.invalidFileType);
     const alreadySquare = dimensions?.width === SQUARE_MOMENT_SIZE && dimensions.height === SQUARE_MOMENT_SIZE;
+    const prepared = transcodableVideoExtensions.has(rawExtension)
+      ? await this.transcodeVideoToMp4(buffer, rawExtension)
+      : { buffer, extension: rawExtension };
+    const uploadBuffer = prepared.buffer;
+    const extension = prepared.extension;
     const objectName = randomUUID() + extension;
     const folder = `/circle/${dto.folder}/${scope}`;
     const path = `${folder}/${objectName}`;
     const form = new FormData();
-    form.set('file', new Blob([Uint8Array.from(buffer)]), objectName);
+    form.set('file', new Blob([Uint8Array.from(uploadBuffer)]), objectName);
     form.set('fileName', objectName);
     form.set('folder', folder);
     form.set('isPrivateFile', String(dto.folder !== 'avatars'));
@@ -134,7 +145,7 @@ export class ImageKitStorageService {
 
     const authorization = 'Basic ' + Buffer.from(this.privateKey + ':').toString('base64');
     let fileId: string | undefined;
-    let fileSize = buffer.length;
+    let fileSize = uploadBuffer.length;
     let squareImageReady = false;
 
     try {
@@ -306,8 +317,86 @@ export class ImageKitStorageService {
     if (!this.enabled || ref?.folder !== 'moments' || !ref.name || !/\.(mp4|mov|webm)$/i.test(ref.name)) return undefined;
 
     const path = `circle/moments/${ref.scope}/${ref.name}`;
+    if (ref.name.toLowerCase().endsWith('.mp4')) {
+      return this.signPath(path);
+    }
     const videoPath = ref.name.endsWith('.webm') ? `${path}/ik-video.mp4` : path;
     return this.signPath(`tr:f-mp4,vc-h264,ov-redirect_false/${videoPath}`);
+  }
+
+  resolveCloudMediaUrl(url?: string | null): string | null | undefined {
+    if (!url || !this.enabled) return url;
+    const clean = url.split('#')[0] ?? url;
+    const attachment = parseCircleAttachment(clean);
+    if (attachment) {
+      return this.signPath(`circle/attachments/${attachment.circleId}/${attachment.objectName}`);
+    }
+    if (parsePrivateMedia(clean)) {
+      return mapMomentMedia(url, (entry) => this.signPrivateMedia(entry));
+    }
+    return url;
+  }
+
+  async assertCircleMember(userId: string, circleId: string, locale: Locale): Promise<void> {
+    await this.checkMembership(userId, circleId, locale);
+  }
+
+  async prepareVideoForStorage(
+    buffer: Buffer,
+    fileName: string,
+    contentType: string,
+  ): Promise<{ buffer: Buffer; fileName: string; contentType: string }> {
+    const rawExtension = extname(fileName).toLowerCase();
+    if (!transcodableVideoExtensions.has(rawExtension)) {
+      return { buffer, fileName, contentType };
+    }
+    const prepared = await this.transcodeVideoToMp4(buffer, rawExtension);
+    if (prepared.extension === '.mp4' && rawExtension !== '.mp4') {
+      const baseName = fileName.slice(0, fileName.length - rawExtension.length) || 'video';
+      return {
+        buffer: prepared.buffer,
+        fileName: `${baseName}.mp4`,
+        contentType: 'video/mp4',
+      };
+    }
+    return { buffer: prepared.buffer, fileName, contentType };
+  }
+
+  private async transcodeVideoToMp4(buffer: Buffer, extension: string): Promise<{ buffer: Buffer; extension: string }> {
+    let workDir: string | undefined;
+    try {
+      workDir = await mkdtemp(join(tmpdir(), 'circle-video-'));
+      const inputPath = join(workDir, `input${extension}`);
+      const outputPath = join(workDir, 'output.mp4');
+      await writeFile(inputPath, buffer);
+      await execFileAsync(
+        'ffmpeg',
+        [
+          '-y',
+          '-i', inputPath,
+          '-c:v', 'libx264',
+          '-preset', 'veryfast',
+          '-crf', '23',
+          '-pix_fmt', 'yuv420p',
+          '-c:a', 'aac',
+          '-b:a', '128k',
+          '-movflags', '+faststart',
+          outputPath,
+        ],
+        { timeout: 30000 },
+      );
+      const mp4Buffer = await readFile(outputPath);
+      if (mp4Buffer.length > 0) {
+        return { buffer: mp4Buffer, extension: '.mp4' };
+      }
+    } catch (error) {
+      this.logger.warn(`Local ffmpeg MP4 transcode skipped for ${extension}; uploading original file (${(error as Error)?.message ?? 'unknown'})`);
+    } finally {
+      if (workDir) {
+        await rm(workDir, { recursive: true, force: true }).catch(() => {});
+      }
+    }
+    return { buffer, extension };
   }
 
   async resolveMomentMedia(userId: string, circleId: string, photoUrl: string, locale: Locale) {

@@ -314,7 +314,8 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         duration: 5200,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
-      }).start(() => {
+      }).start(({ finished }) => {
+        if (!finished) return;
         currentRotations.current[wheelId] = finalRotation;
         setWheelStates((prev) => ({
           ...prev,

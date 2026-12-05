@@ -45,6 +45,15 @@ export async function updateAccountStatus(
   await tx.adminAccountAudit.create({
     data: { actorId, targetId, suspended: input.suspended, reason: input.reason },
   });
+  await tx.adminAuditLog.create({
+    data: {
+      actorId,
+      action: input.suspended ? 'USER_SUSPENDED' : 'USER_RESTORED',
+      targetType: 'USER',
+      targetId,
+      reason: input.reason,
+    },
+  });
   const metadata = {
     accountStatus: input.suspended ? 'suspended' as const : 'restored' as const,
     reason: input.reason,

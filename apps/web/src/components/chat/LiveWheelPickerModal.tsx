@@ -380,7 +380,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
         {/* ============================================================== */}
         <div className="flex items-center justify-between pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full bg-circle-primary/15 text-circle-sage dark:text-circle-primary flex items-center justify-center">
               <Compass className="w-4.5 h-4.5" />
             </div>
             <div>
@@ -417,7 +417,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                 onClick={() => setActiveWheelId(wheel.id)}
                 className={`flex items-center justify-center w-28 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-circle-primary text-white border-circle-primary shadow-xs font-bold'
+                    ? 'bg-circle-primary text-circle-charcoal border-circle-primary shadow-xs font-bold'
                     : 'bg-white dark:bg-circle-dark-canvas border-transparent text-circle-slate dark:text-circle-dark-muted hover:border-circle-primary hover:text-circle-primary hover:bg-circle-primary/5 shadow-2xs'
                 }`}
                 title={wheel.title}
@@ -530,7 +530,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                     className="flex items-center justify-center py-1.5 px-2 rounded-xl border border-transparent bg-white dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-primary/5 hover:text-circle-primary text-circle-charcoal dark:text-circle-dark-text shadow-2xs transition-all active:scale-95 cursor-pointer"
                     title={t.luckyWheel.sortAZ}
                   >
-                    <ArrowDownAZ className="w-4 h-4 text-indigo-500" />
+                    <ArrowDownAZ className="w-4 h-4 text-circle-sage dark:text-circle-primary" />
                   </button>
 
                   <button
@@ -556,7 +556,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                     className="flex items-center justify-center py-1.5 px-2 rounded-xl border border-transparent bg-white dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-primary/5 hover:text-circle-primary text-circle-charcoal dark:text-circle-dark-text shadow-2xs transition-all active:scale-95 cursor-pointer"
                     title={t.luckyWheel.resetOptions}
                   >
-                    <RotateCcw className="w-4 h-4 text-amber-500" />
+                    <RotateCcw className="w-4 h-4 text-circle-sage dark:text-circle-primary" />
                   </button>
                 </div>
               </div>
@@ -596,12 +596,12 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
             type="button"
             onClick={handleCreateStage}
             disabled={wheels.length === 0 || createStageMutation.isPending}
-            className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+            className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
           >
             {createStageMutation.isPending ? (
-              <Loader2 className="w-4 h-4 animate-spin text-white" />
+              <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              <Sparkles className="w-4 h-4 text-white" />
+              <Sparkles className="w-4 h-4" />
             )}
             <span>
               {createStageMutation.isPending

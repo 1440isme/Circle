@@ -855,7 +855,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
           {/* Attachment: Video (Standard Non-Moment Video) */}
           {!isMomentReply && isVideoAttachment && attachment.url && (
-            <div className={message.content ? 'mt-1.5' : ''} onClick={(e) => e.stopPropagation()}>
+            <div
+              className={`${message.content ? 'mt-1.5 ' : ''}relative group/vid inline-block`}
+              onClick={(e) => e.stopPropagation()}
+            >
               <video
                 src={attachment.url}
                 controls
@@ -863,6 +866,15 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 playsInline
                 className="max-h-72 w-auto max-w-sm rounded-2xl border border-white/20 dark:border-black/20 shadow-sm block"
               />
+              <button
+                type="button"
+                onClick={handleOpenPreview}
+                aria-label={t.chat.videoAttachment}
+                title={t.chat.videoAttachment}
+                className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 group-hover/vid:opacity-100 focus:opacity-100 hover:bg-black/75 transition-opacity shadow-sm"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
 

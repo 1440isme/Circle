@@ -227,6 +227,21 @@ export function NotificationCenterPopover({
       void handleJoinFromInvite(item);
       return;
     }
+    const isSupportOrModeration = Boolean(
+      item.metadata?.moderationCaseId ||
+      item.metadata?.moderationEvent ||
+      item.metadata?.supportEvent ||
+      item.deepLink?.startsWith('/support'),
+    );
+    if (isSupportOrModeration) {
+      useCircleStore.getState().openSystemSettings(
+        'help',
+        typeof item.metadata?.moderationCaseId === 'string' ? item.metadata.moderationCaseId : null,
+      );
+      if (!item.isRead) void handleMarkAsRead(item);
+      onClose();
+      return;
+    }
     const target = getCircleNotificationDestination(item);
     if (target) {
       try {

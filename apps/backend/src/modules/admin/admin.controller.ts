@@ -6,7 +6,15 @@ import { AdminPortal } from '../../common/decorators/admin-portal.decorator';
 import { RedisService } from '../../database/redis.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { campaignSchema, campaignStatusSchema, circleStatusSchema, AdminService } from './admin.service';
+import {
+  campaignSchema,
+  campaignStatusSchema,
+  circleStatusSchema,
+  createUserSchema,
+  userActionReasonSchema,
+  userRoleSchema,
+  AdminService,
+} from './admin.service';
 import { accountStatusSchema } from './admin-account-status';
 import { AdminSigningKeyGuard } from './admin-signing-key.guard';
 
@@ -61,6 +69,15 @@ export class AdminController {
     return this.admin.users(query);
   }
 
+  @Post('users')
+  @Header('Cache-Control', 'no-store')
+  createUser(
+    @CurrentUser('id') actorId: string,
+    @Body(new ZodValidationPipe(createUserSchema)) input: z.infer<typeof createUserSchema>,
+  ) {
+    return this.admin.createUser(actorId, input);
+  }
+
   @Get('users/:id')
   @Header('Cache-Control', 'no-store')
   userDetails(@Param('id') id: string) {
@@ -75,6 +92,42 @@ export class AdminController {
     @Body(new ZodValidationPipe(accountStatusSchema)) input: z.infer<typeof accountStatusSchema>,
   ) {
     return this.admin.changeAccountStatus(actorId, targetId, input);
+  }
+
+  @Patch('users/:id/role')
+  @Header('Cache-Control', 'no-store')
+  changeUserRole(
+    @CurrentUser('id') actorId: string,
+    @Param('id') targetId: string,
+    @Body(new ZodValidationPipe(userRoleSchema)) input: z.infer<typeof userRoleSchema>,
+  ) {
+    return this.admin.changeUserRole(actorId, targetId, input);
+  }
+
+  @Post('users/:id/warn')
+  @Header('Cache-Control', 'no-store')
+  warnUser(
+    @CurrentUser('id') actorId: string,
+    @Param('id') targetId: string,
+    @Body(new ZodValidationPipe(userActionReasonSchema)) input: z.infer<typeof userActionReasonSchema>,
+  ) {
+    return this.admin.warnUser(actorId, targetId, input);
+  }
+
+  @Post('users/:id/revoke-sessions')
+  @Header('Cache-Control', 'no-store')
+  revokeUserSessions(
+    @CurrentUser('id') actorId: string,
+    @Param('id') targetId: string,
+    @Body(new ZodValidationPipe(userActionReasonSchema)) input: z.infer<typeof userActionReasonSchema>,
+  ) {
+    return this.admin.revokeUserSessions(actorId, targetId, input);
+  }
+
+  @Get('audit-logs')
+  @Header('Cache-Control', 'no-store')
+  auditLogs(@Query() query: unknown) {
+    return this.admin.auditLogs(query);
   }
 
   @Get('circles/:id')

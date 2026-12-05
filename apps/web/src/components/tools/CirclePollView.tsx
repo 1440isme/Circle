@@ -278,7 +278,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
         <button
           type="button"
           onClick={handleOpenCreateModal}
-          className="pointer-events-auto inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm border border-circle-hairline/60 dark:border-white/12 transition-all active:scale-95 cursor-pointer shrink-0"
+          className="pointer-events-auto inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white font-semibold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>{t.collab.createPoll}</span>
@@ -306,12 +306,12 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
 
         {isLoadingPolls ? (
           <div className="h-64 flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-circle-sage dark:text-circle-dark-primary" />
+            <Loader2 className="w-7 h-7 animate-spin text-circle-slate dark:text-circle-dark-muted" />
           </div>
         ) : polls.length === 0 ? (
-          <div className="h-80 max-w-3xl mx-auto flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-circle-hairline dark:border-circle-dark-border rounded-3xl bg-white/70 dark:bg-circle-dark-canvas/70">
-            <Vote className="w-9 h-9 text-circle-sage dark:text-circle-dark-primary opacity-75 mb-3" />
-            <h3 className="text-base font-bold text-circle-charcoal dark:text-circle-dark-text mb-1">
+          <div className="h-72 max-w-2xl mx-auto flex flex-col items-center justify-center text-center p-8 border border-dashed border-circle-hairline dark:border-circle-dark-hairline rounded-2xl bg-white/70 dark:bg-circle-dark-surface/70">
+            <Vote className="w-8 h-8 text-circle-slate dark:text-circle-dark-muted opacity-70 mb-3" />
+            <h3 className="text-sm font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1">
               {t.collab.pollEmptyTitle}
             </h3>
             <p className="text-xs text-circle-slate dark:text-circle-dark-muted max-w-sm mb-5">
@@ -320,14 +320,14 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
             <button
               type="button"
               onClick={handleOpenCreateModal}
-              className="inline-flex items-center gap-1.5 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-white text-xs sm:text-sm font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white text-xs sm:text-sm font-semibold transition-all shadow-sm active:scale-95 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>{t.collab.pollCreateFirst}</span>
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-5xl mx-auto">
             {polls.map((poll) => {
               const isClosed = hasPollEnded(poll, Math.max(Date.now(), pollClock));
               const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
@@ -354,19 +354,19 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                 <div
                   key={poll.id}
                   id={`notification-poll-${poll.id}`}
-                  className="rounded-3xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-canvas p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                  className="rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas p-5 transition-colors flex flex-col justify-between"
                 >
                   <div>
                     {/* Header Row */}
                     <div className="flex items-start justify-between gap-3 mb-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         {isClosed ? (
-                          <span className="px-2.5 py-1 text-[11px] font-bold rounded-full bg-circle-wash dark:bg-circle-dark-hover text-circle-slate dark:text-circle-dark-muted flex items-center gap-1">
+                          <span className="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-black/[0.05] dark:bg-white/[0.07] text-circle-slate dark:text-circle-dark-muted flex items-center gap-1">
                             <Lock className="w-3 h-3" /> {t.collab.pollClosedBadge}
                           </span>
                         ) : (
-                          <span className="px-2.5 py-1 text-[11px] font-bold rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          <span className="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-black/[0.05] dark:bg-white/[0.07] text-circle-charcoal dark:text-circle-dark-text flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-circle-charcoal/70 dark:bg-white/70" />
                             {t.collab.pollOpenBadge}
                           </span>
                         )}
@@ -456,13 +456,12 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                     )}
 
                     {/* Question */}
-                    <h3 className="text-base font-bold text-circle-charcoal dark:text-circle-dark-text mb-4">
+                    <h3 className="text-[15px] font-semibold leading-snug text-circle-charcoal dark:text-circle-dark-text mb-3.5">
                       {poll.question}
                     </h3>
 
-                    {canVote && <p className="mb-2 text-xs text-circle-slate dark:text-circle-dark-muted">{t.collab.pollBallotFinal}</p>}
                     {/* Options List */}
-                    <div className="space-y-3 mb-5">
+                    <div className="space-y-2 mb-4">
                       {poll.options.map((opt) => {
                         const isSelected = (hasDraft ? ballot : recordedVotes).includes(opt.id);
 
@@ -473,10 +472,10 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                             disabled={!canVote || votePollMutation.isPending}
                             aria-pressed={isSelected}
                             onClick={() => toggleOption(opt.id)}
-                            className={`w-full text-left relative overflow-hidden rounded-2xl border p-3.5 transition-all ${
+                            className={`w-full text-left relative overflow-hidden rounded-xl border px-3.5 py-2.5 transition-colors ${
                               isSelected
-                                ? 'border-circle-sage dark:border-circle-dark-primary bg-circle-primary/10 dark:bg-circle-dark-primary/10 shadow-sm'
-                                : 'border-circle-hairline dark:border-circle-dark-border hover:border-circle-sage/50 dark:hover:border-circle-dark-hover bg-circle-wash/60 dark:bg-circle-dark-surface/60'
+                                ? 'border-circle-charcoal/40 dark:border-white/30 bg-black/[0.02] dark:bg-white/[0.04]'
+                                : 'border-circle-hairline dark:border-circle-dark-hairline hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
                             } ${isClosed ? 'cursor-default' : 'cursor-pointer'}`}
                           >
                             {/* Animated Percentage Fill Bar */}
@@ -484,8 +483,8 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                               style={{ width: `${opt.percentage}%` }}
                               className={`absolute top-0 bottom-0 left-0 transition-all duration-500 ease-out pointer-events-none ${
                                 isSelected
-                                  ? 'bg-circle-primary/25 dark:bg-circle-dark-primary/25'
-                                  : 'bg-circle-slate/15 dark:bg-white/10'
+                                  ? 'bg-black/[0.06] dark:bg-white/[0.11]'
+                                  : 'bg-black/[0.03] dark:bg-white/[0.05]'
                               }`}
                             />
 
@@ -494,8 +493,8 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                                 <div
                                   className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center transition-colors ${
                                     isSelected
-                                      ? 'border-circle-primary bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas'
-                                      : 'border-circle-hairline dark:border-gray-600'
+                                      ? 'border-circle-primary bg-circle-primary text-circle-charcoal'
+                                      : 'border-circle-hairline dark:border-white/20'
                                   }`}
                                 >
                                   {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
@@ -503,15 +502,15 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                                 <span
                                   className={`text-sm truncate ${
                                     isSelected
-                                      ? 'font-bold text-circle-sage dark:text-circle-dark-primary'
-                                      : 'font-medium text-circle-charcoal dark:text-circle-dark-text'
+                                      ? 'font-semibold text-circle-charcoal dark:text-circle-dark-text'
+                                      : 'font-normal text-circle-charcoal dark:text-circle-dark-text'
                                   }`}
                                 >
                                   {opt.optionText}
                                 </span>
                               </div>
 
-                              <div className="flex items-center gap-1.5 text-xs font-bold text-circle-charcoal dark:text-circle-dark-text shrink-0">
+                              <div className="flex items-center gap-1.5 text-xs font-medium text-circle-charcoal dark:text-circle-dark-text shrink-0">
                                 <span>{t.collab.pollVoteUnit.replace('{count}', String(opt.voteCount))}</span>
                                 <span className="text-circle-slate dark:text-circle-dark-muted font-normal">
                                   ({opt.percentage}%)
@@ -521,21 +520,23 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                           </button>
                         );
                       })}
-                      {canVote && (
-                        <button
-                          type="button"
-                          disabled={!hasBallotChange || votePollMutation.isPending}
-                          onClick={() => handleVote(poll.id, ballot)}
-                          className="min-h-11 rounded-xl bg-circle-primary px-4 text-sm font-semibold text-circle-charcoal disabled:opacity-50"
-                        >
-                          {recordedVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}
-                        </button>
+                      {canVote && hasBallotChange && (
+                        <div className="flex justify-end pt-1">
+                          <button
+                            type="button"
+                            disabled={votePollMutation.isPending}
+                            onClick={() => handleVote(poll.id, ballot)}
+                            className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
+                          >
+                            {recordedVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
 
                   {/* Footer Info */}
-                  <div className="pt-3 border-t border-circle-hairline/70 dark:border-circle-dark-border/60 flex items-center justify-between text-[11px] text-circle-slate dark:text-circle-dark-muted gap-2">
+                  <div className="pt-3 border-t border-circle-hairline/70 dark:border-circle-dark-hairline flex items-center justify-between text-[11px] text-circle-slate dark:text-circle-dark-muted gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Users className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">
@@ -546,14 +547,14 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {poll.isMultipleChoice && (
-                        <span className="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold text-[10px]">
+                        <span className="px-2 py-0.5 rounded-full border border-circle-hairline dark:border-circle-dark-hairline text-circle-slate dark:text-circle-dark-muted font-medium text-[10px]">
                           {t.collab.pollIsMultipleChoice || 'Nhiều lựa chọn'}
                         </span>
                       )}
                       {poll.isAnonymous && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-[10px]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-circle-hairline dark:border-circle-dark-hairline text-circle-slate dark:text-circle-dark-muted font-medium text-[10px]">
                           <Lock className="w-2.5 h-2.5" />
                           {t.collab.pollIsAnonymous || 'Ẩn danh'}
                         </span>
@@ -770,14 +771,14 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-hover rounded-full transition-all active:scale-95 cursor-pointer"
+                  className="px-4 h-9 text-xs sm:text-sm font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-black/[0.04] dark:hover:bg-white/[0.06] rounded-full transition-all active:scale-95 cursor-pointer"
                 >
                   {t.common.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving || editEnded}
-                  className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                  className="px-5 h-9 text-xs sm:text-sm font-semibold bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {editingPoll ? t.common.save : isSaving ? t.collab.pollCreating : t.collab.createPoll}
                 </button>

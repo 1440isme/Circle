@@ -634,42 +634,56 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
       {/* Attached File Preview */}
       {attachedFile && (
-        <div className="mb-2 inline-flex items-center gap-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/80 dark:bg-circle-dark-canvas/80 p-2 pr-3 text-xs shadow-sm animate-in fade-in duration-100">
-          {attachedFile.isImage ? (
-            <img
-              src={attachedFile.previewUrl}
-              alt="preview"
-              className="h-10 w-10 rounded-lg object-cover"
-            />
-          ) : attachedFile.isVideo ? (
-            <video
-              src={attachedFile.previewUrl}
-              preload="metadata"
-              muted
-              playsInline
-              className="h-10 w-10 rounded-lg object-cover"
-            />
-          ) : (
+        attachedFile.isImage || attachedFile.isVideo ? (
+          <div className="mb-2 relative inline-block rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/80 dark:bg-circle-dark-canvas/80 overflow-hidden shadow-sm animate-in fade-in duration-100">
+            {attachedFile.isImage ? (
+              <img
+                src={attachedFile.previewUrl}
+                alt="preview"
+                className="h-20 w-auto max-w-[160px] object-cover block"
+              />
+            ) : (
+              <video
+                src={attachedFile.previewUrl}
+                preload="metadata"
+                controls
+                muted
+                playsInline
+                className="h-24 w-auto max-w-[200px] object-cover bg-black block"
+              />
+            )}
+            <button
+              type="button"
+              onClick={handleClearAttachment}
+              aria-label={t.chat.removeAttachment}
+              className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        ) : (
+          <div className="mb-2 inline-flex items-center gap-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/80 dark:bg-circle-dark-canvas/80 p-2 pr-3 text-xs shadow-sm animate-in fade-in duration-100">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-circle-primary/10 text-circle-sage">
               <FileText className="h-5 w-5" />
             </div>
-          )}
-          <div className="max-w-xs truncate">
-            <p className="font-medium text-circle-charcoal dark:text-circle-dark-text truncate">
-              {attachedFile.file.name}
-            </p>
-            <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
-              {(attachedFile.file.size / 1024).toFixed(1)} KB
-            </p>
+            <div className="max-w-xs truncate">
+              <p className="font-medium text-circle-charcoal dark:text-circle-dark-text truncate">
+                {attachedFile.file.name}
+              </p>
+              <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
+                {(attachedFile.file.size / 1024).toFixed(1)} KB
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearAttachment}
+              aria-label={t.chat.removeAttachment}
+              className="ml-2 flex h-5 w-5 items-center justify-center rounded-full text-circle-slate hover:bg-circle-hairline hover:text-circle-charcoal transition-colors"
+            >
+              <X className="h-3 w-3" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleClearAttachment}
-            className="ml-2 flex h-5 w-5 items-center justify-center rounded-full text-circle-slate hover:bg-circle-hairline hover:text-circle-charcoal transition-colors"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </div>
+        )
       )}
 
       {/* Comprehensive Full Emoji Picker Modal */}

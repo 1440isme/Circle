@@ -79,7 +79,14 @@ export function MobileMediaPreview({
       ) : source ? (
         <View style={source.square ? [styles.squareMedia, { width: size, height: size }] : contained ? styles.containedMedia : styles.media}>
           {source.kind === 'video' ? (
-            <MomentVideoPlayer uri={source.uri} style={styles.mediaFill} />
+            <MomentVideoPlayer
+              uri={source.uri}
+              style={styles.mediaFill}
+              isMuted={Boolean(source.square)}
+              nativeControls={!source.square}
+              contentFit={source.square ? 'cover' : 'contain'}
+              allowsFullscreen={!source.square}
+            />
           ) : failedImageUri === source.uri ? (
             <Text accessibilityRole="alert" style={styles.mediaError}>{t.chat.fileLoadError}</Text>
           ) : mediaHubExtension(source.label, source.uri) === 'SVG' ? (

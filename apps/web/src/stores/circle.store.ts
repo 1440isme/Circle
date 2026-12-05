@@ -41,6 +41,11 @@ interface CircleState {
   setTargetPollId: (pollId: string | null) => void;
   activePlanningSheetId: string | null;
   setActivePlanningSheetId: (sheetId: string | null) => void;
+  isSystemSettingsOpen: boolean;
+  systemSettingsTab: 'appearance' | 'security' | 'sessions' | 'language' | 'help';
+  focusedModerationCaseId: string | null;
+  openSystemSettings: (tab?: 'appearance' | 'security' | 'sessions' | 'language' | 'help', moderationCaseId?: string | null) => void;
+  closeSystemSettings: () => void;
 }
 
 export const useCircleStore = create<CircleState>((set) => ({
@@ -111,6 +116,12 @@ export const useCircleStore = create<CircleState>((set) => ({
   targetCalendarEventId: null,
   setTargetCalendarEvent: (dateStr, eventId = null) =>
     set({ targetCalendarDate: dateStr, targetCalendarEventId: eventId }),
+  isSystemSettingsOpen: false,
+  systemSettingsTab: 'appearance',
+  focusedModerationCaseId: null,
+  openSystemSettings: (tab = 'appearance', moderationCaseId = null) =>
+    set({ isSystemSettingsOpen: true, systemSettingsTab: tab, focusedModerationCaseId: moderationCaseId, isMobileDrawerOpen: false }),
+  closeSystemSettings: () => set({ isSystemSettingsOpen: false, focusedModerationCaseId: null }),
 }));
 
 if (typeof window !== 'undefined') {

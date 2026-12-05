@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronRight, LifeBuoy, Plus } from 'lucide-react';
 import { AdminBadge, AdminFilterBar, AdminList, AdminSelect } from '../admin/AdminList';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -9,10 +10,9 @@ import { apiRequest } from '../../lib/api';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 
-const button = 'min-h-11 rounded-lg border border-circle-hairline px-3 text-sm font-medium hover:bg-circle-wash focus-visible:outline-circle-primary disabled:opacity-50 dark:border-circle-dark-hairline dark:hover:bg-circle-dark-wash';
-const input = 'min-h-11 w-full rounded-xl border border-circle-hairline bg-circle-canvas px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-circle-primary/40 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas';
-const primary = 'min-h-11 rounded-xl bg-circle-primary px-4 text-sm font-semibold text-circle-charcoal hover:opacity-90 focus-visible:outline-circle-primary disabled:opacity-50';
-const panel = 'rounded-2xl border border-circle-hairline bg-circle-surface p-4 sm:p-5 dark:border-circle-dark-hairline dark:bg-circle-dark-surface';
+const button = 'inline-flex h-9 items-center justify-center rounded-full border border-circle-hairline px-3.5 text-xs font-medium text-circle-charcoal hover:bg-black/[0.04] disabled:opacity-50 dark:border-circle-dark-hairline dark:text-white dark:hover:bg-white/[0.06] transition-colors cursor-pointer';
+const input = 'min-h-10 w-full rounded-xl border border-circle-hairline bg-circle-canvas/50 px-3 py-2 text-xs text-circle-charcoal outline-none focus:border-circle-primary dark:border-circle-dark-hairline dark:bg-circle-dark-surface dark:text-white';
+const primary = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage px-3.5 text-xs font-semibold text-circle-charcoal hover:text-white disabled:opacity-50 transition-colors cursor-pointer shrink-0';
 
 async function request<T>(staff: boolean, endpoint: string, options: RequestInit = {}) {
   if (!staff) return (await apiRequest<T>(`/support${endpoint}`, options)).data;
@@ -91,45 +91,138 @@ export function SupportPanel({ staff = false, initialCaseId = '', showAllStatuse
   }
 
   return (
-    <section className={`space-y-4 ${panel}`}>
-      {!staff && <h1 className="text-xl font-semibold tracking-tight">{labels.title}</h1>}
-      {!staff && !draft && !selected && <button className={primary} onClick={() => { action.reset(); setDraft(true); }}>{labels.newCase}</button>}
-      {draft ? <form className="grid gap-4" onSubmit={submit}>
-        <label className="grid gap-1">{labels.kind}<select className={input} name="kind"><option value="HELP">{labels.HELP}</option><option value="FEEDBACK">{labels.FEEDBACK}</option></select></label>
-        <label className="grid gap-1">{labels.subject}<input className={input} name="subject" required maxLength={120} /></label>
-        <label className="grid gap-1">{labels.body}<textarea className={`${input} py-2`} name="body" required maxLength={3000} /></label>
-        <div className="flex gap-2"><button type="button" className={button} disabled={action.isPending} onClick={() => { setDraft(false); action.reset(); }}>{t.common.cancel}</button><button className={primary} disabled={action.isPending}>{labels.send}</button></div>
-      </form> : selected ? <div className="space-y-4">
-        <button className={button} onClick={() => { setSelected(''); setBody(''); setHistoryPage(1); action.reset(); }}>{t.common.back}</button>
-        {conversation.isError ? <button className={button} onClick={() => conversation.refetch()}>{labels.error}</button> : conversation.data ? <>
-          <h2 className="break-words font-semibold">{conversation.data.subject}</h2>
-          <p className="text-sm">{labels[conversation.data.kind]} · {labels[conversation.data.status]}</p>
-          <div className="flex gap-2">
-            {conversation.data.hasOlder && <button className={button} onClick={() => setHistoryPage(historyPage + 1)}>{labels.older}</button>}
-            {historyPage > 1 && <button className={button} onClick={() => setHistoryPage(historyPage - 1)}>{t.common.back}</button>}
+    <section className="rounded-2xl border border-circle-hairline bg-circle-canvas/30 dark:border-circle-dark-hairline dark:bg-circle-dark-surface overflow-hidden">
+      <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 border-b border-circle-hairline dark:border-circle-dark-hairline">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <LifeBuoy size={16} className="shrink-0 text-circle-sage dark:text-circle-primary" aria-hidden="true" />
+          <h3 className="text-xs font-bold text-circle-charcoal dark:text-white truncate">{labels.title}</h3>
+        </div>
+        {!staff && !draft && !selected && (
+          <button type="button" className={primary} onClick={() => { action.reset(); setDraft(true); }}>
+            <Plus size={13} />
+            <span>{labels.newCase}</span>
+          </button>
+        )}
+      </div>
+
+      <div className="p-4 space-y-3">
+        {draft ? (
+          <form className="grid gap-3" onSubmit={submit}>
+            <label className="grid gap-1 text-xs font-medium text-circle-charcoal dark:text-white">
+              {labels.kind}
+              <select className={input} name="kind">
+                <option value="HELP">{labels.HELP}</option>
+                <option value="FEEDBACK">{labels.FEEDBACK}</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-circle-charcoal dark:text-white">
+              {labels.subject}
+              <input className={input} name="subject" required maxLength={120} />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-circle-charcoal dark:text-white">
+              {labels.body}
+              <textarea className={`${input} py-2 min-h-24`} name="body" required maxLength={3000} />
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" className={button} disabled={action.isPending} onClick={() => { setDraft(false); action.reset(); }}>
+                {t.common.cancel}
+              </button>
+              <button type="submit" className={`${primary} h-9 px-4`} disabled={action.isPending}>
+                {labels.send}
+              </button>
+            </div>
+          </form>
+        ) : selected ? (
+          <div className="space-y-3">
+            <button type="button" className={button} onClick={() => { setSelected(''); setBody(''); setHistoryPage(1); action.reset(); }}>
+              {t.common.back}
+            </button>
+            {conversation.isError ? (
+              <button type="button" className={button} onClick={() => conversation.refetch()}>{labels.error}</button>
+            ) : conversation.data ? (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="break-words text-sm font-semibold text-circle-charcoal dark:text-white">{conversation.data.subject}</h2>
+                  <span className="rounded-full border border-circle-hairline dark:border-circle-dark-hairline px-2.5 py-0.5 text-[10px] font-semibold text-circle-slate dark:text-circle-dark-muted shrink-0">
+                    {labels[conversation.data.kind]} · {labels[conversation.data.status]}
+                  </span>
+                </div>
+                {(conversation.data.hasOlder || historyPage > 1) && (
+                  <div className="flex gap-2">
+                    {conversation.data.hasOlder && <button type="button" className={button} onClick={() => setHistoryPage(historyPage + 1)}>{labels.older}</button>}
+                    {historyPage > 1 && <button type="button" className={button} onClick={() => setHistoryPage(historyPage - 1)}>{t.common.back}</button>}
+                  </div>
+                )}
+                <ul className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3">
+                  {conversation.data.messages.map((message) => (
+                    <li className="py-2.5" key={message.id}>
+                      <div className="flex flex-wrap justify-between gap-2 text-[11px] text-circle-slate dark:text-circle-dark-muted">
+                        <span className="font-semibold">{message.staff ? labels.staff : labels.member}</span>
+                        <time dateTime={message.createdAt}>{localTime.format(new Date(message.createdAt))}</time>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-xs text-circle-charcoal dark:text-white">{message.body}</p>
+                    </li>
+                  ))}
+                </ul>
+                {conversation.data.status !== 'RESOLVED' && (
+                  <form className="grid gap-2" onSubmit={(event) => {
+                    event.preventDefault();
+                    action.mutate({ endpoint: `/${encodeURIComponent(selected)}/replies`, payload: { body } });
+                  }}>
+                    <textarea className={`${input} py-2 min-h-20`} aria-label={labels.reply} placeholder={labels.reply} required maxLength={3000} value={body} onChange={(event) => setBody(event.target.value)} />
+                    <div className="flex justify-end">
+                      <button type="submit" className={`${primary} h-9 px-4`} disabled={action.isPending || !body.trim()}>{labels.send}</button>
+                    </div>
+                  </form>
+                )}
+              </>
+            ) : (
+              <p role="status" className="text-xs text-circle-slate dark:text-circle-dark-muted">{t.common.loading}</p>
+            )}
           </div>
-          <ul className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline">{conversation.data.messages.map((message) => <li className="py-3" key={message.id}>
-            <div className="flex flex-wrap justify-between gap-2 text-xs text-circle-slate dark:text-circle-dark-muted"><span>{message.staff ? labels.staff : labels.member}</span><time dateTime={message.createdAt}>{localTime.format(new Date(message.createdAt))}</time></div>
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.body}</p>
-          </li>)}</ul>
-          {conversation.data.status !== 'RESOLVED' && <form className="grid gap-2" onSubmit={(event) => {
-            event.preventDefault();
-            action.mutate({ endpoint: `/${encodeURIComponent(selected)}/replies`, payload: { body } });
-          }}>
-            <label className="grid gap-1">{labels.reply}<textarea className={`${input} py-2`} required maxLength={3000} value={body} onChange={(event) => setBody(event.target.value)} /></label>
-            <div className="flex flex-wrap gap-2"><button className={button} disabled={action.isPending || !body.trim()}>{labels.send}</button></div>
-          </form>}
-        </> : <p role="status">{t.common.loading}</p>}
-      </div> : <div>
-        {list.isError ? <button className={button} onClick={() => list.refetch()}>{labels.error}</button> : list.data ? <>
-          {!list.data.items.length && <p className="text-sm">{labels.empty}</p>}
-          <ul className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline">{list.data.items.map((item) => <li key={item.id}><button className="grid w-full gap-1 rounded-lg px-2 py-3 text-left hover:bg-circle-wash focus-visible:outline-circle-primary dark:hover:bg-circle-dark-wash" onClick={() => { setSelected(item.id); setHistoryPage(1); action.reset(); }}>
-            <span className="break-all font-medium">{item.subject}</span><span className="text-xs text-circle-slate dark:text-circle-dark-muted">{labels[item.kind]} · {labels[item.status]} · <time dateTime={item.updatedAt}>{localTime.format(new Date(item.updatedAt))}</time></span>
-          </button></li>)}</ul>
-          {(page > 1 || list.data.hasNext) && <div className="mt-3 flex gap-2"><button className={button} disabled={page === 1} onClick={() => setPage(page - 1)}>{t.admin.previous}</button><button className={button} disabled={!list.data.hasNext} onClick={() => setPage(page + 1)}>{t.admin.next}</button></div>}
-        </> : <p role="status">{t.common.loading}</p>}
-      </div>}
-      {action.isError && <p role="alert" className="text-sm text-circle-coral">{labels.error}</p>}
+        ) : (
+          <div>
+            {list.isError ? (
+              <button type="button" className={button} onClick={() => list.refetch()}>{labels.error}</button>
+            ) : list.data ? (
+              <>
+                {!list.data.items.length ? (
+                  <p className="py-2 text-center text-xs text-circle-slate dark:text-circle-dark-muted">{labels.empty}</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {list.data.items.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className="flex w-full items-center justify-between gap-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3 py-2.5 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+                          onClick={() => { setSelected(item.id); setHistoryPage(1); action.reset(); }}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-circle-charcoal dark:text-white">{item.subject}</p>
+                            <p className="mt-0.5 text-[11px] text-circle-slate dark:text-circle-dark-muted">
+                              {labels[item.kind]} · {labels[item.status]} · <time dateTime={item.updatedAt}>{localTime.format(new Date(item.updatedAt))}</time>
+                            </p>
+                          </div>
+                          <ChevronRight size={15} className="shrink-0 text-circle-slate dark:text-circle-dark-muted" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {(page > 1 || list.data.hasNext) && (
+                  <div className="mt-3 flex justify-end gap-2">
+                    {page > 1 && <button type="button" className={button} onClick={() => setPage(page - 1)}>{t.admin.previous}</button>}
+                    {list.data.hasNext && <button type="button" className={button} onClick={() => setPage(page + 1)}>{t.admin.next}</button>}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p role="status" className="text-xs text-circle-slate dark:text-circle-dark-muted">{t.common.loading}</p>
+            )}
+          </div>
+        )}
+        {action.isError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{labels.error}</p>}
+      </div>
     </section>
   );
 }

@@ -295,9 +295,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start(({ finished }) => {
-        if (finished) {
-          lastRotations.current[idx] = finalRot;
+        if (!finished) {
+          return;
         }
+        lastRotations.current[idx] = finalRot;
 
         setSpinningWheelIds((prev) => {
           const next = { ...prev };
@@ -390,6 +391,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
       const handleLiveWheelStarted = (incoming: LiveWheelSession) => {
         if (incoming.circleId === circleId) {
+          hasResumedSessionRef.current = incoming.id;
           setDismissedSessionId(null);
           // Tự động đóng popup kết quả cũ trên cả 2 máy khi có lượt quay mới bắt đầu
           setCombinedWinnersModal(null);
@@ -860,10 +862,12 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 .filter((l) => l.length > 0);
               const formattedResults =
                 lines.length > 0
-                  ? lines.map((winner, idx) => ({
-                      wheelTitle: `Lần ${idx + 1}`,
-                      winner,
-                    }))
+                  ? lines.map((line, idx) => {
+                      const sep = line.indexOf(': ');
+                      return sep > 0
+                        ? { wheelTitle: line.slice(0, sep).trim(), winner: line.slice(sep + 2).trim() }
+                        : { wheelTitle: `Lần ${idx + 1}`, winner: line };
+                    })
                   : undefined;
 
               setIsVisible(false);
@@ -1295,7 +1299,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               activeOpacity={0.8}
               accessibilityLabel={t.luckyWheel.resultsTab}
             >
-              <Trophy size={16} color={activeTab === 'results' ? '#FFFFFF' : '#F59E0B'} />
+              <Trophy size={16} color={activeTab === 'results' ? colors.onPrimary : colors.primary} />
             </TouchableOpacity>
 
             {/* Nút Người Xem Nhanh (Icon only) */}
@@ -1593,7 +1597,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   activeTab === 'results' && styles.tabPillActiveResults,
                 ]}
               >
-                <Trophy size={13} color={activeTab === 'results' ? '#FFFFFF' : '#F59E0B'} />
+                <Trophy size={13} color={activeTab === 'results' ? colors.onPrimary : colors.primary} />
                 <Text
                   style={[
                     styles.tabPillText,
@@ -1669,7 +1673,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               <View style={styles.activeContentCard}>
                 <View style={styles.resultsHeaderRow}>
                   <View style={styles.resultsHeaderLeft}>
-                    <Trophy size={16} color="#F59E0B" />
+                    <Trophy size={16} color={colors.primary} />
                     <Text style={styles.resultsHeaderTitle} numberOfLines={1}>
                       {t.luckyWheel.resultsHistoryTitle}
                     </Text>
@@ -1703,7 +1707,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     onPress={handleSortResults}
                     accessibilityLabel={t.luckyWheel.sortAZ}
                   >
-                    <ArrowDownAZ size={18} color="#6366F1" />
+                    <ArrowDownAZ size={18} color={colors.primary} />
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -1885,7 +1889,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       onPress={() => handleSortAZWheel(activeWheel.wheelId)}
                       accessibilityLabel={t.luckyWheel.sortAZ}
                     >
-                      <ArrowDownAZ size={18} color="#6366F1" />
+                      <ArrowDownAZ size={18} color={colors.primary} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -1919,7 +1923,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       onPress={() => handleResetWheel(activeWheel.wheelId)}
                       accessibilityLabel={t.luckyWheel.resetOptions}
                     >
-                      <RotateCcw size={18} color="#D97706" />
+                      <RotateCcw size={18} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
 
@@ -1968,17 +1972,16 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   <X size={18} color={isDark ? colors.subtle : '#94A3B8'} />
                 </TouchableOpacity>
 
-                {/* Glowing Golden Trophy Icon */}
+                {/* Clean Trophy Icon */}
                 <View style={styles.trophyWrapper}>
-                  <View style={styles.trophyGlow} />
                   <View style={styles.trophyIconBox}>
-                    <Trophy size={28} color="#FFFFFF" />
+                    <Trophy size={26} color={colors.primary} />
                   </View>
                 </View>
 
                 {/* Title */}
                 <Text style={styles.celebrationTitle}>
-                  🎉 {t.luckyWheel.winnerTitle}
+                  {t.luckyWheel.winnerTitle}
                 </Text>
 
                 {/* Single Winner Layout */}
@@ -1986,7 +1989,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   <>
                     <View style={styles.singleWinnerCard}>
                       <View style={styles.winnerBadgePill}>
-                        <Compass size={11} color={isDark ? '#FBBF24' : '#B45309'} />
+                        <Compass size={11} color={colors.primary} />
                         <Text style={styles.singleWinnerWheelTitle} numberOfLines={1}>
                           {combinedWinnersModal[0]!.wheelTitle}
                         </Text>
@@ -1995,9 +1998,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                         {combinedWinnersModal[0]!.winner}
                       </Text>
                       <View style={styles.sparkleRow}>
-                        <Sparkles size={12} color="#F59E0B" />
                         <Text style={styles.sparkleSubtext}>{t.luckyWheel.luckyChoiceBadge}</Text>
-                        <Sparkles size={12} color="#F59E0B" />
                       </View>
                     </View>
 
@@ -2386,8 +2387,8 @@ function createStyles(colors: any, isDark: boolean) {
       elevation: 3,
     },
     floatingPillIconBtnActiveResults: {
-      backgroundColor: '#F59E0B',
-      borderColor: '#D97706',
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
     },
     floatingPillIconBtnActivePrimary: {
       backgroundColor: colors.primary,
@@ -2572,7 +2573,7 @@ function createStyles(colors: any, isDark: boolean) {
       gap: 4,
     },
     tabPillActiveResults: {
-      backgroundColor: '#F59E0B',
+      backgroundColor: colors.primary,
     },
     tabPillActivePrimary: {
       backgroundColor: colors.primary,
@@ -2582,12 +2583,12 @@ function createStyles(colors: any, isDark: boolean) {
       paddingHorizontal: 6,
       paddingVertical: 1,
       borderRadius: 8,
-      backgroundColor: 'rgba(245, 158, 11, 0.15)',
+      backgroundColor: `${colors.primary}20`,
     },
     tabBadgeText: {
       fontSize: 10,
       fontWeight: '700',
-      color: '#D97706',
+      color: colors.primary,
     },
     tabPillText: {
       fontSize: 11,
@@ -2595,7 +2596,7 @@ function createStyles(colors: any, isDark: boolean) {
       color: colors.subtle,
     },
     tabPillTextActive: {
-      color: '#FFFFFF',
+      color: colors.onPrimary,
       fontWeight: '700',
     },
     activeContentCard: {
@@ -2796,14 +2797,9 @@ function createStyles(colors: any, isDark: boolean) {
       width: 52,
       height: 52,
       borderRadius: 16,
-      backgroundColor: '#F59E0B',
+      backgroundColor: `${colors.primary}18`,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: '#F59E0B',
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.35,
-      shadowRadius: 6,
-      elevation: 4,
     },
     celebrationTitle: {
       fontSize: 18,
@@ -2816,9 +2812,7 @@ function createStyles(colors: any, isDark: boolean) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7',
-      borderWidth: 1,
-      borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+      backgroundColor: `${colors.primary}18`,
       paddingHorizontal: 10,
       paddingVertical: 3,
       borderRadius: 100,
@@ -2866,18 +2860,18 @@ function createStyles(colors: any, isDark: boolean) {
     singleWinnerCard: {
       width: '100%',
       alignItems: 'center',
-      paddingVertical: 12,
+      paddingVertical: 14,
       paddingHorizontal: 16,
       borderRadius: 18,
-      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.1)' : '#FFFBEB',
+      backgroundColor: colors.canvas,
       borderWidth: 1,
-      borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FEF3C7',
+      borderColor: colors.hairline,
       marginBottom: 16,
     },
     singleWinnerWheelTitle: {
       fontSize: 11,
       fontWeight: '700',
-      color: isDark ? '#FBBF24' : '#B45309',
+      color: colors.primary,
     },
     singleWinnerName: {
       fontSize: 20,
@@ -2892,7 +2886,7 @@ function createStyles(colors: any, isDark: boolean) {
     primaryModalBtn: {
       width: '100%',
       paddingVertical: 12,
-      borderRadius: 14,
+      borderRadius: 999,
       backgroundColor: colors.primary,
       alignItems: 'center',
       justifyContent: 'center',
@@ -2900,7 +2894,7 @@ function createStyles(colors: any, isDark: boolean) {
     primaryModalBtnText: {
       fontSize: 14,
       fontWeight: '700',
-      color: '#FFFFFF',
+      color: colors.onPrimary,
     },
     secondaryRemoveBtn: {
       width: '100%',
@@ -2926,18 +2920,18 @@ function createStyles(colors: any, isDark: boolean) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: 8,
+      paddingVertical: 10,
       paddingHorizontal: 12,
       borderRadius: 12,
-      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.1)' : '#FFFBEB',
+      backgroundColor: colors.canvas,
       borderWidth: 1,
-      borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : '#FEF3C7',
+      borderColor: colors.hairline,
       marginBottom: 6,
     },
     multiWinnerWheelTitle: {
       fontSize: 11,
       fontWeight: '600',
-      color: isDark ? '#FBBF24' : '#B45309',
+      color: colors.primary,
     },
     multiWinnerName: {
       fontSize: 14,

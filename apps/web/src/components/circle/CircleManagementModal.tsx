@@ -66,6 +66,8 @@ import {
 } from '@/hooks/use-circle-queries';
 import { useUploadMedia } from '@/hooks/use-upload-media';
 import { apiRequest } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ModerationReason } from '@circle/types';
 import { getActiveCircleMute } from '@circle/shared';
 import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificationSettingsInput, MemberRole, PublicUserEntity } from '@circle/types';
 import { MessageBubbleThemes, MessageTheme } from '@circle/shared';
@@ -165,16 +167,19 @@ export const CircleManagementModal: React.FC = () => {
   const [allowAiProcessing, setAllowAiProcessing] = useState<boolean>(true);
 
   // Tab 3: Section 3 - Hỗ trợ & Báo cáo (Support & Reports)
+  const queryClient = useQueryClient();
   const [isReportOpen, setIsReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState('spam');
+  const [reportReason, setReportReason] = useState<ModerationReason>('SPAM');
   const [customReportText, setCustomReportText] = useState('');
   const [reportFieldError, setReportFieldError] = useState<string | null>(null);
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
 
   const [isReportUserOpen, setIsReportUserOpen] = useState(false);
   const [reportedUserId, setReportedUserId] = useState('');
-  const [reportUserReason, setReportUserReason] = useState('harassment');
+  const [reportUserReason, setReportUserReason] = useState<ModerationReason>('HARASSMENT');
   const [customReportUserText, setCustomReportUserText] = useState('');
   const [reportUserFieldError, setReportUserFieldError] = useState<string | null>(null);
+  const [isSubmittingUserReport, setIsSubmittingUserReport] = useState(false);
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
@@ -734,22 +739,31 @@ export const CircleManagementModal: React.FC = () => {
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     setReportFieldError(null);
-    if (reportReason === 'other' && !customReportText.trim()) {
+    if (reportReason === 'OTHER' && !customReportText.trim()) {
       setReportFieldError(t.circle.reportReasonOtherRequired);
       return;
     }
     try {
-      await createReportMutation.mutateAsync({
-        targetType: 'CIRCLE',
-        reason: reportReason,
-        details: customReportText.trim() || undefined,
+      setIsSubmittingReport(true);
+      await apiRequest('/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          kind: 'CIRCLE',
+          circleId,
+          targetId: circleId,
+          reason: reportReason,
+          note: customReportText.trim() || undefined,
+        }),
       });
+      void queryClient.invalidateQueries({ queryKey: ['my-reports'] });
       setIsReportOpen(false);
       setCustomReportText('');
       setSuccessMessage(t.circle.reportSubmittedSuccess);
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
       setReportFieldError(err?.message || t.circle.reportSendError);
+    } finally {
+      setIsSubmittingReport(false);
     }
   };
 
@@ -760,17 +774,23 @@ export const CircleManagementModal: React.FC = () => {
       setReportUserFieldError(t.circle.selectMemberError);
       return;
     }
-    if (reportUserReason === 'other' && !customReportUserText.trim()) {
+    if (reportUserReason === 'OTHER' && !customReportUserText.trim()) {
       setReportUserFieldError(t.circle.reportReasonOtherRequired);
       return;
     }
     try {
-      await createReportMutation.mutateAsync({
-        targetType: 'USER',
-        targetUserId: reportedUserId,
-        reason: reportUserReason,
-        details: customReportUserText.trim() || undefined,
+      setIsSubmittingUserReport(true);
+      await apiRequest('/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          kind: 'USER',
+          circleId,
+          targetId: reportedUserId,
+          reason: reportUserReason,
+          note: customReportUserText.trim() || undefined,
+        }),
       });
+      void queryClient.invalidateQueries({ queryKey: ['my-reports'] });
       setIsReportUserOpen(false);
       setReportedUserId('');
       setCustomReportUserText('');
@@ -778,6 +798,8 @@ export const CircleManagementModal: React.FC = () => {
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
       setReportUserFieldError(err?.message || t.circle.reportSendError);
+    } finally {
+      setIsSubmittingUserReport(false);
     }
   };
 
@@ -2209,17 +2231,11 @@ export const CircleManagementModal: React.FC = () => {
                             {t.circle.reportReasonLabel}
                           </h6>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {[
-                              { key: 'harassment', label: t.circle.reportReasonHarassment },
-                              { key: 'spam', label: t.circle.reportReasonSpam },
-                              { key: 'inappropriate', label: t.circle.reportReasonInappropriate },
-                              { key: 'impersonation', label: t.circle.reportReasonImpersonation },
-                              { key: 'other', label: t.circle.reportReasonOther },
-                            ].map((reason) => {
-                              const isChecked = reportReason === reason.key;
+                            {(['HARASSMENT', 'THREAT', 'SPAM', 'PRIVACY', 'OTHER'] as ModerationReason[]).map((reasonKey) => {
+                              const isChecked = reportReason === reasonKey;
                               return (
                                 <label
-                                  key={reason.key}
+                                  key={reasonKey}
                                   className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 text-xs font-medium ${
                                     isChecked
                                       ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
@@ -2229,31 +2245,30 @@ export const CircleManagementModal: React.FC = () => {
                                   <input
                                     type="radio"
                                     name="reportReason"
-                                    value={reason.key}
+                                    value={reasonKey}
                                     checked={isChecked}
-                                    onChange={(e) => setReportReason(e.target.value)}
+                                    onChange={(e) => setReportReason(e.target.value as ModerationReason)}
                                     className="accent-amber-600"
                                   />
-                                  <span>{reason.label}</span>
+                                  <span>{t.moderation[reasonKey]}</span>
                                 </label>
                               );
                             })}
                           </div>
 
-                          {reportReason === 'other' && (
-                            <div className="space-y-1">
-                              <textarea
-                                value={customReportText}
-                                onChange={(e) => setCustomReportText(e.target.value)}
-                                placeholder={t.circle.reportReasonOtherPlaceholder}
-                                rows={2}
-                                className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-3 text-xs text-circle-charcoal dark:text-white placeholder:text-circle-slate focus:outline-none focus:ring-1 focus:ring-amber-500"
-                              />
-                              {reportFieldError && (
-                                <p className="text-xs text-red-500">{reportFieldError}</p>
-                              )}
-                            </div>
-                          )}
+                          <div className="space-y-1">
+                            <textarea
+                              value={customReportText}
+                              onChange={(e) => setCustomReportText(e.target.value)}
+                              placeholder={reportReason === 'OTHER' ? t.circle.reportReasonOtherPlaceholder : t.moderation.note}
+                              rows={2}
+                              maxLength={1000}
+                              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-3 text-xs text-circle-charcoal dark:text-white placeholder:text-circle-slate focus:outline-none focus:ring-1 focus:ring-amber-500"
+                            />
+                            {reportFieldError && (
+                              <p className="text-xs text-red-500">{reportFieldError}</p>
+                            )}
+                          </div>
 
                           <div className="flex justify-end gap-2 pt-1">
                             <button
@@ -2265,9 +2280,10 @@ export const CircleManagementModal: React.FC = () => {
                             </button>
                             <button
                               type="submit"
-                              className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                              disabled={isSubmittingReport}
+                              className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
                             >
-                              {t.circle.sendReportBtn}
+                              {isSubmittingReport ? t.common.loading : t.circle.sendReportBtn}
                             </button>
                           </div>
                         </form>
@@ -2335,17 +2351,11 @@ export const CircleManagementModal: React.FC = () => {
                               {t.circle.reportReasonLabel}
                             </h6>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {[
-                                { key: 'harassment', label: t.circle.reportReasonHarassment },
-                                { key: 'spam', label: t.circle.reportReasonSpam },
-                                { key: 'inappropriate', label: t.circle.reportReasonInappropriate },
-                                { key: 'impersonation', label: t.circle.reportReasonImpersonation },
-                                { key: 'other', label: t.circle.reportReasonOther },
-                              ].map((reason) => {
-                                const isChecked = reportUserReason === reason.key;
+                              {(['HARASSMENT', 'THREAT', 'SPAM', 'PRIVACY', 'OTHER'] as ModerationReason[]).map((reasonKey) => {
+                                const isChecked = reportUserReason === reasonKey;
                                 return (
                                   <label
-                                    key={reason.key}
+                                    key={reasonKey}
                                     className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 text-xs font-medium ${
                                       isChecked
                                         ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
@@ -2355,29 +2365,28 @@ export const CircleManagementModal: React.FC = () => {
                                     <input
                                       type="radio"
                                       name="reportUserReason"
-                                      value={reason.key}
+                                      value={reasonKey}
                                       checked={isChecked}
-                                      onChange={(e) => setReportUserReason(e.target.value)}
+                                      onChange={(e) => setReportUserReason(e.target.value as ModerationReason)}
                                       className="accent-amber-600"
                                     />
-                                    <span>{reason.label}</span>
+                                    <span>{t.moderation[reasonKey]}</span>
                                   </label>
                                 );
                               })}
                             </div>
                           </div>
 
-                          {reportUserReason === 'other' && (
-                            <div className="space-y-1">
-                              <textarea
-                                value={customReportUserText}
-                                onChange={(e) => setCustomReportUserText(e.target.value)}
-                                placeholder={t.circle.reportDetailPlaceholder}
-                                rows={2}
-                                className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-3 text-xs text-circle-charcoal dark:text-white placeholder:text-circle-slate focus:outline-none focus:ring-1 focus:ring-amber-500"
-                              />
-                            </div>
-                          )}
+                          <div className="space-y-1">
+                            <textarea
+                              value={customReportUserText}
+                              onChange={(e) => setCustomReportUserText(e.target.value)}
+                              placeholder={reportUserReason === 'OTHER' ? t.circle.reportDetailPlaceholder : t.moderation.note}
+                              rows={2}
+                              maxLength={1000}
+                              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-3 text-xs text-circle-charcoal dark:text-white placeholder:text-circle-slate focus:outline-none focus:ring-1 focus:ring-amber-500"
+                            />
+                          </div>
 
                           {reportUserFieldError && (
                             <p className="text-xs text-red-500">{reportUserFieldError}</p>
@@ -2393,9 +2402,10 @@ export const CircleManagementModal: React.FC = () => {
                             </button>
                             <button
                               type="submit"
-                              className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                              disabled={isSubmittingUserReport}
+                              className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
                             >
-                              {t.circle.sendReportBtn}
+                              {isSubmittingUserReport ? t.common.loading : t.circle.sendReportBtn}
                             </button>
                           </div>
                         </form>
