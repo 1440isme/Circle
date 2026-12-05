@@ -2495,6 +2495,15 @@ export const vi = {
     noMomentsYet: 'Chưa có khoảnh khắc nào mới hôm nay.',
     openFullChat: 'Vào Trò Chuyện',
     openToolsTab: 'Xem tất cả tiện ích',
+    recentMomentsTitle: 'Khoảnh khắc gần đây',
+    ongoingSectionTitle: 'Đang diễn ra',
+    pinnedSectionTitle: 'Nội dung được ghim',
+    anonymousLabel: 'Ẩn danh',
+    sendWordsUnsaid: 'Gửi điều muốn nói',
+    noAnonymousNotesYet: 'Chưa có lời chia sẻ ẩn danh nào.',
+    liveLocationSharingCount: '{count} thành viên đang chia sẻ vị trí',
+    planningTasksCount: '{count} mục hôm nay',
+    statusOpen: 'Đang mở',
   },
 };
 

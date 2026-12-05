@@ -130,6 +130,11 @@ export default function CircleWorkspaceScreen() {
   });
   const activeSectionRef = useRef(activeSection);
   const [selectedTool, setSelectedTool] = useState<ToolKey | 'menu'>(() => (tool as ToolKey) || 'menu');
+  const [hubToolTarget, setHubToolTarget] = useState<{
+    tool: ToolKey;
+    id?: string;
+    eventStart?: string;
+  } | null>(null);
   useEffect(() => {
     if (action === 'joinRequests' && circle) {
       setActiveCircle(circle);
@@ -495,9 +500,23 @@ export default function CircleWorkspaceScreen() {
             defaultChannelId={currentChannelId}
             onOpenChat={() => handleSectionSelect('chat')}
             onOpenMoments={() => handleSectionSelect('moments')}
-            onOpenTool={(toolKey) => {
+            onOpenTool={(toolKey, targetId) => {
+              setHubToolTarget(targetId ? { tool: toolKey, id: targetId } : null);
               setSelectedTool(toolKey);
               handleSectionSelect('tools', true);
+            }}
+            onOpenEventContext={(eventId, start) => {
+              setHubToolTarget({ tool: 'calendar', id: eventId, eventStart: start });
+              setSelectedTool('calendar');
+              handleSectionSelect('tools', true);
+            }}
+            onJumpToMessage={(targetMessageId) => {
+              setToolMessageTarget((previous) => ({
+                id: targetMessageId,
+                channelId: currentChannelId || undefined,
+                request: (previous?.request ?? 0) + 1,
+              }));
+              handleSectionSelect('chat');
             }}
             topPadding={headerHeight}
             bottomPadding={insets.bottom + 24}
@@ -691,8 +710,16 @@ export default function CircleWorkspaceScreen() {
             ) : selectedTool === 'calendar' ? (
               <MobileCalendarView
                 circleId={circleId}
-                notificationEventId={tool === 'calendar' ? toolTargetId : undefined}
-                notificationEventStart={eventStart}
+                notificationEventId={
+                  hubToolTarget?.tool === 'calendar'
+                    ? hubToolTarget.id
+                    : tool === 'calendar'
+                      ? toolTargetId
+                      : undefined
+                }
+                notificationEventStart={
+                  hubToolTarget?.tool === 'calendar' ? hubToolTarget.eventStart : eventStart
+                }
                 onBack={handleHierarchicalBack}
                 onRegisterBack={(handler) => {
                   toolSubLevelBackRef.current = handler;
@@ -713,7 +740,13 @@ export default function CircleWorkspaceScreen() {
                 circleId={circleId}
                 channelId={currentChannelId}
                 onBack={handleHierarchicalBack}
-                notificationPollId={tool === 'poll' ? toolTargetId : undefined}
+                notificationPollId={
+                  hubToolTarget?.tool === 'poll'
+                    ? hubToolTarget.id
+                    : tool === 'poll'
+                      ? toolTargetId
+                      : undefined
+                }
                 onRegisterBack={(handler) => {
                   toolSubLevelBackRef.current = handler;
                 }}
