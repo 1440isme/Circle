@@ -8991,7 +8991,7 @@
   - **Error Description:** Used `StyleSheet.absoluteFillObject` (removed in RN 0.88 types), passed `{ emoji }` instead of `emoji` to `reactAnonymousPostApi`, accessed `result.reactions` instead of `myReactions`, and omitted `colors`/`t` props on `MobileReactionListModal`.
   - **Root Cause:** Relied on earlier RN/service signatures instead of verifying the exact exported types before editing.
   - **Resolution / Fix:** Replaced with explicit absolute coordinates, matched `reactAnonymousPostApi(circleId, postId, emoji)` returning `{ myReactions, reactors }`, passed `colors` and `t` to `MobileReactionListModal`, and verified `tsc --noEmit` exited with 0 errors.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** 244ecb8
+- **PR:** https://github.com/1440isme/Circle/pull/174
 
 ---
