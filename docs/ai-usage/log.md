@@ -8962,7 +8962,7 @@
   - **Error Description:** Initially referenced `t.calendar.noEventsOnDay` instead of `t.collab.noEventsOnDay` in `apps/mobile/app/(tabs)/index.tsx`, and removed the `Platform` import in `CreateCircleModal.tsx` while it was still used in `StyleSheet`.
   - **Root Cause:** Assumed the `calendar` locale namespace without checking the parent object in `packages/shared/src/locales/vi.ts`, and over-pruned imports during the `MobileUtilitySheetModal` refactor.
   - **Resolution / Fix:** Verified the exact namespace (`t.collab.noEventsOnDay`), restored `Platform` in `CreateCircleModal.tsx`, and confirmed `npx tsc --noEmit` exited with 0 errors.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** 4252386, 8457b1e, ca682a4
+- **PR:** https://github.com/1440isme/Circle/pull/172
 
 ---
