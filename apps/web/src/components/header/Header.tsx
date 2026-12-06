@@ -13,18 +13,14 @@ import { SystemSettingsModal } from '../settings/SystemSettingsModal';
 import { NotificationCenterPopover } from '../notifications/NotificationCenterPopover';
 import { apiRequest } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+import { Avatar } from '../ui/Avatar';
 
 export const Header: React.FC = () => {
   const router = useRouter();
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
+  const consumeEntryRedirect = useCircleStore((s) => s.consumeEntryRedirect);
   const isMobileDrawerOpen = useCircleStore((s) => s.isMobileDrawerOpen);
   const setMobileDrawerOpen = useCircleStore((s) => s.setMobileDrawerOpen);
   const t = useLanguageStore((s) => s.t);
@@ -115,7 +111,6 @@ export const Header: React.FC = () => {
   const displayName = user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;
   const avatarUrl = user?.profile?.avatarUrl;
   const handle = (user?.profile as any)?.handle;
-  const initials = getInitials(displayName);
 
   return (
     <>
@@ -126,6 +121,8 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              consumeEntryRedirect();
+              setActiveCircle(null);
               router.push('/');
             }}
             className="inline-flex h-9 sm:h-10 items-center gap-2 pl-1 sm:pl-1.5 pr-3.5 sm:pr-4 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 shadow-xs hover:border-circle-slate dark:hover:border-circle-dark-muted transition-all select-none group active:scale-95"
@@ -194,13 +191,7 @@ export const Header: React.FC = () => {
                 className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 shadow-xs hover:border-circle-slate dark:hover:border-circle-dark-muted transition-all overflow-hidden focus:outline-none active:scale-95"
                 title={displayName}
               >
-                <div className="flex h-full w-full items-center justify-center bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal text-xs font-semibold overflow-hidden">
-                  {avatarUrl ? (
-                    <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
-                  ) : (
-                    <span>{initials}</span>
-                  )}
-                </div>
+                <Avatar name={displayName} src={avatarUrl} size={40} variant="user" className="h-full w-full" />
               </button>
 
               {/* Profile Popover Menu */}

@@ -4,9 +4,9 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Image as RNImage,
 } from 'react-native';
 import { Text } from './UserTypography';
+import { Avatar } from './Avatar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Smile } from 'lucide-react-native';
 import { Emoji } from './Emoji';
@@ -42,9 +42,11 @@ export function normalizeMobileReactionItem(r: any, defaultName: string) {
     memberUser?.email?.split('@')[0] ||
     defaultName;
   const avatarUrl =
-    r.avatarUrl !== undefined
-      ? r.avatarUrl
-      : profile?.avatarUrl || r.user?.avatarUrl || r.user?.profile?.avatarUrl || null;
+    r.avatarUrl ||
+    profile?.avatarUrl ||
+    r.user?.profile?.avatarUrl ||
+    r.user?.avatarUrl ||
+    null;
 
   return {
     id: r.id || `${name}-${emoji}`,
@@ -228,22 +230,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                       },
                     ]}
                   >
-                    <View style={styles.avatarWrap}>
-                      {avatar ? (
-                        <RNImage source={{ uri: avatar }} style={styles.avatarImg} />
-                      ) : (
-                        <View
-                          style={[
-                            styles.avatarFallback,
-                            { backgroundColor: colors.wash },
-                          ]}
-                        >
-                          <Text style={[styles.avatarInitial, { color: colors.primary }]}>
-                            {name.slice(0, 2).toUpperCase()}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
+                    <Avatar name={name} src={avatar} size={34} />
 
                     <Text
                       numberOfLines={1}
@@ -396,25 +383,6 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 16,
     borderWidth: 1,
-  },
-  avatarWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    overflow: 'hidden',
-  },
-  avatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarFallback: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   reactorName: {
     flex: 1,

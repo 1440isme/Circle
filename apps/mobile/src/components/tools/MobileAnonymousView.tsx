@@ -9,10 +9,10 @@ import {
   TouchableOpacity,
   FlatList,
   ActivityIndicator,
-  Image,
   Modal,
   Alert,
 } from 'react-native';
+import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,7 +39,6 @@ import { useLanguageStore } from '../../stores/language.store';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
 import { Emoji } from '../ui/Emoji';
-import { resolveMobileMediaUrl } from '../../services/api';
 import { PROMINENT_QUICK_EMOJIS, updateWordsUnsaidPages, locales, getUiExt } from '@circle/shared';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
@@ -377,13 +376,12 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                       >
                         {reactors.slice(0, 5).map(({ id, name, avatarUrl, emoji }, index) => (
                           <View key={id} style={[styles.reactorItem, { marginLeft: index ? -8 : 0, zIndex: 6 - index }]}>
-                            <View style={styles.reactorAvatar}>
-                              {avatarUrl ? (
-                                <Image source={{ uri: resolveMobileMediaUrl(avatarUrl) }} resizeMode="cover" style={styles.reactorImage} />
-                              ) : (
-                                <Text style={styles.reactorInitial}>{(name || t.moments.defaultAuthorName).slice(0, 2).toUpperCase()}</Text>
-                              )}
-                            </View>
+                            <Avatar
+                              name={name || t.moments.defaultAuthorName}
+                              src={avatarUrl}
+                              size={24}
+                              style={styles.reactorAvatar}
+                            />
                             <View style={styles.reactorEmojiBadge}>
                               <Emoji emoji={emoji} size={10} />
                             </View>
@@ -729,15 +727,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     flexShrink: 0,
-  },
-  reactorImage: {
-    width: '100%',
-    height: '100%',
-  },
-  reactorInitial: {
-    color: colors.onPrimary,
-    fontSize: 9,
-    fontWeight: '700',
   },
   reactorMore: {
     marginLeft: -8,

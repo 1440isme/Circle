@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Avatar } from '../ui/Avatar';
 import {
   Compass,
   Plus,
@@ -1974,17 +1975,13 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div className="relative shrink-0">
-                                {p.avatarUrl ? (
-                                  <img
-                                    src={p.avatarUrl}
-                                    alt={p.displayName}
-                                    className="w-8 h-8 rounded-full object-cover border border-circle-hairline dark:border-circle-dark-hairline"
-                                  />
-                                ) : (
-                                  <div className="w-8 h-8 rounded-full bg-circle-primary/10 text-circle-primary font-bold text-xs flex items-center justify-center border border-circle-primary/20">
-                                    {(p.displayName || 'U').charAt(0).toUpperCase()}
-                                  </div>
-                                )}
+                                <Avatar
+                                  name={p.displayName}
+                                  src={p.avatarUrl}
+                                  size={32}
+                                  variant="user"
+                                  className="border border-circle-hairline dark:border-circle-dark-hairline"
+                                />
                                 <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-circle-dark-surface" />
                               </div>
                               <div className="min-w-0">

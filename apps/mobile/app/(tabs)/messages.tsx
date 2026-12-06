@@ -18,12 +18,7 @@ import { useCircleStore } from '../../src/stores/circle.store';
 import { useMyCirclesQuery, type CircleListItem } from '../../src/hooks/use-circle-queries';
 import { HeaderControls } from '../../src/components/common/HeaderControls';
 import { Button } from '../../src/components/common/Button';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+import { Avatar } from '../../src/components/ui/Avatar';
 
 export default function MessagesTab() {
   const router = useRouter();
@@ -144,11 +139,7 @@ export default function MessagesTab() {
                 ]}
               >
                 <View style={styles.circleHeaderRow}>
-                  <View style={[styles.avatarBox, { backgroundColor: colors.primary }]}>
-                    <Text style={[styles.avatarText, { color: colors.onPrimary }]}>
-                      {getInitials(circle.name)}
-                    </Text>
-                  </View>
+                  <Avatar name={circle.name} src={circle.avatarUrl} size={44} variant="circle" />
                   <View style={styles.circleInfo}>
                     <Text numberOfLines={1} style={[styles.circleName, { color: colors.text }]}>
                       {circle.name}
@@ -256,17 +247,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-  },
-  avatarBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 16,
-    fontWeight: '800',
   },
   circleInfo: {
     flex: 1,

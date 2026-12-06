@@ -11,8 +11,8 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
-  Image,
 } from 'react-native';
+import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -2573,35 +2573,19 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                           const avatarUrl = member.user?.profile?.avatarUrl;
 
                           return (
-                            <View
+                            <Avatar
                               key={member.userId}
+                              name={displayName}
+                              src={avatarUrl}
+                              size={26}
                               style={[
                                 styles.sheetParticipantAvatar,
                                 {
-                                  backgroundColor: colors.wash,
                                   borderColor: colors.surface,
                                   marginLeft: index === 0 ? 0 : -7,
                                 },
                               ]}
-                            >
-                              {avatarUrl ? (
-                                <Image
-                                  source={{ uri: avatarUrl }}
-                                  style={styles.sheetParticipantAvatarImage}
-                                  accessibilityLabel={displayName}
-                                />
-                              ) : (
-                                <Text
-                                  style={[
-                                    styles.sheetParticipantInitial,
-                                    { color: colors.subtle },
-                                  ]}
-                                  accessibilityLabel={displayName}
-                                >
-                                  {displayName.trim().charAt(0).toUpperCase()}
-                                </Text>
-                              )}
-                            </View>
+                            />
                           );
                         })}
                       </View>
@@ -2894,21 +2878,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       alignItems: 'center',
     },
     sheetParticipantAvatar: {
-      width: 26,
-      height: 26,
-      borderRadius: 13,
       borderWidth: 2,
-      justifyContent: 'center',
-      alignItems: 'center',
-      overflow: 'hidden',
-    },
-    sheetParticipantAvatarImage: {
-      width: '100%',
-      height: '100%',
-    },
-    sheetParticipantInitial: {
-      fontSize: 10,
-      fontWeight: '700',
     },
     sheetParticipantCount: {
       fontSize: 11,
@@ -3362,22 +3332,6 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       paddingVertical: 8,
       fontSize: 12,
       textAlign: 'right',
-    },
-    memberAvatarBox: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    memberAvatarImg: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-    },
-    memberInitial: {
-      fontSize: 12,
-      fontWeight: '700',
     },
     memberNameText: {
       fontSize: 13,

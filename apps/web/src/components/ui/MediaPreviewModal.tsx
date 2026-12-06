@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
+import { Avatar } from './Avatar';
 
 import { getUiExt } from '@circle/shared';
 
@@ -267,17 +268,13 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
         {headerContent ?? (
           senderName || formattedSentAt ? (
             <div className="flex items-center gap-2.5 min-w-0 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-white">
-              {senderAvatar ? (
-                <img
-                  src={senderAvatar}
-                  alt={senderName || ''}
-                  className="h-8 w-8 rounded-full object-cover shrink-0 border border-white/20"
-                />
-              ) : (
-                <div className="h-8 w-8 rounded-full bg-circle-primary text-white flex items-center justify-center text-xs font-bold shrink-0">
-                  {(senderName || '?').charAt(0).toUpperCase()}
-                </div>
-              )}
+              <Avatar
+                name={senderName}
+                src={senderAvatar}
+                size={32}
+                variant="user"
+                className="border border-white/20"
+              />
               <div className="min-w-0 flex flex-col leading-tight">
                 {senderName && (
                   <span className="text-xs sm:text-sm font-semibold truncate max-w-[45vw] sm:max-w-xs">

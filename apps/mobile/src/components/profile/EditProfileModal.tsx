@@ -7,12 +7,12 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
-  Image as RNImage,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,12 +27,6 @@ interface EditProfileModalProps {
   visible: boolean;
   initialMode?: 'edit' | 'avatar';
   onClose: () => void;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 export function EditProfileModal({ visible, initialMode = 'edit', onClose }: EditProfileModalProps) {
@@ -76,8 +70,6 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
       setMode(initialMode);
     }
   }, [user, visible, initialMode]);
-
-  const initials = getInitials(displayName || user?.email || t.auth.guest);
 
   const handleSaveProfile = async () => {
     setFormError(null);
@@ -218,16 +210,13 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
         {/* AVATAR MODE */}
         {mode === 'avatar' ? (
           <View style={styles.avatarSection}>
-            <View style={[styles.avatarBox, { borderColor: colors.sage, backgroundColor: colors.wash }]}>
-              {avatarUrl ? (
-                <RNImage
-                  source={{ uri: avatarUrl }}
-                  style={styles.avatarImage}
-                  resizeMode="cover"
-                />
-              ) : (
-                <Text style={[styles.avatarInitials, { color: colors.text }]}>{initials}</Text>
-              )}
+            <View style={[styles.avatarBox, { borderColor: colors.sage }]}>
+              <Avatar
+                name={displayName || user?.email || t.auth.guest}
+                src={avatarUrl}
+                size={84}
+                variant="user"
+              />
             </View>
 
             <TouchableOpacity
@@ -518,14 +507,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 6,
     elevation: 4,
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarInitials: {
-    fontSize: 28,
-    fontWeight: '800',
   },
   uploadAvatarBtn: {
     flexDirection: 'row',

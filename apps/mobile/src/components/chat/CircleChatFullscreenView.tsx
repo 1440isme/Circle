@@ -21,6 +21,7 @@ import {
   BackHandler,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
+import { Avatar } from '../ui/Avatar';
 import { BlurView } from 'expo-blur';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as Haptics from 'expo-haptics';
@@ -175,12 +176,6 @@ import { MobileCreateEventModal } from './MobileCreateEventModal';
 import * as Location from 'expo-location';
 import { MOBILE_PALETTE } from '../../constants/theme';
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
 type ComposerAttachment = {
   uri: string;
   fileName?: string;
@@ -265,7 +260,11 @@ function buildMobileClusters(
       msg.sender?.user?.email?.split('@')[0] ||
       msg.sender?.email?.split('@')[0] ||
       defaultMemberLabel;
-    const senderAvatarUrl = msg.sender?.user?.profile?.avatarUrl;
+    const senderAvatarUrl =
+      msg.sender?.user?.profile?.avatarUrl ||
+      msg.sender?.profile?.avatarUrl ||
+      msg.sender?.avatarUrl ||
+      null;
     const senderRole = msg.sender?.role;
 
     const msgTime = new Date(msg.sentAt || msg.createdAt || Date.now()).getTime();
@@ -435,15 +434,7 @@ function MomentCardChatEmbed({
 
       {/* Author Name & Time Overlay directly on top of photo */}
       <View style={styles.momentCardTopOverlay} pointerEvents="none">
-        {authorAvatar ? (
-          <RNImage source={{ uri: authorAvatar }} style={styles.momentCardOverlayAvatar} />
-        ) : (
-          <View style={[styles.momentCardOverlayAvatarPlaceholder, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.momentCardOverlayAvatarText, { color: colors.onPrimary }]}>
-              {getInitials(authorName)}
-            </Text>
-          </View>
-        )}
+        <Avatar name={authorName} src={authorAvatar} size={22} />
         <View style={{ maxWidth: 110 }}>
           <Text numberOfLines={1} style={styles.momentCardOverlayAuthorName}>
             {authorName}
@@ -1756,25 +1747,17 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
             {msg.readers && msg.readers.length > 0 ? (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 {msg.readers.slice(0, 5).map((reader: any, rIdx: number) => (
-                  <View
+                  <Avatar
                     key={reader.userId || rIdx}
-                    style={[
-                      styles.miniReaderAvatar,
-                      {
-                        borderColor: colors.surface,
-                        backgroundColor: colors.wash,
-                        marginLeft: rIdx > 0 ? -5 : 0,
-                      },
-                    ]}
-                  >
-                    {reader.avatarUrl ? (
-                      <RNImage source={{ uri: reader.avatarUrl }} style={styles.miniReaderAvatarImg} />
-                    ) : (
-                      <Text style={[styles.miniReaderAvatarText, { color: colors.text }]}>
-                        {((reader.displayName || reader.nickname || t.chat.defaultMemberName)).charAt(0).toUpperCase()}
-                      </Text>
-                    )}
-                  </View>
+                    name={reader.displayName || reader.nickname || t.chat.defaultMemberName}
+                    src={reader.avatarUrl}
+                    size={16}
+                    style={{
+                      borderWidth: 1.5,
+                      borderColor: colors.surface,
+                      marginLeft: rIdx > 0 ? -5 : 0,
+                    }}
+                  />
                 ))}
               </View>
             ) : (
@@ -3359,18 +3342,12 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       >
                           {/* Avatar aligned with the bottom of the cluster */}
                         {!isActivityCluster && (
-                          <View style={[styles.senderAvatarBottom, { backgroundColor: colors.wash }]}>
-                            {cluster.senderAvatarUrl ? (
-                              <RNImage
-                                source={{ uri: cluster.senderAvatarUrl }}
-                                style={styles.senderAvatarImg}
-                              />
-                            ) : (
-                              <Text style={[styles.senderAvatarText, { color: colors.sage }]}>
-                                {cluster.senderName.slice(0, 2).toUpperCase()}
-                              </Text>
-                            )}
-                          </View>
+                          <Avatar
+                            name={cluster.senderName}
+                            src={cluster.senderAvatarUrl}
+                            size={32}
+                            style={{ marginBottom: 2 }}
+                          />
                         )}
 
                           {/* Messages Stack */}
@@ -3477,28 +3454,17 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                           >
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                               {lastMsgInChat.readers.slice(0, 5).map((reader: any, rIdx: number) => (
-                                <View
+                                <Avatar
                                   key={reader.userId || rIdx}
-                                  style={[
-                                    styles.miniReaderAvatar,
-                                    {
-                                      borderColor: colors.surface,
-                                      backgroundColor: colors.wash,
-                                      marginLeft: rIdx > 0 ? -5 : 0,
-                                    },
-                                  ]}
-                                >
-                                  {reader.avatarUrl ? (
-                                    <RNImage
-                                      source={{ uri: reader.avatarUrl }}
-                                      style={styles.miniReaderAvatarImg}
-                                    />
-                                  ) : (
-                                    <Text style={[styles.miniReaderAvatarText, { color: colors.text }]}>
-                                      {((reader.displayName || reader.nickname || t.chat.defaultMemberName)).charAt(0).toUpperCase()}
-                                    </Text>
-                                  )}
-                                </View>
+                                  name={reader.displayName || reader.nickname || t.chat.defaultMemberName}
+                                  src={reader.avatarUrl}
+                                  size={16}
+                                  style={{
+                                    borderWidth: 1.5,
+                                    borderColor: colors.surface,
+                                    marginLeft: rIdx > 0 ? -5 : 0,
+                                  }}
+                                />
                               ))}
                             </View>
                           </View>
@@ -5248,25 +5214,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginVertical: 3,
   },
-  senderAvatarBottom: {
-    width: 32,
-    height: 32,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 2,
-    overflow: 'hidden',
-  },
-  senderAvatarImg: {
-    width: 32,
-    height: 32,
-    borderRadius: 12,
-  },
-  senderAvatarText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
   senderHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -5374,23 +5321,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     opacity: 0.75,
     maxWidth: 240,
-  },
-  miniReaderAvatar: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  miniReaderAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  miniReaderAvatarText: {
-    fontSize: 8,
-    fontWeight: '700',
   },
   swipeContainer: {
     position: 'relative',
@@ -5859,22 +5789,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3.5,
     borderRadius: 12,
     zIndex: 5,
-  },
-  momentCardOverlayAvatar: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-  },
-  momentCardOverlayAvatarPlaceholder: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  momentCardOverlayAvatarText: {
-    fontSize: 9,
-    fontWeight: '800',
   },
   momentCardOverlayAuthorName: {
     color: MOBILE_PALETTE.white,

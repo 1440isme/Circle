@@ -65,7 +65,6 @@ export default function LoginScreen() {
       return;
     }
     await setAuth(data.user, data.tokens);
-    router.replace('/(tabs)');
   };
 
   const handleGoogle = async () => {
@@ -129,7 +128,6 @@ export default function LoginScreen() {
 
       if (res.data?.tokens && res.data?.user) {
         await setAuth(res.data.user, res.data.tokens);
-        router.replace('/(tabs)');
       }
     } catch (err: any) {
       if (

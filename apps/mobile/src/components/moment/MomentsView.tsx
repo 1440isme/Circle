@@ -19,6 +19,7 @@ import {
   Vibration,
   Keyboard,
 } from 'react-native';
+import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
 import Svg, { Circle } from 'react-native-svg';
 import { BlurView } from 'expo-blur';
@@ -254,12 +255,6 @@ export function formatMomentRelativeTime(dateInput?: string | Date | null, local
     return date.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric' });
   }
   return date.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 export interface MomentFeedPipViewProps {
@@ -581,15 +576,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
         {/* Card Top: Author Info */}
         <View style={styles.momentFeedHeader}>
           <View style={styles.momentFeedAuthor}>
-            <View style={[styles.authorAvatar, { backgroundColor: `${colors.sage}18` }]}>
-              {authorAvatar ? (
-                <RNImage source={{ uri: resolveMobileMediaUrl(authorAvatar) }} style={styles.authorAvatarImg} />
-              ) : (
-                <Text style={[styles.authorAvatarText, { color: colors.sage }]}>
-                  {getInitials(authorName)}
-                </Text>
-              )}
-            </View>
+            <Avatar name={authorName} src={authorAvatar} size={34} variant="user" />
             <View>
               <Text style={[styles.authorDisplayName, { color: colors.text }]}>
                 {authorName}
@@ -762,18 +749,13 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
                           { marginLeft: idx === 0 ? 0 : -8, zIndex: 10 - idx },
                         ]}
                       >
-                        <View style={[styles.authorStackAvatar, { backgroundColor: colors.primary, borderColor: colors.surface }]}>
-                          {reactorAvatar ? (
-                            <RNImage
-                              source={{ uri: resolveMobileMediaUrl(reactorAvatar) }}
-                              style={styles.authorStackAvatarImg}
-                            />
-                          ) : (
-                            <Text style={[styles.authorStackAvatarText, { color: colors.onPrimary }]}>
-                              {getInitials(reactorName)}
-                            </Text>
-                          )}
-                        </View>
+                        <Avatar
+                          name={reactorName}
+                          src={reactorAvatar}
+                          size={24}
+                          variant="user"
+                          style={{ borderWidth: 1.5, borderColor: colors.surface }}
+                        />
                         {/* Small circular badge at bottom-right of avatar with emoji */}
                         <View style={[styles.authorStackEmojiBadge, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
                           <Emoji emoji={r.emoji} size={11} />
@@ -3117,7 +3099,6 @@ export function MomentsView({
 
                     {availableCircles.map((circle) => {
                       const isSelected = !selectAllCircles && selectedCircleIds.includes(circle.id);
-                      const circleAvatarUri = circle.avatarUrl ? resolveMobileMediaUrl(circle.avatarUrl) : null;
                       return (
                         <TouchableOpacity
                           key={circle.id}
@@ -3139,19 +3120,12 @@ export function MomentsView({
                               },
                             ]}
                           >
-                            <View style={[styles.quickAudienceAvatarInner, { backgroundColor: colors.wash }]}>
-                              {circleAvatarUri ? (
-                                <RNImage
-                                  source={{ uri: circleAvatarUri }}
-                                  style={styles.quickAudienceAvatarImg}
-                                  resizeMode="cover"
-                                />
-                              ) : (
-                                <Text style={[styles.quickAudienceInitials, { color: colors.text }]}>
-                                  {getInitials(circle.name)}
-                                </Text>
-                              )}
-                            </View>
+                            <Avatar
+                              name={circle.name}
+                              src={circle.avatarUrl}
+                              size={46}
+                              variant="circle"
+                            />
                             {isSelected && (
                               <View
                                 style={[
@@ -3651,15 +3625,7 @@ export function MomentsView({
                       },
                     ]}
                   >
-                    <View style={[styles.dropdownAvatar, { backgroundColor: `${colors.primary}20` }]}>
-                      {avatarUrl ? (
-                        <RNImage source={{ uri: resolveMobileMediaUrl(avatarUrl) }} style={styles.dropdownAvatarImg} />
-                      ) : (
-                        <Text style={[styles.dropdownAvatarText, { color: colors.primary }]}>
-                          {getInitials(displayName)}
-                        </Text>
-                      )}
-                    </View>
+                    <Avatar name={displayName} src={avatarUrl} size={32} variant="user" />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.dropdownItemTitle, { color: colors.text }]} numberOfLines={1}>
                         {memberId === user?.id ? t.common.you : displayName}

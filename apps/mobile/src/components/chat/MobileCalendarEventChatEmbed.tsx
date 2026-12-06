@@ -4,10 +4,10 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  Image,
   Modal,
 } from 'react-native';
 import { Text } from '../ui/UserTypography';
+import { Avatar } from '../ui/Avatar';
 import * as Haptics from 'expo-haptics';
 import { MobileChatActivityCard } from './MobileChatActivityCard';
 import {
@@ -137,7 +137,8 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   const { resolvedTheme, colors: themeColors } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const effectiveColors = { ...themeColors, ...colors };
-  const authUserId = useAuthStore((s) => s.user?.id);
+  const authUser = useAuthStore((s) => s.user);
+  const authUserId = authUser?.id;
   const effectiveUserId = currentUserId || authUserId;
   const { t, locale } = useLanguageStore();
 
@@ -437,7 +438,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         userId: effectiveUserId || '',
         status,
         displayName: getUiExt(locale).you,
-        avatarUrl: null,
+        avatarUrl: authUser?.profile?.avatarUrl || null,
       });
       const yesCount = filtered.filter((u) => u.status === EventRsvpStatus.YES).length;
       const maybeCount = filtered.filter((u) => u.status === EventRsvpStatus.MAYBE).length;
@@ -924,24 +925,17 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         {yesUsers.length > 0 && (
           <View style={styles.avatarStackRow}>
             {yesUsers.slice(0, 5).map((p, idx) => (
-              <View
+              <Avatar
                 key={p.userId || idx}
-                style={[
-                  styles.stackedAvatar,
-                  {
-                    borderColor: isDark ? (effectiveColors.elevated || MOBILE_PALETTE.textHeading) : MOBILE_PALETTE.white,
-                    backgroundColor: `${effectiveColors.primary || MOBILE_PALETTE.primary}30`,
-                  },
-                ]}
-              >
-                {p.avatarUrl ? (
-                  <Image source={{ uri: p.avatarUrl }} style={styles.stackedImg} />
-                ) : (
-                  <Text style={[styles.stackedFallbackText, { color: effectiveColors.primary || MOBILE_PALETTE.primary }]}>
-                    {(p.displayName || 'U').charAt(0).toUpperCase()}
-                  </Text>
-                )}
-              </View>
+                name={p.displayName}
+                src={p.avatarUrl}
+                size={24}
+                style={{
+                  borderWidth: 2,
+                  borderColor: isDark ? (effectiveColors.elevated || MOBILE_PALETTE.textHeading) : MOBILE_PALETTE.white,
+                  marginRight: -6,
+                }}
+              />
             ))}
             {yesUsers.length > 5 && (
               <Text style={[styles.moreCountText, { color: effectiveColors.subtle || MOBILE_PALETTE.textMuted }]}>
@@ -1144,24 +1138,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingBottom: 10,
-  },
-  stackedAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    marginRight: -6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  stackedImg: {
-    width: '100%',
-    height: '100%',
-  },
-  stackedFallbackText: {
-    fontSize: 9,
-    fontWeight: 'bold',
   },
   moreCountText: {
     fontSize: 10,

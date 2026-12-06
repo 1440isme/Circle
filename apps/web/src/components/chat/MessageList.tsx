@@ -6,6 +6,7 @@ import { MessageEntity, MemberRole } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { MessageBubble } from './MessageBubble';
+import { Avatar } from '../ui/Avatar';
 
 interface MessageListProps {
   messages: MessageEntity[];
@@ -482,17 +483,13 @@ export const MessageList: React.FC<MessageListProps> = ({
                     >
                       <div className="flex items-end gap-2.5 mr-auto max-w-[82%]">
                         {/* Avatar aligned with bottom edge of last message in cluster */}
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-circle-primary/10 text-circle-sage dark:text-circle-primary font-bold text-xs uppercase shadow-sm overflow-hidden select-none mb-0.5">
-                          {cluster.senderAvatarUrl ? (
-                            <img
-                              src={cluster.senderAvatarUrl}
-                              alt={cluster.senderName}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <span>{cluster.senderName.slice(0, 2)}</span>
-                          )}
-                        </div>
+                        <Avatar
+                          name={cluster.senderName}
+                          src={cluster.senderAvatarUrl}
+                          size={32}
+                          variant="user"
+                          className="shadow-sm mb-0.5"
+                        />
 
                         {/* Cluster Messages Column */}
                         <div className="flex flex-col items-start min-w-0 flex-1">
@@ -539,23 +536,14 @@ export const MessageList: React.FC<MessageListProps> = ({
                             title={lastMessage.readers.map((r: any) => r.displayName || r.nickname || 'Member').join(', ')}
                           >
                             {lastMessage.readers.slice(0, 5).map((reader: any) => (
-                              <span
+                              <Avatar
                                 key={reader.userId}
-                                className="w-4 h-4 rounded-full overflow-hidden border border-white dark:border-circle-dark-surface bg-circle-wash dark:bg-circle-dark-wash inline-flex items-center justify-center shrink-0 shadow-xs"
-                                title={reader.displayName || (reader as any).nickname || 'Member'}
-                              >
-                                {reader.avatarUrl ? (
-                                  <img
-                                    src={reader.avatarUrl}
-                                    alt={reader.displayName || 'Member'}
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  <span className="w-full h-full flex items-center justify-center text-[8px] font-bold text-circle-charcoal dark:text-circle-dark-text bg-circle-primary/20">
-                                    {((reader.displayName || (reader as any).nickname || 'U')).charAt(0).toUpperCase()}
-                                  </span>
-                                )}
-                              </span>
+                                name={reader.displayName || reader.nickname}
+                                src={reader.avatarUrl}
+                                size={16}
+                                variant="user"
+                                className="border border-white dark:border-circle-dark-surface shadow-xs"
+                              />
                             ))}
                           </div>
                         </div>

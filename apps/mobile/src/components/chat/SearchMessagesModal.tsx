@@ -8,9 +8,9 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Image as RNImage,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
+import { Avatar } from '../ui/Avatar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Search, MessageSquare, Clock } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -243,18 +243,7 @@ export const SearchMessagesModal: React.FC<SearchMessagesModalProps> = ({
                   >
                     <View style={styles.cardHeader}>
                       <View style={styles.senderWrap}>
-                        {senderProfile?.avatarUrl ? (
-                          <RNImage
-                            source={{ uri: senderProfile.avatarUrl }}
-                            style={styles.avatarImg}
-                          />
-                        ) : (
-                          <View style={[styles.avatarFallback, { backgroundColor: colors.surface }]}>
-                            <Text style={[styles.avatarText, { color: colors.sage }]}>
-                              {senderName.charAt(0).toUpperCase()}
-                            </Text>
-                          </View>
-                        )}
+                        <Avatar name={senderName} src={senderProfile?.avatarUrl} size={24} />
                         <Text style={[styles.senderName, { color: colors.text }]} numberOfLines={1}>
                           {senderName}
                         </Text>
@@ -387,22 +376,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     flex: 1,
-  },
-  avatarImg: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-  },
-  avatarFallback: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
   senderName: {
     fontSize: 12,

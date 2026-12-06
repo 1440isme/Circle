@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { KeyRound, X, Loader2, AlertCircle } from 'lucide-react';
 import { createCircleSchemas, extractInviteCode } from '@circle/shared';
 import { useJoinCircleMutation } from '../../hooks/use-circle-queries';
@@ -8,6 +9,7 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 
 export const JoinCircleModal: React.FC = () => {
+  const router = useRouter();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const isJoinModalOpen = useCircleStore((s) => s.isJoinModalOpen);
@@ -74,6 +76,7 @@ export const JoinCircleModal: React.FC = () => {
         setPendingNotice(t.circle.joinRequestSent);
       } else {
         handleClose();
+        router.push('/chat');
       }
     } catch (err: any) {
       setServerError(err.message || t.circle.inviteCodeNotFound);

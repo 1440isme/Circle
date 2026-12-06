@@ -46,14 +46,6 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  dropdownAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  dropdownAvatarText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
   dropdownItemTitle: {
     fontSize: 13,
     fontWeight: '700',
@@ -378,22 +370,6 @@ export const styles = StyleSheet.create({
     gap: 10,
     flex: 1,
   },
-  authorAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  authorAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  authorAvatarText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
   authorDisplayName: {
     fontSize: 13,
     fontWeight: '700',
@@ -536,10 +512,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-  },
-  authorStackAvatarImg: {
-    width: '100%',
-    height: '100%',
   },
   authorStackAvatarText: {
     fontSize: 9,
@@ -867,22 +839,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-  },
-  quickAudienceAvatarInner: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickAudienceAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  quickAudienceInitials: {
-    fontSize: 14,
-    fontWeight: '700',
   },
   quickAudienceCheckBadge: {
     position: 'absolute',

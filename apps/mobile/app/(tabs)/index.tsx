@@ -9,7 +9,6 @@ import {
   Platform,
   RefreshControl,
   ActivityIndicator,
-  Image as RNImage,
 } from 'react-native';
 import {
   Plus,
@@ -34,7 +33,7 @@ import { useAuthStore } from '../../src/stores/auth.store';
 import { useCircleStore } from '../../src/stores/circle.store';
 import { useMyCirclesQuery, CircleListItem } from '../../src/hooks/use-circle-queries';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { resolveMobileMediaUrl } from '../../src/services/api';
+import { Avatar } from '../../src/components/ui/Avatar';
 import { getUnreadCountApi } from '../../src/services/notifications.service';
 import { getMobileSocket } from '../../src/services/socket';
 import {
@@ -63,12 +62,6 @@ type HomeOpenActivity = {
   callType?: CallType;
   sortTime: number;
 };
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 function toLocalDateKey(date: Date): string {
   const year = date.getFullYear();
@@ -609,19 +602,12 @@ export default function HomeScreen() {
                           {activityLabel}
                         </Text>
                       </View>
-                      {activity.circleAvatarUrl ? (
-                        <RNImage
-                          source={{ uri: activity.circleAvatarUrl }}
-                          style={styles.activityCircleAvatar}
-                          accessible={false}
-                        />
-                      ) : (
-                        <View style={[styles.activityCircleAvatar, { backgroundColor: colors.primary }]}>
-                          <Text style={[styles.activityCircleInitial, { color: colors.onPrimary }]}>
-                            {getInitials(activity.circleName)}
-                          </Text>
-                        </View>
-                      )}
+                      <Avatar
+                        name={activity.circleName}
+                        src={activity.circleAvatarUrl}
+                        size={28}
+                        variant="circle"
+                      />
                     </View>
                     <Text
                       style={[styles.openActivityTitle, { color: colors.text }]}
@@ -797,24 +783,13 @@ export default function HomeScreen() {
                         </View>
 
                         <View style={styles.upcomingAgendaRight}>
-                          {ev.circleAvatarUrl ? (
-                            <RNImage
-                              source={{
-                                uri: resolveMobileMediaUrl(ev.circleAvatarUrl),
-                              }}
-                              style={styles.eventCircleAvatar}
-                              accessibilityLabel={ev.circleName || undefined}
+                          {ev.circleAvatarUrl || ev.circleName ? (
+                            <Avatar
+                              name={ev.circleName}
+                              src={ev.circleAvatarUrl}
+                              size={28}
+                              variant="circle"
                             />
-                          ) : ev.circleName ? (
-                            <View
-                              style={[styles.eventCircleAvatar, { backgroundColor: colors.primary }]}
-                            >
-                              <Text
-                                style={[styles.activityCircleInitial, { color: colors.onPrimary }]}
-                              >
-                                {getInitials(ev.circleName)}
-                              </Text>
-                            </View>
                           ) : null}
                           <ChevronRight size={15} color={colors.subtle} style={{ opacity: 0.6 }} />
                         </View>
@@ -878,10 +853,16 @@ export default function HomeScreen() {
                   <TouchableOpacity
                     activeOpacity={0.82}
                     onPress={() => setCreateModalVisible(true)}
-                    style={[styles.emptyCreateBtn, { backgroundColor: colors.primary }]}
+                    style={[
+                      styles.emptyCreateBtn,
+                      { backgroundColor: colors.primary, borderColor: colors.primary },
+                    ]}
                   >
                     <Plus size={16} color={colors.onPrimary} strokeWidth={2.4} />
-                    <Text style={[styles.emptyCreateBtnText, { color: colors.onPrimary }]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.emptyCreateBtnText, { color: colors.onPrimary }]}
+                    >
                       {t.home.createCircleBtn}
                     </Text>
                   </TouchableOpacity>
@@ -895,7 +876,10 @@ export default function HomeScreen() {
                     ]}
                   >
                     <KeyRound size={15} color={colors.text} />
-                    <Text style={[styles.emptyJoinBtnText, { color: colors.text }]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.emptyJoinBtnText, { color: colors.text }]}
+                    >
                       {t.home.joinWithCodeBtn}
                     </Text>
                   </TouchableOpacity>
@@ -906,7 +890,6 @@ export default function HomeScreen() {
             <View style={styles.circlesListStack}>
               {filteredCircles.map((circle) => {
                 const memberCount = circle.memberCount || (circle as any)._count?.members || 1;
-                const circleAvatarUri = circle.avatarUrl ? resolveMobileMediaUrl(circle.avatarUrl) : null;
 
                 return (
                   <TouchableOpacity
@@ -923,23 +906,7 @@ export default function HomeScreen() {
                   >
                     <View style={styles.circleCardTopRow}>
                       {/* Avatar nhóm */}
-                      {circleAvatarUri ? (
-                        <RNImage
-                          source={{ uri: circleAvatarUri }}
-                          style={styles.circleAvatarImg}
-                        />
-                      ) : (
-                        <View
-                          style={[
-                            styles.circleAvatarFallback,
-                            { backgroundColor: colors.primary },
-                          ]}
-                        >
-                          <Text style={[styles.circleAvatarInitial, { color: colors.onPrimary }]}>
-                            {getInitials(circle.name)}
-                          </Text>
-                        </View>
-                      )}
+                      <Avatar name={circle.name} src={circle.avatarUrl} size={48} variant="circle" />
 
                       {/* Tên nhóm & Thông tin thành viên */}
                       <View style={styles.circleMainInfo}>
@@ -1197,17 +1164,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-  activityCircleAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activityCircleInitial: {
-    fontSize: 8,
-    fontWeight: '800',
-  },
   openActivityTitle: {
     fontSize: 14,
     fontWeight: '700',
@@ -1334,13 +1290,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
-  eventCircleAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   miniEmptyDayRow: {
     paddingVertical: 6,
     alignItems: 'center',
@@ -1374,22 +1323,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-  },
-  circleAvatarImg: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-  },
-  circleAvatarFallback: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  circleAvatarInitial: {
-    fontSize: 17,
-    fontWeight: '800',
   },
   circleMainInfo: {
     flex: 1,
@@ -1465,28 +1398,40 @@ const styles = StyleSheet.create({
   emptyActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 10,
     width: '100%',
   },
   emptyCreateBtn: {
     flex: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 10,
     paddingVertical: 12,
     borderRadius: 16,
+    borderWidth: 1,
   },
   emptyCreateBtnText: {
     fontSize: 14,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'center',
   },
   emptyJoinBtn: {
     flex: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 10,
     paddingVertical: 12,
     borderRadius: 16,
     borderWidth: 1,
@@ -1494,5 +1439,7 @@ const styles = StyleSheet.create({
   emptyJoinBtnText: {
     fontSize: 14,
     fontWeight: '600',
+    flexShrink: 1,
+    textAlign: 'center',
   },
 });

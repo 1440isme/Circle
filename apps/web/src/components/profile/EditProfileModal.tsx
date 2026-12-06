@@ -16,6 +16,7 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useUpdateProfileMutation } from '../../hooks/use-auth-mutations';
 import { useUploadMedia } from '../../hooks/use-upload-media';
 import { createPreviewUrl, revokePreviewUrl } from '../../lib/image-optimizer';
+import { Avatar } from '../ui/Avatar';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -23,12 +24,6 @@ interface EditProfileModalProps {
 }
 
 type ModalMode = 'view' | 'edit' | 'avatar';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 function formatDate(dateString?: string | null, locale: 'vi' | 'en' = 'vi'): string {
   if (!dateString) return '';
@@ -130,7 +125,6 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
   const currentAvatarUrl = user.profile?.avatarUrl;
   const currentBio = user.profile?.bio;
   const currentDateOfBirth = user.profile?.dateOfBirth;
-  const currentInitials = getInitials(currentDisplayName);
 
   // Submit full profile edit (Handle, Name, Bio, Date of Birth)
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -275,20 +269,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
             <div className="relative group">
               <div
                 onClick={() => setMode('avatar')}
-                className="cursor-pointer relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-circle-primary/40 bg-circle-wash dark:bg-circle-dark-elevated shadow-sm overflow-hidden transition-transform hover:scale-105"
+                className="cursor-pointer relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-circle-primary/40 shadow-sm overflow-hidden transition-transform hover:scale-105"
                 title={t.auth.changeAvatar}
               >
-                {currentAvatarUrl ? (
-                  <img
-                    src={currentAvatarUrl}
-                    alt={currentDisplayName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span className="text-2xl font-extrabold text-circle-charcoal dark:text-circle-dark-text">
-                    {currentInitials}
-                  </span>
-                )}
+                <Avatar name={currentDisplayName} src={currentAvatarUrl} size={96} variant="user" className="h-full w-full" />
               </div>
 
               {/* Nút Máy ảnh Camera ở góc avatar */}
@@ -349,19 +333,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
           <form onSubmit={handleAvatarSubmit} className="mt-5 space-y-4 animate-fadeIn">
             <div className="flex flex-col items-center gap-3">
               <div className="relative group">
-                <div className="relative flex h-20 w-20 items-center justify-center rounded-full border-2 border-circle-primary/40 bg-circle-wash dark:bg-circle-dark-elevated shadow-sm overflow-hidden">
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt={displayName}
-                      className="h-full w-full object-cover"
-                      onError={() => setAvatarUrl('')}
-                    />
-                  ) : (
-                    <span className="text-xl font-bold text-circle-charcoal dark:text-circle-dark-text">
-                      {currentInitials}
-                    </span>
-                  )}
+                <div className="relative flex h-20 w-20 items-center justify-center rounded-full border-2 border-circle-primary/40 shadow-sm overflow-hidden">
+                  <Avatar name={displayName || currentDisplayName} src={avatarUrl} size={80} variant="user" className="h-full w-full" />
                   {isUploading && (
                     <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                       <Loader2 className="h-5 w-5 animate-spin text-white" />
