@@ -11,7 +11,6 @@ import {
   Heart,
   X,
   Calendar,
-  AlertCircle,
   Users,
   ChevronDown,
   Check,
@@ -41,6 +40,11 @@ import { parseMomentPhotos } from '@/lib/moment-photos';
 import { MomentEntity, ReportTarget } from '@circle/types';
 import { Emoji } from '@/components/ui/Emoji';
 import { FullEmojiPickerModal } from '@/components/ui/FullEmojiPickerModal';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { NoticeBanner } from '@/components/ui/NoticeBanner';
+import { IconButton } from '@/components/ui/IconButton';
+import { TextInput } from '@/components/ui/TextInput';
 
 interface DailyMomentsFeedProps {
   circleId?: string;
@@ -302,20 +306,12 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
           {/* Inline error banner */}
           {feedError && (
             <div className="w-full max-w-md mx-auto px-4 pt-2 z-30">
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2 text-xs text-rose-600 dark:text-rose-400">
-                <div className="flex items-center gap-2 min-w-0">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{feedError}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setFeedError(null)}
-                  aria-label={t.common.dismiss}
-                  className="p-0.5 hover:opacity-75"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <NoticeBanner
+                variant="error"
+                message={feedError}
+                closeLabel={t.common.dismiss}
+                onClose={() => setFeedError(null)}
+              />
             </div>
           )}
 
@@ -566,14 +562,16 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                             )
                           ) : null}
           {hasNextPage && (
-            <button
+            <Button
               type="button"
-              disabled={isFetchingNextPage}
+              variant="ghost"
+              size="sm"
+              loading={isFetchingNextPage}
               onClick={() => void fetchNextPage()}
-              className="mx-auto mb-6 block rounded-full px-4 py-2 text-sm font-semibold text-circle-primary disabled:opacity-60"
+              className="mx-auto mb-6 text-circle-primary"
             >
               {isFetchingNextPage ? t.common.loading : t.moments.loadMore}
-            </button>
+            </Button>
           )}
 
                           {/* Dual Camera PiP Floating Thumbnail */}
@@ -756,35 +754,36 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                                 }}
                                 className="flex items-center gap-2 bg-circle-canvas/90 dark:bg-circle-dark-canvas/90 rounded-2xl p-1.5 border border-circle-hairline dark:border-circle-dark-hairline focus-within:border-circle-primary transition-colors"
                               >
-                                <input
+                                <TextInput
                                   type="text"
                                   value={replyTexts[moment.id] || ''}
-                                  onChange={(e) =>
-                                    setReplyTexts((prev) => ({ ...prev, [moment.id]: e.target.value }))
+                                  onChange={(value) =>
+                                    setReplyTexts((prev) => ({ ...prev, [moment.id]: value }))
                                   }
+                                  variant="inline"
+                                  containerClassName="min-w-0 flex-1"
+                                  aria-label={t.moments.replyToAuthorPlaceholder.replace('{author}', authorName)}
                                   placeholder={t.moments.replyToAuthorPlaceholder.replace('{author}', authorName)}
                                   maxLength={2000}
                                   autoFocus
-                                  className="flex-1 bg-transparent px-3 py-1 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate dark:placeholder:text-circle-dark-muted focus:outline-none min-w-0"
                                 />
-                                <button
+                                <IconButton
                                   type="submit"
                                   disabled={!replyTexts[moment.id]?.trim() || replyMutation.isPending}
-                                  className="p-2 rounded-xl bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas disabled:opacity-40 hover:scale-105 active:scale-95 transition-all shrink-0 shadow-sm"
                                   title={t.moments.replyButton}
                                   aria-label={t.moments.replyButton}
-                                >
-                                  <Send className="h-3.5 w-3.5 stroke-[2.5]" />
-                                </button>
-                                <button
+                                  variant="secondary"
+                                  icon={<Send aria-hidden="true" className="h-3.5 w-3.5 stroke-[2.5]" />}
+                                  className="bg-circle-primary text-circle-charcoal dark:bg-circle-dark-primary dark:text-circle-dark-canvas"
+                                />
+                                <IconButton
                                   type="button"
-                                  onClick={() => setExpandedReplyId(null)}
-                                  className="p-1.5 text-circle-slate hover:text-circle-charcoal dark:text-circle-dark-muted dark:hover:text-white rounded-lg transition-colors"
-                                  title={t.common.close}
                                   aria-label={t.common.close}
-                                >
-                                  <X className="h-4 w-4" />
-                                </button>
+                                  title={t.common.close}
+                                  icon={<X aria-hidden="true" className="h-4 w-4" />}
+                                  onClick={() => setExpandedReplyId(null)}
+                                  className="h-11 w-11"
+                                />
                               </form>
                             )}
                           </div>
@@ -796,40 +795,42 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
               })}
             </div>
           ) : !isLoading ? (
-            /* Empty Feed State - Bare Icon Invariant */
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
+            <EmptyState
+              className="flex-1"
+              icon={
+                selectedMemberId !== 'all' ? (
+                  <Users className="h-10 w-10 stroke-[1.5]" />
+                ) : (
+                  <Camera className="h-10 w-10 stroke-[1.5]" />
+                )
+              }
+              title={
+                selectedMemberId !== 'all'
+                  ? t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)
+                  : t.moments.emptyMomentTitle
+              }
+            >
               {selectedMemberId !== 'all' ? (
-                <>
-                  <Users className="h-10 w-10 stroke-[1.5] text-circle-sage dark:text-circle-dark-primary" />
-                  <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                    {t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)}
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMemberId('all')}
-                    className="flex items-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-dark-canvas hover:bg-circle-sage dark:hover:bg-circle-primary-hover px-5 py-2 text-xs font-bold shadow-md transition-all active:scale-95"
-                  >
-                    <Users className="h-4 w-4" />
-                    <span>{t.moments.allMoments}</span>
-                  </button>
-                </>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setSelectedMemberId('all')}
+                >
+                  <Users className="h-4 w-4" />
+                  <span>{t.moments.allMoments}</span>
+                </Button>
               ) : (
-                <>
-                  <Camera className="h-10 w-10 stroke-[1.5] text-circle-sage dark:text-circle-dark-primary" />
-                  <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                    {t.moments.emptyMomentTitle}
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateOpen(true)}
-                    className="flex items-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-dark-canvas hover:bg-circle-sage dark:hover:bg-circle-primary-hover px-5 py-2 text-xs font-bold shadow-md transition-all active:scale-95"
-                  >
-                    <Camera className="h-4 w-4" />
-                    <span>{t.moments.sendMomentBtn}</span>
-                  </button>
-                </>
+                <Button
+                  type="button"
+                  onClick={() => setIsCreateOpen(true)}
+                  size="sm"
+                >
+                  <Camera className="h-4 w-4" />
+                  <span>{t.moments.sendMomentBtn}</span>
+                </Button>
               )}
-            </div>
+            </EmptyState>
           ) : null}
 
         </div>

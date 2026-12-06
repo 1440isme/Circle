@@ -14,6 +14,7 @@ import { getPollApi, votePollApi } from '../../services/circle-tools.service';
 import { ApiError } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity } from '@circle/types';
+import { formatCollabActivityLog } from '@circle/shared';
 import { MobileChatActivityCard } from './MobileChatActivityCard';
 
 interface MobileChatPollCardProps {
@@ -35,7 +36,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
 }) => {
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
   const user = useAuthStore((s) => s.user);
 
   const [poll, setPoll] = useState<GroupPollEntity | null>(null);
@@ -187,9 +188,19 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     prevVotesByMemberRef.current = nextSummaryMap;
   }, [poll?.options, poll?.isAnonymous, user?.id, t.collab.meLabel, t.collab.memberDefault]);
 
-  // Compute vote interaction logs uniformly for all members
+  // Per-action activity log recorded by the server (issue #148): one line
+  // per action, in order. Falls back to logs derived from the current
+  // votes for polls that have no recorded activity yet.
   const voteLogs = useMemo(() => {
-    if (!poll?.options || poll.isAnonymous) return [];
+    if (!poll) return [];
+    if (poll.activity) {
+      return formatCollabActivityLog(poll.activity, {
+        t,
+        currentUserId: user?.id,
+        locale,
+      });
+    }
+    if (!poll.options || poll.isAnonymous) return [];
     const byMember = new Map<string, { id: string; isMe: boolean; actorName: string; optionNames: string[] }>();
 
     poll.options.forEach((opt: any) => {
@@ -229,7 +240,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     });
 
     return [...logs, ...changeLogs];
-  }, [poll?.options, poll?.isAnonymous, user?.id, t, changeLogs]);
+  }, [poll, user?.id, t, locale, changeLogs]);
 
   if (isDeleted) {
     return (

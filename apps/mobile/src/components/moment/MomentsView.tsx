@@ -90,6 +90,9 @@ import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
 import { MobileConfirmModal } from '../ui/MobileConfirmModal';
+import { Button } from '../common/Button';
+import { MobileEmptyState } from '../common/MobileEmptyState';
+import { MobileNoticeBanner } from '../common/MobileNoticeBanner';
 import { captureDualMoment, composeDualMoment, createDualImageReadiness, createPendingDualStep, getMomentSaveResult } from './dual-moment-operations';
 import { MomentHistoryView, type MomentImageSelection, type MomentSaveResult } from './MomentHistoryView';
 import { SquareMomentPhoto, useSquareMomentPhotos } from './useSquareMomentPhotos';
@@ -3264,36 +3267,36 @@ export function MomentsView({
     if (item.type === 'empty') {
       return (
         <View style={[styles.pageContainer, { width: windowWidth, height: listHeight }]}>
-          <View style={[styles.emptyHistoryBox, { width: momentCardWidth, backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-            <ImageIcon size={44} color={colors.subtle} />
-            <Text style={[styles.emptyHistoryTitle, { color: colors.text }]}>
-              {selectedMemberId === 'all'
+          <MobileEmptyState
+            icon={<ImageIcon size={44} color={colors.subtle} />}
+            title={
+              selectedMemberId === 'all'
                 ? t.moments.emptyCircleTitle
-                : t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)}
-            </Text>
+                : t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)
+            }
+            style={{ width: momentCardWidth, paddingVertical: 32 }}
+          >
             {renderLoadMoreMoments()}
             {selectedMemberId !== 'all' ? (
-              <TouchableOpacity
+              <Button
+                title={t.moments.allMoments}
                 onPress={() => setSelectedMemberId('all')}
+                variant="primary"
+                size="sm"
+                icon={<Users size={16} color={colors.onPrimary} />}
                 style={[styles.firstSnapBtn, { backgroundColor: colors.primary }]}
-              >
-                <Users size={16} color={colors.onPrimary} />
-                <Text style={[styles.firstSnapBtnText, { color: colors.onPrimary }]}>
-                  {t.moments.allMoments}
-                </Text>
-              </TouchableOpacity>
+              />
             ) : (
-              <TouchableOpacity
+              <Button
+                title={t.moments.addMoment}
                 onPress={scrollToCamera}
+                variant="primary"
+                size="sm"
+                icon={<Camera size={16} color={colors.onPrimary} />}
                 style={[styles.firstSnapBtn, { backgroundColor: colors.primary }]}
-              >
-                <Camera size={16} color={colors.onPrimary} />
-                <Text style={[styles.firstSnapBtnText, { color: colors.onPrimary }]}>
-                  {t.moments.addMoment}
-                </Text>
-              </TouchableOpacity>
+              />
             )}
-          </View>
+          </MobileEmptyState>
         </View>
       );
     }
@@ -3444,31 +3447,13 @@ export function MomentsView({
       {/* Inline Status Notice Pill Banner (zero Alert.alert) */}
       {statusNotice && (
         <View pointerEvents="box-none" style={styles.statusNoticeWrapper}>
-          <View
-            style={[
-              styles.statusNoticeBanner,
-              {
-                backgroundColor: colors.surface,
-                borderColor: statusNotice.type === 'success' ? colors.sage : colors.danger,
-              },
-            ]}
-          >
-            {statusNotice.type === 'success' ? (
-              <Check size={15} color={colors.sage} />
-            ) : (
-              <X size={15} color={colors.danger} />
-            )}
-            <Text style={[styles.statusNoticeText, { color: colors.text }]} numberOfLines={2}>
-              {statusNotice.message}
-            </Text>
-            <TouchableOpacity
-              onPress={() => setStatusNotice(null)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityLabel={t.common.close}
-            >
-              <X size={14} color={colors.subtle} />
-            </TouchableOpacity>
-          </View>
+          <MobileNoticeBanner
+            variant={statusNotice.type}
+            message={statusNotice.message}
+            closeLabel={t.common.close}
+            onClose={() => setStatusNotice(null)}
+            style={{ maxWidth: 400, width: '100%' }}
+          />
         </View>
       )}
       {/* Khung ghÃ©p áº£nh Dual cháº¡y ngáº§m hoÃ n toÃ n phÃ­a sau UI (100% silent, khÃ´ng hiá»ƒn thá»‹ báº¥t ká»³ Ä‘á»™ng tÃ¡c giáº£ hay popup nÃ o lÃªn mÃ n hÃ¬nh) */}
@@ -3722,28 +3707,28 @@ export function MomentsView({
             maxToRenderPerBatch={4}
             windowSize={5}
             ListEmptyComponent={
-              <View style={styles.gridEmptyBox}>
-                <ImageIcon size={36} color={colors.sage} />
-                <Text style={[styles.gridEmptyTitle, { color: colors.text }]}>
-                  {selectedMemberId === 'all'
+              <MobileEmptyState
+                icon={<ImageIcon size={36} color={colors.subtle} />}
+                title={
+                  selectedMemberId === 'all'
                     ? t.moments.emptyCircleTitle
-                    : t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)}
-                </Text>
+                    : t.moments.noMomentsFromFilter.replace('{name}', selectedFilterName)
+                }
+                style={styles.gridEmptyBox}
+              >
                 {renderLoadMoreMoments()}
-                <TouchableOpacity
-                  activeOpacity={0.85}
+                <Button
+                  title={t.moments.addMoment}
                   onPress={() => {
                     setIsGridViewActive(false);
                     scrollToCamera();
                   }}
+                  variant="primary"
+                  size="sm"
+                  icon={<Camera size={16} color={colors.onPrimary} />}
                   style={[styles.gridEmptySnapBtn, { backgroundColor: colors.primary }]}
-                >
-                  <Camera size={16} color={colors.onPrimary} />
-                  <Text style={[styles.gridEmptySnapBtnText, { color: colors.onPrimary }]}>
-                    {t.moments.addMoment}
-                  </Text>
-                </TouchableOpacity>
-              </View>
+                />
+              </MobileEmptyState>
             }
             renderItem={({ item, index: gIdx }) => {
               const { mainUrl, pipUrl, cornerIndex } = parseMomentPhotos(item.photoUrl);

@@ -1,3 +1,4 @@
+import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { webUserRadius } from '../ui/control-styles';
 import {
@@ -47,6 +48,7 @@ import { DecisionWheelEntity } from '@circle/types';
 import { getSocket } from '../../services/socket';
 import { useAuthStore } from '../../stores/auth.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useThemeStore } from '../../stores/theme.store';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
@@ -912,7 +914,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <MobileLoadingIndicator label={t.common.loading} size="large" />
       </View>
     );
   }
@@ -1131,66 +1133,30 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.tabsScroll}
           >
-              {wheels.map((wheel) => {
-                const isSelected = activeTab === wheel.id;
-                return (
-                  <TouchableOpacity
+              <MobilePillGroup>
+                {wheels.map((wheel) => (
+                  <MobilePillSegment
                     key={wheel.id}
+                    active={activeTab === wheel.id}
                     onPress={() => {
                       setActiveTab(wheel.id);
                       setActiveWheelId(wheel.id);
                     }}
-                    style={[styles.tabPill, isSelected && styles.tabPillActive]}
+                    accessibilityLabel={wheel.title}
+                    style={{ maxWidth: 160 }}
                   >
-                    <Text
-                      style={[styles.tabPillText, isSelected && styles.tabPillTextActive]}
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                    >
-                      {wheel.title}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-
-              {/* Tab Kết Quả */}
-              <TouchableOpacity
-                onPress={() => setActiveTab('results')}
-                style={[
-                  styles.tabPill,
-                  styles.tabPillResults,
-                  activeTab === 'results' && styles.tabPillActiveResults,
-                ]}
-              >
-                <Trophy size={13} color={activeTab === 'results' ? '#FFFFFF' : '#F59E0B'} />
-                <Text
-                  style={[
-                    styles.tabPillText,
-                    activeTab === 'results' && styles.tabPillTextActive,
-                  ]}
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
+                    {wheel.title}
+                  </MobilePillSegment>
+                ))}
+                <MobilePillSegment
+                  active={activeTab === 'results'}
+                  onPress={() => setActiveTab('results')}
                 >
+                  <Trophy size={13} color={activeTab === 'results' ? colors.onPrimary : colors.subtle} />
                   {t.luckyWheel.resultsTab}
-                </Text>
-                {resultLinesCount > 0 && (
-                  <View
-                    style={[
-                      styles.tabBadge,
-                      activeTab === 'results' && { backgroundColor: 'rgba(255,255,255,0.25)' },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.tabBadgeText,
-                        activeTab === 'results' && { color: '#FFFFFF' },
-                      ]}
-                    >
-                      {resultLinesCount}
-                    </Text>
-                  </View>
-                )}
-              </TouchableOpacity>
+                  {resultLinesCount > 0 && resultLinesCount}
+                </MobilePillSegment>
+              </MobilePillGroup>
             </ScrollView>
 
           {/* TAB CONTENT: KẾT QUẢ (DẠNG TEXT CHỈ ĐỌC, GHI THEO LẦN) */}
@@ -1975,42 +1941,6 @@ function createStyles(colors: any, isDark: boolean) {
     flexDirection: 'row',
     gap: 6,
   },
-  tabPill: {
-    width: 88,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-    backgroundColor: isDark ? colors.elevated : '#F1F5F9',
-  },
-  tabPillActive: {
-    backgroundColor: colors.primary,
-  },
-  tabPillResults: {
-    width: 'auto',
-    minWidth: 88,
-    height: 32,
-    paddingHorizontal: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  tabPillActiveResults: {
-    backgroundColor: '#F59E0B',
-  },
-  tabBadge: {
-    marginLeft: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-  },
-  tabBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#D97706',
-  },
   boardActionBtnIconOnly: {
     flex: 1,
     height: 38,
@@ -2118,15 +2048,6 @@ function createStyles(colors: any, isDark: boolean) {
   mobileResultRemoveText: {
     fontSize: 11,
     fontWeight: '700',
-  },
-  tabPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.subtle,
-    textAlign: 'center',
-  },
-  tabPillTextActive: {
-    color: '#FFFFFF',
   },
   activeContentCard: {
     paddingTop: 10,

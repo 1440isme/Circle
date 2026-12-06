@@ -1,3 +1,5 @@
+import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
+import { MobilePill } from '../common/MobilePill';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { webUserRadius } from '../ui/control-styles';
@@ -321,11 +323,11 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
               ]}
             >
               <View style={styles.cardHeader}>
-                <View style={[styles.tag, { backgroundColor: th.tagBg }]}>
+                <MobilePill size="sm" style={{ backgroundColor: th.tagBg }}>
                   <Text style={[styles.tagText, { color: th.tagText }]}>
                     {formatPostDate(post.postedAt)}
                   </Text>
-                </View>
+                </MobilePill>
                 <TouchableOpacity
                   activeOpacity={0.7}
                   onPress={() => handleDeletePost(post.id)}
@@ -408,7 +410,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
           </TouchableOpacity>
         ) : undefined}
         ListEmptyComponent={isLoading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+          <MobileLoadingIndicator label={t.common.loading} size="large" style={{ marginTop: 40 }} />
         ) : isError ? (
           <TouchableOpacity accessibilityRole="button" onPress={() => void refetch()} style={styles.emptyContainer}>
             <Text style={{ color: colors.text }}>{t.collab.loadNotesError}</Text>
@@ -590,11 +592,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
-  },
-  tag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
   },
   tagText: {
     fontSize: 10,

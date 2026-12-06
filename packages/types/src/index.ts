@@ -1041,6 +1041,7 @@ export interface CalendarEventEntity {
     };
   };
   rsvps?: CalendarEventRsvpEntity[];
+  activity?: CollabActivityEntry[];
 }
 
 export interface CreateCalendarEventInput {
@@ -1061,6 +1062,35 @@ export interface UpdateCalendarEventInput {
   reminderTime?: string | null;
   isCancelled?: boolean;
 }
+
+// ======================================================================
+// COLLAB ACTIVITY LOG CONTRACTS (issue #148)
+// Append-only, per-action change log for collaboration entities shared
+// into chat. One entry per action; never collapsed per actor.
+// ======================================================================
+export type CollabActivityEntityType = 'POLL' | 'CALENDAR_EVENT' | 'PLANNING_SHEET';
+
+export type CollabActivityAction =
+  | 'POLL_VOTED'
+  | 'POLL_DEADLINE_CHANGED'
+  | 'EVENT_RSVP'
+  | 'SHEET_SHARED'
+  | 'SHEET_CELL_UPDATED'
+  | 'SHEET_ROW_ADDED'
+  | 'SHEET_ROW_DELETED'
+  | 'SHEET_RENAMED';
+
+export interface CollabActivityEntry {
+  id: string;
+  entityType: CollabActivityEntityType;
+  entityId: string;
+  actorUserId?: string | null;
+  actorName?: string | null;
+  action: CollabActivityAction;
+  detail?: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface CalendarEventMessagePayload {
   type: 'CALENDAR_EVENT';
   action: 'CREATED' | 'UPDATED' | 'CANCELLED' | 'DELETED' | 'RSVP_UPDATED' | 'REMINDER';
@@ -1088,6 +1118,7 @@ export interface CalendarEventMessagePayload {
       avatarUrl?: string | null;
     }[];
   };
+  activity?: CollabActivityEntry[];
 }
 
 export enum EventRsvpStatus {
@@ -1166,6 +1197,7 @@ export interface PlanningSheetEntity {
   title: string;
   templateType?: string;
   metadata?: Record<string, unknown> | null;
+  activity?: CollabActivityEntry[];
   createdAt: string;
   updatedAt: string;
   columns: SheetColumnEntity[];
@@ -1315,6 +1347,7 @@ export interface GroupPollEntity {
   totalVotes: number;
   canManage?: boolean;
   deadlineChanges?: { changedAt: string; deadline: string | null }[] | null;
+  activity?: CollabActivityEntry[];
   userVotedOptionId?: string | null;
   userVotedOptionIds?: string[];
   creator?: {

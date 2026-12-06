@@ -2,8 +2,10 @@
 
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, AlertTriangle, Info, Trash2, Loader2 } from 'lucide-react';
+import { X, AlertTriangle, Info, Trash2 } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
+import { Button } from './Button';
+import { IconButton } from './IconButton';
 
 export interface ConfirmModalProps {
   isOpen: boolean;
@@ -70,16 +72,6 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     );
   };
 
-  const confirmBtnClass = () => {
-    if (variant === 'danger') {
-      return 'bg-rose-600 hover:bg-rose-700 text-white';
-    }
-    if (variant === 'warning') {
-      return 'bg-amber-600 hover:bg-amber-700 text-white';
-    }
-    return 'bg-circle-primary hover:bg-circle-sage text-white';
-  };
-
   const handleConfirmClick = async () => {
     if (isLoading || confirmDisabled) return;
     await onConfirm();
@@ -103,15 +95,13 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               </h3>
             </div>
           </div>
-          <button
-            type="button"
+          <IconButton
+            size="sm"
             onClick={onClose}
             disabled={isLoading}
-            className="p-1 rounded-full text-circle-slate hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-wash dark:hover:bg-circle-dark-hover transition-colors"
             aria-label={t.common.close}
-          >
-            <X className="w-4 h-4" />
-          </button>
+            icon={<X aria-hidden="true" className="w-4 h-4" />}
+          />
         </div>
 
         {description && (
@@ -123,23 +113,23 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         {children}
 
         <div className="flex items-center justify-end gap-2.5 pt-2">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onClose}
             disabled={isLoading}
-            className="px-4 h-9 text-xs sm:text-sm font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-hover rounded-full transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             {cancelLabel || t.common.cancel}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={variant}
+            size="sm"
             onClick={handleConfirmClick}
-            disabled={isLoading || confirmDisabled}
-            className={`inline-flex items-center justify-center gap-1.5 px-5 h-9 text-xs sm:text-sm font-bold rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer ${confirmBtnClass()}`}
+            disabled={confirmDisabled}
+            loading={isLoading}
           >
-            {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>{confirmLabel || t.common.confirm}</span>
-          </button>
+            {confirmLabel || t.common.confirm}
+          </Button>
         </div>
       </div>
     </div>,

@@ -4,7 +4,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
   Image as RNImage,
   RefreshControl,
   Platform,
@@ -75,6 +74,9 @@ import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
 import { Button } from '../common/Button';
+import { MobileEmptyState } from '../common/MobileEmptyState';
+import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
+import { MobileNoticeBanner } from '../common/MobileNoticeBanner';
 import {
   MobileRsvpScopeModal,
   RsvpRecurrenceScope,
@@ -724,20 +726,17 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
               {t.hub.pinnedSectionTitle}
             </Text>
           </View>
-          <TouchableOpacity
-            activeOpacity={0.7}
+          <Button
+            title={t.moments.viewAll}
+            variant="ghost"
+            size="sm"
+            textStyle={{ color: colors.subtle, fontSize: 12 }}
+            trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
             onPress={() => {
               Haptics.selectionAsync();
               setIsPinnedModalOpen(true);
             }}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            accessibilityRole="button"
-            accessibilityLabel={t.moments.viewAll}
-          >
-            <Text style={[styles.sectionLinkText, { color: colors.subtle }]}>
-              {t.moments.viewAll} ›
-            </Text>
-          </TouchableOpacity>
+          />
         </View>
 
         <View style={styles.pinnedUnboxedList}>
@@ -828,32 +827,27 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             {t.hub.recentMomentsTitle}
           </Text>
         </View>
-        <TouchableOpacity
-          activeOpacity={0.7}
+        <Button
+          title={t.moments.viewAll}
+          variant="ghost"
+          size="sm"
+          textStyle={{ color: colors.subtle, fontSize: 12 }}
+          trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
           onPress={() => {
             Haptics.selectionAsync();
             onOpenMoments();
           }}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          accessibilityRole="button"
-          accessibilityLabel={t.moments.viewAll}
-        >
-          <Text style={[styles.sectionLinkText, { color: colors.subtle }]}>
-            {t.moments.viewAll} ›
-          </Text>
-        </TouchableOpacity>
+        />
       </View>
 
       {isLoadingMoments ? (
-        <View
+        <MobileLoadingIndicator
+          label={t.common.loading}
           style={[
             styles.compactCard,
-            styles.centerRow,
             { backgroundColor: colors.surface, borderColor: colors.hairline },
           ]}
-        >
-          <ActivityIndicator size="small" color={colors.primary} />
-        </View>
+        />
       ) : recentMoments.length === 0 ? (
         <TouchableOpacity
           activeOpacity={0.82}
@@ -861,17 +855,24 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             Haptics.selectionAsync();
             onOpenMoments();
           }}
+          accessibilityRole="button"
+          accessibilityLabel={t.moments.emptyCircleTitle}
           style={[
-            styles.compactCard,
             styles.emptyMomentRow,
-            { backgroundColor: colors.surface, borderColor: colors.hairline },
+            { minHeight: 48 },
           ]}
         >
-          <Camera size={18} color={colors.subtle} />
-          <Text style={[styles.emptyInlineText, { color: colors.subtle }]} numberOfLines={1}>
-            {t.moments.emptyCircleTitle}
-          </Text>
-          <ChevronRight size={15} color={colors.subtle} />
+          <MobileEmptyState
+            icon={<Camera size={18} color={colors.subtle} />}
+            title={t.moments.emptyCircleTitle}
+            style={[
+              styles.compactCard,
+              styles.emptyMomentRow,
+              { backgroundColor: colors.surface, borderColor: colors.hairline },
+            ]}
+          >
+            <ChevronRight size={15} color={colors.subtle} />
+          </MobileEmptyState>
         </TouchableOpacity>
       ) : (
         <View style={styles.momentsStripRow}>
@@ -954,58 +955,46 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             {t.home.upcomingSectionTitle}
           </Text>
         </View>
-        <TouchableOpacity
-          activeOpacity={0.7}
+        <Button
+          title={t.moments.viewAll}
+          variant="ghost"
+          size="sm"
+          textStyle={{ color: colors.subtle, fontSize: 12 }}
+          trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
           onPress={() => {
             Haptics.selectionAsync();
             onOpenTool('calendar');
           }}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          accessibilityRole="button"
-          accessibilityLabel={t.moments.viewAll}
-        >
-          <Text style={[styles.sectionLinkText, { color: colors.subtle }]}>
-            {t.moments.viewAll} ›
-          </Text>
-        </TouchableOpacity>
+        />
       </View>
 
       {hasEventsError ? (
-        <View
+        <MobileNoticeBanner
+          variant="error"
+          message={t.collab.loadEventsError}
+          actionLabel={t.common.retry}
+          onAction={() => void refetchEvents()}
           style={[
             styles.compactCard,
-            { backgroundColor: colors.surface, borderColor: colors.hairline, gap: 10 },
+            { backgroundColor: colors.surface, borderColor: colors.hairline },
           ]}
-        >
-          <Text style={{ color: colors.danger, fontSize: 13 }}>{t.collab.loadEventsError}</Text>
-          <Button
-            title={t.common.retry}
-            onPress={() => void refetchEvents()}
-            variant="outline"
-            style={{ alignSelf: 'flex-start', minHeight: 40 }}
-          />
-        </View>
+        />
       ) : isLoadingDashboard && featuredEvents.length === 0 ? (
-        <View
+        <MobileLoadingIndicator
+          label={t.common.loading}
           style={[
             styles.compactCard,
-            styles.centerRow,
             { backgroundColor: colors.surface, borderColor: colors.hairline },
           ]}
-        >
-          <ActivityIndicator size="small" color={colors.primary} />
-        </View>
+        />
       ) : featuredEvents.length === 0 ? (
-        <View
+        <MobileEmptyState
+          title={t.hub.noUpcomingEvent}
           style={[
             styles.compactCard,
             { backgroundColor: colors.surface, borderColor: colors.hairline },
           ]}
-        >
-          <Text style={[styles.emptyInlineText, { color: colors.subtle, textAlign: 'center' }]}>
-            {t.hub.noUpcomingEvent}
-          </Text>
-        </View>
+        />
       ) : (
         <ScrollView
           horizontal
@@ -1376,34 +1365,28 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             {t.collab.anonymousTitle}
           </Text>
         </View>
-        <TouchableOpacity
-          activeOpacity={0.7}
+        <Button
+          title={t.moments.viewAll}
+          variant="ghost"
+          size="sm"
+          textStyle={{ color: colors.subtle, fontSize: 12 }}
+          trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
           onPress={() => {
             Haptics.selectionAsync();
             onOpenTool('anonymous');
           }}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          accessibilityRole="button"
-          accessibilityLabel={t.moments.viewAll}
-        >
-          <Text style={[styles.sectionLinkText, { color: colors.subtle }]}>
-            {t.moments.viewAll} ›
-          </Text>
-        </TouchableOpacity>
+        />
       </View>
 
       <View style={styles.anonCardsStack}>
         {anonymousPosts.length === 0 ? (
-          <View
+          <MobileEmptyState
+            title={t.hub.noAnonymousNotesYet}
             style={[
               styles.compactCard,
               { backgroundColor: colors.surface, borderColor: colors.hairline },
             ]}
-          >
-            <Text style={[styles.emptyInlineText, { color: colors.subtle, textAlign: 'center' }]}>
-              {t.hub.noAnonymousNotesYet}
-            </Text>
-          </View>
+          />
         ) : (
           anonymousPosts.map((post) => {
             const th = getMobileAnonymousTheme(post.cardTheme);
@@ -1705,10 +1688,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.25,
   },
-  sectionLinkText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
   countPill: {
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -1727,11 +1706,6 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     overflow: 'hidden',
-  },
-  centerRow: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 68,
   },
   // Section 1: Pinned Content (unboxed — colored accent bar + content only)
   pinnedUnboxedList: {

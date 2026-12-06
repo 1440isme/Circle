@@ -1,31 +1,34 @@
 import React from 'react';
 import {
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   StyleSheet,
-  ViewStyle,
-  TextStyle,
+  type StyleProp,
+  type ViewStyle,
+  type TextStyle,
+  type ViewProps,
 } from 'react-native';
 import { Text } from '../ui/UserTypography';
 import { useThemeStore } from '../../stores/theme.store';
-import { mobileControlStyles } from '../ui/control-styles';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'warning';
+  size?: 'sm' | 'md';
   disabled?: boolean;
   loading?: boolean;
-  style?: ViewStyle;
-  textStyle?: TextStyle;
-  icon?: React.ReactNode;
-  trailingIcon?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
+  icon?: ViewProps['children'];
+  trailingIcon?: ViewProps['children'];
 }
 
 export const Button: React.FC<ButtonProps> = ({
   title,
   onPress,
   variant = 'primary',
+  size = 'md',
   disabled = false,
   loading = false,
   style,
@@ -35,71 +38,51 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-
-  const getBackgroundColor = () => {
-    if (disabled && !loading) {
-      return colors.border;
-    }
-    switch (variant) {
-      case 'primary':
-        return isDark ? colors.primary : colors.charcoal;
-      case 'secondary':
-        return colors.wash;
-      case 'outline':
-      case 'ghost':
-        return 'transparent';
-    }
-  };
-
-  const getTextColor = () => {
-    if (disabled && !loading) {
-      return colors.subtle;
-    }
-    switch (variant) {
-      case 'primary':
-        return isDark ? colors.onPrimary : colors.elevated;
-      case 'secondary':
-      case 'outline':
-      case 'ghost':
-        return colors.sage;
-    }
-  };
-
-  const getBorderColor = () => {
-    if (variant === 'outline') {
-      return colors.hairline;
-    }
-    return 'transparent';
-  };
+  const palette = {
+    primary: {
+      background: isDark ? colors.primary : colors.charcoal,
+      border: 'transparent',
+      text: isDark ? colors.onPrimary : colors.elevated,
+    },
+    secondary: { background: colors.wash, border: 'transparent', text: colors.sage },
+    outline: { background: 'transparent', border: colors.hairline, text: colors.sage },
+    ghost: { background: 'transparent', border: 'transparent', text: colors.sage },
+    danger: { background: colors.danger, border: colors.danger, text: colors.onPrimary },
+    warning: { background: colors.warning, border: colors.warning, text: colors.text },
+  }[variant];
+  const isDisabled = disabled && !loading;
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.8}
+    <Pressable
       onPress={onPress}
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
-      style={[
-        mobileControlStyles.actionButton,
-        mobileControlStyles.formButton,
+      style={({ pressed }) => [
+        styles.button,
+        size === 'sm' ? styles.small : styles.medium,
         {
-          backgroundColor: getBackgroundColor(),
-          borderColor: getBorderColor(),
-          borderWidth: variant === 'outline' ? StyleSheet.hairlineWidth : 0,
+          backgroundColor: isDisabled ? colors.border : palette.background,
+          borderColor: palette.border,
+          borderWidth: variant === 'outline'
+            ? StyleSheet.hairlineWidth
+            : 0,
+          opacity: pressed && !disabled && !loading ? 0.88 : 1,
+          transform: [{ scale: pressed && !disabled && !loading ? 0.98 : 1 }],
         },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={getTextColor()} size="small" />
+        <ActivityIndicator color={palette.text} size="small" />
       ) : (
         <>
           {icon}
           <Text
             style={[
-              styles.text,
-              { color: getTextColor() },
+              size === 'sm' ? styles.textSmall : styles.text,
+              { color: isDisabled ? colors.subtle : palette.text },
               textStyle,
             ]}
           >
@@ -108,16 +91,37 @@ export const Button: React.FC<ButtonProps> = ({
           {trailingIcon}
         </>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  medium: {
+    minHeight: 48,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+  },
+  small: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+  },
   text: {
     flexShrink: 1,
     fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0.2,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  textSmall: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '700',
     textAlign: 'center',
   },
 });

@@ -2,13 +2,13 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
-import { MessageSquare, Pin, Users, Hash, WifiOff, Phone, Video, Radio, PhoneCall, PhoneOff, Calendar, Search, X, Loader2, MoreVertical, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { MessageSquare, Pin, Users, Hash, WifiOff, Phone, Video, Radio, PhoneCall, PhoneOff, Calendar, Search, X, Loader2, MoreVertical, Trash2, Volume2, VolumeX, ChevronRight } from 'lucide-react';
 import { MessageEntity, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, MessageType } from '@circle/types';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { useSoundStore } from '../../stores/sound.store';
-import { isSpecialSystemMessage } from '@circle/shared';
+import { getPinnedMessagePreview, isSpecialSystemMessage } from '@circle/shared';
 import {
   playMessageSentSound,
   playReactionPopSound,
@@ -59,6 +59,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
   const setActiveCallStageSession = useCircleStore((s) => s.setActiveCallStageSession);
@@ -411,6 +412,11 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     `circle_mediahub_hidden_${user?.id}_${circleId}`,
   ] : []);
   const hiddenMessageIds = React.useMemo(() => new Set(hiddenIds), [hiddenIds]);
+  const latestPinnedMessage = pinnedMessages[0];
+  const pinnedCount = pinnedMessages.length.toLocaleString(locale);
+  const pinnedPreview = latestPinnedMessage
+    ? getPinnedMessagePreview(latestPinnedMessage, t, hiddenMessageIds.has(latestPinnedMessage.id))
+    : '';
 
   const handleDeleteForMe = (messageId: string) => {
     if (!hiddenMessagesKey) return;
@@ -556,6 +562,27 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
           </div>
         </div>
 
+        {latestPinnedMessage && (
+          <button
+            type="button"
+            onClick={() => setIsPinnedModalOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={`${t.chat.pinnedMessagesTitle.replace('{count}', pinnedCount)}. ${pinnedPreview}`}
+            className="pointer-events-auto flex min-h-11 w-full max-w-2xl items-center gap-2 rounded-full glass px-3.5 text-left shadow-sm transition-shadow hover:shadow focus-visible:outline-2 focus-visible:outline-circle-primary"
+          >
+            <Pin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-circle-sage dark:text-circle-dark-primary" />
+            <span className="min-w-0 flex-1 truncate text-xs font-medium text-circle-charcoal dark:text-circle-dark-text">
+              {pinnedPreview}
+            </span>
+            {pinnedMessages.length > 1 && (
+              <span className="shrink-0 text-xs font-semibold text-circle-slate dark:text-circle-dark-muted">
+                {pinnedCount}
+              </span>
+            )}
+            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
+          </button>
+        )}
+
         {/* Floating Channel Message Search Bar (CHT-17) */}
         {isSearchOpen && (
           <div className="pointer-events-auto w-full max-w-xl rounded-2xl glass p-2 shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
@@ -649,6 +676,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
         {/* Messages Scroll Area */}
         <MessageList
           messages={visibleMessages}
+          hasPinnedBar={Boolean(latestPinnedMessage)}
           currentUserId={user?.id}
           isLoading={isLoadingMessages || (needsHistory && history.isLoading)}
           targetMessageId={targetMessageId}

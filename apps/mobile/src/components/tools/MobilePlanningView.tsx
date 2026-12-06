@@ -1,3 +1,5 @@
+import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
+import { MobilePill } from '../common/MobilePill';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { webUserRadius } from '../ui/control-styles';
 import {
@@ -1065,12 +1067,11 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
           titleAccessory={<Edit3 size={13} color={colors.subtle} />}
         >
           {selectedSheet.templateType === 'trip' ? (
-            <MobileUtilityIconButton
+            <MobilePill
               accessibilityLabel={t.collab.createTripFund}
               onPress={handleOpenOrCreateTripFund}
               disabled={isCreatingTripFund}
-              primary
-              pill
+              variant="primary"
               style={{ paddingHorizontal: 8, gap: 3 }}
             >
               {isCreatingTripFund ? (
@@ -1081,24 +1082,22 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
               <Text style={{ color: colors.onPrimary, fontSize: 11, fontWeight: '700' }}>
                 {t.collab.createTripFund}
               </Text>
-            </MobileUtilityIconButton>
+            </MobilePill>
           ) : null}
-          <MobileUtilityIconButton
+          <MobilePill
             accessibilityLabel={t.collab.addColumn}
             onPress={handleOpenAddColModal}
-            pill
             style={{ paddingHorizontal: 8, gap: 3 }}
           >
             <Plus size={14} color={colors.text} />
             <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>
               {t.collab.addColumnShort}
             </Text>
-          </MobileUtilityIconButton>
-          <MobileUtilityIconButton
+          </MobilePill>
+          <MobilePill
             accessibilityLabel={t.collab.addRow}
             onPress={handleAddRow}
             disabled={isAddingRow}
-            pill
             style={{ paddingHorizontal: 8, gap: 3 }}
           >
             {isAddingRow ? (
@@ -1109,7 +1108,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
             <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>
               {t.collab.addRowShort}
             </Text>
-          </MobileUtilityIconButton>
+          </MobilePill>
           <MobileUtilityIconButton
             accessibilityLabel={t.collab.moreOptions}
             onPress={() => setIsActionsMenuOpen((open) => !open)}
@@ -1325,39 +1324,22 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                               <Text style={[styles.rowCardFieldLabel, { color: colors.subtle }]}>
                                 {getColumnDisplayTitle(col)}:
                               </Text>
-                              <View
-                                style={[
-                                  styles.statusPill,
-                                  {
-                                    backgroundColor:
-                                      status === 'done'
-                                        ? 'rgba(16,185,129,0.15)'
-                                        : status === 'in_progress'
-                                        ? 'rgba(245,158,11,0.15)'
-                                        : 'rgba(148,163,184,0.15)',
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.statusPillText,
-                                    {
-                                      color:
-                                        status === 'done'
-                                          ? '#10B981'
-                                          : status === 'in_progress'
-                                          ? '#F59E0B'
-                                          : colors.subtle,
-                                    },
-                                  ]}
-                                >
-                                  {status === 'done'
-                                    ? t.collab.completed
+                              <MobilePill
+                                size="sm"
+                                variant={
+                                  status === 'done'
+                                    ? 'success'
                                     : status === 'in_progress'
-                                    ? t.collab.progress
-                                    : t.collab.markUncompleted}
-                                </Text>
-                              </View>
+                                      ? 'warning'
+                                      : 'muted'
+                                }
+                              >
+                                {status === 'done'
+                                  ? t.collab.completed
+                                  : status === 'in_progress'
+                                  ? t.collab.progress
+                                  : t.collab.markUncompleted}
+                              </MobilePill>
                             </TouchableOpacity>
                           );
                         }
@@ -2522,9 +2504,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       >
 
         {isLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="small" color={colors.primary} />
-          </View>
+          <MobileLoadingIndicator label={t.common.loading} style={styles.loadingContainer} />
         ) : sheets.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
             <FileSpreadsheet size={40} color={colors.sage} />
@@ -3063,15 +3043,6 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
     },
     rowCardCurrencyText: {
       fontSize: 14,
-      fontWeight: '700',
-    },
-    statusPill: {
-      paddingHorizontal: 10,
-      paddingVertical: 3,
-      borderRadius: 999,
-    },
-    statusPillText: {
-      fontSize: 11,
       fontWeight: '700',
     },
     emptyNoticeCard: {

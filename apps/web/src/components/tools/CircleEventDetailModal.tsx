@@ -95,6 +95,21 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
     }
   }, [occurrenceDate, event]);
 
+  const calculatedDiffMins = (() => {
+    if (!event?.reminderTime) return 'none';
+    const start = new Date((event as any).masterStartTime || event.startTime);
+    const mins = Math.round((start.getTime() - new Date(event.reminderTime).getTime()) / 60000);
+    if (mins <= 0) return '0';
+    const standardOptions = [0, 5, 15, 30, 60, 120, 1440, 2880];
+    return String(standardOptions.find((option) => Math.abs(option - mins) <= 1) ?? mins);
+  })();
+  const [currentReminderValue, setCurrentReminderValue] = useState(calculatedDiffMins);
+  const [isUpdatingReminder, setIsUpdatingReminder] = useState(false);
+
+  React.useEffect(() => {
+    setCurrentReminderValue(calculatedDiffMins);
+  }, [calculatedDiffMins]);
+
   if (!isOpen || !event) return null;
 
   const { cleanDesc, recurrenceConfig } = parseEventRecurrence(event.description);
@@ -120,10 +135,9 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
 
   // Determine active stage or rule at currentOccDate
   const currentOccKey = formatDateKey(currentOccDate);
-  const activeStage = React.useMemo(() => {
-    if (!recurrenceConfig?.stages || recurrenceConfig.stages.length === 0) return null;
-    return getActiveStageForDate(recurrenceConfig.stages, currentOccKey, currentOccDate);
-  }, [recurrenceConfig, currentOccKey, currentOccDate]);
+  const activeStage = recurrenceConfig?.stages?.length
+    ? getActiveStageForDate(recurrenceConfig.stages, currentOccKey, currentOccDate)
+    : null;
 
   const activeRule = activeStage || recurrenceConfig;
 
@@ -175,23 +189,6 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
     if (activeStage?.location !== undefined) return activeStage.location;
     return event.location;
   })();
-
-  // Calculated diff minutes for quick select
-  const calculatedDiffMins = (() => {
-    if (!event.reminderTime) return 'none';
-    const mins = Math.round((evStart.getTime() - new Date(event.reminderTime).getTime()) / 60000);
-    if (mins <= 0) return '0';
-    const standardOptions = [0, 5, 15, 30, 60, 120, 1440, 2880];
-    const found = standardOptions.find((m) => Math.abs(m - mins) <= 1);
-    return found !== undefined ? String(found) : String(mins);
-  })();
-
-  const [currentReminderValue, setCurrentReminderValue] = useState<string>(calculatedDiffMins);
-  const [isUpdatingReminder, setIsUpdatingReminder] = useState(false);
-
-  React.useEffect(() => {
-    setCurrentReminderValue(calculatedDiffMins);
-  }, [calculatedDiffMins]);
 
   // When user picks an option in the Reminder dropdown: ask confirmation/scope first
   const handleReminderSelectChange = (newVal: string) => {

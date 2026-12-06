@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingIndicator } from '../ui/LoadingIndicator';
+import { Pill } from '../ui/Pill';
 import React, { useState, useEffect } from 'react';
 import {
   Vote,
@@ -10,7 +12,6 @@ import {
   Clock,
   Users,
   AlertCircle,
-  Loader2,
   Check,
   X,
 } from 'lucide-react';
@@ -275,14 +276,10 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
       {/* Floating Pill Controls (Full gần sát lề như lịch hẹn sự kiện) */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-20 flex items-center justify-end px-4 md:px-6">
-        <button
-          type="button"
-          onClick={handleOpenCreateModal}
-          className="pointer-events-auto inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white font-semibold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
-        >
+        <Pill variant="primary" className="pointer-events-auto" onClick={handleOpenCreateModal}>
           <Plus className="h-4 w-4" />
           <span>{t.collab.createPoll}</span>
-        </button>
+        </Pill>
       </div>
 
       {/* Poll Cards List (Scroll-under content with safe top padding) */}
@@ -306,7 +303,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
 
         {isLoadingPolls ? (
           <div className="h-64 flex items-center justify-center">
-            <Loader2 className="w-7 h-7 animate-spin text-circle-slate dark:text-circle-dark-muted" />
+            <LoadingIndicator label={t.common.loading} size="lg" />
           </div>
         ) : polls.length === 0 ? (
           <div className="h-72 max-w-2xl mx-auto flex flex-col items-center justify-center text-center p-8 border border-dashed border-circle-hairline dark:border-circle-dark-hairline rounded-2xl bg-white/70 dark:bg-circle-dark-surface/70">
@@ -361,14 +358,14 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                     <div className="flex items-start justify-between gap-3 mb-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         {isClosed ? (
-                          <span className="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-black/[0.05] dark:bg-white/[0.07] text-circle-slate dark:text-circle-dark-muted flex items-center gap-1">
+                          <Pill size="sm" variant="muted">
                             <Lock className="w-3 h-3" /> {t.collab.pollClosedBadge}
-                          </span>
+                          </Pill>
                         ) : (
-                          <span className="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-black/[0.05] dark:bg-white/[0.07] text-circle-charcoal dark:text-circle-dark-text flex items-center gap-1.5">
+                          <Pill size="sm" variant="success">
                             <span className="w-1.5 h-1.5 rounded-full bg-circle-charcoal/70 dark:bg-white/70" />
                             {t.collab.pollOpenBadge}
-                          </span>
+                          </Pill>
                         )}
                         <span className="text-xs text-circle-slate dark:text-circle-dark-muted">
                           {t.collab.pollTotalVotes.replace('{count}', String(poll.totalVotes))}

@@ -1,3 +1,5 @@
+import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
+import { MobilePill } from '../common/MobilePill';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { webUserRadius } from '../ui/control-styles';
 import {
@@ -403,7 +405,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
       {/* Polls List (Floating glass controls with scroll-under content) */}
       {isLoading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <MobileLoadingIndicator label={t.common.loading} size="large" />
         </View>
       ) : polls.length === 0 ? (
         <View style={[styles.emptyContainer, { paddingTop: topClearance }]}>
@@ -479,32 +481,14 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                 <View style={styles.pollCardHeader}>
                   <View style={styles.statusBadgeRow}>
                     {isClosed ? (
-                      <View
-                        style={[
-                          styles.closedBadge,
-                          { backgroundColor: isDark ? colors.elevated : colors.canvas },
-                        ]}
-                      >
+                      <MobilePill size="sm" variant="muted">
                         <Lock size={10} color={colors.subtle} />
-                        <Text style={[styles.closedBadgeText, { color: colors.subtle }]}>
-                          {t.collab.pollClosedBadge}
-                        </Text>
-                      </View>
+                        {t.collab.pollClosedBadge}
+                      </MobilePill>
                     ) : (
-                      <View
-                        style={[
-                          styles.activeBadge,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(52, 211, 153, 0.14)'
-                              : 'rgba(16, 185, 129, 0.12)',
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.activeBadgeText, { color: colors.sage }]}>
-                          {t.collab.pollOpenBadge}
-                        </Text>
-                      </View>
+                      <MobilePill size="sm" variant="success">
+                        {t.collab.pollOpenBadge}
+                      </MobilePill>
                     )}
                     <Text style={[styles.voteCountText, { color: colors.subtle }]}>
                       {totalVotesLabel}
@@ -1110,27 +1094,6 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-    },
-    activeBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: webUserRadius.capsule,
-    },
-    activeBadgeText: {
-      fontSize: 10,
-      fontWeight: '700',
-    },
-    closedBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: webUserRadius.capsule,
-    },
-    closedBadgeText: {
-      fontSize: 10,
-      fontWeight: '600',
     },
     voteCountText: {
       fontSize: 11,

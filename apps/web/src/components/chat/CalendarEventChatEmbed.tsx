@@ -24,7 +24,10 @@ import { useLanguageStore } from '../../stores/language.store';
 import {
   useRespondEventRsvpMutation,
   useUpdateCalendarEventMutation,
+  useCalendarEventDetailQuery,
+  TOOLS_KEYS,
 } from '../../hooks/use-circle-tools';
+import { useQueryClient } from '@tanstack/react-query';
 import { getSocket } from '../../lib/socket';
 import { EventLocationDisplay } from '../tools/EventLocationDisplay';
 import {
@@ -34,6 +37,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
+  formatCollabActivityLog,
 } from '@circle/shared';
 
 export interface CalendarEventChatEmbedProps {
@@ -103,6 +107,15 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
 
   const rsvpMutation = useRespondEventRsvpMutation(activeCircleId || '');
   const updateMutation = useUpdateCalendarEventMutation(activeCircleId || '');
+  const queryClient = useQueryClient();
+  const showCardQuery =
+    (eventData.action === 'CREATED' || eventData.action === 'REMINDER') &&
+    eventData.latestAction !== 'DELETED';
+  const { data: eventDetail } = useCalendarEventDetailQuery(
+    activeCircleId,
+    eventData.eventId || null,
+    showCardQuery,
+  );
 
   // "Phản hồi tham gia sẽ được tạo lúc đầu" (COL-09)
   // Ensure creator RSVP is always created and initialized as YES (1 Tham gia)
@@ -177,6 +190,11 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
             rsvpStatus: data.rsvp.status,
           });
         }
+        if (activeCircleId) {
+          void queryClient.invalidateQueries({
+            queryKey: TOOLS_KEYS.calendarEventDetail(activeCircleId, eventData.eventId),
+          });
+        }
       }
     };
 
@@ -184,7 +202,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     return () => {
       socket.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
     };
-  }, [eventData.eventId]);
+  }, [eventData.eventId, activeCircleId, queryClient]);
 
   const startDate = new Date(eventData.startTime);
   const endDate = eventData.endTime ? new Date(eventData.endTime) : null;
@@ -460,8 +478,37 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     eventData.eventTitle,
   ]);
 
+  // Per-action activity log fetched from the event detail endpoint (issue #148),
+  // with payload fallback for legacy messages. The newest RSVP is already
+  // narrated by the system line below, so its duplicate is dropped.
+  const serverActivityLogs = useMemo(() => {
+    const entries = eventDetail?.activity ?? eventData.activity;
+    if (!entries) return null;
+    let visible = entries;
+    if (lastAction.type === 'RSVP_UPDATED') {
+      const reversedIdx = [...entries]
+        .reverse()
+        .findIndex(
+          (entry) =>
+            entry.action === 'EVENT_RSVP' &&
+            (entry.detail as any)?.status === lastAction.rsvpStatus &&
+            (!lastAction.actorUserId || entry.actorUserId === lastAction.actorUserId),
+        );
+      if (reversedIdx !== -1) {
+        const dropIdx = entries.length - 1 - reversedIdx;
+        visible = entries.filter((_, idx) => idx !== dropIdx);
+      }
+    }
+    return formatCollabActivityLog(visible, {
+      t,
+      currentUserId,
+      locale,
+      eventTitle: eventData.eventTitle || t.collab.calendarEventFallback,
+    });
+  }, [eventDetail?.activity, eventData.activity, eventData.eventTitle, lastAction, currentUserId, t, locale]);
+
   const eventLogs = [
-    ...visibleRsvpLogs,
+    ...(serverActivityLogs ?? visibleRsvpLogs),
     { id: 'latest-event-activity', text: systemMessageText },
   ];
   const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(-1);

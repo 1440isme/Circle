@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingIndicator } from '../ui/LoadingIndicator';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   Compass,
@@ -7,7 +8,6 @@ import {
   Trash2,
   X,
   Trophy,
-  Loader2,
   RotateCw,
   Volume2,
   VolumeX,
@@ -37,6 +37,7 @@ import {
 } from '../../hooks/use-circle-tools';
 import { DecisionWheelEntity, SpinWheelResult } from '@circle/types';
 import { ConfirmModal } from '../ui/ConfirmModal';
+import { Pill, PillGroup, PillSegment } from '../ui/Pill';
 
 interface CircleWheelViewProps {
   circleId: string;
@@ -919,7 +920,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
   if (isLoadingWheels) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] gap-3">
-        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+        <LoadingIndicator label={t.common.loading} size="lg" />
         <p className="text-sm text-circle-slate dark:text-circle-dark-muted">{t.luckyWheel.saving}</p>
       </div>
     );
@@ -960,26 +961,27 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
       <div className="pointer-events-none absolute top-4 left-0 right-0 z-20 flex flex-col items-center px-4 md:px-6">
         <div className="w-full max-w-6xl mx-auto flex items-center justify-end gap-2.5">
           {/* Add Wheel Pill Button */}
-          <button
+          <Pill
+            className="pointer-events-auto px-4"
             onClick={handleAddDefaultWheel}
             disabled={wheels.length >= 4 || isAnySpinning || createWheelMutation.isPending}
-            className="pointer-events-auto inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             title={wheels.length >= 4 ? t.luckyWheel.maxWheelsBadge : undefined}
           >
             <Plus className="w-4 h-4 text-circle-sage dark:text-circle-dark-primary" />
             <span>{t.luckyWheel.addWheel}</span>
-          </button>
+          </Pill>
 
           {/* Spin All Pill Button */}
           {wheels.length > 0 && (
-            <button
+            <Pill
+              variant="primary"
+              className="pointer-events-auto px-4"
               onClick={handleSpinAll}
               disabled={isAnySpinning || spinAllMutation.isPending}
-              className="pointer-events-auto inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer shrink-0"
             >
               <RotateCw className={`w-4 h-4 ${isAnySpinning ? 'animate-spin' : ''}`} />
               <span>{t.luckyWheel.spinAll}</span>
-            </button>
+            </Pill>
           )}
         </div>
       </div>
@@ -1228,52 +1230,28 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
               <PanelRightClose className="w-4.5 h-4.5 group-hover:scale-110 transition-transform" />
             </button>
 
-            {/* Tabs Header: Tên của từng vòng + TAB KẾT QUẢ */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline no-scrollbar">
-                {wheels.map((wheel) => {
-                  const isSelected = activeTab === wheel.id;
-                  return (
-                    <button
-                      key={wheel.id}
-                      onClick={() => {
-                        setActiveTab(wheel.id);
-                        setActiveWheelId(wheel.id);
-                      }}
-                      className={`flex items-center justify-center w-28 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                        isSelected
-                          ? 'bg-circle-primary text-white shadow-xs font-bold'
-                          : 'bg-circle-wash/60 dark:bg-circle-dark-wash/40 text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-charcoal dark:hover:text-circle-dark-text'
-                      }`}
-                      title={wheel.title}
-                    >
-                      <span className="truncate">{wheel.title}</span>
-                    </button>
-                  );
-                })}
-
-                {/* Tab Kết Quả */}
-                <button
-                  onClick={() => setActiveTab('results')}
-                  className={`flex items-center justify-center gap-1.5 min-w-28 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                    activeTab === 'results'
-                      ? 'bg-amber-500 text-white shadow-xs font-bold'
-                      : 'bg-circle-wash/60 dark:bg-circle-dark-wash/40 text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-charcoal dark:hover:text-circle-dark-text'
-                  }`}
-                >
+            <div className="overflow-x-auto pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline">
+              <PillGroup>
+                {wheels.map((wheel) => (
+                  <PillSegment
+                    key={wheel.id}
+                    active={activeTab === wheel.id}
+                    onClick={() => {
+                      setActiveTab(wheel.id);
+                      setActiveWheelId(wheel.id);
+                    }}
+                    className="max-w-40"
+                    title={wheel.title}
+                  >
+                    <span className="truncate">{wheel.title}</span>
+                  </PillSegment>
+                ))}
+                <PillSegment active={activeTab === 'results'} onClick={() => setActiveTab('results')}>
                   <Trophy className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{t.luckyWheel.resultsTab}</span>
-                  {resultLinesCount > 0 && (
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                        activeTab === 'results'
-                          ? 'bg-white/20 text-white'
-                          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                      }`}
-                    >
-                      {resultLinesCount}
-                    </span>
-                  )}
-                </button>
+                  {t.luckyWheel.resultsTab}
+                  {resultLinesCount > 0 && <span className="tabular-nums">{resultLinesCount}</span>}
+                </PillSegment>
+              </PillGroup>
             </div>
 
             {/* TAB CONTENT: KẾT QUẢ (DẠNG TEXT CHỈ ĐỌC, GHI THEO LẦN) */}

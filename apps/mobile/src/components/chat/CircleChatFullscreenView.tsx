@@ -144,7 +144,7 @@ import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, isMomentVideoUrl } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, isMomentVideoUrl } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
@@ -915,6 +915,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
       <View style={{ width: '100%', alignItems: 'center', marginVertical: 8, paddingHorizontal: 12 }}>
         <MobileChatPlanningCard
           payload={planningSheetData}
+          circleId={msg.circleId || circleId || ''}
           colors={colors}
           isDark={isDark}
           onPressSheet={(sheetId) => {
@@ -2226,6 +2227,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const reactMessageMutation = useReactMessageMutation(currentChannelId);
   const pinMessageMutation = usePinMessageMutation(currentChannelId);
   const { data: pinnedMessages = [] } = usePinnedMessagesQuery(currentChannelId);
+  const latestPinnedMessage = pinnedMessages[0];
+  const pinnedCount = pinnedMessages.length.toLocaleString(locale);
   const edgePan = useEdgeSwipeDismiss({ onDismiss: onClose });
   const { typingUsers, reportTyping } = useMobileChannelTyping(currentChannelId);
 
@@ -2330,6 +2333,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     [hiddenMessagesKey, legacyMessagesKey, legacyMediaHiddenKey].filter((key): key is string => Boolean(key)),
   );
 
+  const pinnedPreview = latestPinnedMessage
+    ? getPinnedMessagePreview(latestPinnedMessage, t, hiddenMessageIds.includes(latestPinnedMessage.id))
+    : '';
   const visibleMessages = useMemo(() => {
     const unhidden = hiddenMessageIds.length === 0
       ? displayedMessages
@@ -2669,6 +2675,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         setIsEditingSubmitting(true);
         const updated = await editMessageApi(msgId, newContent);
         if (currentChannelId && updated) {
+          if (updated.isPinned) {
+            void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId, 'pins'] });
+          }
           queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
             ['messages', 'channel', currentChannelId],
             (oldData) => {
@@ -2888,81 +2897,35 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         </View>
       )}
 
-      {/* Floating Pinned Message Header Tier 2 */}
-      {pinnedMessages.length > 0 && (() => {
-        const latestPinned = pinnedMessages[0];
-        const pinnedPreview =
-          latestPinned?.content?.trim() ||
-          ((latestPinned as any)?.mediaUrl || (latestPinned as any)?.attachments?.length
-            ? t.chat.imageAttachment
-            : t.chat.pinnedBadge);
-        return (
-          <View
-            pointerEvents="box-none"
-            style={[styles.floatingPinnedBannerWrapper, { top: headerHeight + 6 }]}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                paddingLeft: 10,
-                paddingRight: 8,
-                paddingVertical: 6,
-                borderRadius: 12,
+      {latestPinnedMessage && (
+        <View
+          pointerEvents="box-none"
+          style={[styles.floatingPinnedBannerWrapper, { top: headerHeight + 6 }]}
+        >
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => setIsPinnedModalVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.chat.pinnedMessagesTitle.replace('{count}', pinnedCount)}. ${pinnedPreview}`}
+            style={[
+              styles.pinnedBanner,
+              {
                 backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
                 borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
-                borderWidth: StyleSheet.hairlineWidth,
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: isDark ? 0.22 : 0.06,
-                shadowRadius: 5,
-                elevation: 2,
-              }}
-            >
-              <View
-                style={{
-                  width: 3,
-                  height: 18,
-                  borderRadius: 2,
-                  backgroundColor: colors.subtle,
-                }}
-              />
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => latestPinned?.id && handleJumpToMessage(latestPinned.id)}
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}
-                accessibilityRole="button"
-                accessibilityLabel={t.chat.viewPinned}
-              >
-                <Pin size={13} color={colors.subtle} />
-                <Text
-                  numberOfLines={1}
-                  style={{ flex: 1, fontSize: 12.5, fontWeight: '500', color: colors.text }}
-                >
-                  {pinnedPreview}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                onPress={() => setIsPinnedModalVisible(true)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 4 }}
-                accessibilityRole="button"
-                accessibilityLabel={t.chat.viewPinned}
-              >
-                {pinnedMessages.length > 1 && (
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>
-                    {pinnedMessages.length}
-                  </Text>
-                )}
-                <ChevronRight size={14} color={colors.subtle} />
-              </TouchableOpacity>
-            </View>
-          </View>
-        );
-      })()}
+              },
+            ]}
+          >
+            <Pin size={14} color={colors.primary} />
+            <Text numberOfLines={1} style={[styles.pinnedBannerText, { color: colors.text }]}>
+              {pinnedPreview}
+            </Text>
+            {pinnedMessages.length > 1 && (
+              <Text style={[styles.pinnedCountText, { color: colors.subtle }]}>{pinnedCount}</Text>
+            )}
+            <ChevronRight size={14} color={colors.subtle} />
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Chat Messages and Composer Area */}
       <View style={{ flex: 1 }}>
@@ -2986,7 +2949,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             contentContainerStyle={[
               styles.messagesScrollContent,
               {
-                paddingTop: headerHeight + (pinnedMessages.length > 0 ? 52 : 8),
+                paddingTop: headerHeight + (latestPinnedMessage ? 60 : 8),
                 paddingBottom: isKeyboardVisible ? 70 : (insets.bottom > 0 ? insets.bottom + 75 : 85),
               },
             ]}
@@ -4716,16 +4679,11 @@ const styles = StyleSheet.create({
   pinnedBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    minHeight: 48,
+    gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
+    borderRadius: 24,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 3,
   },
   momentsFilterDropdownOverlay: {
     position: 'absolute',
@@ -4776,23 +4734,11 @@ const styles = StyleSheet.create({
   dropdownFilterSub: {
     fontSize: 11,
   },
-  pinnedBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-    paddingRight: 8,
-  },
   pinnedBannerText: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 12,
-    fontWeight: '400',
-  },
-  pinnedCountBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
+    fontWeight: '500',
   },
   pinnedCountText: {
     fontSize: 11,

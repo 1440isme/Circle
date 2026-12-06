@@ -4,6 +4,9 @@ import {
   TouchableOpacity,
   StyleSheet,
   TextInputProps,
+  type ViewProps,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { Eye, EyeOff } from 'lucide-react-native';
@@ -14,9 +17,10 @@ import { webUserRadius } from '../ui/control-styles';
 interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
-  icon?: React.ReactElement | null;
+  icon?: ViewProps['children'];
   isPassword?: boolean;
-  labelAction?: React.ReactNode;
+  labelAction?: ViewProps['children'];
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export const Input: React.FC<InputProps> = ({
@@ -25,6 +29,7 @@ export const Input: React.FC<InputProps> = ({
   icon,
   isPassword = false,
   labelAction,
+  containerStyle,
   style,
   placeholder,
   value,
@@ -38,7 +43,7 @@ export const Input: React.FC<InputProps> = ({
   const [showPassword, setShowPassword] = useState(!isPassword);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, containerStyle]}>
       {label ? (
         <View style={styles.labelRow}>
           <Text style={[styles.label, { color: colors.subtle }]}>{label}</Text>
@@ -60,7 +65,7 @@ export const Input: React.FC<InputProps> = ({
           },
         ]}
       >
-        {icon ? <View style={styles.iconContainer}>{icon as any}</View> : null}
+        {icon ? <View style={styles.iconContainer}>{icon}</View> : null}
 
         <View style={styles.inputInner}>
           {isPassword && !value && placeholder ? (
@@ -76,6 +81,8 @@ export const Input: React.FC<InputProps> = ({
             placeholder={isPassword ? undefined : placeholder}
             placeholderTextColor={colors.subtle}
             secureTextEntry={isPassword && !showPassword}
+            accessibilityLabel={label}
+            accessibilityHint={error || props.accessibilityHint}
             onFocus={(event) => {
               setIsFocused(true);
               onFocus?.(event);

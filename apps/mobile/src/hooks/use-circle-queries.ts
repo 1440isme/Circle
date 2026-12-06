@@ -6,7 +6,11 @@ import { useMutation, useQuery, useInfiniteQuery, InfiniteData, useQueryClient, 
 import { markMessageRecalled, removeRecalledMedia } from '@circle/shared';
 import { mobileApiRequest } from '../services/api';
 import { recallMessageApi } from '../services/chat.service';
-import { getMediaHubApi } from '../services/circle-tools.service';
+import {
+  getCalendarEventDetailApi,
+  getMediaHubApi,
+  getPlanningSheetDetailApi,
+} from '../services/circle-tools.service';
 import {
   flattenMomentPages,
   getNextMomentCursor,
@@ -74,6 +78,11 @@ function updateRecallCache(
       })),
     }),
   );
+  queryClient.setQueryData<MessageEntity[]>(
+    ['messages', 'channel', channelId, 'pins'],
+    (previous) => previous?.filter((message) => message.id !== messageId),
+  );
+  void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId, 'pins'] });
   void queryClient.invalidateQueries({ queryKey: ['chat', 'message-context', channelId] });
   if (circleId) {
     queryClient.setQueriesData<InfiniteData<MediaHubPage>>(
@@ -272,6 +281,97 @@ export function useCircleMembersQuery(circleId: string | null) {
       return res.data || [];
     },
     enabled: Boolean(circleId),
+  });
+}
+
+export function usePlanningSheetDetailQuery(
+  circleId: string | null,
+  sheetId: string | null,
+) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!circleId || !sheetId) return;
+    let isMounted = true;
+    let activeSocket: Awaited<ReturnType<typeof getMobileSocket>> = null;
+
+    const handleSheetUpdated = (payload: { circleId?: string; sheetId?: string }) => {
+      if (
+        (!payload.circleId || payload.circleId === circleId) &&
+        (!payload.sheetId || payload.sheetId === sheetId)
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: [...CIRCLE_KEYS.all, circleId, 'planning-sheets', sheetId],
+        });
+      }
+    };
+
+    void getMobileSocket().then((socket) => {
+      if (!isMounted || !socket) return;
+      activeSocket = socket;
+      socket.on('circle:sheet-cell-updated', handleSheetUpdated);
+      socket.on('circle:sheet-structure-updated', handleSheetUpdated);
+    });
+
+    return () => {
+      isMounted = false;
+      activeSocket?.off('circle:sheet-cell-updated', handleSheetUpdated);
+      activeSocket?.off('circle:sheet-structure-updated', handleSheetUpdated);
+    };
+  }, [circleId, sheetId, queryClient]);
+
+  return useQuery({
+    queryKey: [...CIRCLE_KEYS.all, circleId || '', 'planning-sheets', sheetId || ''] as const,
+    queryFn: async () => {
+      if (!circleId || !sheetId) return null;
+      return getPlanningSheetDetailApi(circleId, sheetId);
+    },
+    enabled: Boolean(circleId && sheetId),
+  });
+}
+
+export function useCalendarEventDetailQuery(
+  circleId: string | null,
+  eventId: string | null,
+  enabled = true,
+) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!circleId || !eventId || !enabled) return;
+    let isMounted = true;
+    let activeSocket: Awaited<ReturnType<typeof getMobileSocket>> = null;
+
+    const handleRsvpUpdated = (payload: { circleId?: string; eventId?: string }) => {
+      if (
+        (!payload.circleId || payload.circleId === circleId) &&
+        (!payload.eventId || payload.eventId === eventId)
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: [...CIRCLE_KEYS.all, circleId, 'calendar-events', eventId],
+        });
+      }
+    };
+
+    void getMobileSocket().then((socket) => {
+      if (!isMounted || !socket) return;
+      activeSocket = socket;
+      socket.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+    });
+
+    return () => {
+      isMounted = false;
+      activeSocket?.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+    };
+  }, [circleId, eventId, enabled, queryClient]);
+
+  return useQuery({
+    queryKey: [...CIRCLE_KEYS.all, circleId || '', 'calendar-events', eventId || ''] as const,
+    queryFn: async () => {
+      if (!circleId || !eventId) return null;
+      return getCalendarEventDetailApi(circleId, eventId);
+    },
+    enabled: Boolean(circleId && eventId && enabled),
   });
 }
 
@@ -689,6 +789,9 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
 
     const handleMessageUpdated = (updatedMsg: MessageEntity) => {
       if (updatedMsg.channelId !== channelId) return;
+      if (updatedMsg.isPinned) {
+        void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId, 'pins'] });
+      }
 
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
         ['messages', 'channel', channelId],

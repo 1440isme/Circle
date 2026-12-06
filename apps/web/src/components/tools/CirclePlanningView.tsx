@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingIndicator } from '../ui/LoadingIndicator';
+import { Pill } from '../ui/Pill';
 import { createPortal } from 'react-dom';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
@@ -1313,8 +1315,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
           <div className="w-full flex items-center justify-between gap-2 flex-wrap">
             {/* Left side: Back to Planning Board + Sheet Title with Inline Rename */}
             <div className="pointer-events-auto flex items-center gap-2 max-w-full sm:max-w-md">
-              <button
-                type="button"
+              <Pill
                 onClick={() => {
                   setMemberPicker(null);
                   if (
@@ -1327,7 +1328,6 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     setSelectedSheetId(null);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer shrink-0"
                 title={
                   tripExpenseNavigation?.expenseSheetId === selectedSheetId &&
                   activeSheet?.templateType === 'expense'
@@ -1342,10 +1342,10 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     ? t.collab.tripSheetTab
                     : t.collab.planningBoard || 'Bảng kế hoạch'}
                 </span>
-              </button>
+              </Pill>
 
               {/* Sheet Title Display & Rename */}
-              <div className="flex items-center gap-1 px-3 h-9 rounded-full backdrop-blur-xl bg-white/80 dark:bg-circle-dark-surface/80 border border-circle-hairline/60 dark:border-white/10 shadow-xs min-w-0">
+              <Pill align="start" className="min-w-0">
                 {isEditingSheetTitle ? (
                   <input
                     type="text"
@@ -1360,22 +1360,23 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     className="text-xs sm:text-sm font-bold bg-transparent outline-none text-circle-charcoal dark:text-circle-dark-text border-b border-circle-primary w-28 sm:w-44"
                   />
                 ) : (
-                  <div
+                  <button
+                    type="button"
                     onClick={() => setIsEditingSheetTitle(true)}
-                    className="flex items-center gap-1.5 cursor-pointer group"
-                    title={t.collab.renameSheet || 'Đổi tên bảng'}
+                    className="flex min-w-0 items-center gap-1.5 cursor-pointer group"
+                    title={t.collab.renameSheet}
                   >
                     <span className="text-xs sm:text-sm font-bold text-circle-charcoal dark:text-circle-dark-text truncate max-w-[120px] sm:max-w-[180px]">
                       {activeSheet?.title || '...'}
                     </span>
                     <Edit3 className="w-3 h-3 text-circle-slate/60 group-hover:text-circle-primary transition-colors shrink-0" />
-                  </div>
+                  </button>
                 )}
-              </div>
+              </Pill>
 
               {/* Auto-save status feedback badge */}
               {autoSaveStatus !== 'idle' && (
-                <div className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 animate-fade-in shrink-0">
+                <Pill size="sm" variant="muted" className="max-sm:hidden animate-fade-in">
                   {autoSaveStatus === 'saving' ? (
                     <>
                       <Loader2 className="w-3 h-3 animate-spin text-circle-primary" />
@@ -1387,17 +1388,15 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                       <span>{t.collab.autoSaved || 'Đã lưu'}</span>
                     </>
                   )}
-                </div>
+                </Pill>
               )}
             </div>
 
             {/* Right side: Actions */}
             <div className="pointer-events-auto flex items-center gap-2 shrink-0">
-              <button
-                type="button"
+              <Pill
                 onClick={handleShareToChat}
                 disabled={shareSheetMutation.isPending}
-                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
                 title={t.collab.shareSheetToChat}
               >
                 {shareSheetMutation.isPending ? (
@@ -1406,10 +1405,9 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                   <Share2 className="w-3.5 h-3.5 text-circle-sage dark:text-circle-dark-primary" />
                 )}
                 <span className="hidden md:inline">{t.collab.shareSheetToChat}</span>
-              </button>
+              </Pill>
 
-              <button
-                type="button"
+              <Pill
                 onClick={() => {
                   setModalError(null);
                   setNewColumnTitle('');
@@ -1417,21 +1415,15 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                   setSelectedPresetId(null);
                   setIsAddColumnModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-circle-sage dark:text-circle-dark-primary" />
                 <span>{t.collab.addColumn}</span>
-              </button>
+              </Pill>
 
-              <button
-                type="button"
-                onClick={handleAddRow}
-                disabled={addRowMutation.isPending}
-                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm border border-circle-hairline/60 dark:border-white/12 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-              >
+              <Pill variant="primary" onClick={handleAddRow} disabled={addRowMutation.isPending}>
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t.collab.addRow}</span>
-              </button>
+              </Pill>
 
               <button
                 type="button"
@@ -1477,7 +1469,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
           {isLoadingDetail ? (
             <div className="h-full flex items-center justify-center">
-              <Loader2 className="w-8 h-8 animate-spin text-circle-sage dark:text-circle-dark-primary" />
+              <LoadingIndicator label={t.common.loading} size="lg" />
             </div>
           ) : !activeSheet ? (
             <div className="h-full flex items-center justify-center text-circle-slate dark:text-circle-dark-muted">
@@ -1703,18 +1695,18 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                     /* Status cycle */
                                     <div className="flex items-center min-h-[28px] cursor-pointer">
                                       {cell?.cellValue === 'done' ? (
-                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                        <Pill size="sm" variant="success">
                                           <Check className="w-3 h-3" />
                                           {t.collab.completed}
-                                        </span>
+                                        </Pill>
                                       ) : cell?.cellValue === 'in_progress' ? (
-                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                                        <Pill size="sm" variant="warning">
                                           {t.collab.progress}
-                                        </span>
+                                        </Pill>
                                       ) : (
-                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-500/15 text-circle-slate dark:text-circle-dark-muted border border-slate-500/20">
+                                        <Pill size="sm" variant="muted">
                                           {t.collab.markUncompleted}
-                                        </span>
+                                        </Pill>
                                       )}
                                     </div>
                                   ) : colType === 'currency' ? (
@@ -2118,19 +2110,19 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
       {/* Floating Top Controls */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-20 flex flex-col items-center gap-2 px-4 md:px-6">
         <div className="w-full flex justify-end">
-          <button
-            type="button"
+          <Pill
+            variant="primary"
+            className="pointer-events-auto px-4"
             onClick={() => {
               setModalError(null);
               setNewSheetTitle('');
               setSelectedTemplate('expense');
               setIsCreateModalOpen(true);
             }}
-            className="pointer-events-auto inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm border border-circle-hairline/60 dark:border-white/12 transition-all active:scale-95 cursor-pointer shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>{t.collab.createSheet}</span>
-          </button>
+          </Pill>
         </div>
       </div>
 
@@ -2150,7 +2142,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
         {isLoadingSheets ? (
           <div className="h-64 flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-circle-sage dark:text-circle-dark-primary" />
+            <LoadingIndicator label={t.common.loading} size="lg" />
           </div>
         ) : sheets.length === 0 ? (
           <div className="h-80 max-w-3xl mx-auto flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-circle-hairline dark:border-circle-dark-border rounded-3xl bg-white/70 dark:bg-circle-dark-canvas/70">
