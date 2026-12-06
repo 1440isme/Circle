@@ -16,7 +16,6 @@ import {
   Animated,
   Easing,
   PanResponder,
-  Vibration,
   Keyboard,
 } from 'react-native';
 import { Avatar } from '../ui/Avatar';
@@ -26,6 +25,11 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Haptics from 'expo-haptics';
+import {
+  triggerMediumHaptic,
+  triggerSelectionHaptic,
+  triggerSendHaptic,
+} from '../../services/sound.service';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import { File, Paths } from 'expo-file-system';
@@ -114,6 +118,15 @@ let DualCameraFrontView: any = null;
 let DualCameraBackView: any = null;
 let takeDualPictureAsync: any = null;
 let checkDualCameraHardwareSupportedAsync: (() => Promise<boolean>) | null = null;
+let useIsDualCameraReadyHook: (() => {
+  isReady: boolean;
+  error: string | null;
+  onFrontCameraReady: () => void;
+  onBackCameraReady: () => void;
+  onFrontMountError: (e: any) => void;
+  onBackMountError: (e: any) => void;
+  reset: () => void;
+}) | null = null;
 
 if (!isExpoGo) {
   try {
@@ -123,6 +136,7 @@ if (!isExpoGo) {
     DualCameraBackView = dualCam?.DualCameraBackView;
     takeDualPictureAsync = dualCam?.takePictureAsync;
     checkDualCameraHardwareSupportedAsync = dualCam?.isSupported;
+    useIsDualCameraReadyHook = dualCam?.useIsDualCameraReady;
   } catch {
     // Native module 'ExpoDualCamera' not present in this client
   }
@@ -363,7 +377,7 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
         if (!isPickedUpRef.current && (Math.abs(gestureState.dx) > 3 || Math.abs(gestureState.dy) > 3)) {
           isPickedUpRef.current = true;
           dragOriginRef.current = { x: gestureState.dx, y: gestureState.dy };
-          try { Vibration.vibrate(20); } catch {}
+          triggerMediumHaptic();
           Animated.spring(scale, {
             toValue: 1.06,
             useNativeDriver: false,
@@ -385,7 +399,7 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
         if (!isPickedUpRef.current || movedDistance < 8) {
           // Tap -> swap
           isPickedUpRef.current = false;
-          try { Vibration.vibrate(15); } catch {}
+          triggerSelectionHaptic();
           onSwap();
           return;
         }
@@ -425,7 +439,7 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
           closestCorner = currentX > mid ? 1 : 0;
         }
 
-        try { Vibration.vibrate(18); } catch {}
+        triggerSendHaptic();
         animateToCorner(closestCorner);
       },
       onPanResponderTerminate: () => {
@@ -1212,8 +1226,21 @@ export function MomentsView({
   // Real Camera Viewfinder States (Moment UI & Dual View)
   const [cameraFacing, setCameraFacing] = useState<CameraType>('front');
   const [flashMode, setFlashMode] = useState<boolean>(false);
-  const [isDualMode, setIsDualMode] = useState<boolean>(false);
+  const [isDualMode, setIsDualMode] = useState<boolean>(true);
   const [isHardwareConcurrentSupported, setIsHardwareConcurrentSupported] = useState<boolean>(false);
+  const [useSequentialDual, setUseSequentialDual] = useState(false);
+  const [dualCaptureFailure, setDualCaptureFailure] = useState<{ mainUri: string | null } | null>(null);
+  const dualCameraReady = useIsDualCameraReadyHook
+    ? useIsDualCameraReadyHook()
+    : {
+        isReady: false,
+        error: null as string | null,
+        onFrontCameraReady: () => {},
+        onBackCameraReady: () => {},
+        onFrontMountError: () => {},
+        onBackMountError: () => {},
+        reset: () => {},
+      };
 
   useEffect(() => {
     let isMounted = true;
@@ -1235,8 +1262,12 @@ export function MomentsView({
     };
   }, []);
 
-  const [useSequentialDual, setUseSequentialDual] = useState(false);
-  const [dualCaptureFailure, setDualCaptureFailure] = useState<{ mainUri: string | null } | null>(null);
+  useEffect(() => {
+    if (dualCameraReady.error) {
+      setUseSequentialDual(true);
+    }
+  }, [dualCameraReady.error]);
+
   const canUseNativeConcurrent = hasNativeDualCam && isHardwareConcurrentSupported && !useSequentialDual;
   // Zoom camera:
   // Cam trÆ°á»›c: DÆ°á»›i 1x (< 0.04) lÃ  gÃ³c rá»™ng toÃ n cáº£m biáº¿n (dáº¡ng khung icon), 0.06 tÆ°Æ¡ng á»©ng chuáº©n 1.0x (Ä‘á»¡ gáº§n, tá»± nhiÃªn), phÃ³ng Ä‘áº¡i lÃªn tá»›i 5x (0.85)
@@ -1500,7 +1531,7 @@ export function MomentsView({
         if (pipLongPressTimerRef.current) clearTimeout(pipLongPressTimerRef.current);
         pipLongPressTimerRef.current = setTimeout(() => {
           isPipPickedUpRef.current = true;
-          try { Vibration.vibrate(25); } catch {}
+          triggerMediumHaptic();
           Animated.spring(pipScale, {
             toValue: 1.06,
             useNativeDriver: false,
@@ -1517,7 +1548,7 @@ export function MomentsView({
             clearTimeout(pipLongPressTimerRef.current);
             pipLongPressTimerRef.current = null;
           }
-          try { Vibration.vibrate(20); } catch {}
+          triggerMediumHaptic();
           Animated.spring(pipScale, {
             toValue: 1.06,
             useNativeDriver: false,
@@ -1546,7 +1577,7 @@ export function MomentsView({
         if (!isPipPickedUpRef.current || movedDistance < 8) {
           // Cháº¡m nhanh: Ngay láº­p tá»©c Ä‘á»•i camera (live) hoáº·c hoÃ¡n Ä‘á»•i áº£nh trÆ°á»›c/sau (sau khi chá»¥p)
           isPipPickedUpRef.current = false;
-          try { Vibration.vibrate(15); } catch {}
+          triggerSelectionHaptic();
           Animated.spring(pipScale, {
             toValue: 1,
             useNativeDriver: false,
@@ -1603,7 +1634,7 @@ export function MomentsView({
           closestCorner = currentX > mid ? 1 : 0;
         }
 
-        try { Vibration.vibrate(18); } catch {}
+        triggerSendHaptic();
         animatePipToCorner(closestCorner);
       },
       onPanResponderTerminate: () => {
@@ -1717,6 +1748,7 @@ export function MomentsView({
   const handleSnapPhoto = async () => {
     if (!isActive || photoCaptureInProgress.current) return;
     photoCaptureInProgress.current = true;
+    triggerMediumHaptic();
 
     try {
       if (!permission?.granted) {
@@ -1729,7 +1761,7 @@ export function MomentsView({
       setIsTakingPhoto(true);
 
       if (isDualMode) {
-        const nativeCapture = canUseNativeConcurrent ? takeDualPictureAsync : undefined;
+        const nativeCapture = canUseNativeConcurrent && dualCameraReady.isReady ? takeDualPictureAsync : undefined;
         const captureNative = nativeCapture
           ? async () => {
               try {
@@ -1909,9 +1941,7 @@ export function MomentsView({
   };
 
   const handleToggleZoom = () => {
-    try {
-      Vibration.vibrate(15);
-    } catch {}
+    triggerSelectionHaptic();
     if (cameraFacing === 'front') {
       // Cam trÆ°á»›c:
       // - Náº¿u Ä‘ang á»Ÿ gÃ³c rá»™ng < 1x (dÆ°á»›i 1x lÃ  dáº¡ng khung): báº¥m chuyá»ƒn lÃªn 1x (0.06 - ghi sá»‘ '1x')
@@ -1924,7 +1954,15 @@ export function MomentsView({
   };
 
   const handleToggleDualMode = () => {
-    setIsDualMode((prev) => !prev);
+    triggerSelectionHaptic();
+    setIsDualMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setUseSequentialDual(false);
+        dualCameraReady.reset();
+      }
+      return next;
+    });
   };
 
   const handleRetake = () => {
@@ -2651,6 +2689,8 @@ export function MomentsView({
                             zoom={cameraZoom}
                             flash={flashMode ? 'on' : 'off'}
                             enableTorch={false}
+                            onCameraReady={dualCameraReady.onBackCameraReady}
+                            onMountError={dualCameraReady.onBackMountError}
                           />
                           {/* Khung PiP ná»•i vuÃ´ng: Camera trÆ°á»›c Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                           <Animated.View
@@ -2666,7 +2706,13 @@ export function MomentsView({
                               },
                             ]}
                           >
-                            <DualCameraFrontView style={styles.momentWindowImage} mirror={true} pointerEvents="none" />
+                            <DualCameraFrontView
+                              style={styles.momentWindowImage}
+                              mirror={true}
+                              pointerEvents="none"
+                              onCameraReady={dualCameraReady.onFrontCameraReady}
+                              onMountError={dualCameraReady.onFrontMountError}
+                            />
                             <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                               <RefreshCw size={11} color={colors.onPrimary} />
                             </View>
@@ -2679,6 +2725,8 @@ export function MomentsView({
                             style={StyleSheet.absoluteFill}
                             mirror={true}
                             zoom={cameraZoom}
+                            onCameraReady={dualCameraReady.onFrontCameraReady}
+                            onMountError={dualCameraReady.onFrontMountError}
                           />
                           {/* Khung PiP ná»•i vuÃ´ng: Camera sau Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                           <Animated.View
@@ -2698,6 +2746,8 @@ export function MomentsView({
                               style={styles.momentWindowImage}
                               lens={cameraZoom <= 0.05 ? 'ultraWide' : 'wide'}
                               pointerEvents="none"
+                              onCameraReady={dualCameraReady.onBackCameraReady}
+                              onMountError={dualCameraReady.onBackMountError}
                             />
                             <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                               <RefreshCw size={11} color={colors.onPrimary} />

@@ -9309,3 +9309,25 @@
 - **PR:** Pending
 
 ---
+
+## AI-0277: Replace raw Vibration with Haptics and enable simultaneous Dual Camera by default on Mobile
+
+- **Date:** 2026-12-06
+- **Engineer:** Trương Công Bình (23110184)
+- **Tool & Model:** Antigravity IDE (Gemini)
+- **Related Issue:** Mobile Native Polish (Haptics & Dual Camera)
+- **Purpose:** Remove all raw `Vibration.vibrate(...)` calls across the Mobile app in favor of unified `expo-haptics` feedback (`triggerMediumHaptic`, `triggerSelectionHaptic`, `triggerSendHaptic`), and make simultaneous Dual Camera capture (`expo-dual-camera`) the default Moments mode with readiness/mount-error fallback to sequential capture.
+- **Prompt Summary:** Replace all raw Vibration calls with Haptics across Mobile and enable simultaneous Dual Camera preview & capture by default with automatic sequential fallback on unsupported devices.
+- **Files Affected:**
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Replaced 8 `Vibration.vibrate` calls and removed `Vibration` import; defaulted `isDualMode` to `true`; wired `useIsDualCameraReady` callbacks (`onFrontCameraReady`, `onBackCameraReady`, `onFrontMountError`, `onBackMountError`) into `DualCameraFrontView` / `DualCameraBackView` with automatic `useSequentialDual` fallback; added shutter `triggerMediumHaptic`.
+- **Human Modifications:** Requested removing raw Vibration in favor of Haptics and defaulting Moments to simultaneous Dual Camera with live preview and sequential fallback.
+- **Verification Method:** `rg -n "Vibration|vibrate" apps/mobile/` (0 matches), `npx tsc -p apps/mobile --noEmit` (0 errors), `npm test -w @circle/mobile` (11/11 dual-moment tests passed), `check-agent-map.sh`, and `check-secrets.sh --all`.
+- **Official Source Checked:** `expo-dual-camera` `useIsDualCameraReady` & `ExpoDualCamera.types.d.ts`, `apps/mobile/src/services/sound.service.ts`.
+- **Security & License Check:** Uses existing `expo-haptics` & `expo-dual-camera` dependencies; zero secret leaks.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
