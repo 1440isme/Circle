@@ -51,6 +51,7 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { resolveMobileMediaUrl } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getAnonymousPostsApi,
   getLiveLocationsApi,
@@ -175,6 +176,9 @@ function buildLiveLocationsPreviewHtml(
   meetingPoint: CircleMeetingPointEntity | null,
   isDark: boolean,
   primaryHex: string,
+  surfaceHex: string,
+  elevatedHex: string,
+  coralHex: string,
 ): string {
   const tileUrl = isDark
     ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
@@ -204,7 +208,7 @@ function buildLiveLocationsPreviewHtml(
     : 'null';
 
   const markersJson = JSON.stringify(markers);
-  const bgHex = isDark ? '#16181B' : '#F2F2F7';
+  const bgHex = surfaceHex;
 
   return `<!DOCTYPE html>
 <html>
@@ -218,7 +222,7 @@ function buildLiveLocationsPreviewHtml(
     .pin {
       width: 34px; height: 34px; border-radius: 17px;
       border: 2.5px solid ${primaryHex};
-      background: ${isDark ? '#1F2937' : '#FFFFFF'};
+      background: ${elevatedHex};
       box-shadow: 0 2px 8px rgba(0,0,0,0.28);
       display: flex; align-items: center; justify-content: center;
       overflow: hidden; font-family: -apple-system, sans-serif;
@@ -227,7 +231,7 @@ function buildLiveLocationsPreviewHtml(
     .pin img { width: 100%; height: 100%; object-fit: cover; }
     .mp-pin {
       width: 26px; height: 26px; border-radius: 13px;
-      background: #E05A47; border: 2px solid #FFFFFF;
+      background: ${coralHex}; border: 2px solid #FFFFFF;
       box-shadow: 0 2px 8px rgba(0,0,0,0.3);
       display: flex; align-items: center; justify-content: center;
       color: #FFFFFF; font-size: 12px; font-weight: 800;
@@ -318,16 +322,120 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     refetch: refetchPinned,
   } = usePinnedMessagesQuery(defaultChannelId || null);
 
-  // Dashboard tool states
-  const [upcomingEvents, setUpcomingEvents] = useState<CalendarEventEntity[]>([]);
-  const [openPolls, setOpenPolls] = useState<GroupPollEntity[]>([]);
-  const [activeLocations, setActiveLocations] = useState<LiveLocationEntity[]>([]);
-  const [meetingPoint, setMeetingPoint] = useState<CircleMeetingPointEntity | null>(null);
-  const [todayPlanningSheets, setTodayPlanningSheets] = useState<PlanningSheetEntity[]>([]);
-  const [anonymousPosts, setAnonymousPosts] = useState<AnonymousPostEntity[]>([]);
-  const [isLoadingDashboard, setIsLoadingDashboard] = useState(false);
+  // Dashboard sections live in React Query caches (one key per section), so the
+  // hub shares cache state instead of keeping parallel local copies, and realtime
+  // events invalidate only the section they affect.
+  const queryClient = useQueryClient();
+  const hubKey = (section: string) => ['circle-hub', circleId, section] as const;
+
+  const {
+    data: upcomingEvents = [],
+    isLoading: isLoadingEvents,
+    isError: hasEventsError,
+    refetch: refetchEvents,
+  } = useQuery({
+    queryKey: hubKey('events'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getUpcomingCalendarEventsApi(circleId);
+      const nowMs = Date.now();
+      return (Array.isArray(res) ? res : [])
+        .filter((ev) => {
+          if (ev.isCancelled) return false;
+          const startMs = Date.parse(ev.startTime);
+          const endMs = ev.endTime ? Date.parse(ev.endTime) : startMs;
+          return !Number.isNaN(startMs) && Math.max(startMs, endMs) >= nowMs - 60 * 60 * 1000;
+        })
+        .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+    },
+  });
+
+  const {
+    data: openPolls = [],
+    isLoading: isLoadingPolls,
+    refetch: refetchPolls,
+  } = useQuery({
+    queryKey: hubKey('polls'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getPollsApi(circleId);
+      return (Array.isArray(res) ? res : []).filter(
+        (poll) => !poll.isClosed && !hasPollEnded(poll),
+      );
+    },
+  });
+
+  const {
+    data: activeLocations = [],
+    isLoading: isLoadingLocations,
+    refetch: refetchLocations,
+  } = useQuery({
+    queryKey: hubKey('locations'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getLiveLocationsApi(circleId);
+      // Backend already returns active, non-expired locations (same as MobileLocationView)
+      return (Array.isArray(res) ? res : []).filter(
+        (loc) =>
+          loc &&
+          loc.isActive !== false &&
+          Number.isFinite(Number(loc.latitude)) &&
+          Number.isFinite(Number(loc.longitude)),
+      );
+    },
+  });
+
+  const {
+    data: meetingPoint = null,
+    isLoading: isLoadingMeetingPoint,
+    refetch: refetchMeetingPoint,
+  } = useQuery({
+    queryKey: hubKey('meeting-point'),
+    enabled: !!circleId,
+    queryFn: async () => (await getMeetingPointApi(circleId)) ?? null,
+  });
+
+  const {
+    data: todayPlanningSheets = [],
+    isLoading: isLoadingPlanning,
+    refetch: refetchPlanning,
+  } = useQuery({
+    queryKey: hubKey('planning-sheets'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getPlanningSheetsApi(circleId);
+      const todayKey = toLocalDateKey(new Date());
+      return (Array.isArray(res) ? res : []).filter((sheet) => {
+        const createdKey = toLocalDateKey(new Date(sheet.createdAt));
+        const updatedKey = toLocalDateKey(new Date(sheet.updatedAt));
+        return createdKey === todayKey || updatedKey === todayKey;
+      });
+    },
+  });
+
+  const {
+    data: anonymousPosts = [],
+    isLoading: isLoadingAnonymous,
+    refetch: refetchAnonymous,
+  } = useQuery({
+    queryKey: hubKey('anonymous-posts'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getAnonymousPostsApi(circleId);
+      return (Array.isArray(res) ? [...res] : [])
+        .sort((a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt))
+        .slice(0, 3);
+    },
+  });
+
+  const isLoadingDashboard =
+    isLoadingEvents ||
+    isLoadingPolls ||
+    isLoadingLocations ||
+    isLoadingMeetingPoint ||
+    isLoadingPlanning ||
+    isLoadingAnonymous;
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [hasEventsError, setHasEventsError] = useState(false);
   const [isPinnedModalOpen, setIsPinnedModalOpen] = useState(false);
 
   // Inline RSVP, Poll voting & Anonymous reactions state
@@ -338,124 +446,39 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   const [fullEmojiPostId, setFullEmojiPostId] = useState<string | null>(null);
   const [reactorsPostId, setReactorsPostId] = useState<string | null>(null);
 
-  const loadDashboardData = useCallback(async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
-    if (!circleId) return;
-    if (mode === 'refresh') {
-      setIsRefreshing(true);
-    } else if (mode === 'initial') {
-      setIsLoadingDashboard(true);
-    }
-
-    try {
-      const [eventsRes, pollsRes, locationsRes, meetingRes, sheetsRes, anonRes] =
-        await Promise.allSettled([
-          getUpcomingCalendarEventsApi(circleId),
-          getPollsApi(circleId),
-          getLiveLocationsApi(circleId),
-          getMeetingPointApi(circleId),
-          getPlanningSheetsApi(circleId),
-          getAnonymousPostsApi(circleId),
-        ]);
-
-      const now = new Date();
-      const nowMs = now.getTime();
-      const todayKey = toLocalDateKey(now);
-
-      if (eventsRes.status === 'fulfilled' && Array.isArray(eventsRes.value)) {
-        setHasEventsError(false);
-        const activeEvents = eventsRes.value
-          .filter((ev) => {
-            if (ev.isCancelled) return false;
-            const startMs = Date.parse(ev.startTime);
-            const endMs = ev.endTime ? Date.parse(ev.endTime) : startMs;
-            return !Number.isNaN(startMs) && Math.max(startMs, endMs) >= nowMs - 60 * 60 * 1000;
-          })
-          .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
-        setUpcomingEvents(activeEvents);
-
-        if (currentUserId) {
-          const initialRsvp: Record<string, EventRsvpStatus | null> = {};
-          activeEvents.forEach((ev) => {
-            const mine = ev.rsvps?.find(
-              (r: any) => r.userId === currentUserId || r.creator?.userId === currentUserId,
-            );
-            initialRsvp[ev.id] = (mine?.status as EventRsvpStatus) ?? null;
-          });
-          setRsvpMap(initialRsvp);
-        }
-      } else {
-        setHasEventsError(true);
-      }
-
-      if (pollsRes.status === 'fulfilled' && Array.isArray(pollsRes.value)) {
-        setOpenPolls(
-          pollsRes.value.filter((poll) => !poll.isClosed && !hasPollEnded(poll)),
-        );
-      } else {
-        setOpenPolls([]);
-      }
-
-      if (locationsRes.status === 'fulfilled' && Array.isArray(locationsRes.value)) {
-        // Backend already returns active, non-expired locations (same as MobileLocationView)
-        setActiveLocations(
-          locationsRes.value.filter(
-            (loc) =>
-              loc &&
-              loc.isActive !== false &&
-              Number.isFinite(Number(loc.latitude)) &&
-              Number.isFinite(Number(loc.longitude)),
-          ),
-        );
-      } else {
-        setActiveLocations([]);
-      }
-
-      if (meetingRes.status === 'fulfilled' && meetingRes.value) {
-        setMeetingPoint(meetingRes.value);
-      } else {
-        setMeetingPoint(null);
-      }
-
-      if (sheetsRes.status === 'fulfilled' && Array.isArray(sheetsRes.value)) {
-        setTodayPlanningSheets(
-          sheetsRes.value.filter((sheet) => {
-            const createdKey = toLocalDateKey(new Date(sheet.createdAt));
-            const updatedKey = toLocalDateKey(new Date(sheet.updatedAt));
-            return createdKey === todayKey || updatedKey === todayKey;
-          }),
-        );
-      } else {
-        setTodayPlanningSheets([]);
-      }
-
-      if (anonRes.status === 'fulfilled' && Array.isArray(anonRes.value)) {
-        const sortedAnon = [...anonRes.value].sort(
-          (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt),
-        );
-        setAnonymousPosts(sortedAnon.slice(0, 3));
-      } else {
-        setAnonymousPosts([]);
-      }
-    } finally {
-      setIsLoadingDashboard(false);
-      setIsRefreshing(false);
-    }
-  }, [circleId, currentUserId]);
-
+  // Seed the viewer's RSVP state from the events cache whenever it refreshes
   useEffect(() => {
-    void loadDashboardData('initial');
-  }, [loadDashboardData]);
+    if (!currentUserId) return;
+    const initialRsvp: Record<string, EventRsvpStatus | null> = {};
+    upcomingEvents.forEach((ev) => {
+      const mine = ev.rsvps?.find(
+        (r: any) => r.userId === currentUserId || r.creator?.userId === currentUserId,
+      );
+      initialRsvp[ev.id] = (mine?.status as EventRsvpStatus) ?? null;
+    });
+    setRsvpMap(initialRsvp);
+  }, [upcomingEvents, currentUserId]);
 
-  // Realtime Socket.IO sync for polls, events, live locations, and anonymous reactions
+  // Realtime Socket.IO sync: each event invalidates only its own dashboard section
   useEffect(() => {
     if (!circleId) return;
     let isMounted = true;
     let detach: (() => void) | undefined;
 
-    const handleRealtimeEvent = (payload?: { circleId?: string }) => {
-      if (!isMounted) return;
-      if (payload?.circleId && payload.circleId !== circleId) return;
-      void loadDashboardData('silent');
+    const invalidateFor = (eventName: string) => {
+      if (eventName.startsWith('circle:poll-')) {
+        void queryClient.invalidateQueries({ queryKey: hubKey('polls') });
+      } else if (eventName.startsWith('circle:calendar-event-')) {
+        void queryClient.invalidateQueries({ queryKey: hubKey('events') });
+      } else if (
+        eventName.startsWith('circle:location-') ||
+        eventName === 'circle:meeting-point-updated'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: hubKey('locations') });
+        void queryClient.invalidateQueries({ queryKey: hubKey('meeting-point') });
+      } else if (eventName === 'circle:anonymous-post-reaction-updated') {
+        void queryClient.invalidateQueries({ queryKey: hubKey('anonymous-posts') });
+      }
     };
 
     void getMobileSocket().then((socket) => {
@@ -471,9 +494,18 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         'circle:meeting-point-updated',
         'circle:anonymous-post-reaction-updated',
       ];
-      events.forEach((ev) => socket.on(ev, handleRealtimeEvent));
+      const handlers = new Map<string, (payload?: { circleId?: string }) => void>();
+      events.forEach((ev) => {
+        const handler = (payload?: { circleId?: string }) => {
+          if (!isMounted) return;
+          if (payload?.circleId && payload.circleId !== circleId) return;
+          invalidateFor(ev);
+        };
+        handlers.set(ev, handler);
+        socket.on(ev, handler);
+      });
       detach = () => {
-        events.forEach((ev) => socket.off(ev, handleRealtimeEvent));
+        handlers.forEach((handler, ev) => socket.off(ev, handler));
       };
     });
 
@@ -481,16 +513,35 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
       isMounted = false;
       detach?.();
     };
-  }, [circleId, loadDashboardData]);
+  }, [circleId, queryClient]);
 
   const handleRefresh = useCallback(async () => {
     Haptics.selectionAsync();
-    await Promise.allSettled([
-      loadDashboardData('refresh'),
-      refetchMoments(),
-      refetchPinned(),
-    ]);
-  }, [loadDashboardData, refetchMoments, refetchPinned]);
+    setIsRefreshing(true);
+    try {
+      await Promise.allSettled([
+        refetchEvents(),
+        refetchPolls(),
+        refetchLocations(),
+        refetchMeetingPoint(),
+        refetchPlanning(),
+        refetchAnonymous(),
+        refetchMoments(),
+        refetchPinned(),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [
+    refetchEvents,
+    refetchPolls,
+    refetchLocations,
+    refetchMeetingPoint,
+    refetchPlanning,
+    refetchAnonymous,
+    refetchMoments,
+    refetchPinned,
+  ]);
 
   // Inline RSVP handler (realtime optimistic update, no pull-to-refresh flash)
   const handleInlineRsvp = async (eventId: string, status: EventRsvpStatus) => {
@@ -501,7 +552,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     setRsvpingEventId(eventId);
     try {
       await respondCalendarEventRsvpApi(circleId, eventId, { status });
-      void loadDashboardData('silent');
+      void queryClient.invalidateQueries({ queryKey: hubKey('events') });
     } catch {
       setRsvpMap((curr) => ({ ...curr, [eventId]: prev }));
     } finally {
@@ -517,10 +568,12 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     try {
       const updated = await votePollApi(circleId, pollId, { optionId });
       if (updated) {
-        setOpenPolls((prev) => prev.map((p) => (p.id === pollId ? updated : p)));
+        queryClient.setQueryData<GroupPollEntity[]>(hubKey('polls'), (prev) =>
+          (prev ?? []).map((p) => (p.id === pollId ? updated : p)),
+        );
       }
     } catch {
-      void loadDashboardData('silent');
+      void queryClient.invalidateQueries({ queryKey: hubKey('polls') });
     } finally {
       setVotingPollId(null);
     }
@@ -532,8 +585,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     setActiveQuickReactionPostId(null);
     try {
       const { myReactions, reactors } = await reactAnonymousPostApi(circleId, postId, emoji);
-      setAnonymousPosts((prev) =>
-        prev.map((post) =>
+      queryClient.setQueryData<AnonymousPostEntity[]>(hubKey('anonymous-posts'), (prev) =>
+        (prev ?? []).map((post) =>
           post.id === postId
             ? {
                 ...post,
@@ -544,7 +597,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         ),
       );
     } catch {
-      void loadDashboardData('silent');
+      void queryClient.invalidateQueries({ queryKey: hubKey('anonymous-posts') });
     }
   };
 
@@ -572,7 +625,15 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   // Live map HTML for active locations & meeting point
   const liveMapHtml = useMemo(() => {
     if (!hasLiveLocationCard) return '';
-    return buildLiveLocationsPreviewHtml(activeLocations, meetingPoint, isDark, colors.primary);
+    return buildLiveLocationsPreviewHtml(
+      activeLocations,
+      meetingPoint,
+      isDark,
+      colors.primary,
+      colors.surface,
+      colors.elevated,
+      colors.coral,
+    );
   }, [hasLiveLocationCard, activeLocations, meetingPoint, isDark, colors.primary]);
 
   const activeReactorsPost = useMemo(
@@ -877,7 +938,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           <Text style={{ color: colors.danger, fontSize: 13 }}>{t.collab.loadEventsError}</Text>
           <Button
             title={t.common.retry}
-            onPress={() => void loadDashboardData('initial')}
+            onPress={() => void refetchEvents()}
             variant="outline"
             style={{ alignSelf: 'flex-start', minHeight: 40 }}
           />

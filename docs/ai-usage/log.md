@@ -8995,3 +8995,18 @@
 - **PR:** https://github.com/1440isme/Circle/pull/174
 
 ---
+
+## AI-0267: Review fixes for Circle Home dashboard — theme-token map colors and React Query section caches (#173)
+
+- **Date:** 2026-12-06 09:52:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #173
+- **Purpose:** Address the two notes from the peer review of PR #174: (1) the Leaflet WebView map template in `CircleActivityHubView` now receives its colors from theme tokens (`colors.surface`, `colors.elevated`, `colors.coral`) instead of literal hex values; (2) the dashboard sections (upcoming events, open polls, live locations, meeting point, today's planning sheets, anonymous posts) now live in React Query caches with one query key per section instead of parallel local state loaded by a single aggregate loader — realtime socket events invalidate only the section they affect, pull-to-refresh refetches the section queries, and inline RSVP/vote/reaction actions patch or invalidate only their own section's cache.
+- **Prompt Summary:** Fix both review notes on PR #174 directly on the branch: derive every theme-varying color in the live-location map HTML from `ColorTokens` passed into `buildLiveLocationsPreviewHtml`, and refactor `CircleActivityHubView` dashboard data from `useState` + `loadDashboardData` to `useQuery` section caches with per-section socket invalidation, preserving the existing filtering, sorting, RSVP seeding, optimistic updates, and loading/error presentation.
+- **Files Affected:**
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (token plumbing in the map HTML builder and the React Query section-cache refactor with per-event invalidation mapping).
+- **Human Modifications:** Reviewer identified the two issues during the PR #174 peer review and directed the fixes; behavior parity (filters, RSVP seeding, optimistic patches, section visibility) was specified to remain identical to the reviewed implementation.
