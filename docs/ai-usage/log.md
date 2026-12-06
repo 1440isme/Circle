@@ -9050,5 +9050,5 @@
   - **Error Description:** Initially misunderstood "bình chọn tham gia" as Poll voting instead of Calendar Event RSVP scope confirmation, and missed `CircleActivityHubView` / `MobileUpcomingEventsFeed` on the first pass.
   - **Root Cause:** Misread shorthand phrasing before auditing every `respondCalendarEventRsvp` call site across the monorepo.
   - **Resolution / Fix:** Audited all RSVP call sites via `git grep`, created shared `MobileRsvpScopeModal` + `executeScopedEventRsvp`, and wired recurring scope confirmation into every surface across Mobile and Web.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** 7a30ef6
+- **PR:** https://github.com/1440isme/Circle/pull/176
