@@ -5,6 +5,7 @@ import { X, Pin, FileText, Download, Camera } from 'lucide-react';
 import { MessageEntity, MessageType } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { parseMomentReplyMetadata } from './MomentCardChatEmbed';
+import { Avatar } from '../ui/Avatar';
 
 interface PinnedMessagesModalProps {
   isOpen: boolean;
@@ -108,17 +109,12 @@ export const PinnedMessagesModal: React.FC<PinnedMessagesModalProps> = ({
                   className="flex items-start justify-between gap-3 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/40 dark:bg-circle-dark-canvas/40 p-3 hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas/70 cursor-pointer transition-colors"
                 >
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-circle-primary/10 text-circle-sage dark:text-circle-primary font-bold text-xs uppercase overflow-hidden">
-                      {senderProfile?.avatarUrl ? (
-                        <img
-                          src={senderProfile.avatarUrl}
-                          alt={senderName}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span>{senderName.slice(0, 2)}</span>
-                      )}
-                    </div>
+                    <Avatar
+                      name={senderName}
+                      src={senderProfile?.avatarUrl}
+                      size={32}
+                      variant="user"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-0.5">
                         <span className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text truncate">

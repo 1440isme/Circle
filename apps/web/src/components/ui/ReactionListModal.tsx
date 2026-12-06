@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Smile } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
 import { Emoji } from './Emoji';
+import { Avatar } from './Avatar';
 
 export interface NormalizedReactionItem {
   id?: string;
@@ -175,13 +176,12 @@ export const ReactionListModal: React.FC<ReactionListModalProps> = ({
                   className="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-circle-canvas/40 dark:bg-circle-dark-canvas/40 hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas/70 transition-colors"
                 >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-circle-primary/10 text-circle-sage dark:text-circle-primary font-bold text-xs uppercase overflow-hidden">
-                      {avatar ? (
-                        <img src={avatar} alt={name} className="h-full w-full object-cover" />
-                      ) : (
-                        <span>{name.slice(0, 2)}</span>
-                      )}
-                    </div>
+                    <Avatar
+                      name={name}
+                      src={avatar}
+                      size={32}
+                      variant="user"
+                    />
                     <span className="text-xs font-semibold text-circle-charcoal dark:text-white truncate">
                       {name}
                     </span>

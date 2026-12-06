@@ -10,15 +10,18 @@ import {
 } from '../services/storage';
 import { mobileApiRequest } from '../services/api';
 import { getDeviceId, revokePushTokenApi } from '../services/notifications.service';
+import { useCircleStore } from './circle.store';
 
 interface AuthState {
   user: AuthUserData | null;
   tokens: AuthTokens | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  pendingRedirect: string | null;
 
   initAuth: () => Promise<void>;
   setAuth: (user: AuthUserData, tokens: AuthTokens) => Promise<void>;
+  setPendingRedirect: (path: string | null) => void;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (dto: UpdateProfileInput) => Promise<AuthUserData>;
@@ -29,6 +32,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   tokens: null,
   isAuthenticated: false,
   isLoading: true,
+  pendingRedirect: null,
+
+  setPendingRedirect: (path: string | null) => set({ pendingRedirect: path }),
 
   initAuth: async () => {
     try {
@@ -60,6 +66,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setAuth: async (user: AuthUserData, tokens: AuthTokens) => {
     await saveAuthTokens(tokens);
     await saveUserData(user);
+    useCircleStore.getState().resetEntryRedirect();
     set({
       user,
       tokens,
@@ -86,11 +93,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     } finally {
       await clearAuthTokens();
+      useCircleStore.getState().setActiveCircle(null);
+      useCircleStore.getState().resetEntryRedirect();
       set({
         user: null,
         tokens: null,
         isAuthenticated: false,
         isLoading: false,
+        pendingRedirect: null,
       });
     }
   },

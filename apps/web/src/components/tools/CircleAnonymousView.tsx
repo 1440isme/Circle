@@ -2,7 +2,7 @@
 
 import { LoadingIndicator } from '../ui/LoadingIndicator';
 import { Pill } from '../ui/Pill';
-import Image from 'next/image';
+import { Avatar } from '../ui/Avatar';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   Heart,
@@ -412,11 +412,13 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                         >
                           {reactors.slice(0, 5).map(({ id, name, avatarUrl, emoji }, index) => (
                             <span key={id} className="relative block h-6 w-6 shrink-0" style={{ zIndex: 6 - index }}>
-                              <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-circle-surface bg-circle-primary text-[9px] font-bold leading-none text-circle-charcoal shadow-sm dark:border-circle-dark-surface">
-                                {avatarUrl ? (
-                                  <Image src={avatarUrl} alt="" width={24} height={24} unoptimized className="block h-full w-full object-cover" />
-                                ) : (name || t.moments.defaultAuthorName).slice(0, 2).toUpperCase()}
-                              </span>
+                              <Avatar
+                                name={name || t.moments.defaultAuthorName}
+                                src={avatarUrl}
+                                size={24}
+                                variant="user"
+                                className="border-2 border-circle-surface shadow-sm dark:border-circle-dark-surface"
+                              />
                               <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center overflow-hidden rounded-full border border-circle-hairline bg-circle-surface shadow-sm dark:border-circle-dark-hairline dark:bg-circle-dark-surface">
                                 <Emoji emoji={emoji} size={10} />
                               </span>

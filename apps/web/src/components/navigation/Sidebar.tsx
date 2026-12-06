@@ -23,6 +23,7 @@ import {
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { useMyCirclesQuery } from '../../hooks/use-circle-queries';
+import { Avatar } from '../ui/Avatar';
 
 interface NavItemProps {
   icon: React.ReactNode;
@@ -157,9 +158,7 @@ export const Sidebar: React.FC = () => {
               className="flex w-full items-center justify-between rounded-xl bg-circle-canvas dark:bg-circle-dark-canvas p-2.5 text-left hover:bg-circle-wash/80 dark:hover:bg-circle-dark-wash/80 transition-all shadow-2xs"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-circle-primary/10 text-circle-sage dark:text-circle-primary font-bold text-xs uppercase">
-                  {activeCircle?.name ? activeCircle.name.slice(0, 2) : 'C'}
-                </div>
+                <Avatar name={activeCircle?.name} src={activeCircle?.avatarUrl} size={32} variant="circle" />
                 <div className="truncate">
                   <h4 className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text truncate">
                     {activeCircle?.name || t.circle.selectCircle}
@@ -191,9 +190,7 @@ export const Sidebar: React.FC = () => {
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-circle-primary/10 text-[9px] font-bold">
-                          {c.name.slice(0, 2)}
-                        </span>
+                        <Avatar name={c.name} src={c.avatarUrl} size={20} variant="circle" />
                         <span className="text-xs font-medium truncate">{c.name}</span>
                       </div>
                       {activeCircle?.id === c.id && (

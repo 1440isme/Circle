@@ -30,6 +30,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { getSocket } from '../../lib/socket';
 import { EventLocationDisplay } from '../tools/EventLocationDisplay';
+import { Avatar } from '../ui/Avatar';
 import {
   parseEventRecurrence,
   formatRecurrenceSummary,
@@ -136,11 +137,11 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           userId: isSenderMe ? (currentUserId || '') : '',
           status: EventRsvpStatus.YES,
           displayName: eventData.creatorName,
-          avatarUrl: null,
+          avatarUrl: senderAvatarUrl || null,
         },
       ],
     };
-  }, [eventData.rsvps, eventData.creatorName, isSenderMe, currentUserId]);
+  }, [eventData.rsvps, eventData.creatorName, isSenderMe, currentUserId, senderAvatarUrl]);
 
   const [rsvps, setRsvps] = useState(initialRsvps);
 
@@ -623,17 +624,14 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           <div className="flex items-center gap-1.5 pb-3">
             <div className="flex -space-x-2 overflow-hidden py-1">
               {yesUsers.slice(0, 5).map((p, idx) => (
-                <div
+                <Avatar
                   key={p.userId || idx}
-                  className="w-7 h-7 rounded-full border-2 border-white dark:border-circle-dark-surface bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-[10px] font-bold text-emerald-700 dark:text-emerald-300 overflow-hidden"
-                  title={p.displayName}
-                >
-                  {p.avatarUrl ? (
-                    <img src={p.avatarUrl} alt={p.displayName} className="w-full h-full object-cover" />
-                  ) : (
-                    p.displayName?.charAt(0) || 'U'
-                  )}
-                </div>
+                  name={p.displayName}
+                  src={p.avatarUrl}
+                  size={28}
+                  variant="user"
+                  className="border-2 border-white dark:border-circle-dark-surface"
+                />
               ))}
             </div>
             {yesUsers.length > 5 && (

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Image as ImageIcon, RefreshCw, X, Download } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
+import { Avatar } from '../ui/Avatar';
 
 export interface MomentReplyMetadata {
   type: 'MOMENT_REPLY';
@@ -111,12 +112,6 @@ export function formatMomentRelativeTime(
     day: 'numeric',
     ...(isSameYear ? {} : { year: 'numeric' }),
   });
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 export interface MomentCardChatEmbedProps {
@@ -239,17 +234,12 @@ export const MomentCardChatEmbed: React.FC<MomentCardChatEmbedProps> = ({
 
         {/* Top Overlay: Author Avatar + Name + Time (ở góc trên phải, cố định như app) */}
         <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2 py-1 rounded-xl pointer-events-none shadow-sm max-w-[170px]">
-          {authorAvatar ? (
-            <img
-              src={authorAvatar}
-              alt={authorName}
-              className="w-5 h-5 rounded-full object-cover shrink-0"
-            />
-          ) : (
-            <div className="w-5 h-5 rounded-full bg-circle-primary text-circle-charcoal font-bold text-[9px] flex items-center justify-center shrink-0">
-              {getInitials(authorName)}
-            </div>
-          )}
+          <Avatar
+            name={authorName}
+            src={authorAvatar}
+            size={20}
+            variant="user"
+          />
           <div className="min-w-0">
             <p className="text-[11px] font-bold text-white truncate leading-tight">
               {authorName}

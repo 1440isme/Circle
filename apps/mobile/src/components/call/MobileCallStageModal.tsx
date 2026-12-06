@@ -9,6 +9,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { Text } from '../ui/UserTypography';
+import { Avatar } from '../ui/Avatar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Mic,
@@ -117,13 +118,6 @@ export function MobileCallStageModal({
   const userDisplayName =
     user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;
 
-  const getInitials = (name?: string) => {
-    if (!name) return 'U';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  };
-
   const tileWidth = width > 400 ? '47%' : '46%';
 
   return (
@@ -187,9 +181,7 @@ export function MobileCallStageModal({
               <RTCView style={StyleSheet.absoluteFill} streamURL={localStream.toURL()} objectFit="cover" mirror />
             ) : (
               <View style={styles.avatarGlowWrapper}>
-                <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
-                  <Text style={[styles.avatarInitials, { color: colors.onPrimary }]}>{getInitials(userDisplayName)}</Text>
-                </View>
+                <Avatar name={userDisplayName} src={user?.profile?.avatarUrl} size={64} />
               </View>
             )}
 
@@ -219,6 +211,11 @@ export function MobileCallStageModal({
               p.member?.user?.email?.split('@')[0] ||
               `${t.calls.memberDefault} ${idx + 1}`;
 
+            const pAvatarUrl =
+              memberMatch?.user?.profile?.avatarUrl ||
+              p.member?.user?.profile?.avatarUrl ||
+              null;
+
             const peerVideo = peerUserId ? remoteStreams[peerUserId] : undefined;
 
             return (
@@ -230,9 +227,7 @@ export function MobileCallStageModal({
                   <RTCView style={StyleSheet.absoluteFill} streamURL={peerVideo.toURL()} objectFit="cover" />
                 ) : (
                   <View style={styles.avatarGlowWrapper}>
-                    <View style={[styles.avatarCircle, { backgroundColor: colors.elevated }]}>
-                      <Text style={[styles.avatarInitials, { color: colors.text }]}>{getInitials(pName)}</Text>
-                    </View>
+                    <Avatar name={pName} src={pAvatarUrl} size={64} />
                   </View>
                 )}
                 <View style={styles.tileFooter}>
@@ -402,17 +397,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-  },
-  avatarCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitials: {
-    fontSize: 22,
-    fontWeight: '700',
   },
   tileFooter: {
     marginTop: 'auto',

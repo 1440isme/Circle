@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator, DeviceEventEmitter } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, DeviceEventEmitter } from 'react-native';
+import { Avatar } from '../ui/Avatar';
 import { Compass, Users, ArrowRight, Trophy } from 'lucide-react-native';
 import { MobileChatActivityCard } from './MobileChatActivityCard';
 import { LiveWheelMessagePayload, LiveWheelSession } from '@circle/types';
@@ -106,15 +107,7 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
   );
   const activityLog = (
     <View style={styles.creatorRow}>
-      {payload.creatorAvatar ? (
-        <Image source={{ uri: payload.creatorAvatar }} style={styles.avatar} />
-      ) : (
-        <View style={[styles.avatarFallback, { backgroundColor: `${colors.primary}20` }]}>
-          <Text style={[styles.avatarFallbackText, { color: colors.primary }]}>
-            {payload.creatorName?.charAt(0) || 'U'}
-          </Text>
-        </View>
-      )}
+      <Avatar name={payload.creatorName} src={payload.creatorAvatar} size={22} />
       <Text style={[styles.creatorText, { color: colors.subtle }]}>
         <Text style={[styles.creatorNameBold, { color: colors.text }]}>{payload.creatorName}</Text>{' '}
         {hasResults
@@ -169,24 +162,17 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
           {participantsCount > 0 && (
             <View style={styles.avatarStackRow}>
               {participants.slice(0, 5).map((p, idx) => (
-                <View
+                <Avatar
                   key={p.userId || idx}
-                  style={[
-                    styles.stackedAvatar,
-                    {
-                      borderColor: colors.surface,
-                      backgroundColor: `${colors.primary}20`,
-                    },
-                  ]}
-                >
-                  {p.avatarUrl ? (
-                    <Image source={{ uri: p.avatarUrl }} style={styles.stackedImg} />
-                  ) : (
-                    <Text style={[styles.stackedFallbackText, { color: colors.primary }]}>
-                      {p.displayName?.charAt(0) || 'U'}
-                    </Text>
-                  )}
-                </View>
+                  name={p.displayName}
+                  src={p.avatarUrl}
+                  size={24}
+                  style={{
+                    borderWidth: 2,
+                    borderColor: colors.surface,
+                    marginRight: -6,
+                  }}
+                />
               ))}
               {participantsCount > 5 && (
                 <Text style={[styles.moreCountText, { color: colors.subtle }]}>
@@ -247,22 +233,6 @@ const styles = StyleSheet.create({
     gap: 8,
     width: '100%',
   },
-  avatar: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-  },
-  avatarFallback: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarFallbackText: {
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
   creatorText: {
     fontSize: 10.5,
     lineHeight: 15,
@@ -284,24 +254,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 2,
-  },
-  stackedAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    marginRight: -6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  stackedImg: {
-    width: '100%',
-    height: '100%',
-  },
-  stackedFallbackText: {
-    fontSize: 9,
-    fontWeight: 'bold',
   },
   moreCountText: {
     fontSize: 10,

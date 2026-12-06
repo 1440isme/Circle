@@ -21,6 +21,7 @@ import { useIceServersQuery, useLeaveCallMutation } from '../../hooks/use-call-q
 import { useWebRTCCall } from '../../hooks/use-webrtc-call';
 import { getSocket } from '../../lib/socket';
 import { CallType, CallSessionDetailEntity } from '@circle/types';
+import { Avatar } from '../ui/Avatar';
 
 interface CallStageModalProps {
   callSession: CallSessionDetailEntity;
@@ -48,7 +49,6 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
     user?.email?.split('@')[0] ||
     t.auth.guest;
   const localAvatarUrl = user?.profile?.avatarUrl;
-  const localInitials = (localDisplayName.charAt(0) || 'U').toUpperCase();
 
   const resolvePeerInfo = (peerUserId: string) => {
     const member = circleMembers.find((m) => m.userId === peerUserId);
@@ -69,9 +69,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
       participant?.member?.user?.profile?.avatarUrl ||
       null;
 
-    const initials = (displayName.charAt(0) || 'U').toUpperCase();
-
-    return { displayName, avatarUrl, initials };
+    return { displayName, avatarUrl };
   };
 
   const {
@@ -164,9 +162,13 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
         {/* Top Header Bar */}
         <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-white/10 bg-white/5 backdrop-blur-md shrink-0">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-circle-primary text-circle-charcoal font-bold text-base shadow-sm">
-              {callSession.circle?.name?.charAt(0) || 'C'}
-            </div>
+            <Avatar
+              name={callSession.circle?.name || t.common.appName}
+              src={(callSession.circle as { avatarUrl?: string | null } | undefined)?.avatarUrl}
+              size={40}
+              variant="circle"
+              className="shadow-sm"
+            />
             <div>
               <h2 className="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-2">
                 <span>{callSession.circle?.name || t.common.appName}</span>
@@ -238,13 +240,13 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
                     />
                     {isVideoDisabled && (
                       <div className="flex flex-col items-center gap-3">
-                        <div className="h-24 w-24 rounded-full bg-circle-primary/20 flex items-center justify-center text-circle-primary text-3xl font-bold border border-circle-primary/30 shadow-inner overflow-hidden">
-                          {localAvatarUrl ? (
-                            <img src={localAvatarUrl} alt={localDisplayName} className="w-full h-full object-cover" />
-                          ) : (
-                            localInitials
-                          )}
-                        </div>
+                        <Avatar
+                          name={localDisplayName}
+                          src={localAvatarUrl}
+                          size={96}
+                          variant="user"
+                          className="border border-circle-primary/30 shadow-inner"
+                        />
                         <span className="text-xs text-white/60 font-medium">{t.calls.cameraOff}</span>
                       </div>
                     )}
@@ -292,13 +294,13 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
                     />
                     {isVideoDisabled && (
                       <div className="flex flex-col items-center gap-2">
-                        <div className="h-20 w-20 rounded-full bg-circle-primary/20 flex items-center justify-center text-circle-primary text-2xl font-bold border border-circle-primary/30 overflow-hidden">
-                          {localAvatarUrl ? (
-                            <img src={localAvatarUrl} alt={localDisplayName} className="w-full h-full object-cover" />
-                          ) : (
-                            localInitials
-                          )}
-                        </div>
+                        <Avatar
+                          name={localDisplayName}
+                          src={localAvatarUrl}
+                          size={80}
+                          variant="user"
+                          className="border border-circle-primary/30"
+                        />
                         <span className="text-xs text-white/60 font-medium">{t.calls.cameraOff}</span>
                       </div>
                     )}
@@ -345,13 +347,13 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
                     />
                     {isVideoDisabled && (
                       <div className="flex flex-col items-center gap-2">
-                        <div className="h-16 w-16 rounded-full bg-circle-primary/20 flex items-center justify-center text-circle-primary text-xl font-bold border border-circle-primary/30 overflow-hidden">
-                          {localAvatarUrl ? (
-                            <img src={localAvatarUrl} alt={localDisplayName} className="w-full h-full object-cover" />
-                          ) : (
-                            localInitials
-                          )}
-                        </div>
+                        <Avatar
+                          name={localDisplayName}
+                          src={localAvatarUrl}
+                          size={64}
+                          variant="user"
+                          className="border border-circle-primary/30"
+                        />
                         <span className="text-[11px] text-white/60 font-medium">{t.calls.cameraOffShort}</span>
                       </div>
                     )}
@@ -384,19 +386,17 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
               {/* Local Participant Card */}
               <div className="flex flex-col items-center gap-3">
                 <div className="relative flex items-center justify-center">
-                  <div
-                    className={`h-28 w-28 rounded-full border-2 transition-all flex items-center justify-center text-3xl font-bold shadow-lg overflow-hidden ${
+                  <Avatar
+                    name={localDisplayName}
+                    src={localAvatarUrl}
+                    size={112}
+                    variant="user"
+                    className={`border-2 transition-all shadow-lg ${
                       isAudioMuted
-                        ? 'border-white/20 bg-white/10 text-white/50'
-                        : 'border-circle-primary bg-circle-primary/20 text-circle-primary ring-8 ring-circle-primary/10 animate-pulse'
+                        ? 'border-white/20 opacity-80'
+                        : 'border-circle-primary ring-8 ring-circle-primary/10 animate-pulse'
                     }`}
-                  >
-                    {localAvatarUrl ? (
-                      <img src={localAvatarUrl} alt={localDisplayName} className="w-full h-full object-cover" />
-                    ) : (
-                      localInitials
-                    )}
-                  </div>
+                  />
                   {isAudioMuted && (
                     <div className="absolute bottom-0 right-0 p-1.5 rounded-full bg-red-500 text-white shadow-md">
                       <MicOff className="h-4 w-4" />
@@ -486,7 +486,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
 
 const RemoteVideoCard: React.FC<{
   peer: { userId: string; stream: MediaStream };
-  peerInfo: { displayName: string; avatarUrl: string | null; initials: string };
+  peerInfo: { displayName: string; avatarUrl: string | null };
   isMultiGrid?: boolean;
 }> = ({ peer, peerInfo, isMultiGrid = false }) => {
   const t = useLanguageStore((s) => s.t);
@@ -534,17 +534,12 @@ const RemoteVideoCard: React.FC<{
         className="w-full h-full object-cover"
       />
       <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md text-xs font-semibold text-white flex items-center gap-2 max-w-[90%]">
-        {peerInfo.avatarUrl ? (
-          <img
-            src={peerInfo.avatarUrl}
-            alt={peerInfo.displayName}
-            className="h-4 w-4 rounded-full object-cover shrink-0"
-          />
-        ) : (
-          <span className="h-4 w-4 rounded-full bg-circle-primary text-circle-charcoal text-[9px] font-bold flex items-center justify-center shrink-0">
-            {peerInfo.initials.charAt(0)}
-          </span>
-        )}
+        <Avatar
+          name={peerInfo.displayName}
+          src={peerInfo.avatarUrl}
+          size={16}
+          variant="user"
+        />
         <span className="truncate">{peerInfo.displayName}</span>
         {isPortrait ? (
           <span title={t.calls.mobileDevice} className="shrink-0">
@@ -563,7 +558,7 @@ const RemoteVideoCard: React.FC<{
 
 const RemoteAudioCard: React.FC<{
   peer: { userId: string; stream: MediaStream };
-  peerInfo: { displayName: string; avatarUrl: string | null; initials: string };
+  peerInfo: { displayName: string; avatarUrl: string | null };
 }> = ({ peer, peerInfo }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -576,17 +571,13 @@ const RemoteAudioCard: React.FC<{
   return (
     <div className="flex flex-col items-center gap-3">
       <audio ref={audioRef} autoPlay playsInline />
-      <div className="h-28 w-28 rounded-full border-2 border-circle-primary bg-circle-primary/20 text-circle-primary ring-8 ring-circle-primary/10 flex items-center justify-center text-3xl font-bold shadow-lg animate-pulse overflow-hidden">
-        {peerInfo.avatarUrl ? (
-          <img
-            src={peerInfo.avatarUrl}
-            alt={peerInfo.displayName}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <span>{peerInfo.initials}</span>
-        )}
-      </div>
+      <Avatar
+        name={peerInfo.displayName}
+        src={peerInfo.avatarUrl}
+        size={112}
+        variant="user"
+        className="border-2 border-circle-primary ring-8 ring-circle-primary/10 shadow-lg animate-pulse"
+      />
       <div className="flex items-center gap-1.5 text-sm font-semibold text-white max-w-[160px]">
         <span className="truncate">{peerInfo.displayName}</span>
         <Volume2 className="h-3.5 w-3.5 text-circle-primary shrink-0" />

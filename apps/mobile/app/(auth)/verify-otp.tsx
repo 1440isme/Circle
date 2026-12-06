@@ -79,9 +79,6 @@ export default function VerifyOtpScreen() {
       if (res.data?.tokens && res.data?.user) {
         setSuccessMsg(t.auth.accountActivatedSuccess);
         await setAuth(res.data.user, res.data.tokens);
-        setTimeout(() => {
-          router.replace('/(tabs)');
-        }, 800);
       }
     } catch (err: any) {
       setApiError(err?.message || t.auth.otpExpiredOrInvalid);

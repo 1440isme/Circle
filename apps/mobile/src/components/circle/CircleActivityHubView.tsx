@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Text } from '../ui/UserTypography';
+import { Avatar } from '../ui/Avatar';
 import {
   Calendar,
   Clock,
@@ -33,7 +34,7 @@ import {
   Plus,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { hasPollEnded, isMomentVideoUrl, PROMINENT_QUICK_EMOJIS } from '@circle/shared';
+import { getAvatarInitials, hasPollEnded, isMomentVideoUrl, normalizeAvatarUrl, PROMINENT_QUICK_EMOJIS } from '@circle/shared';
 import {
   AnonymousPostEntity,
   CalendarEventEntity,
@@ -175,37 +176,35 @@ function formatShortRelativeTime(dateStr: string, locale: string, justNowLabel: 
   }).format(new Date(ts));
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
 function buildLiveLocationsPreviewHtml(
   locations: LiveLocationEntity[],
   meetingPoint: CircleMeetingPointEntity | null,
   isDark: boolean,
   primaryHex: string,
+  onPrimaryHex: string,
   surfaceHex: string,
-  elevatedHex: string,
   coralHex: string,
 ): string {
-  const tileUrl = isDark
-    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN || '';
+  const mapboxStyle = isDark ? 'dark-v11' : 'streets-v12';
+  const tileUrl = MAPBOX_TOKEN
+    ? `https://api.mapbox.com/styles/v1/mapbox/${mapboxStyle}/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`
+    : isDark
+      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+      : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
 
   const markers = locations.map((loc) => {
     const rawName =
-      loc.member?.nickname ||
       loc.member?.user?.profile?.displayName ||
+      loc.member?.nickname ||
       loc.member?.user?.email?.split('@')[0] ||
-      'M';
-    const rawAvatar = loc.member?.user?.profile?.avatarUrl;
+      '';
+    const rawAvatar = normalizeAvatarUrl(loc.member?.user?.profile?.avatarUrl);
     const avatarUrl = rawAvatar ? resolveMobileMediaUrl(rawAvatar) : '';
     return {
       lat: Number(loc.latitude),
       lng: Number(loc.longitude),
-      initials: getInitials(rawName),
+      initials: getAvatarInitials(rawName),
       avatarUrl,
     };
   });
@@ -231,12 +230,12 @@ function buildLiveLocationsPreviewHtml(
     .leaflet-control-attribution, .leaflet-control-zoom { display: none !important; }
     .pin {
       width: 34px; height: 34px; border-radius: 17px;
-      border: 2.5px solid ${primaryHex};
-      background: ${elevatedHex};
+      border: 2px solid ${surfaceHex};
+      background: ${primaryHex};
       box-shadow: 0 2px 8px rgba(0,0,0,0.28);
       display: flex; align-items: center; justify-content: center;
       overflow: hidden; font-family: -apple-system, sans-serif;
-      font-size: 11px; font-weight: 800; color: ${primaryHex};
+      font-size: 12px; font-weight: 700; color: ${onPrimaryHex};
     }
     .pin img { width: 100%; height: 100%; object-fit: cover; }
     .mp-pin {
@@ -263,14 +262,19 @@ function buildLiveLocationsPreviewHtml(
       boxZoom: false,
       keyboard: false
     });
-    L.tileLayer('${tileUrl}', { maxZoom: 18 }).addTo(map);
+    L.tileLayer('${tileUrl}', {
+      maxZoom: ${MAPBOX_TOKEN ? 22 : 19},
+      tileSize: ${MAPBOX_TOKEN ? 512 : 256},
+      zoomOffset: ${MAPBOX_TOKEN ? -1 : 0}
+    }).addTo(map);
     var latlngs = [];
     markers.forEach(function(m) {
       if (isNaN(m.lat) || isNaN(m.lng)) return;
       latlngs.push([m.lat, m.lng]);
+      var safeInitials = (m.initials || '?').replace(/"/g, '&quot;');
       var inner = m.avatarUrl
-        ? '<img src="' + m.avatarUrl.replace(/"/g, '&quot;') + '" />'
-        : m.initials;
+        ? '<img src="' + m.avatarUrl.replace(/"/g, '&quot;') + '" data-initials="' + safeInitials + '" onerror="this.parentNode.textContent=this.dataset.initials" />'
+        : safeInitials;
       var icon = L.divIcon({
         className: '',
         html: '<div class="pin">' + inner + '</div>',
@@ -676,11 +680,11 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
       meetingPoint,
       isDark,
       colors.primary,
+      colors.onPrimary,
       colors.surface,
-      colors.elevated,
       colors.coral,
     );
-  }, [hasLiveLocationCard, activeLocations, meetingPoint, isDark, colors.primary]);
+  }, [hasLiveLocationCard, activeLocations, meetingPoint, isDark, colors.primary, colors.onPrimary, colors.surface, colors.coral]);
 
   const activeReactorsPost = useMemo(
     () => anonymousPosts.find((p) => p.id === reactorsPostId) ?? null,
@@ -1468,19 +1472,13 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                             { marginLeft: index ? -8 : 0, zIndex: 6 - index },
                           ]}
                         >
-                          <View style={styles.anonReactorAvatar}>
-                            {avatarUrl ? (
-                              <RNImage
-                                source={{ uri: resolveMobileMediaUrl(avatarUrl) }}
-                                resizeMode="cover"
-                                style={StyleSheet.absoluteFill}
-                              />
-                            ) : (
-                              <Text style={styles.anonReactorInitial}>
-                                {(name || t.moments.defaultAuthorName).slice(0, 2).toUpperCase()}
-                              </Text>
-                            )}
-                          </View>
+                          <Avatar
+                            name={name || t.moments.defaultAuthorName}
+                            src={avatarUrl}
+                            size={24}
+                            variant="user"
+                            style={styles.anonReactorAvatarRing}
+                          />
                           <View style={styles.anonReactorEmojiBadge}>
                             <Emoji emoji={emoji} size={10} />
                           </View>
@@ -2094,10 +2092,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  anonReactorInitial: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: MOBILE_PALETTE.token_334155,
+  anonReactorAvatarRing: {
+    borderWidth: 1.5,
+    borderColor: MOBILE_PALETTE.white,
   },
   anonReactorEmojiBadge: {
     position: 'absolute',

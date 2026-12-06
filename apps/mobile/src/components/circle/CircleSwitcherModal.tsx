@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
-  Image as RNImage,
   Platform,
   ScrollView,
   StyleSheet,
@@ -17,15 +16,10 @@ import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { triggerSelectionHaptic } from '../../services/sound.service';
+import { Avatar } from '../ui/Avatar';
 import { Text } from '../ui/UserTypography';
 import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 export function CircleSwitcherModal() {
   const router = useRouter();
@@ -138,15 +132,7 @@ export function CircleSwitcherModal() {
                       selected && { backgroundColor: colors.wash },
                     ]}
                   >
-                    {circle.avatarUrl ? (
-                      <RNImage source={{ uri: circle.avatarUrl }} style={styles.avatar} />
-                    ) : (
-                      <View style={[styles.avatarFallback, { backgroundColor: colors.primary }]}>
-                        <Text style={[styles.avatarInitial, { color: colors.onPrimary }]}>
-                          {getInitials(circle.name)}
-                        </Text>
-                      </View>
-                    )}
+                    <Avatar name={circle.name} src={circle.avatarUrl} size={36} variant="circle" />
                     <Text
                       style={[styles.circleName, { color: colors.text }]}
                       numberOfLines={1}
@@ -242,22 +228,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 10,
     borderRadius: webUserRadius.button,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  avatarFallback: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   circleName: {
     flex: 1,

@@ -11,10 +11,10 @@ import {
   Platform,
   ActivityIndicator,
   Share,
-  Image as RNImage,
   Switch,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -93,12 +93,6 @@ import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificatio
 import { sendMobileCircleThemeUpdate } from '../../services/socket';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 export function CircleManagementModal() {
   const {
@@ -851,15 +845,12 @@ export function CircleManagementModal() {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.tabContent}>
               {/* Circle Identity Hero Card */}
               <View style={[styles.heroSummaryCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                <View style={[styles.heroAvatarBox, { backgroundColor: `${colors.primary}20` }]}>
-                  {formAvatar || circle.avatarUrl ? (
-                    <RNImage source={{ uri: (formAvatar || circle.avatarUrl) as string }} style={styles.heroAvatarImg} />
-                  ) : (
-                    <Text style={[styles.heroAvatarText, { color: colors.sage }]}>
-                      {getInitials(formName || circle.name)}
-                    </Text>
-                  )}
-                </View>
+                <Avatar
+                  name={formName || circle.name}
+                  src={formAvatar || circle.avatarUrl}
+                  size={64}
+                  variant="circle"
+                />
 
                 {/* Name & Pencil Edit Action */}
                 <View style={styles.heroNameRow}>
@@ -1258,15 +1249,12 @@ export function CircleManagementModal() {
                           ]}
                         >
                           <View style={styles.memberLeft}>
-                            <View style={[styles.avatarBox, { backgroundColor: `${colors.primary}20` }]}>
-                              {m.user?.profile?.avatarUrl ? (
-                                <RNImage source={{ uri: m.user.profile.avatarUrl }} style={styles.memberAvatarImg} />
-                              ) : (
-                                <Text style={[styles.avatarText, { color: colors.sage }]}>
-                                  {getInitials(displayTitle || realDisplayName)}
-                                </Text>
-                              )}
-                            </View>
+                            <Avatar
+                              name={displayTitle || realDisplayName}
+                              src={m.user?.profile?.avatarUrl}
+                              size={38}
+                              variant="user"
+                            />
                             <View style={styles.memberDetails}>
                               <View style={styles.nameRow}>
                                 <Text numberOfLines={1} style={[styles.memberName, { color: colors.text }]}>
@@ -1365,11 +1353,12 @@ export function CircleManagementModal() {
                           style={[styles.requestItem, { backgroundColor: colors.surface, borderColor: colors.hairline }]}
                         >
                           <View style={styles.memberLeft}>
-                            <View style={[styles.avatarBox, { backgroundColor: `${colors.primary}20` }]}>
-                              <Text style={[styles.avatarText, { color: colors.sage }]}>
-                                {getInitials(reqName)}
-                              </Text>
-                            </View>
+                            <Avatar
+                              name={reqName}
+                              src={req.user?.profile?.avatarUrl}
+                              size={38}
+                              variant="user"
+                            />
                             <View style={{ flex: 1 }}>
                               <Text style={[styles.memberName, { color: colors.text }]}>{reqName}</Text>
                               {req.message ? (
@@ -2146,9 +2135,12 @@ export function CircleManagementModal() {
                         return (
                           <View key={m.id} style={styles.memberMuteRow}>
                             <View style={styles.memberLeft}>
-                              <View style={[styles.avatarBox, { backgroundColor: `${colors.primary}20` }]}>
-                                <Text style={[styles.avatarText, { color: colors.sage }]}>{getInitials(name)}</Text>
-                              </View>
+                              <Avatar
+                                name={name}
+                                src={m.user?.profile?.avatarUrl}
+                                size={38}
+                                variant="user"
+                              />
                               <Text numberOfLines={1} style={[styles.memberName, { color: colors.text, flex: 1 }]}>
                                 {name}
                               </Text>
@@ -2482,22 +2474,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  heroAvatarBox: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  heroAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  heroAvatarText: {
-    fontSize: 22,
-    fontWeight: '800',
-  },
   heroNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2702,38 +2678,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  avatarWithCameraContainer: {
-    position: 'relative',
-    marginBottom: 4,
-  },
-  bigAvatarBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  bigAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  bigAvatarText: {
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  cameraBadgeBtn: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    elevation: 3,
-  },
   profileCircleName: {
     fontSize: 18,
     fontWeight: '800',
@@ -2839,22 +2783,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  avatarBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  memberAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarText: {
-    fontSize: 13,
-    fontWeight: '700',
   },
   memberDetails: {
     flex: 1,

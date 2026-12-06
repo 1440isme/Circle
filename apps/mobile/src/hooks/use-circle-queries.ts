@@ -181,13 +181,14 @@ export function useSelectableFriendsQuery() {
   });
 }
 
-export function useMyCirclesQuery() {
+export function useMyCirclesQuery(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: CIRCLE_KEYS.lists(),
     queryFn: async () => {
       const res = await mobileApiRequest<CircleListItem[]>('/circles');
       return res.data || [];
     },
+    enabled: options?.enabled ?? true,
     staleTime: 1000 * 60 * 2, // 2 minutes
   });
 }

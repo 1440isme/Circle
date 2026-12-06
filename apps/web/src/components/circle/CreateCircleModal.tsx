@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { X, AlertCircle, Loader2 } from 'lucide-react';
 import { CIRCLE_MAX_MEMBERS, createCircleSchemas } from '@circle/shared';
 import { PublicUserEntity } from '@circle/types';
@@ -10,6 +11,7 @@ import { useCircleStore } from '../../stores/circle.store';
 import { CircleMemberPicker } from './CircleMemberPicker';
 
 export const CreateCircleModal: React.FC = () => {
+  const router = useRouter();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const isCreateModalOpen = useCircleStore((s) => s.isCreateModalOpen);
@@ -80,6 +82,7 @@ export const CreateCircleModal: React.FC = () => {
     try {
       await createCircleMutation.mutateAsync(validationResult.data);
       handleClose();
+      router.push('/chat');
     } catch (err: any) {
       setServerError(err?.message || t.circle.createError);
     }

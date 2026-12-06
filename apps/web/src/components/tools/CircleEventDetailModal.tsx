@@ -34,6 +34,7 @@ import {
   getActiveStageForDate,
   getNthOrderFromDate, locales, getUiExt } from '@circle/shared';
 import { useAuth } from '../../context/AuthContext';
+import { Avatar } from '../ui/Avatar';
 import {
   useRespondEventRsvpMutation,
   useUpdateCalendarEventMutation,
@@ -651,20 +652,19 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   {rsvps.slice(0, 8).map((r, i) => {
                     const isMe = r.userId === user?.id;
                     const dName = isMe ? 'Bạn' : r.user?.profile?.displayName || 'TV';
-                    const avUrl = r.user?.profile?.avatarUrl;
+                    const avUrl = r.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : undefined);
+                    const avatarName = r.user?.profile?.displayName || (isMe ? user?.profile?.displayName : undefined) || dName;
 
                     return (
-                      <div
+                      <Avatar
                         key={r.id || r.userId || i}
+                        name={avatarName}
+                        src={avUrl}
+                        size={24}
+                        variant="user"
                         title={`${dName} (${r.status === EventRsvpStatus.YES ? 'Tham gia' : r.status === EventRsvpStatus.MAYBE ? 'Chưa chắc' : 'Bận'})`}
-                        className="h-6 w-6 rounded-full border-2 border-white dark:border-circle-dark-surface overflow-hidden bg-circle-wash flex items-center justify-center text-[10px] font-bold text-circle-charcoal shrink-0 shadow-2xs"
-                      >
-                        {avUrl ? (
-                          <img src={avUrl} alt={dName} className="h-full w-full object-cover" />
-                        ) : (
-                          <span>{dName.charAt(0).toUpperCase()}</span>
-                        )}
-                      </div>
+                        className="border-2 border-white dark:border-circle-dark-surface shadow-2xs"
+                      />
                     );
                   })}
                   {rsvps.length > 8 && (
@@ -960,20 +960,21 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                     const realNameOrHandle =
                       (r.user?.profile as any)?.fullName ||
                       ((r.user?.profile as any)?.handle ? `@${(r.user?.profile as any).handle}` : (isMe ? '@toi' : '@thanhvien'));
-                    const avUrl = r.user?.profile?.avatarUrl;
+                    const avUrl = r.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : undefined);
+                    const avatarName = r.user?.profile?.displayName || (isMe ? user?.profile?.displayName : undefined) || dName;
 
                     return (
                       <div
                         key={r.id || r.userId || idx}
                         className="flex items-center gap-3 p-2 rounded-xl hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors"
                       >
-                        <div className="h-8 w-8 rounded-full overflow-hidden bg-circle-wash dark:bg-circle-dark-wash border border-circle-hairline flex items-center justify-center text-xs font-bold text-circle-charcoal dark:text-circle-dark-text shrink-0">
-                          {avUrl ? (
-                            <img src={avUrl} alt={dName} className="h-full w-full object-cover" />
-                          ) : (
-                            <span>{dName.charAt(0).toUpperCase()}</span>
-                          )}
-                        </div>
+                        <Avatar
+                          name={avatarName}
+                          src={avUrl}
+                          size={32}
+                          variant="user"
+                          className="border border-circle-hairline dark:border-circle-dark-hairline"
+                        />
                         <div className="flex-1 min-w-0">
                           <div className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
                             {dName} {isMe && <span className="text-circle-sage dark:text-circle-dark-primary font-semibold">(Tôi)</span>}

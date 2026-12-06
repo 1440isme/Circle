@@ -28,7 +28,19 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
     if (mode === 'require-auth' && !isAuthenticated) {
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
     } else if (mode === 'guest-only' && isAuthenticated) {
-      router.replace('/');
+      let target = '/';
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const requested = params.get('redirect') ?? params.get('next') ?? '';
+        const isSafeRelative =
+          requested.startsWith('/') &&
+          !requested.startsWith('//') &&
+          !/[\\\u0000-\u001f\u007f]/.test(requested);
+        if (isSafeRelative && !/^\/admin(?:\/|$)/.test(requested)) {
+          target = requested;
+        }
+      }
+      router.replace(target);
     }
   }, [isAuthenticated, isLoading, mode, router, pathname]);
 

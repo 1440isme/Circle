@@ -7,8 +7,8 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-  Image,
 } from 'react-native';
+import { Avatar } from '../ui/Avatar';
 import { Text } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
 import {
@@ -399,23 +399,13 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                       {yesList.length > 0 && (
                         <View style={styles.avatarStack}>
                           {yesList.slice(0, 3).map((r, i) => (
-                            <View
+                            <Avatar
                               key={r.userId || i}
+                              name={r.user?.profile?.displayName}
+                              src={r.user?.profile?.avatarUrl}
+                              size={22}
                               style={[styles.avatarWrap, { marginLeft: i === 0 ? 0 : -6 }]}
-                            >
-                              {r.user?.profile?.avatarUrl ? (
-                                <Image
-                                  source={{ uri: r.user.profile.avatarUrl }}
-                                  style={styles.avatarImg}
-                                />
-                              ) : (
-                                <View style={styles.avatarFallback}>
-                                  <Text style={styles.avatarInitial}>
-                                    {(r.user?.profile?.displayName || 'U').charAt(0).toUpperCase()}
-                                  </Text>
-                                </View>
-                              )}
-                            </View>
+                            />
                           ))}
                         </View>
                       )}
@@ -655,28 +645,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatarWrap: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
     borderWidth: 1.5,
     borderColor: MOBILE_PALETTE.white,
-    overflow: 'hidden',
-  },
-  avatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarFallback: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: MOBILE_PALETTE.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: MOBILE_PALETTE.white,
   },
   quickRsvpRow: {
     flexDirection: 'row',

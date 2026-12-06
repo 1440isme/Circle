@@ -2,6 +2,7 @@
 
 import { SearchInput } from '../ui/TextInput';
 import { LoadingIndicator } from '../ui/LoadingIndicator';
+import { Avatar } from '../ui/Avatar';
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -460,17 +461,7 @@ const SenderFilterPopover: React.FC<SenderFilterPopoverProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  {s.avatarUrl ? (
-                    <img
-                      src={s.avatarUrl}
-                      alt={s.name}
-                      className="w-5 h-5 rounded-full object-cover shrink-0"
-                    />
-                  ) : (
-                    <div className="w-5 h-5 rounded-full bg-circle-primary text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                      {s.name.charAt(0).toUpperCase()}
-                    </div>
-                  )}
+                  <Avatar name={s.name} src={s.avatarUrl} size={20} variant="user" className="shrink-0" />
                   <span className="truncate">{s.name}</span>
                 </div>
                 {selectedSenderId === s.id && (
@@ -2075,17 +2066,13 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         />
                         {/* Top-left: Sender avatar */}
                         <div className="absolute top-1.5 left-1.5 z-10 flex items-center pointer-events-none">
-                          {senderAvatar ? (
-                            <img
-                              src={senderAvatar}
-                              alt=""
-                              className="h-[18px] w-[18px] rounded-full object-cover border border-white/90 dark:border-circle-dark-surface/90 shadow-xs"
-                            />
-                          ) : (
-                            <div className="h-[18px] w-[18px] rounded-full bg-circle-primary text-white flex items-center justify-center text-[9px] font-bold border border-white/90 dark:border-circle-dark-surface/90 shadow-xs">
-                              {senderName.charAt(0).toUpperCase()}
-                            </div>
-                          )}
+                          <Avatar
+                            name={senderName}
+                            src={senderAvatar}
+                            size={18}
+                            variant="user"
+                            className="border border-white/90 dark:border-circle-dark-surface/90 shadow-xs"
+                          />
                         </div>
 
                         {/* Top-right: Selection indicator when in select mode */}
@@ -2659,17 +2646,13 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
                         {/* Top-left: Default state - only sender round avatar */}
                         <div className="absolute top-1.5 left-1.5 z-10 flex items-center pointer-events-none">
-                          {senderAvatar ? (
-                            <img
-                              src={senderAvatar}
-                              alt=""
-                              className="h-[18px] w-[18px] rounded-full object-cover border border-white/90 dark:border-circle-dark-surface/90 shadow-xs"
-                            />
-                          ) : (
-                            <div className="h-[18px] w-[18px] rounded-full bg-circle-primary text-white flex items-center justify-center text-[9px] font-bold border border-white/90 dark:border-circle-dark-surface/90 shadow-xs">
-                              {senderName.charAt(0).toUpperCase()}
-                            </div>
-                          )}
+                          <Avatar
+                            name={senderName}
+                            src={senderAvatar}
+                            size={18}
+                            variant="user"
+                            className="border border-white/90 dark:border-circle-dark-surface/90 shadow-xs"
+                          />
                         </div>
 
                         {/* Top-right: Select checkbox when in select mode */}

@@ -39,6 +39,7 @@ import {
   deleteMeetingPointApi,
 } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
+import { resolveMobileMediaUrl } from '../../services/api';
 import { LiveLocationEntity, CircleMeetingPointEntity, MessageType } from '@circle/types';
 import { useThemeStore } from '../../stores/theme.store';
 import { getGlassTheme } from '../../constants/glass-theme';
@@ -50,7 +51,7 @@ import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUt
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
-import { locales, getUiExt } from '@circle/shared';
+import { locales, getUiExt, getAvatarInitials, normalizeAvatarUrl } from '@circle/shared';
 
 interface MobileLocationViewProps {
   circleId: string;
@@ -466,16 +467,21 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     const centerLng = myCoords?.lng || meetingPoint?.longitude || 106.6958;
 
     const pinsData = JSON.stringify(
-      locations.map((loc) => ({
-        id: loc.id,
-        lat: loc.latitude,
-        lng: loc.longitude,
-        name: loc.member?.user?.profile?.displayName || t.collab.memberDefault,
-        avatarUrl: loc.member?.user?.profile?.avatarUrl,
-        remaining: getRemainingTime(loc.expiresAt),
-        isMe: loc.member?.userId === user?.id,
-        meSuffix: t.collab.meLabel,
-      })),
+      locations.map((loc) => {
+        const displayName = loc.member?.user?.profile?.displayName;
+        const rawAvatar = normalizeAvatarUrl(loc.member?.user?.profile?.avatarUrl);
+        return {
+          id: loc.id,
+          lat: loc.latitude,
+          lng: loc.longitude,
+          name: displayName || t.collab.memberDefault,
+          initials: getAvatarInitials(displayName),
+          avatarUrl: rawAvatar ? resolveMobileMediaUrl(rawAvatar) : null,
+          remaining: getRemainingTime(loc.expiresAt),
+          isMe: loc.member?.userId === user?.id,
+          meSuffix: t.collab.meLabel,
+        };
+      }),
     );
 
     const meetingPointData = meetingPoint
@@ -638,9 +644,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     }
 
     pins.forEach(function(p) {
-      var initials = p.name ? p.name.substring(0, 2).toUpperCase() : '??';
+      var initials = p.initials || '?';
       var avatarInner = p.avatarUrl
-        ? '<img src="' + p.avatarUrl + '" style="width:100%;height:100%;object-fit:cover;" />'
+        ? '<img src="' + p.avatarUrl + '" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentNode.textContent=this.dataset.initials" data-initials="' + initials.replace(/"/g, '&quot;') + '" />'
         : initials;
 
       var html = '<div class="member-pin-marker">' +
