@@ -9236,5 +9236,5 @@
   - **Error Description:** Initial `WelcomeOnboardingHub` `useEffect` watched `activeCircle` and called `router.push('/chat')` / `setActiveCircle(null)`, causing React 18 StrictMode logo-clicks to bounce back to `/chat` and mid-navigation circle card clicks on `/` to reset to `circles[0]`; initial `<Avatar variant="circle">` also used rounded-square corners instead of circular.
   - **Root Cause:** Depending on `activeCircle` inside a mount-cleanup effect and defaulting `variant="circle"` to `rounded-xl` / `size * 0.3`.
   - **Resolution / Fix:** Separated mount-only `activeCircle` clearing from one-shot entry redirect, added direct `/chat` navigation on `CreateCircleModal` / `JoinCircleModal` success, and enforced `rounded-full` / `size / 2` across all `<Avatar>` renders.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** 9b8b49e
+- **PR:** https://github.com/1440isme/Circle/pull/193
