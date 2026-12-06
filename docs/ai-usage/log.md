@@ -9302,6 +9302,7 @@
   - `apps/backend/src/modules/storage/imagekit-storage.service.ts`, `apps/backend/src/modules/storage/imagekit-storage.service.spec.ts`
   - `apps/web/src/components/settings/SystemSettingsModal.tsx`
   - `apps/mobile/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/mobile/src/components/chat/MobileVoiceMessagePlayer.tsx`
   - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** 100% of the `signPath` extension check, unit test, modal header/version layout alignment, and locale key addition.

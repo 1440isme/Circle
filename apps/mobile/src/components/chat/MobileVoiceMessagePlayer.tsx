@@ -254,18 +254,42 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
   const displayTime = status.playing || currentTime > 0 ? currentTime : effectiveDuration;
   const showUnplayedDot = !isPreview && !isSenderMe && Boolean(messageId) && !hasPlayed;
 
-  const primaryText = isPreview || !isSenderMe ? colors.text : (senderTextColor || MOBILE_PALETTE.white);
-  const subtleText = isPreview || !isSenderMe ? colors.subtle : (senderTextColor || MOBILE_PALETTE.white);
-  const filledBarColor = isPreview || !isSenderMe ? colors.primary : (senderTextColor || MOBILE_PALETTE.white);
-  const unfilledBarColor = isPreview || !isSenderMe
-    ? (isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.14)')
-    : 'rgba(255,255,255,0.34)';
-  const playBtnBg = isPreview || !isSenderMe
-    ? colors.primary
-    : 'rgba(0,0,0,0.18)';
-  const playIconColor = isPreview || !isSenderMe
-    ? MOBILE_PALETTE.white
-    : (senderTextColor || MOBILE_PALETTE.white);
+  const normalizedSenderText = (senderTextColor || '').trim().toLowerCase();
+  const isWhiteSenderText =
+    normalizedSenderText === '#fff' ||
+    normalizedSenderText === '#ffffff' ||
+    normalizedSenderText.startsWith('#f');
+  const hasDarkSenderInk =
+    isSenderMe && !isPreview && !isWhiteSenderText && (Boolean(senderTextColor) || !isDark);
+
+  const primaryText =
+    isPreview || !isSenderMe
+      ? colors.text
+      : senderTextColor || (hasDarkSenderInk ? colors.text : MOBILE_PALETTE.white);
+  const subtleText =
+    isPreview || !isSenderMe
+      ? colors.subtle
+      : senderTextColor || (hasDarkSenderInk ? colors.text : MOBILE_PALETTE.white);
+  const filledBarColor =
+    isPreview || !isSenderMe
+      ? colors.primary
+      : senderTextColor || (hasDarkSenderInk ? colors.text : MOBILE_PALETTE.white);
+  const unfilledBarColor =
+    isPreview || !isSenderMe
+      ? (isDark ? 'rgba(255,255,255,0.20)' : 'rgba(0,0,0,0.16)')
+      : hasDarkSenderInk
+      ? 'rgba(0,0,0,0.22)'
+      : 'rgba(255,255,255,0.34)';
+  const playBtnBg =
+    isPreview || !isSenderMe
+      ? colors.primary
+      : hasDarkSenderInk
+      ? 'rgba(0,0,0,0.12)'
+      : 'rgba(255,255,255,0.20)';
+  const playIconColor =
+    isPreview || !isSenderMe
+      ? MOBILE_PALETTE.white
+      : senderTextColor || (hasDarkSenderInk ? colors.text : MOBILE_PALETTE.white);
 
   return (
     <View style={[styles.container, compact ? styles.compactContainer : styles.bubbleContainer]}>
@@ -347,8 +371,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   bubbleContainer: {
-    minWidth: 205,
-    maxWidth: 260,
+    width: 224,
+    maxWidth: 268,
     paddingVertical: 2,
   },
   compactContainer: {
@@ -356,24 +380,28 @@ const styles = StyleSheet.create({
     minWidth: 160,
   },
   playButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   waveColumn: {
     flex: 1,
+    minWidth: 0,
     gap: 4,
   },
   waveformRow: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     height: 24,
     gap: 2.5,
   },
   waveBar: {
-    flex: 1,
+    width: 3,
     borderRadius: 999,
   },
   metaRow: {
