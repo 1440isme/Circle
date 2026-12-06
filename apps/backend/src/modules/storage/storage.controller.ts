@@ -97,9 +97,11 @@ export class StorageController {
       throw new ServiceUnavailableException(t.storage.momentSquareUnavailable);
     }
 
+    const isAudioUpload = dto.contentType.toLowerCase().startsWith('audio/');
     const isVideoUpload =
-      dto.contentType.toLowerCase().startsWith('video/') ||
-      /\.(mp4|mov|webm|m4v)$/i.test(dto.fileName);
+      !isAudioUpload &&
+      (dto.contentType.toLowerCase().startsWith('video/') ||
+        /\.(mp4|mov|webm|m4v)$/i.test(dto.fileName));
 
     const timing: MomentUploadTiming | undefined = dto.folder === 'moments' ? {} : undefined;
     let result: DirectUploadResponse;
@@ -189,7 +191,7 @@ export class StorageController {
     const file = this.storageService.getLocalFile(key);
     if (!file) throw new NotFoundException('Media file not found');
 
-    const inlineType = /^(?:image\/(?:avif|gif|heic|jpeg|png|webp)|video\/(?:mp4|webm|quicktime)|audio\/(?:aac|mpeg|mp4|ogg|wav|webm))$/;
+    const inlineType = /^(?:image\/(?:avif|gif|heic|jpeg|png|webp)|video\/(?:mp4|webm|quicktime)|audio\/(?:aac|m4a|x-m4a|mpeg|mp4|ogg|wav|webm))$/;
     const contentType = file.contentType.split(';')[0]?.trim().toLowerCase() ?? '';
     const inline = inlineType.test(contentType);
     res.setHeader('Content-Type', inline ? contentType : 'application/octet-stream');

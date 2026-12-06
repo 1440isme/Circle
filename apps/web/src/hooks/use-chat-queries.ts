@@ -383,6 +383,7 @@ export function useSendMessageMutation(channelId: string | null) {
         fileUrl: input.fileUrl || null,
         fileName: input.fileName || null,
         fileSize: input.fileSize || null,
+        audioDuration: input.audioDuration ?? null,
         replyToId: input.replyToId || null,
         sentAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),

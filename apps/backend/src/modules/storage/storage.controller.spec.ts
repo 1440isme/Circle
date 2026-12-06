@@ -77,6 +77,16 @@ describe('StorageController', () => {
     );
     expect(imageKit.assertCircleMember).toHaveBeenCalledWith('u1', 'c1', 'en');
     expect(vidRes.data.key).toBe('v.mp4');
+
+    // Voice audio .webm upload must NOT route to Cloudinary video transcoder
+    cloudinaryVideo.uploadVideo.mockClear();
+    const voiceRes = await ctrl.directUpload(
+      'u1',
+      { base64Data: 'aGVsbG8=', folder: 'attachments', circleId: 'c1', fileName: 'voice-1.webm', contentType: 'audio/webm;codecs=opus' } as any,
+      'en',
+    );
+    expect(cloudinaryVideo.uploadVideo).not.toHaveBeenCalled();
+    expect(voiceRes.data.key).toBe('m.jpg');
   });
 
   it('resolves moment delivery and circle attachment URLs', async () => {

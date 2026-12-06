@@ -85,7 +85,15 @@ import {
   Hash,
   Download,
   Play,
+  Square,
 } from 'lucide-react-native';
+import {
+  useAudioRecorder,
+  useAudioRecorderState,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+} from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
@@ -149,6 +157,7 @@ import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
+import { MobileVoiceMessagePlayer, formatMobileVoiceDuration } from './MobileVoiceMessagePlayer';
 import { MobileAlbumsView } from '../../components/tools/MobileAlbumsView';
 import { MobileCalendarView } from '../../components/tools/MobileCalendarView';
 import { MobileWheelView } from '../../components/tools/MobileWheelView';
@@ -925,8 +934,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
       typeof msg.content === 'string' &&
       msg.content.startsWith('[LOCATION_PIN]:'),
   );
+  const isVoiceMessage = Boolean(
+    msg.type === MessageType.VOICE && Boolean(msg.fileUrl),
+  );
   const isImageMessage = Boolean(
     msg.fileUrl &&
+      !isVoiceMessage &&
       !isCalendarEvent &&
       !isGroupPoll &&
       !isDocumentAttachment(msg.fileUrl, msg.fileName),
@@ -1246,8 +1259,20 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
               }}
               delayLongPress={280}
             >
-              {/* Image / Document / Moment Card Attachment */}
+              {/* Image / Document / Voice / Moment Card Attachment */}
               {Boolean(msg.fileUrl) && (() => {
+                if (isVoiceMessage) {
+                  return (
+                    <MobileVoiceMessagePlayer
+                      messageId={msg.id}
+                      src={attachment.url}
+                      resolveSrc={attachment.resolve}
+                      durationSeconds={msg.audioDuration}
+                      isSenderMe={isSenderMe}
+                      senderTextColor={senderTextColor}
+                    />
+                  );
+                }
                 const momentMeta = parseMomentReplyMetadata(
                   msg.fileName,
                   t.chat.defaultMemberName,
@@ -1876,6 +1901,23 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [selectedAttachment, setSelectedAttachment] = useState<ComposerAttachment | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [isEditingSubmitting, setIsEditingSubmitting] = useState(false);
+
+  // Voice message recording state (CHT-07)
+  const MAX_MOBILE_VOICE_SECONDS = 300;
+  const DEFAULT_MOBILE_WAVE = [10, 16, 12, 18, 14, 16, 11, 20, 14, 17, 12, 16, 10, 15, 13, 14];
+  const audioRecorder = useAudioRecorder({
+    ...RecordingPresets.HIGH_QUALITY,
+    isMeteringEnabled: true,
+  });
+  const recorderState = useAudioRecorderState(audioRecorder, 150);
+  const [voiceMode, setVoiceMode] = useState<'idle' | 'recording' | 'preview'>('idle');
+  const [recordingBars, setRecordingBars] = useState<number[]>(DEFAULT_MOBILE_WAVE);
+  const [recordedVoice, setRecordedVoice] = useState<{
+    uri: string;
+    durationSec: number;
+  } | null>(null);
+  const voiceStartTimeRef = useRef<number>(0);
+  const voiceStoppingRef = useRef<boolean>(false);
   const [previewingImageUrl, setPreviewingImageUrl] = useState<string | null>(null);
   const [previewFileName, setPreviewFileName] = useState<string>();
   const [previewFileError, setPreviewFileError] = useState<string | null>(null);
@@ -1900,6 +1942,156 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     };
   }, []);
+
+  // Update live metering bars and enforce 5-minute voice cap while recording
+  useEffect(() => {
+    if (voiceMode !== 'recording') return;
+    const elapsedSec = Math.floor((recorderState.durationMillis || 0) / 1000);
+    if (elapsedSec >= MAX_MOBILE_VOICE_SECONDS && !voiceStoppingRef.current) {
+      showChatNotice(t.chat.voiceMaxDurationReached, 'info');
+      void handleStopVoiceRecording('preview');
+      return;
+    }
+    if (typeof recorderState.metering === 'number') {
+      // Metering is typically in [-60, 0] dB
+      const norm = Math.max(0, Math.min(1, (recorderState.metering + 55) / 55));
+      const heightPx = Math.max(5, Math.min(22, Math.round(5 + norm * 17)));
+      setRecordingBars((prev) => [...prev.slice(1), heightPx]);
+    }
+  }, [voiceMode, recorderState.durationMillis, recorderState.metering]);
+
+  // Clean up active voice recording when switching channel or unmounting
+  useEffect(() => {
+    return () => {
+      if (audioRecorder.isRecording) {
+        audioRecorder.stop().catch(() => {});
+      }
+      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      setVoiceMode('idle');
+      setRecordedVoice(null);
+    };
+  }, [currentChannelId]);
+
+  const handleUploadAndSendVoice = async (uri: string, durationSec: number) => {
+    if (!currentChannelId || isUploadingMedia || sendMessageMutation.isPending) return;
+    const replyToId = replyingMessage?.id;
+    setIsUploadingMedia(true);
+    setReplyingMessage(null);
+    triggerSendHaptic();
+    try {
+      const fileName = `voice_${Date.now()}.m4a`;
+      const uploaded = await uploadMobileMedia({
+        folder: 'attachments',
+        circleId,
+        uri,
+        fileName,
+        contentType: 'audio/mp4',
+      });
+      setIsUploadingMedia(false);
+      await sendMessageMutation.mutateAsync({
+        type: MessageType.VOICE,
+        fileUrl: uploaded.publicUrl,
+        fileName,
+        audioDuration: Math.max(1, Math.round(durationSec)),
+        replyToId,
+      });
+      setRecordedVoice(null);
+      setVoiceMode('idle');
+      setRecordingBars(DEFAULT_MOBILE_WAVE);
+      isNearBottomRef.current = true;
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 50);
+    } catch (error) {
+      setIsUploadingMedia(false);
+      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
+    }
+  };
+
+  const handleStartVoiceRecording = async () => {
+    if (voiceMode !== 'idle' || isUploadingMedia || sendMessageMutation.isPending) return;
+    triggerLightHaptic();
+    setIsPlusMenuOpen(false);
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        showChatNotice(t.chat.voicePermissionDenied, 'error');
+        return;
+      }
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+      });
+      await audioRecorder.prepareToRecordAsync();
+      voiceStartTimeRef.current = Date.now();
+      voiceStoppingRef.current = false;
+      setRecordingBars(DEFAULT_MOBILE_WAVE);
+      audioRecorder.record();
+      setVoiceMode('recording');
+    } catch {
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      setVoiceMode('idle');
+      showChatNotice(t.chat.voiceRecordError, 'error');
+    }
+  };
+
+  const handleStopVoiceRecording = async (action: 'preview' | 'send' | 'cancel' = 'preview') => {
+    if (voiceStoppingRef.current) return;
+    voiceStoppingRef.current = true;
+    try {
+      const elapsedMs = Math.max(
+        recorderState.durationMillis || 0,
+        Date.now() - voiceStartTimeRef.current,
+      );
+      if (audioRecorder.isRecording) {
+        await audioRecorder.stop();
+      }
+      await setAudioModeAsync({
+        allowsRecording: false,
+        playsInSilentMode: true,
+      }).catch(() => {});
+
+      const recordedUri = audioRecorder.uri;
+
+      if (action === 'cancel') {
+        setVoiceMode('idle');
+        setRecordedVoice(null);
+        setRecordingBars(DEFAULT_MOBILE_WAVE);
+        return;
+      }
+
+      if (elapsedMs < 1000 || !recordedUri) {
+        setVoiceMode('idle');
+        setRecordedVoice(null);
+        setRecordingBars(DEFAULT_MOBILE_WAVE);
+        showChatNotice(t.chat.voiceTooShort, 'info');
+        return;
+      }
+
+      const durationSec = Math.max(1, Math.round(elapsedMs / 1000));
+      if (action === 'send') {
+        setVoiceMode('idle');
+        await handleUploadAndSendVoice(recordedUri, durationSec);
+        return;
+      }
+
+      setRecordedVoice({ uri: recordedUri, durationSec });
+      setVoiceMode('preview');
+    } catch {
+      setVoiceMode('idle');
+      setRecordedVoice(null);
+      showChatNotice(t.chat.voiceRecordError, 'error');
+    } finally {
+      voiceStoppingRef.current = false;
+    }
+  };
+
+  const handleDiscardRecordedVoice = () => {
+    triggerLightHaptic();
+    setRecordedVoice(null);
+    setVoiceMode('idle');
+    setRecordingBars(DEFAULT_MOBILE_WAVE);
+  };
 
   const previewParsed = useMemo(() => {
     if (!previewingImageUrl || previewFileName) return null;
@@ -3693,6 +3885,166 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
             {/* Apple-Style Separated Input Bar: Left Input Capsule + Right Standalone Action Button */}
             <View style={styles.composerRow}>
+              {voiceMode === 'recording' ? (
+                <>
+                  <View
+                    style={[
+                      styles.composerInputCapsule,
+                      {
+                        backgroundColor: isGlass
+                          ? (isDark ? 'rgba(24,24,28,0.94)' : 'rgba(255,255,255,0.96)')
+                          : colors.surface,
+                        borderColor: MOBILE_PALETTE.danger,
+                        paddingHorizontal: 10,
+                        gap: 8,
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => void handleStopVoiceRecording('cancel')}
+                      accessibilityLabel={t.chat.voiceCancelRecording}
+                      style={styles.capsuleIconBtn}
+                    >
+                      <Trash2 size={18} color={MOBILE_PALETTE.danger} />
+                    </TouchableOpacity>
+
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: MOBILE_PALETTE.danger,
+                        }}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '700',
+                          color: colors.text,
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {formatMobileVoiceDuration(Math.floor((recorderState.durationMillis || 0) / 1000))}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        height: 24,
+                        gap: 3,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {recordingBars.map((heightPx, idx) => (
+                        <View
+                          key={idx}
+                          style={{
+                            flex: 1,
+                            height: heightPx,
+                            borderRadius: 999,
+                            backgroundColor: MOBILE_PALETTE.danger,
+                            opacity: 0.78,
+                          }}
+                        />
+                      ))}
+                    </View>
+
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      onPress={() => void handleStopVoiceRecording('preview')}
+                      accessibilityLabel={t.chat.voiceStopRecording}
+                      style={[
+                        styles.capsuleIconBtn,
+                        {
+                          width: 30,
+                          height: 30,
+                          borderRadius: 15,
+                          backgroundColor: colors.wash,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        },
+                      ]}
+                    >
+                      <Square size={12} color={colors.text} fill={colors.text} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => void handleStopVoiceRecording('send')}
+                    disabled={isUploadingMedia || sendMessageMutation.isPending}
+                    style={[
+                      styles.standaloneActionBtn,
+                      { backgroundColor: activeCircleBubbleTheme.sendBtnBg },
+                    ]}
+                    accessibilityLabel={t.chat.voiceSendAction}
+                  >
+                    {isUploadingMedia || sendMessageMutation.isPending ? (
+                      <ActivityIndicator size="small" color={activeCircleBubbleTheme.sendBtnText} />
+                    ) : (
+                      <Send size={18} color={activeCircleBubbleTheme.sendBtnText} />
+                    )}
+                  </TouchableOpacity>
+                </>
+              ) : voiceMode === 'preview' && recordedVoice ? (
+                <>
+                  <View
+                    style={[
+                      styles.composerInputCapsule,
+                      {
+                        backgroundColor: isGlass
+                          ? (isDark ? 'rgba(24,24,28,0.94)' : 'rgba(255,255,255,0.96)')
+                          : colors.surface,
+                        borderColor: colors.primary,
+                        paddingHorizontal: 10,
+                        gap: 8,
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={handleDiscardRecordedVoice}
+                      disabled={isUploadingMedia || sendMessageMutation.isPending}
+                      accessibilityLabel={t.chat.voiceCancelRecording}
+                      style={styles.capsuleIconBtn}
+                    >
+                      <Trash2 size={18} color={MOBILE_PALETTE.danger} />
+                    </TouchableOpacity>
+
+                    <MobileVoiceMessagePlayer
+                      src={recordedVoice.uri}
+                      durationSeconds={recordedVoice.durationSec}
+                      isPreview
+                      compact
+                    />
+                  </View>
+
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() =>
+                      void handleUploadAndSendVoice(recordedVoice.uri, recordedVoice.durationSec)
+                    }
+                    disabled={isUploadingMedia || sendMessageMutation.isPending}
+                    style={[
+                      styles.standaloneActionBtn,
+                      { backgroundColor: activeCircleBubbleTheme.sendBtnBg },
+                    ]}
+                    accessibilityLabel={t.chat.voiceSendAction}
+                  >
+                    {isUploadingMedia || sendMessageMutation.isPending ? (
+                      <ActivityIndicator size="small" color={activeCircleBubbleTheme.sendBtnText} />
+                    ) : (
+                      <Send size={18} color={activeCircleBubbleTheme.sendBtnText} />
+                    )}
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
               {/* Left Input Capsule: (+) icon, Image icon, Text field, and Sticker/Emoji on far right */}
               <View
                 style={[
@@ -3798,10 +4150,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 onPress={
                   (editingMessage || messageInput.trim() || selectedAttachment)
                     ? handleSendMessage
-                    : () => {
-                        triggerLightHaptic();
-                        showChatNotice(t.chat.voiceMessageComingSoon, 'info');
-                      }
+                    : () => void handleStartVoiceRecording()
                 }
                 disabled={Boolean(
                   editingMessage
@@ -3849,6 +4198,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   <Mic size={20} color={colors.subtle} />
                 )}
               </TouchableOpacity>
+                </>
+              )}
             </View>
           </View>
         </View>

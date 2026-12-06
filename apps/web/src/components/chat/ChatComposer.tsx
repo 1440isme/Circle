@@ -11,6 +11,8 @@ import {
   Loader2,
   Plus,
   Mic,
+  Square,
+  Trash2,
   Pencil,
   Check,
   Vote,
@@ -36,6 +38,7 @@ import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { CreatePollChatModal } from './CreatePollChatModal';
 import { CreateEventChatModal } from './CreateEventChatModal';
 import { LiveWheelPickerModal } from './LiveWheelPickerModal';
+import { VoiceMessagePlayer, formatVoiceDuration } from './VoiceMessagePlayer';
 
 interface ChatComposerProps {
   circleId?: string;
@@ -60,6 +63,7 @@ interface ChatComposerProps {
     fileUrl?: string;
     fileName?: string;
     fileSize?: number;
+    audioDuration?: number;
     replyToId?: string;
   }) => Promise<void>;
   reportTyping: (isTyping: boolean) => void;
@@ -108,6 +112,28 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     isImage: boolean;
     isVideo: boolean;
   } | null>(null);
+
+  // Voice recording state (CHT-07)
+  const MAX_VOICE_DURATION_SEC = 300;
+  const DEFAULT_WAVE_BARS = [18, 28, 22, 34, 24, 30, 20, 36, 26, 32, 22, 28, 18, 30, 24, 26, 20, 24];
+  const [voiceMode, setVoiceMode] = useState<'idle' | 'recording' | 'preview'>('idle');
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [recordingBars, setRecordingBars] = useState<number[]>(DEFAULT_WAVE_BARS);
+  const [recordedVoice, setRecordedVoice] = useState<{
+    blob: Blob;
+    previewUrl: string;
+    durationSec: number;
+    mimeType: string;
+  } | null>(null);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingStartRef = useRef<number>(0);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const levelTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const voiceActionAfterStopRef = useRef<'preview' | 'send' | 'cancel'>('preview');
 
   const plusMenuRef = useRef<HTMLDivElement>(null);
 
@@ -241,6 +267,280 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       }
     };
   }, [attachedFile?.previewUrl]);
+
+  const cleanupVoiceResources = useCallback(() => {
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (levelTimerRef.current) {
+      clearInterval(levelTimerRef.current);
+      levelTimerRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
+  const clearRecordedVoice = useCallback(() => {
+    setRecordedVoice((prev) => {
+      if (prev?.previewUrl) {
+        URL.revokeObjectURL(prev.previewUrl);
+      }
+      return null;
+    });
+    setVoiceMode('idle');
+    setRecordingSeconds(0);
+    setRecordingBars(DEFAULT_WAVE_BARS);
+  }, []);
+
+  // Stop active recording & clear preview when switching channels or unmounting
+  useEffect(() => {
+    return () => {
+      voiceActionAfterStopRef.current = 'cancel';
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {}
+      }
+      mediaRecorderRef.current = null;
+      cleanupVoiceResources();
+      setRecordedVoice((prev) => {
+        if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+        return null;
+      });
+      setVoiceMode('idle');
+      setRecordingSeconds(0);
+    };
+  }, [channelId, cleanupVoiceResources]);
+
+  const uploadAndSendVoice = useCallback(
+    async (blob: Blob, durationSec: number, mimeType: string) => {
+      if (isSubmitting || isUploading) return;
+      if (blob.size > MAX_STORAGE_FILE_BYTES) {
+        setComposerNotice(t.chat.fileSizeLimit);
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        const cleanMime = (mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
+        const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
+          ? 'm4a'
+          : cleanMime.includes('ogg')
+          ? 'ogg'
+          : cleanMime.includes('wav')
+          ? 'wav'
+          : 'webm';
+        const fileName = `voice_${Date.now()}.${ext}`;
+        const voiceFile = new File([blob], fileName, { type: cleanMime });
+
+        const uploadRes = await uploadMedia({
+          folder: 'attachments',
+          circleId,
+          file: voiceFile,
+          fileName,
+        });
+
+        await onSendMessage({
+          type: MessageType.VOICE,
+          fileUrl: uploadRes.publicUrl,
+          fileName,
+          fileSize: voiceFile.size,
+          audioDuration: Math.max(1, Math.round(durationSec)),
+          replyToId: replyingMessage?.id,
+        });
+
+        clearRecordedVoice();
+        onCancelReply();
+      } catch (err: any) {
+        setComposerNotice(err?.message || t.chat.sendFailedAlert);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [
+      isSubmitting,
+      isUploading,
+      t.chat.fileSizeLimit,
+      t.chat.sendFailedAlert,
+      uploadMedia,
+      circleId,
+      onSendMessage,
+      replyingMessage?.id,
+      clearRecordedVoice,
+      onCancelReply,
+    ],
+  );
+
+  const stopVoiceRecording = useCallback((action: 'preview' | 'send' | 'cancel' = 'preview') => {
+    voiceActionAfterStopRef.current = action;
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== 'inactive') {
+      try {
+        recorder.stop();
+      } catch {
+        cleanupVoiceResources();
+        setVoiceMode('idle');
+      }
+    } else {
+      cleanupVoiceResources();
+      if (action === 'cancel') {
+        clearRecordedVoice();
+      } else {
+        setVoiceMode('idle');
+      }
+    }
+  }, [cleanupVoiceResources, clearRecordedVoice]);
+
+  const startVoiceRecording = useCallback(async () => {
+    if (voiceMode !== 'idle' || isSubmitting || isUploading) return;
+    if (
+      typeof window === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setComposerNotice(t.chat.voiceNotSupported);
+      return;
+    }
+
+    setComposerNotice(null);
+    setShowEmojiPicker(false);
+    setIsPlusMenuOpen(false);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const candidateTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4',
+      ];
+      const chosenType = candidateTypes.find((type) =>
+        typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(type),
+      );
+
+      const recorder = chosenType
+        ? new MediaRecorder(stream, { mimeType: chosenType })
+        : new MediaRecorder(stream);
+
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+      recordingStartRef.current = Date.now();
+      voiceActionAfterStopRef.current = 'preview';
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const elapsedMs = Date.now() - recordingStartRef.current;
+        const elapsedSec = elapsedMs / 1000;
+        const action = voiceActionAfterStopRef.current;
+        const mimeType = recorder.mimeType || chosenType || 'audio/webm';
+        const chunks = [...audioChunksRef.current];
+        audioChunksRef.current = [];
+        mediaRecorderRef.current = null;
+        cleanupVoiceResources();
+
+        if (action === 'cancel') {
+          setVoiceMode('idle');
+          setRecordingSeconds(0);
+          setRecordingBars(DEFAULT_WAVE_BARS);
+          return;
+        }
+
+        if (elapsedMs < 1000 || chunks.length === 0) {
+          setVoiceMode('idle');
+          setRecordingSeconds(0);
+          setRecordingBars(DEFAULT_WAVE_BARS);
+          setComposerNotice(t.chat.voiceTooShort);
+          return;
+        }
+
+        const blob = new Blob(chunks, { type: mimeType });
+        if (action === 'send') {
+          setVoiceMode('idle');
+          setRecordingSeconds(0);
+          void uploadAndSendVoice(blob, elapsedSec, mimeType);
+          return;
+        }
+
+        const previewUrl = URL.createObjectURL(blob);
+        setRecordedVoice({
+          blob,
+          previewUrl,
+          durationSec: Math.max(1, Math.round(elapsedSec)),
+          mimeType,
+        });
+        setVoiceMode('preview');
+      };
+
+      // Realtime waveform analyser
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const audioCtx = new AudioCtx();
+          const source = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 64;
+          source.connect(analyser);
+          audioCtxRef.current = audioCtx;
+          const dataArray = new Uint8Array(analyser.frequencyBinCount);
+          levelTimerRef.current = setInterval(() => {
+            analyser.getByteFrequencyData(dataArray);
+            const avg = dataArray.reduce((acc, v) => acc + v, 0) / Math.max(1, dataArray.length);
+            const normalized = Math.max(18, Math.min(100, Math.round((avg / 140) * 100)));
+            setRecordingBars((prev) => [...prev.slice(1), normalized]);
+          }, 80);
+        }
+      } catch {
+        // Fallback to static bars if Web Audio API is unavailable
+      }
+
+      recorder.start(200);
+      setRecordingSeconds(0);
+      setVoiceMode('recording');
+
+      recordingTimerRef.current = setInterval(() => {
+        const nextSec = Math.floor((Date.now() - recordingStartRef.current) / 1000);
+        setRecordingSeconds(nextSec);
+        if (nextSec >= MAX_VOICE_DURATION_SEC) {
+          setComposerNotice(t.chat.voiceMaxDurationReached);
+          stopVoiceRecording('preview');
+        }
+      }, 250);
+    } catch (err: any) {
+      cleanupVoiceResources();
+      setVoiceMode('idle');
+      const errName = err?.name || '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setComposerNotice(t.chat.voicePermissionDenied);
+      } else {
+        setComposerNotice(t.chat.voiceRecordError);
+      }
+    }
+  }, [
+    voiceMode,
+    isSubmitting,
+    isUploading,
+    t.chat.voiceNotSupported,
+    t.chat.voiceTooShort,
+    t.chat.voiceMaxDurationReached,
+    t.chat.voicePermissionDenied,
+    t.chat.voiceRecordError,
+    cleanupVoiceResources,
+    uploadAndSendVoice,
+    stopVoiceRecording,
+  ]);
 
   const handleClearAttachment = useCallback(() => {
     if (attachedFile?.previewUrl) {
@@ -718,6 +1018,111 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
       {/* Apple-Style Separated Input Bar: Left Input Capsule + Right Standalone Action Button */}
       <div className="flex items-center gap-2.5 w-full">
+        {voiceMode === 'recording' ? (
+          <>
+            <div
+              className="flex-1 flex items-center gap-2.5 rounded-full border border-red-400/50 dark:border-red-500/40 backdrop-blur-md bg-white/95 dark:bg-circle-dark-surface/95 px-3 py-1.5 min-h-[48px] shadow-2xs"
+              role="status"
+              aria-live="polite"
+            >
+              <button
+                type="button"
+                onClick={() => stopVoiceRecording('cancel')}
+                aria-label={t.chat.voiceCancelRecording}
+                title={t.chat.voiceCancelRecording}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-red-500 hover:bg-red-500/10 transition-colors shrink-0 cursor-pointer active:scale-95"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="h-2.5 w-2.5 rounded-full bg-red-500 animate-pulse" />
+                <span className="text-xs sm:text-sm font-semibold tabular-nums text-circle-charcoal dark:text-circle-dark-text">
+                  {formatVoiceDuration(recordingSeconds)}
+                </span>
+              </div>
+
+              <div className="flex flex-1 items-center gap-[3px] h-7 px-1 overflow-hidden">
+                {recordingBars.map((level, idx) => (
+                  <span
+                    key={idx}
+                    style={{ height: `${Math.max(5, Math.round(level * 0.24))}px` }}
+                    className="flex-1 rounded-full bg-red-500/75 dark:bg-red-400/80 transition-all duration-75"
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => stopVoiceRecording('preview')}
+                aria-label={t.chat.voiceStopRecording}
+                title={t.chat.voiceStopRecording}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-circle-wash dark:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-hairline dark:hover:bg-circle-dark-border transition-colors shrink-0 cursor-pointer active:scale-95"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => stopVoiceRecording('send')}
+              disabled={isSubmitting || isUploading}
+              className="flex h-12 w-12 items-center justify-center rounded-full shrink-0 transition-all active:scale-95 chat-composer-send-btn-active shadow-sm cursor-pointer"
+              aria-label={t.chat.voiceSendAction}
+              title={t.chat.voiceSendAction}
+            >
+              {isSubmitting || isUploading ? (
+                <Loader2 className="h-5 w-5 animate-spin text-current" />
+              ) : (
+                <Send className="h-5 w-5" />
+              )}
+            </button>
+          </>
+        ) : voiceMode === 'preview' && recordedVoice ? (
+          <>
+            <div className="flex-1 flex items-center gap-2 rounded-full border border-circle-primary/40 dark:border-circle-dark-primary/40 backdrop-blur-md bg-white/95 dark:bg-circle-dark-surface/95 px-3 py-1.5 min-h-[48px] shadow-2xs">
+              <button
+                type="button"
+                onClick={clearRecordedVoice}
+                disabled={isSubmitting || isUploading}
+                aria-label={t.chat.voiceCancelRecording}
+                title={t.chat.voiceCancelRecording}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-red-500 hover:bg-red-500/10 transition-colors shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+
+              <VoiceMessagePlayer
+                src={recordedVoice.previewUrl}
+                durationSeconds={recordedVoice.durationSec}
+                isPreview
+                compact
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                void uploadAndSendVoice(
+                  recordedVoice.blob,
+                  recordedVoice.durationSec,
+                  recordedVoice.mimeType,
+                )
+              }
+              disabled={isSubmitting || isUploading}
+              className="flex h-12 w-12 items-center justify-center rounded-full shrink-0 transition-all active:scale-95 chat-composer-send-btn-active shadow-sm cursor-pointer disabled:opacity-60"
+              aria-label={t.chat.voiceSendAction}
+              title={t.chat.voiceSendAction}
+            >
+              {isSubmitting || isUploading ? (
+                <Loader2 className="h-5 w-5 animate-spin text-current" />
+              ) : (
+                <Send className="h-5 w-5" />
+              )}
+            </button>
+          </>
+        ) : (
+          <>
         {/* Left Input Capsule: (+) icon, Image icon, Text field, and Sticker/Emoji on far right */}
         <div
           className="flex-1 flex items-center gap-2 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 px-3 py-1.5 min-h-[48px] transition-all shadow-2xs"
@@ -853,16 +1258,17 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           onClick={
             content.trim() || attachedFile
               ? handleSend
-              : () => setComposerNotice(t.chat.voiceMessageComingSoon)
+              : () => void startVoiceRecording()
           }
           disabled={(content.trim() || attachedFile) ? (isSubmitting || isUploading) : false}
-          className={`flex h-12 w-12 items-center justify-center rounded-full shrink-0 transition-all active:scale-95 ${
+          className={`flex h-12 w-12 items-center justify-center rounded-full shrink-0 transition-all active:scale-95 cursor-pointer ${
             editingMessage
               ? 'bg-amber-600 text-white shadow-sm hover:bg-amber-700'
               : content.trim() || attachedFile
               ? 'chat-composer-send-btn-active shadow-sm'
               : 'backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 border border-circle-hairline dark:border-circle-dark-hairline shadow-2xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas'
           }`}
+          aria-label={editingMessage ? t.chat.saveEdit : (content.trim() || attachedFile) ? t.chat.sendBtn : t.chat.recordVoiceMessage}
           title={editingMessage ? t.chat.saveEdit : (content.trim() || attachedFile) ? t.chat.sendBtn : t.chat.recordVoiceMessage}
         >
           {editingMessage ? (
@@ -881,6 +1287,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             <Mic className="h-5 w-5 text-circle-slate dark:text-circle-dark-muted" />
           )}
         </button>
+          </>
+        )}
       </div>
 
       {circleId && (

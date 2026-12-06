@@ -58,6 +58,7 @@ import { ChatPlanningCard, PlanningSheetMessagePayload } from './ChatPlanningCar
 import { ReportDialog } from '../moderation/ReportDialog';
 import { DeleteMessageModal } from './DeleteMessageModal';
 import { ReactionListModal } from './ReactionListModal';
+import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 
 interface MessageBubbleProps {
   message: MessageEntity;
@@ -297,6 +298,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     } catch {}
   }
 
+  const isVoiceMessage = Boolean(
+    message.type === MessageType.VOICE && Boolean(message.fileUrl),
+  );
   const isImageMessage = Boolean(isImageAttachment || isVideoAttachment || isMomentReply);
   const isFileMessage = Boolean(
     message.type === MessageType.FILE && !isImageAttachment && !isVideoAttachment && !isMomentReply && message.fileUrl,
@@ -696,6 +700,14 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               <Ban className="w-3.5 h-3.5 shrink-0" />
               <span>{t.chat.messageRecalled}</span>
             </div>
+          ) : isVoiceMessage ? (
+            <VoiceMessagePlayer
+              messageId={message.id}
+              src={attachment.url}
+              resolveSrc={attachment.resolve}
+              durationSeconds={message.audioDuration}
+              isSenderMe={isSenderMe}
+            />
           ) : isLocationPin && locationPinData ? (
             <ChatLocationCard
               lat={locationPinData.lat}

@@ -60,7 +60,7 @@ const storedExtensions = new Set([
   '.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.heic', '.heif',
   '.pdf', '.zip', '.rar', '.7z', '.txt', '.csv', '.json',
   '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
-  '.mp3', '.m4a', '.wav', '.mp4', '.mov', '.webm',
+  '.mp3', '.m4a', '.aac', '.ogg', '.wav', '.mp4', '.mov', '.webm',
 ]);
 
 @Injectable()
@@ -124,7 +124,8 @@ export class ImageKitStorageService {
     const dimensions = expectsJpeg ? readJpegDimensions(buffer) : null;
     if (expectsJpeg && !dimensions) throw new BadRequestException(locales[locale].storage.invalidFileType);
     const alreadySquare = dimensions?.width === SQUARE_MOMENT_SIZE && dimensions.height === SQUARE_MOMENT_SIZE;
-    const prepared = transcodableVideoExtensions.has(rawExtension)
+    const isAudioUpload = dto.contentType.toLowerCase().startsWith('audio/');
+    const prepared = !isAudioUpload && transcodableVideoExtensions.has(rawExtension)
       ? await this.transcodeVideoToMp4(buffer, rawExtension)
       : { buffer, extension: rawExtension };
     const uploadBuffer = prepared.buffer;
