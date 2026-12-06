@@ -9118,6 +9118,27 @@
   - **Error Description:** The first regression-test draft contained implicit parameter types.
   - **Root Cause:** The existing Prisma test double is untyped.
   - **Resolution / Fix:** Type the mock inputs explicitly and rerun the suite.
+## AI-0273: Add k6/Node latency benchmark, security audit evidence, and 6-stage CI/CD + Traefik VPS pipeline (#24)
+
+- **Date:** 2026-12-06 12:36:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE (Paseo)
+- **Model:** Gemini 4 Neon
+- **Related Issue:** #24
+- **Purpose:** Complete performance benchmarking (KPI-03), security/dependency audit documentation (TC2.4), and 6-stage CI/CD + Traefik HTTPS Docker deployment pipeline (TC2.6).
+- **Prompt Summary:** Continue Track C (#24) sequentially after Track A and Track B.
+- **Files Affected:**
+  - `tests/performance/api-latency.k6.js`, `tests/performance/run-benchmark.mjs`
+  - `docs/evidence/kpi-evidence/api-latency-benchmark.md`
+  - `docs/evidence/static-analysis/security-dependency-audit.md`
+  - `docs/evidence/cicd/ci-cd-architecture.md`
+  - `.github/workflows/ci-cd.yml`, `docker-compose.prod.yml`, `apps/backend/Dockerfile`, `apps/web/Dockerfile`
+- **AI-Generated Portion:** Benchmark scripts, audit reports, CI/CD workflow YAML, and Docker/Traefik production configs.
+- **Human Modifications:** Directed sequential execution of Track A -> B -> C.
+- **Verification Method:** Live API latency benchmark (500 reqs, 10 concurrency: p95 = 22.74 ms <= 80 ms, 963.4 req/s, 0 errors), full secret scan (848 files, 0 leaks), `npm audit --omit=dev`, `check-agent-map.sh`, pre-commit hooks.
+- **Official Source Checked:** `PROJECT_GOD.md` §35 (TC2.4, TC2.6, KPI-03), Traefik v3 Docker provider docs, GitHub Actions workflow syntax.
+- **Security & License Check:** Zero hardcoded secrets in Dockerfiles, compose, or workflow; all production secrets injected via required env vars (`:?required`) or GitHub Secrets.
+- **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** Pending
 
