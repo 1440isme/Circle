@@ -94,9 +94,11 @@ const THEME_PRESETS: Record<string, MobileThemeColors> = {
 
 const THEME_IDS = ['sunset', 'ocean', 'lavender', 'rose', 'mint'];
 
-const getMobileTheme = (id?: string | null): MobileThemeColors => {
+export const getMobileAnonymousTheme = (id?: string | null): MobileThemeColors => {
   return THEME_PRESETS[id || 'sunset'] || THEME_PRESETS.sunset!;
 };
+
+const getMobileTheme = getMobileAnonymousTheme;
 
 const getThemeName = (id: string, t: any): string => {
   switch (id) {

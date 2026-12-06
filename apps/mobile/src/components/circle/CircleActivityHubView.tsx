@@ -6,17 +6,18 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Image as RNImage,
+  RefreshControl,
+  Platform,
+  Modal,
+  useWindowDimensions,
 } from 'react-native';
+import { WebView } from 'react-native-webview';
 import { Text } from '../ui/UserTypography';
 import {
   Calendar,
   Clock,
   MapPin,
-  Check,
-  HelpCircle,
-  X,
   Camera,
-  MessageSquare,
   Vote,
   Sparkles,
   HeartHandshake,
@@ -24,31 +25,56 @@ import {
   Navigation,
   ChevronRight,
   Image as ImageIcon,
+  Pin,
+  Play,
+  Check,
+  HelpCircle,
+  X,
+  Heart,
   Plus,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { Button } from '../common/Button';
+import { hasPollEnded, isMomentVideoUrl, PROMINENT_QUICK_EMOJIS } from '@circle/shared';
+import {
+  AnonymousPostEntity,
+  CalendarEventEntity,
+  CircleMeetingPointEntity,
+  EventRsvpStatus,
+  GroupPollEntity,
+  LiveLocationEntity,
+  MessageEntity,
+  MomentEntity,
+  PlanningSheetEntity,
+} from '@circle/types';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { resolveMobileMediaUrl } from '../../services/api';
+import { getMobileSocket } from '../../services/socket';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getUpcomingCalendarEventsApi,
-  respondCalendarEventRsvpApi,
+  getAnonymousPostsApi,
+  getLiveLocationsApi,
+  getMeetingPointApi,
+  getPlanningSheetsApi,
   getPollsApi,
+  getUpcomingCalendarEventsApi,
+  reactAnonymousPostApi,
+  respondCalendarEventRsvpApi,
   votePollApi,
 } from '../../services/circle-tools.service';
 import {
   useCircleMomentsQuery,
-  useChannelMessagesQuery,
+  usePinnedMessagesQuery,
 } from '../../hooks/use-circle-queries';
-import {
-  CalendarEventEntity,
-  GroupPollEntity,
-  EventRsvpStatus,
-  MessageEntity,
-  MomentEntity,
-} from '@circle/types';
-import { getItem, setItem } from '../../services/storage';
+import { getPipCornerStyle, parseMomentPhotos } from '../moment/MomentsView';
+import { MomentVideoPlayer } from '../moment/MomentVideoPlayer';
+import { PinnedMessagesModal } from '../chat/PinnedMessagesModal';
+import { getMobileAnonymousTheme } from '../tools/MobileAnonymousView';
+import { Emoji } from '../ui/Emoji';
+import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
+import { MobileReactionListModal } from '../ui/MobileReactionListModal';
+import { Button } from '../common/Button';
 
 export type ToolKey =
   | 'album'
@@ -63,1178 +89,2036 @@ interface CircleActivityHubViewProps {
   circleName: string;
   defaultChannelId?: string | null;
   onOpenChat: () => void;
-  onOpenTool: (tool: ToolKey) => void;
+  onOpenTool: (tool: ToolKey, targetId?: string) => void;
   onOpenMoments: () => void;
-  onOpenEventContext?: (eventId: string) => void;
+  onOpenEventContext?: (eventId: string, eventStart?: string) => void;
+  onJumpToMessage?: (messageId: string) => void;
   topPadding: number;
   bottomPadding: number;
 }
 
+function toLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatEventDetailRange(
+  startStr: string,
+  endStr: string | null | undefined,
+  locale: string,
+): string {
+  const start = new Date(startStr);
+  if (Number.isNaN(start.getTime())) return '';
+  const intlLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
+  const timeFmt = new Intl.DateTimeFormat(intlLocale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const fullDateFmt = new Intl.DateTimeFormat(intlLocale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  const shortDateFmt = new Intl.DateTimeFormat(intlLocale, {
+    day: '2-digit',
+    month: '2-digit',
+  });
+
+  const startTimeText = timeFmt.format(start);
+  const startDateText = fullDateFmt.format(start);
+
+  if (!endStr) {
+    return `${startTimeText} · ${startDateText}`;
+  }
+  const end = new Date(endStr);
+  if (Number.isNaN(end.getTime()) || end.getTime() <= start.getTime()) {
+    return `${startTimeText} · ${startDateText}`;
+  }
+
+  const endTimeText = timeFmt.format(end);
+  const isSameDay = toLocalDateKey(start) === toLocalDateKey(end);
+  if (isSameDay) {
+    return `${startTimeText} – ${endTimeText} · ${startDateText}`;
+  }
+
+  const isSameYear = start.getFullYear() === end.getFullYear();
+  const startRangeDate = isSameYear ? shortDateFmt.format(start) : startDateText;
+  const endRangeDate = fullDateFmt.format(end);
+  return `${startTimeText} ${startRangeDate} – ${endTimeText} ${endRangeDate}`;
+}
+
+function formatShortRelativeTime(dateStr: string, locale: string, justNowLabel: string): string {
+  const ts = Date.parse(dateStr);
+  if (Number.isNaN(ts)) return '';
+  const diffSec = Math.floor((Date.now() - ts) / 1000);
+  if (diffSec < 60) return justNowLabel;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return locale === 'vi' ? `${diffMin}p` : `${diffMin}m`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return locale === 'vi' ? `${diffHour}g` : `${diffHour}h`;
+  return new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(ts));
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function buildLiveLocationsPreviewHtml(
+  locations: LiveLocationEntity[],
+  meetingPoint: CircleMeetingPointEntity | null,
+  isDark: boolean,
+  primaryHex: string,
+  surfaceHex: string,
+  elevatedHex: string,
+  coralHex: string,
+): string {
+  const tileUrl = isDark
+    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+  const markers = locations.map((loc) => {
+    const rawName =
+      loc.member?.nickname ||
+      loc.member?.user?.profile?.displayName ||
+      loc.member?.user?.email?.split('@')[0] ||
+      'M';
+    const rawAvatar = loc.member?.user?.profile?.avatarUrl;
+    const avatarUrl = rawAvatar ? resolveMobileMediaUrl(rawAvatar) : '';
+    return {
+      lat: Number(loc.latitude),
+      lng: Number(loc.longitude),
+      initials: getInitials(rawName),
+      avatarUrl,
+    };
+  });
+
+  const meetingJson = meetingPoint
+    ? JSON.stringify({
+        lat: Number(meetingPoint.latitude),
+        lng: Number(meetingPoint.longitude),
+      })
+    : 'null';
+
+  const markersJson = JSON.stringify(markers);
+  const bgHex = surfaceHex;
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${bgHex}; overflow: hidden; }
+    .leaflet-control-attribution, .leaflet-control-zoom { display: none !important; }
+    .pin {
+      width: 34px; height: 34px; border-radius: 17px;
+      border: 2.5px solid ${primaryHex};
+      background: ${elevatedHex};
+      box-shadow: 0 2px 8px rgba(0,0,0,0.28);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; font-family: -apple-system, sans-serif;
+      font-size: 11px; font-weight: 800; color: ${primaryHex};
+    }
+    .pin img { width: 100%; height: 100%; object-fit: cover; }
+    .mp-pin {
+      width: 26px; height: 26px; border-radius: 13px;
+      background: ${coralHex}; border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      display: flex; align-items: center; justify-content: center;
+      color: #FFFFFF; font-size: 12px; font-weight: 800;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    var markers = ${markersJson};
+    var meeting = ${meetingJson};
+    var map = L.map('map', {
+      zoomControl: false,
+      attributionControl: false,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      touchZoom: false,
+      boxZoom: false,
+      keyboard: false
+    });
+    L.tileLayer('${tileUrl}', { maxZoom: 18 }).addTo(map);
+    var latlngs = [];
+    markers.forEach(function(m) {
+      if (isNaN(m.lat) || isNaN(m.lng)) return;
+      latlngs.push([m.lat, m.lng]);
+      var inner = m.avatarUrl
+        ? '<img src="' + m.avatarUrl.replace(/"/g, '&quot;') + '" />'
+        : m.initials;
+      var icon = L.divIcon({
+        className: '',
+        html: '<div class="pin">' + inner + '</div>',
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+      L.marker([m.lat, m.lng], { icon: icon }).addTo(map);
+    });
+    if (meeting && !isNaN(meeting.lat) && !isNaN(meeting.lng)) {
+      latlngs.push([meeting.lat, meeting.lng]);
+      var mpIcon = L.divIcon({
+        className: '',
+        html: '<div class="mp-pin">★</div>',
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      });
+      L.marker([meeting.lat, meeting.lng], { icon: mpIcon }).addTo(map);
+    }
+    if (latlngs.length === 1) {
+      map.setView(latlngs[0], 15);
+    } else if (latlngs.length > 1) {
+      map.fitBounds(L.latLngBounds(latlngs), { padding: [32, 32], maxZoom: 15 });
+    } else {
+      map.setView([10.7769, 106.7009], 13);
+    }
+  </script>
+</body>
+</html>`;
+}
+
 export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   circleId,
-  circleName,
   defaultChannelId,
   onOpenChat,
   onOpenTool,
   onOpenMoments,
   onOpenEventContext,
+  onJumpToMessage,
   topPadding,
   bottomPadding,
 }) => {
-  const { colors } = useThemeStore();
+  const { colors, resolvedTheme } = useThemeStore();
+  const isDark = resolvedTheme === 'dark';
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
-  const { user } = useAuthStore();
-  const currentUserId = user?.id;
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const { width: screenWidth } = useWindowDimensions();
+  const isWideLayout = screenWidth >= 900;
 
-  // 1. Block: Upcoming Event State
-  const [upcomingEvents, setUpcomingEvents] = useState<CalendarEventEntity[]>([]);
-  const [isLoadingEvent, setIsLoadingEvent] = useState(false);
-  const [isEventLoadError, setIsEventLoadError] = useState(false);
-  const [userRsvpStatus, setUserRsvpStatus] = useState<string | null>(null);
-  const [isRsvping, setIsRsvping] = useState(false);
-  const [hasRsvpError, setHasRsvpError] = useState(false);
+  // Shared React Query caches
+  const {
+    data: moments = [],
+    isLoading: isLoadingMoments,
+    refetch: refetchMoments,
+  } = useCircleMomentsQuery(circleId, true);
 
-  // 2. Block: Recent Moments Query
-  const { data: moments = [], isLoading: isLoadingMoments } = useCircleMomentsQuery(circleId, true);
-  const [unseenMomentsCount, setUnseenMomentsCount] = useState(0);
-  const momentSeenAtStorageKey = `circle_home_moments_seen_at_${circleId}`;
-  const latestMoment = useMemo(
-    () =>
-      moments.reduce(
-        (latest: MomentEntity | null, moment: MomentEntity) =>
-          !latest || Date.parse(moment.createdAt) > Date.parse(latest.createdAt)
-            ? moment
-            : latest,
-        null,
-      ),
-    [moments],
-  );
-  const latestMomentTimestamp = latestMoment ? Date.parse(latestMoment.createdAt) : 0;
+  const {
+    data: pinnedMessages = [],
+    refetch: refetchPinned,
+  } = usePinnedMessagesQuery(defaultChannelId || null);
 
+  // Dashboard sections live in React Query caches (one key per section), so the
+  // hub shares cache state instead of keeping parallel local copies, and realtime
+  // events invalidate only the section they affect.
+  const queryClient = useQueryClient();
+  const hubKey = (section: string) => ['circle-hub', circleId, section] as const;
+
+  const {
+    data: upcomingEvents = [],
+    isLoading: isLoadingEvents,
+    isError: hasEventsError,
+    refetch: refetchEvents,
+  } = useQuery({
+    queryKey: hubKey('events'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getUpcomingCalendarEventsApi(circleId);
+      const nowMs = Date.now();
+      return (Array.isArray(res) ? res : [])
+        .filter((ev) => {
+          if (ev.isCancelled) return false;
+          const startMs = Date.parse(ev.startTime);
+          const endMs = ev.endTime ? Date.parse(ev.endTime) : startMs;
+          return !Number.isNaN(startMs) && Math.max(startMs, endMs) >= nowMs - 60 * 60 * 1000;
+        })
+        .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+    },
+  });
+
+  const {
+    data: openPolls = [],
+    isLoading: isLoadingPolls,
+    refetch: refetchPolls,
+  } = useQuery({
+    queryKey: hubKey('polls'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getPollsApi(circleId);
+      return (Array.isArray(res) ? res : []).filter(
+        (poll) => !poll.isClosed && !hasPollEnded(poll),
+      );
+    },
+  });
+
+  const {
+    data: activeLocations = [],
+    isLoading: isLoadingLocations,
+    refetch: refetchLocations,
+  } = useQuery({
+    queryKey: hubKey('locations'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getLiveLocationsApi(circleId);
+      // Backend already returns active, non-expired locations (same as MobileLocationView)
+      return (Array.isArray(res) ? res : []).filter(
+        (loc) =>
+          loc &&
+          loc.isActive !== false &&
+          Number.isFinite(Number(loc.latitude)) &&
+          Number.isFinite(Number(loc.longitude)),
+      );
+    },
+  });
+
+  const {
+    data: meetingPoint = null,
+    isLoading: isLoadingMeetingPoint,
+    refetch: refetchMeetingPoint,
+  } = useQuery({
+    queryKey: hubKey('meeting-point'),
+    enabled: !!circleId,
+    queryFn: async () => (await getMeetingPointApi(circleId)) ?? null,
+  });
+
+  const {
+    data: todayPlanningSheets = [],
+    isLoading: isLoadingPlanning,
+    refetch: refetchPlanning,
+  } = useQuery({
+    queryKey: hubKey('planning-sheets'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getPlanningSheetsApi(circleId);
+      const todayKey = toLocalDateKey(new Date());
+      return (Array.isArray(res) ? res : []).filter((sheet) => {
+        const createdKey = toLocalDateKey(new Date(sheet.createdAt));
+        const updatedKey = toLocalDateKey(new Date(sheet.updatedAt));
+        return createdKey === todayKey || updatedKey === todayKey;
+      });
+    },
+  });
+
+  const {
+    data: anonymousPosts = [],
+    isLoading: isLoadingAnonymous,
+    refetch: refetchAnonymous,
+  } = useQuery({
+    queryKey: hubKey('anonymous-posts'),
+    enabled: !!circleId,
+    queryFn: async () => {
+      const res = await getAnonymousPostsApi(circleId);
+      return (Array.isArray(res) ? [...res] : [])
+        .sort((a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt))
+        .slice(0, 3);
+    },
+  });
+
+  const isLoadingDashboard =
+    isLoadingEvents ||
+    isLoadingPolls ||
+    isLoadingLocations ||
+    isLoadingMeetingPoint ||
+    isLoadingPlanning ||
+    isLoadingAnonymous;
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isPinnedModalOpen, setIsPinnedModalOpen] = useState(false);
+
+  // Inline RSVP, Poll voting & Anonymous reactions state
+  const [rsvpMap, setRsvpMap] = useState<Record<string, EventRsvpStatus | null>>({});
+  const [rsvpingEventId, setRsvpingEventId] = useState<string | null>(null);
+  const [votingPollId, setVotingPollId] = useState<string | null>(null);
+  const [activeQuickReactionPostId, setActiveQuickReactionPostId] = useState<string | null>(null);
+  const [fullEmojiPostId, setFullEmojiPostId] = useState<string | null>(null);
+  const [reactorsPostId, setReactorsPostId] = useState<string | null>(null);
+
+  // Seed the viewer's RSVP state from the events cache whenever it refreshes
   useEffect(() => {
-    if (!latestMomentTimestamp) return;
+    if (!currentUserId) return;
+    const initialRsvp: Record<string, EventRsvpStatus | null> = {};
+    upcomingEvents.forEach((ev) => {
+      const mine = ev.rsvps?.find(
+        (r: any) => r.userId === currentUserId || r.creator?.userId === currentUserId,
+      );
+      initialRsvp[ev.id] = (mine?.status as EventRsvpStatus) ?? null;
+    });
+    setRsvpMap(initialRsvp);
+  }, [upcomingEvents, currentUserId]);
 
+  // Realtime Socket.IO sync: each event invalidates only its own dashboard section
+  useEffect(() => {
+    if (!circleId) return;
     let isMounted = true;
-    const updateUnseenCount = async () => {
-      try {
-        const lastSeenValue = await getItem(momentSeenAtStorageKey);
-        if (!isMounted) return;
+    let detach: (() => void) | undefined;
 
-        const lastSeenTimestamp = Number(lastSeenValue);
-        if (!lastSeenValue || !Number.isFinite(lastSeenTimestamp)) {
-          await setItem(momentSeenAtStorageKey, String(latestMomentTimestamp));
-          return;
-        }
-
-        setUnseenMomentsCount(
-          moments.filter(
-            (moment: MomentEntity) =>
-              moment.authorId !== currentUserId &&
-              Date.parse(moment.createdAt) > lastSeenTimestamp,
-          ).length,
-        );
-      } catch (error) {
-        console.error('Failed to load Circle moment view state:', error);
+    const invalidateFor = (eventName: string) => {
+      if (eventName.startsWith('circle:poll-')) {
+        void queryClient.invalidateQueries({ queryKey: hubKey('polls') });
+      } else if (eventName.startsWith('circle:calendar-event-')) {
+        void queryClient.invalidateQueries({ queryKey: hubKey('events') });
+      } else if (
+        eventName.startsWith('circle:location-') ||
+        eventName === 'circle:meeting-point-updated'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: hubKey('locations') });
+        void queryClient.invalidateQueries({ queryKey: hubKey('meeting-point') });
+      } else if (eventName === 'circle:anonymous-post-reaction-updated') {
+        void queryClient.invalidateQueries({ queryKey: hubKey('anonymous-posts') });
       }
     };
 
-    void updateUnseenCount();
+    void getMobileSocket().then((socket) => {
+      if (!isMounted || !socket) return;
+      const events = [
+        'circle:poll-voted',
+        'circle:poll-closed',
+        'circle:poll-deleted',
+        'circle:calendar-event-updated',
+        'circle:calendar-event-rsvp-updated',
+        'circle:location-updated',
+        'circle:location-stopped',
+        'circle:meeting-point-updated',
+        'circle:anonymous-post-reaction-updated',
+      ];
+      const handlers = new Map<string, (payload?: { circleId?: string }) => void>();
+      events.forEach((ev) => {
+        const handler = (payload?: { circleId?: string }) => {
+          if (!isMounted) return;
+          if (payload?.circleId && payload.circleId !== circleId) return;
+          invalidateFor(ev);
+        };
+        handlers.set(ev, handler);
+        socket.on(ev, handler);
+      });
+      detach = () => {
+        handlers.forEach((handler, ev) => socket.off(ev, handler));
+      };
+    });
+
     return () => {
       isMounted = false;
+      detach?.();
     };
-  }, [circleId, currentUserId, latestMomentTimestamp, momentSeenAtStorageKey, moments]);
+  }, [circleId, queryClient]);
 
-  const handleOpenMoments = async () => {
-    if (latestMomentTimestamp) {
-      try {
-        await setItem(
-          momentSeenAtStorageKey,
-          String(latestMomentTimestamp),
-        );
-        setUnseenMomentsCount(0);
-      } catch (error) {
-        console.error('Failed to save Circle moment view state:', error);
-      }
-    }
-    onOpenMoments();
-  };
-
-  // 3. Block: Chat Preview Query
-  const { data: chatData, isLoading: isLoadingChat } = useChannelMessagesQuery(
-    defaultChannelId || null,
-  );
-  const allMessages = useMemo(
-    () => chatData?.pages.flatMap((page) => page.messages || []) ?? [],
-    [chatData],
-  );
-  const recentMessages = allMessages.slice(0, 2);
-  const unreadMessagesCount = currentUserId
-    ? allMessages.filter((message: MessageEntity) => {
-        const isIncoming = message.sender?.userId !== currentUserId;
-        const hasReadReceipt =
-          message.readers?.some((reader) => reader.userId === currentUserId) ||
-          message.receipts?.some((receipt) => receipt.userId === currentUserId);
-        return isIncoming && !message.deletedAt && !hasReadReceipt;
-      }).length
-    : 0;
-
-  // 4. Block: Pending Polls State
-  const [activePoll, setActivePoll] = useState<GroupPollEntity | null>(null);
-  const [isLoadingPoll, setIsLoadingPoll] = useState(false);
-  const [isPollLoadError, setIsPollLoadError] = useState(false);
-  const [isVoting, setIsVoting] = useState(false);
-  const [hasVoteError, setHasVoteError] = useState(false);
-
-  // Load upcoming events
-  const loadUpcomingEvents = useCallback(async () => {
-    if (!circleId) return;
-    try {
-      setIsLoadingEvent(true);
-      setIsEventLoadError(false);
-      const data = await getUpcomingCalendarEventsApi(circleId);
-      if (Array.isArray(data)) {
-        setUpcomingEvents(data);
-        const firstEvent = data[0];
-        const myRsvp = firstEvent && currentUserId
-          ? firstEvent.rsvps?.find(
-            (r: any) => r.userId === currentUserId || r.creator?.userId === currentUserId,
-          )
-          : null;
-        setUserRsvpStatus(myRsvp?.status ?? null);
-      }
-    } catch {
-      setIsEventLoadError(true);
-    } finally {
-      setIsLoadingEvent(false);
-    }
-  }, [circleId, currentUserId]);
-
-  // Load active polls
-  const loadPolls = useCallback(async () => {
-    if (!circleId) return;
-    try {
-      setIsLoadingPoll(true);
-      setIsPollLoadError(false);
-      const data = await getPollsApi(circleId);
-      if (Array.isArray(data)) {
-        const openPoll = data.find((p) => !p.isClosed);
-        setActivePoll(openPoll || null);
-      }
-    } catch {
-      setIsPollLoadError(true);
-    } finally {
-      setIsLoadingPoll(false);
-    }
-  }, [circleId]);
-
-  useEffect(() => {
-    loadUpcomingEvents();
-    loadPolls();
-  }, [loadUpcomingEvents, loadPolls]);
-
-  // Handle inline RSVP
-  const handleRsvp = async (status: EventRsvpStatus) => {
-    if (!upcomingEvents[0] || isRsvping) return;
+  const handleRefresh = useCallback(async () => {
     Haptics.selectionAsync();
-    const eventId = upcomingEvents[0].id;
-    const prevStatus = userRsvpStatus;
-    setUserRsvpStatus(status);
-    setIsRsvping(true);
-    setHasRsvpError(false);
+    setIsRefreshing(true);
+    try {
+      await Promise.allSettled([
+        refetchEvents(),
+        refetchPolls(),
+        refetchLocations(),
+        refetchMeetingPoint(),
+        refetchPlanning(),
+        refetchAnonymous(),
+        refetchMoments(),
+        refetchPinned(),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [
+    refetchEvents,
+    refetchPolls,
+    refetchLocations,
+    refetchMeetingPoint,
+    refetchPlanning,
+    refetchAnonymous,
+    refetchMoments,
+    refetchPinned,
+  ]);
 
+  // Inline RSVP handler (realtime optimistic update, no pull-to-refresh flash)
+  const handleInlineRsvp = async (eventId: string, status: EventRsvpStatus) => {
+    if (rsvpingEventId) return;
+    Haptics.selectionAsync();
+    const prev = rsvpMap[eventId] ?? null;
+    setRsvpMap((curr) => ({ ...curr, [eventId]: status }));
+    setRsvpingEventId(eventId);
     try {
       await respondCalendarEventRsvpApi(circleId, eventId, { status });
-      await loadUpcomingEvents();
+      void queryClient.invalidateQueries({ queryKey: hubKey('events') });
     } catch {
-      setUserRsvpStatus(prevStatus);
-      setHasRsvpError(true);
+      setRsvpMap((curr) => ({ ...curr, [eventId]: prev }));
     } finally {
-      setIsRsvping(false);
+      setRsvpingEventId(null);
     }
   };
 
-  // Handle inline Vote
-  const handleVote = async (optionId: string) => {
-    if (!activePoll || isVoting) return;
+  // Inline Poll vote handler (realtime update without pull-to-refresh flash)
+  const handleInlineVote = async (pollId: string, optionId: string) => {
+    if (votingPollId) return;
     Haptics.selectionAsync();
-    setIsVoting(true);
-    setHasVoteError(false);
+    setVotingPollId(pollId);
     try {
-      const updated = await votePollApi(circleId, activePoll.id, { optionId });
+      const updated = await votePollApi(circleId, pollId, { optionId });
       if (updated) {
-        setActivePoll(updated);
+        queryClient.setQueryData<GroupPollEntity[]>(hubKey('polls'), (prev) =>
+          (prev ?? []).map((p) => (p.id === pollId ? updated : p)),
+        );
       }
     } catch {
-      setHasVoteError(true);
-      await loadPolls();
+      void queryClient.invalidateQueries({ queryKey: hubKey('polls') });
     } finally {
-      setIsVoting(false);
+      setVotingPollId(null);
     }
   };
 
-  const nearestEvent = upcomingEvents[0] || null;
+  // Inline Anonymous reaction handler (matches MobileAnonymousView)
+  const handleToggleAnonReaction = async (postId: string, emoji: string) => {
+    Haptics.selectionAsync();
+    setActiveQuickReactionPostId(null);
+    try {
+      const { myReactions, reactors } = await reactAnonymousPostApi(circleId, postId, emoji);
+      queryClient.setQueryData<AnonymousPostEntity[]>(hubKey('anonymous-posts'), (prev) =>
+        (prev ?? []).map((post) =>
+          post.id === postId
+            ? {
+                ...post,
+                reactions: myReactions,
+                reactors,
+              }
+            : post,
+        ),
+      );
+    } catch {
+      void queryClient.invalidateQueries({ queryKey: hubKey('anonymous-posts') });
+    }
+  };
 
-  const formatEventDay = (dateStr: string) =>
-    new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-      month: 'short',
-      day: 'numeric',
-    }).format(new Date(dateStr));
-  const formatEventTime = (dateStr: string) =>
-    new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-      timeStyle: 'short',
-    }).format(new Date(dateStr));
+  // 4 newest moments sorted newest first
+  const recentMoments = useMemo(() => {
+    return [...moments]
+      .sort((a: MomentEntity, b: MomentEntity) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .slice(0, 4);
+  }, [moments]);
 
-  return (
-    <ScrollView
-      contentContainerStyle={[
-        styles.scrollContainer,
-        {
-          paddingTop: topPadding + 14,
-          paddingBottom: bottomPadding + 88,
-        },
-      ]}
-      showsVerticalScrollIndicator={false}
-    >
-      {isLoadingEvent && (
-        <View style={[styles.hubBlockCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-          <View style={styles.inlineStateRow}>
-            <ActivityIndicator color={colors.primary} />
-            <Text style={{ color: colors.subtle }}>{t.home.upcomingSectionTitle}</Text>
+  // 3 nearest upcoming events (tagged Today if starting today, else Upcoming)
+  const featuredEvents = useMemo(() => {
+    const todayKey = toLocalDateKey(new Date());
+    return upcomingEvents.slice(0, 3).map((event) => ({
+      event,
+      isToday: toLocalDateKey(new Date(event.startTime)) === todayKey,
+    }));
+  }, [upcomingEvents]);
+
+  // Ongoing count
+  const hasLiveLocationCard = activeLocations.length > 0 || Boolean(meetingPoint);
+  const ongoingCount =
+    openPolls.length + (hasLiveLocationCard ? 1 : 0) + todayPlanningSheets.length;
+
+  // Live map HTML for active locations & meeting point
+  const liveMapHtml = useMemo(() => {
+    if (!hasLiveLocationCard) return '';
+    return buildLiveLocationsPreviewHtml(
+      activeLocations,
+      meetingPoint,
+      isDark,
+      colors.primary,
+      colors.surface,
+      colors.elevated,
+      colors.coral,
+    );
+  }, [hasLiveLocationCard, activeLocations, meetingPoint, isDark, colors.primary]);
+
+  const activeReactorsPost = useMemo(
+    () => anonymousPosts.find((p) => p.id === reactorsPostId) ?? null,
+    [anonymousPosts, reactorsPostId],
+  );
+
+  // Up to 2 pinned items
+  const topPinnedMessages = useMemo(
+    () => (Array.isArray(pinnedMessages) ? pinnedMessages.slice(0, 2) : []),
+    [pinnedMessages],
+  );
+
+  // Utilities grid items (unboxed bare colored icons + 2-line labels)
+  const utilityItems = useMemo(
+    () => [
+      { key: 'calendar' as ToolKey, label: t.composer.eventTitle, Icon: Calendar, color: colors.info },
+      { key: 'planning' as ToolKey, label: t.nav.planningSheet, Icon: FileSpreadsheet, color: colors.primary },
+      { key: 'poll' as ToolKey, label: t.nav.groupPoll, Icon: Vote, color: colors.warning },
+      { key: 'location' as ToolKey, label: t.nav.liveLocation, Icon: Navigation, color: colors.coral },
+      { key: 'album' as ToolKey, label: t.nav.photoAlbum, Icon: ImageIcon, color: colors.peach },
+      { key: 'anonymous' as ToolKey, label: t.nav.reflectionMailbox, Icon: HeartHandshake, color: colors.sage },
+    ],
+    [t, colors],
+  );
+
+  const handlePinnedTap = (messageId: string) => {
+    Haptics.selectionAsync();
+    if (onJumpToMessage) {
+      onJumpToMessage(messageId);
+    } else {
+      onOpenChat();
+    }
+  };
+
+  // --- SECTION RENDERERS ---
+
+  // Section 1: Pinned content (ABOVE Utilities, unboxed — no gray container box)
+  const pinnedSection =
+    topPinnedMessages.length > 0 ? (
+      <View style={styles.section}>
+        <View style={styles.sectionHeaderRow}>
+          <View style={styles.sectionTitleWithIcon}>
+            <Pin size={15} color={colors.primary} />
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {t.hub.pinnedSectionTitle}
+            </Text>
           </View>
-        </View>
-      )}
-      {isEventLoadError && (
-        <View style={[styles.hubBlockCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-          <Text style={{ color: colors.danger }}>{t.collab.loadEventsError}</Text>
-          <Button
-            title={t.common.retry}
-            onPress={() => void loadUpcomingEvents()}
-            variant="outline"
-            style={{ alignSelf: 'flex-start', minHeight: 44 }}
-          />
-        </View>
-      )}
-      {/* =========================================================================
-          BLOCK 1: SỰ KIỆN SẮP DIỄN RA (RSVP TẠI CHỖ — ẨN HOÀN TOÀN KHI RỖNG)
-         ========================================================================= */}
-      {nearestEvent && (
-        <View
-          style={[
-            styles.hubBlockCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.hairline,
-            },
-          ]}
-        >
-          <View style={styles.blockHeaderRow}>
-            <View style={styles.blockTitleWithIcon}>
-              <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
-                <Calendar size={15} color={colors.text} />
-              </View>
-              <Text style={[styles.blockTitleText, { color: colors.text }]}>
-                {t.home.upcomingSectionTitle}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => onOpenTool('calendar')}
-              style={styles.blockSeeAllBtn}
-            >
-              <Text style={[styles.blockSeeAllText, { color: colors.subtle }]}>
-                {t.home.upcomingEventsTitle}
-              </Text>
-              <ChevronRight size={13} color={colors.subtle} />
-            </TouchableOpacity>
-          </View>
-
           <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => onOpenTool('calendar')}
-            style={styles.eventSummary}
+            activeOpacity={0.7}
+            onPress={() => {
+              Haptics.selectionAsync();
+              setIsPinnedModalOpen(true);
+            }}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel={t.moments.viewAll}
           >
-            <View style={[styles.eventDateMark, { backgroundColor: colors.wash }]}>
-              <Calendar size={16} color={colors.text} />
-              <Text style={[styles.eventDateMarkText, { color: colors.text }]} numberOfLines={2}>
-                {formatEventDay(nearestEvent.startTime)}
-              </Text>
-            </View>
-            <View style={styles.eventSummaryText}>
-              <Text style={[styles.eventHeadline, { color: colors.text }]} numberOfLines={2}>
-                {nearestEvent.eventTitle || (nearestEvent as any).title}
-              </Text>
-              {nearestEvent.location ? (
-                <View style={styles.eventLocationRow}>
-                  <MapPin size={12} color={colors.subtle} />
-                  <Text style={[styles.eventLocationText, { color: colors.subtle }]} numberOfLines={1}>
-                    {nearestEvent.location}
-                  </Text>
-                </View>
-              ) : null}
-              <View style={styles.eventTimeRow}>
-                <Clock size={12} color={colors.subtle} />
-                <Text style={[styles.timePillText, { color: colors.subtle }]} numberOfLines={1}>
-                  {formatEventTime(nearestEvent.startTime)}
-                </Text>
-              </View>
-            </View>
+            <Text style={[styles.sectionLinkText, { color: colors.subtle }]}>
+              {t.moments.viewAll} ›
+            </Text>
           </TouchableOpacity>
-
-          {/* Interactive Inline RSVP Buttons (Thao tác ngay trên block) */}
-          <View style={[styles.rsvpActionRow, { borderColor: colors.hairline }]}>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={isRsvping}
-              accessibilityRole="button"
-              accessibilityLabel={t.collab.rsvpGoing}
-              accessibilityState={{ disabled: isRsvping, selected: userRsvpStatus === EventRsvpStatus.YES }}
-              onPress={() => handleRsvp(EventRsvpStatus.YES)}
-              style={[
-                styles.rsvpBtn,
-                userRsvpStatus === EventRsvpStatus.YES
-                  ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                  : { backgroundColor: colors.wash, borderColor: colors.hairline },
-              ]}
-            >
-              <Check
-                size={13}
-                color={userRsvpStatus === EventRsvpStatus.YES ? colors.onPrimary : colors.subtle}
-              />
-              <Text
-                style={[
-                  styles.rsvpBtnText,
-                  { color: userRsvpStatus === EventRsvpStatus.YES ? colors.onPrimary : colors.text },
-                ]}
-              >
-                {t.collab.rsvpGoing}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={isRsvping}
-              accessibilityRole="button"
-              accessibilityLabel={t.collab.rsvpMaybe}
-              accessibilityState={{ disabled: isRsvping, selected: userRsvpStatus === EventRsvpStatus.MAYBE }}
-              onPress={() => handleRsvp(EventRsvpStatus.MAYBE)}
-              style={[
-                styles.rsvpBtn,
-                userRsvpStatus === EventRsvpStatus.MAYBE
-                  ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                  : { backgroundColor: colors.wash, borderColor: colors.hairline },
-              ]}
-            >
-              <HelpCircle
-                size={13}
-                color={userRsvpStatus === EventRsvpStatus.MAYBE ? colors.onPrimary : colors.subtle}
-              />
-              <Text
-                style={[
-                  styles.rsvpBtnText,
-                  { color: userRsvpStatus === EventRsvpStatus.MAYBE ? colors.onPrimary : colors.text },
-                ]}
-              >
-                {t.collab.rsvpMaybe}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={isRsvping}
-              accessibilityRole="button"
-              accessibilityLabel={t.collab.rsvpDeclined}
-              accessibilityState={{ disabled: isRsvping, selected: userRsvpStatus === EventRsvpStatus.NO }}
-              onPress={() => handleRsvp(EventRsvpStatus.NO)}
-              style={[
-                styles.rsvpBtn,
-                userRsvpStatus === EventRsvpStatus.NO
-                  ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                  : { backgroundColor: colors.wash, borderColor: colors.hairline },
-              ]}
-            >
-              <X
-                size={13}
-                color={userRsvpStatus === EventRsvpStatus.NO ? colors.onPrimary : colors.subtle}
-              />
-              <Text
-                style={[
-                  styles.rsvpBtnText,
-                  { color: userRsvpStatus === EventRsvpStatus.NO ? colors.onPrimary : colors.text },
-                ]}
-              >
-                {t.collab.rsvpDeclined}
-              </Text>
-            </TouchableOpacity>
-          </View>
-          {hasRsvpError && (
-            <Text style={{ color: colors.danger }}>{t.collab.rsvpUpdateError}</Text>
-          )}
         </View>
-      )}
 
-      <View style={styles.bentoGrid}>
-        {/* Block 2: Latest Moment preview */}
-        <View
-          style={[
-            styles.hubBlockCard,
-            styles.bentoMomentCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.hairline,
-            },
-          ]}
-        >
-          <View style={styles.blockHeaderRow}>
-            <View style={styles.blockTitleWithIcon}>
-              <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
-                <Camera size={15} color={colors.text} />
-              </View>
-              <Text style={[styles.blockTitleText, { color: colors.text }]}>
-                {t.moments.title}
-              </Text>
-              {unseenMomentsCount > 0 && (
-                <View style={[styles.activityCountBadge, { backgroundColor: colors.wash }]}>
-                  <Text style={[styles.activityCountText, { color: colors.text }]}>
-                    {t.common.newCount.replace('{count}', String(unseenMomentsCount))}
-                  </Text>
-                </View>
-              )}
-            </View>
+        <View style={styles.pinnedUnboxedList}>
+          {topPinnedMessages.map((msg: MessageEntity, idx: number) => {
+            const previewText = msg.content?.trim()
+              ? msg.content.startsWith('[')
+                ? t.chat.sharedContentPreview
+                : msg.content
+              : t.chat.fileSelectedPrefix;
 
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => void handleOpenMoments()}
-              style={styles.blockSeeAllBtn}
-            >
-              <Text style={[styles.blockSeeAllText, { color: colors.subtle }]}>
-                {t.common.all}
-              </Text>
-              <ChevronRight size={13} color={colors.subtle} />
-            </TouchableOpacity>
-          </View>
-
-          {isLoadingMoments ? (
-            <View style={[styles.momentLoading, { backgroundColor: colors.wash }]}>
-              <ActivityIndicator size="small" color={colors.primary} />
-            </View>
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.9}
-              onPress={() => void handleOpenMoments()}
-              accessibilityRole="button"
-              accessibilityLabel={t.moments.title}
-              style={[styles.featuredMoment, { backgroundColor: colors.wash }]}
-            >
-              {latestMoment?.photoUrl ? (
-                <RNImage
-                  source={{ uri: latestMoment.photoUrl }}
-                  style={styles.featuredMomentImage}
-                />
-              ) : (
-                <View style={[styles.featuredMomentImage, styles.momentEmptyPreview]}>
-                  <Camera size={28} color={colors.subtle} />
+            return (
+              <TouchableOpacity
+                key={msg.id}
+                activeOpacity={0.72}
+                onPress={() => handlePinnedTap(msg.id)}
+                accessibilityRole="button"
+                style={[
+                  styles.pinnedUnboxedRow,
+                  idx > 0 && {
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderTopColor: colors.hairline,
+                  },
+                ]}
+              >
+                <View style={[styles.pinnedAccentBar, { backgroundColor: colors.primary }]} />
+                <View style={styles.pinnedRowBody}>
                   <Text
-                    style={[styles.momentEmptyText, { color: colors.subtle }]}
+                    style={[styles.pinnedPreview, { color: colors.text }]}
                     numberOfLines={2}
                   >
-                    {t.moments.emptyCircleTitle}
+                    {previewText}
                   </Text>
                 </View>
-              )}
-              {latestMoment && (
-                <View style={[styles.featuredMomentCaption, { backgroundColor: colors.sheetBg }]}>
-                  <Text
-                    style={[styles.featuredMomentAuthor, { color: colors.text }]}
-                    numberOfLines={1}
-                  >
-                    {latestMoment.author?.profile?.displayName || t.chat.defaultMemberName}
-                  </Text>
-                  <Text
-                    style={[styles.featuredMomentText, { color: colors.subtle }]}
-                    numberOfLines={1}
-                  >
-                    {latestMoment.caption || t.moments.title}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          )}
-
-          <View style={styles.momentFooter}>
-            <Text style={[styles.momentCountText, { color: colors.subtle }]} numberOfLines={1}>
-              {moments.length}{' '}
-              {t.moments.title.toLocaleLowerCase(locale === 'vi' ? 'vi-VN' : 'en-US')}
-            </Text>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => void handleOpenMoments()}
-              style={[styles.addMomentButton, { backgroundColor: `${colors.primary}14` }]}
-            >
-              <Plus size={15} color={colors.primary} />
-              <Text style={[styles.addMomentText, { color: colors.primary }]}>
-                {t.moments.addMoment}
-              </Text>
-            </TouchableOpacity>
-          </View>
+                <ChevronRight size={15} color={colors.subtle} style={{ opacity: 0.6 }} />
+              </TouchableOpacity>
+            );
+          })}
         </View>
+      </View>
+    ) : null;
 
-        {/* Block 3: Recent chat preview */}
-        <TouchableOpacity
-          activeOpacity={0.88}
-          onPress={onOpenChat}
-          style={[
-            styles.hubBlockCard,
-            styles.bentoChatCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.hairline,
-            },
-          ]}
-        >
-        <View style={styles.blockHeaderRow}>
-          <View style={styles.blockTitleWithIcon}>
-            <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
-              <MessageSquare size={15} color={colors.text} />
-            </View>
-            <Text style={[styles.blockTitleText, { color: colors.text }]}>
-              {t.chat.title}
-            </Text>
-            {unreadMessagesCount > 0 && (
-              <View style={[styles.activityCountBadge, { backgroundColor: colors.wash }]}>
-                <Text style={[styles.activityCountText, { color: colors.text }]}>
-                  {unreadMessagesCount}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          <View style={styles.blockSeeAllBtn}>
-            <Text style={[styles.blockSeeAllText, { color: colors.subtle }]}>
-              {t.nav.chatChannels}
-            </Text>
-            <ChevronRight size={13} color={colors.subtle} />
-          </View>
-        </View>
-
-        {/* Recent messages and server read receipts */}
-        {isLoadingChat ? (
-          <View style={styles.chatLoading}>
-            <ActivityIndicator size="small" color={colors.primary} />
-          </View>
-        ) : recentMessages.length > 0 ? (
-          <View style={styles.chatPreviewStack}>
-            {recentMessages.map((msg: any) => {
-              const senderName =
-                msg.sender?.user?.profile?.displayName ||
-                msg.sender?.nickname ||
-                msg.sender?.user?.email?.split('@')[0] ||
-                t.chat.defaultMemberName;
-              return (
-                <View
-                  key={msg.id}
-                  style={[
-                    styles.chatPreviewMessage,
-                    { backgroundColor: colors.wash },
-                  ]}
-                >
-                  <Text style={[styles.miniChatAuthor, { color: colors.subtle }]} numberOfLines={1}>
-                    {senderName}
-                  </Text>
-                  <Text style={[styles.miniChatContent, { color: colors.text }]} numberOfLines={2}>
-                    {msg.content?.startsWith('[')
-                      ? t.chat.sharedContentPreview
-                      : msg.content || t.chat.fileSelectedPrefix}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        ) : (
-          <View style={[styles.chatEmptyState, { backgroundColor: colors.wash }]}>
-            <MessageSquare size={17} color={colors.subtle} />
-            <Text style={[styles.chatEmptyText, { color: colors.subtle }]} numberOfLines={2}>
-              {t.chat.noMessagesYet}
-            </Text>
-          </View>
-        )}
-
-        <View style={styles.chatFooter}>
-          <Text style={[styles.chatUnreadHint, { color: colors.subtle }]} numberOfLines={1}>
-            {unreadMessagesCount > 0
-              ? t.common.unreadCount.replace('{count}', String(unreadMessagesCount))
-              : t.hub.openFullChat}
+  // Section 2: Utilities (unboxed colored icons + 2-line labels)
+  const utilitiesSection = (
+    <View style={styles.section}>
+      <View style={styles.sectionHeaderRow}>
+        <View style={styles.sectionTitleWithIcon}>
+          <Sparkles size={15} color={colors.text} />
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            {t.nav.groupTools}
           </Text>
-          <View style={[styles.chatOpenIcon, { backgroundColor: colors.primary }]}>
-            <ChevronRight size={15} color={colors.onPrimary} />
-          </View>
         </View>
-      </TouchableOpacity>
+      </View>
 
-      {/* =========================================================================
-          BLOCK 4: BỎ PHIẾU ĐANG CHỜ (BẦU TRỰC TIẾP TẠI CHỖ — ẨN KHI RỖNG)
-         ========================================================================= */}
-      {(isLoadingPoll || isPollLoadError) && (
-        <View style={[styles.hubBlockCard, styles.bentoPollCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-          {isLoadingPoll ? (
-            <View style={styles.inlineStateRow}>
-              <ActivityIndicator color={colors.primary} />
-              <Text style={{ color: colors.subtle }}>{t.collab.pollTitle}</Text>
-            </View>
-          ) : (
-            <>
-              <Text style={{ color: colors.danger }}>{t.collab.loadPollsError}</Text>
-              <Button
-                title={t.common.retry}
-                onPress={() => void loadPolls()}
-                variant="outline"
-                style={{ alignSelf: 'flex-start', minHeight: 44 }}
-              />
-            </>
-          )}
+      <View style={styles.utilitiesGrid}>
+        {utilityItems.map(({ key, label, Icon, color }) => (
+          <TouchableOpacity
+            key={key}
+            activeOpacity={0.7}
+            onPress={() => {
+              Haptics.selectionAsync();
+              onOpenTool(key);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            style={styles.utilityGridCell}
+          >
+            <Icon size={24} color={color} strokeWidth={2} />
+            <Text
+              numberOfLines={2}
+              ellipsizeMode="tail"
+              style={[styles.utilityGridLabel, { color: colors.text }]}
+            >
+              {label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+
+  // Section 3: Recent Moments (4 newest, with Dual-cam PiP overlay & Video support)
+  const momentsSection = (
+    <View style={styles.section}>
+      <View style={styles.sectionHeaderRow}>
+        <View style={styles.sectionTitleWithIcon}>
+          <Camera size={15} color={colors.text} />
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            {t.hub.recentMomentsTitle}
+          </Text>
         </View>
-      )}
-      {activePoll && (
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => {
+            Haptics.selectionAsync();
+            onOpenMoments();
+          }}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={t.moments.viewAll}
+        >
+          <Text style={[styles.sectionLinkText, { color: colors.subtle }]}>
+            {t.moments.viewAll} ›
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {isLoadingMoments ? (
         <View
           style={[
-            styles.hubBlockCard,
-            styles.bentoPollCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.hairline,
-            },
+            styles.compactCard,
+            styles.centerRow,
+            { backgroundColor: colors.surface, borderColor: colors.hairline },
           ]}
         >
-          <View style={styles.blockHeaderRow}>
-            <View style={styles.blockTitleWithIcon}>
-              <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
-                <Vote size={15} color={colors.text} />
-              </View>
-              <Text style={[styles.blockTitleText, { color: colors.text }]}>
-                {t.collab.pollTitle}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => onOpenTool('poll')}
-              style={styles.blockSeeAllBtn}
-            >
-              <Text style={[styles.blockSeeAllText, { color: colors.subtle }]}>
-                {t.common.all}
-              </Text>
-              <ChevronRight size={13} color={colors.subtle} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={[styles.pollQuestionTitle, { color: colors.text }]}>
-            {activePoll.question}
+          <ActivityIndicator size="small" color={colors.primary} />
+        </View>
+      ) : recentMoments.length === 0 ? (
+        <TouchableOpacity
+          activeOpacity={0.82}
+          onPress={() => {
+            Haptics.selectionAsync();
+            onOpenMoments();
+          }}
+          style={[
+            styles.compactCard,
+            styles.emptyMomentRow,
+            { backgroundColor: colors.surface, borderColor: colors.hairline },
+          ]}
+        >
+          <Camera size={18} color={colors.subtle} />
+          <Text style={[styles.emptyInlineText, { color: colors.subtle }]} numberOfLines={1}>
+            {t.moments.emptyCircleTitle}
           </Text>
-
-          {/* Inline Voting Options */}
-          <View style={styles.pollOptionsContainer}>
-            {activePoll.options?.slice(0, 3).map((opt: any, idx: number) => {
-              const voteCount = opt.voteCount || (opt.votes ? opt.votes.length : 0);
-              const totalVotes = activePoll.totalVotes || 1;
-              const pct = Math.round((voteCount / totalVotes) * 100) || 0;
-              const hasVotedThis =
-                activePoll.userVotedOptionId === opt.id ||
-                (activePoll.userVotedOptionIds && activePoll.userVotedOptionIds.includes(opt.id)) ||
-                opt.hasVoted ||
-                (opt.votes && opt.votes.some((v: any) => v.member?.userId === currentUserId || v.userId === currentUserId));
-
-              return (
-                <TouchableOpacity
-                  key={opt.id || idx}
-                  activeOpacity={0.8}
-                  onPress={() => handleVote(opt.id)}
-                  style={[
-                    styles.pollOptionBtn,
-                    {
-                      backgroundColor: hasVotedThis ? `${colors.primary}20` : colors.wash,
-                      borderColor: hasVotedThis ? colors.primary : colors.hairline,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.pollProgressFill,
-                      {
-                        width: `${pct}%`,
-                        backgroundColor: `${colors.primary}25`,
-                      },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.pollOptionLabel,
-                      {
-                        color: hasVotedThis ? colors.sage : colors.text,
-                        fontWeight: hasVotedThis ? '700' : '500',
-                      },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {opt.optionText || opt.text}
-                  </Text>
-                  <Text style={[styles.pollOptionPct, { color: colors.subtle }]}>
-                    {pct}%
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          {hasVoteError && (
-            <Text style={{ color: colors.danger }}>{t.collab.votePollError}</Text>
-          )}
+          <ChevronRight size={15} color={colors.subtle} />
+        </TouchableOpacity>
+      ) : (
+        <View style={styles.momentsStripRow}>
+          {recentMoments.map((moment: MomentEntity) => {
+            const { mainUrl, pipUrl, cornerIndex } = parseMomentPhotos(moment.photoUrl);
+            const isVideo = moment.mediaType === 'VIDEO' || isMomentVideoUrl(mainUrl);
+            return (
+              <TouchableOpacity
+                key={moment.id}
+                activeOpacity={0.85}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  onOpenMoments();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={moment.caption || t.moments.title}
+                style={[
+                  styles.momentThumbTile,
+                  recentMoments.length === 1 && styles.momentThumbSingle,
+                  { backgroundColor: colors.wash, borderColor: colors.hairline },
+                ]}
+              >
+                {mainUrl ? (
+                  isVideo ? (
+                    <>
+                      <MomentVideoPlayer
+                        uri={mainUrl}
+                        style={StyleSheet.absoluteFill}
+                        surfaceType="textureView"
+                        firstFrameOnly
+                      />
+                      <View style={styles.videoBadge}>
+                        <Play size={11} color="#FFFFFF" fill="#FFFFFF" />
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <RNImage
+                        source={{ uri: mainUrl }}
+                        style={StyleSheet.absoluteFill}
+                        resizeMode="cover"
+                      />
+                      {pipUrl ? (
+                        <View
+                          style={[
+                            styles.momentPipOverlay,
+                            getPipCornerStyle(cornerIndex, 4),
+                            { borderColor: colors.primary },
+                          ]}
+                        >
+                          <RNImage
+                            source={{ uri: pipUrl }}
+                            style={StyleSheet.absoluteFill}
+                            resizeMode="cover"
+                          />
+                        </View>
+                      ) : null}
+                    </>
+                  )
+                ) : (
+                  <View style={styles.momentFallbackBox}>
+                    <ImageIcon size={20} color={colors.subtle} />
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
         </View>
       )}
+    </View>
+  );
+
+  // Section 4: Events (1 Today + 1 Upcoming with inline RSVP buttons)
+  const upcomingEventsSection = (
+    <View style={styles.section}>
+      <View style={styles.sectionHeaderRow}>
+        <View style={styles.sectionTitleWithIcon}>
+          <Calendar size={15} color={colors.text} />
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            {t.home.upcomingSectionTitle}
+          </Text>
+        </View>
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => {
+            Haptics.selectionAsync();
+            onOpenTool('calendar');
+          }}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={t.moments.viewAll}
+        >
+          <Text style={[styles.sectionLinkText, { color: colors.subtle }]}>
+            {t.moments.viewAll} ›
+          </Text>
+        </TouchableOpacity>
       </View>
 
-      {/* =========================================================================
-          BLOCK 5: TIỆN ÍCH NHÓM (LƯỚI CÔNG CỤ HOẠT ĐỘNG)
-         ========================================================================= */}
-      <View
-        style={[
-          styles.hubBlockCard,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.hairline,
-          },
-        ]}
-      >
-        <View style={styles.blockHeaderRow}>
-          <View style={styles.blockTitleWithIcon}>
-            <View style={[styles.blockIconBubble, { backgroundColor: colors.wash }]}>
-              <Sparkles size={15} color={colors.text} />
-            </View>
-            <Text style={[styles.blockTitleText, { color: colors.text }]}>
-              {t.nav.groupTools}
+      {hasEventsError ? (
+        <View
+          style={[
+            styles.compactCard,
+            { backgroundColor: colors.surface, borderColor: colors.hairline, gap: 10 },
+          ]}
+        >
+          <Text style={{ color: colors.danger, fontSize: 13 }}>{t.collab.loadEventsError}</Text>
+          <Button
+            title={t.common.retry}
+            onPress={() => void refetchEvents()}
+            variant="outline"
+            style={{ alignSelf: 'flex-start', minHeight: 40 }}
+          />
+        </View>
+      ) : isLoadingDashboard && featuredEvents.length === 0 ? (
+        <View
+          style={[
+            styles.compactCard,
+            styles.centerRow,
+            { backgroundColor: colors.surface, borderColor: colors.hairline },
+          ]}
+        >
+          <ActivityIndicator size="small" color={colors.primary} />
+        </View>
+      ) : featuredEvents.length === 0 ? (
+        <View
+          style={[
+            styles.compactCard,
+            { backgroundColor: colors.surface, borderColor: colors.hairline },
+          ]}
+        >
+          <Text style={[styles.emptyInlineText, { color: colors.subtle, textAlign: 'center' }]}>
+            {t.hub.noUpcomingEvent}
+          </Text>
+        </View>
+      ) : (
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.eventCardsRail}
+        >
+          {featuredEvents.map(({ event, isToday }) => {
+            const myStatus = rsvpMap[event.id] ?? null;
+            const isBusy = rsvpingEventId === event.id;
+            const cardWidth =
+              featuredEvents.length === 1
+                ? Math.max(screenWidth - 32, 260)
+                : Math.min(screenWidth - 52, 300);
+            return (
+              <View
+                key={event.id}
+                style={[
+                  styles.eventCard,
+                  {
+                    width: cardWidth,
+                    backgroundColor: colors.surface,
+                    borderColor: colors.hairline,
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    if (onOpenEventContext) {
+                      onOpenEventContext(event.id, event.startTime);
+                    } else {
+                      onOpenTool('calendar', event.id);
+                    }
+                  }}
+                  style={styles.eventCardTop}
+                >
+                  <View style={styles.eventBadgeRow}>
+                    <View
+                      style={[
+                        styles.eventTagPill,
+                        {
+                          backgroundColor: isToday ? `${colors.primary}18` : colors.wash,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.eventTagText,
+                          { color: isToday ? colors.primary : colors.subtle },
+                        ]}
+                      >
+                        {isToday ? t.collab.today : t.home.upcomingSectionTitle}
+                      </Text>
+                    </View>
+                    <ChevronRight size={15} color={colors.subtle} style={{ opacity: 0.6 }} />
+                  </View>
+
+                  {/* 1. Event Title */}
+                  <Text
+                    style={[styles.eventCardTitle, { color: colors.text }]}
+                    numberOfLines={1}
+                  >
+                    {event.eventTitle || (event as any).title}
+                  </Text>
+
+                  {/* 2. Address / Location */}
+                  {event.location ? (
+                    <View style={styles.metaInlineRow}>
+                      <MapPin size={12} color={colors.subtle} />
+                      <Text
+                        style={[styles.metaInlineText, { color: colors.subtle }]}
+                        numberOfLines={1}
+                      >
+                        {event.location}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {/* 3. Full Date & Time Range (matches Event Detail) */}
+                  <View style={styles.metaInlineRow}>
+                    <Clock size={12} color={colors.primary} />
+                    <Text
+                      style={[styles.metaInlineText, { color: colors.subtle }]}
+                      numberOfLines={1}
+                    >
+                      {formatEventDetailRange(event.startTime, event.endTime, locale)}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                {/* Inline RSVP Voting Row */}
+                <View style={[styles.rsvpRow, { borderTopColor: colors.hairline }]}>
+                  {[
+                    { status: EventRsvpStatus.YES, label: t.collab.rsvpGoing, Icon: Check },
+                    { status: EventRsvpStatus.MAYBE, label: t.collab.rsvpMaybe, Icon: HelpCircle },
+                    { status: EventRsvpStatus.NO, label: t.collab.rsvpDeclined, Icon: X },
+                  ].map(({ status, label, Icon }) => {
+                    const selected = myStatus === status;
+                    return (
+                      <TouchableOpacity
+                        key={status}
+                        activeOpacity={0.8}
+                        disabled={isBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel={label}
+                        accessibilityState={{ selected, disabled: isBusy }}
+                        onPress={() => void handleInlineRsvp(event.id, status)}
+                        style={[
+                          styles.rsvpChip,
+                          selected
+                            ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                            : { backgroundColor: colors.wash, borderColor: colors.hairline },
+                        ]}
+                      >
+                        <Icon size={12} color={selected ? colors.onPrimary : colors.subtle} />
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.rsvpChipText,
+                            { color: selected ? colors.onPrimary : colors.text },
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
+    </View>
+  );
+
+  // Section 5: Ongoing Activities (Interactive Poll cards, Live Map Preview, Today's Planning Sheets)
+  const ongoingSection =
+    ongoingCount > 0 ? (
+      <View style={styles.section}>
+        <View style={styles.sectionHeaderRow}>
+          <View style={styles.sectionTitleWithIcon}>
+            <Vote size={15} color={colors.text} />
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {t.hub.ongoingSectionTitle}
             </Text>
+            <View style={[styles.countPill, { backgroundColor: colors.wash }]}>
+              <Text style={[styles.countPillText, { color: colors.text }]}>{ongoingCount}</Text>
+            </View>
           </View>
         </View>
 
-        <View style={styles.toolsShortcutGrid}>
-          {/* Lịch & Sự kiện */}
-          <TouchableOpacity
-            activeOpacity={0.78}
-            onPress={() => onOpenTool('calendar')}
-            style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
-          >
-            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
-              <Calendar size={18} color={colors.text} />
-            </View>
-            <Text style={[styles.toolGridLabel, { color: colors.text }]}>
-              {locale === 'vi' ? 'Lịch nhóm' : 'Calendar'}
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.ongoingCardsStack}>
+          {/* A. Interactive Poll Cards */}
+          {openPolls.map((poll) => {
+            const totalVotes = poll.totalVotes || 0;
+            const isVotingThis = votingPollId === poll.id;
+            return (
+              <View
+                key={`poll:${poll.id}`}
+                style={[
+                  styles.pollCard,
+                  { backgroundColor: colors.surface, borderColor: colors.hairline },
+                ]}
+              >
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    onOpenTool('poll', poll.id);
+                  }}
+                  style={styles.pollCardHeader}
+                >
+                  <View style={styles.pollTitleRow}>
+                    <Vote size={15} color={colors.warning} />
+                    <Text
+                      style={[styles.pollQuestionText, { color: colors.text }]}
+                      numberOfLines={2}
+                    >
+                      {poll.question}
+                    </Text>
+                  </View>
+                  <ChevronRight size={15} color={colors.subtle} style={{ opacity: 0.6 }} />
+                </TouchableOpacity>
 
-          {/* Bảng Kế hoạch */}
-          <TouchableOpacity
-            activeOpacity={0.78}
-            onPress={() => onOpenTool('planning')}
-            style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
-          >
-            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
-              <FileSpreadsheet size={18} color={colors.text} />
-            </View>
-            <Text style={[styles.toolGridLabel, { color: colors.text }]}>
-              {t.nav.planningSheet}
-            </Text>
-          </TouchableOpacity>
+                <View style={styles.pollOptionsList}>
+                  {poll.options?.slice(0, 4).map((opt: any, idx: number) => {
+                    const optVotes = opt.voteCount ?? (opt.votes ? opt.votes.length : 0);
+                    const pct = totalVotes > 0 ? Math.round((optVotes / totalVotes) * 100) : 0;
+                    const hasVotedThis =
+                      poll.userVotedOptionId === opt.id ||
+                      (Array.isArray((poll as any).userVotedOptionIds) &&
+                        (poll as any).userVotedOptionIds.includes(opt.id)) ||
+                      opt.hasVoted ||
+                      (Array.isArray(opt.votes) &&
+                        opt.votes.some(
+                          (v: any) => v.member?.userId === currentUserId || v.userId === currentUserId,
+                        ));
 
-          {/* Bình chọn */}
-          <TouchableOpacity
-            activeOpacity={0.78}
-            onPress={() => onOpenTool('poll')}
-            style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
-          >
-            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
-              <Vote size={18} color={colors.text} />
-            </View>
-            <Text style={[styles.toolGridLabel, { color: colors.text }]}>
-              {t.nav.groupPoll}
-            </Text>
-          </TouchableOpacity>
+                    return (
+                      <TouchableOpacity
+                        key={opt.id || idx}
+                        activeOpacity={0.8}
+                        disabled={isVotingThis}
+                        onPress={() => void handleInlineVote(poll.id, opt.id)}
+                        style={[
+                          styles.pollOptionBtn,
+                          {
+                            backgroundColor: hasVotedThis ? `${colors.primary}18` : colors.wash,
+                            borderColor: hasVotedThis ? colors.primary : colors.hairline,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.pollProgressBar,
+                            {
+                              width: `${pct}%`,
+                              backgroundColor: `${colors.primary}22`,
+                            },
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.pollOptionLabel,
+                            {
+                              color: hasVotedThis ? colors.primary : colors.text,
+                              fontWeight: hasVotedThis ? '700' : '500',
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {opt.optionText || opt.text}
+                        </Text>
+                        <Text style={[styles.pollOptionPct, { color: colors.subtle }]}>
+                          {pct}%
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
 
-          {/* Vị trí */}
-          <TouchableOpacity
-            activeOpacity={0.78}
-            onPress={() => onOpenTool('location')}
-            style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
-          >
-            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
-              <Navigation size={18} color={colors.text} />
-            </View>
-            <Text style={[styles.toolGridLabel, { color: colors.text }]}>
-              {t.nav.liveLocation}
-            </Text>
-          </TouchableOpacity>
+                <Text style={[styles.pollFooterMeta, { color: colors.subtle }]}>
+                  {t.hub.voteCount.replace('{count}', String(totalVotes))}
+                </Text>
+              </View>
+            );
+          })}
 
-          {/* Album */}
-          <TouchableOpacity
-            activeOpacity={0.78}
-            onPress={() => onOpenTool('album')}
-            style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
-          >
-            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
-              <ImageIcon size={18} color={colors.text} />
-            </View>
-            <Text style={[styles.toolGridLabel, { color: colors.text }]}>
-              {t.nav.photoAlbum}
-            </Text>
-          </TouchableOpacity>
+          {/* B. Live Location Sharing Map Preview showing all active members & meeting point */}
+          {hasLiveLocationCard ? (
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => {
+                Haptics.selectionAsync();
+                onOpenTool('location');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t.nav.liveLocation}
+              style={[
+                styles.liveMapCard,
+                { backgroundColor: colors.surface, borderColor: colors.hairline },
+              ]}
+            >
+              <View pointerEvents="none" style={styles.liveMapFrame}>
+                {Platform.OS === 'web' ? (
+                  <View style={[styles.liveMapWebFallback, { backgroundColor: colors.wash }]}>
+                    <Navigation size={22} color={colors.coral} />
+                  </View>
+                ) : (
+                  <WebView
+                    key={`${activeLocations.length}-${meetingPoint?.id || 'none'}-${isDark ? 'd' : 'l'}`}
+                    source={{ html: liveMapHtml }}
+                    style={StyleSheet.absoluteFill}
+                    scrollEnabled={false}
+                    javaScriptEnabled={true}
+                    domStorageEnabled={true}
+                    originWhitelist={['*']}
+                  />
+                )}
+              </View>
+              <View style={styles.liveMapOverlayFooter}>
+                <View
+                  style={[
+                    styles.liveMapBadge,
+                    { backgroundColor: colors.surface, borderColor: colors.hairline },
+                  ]}
+                >
+                  <Navigation size={13} color={colors.coral} />
+                  <Text
+                    style={[styles.liveMapBadgeText, { color: colors.text }]}
+                    numberOfLines={1}
+                  >
+                    {activeLocations.length > 0
+                      ? t.hub.liveLocationSharingCount.replace(
+                          '{count}',
+                          String(activeLocations.length),
+                        )
+                      : meetingPoint?.title || t.nav.liveLocation}
+                  </Text>
+                  <ChevronRight size={14} color={colors.subtle} />
+                </View>
+              </View>
+            </TouchableOpacity>
+          ) : null}
 
-          {/* Điều muốn nói */}
-          <TouchableOpacity
-            activeOpacity={0.78}
-            onPress={() => onOpenTool('anonymous')}
-            style={[styles.toolGridItem, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
-          >
-            <View style={[styles.toolIconFrame, { backgroundColor: colors.surface }]}>
-              <HeartHandshake size={18} color={colors.text} />
+          {/* C. Today's Planning Sheets */}
+          {todayPlanningSheets.length > 0 ? (
+            <View
+              style={[
+                styles.listCard,
+                { backgroundColor: colors.surface, borderColor: colors.hairline },
+              ]}
+            >
+              {todayPlanningSheets.map((sheet, idx) => {
+                const taskCount = Array.isArray(sheet.rows) ? sheet.rows.length : 0;
+                return (
+                  <TouchableOpacity
+                    key={`planning:${sheet.id}`}
+                    activeOpacity={0.78}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      onOpenTool('planning', sheet.id);
+                    }}
+                    accessibilityRole="button"
+                    style={[
+                      styles.ongoingRow,
+                      idx > 0 && {
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderTopColor: colors.hairline,
+                      },
+                    ]}
+                  >
+                    <FileSpreadsheet size={17} color={colors.primary} />
+                    <View style={styles.ongoingRowBody}>
+                      <Text
+                        style={[styles.ongoingRowTitle, { color: colors.text }]}
+                        numberOfLines={1}
+                      >
+                        {sheet.title}
+                      </Text>
+                      <Text
+                        style={[styles.ongoingRowMeta, { color: colors.subtle }]}
+                        numberOfLines={1}
+                      >
+                        {t.hub.planningTasksCount.replace('{count}', String(taskCount))}
+                      </Text>
+                    </View>
+                    <ChevronRight size={15} color={colors.subtle} style={{ opacity: 0.6 }} />
+                  </TouchableOpacity>
+                );
+              })}
             </View>
-            <Text style={[styles.toolGridLabel, { color: colors.text }]}>
-              {t.nav.reflectionMailbox}
-            </Text>
-          </TouchableOpacity>
+          ) : null}
         </View>
       </View>
-    </ScrollView>
+    ) : null;
+
+  // Section 6: Words Unsaid (3 newest themed cards matching MobileAnonymousView + CTA)
+  const anonymousSection = (
+    <View style={styles.section}>
+      <View style={styles.sectionHeaderRow}>
+        <View style={styles.sectionTitleWithIcon}>
+          <HeartHandshake size={15} color={colors.text} />
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            {t.collab.anonymousTitle}
+          </Text>
+        </View>
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => {
+            Haptics.selectionAsync();
+            onOpenTool('anonymous');
+          }}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={t.moments.viewAll}
+        >
+          <Text style={[styles.sectionLinkText, { color: colors.subtle }]}>
+            {t.moments.viewAll} ›
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.anonCardsStack}>
+        {anonymousPosts.length === 0 ? (
+          <View
+            style={[
+              styles.compactCard,
+              { backgroundColor: colors.surface, borderColor: colors.hairline },
+            ]}
+          >
+            <Text style={[styles.emptyInlineText, { color: colors.subtle, textAlign: 'center' }]}>
+              {t.hub.noAnonymousNotesYet}
+            </Text>
+          </View>
+        ) : (
+          anonymousPosts.map((post) => {
+            const th = getMobileAnonymousTheme(post.cardTheme);
+            const reactors = post.reactors ?? [];
+            const myReaction = post.reactions?.find((reaction) => reaction.userReacted);
+            return (
+              <View
+                key={post.id}
+                style={[
+                  styles.anonThemedCard,
+                  { backgroundColor: th.bg, borderColor: th.border },
+                ]}
+              >
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    onOpenTool('anonymous');
+                  }}
+                  style={styles.anonCardBodyTap}
+                >
+                  <View style={styles.anonCardHeader}>
+                    <View style={[styles.anonTagPill, { backgroundColor: th.tagBg }]}>
+                      <Text style={[styles.anonTagText, { color: th.tagText }]}>
+                        {t.hub.anonymousLabel}
+                      </Text>
+                    </View>
+                    <Text style={[styles.anonCardTime, { color: th.tagText }]}>
+                      {formatShortRelativeTime(post.postedAt, locale, t.moments.justNow)}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[styles.anonCardContent, { color: th.text }]}
+                    numberOfLines={3}
+                  >
+                    {post.content}
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Interactive Reactions Footer (matches MobileAnonymousView) */}
+                <View style={styles.anonCardFooter}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => void handleToggleAnonReaction(post.id, myReaction?.emoji || '❤️')}
+                    onLongPress={() => setActiveQuickReactionPostId(post.id)}
+                    delayLongPress={250}
+                    hitSlop={8}
+                    style={styles.anonReactionBtn}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: Boolean(myReaction) }}
+                    accessibilityLabel={
+                      myReaction
+                        ? t.moments.removeOwnReaction.replace('{emoji}', myReaction.emoji)
+                        : t.moments.reactWithHeart
+                    }
+                  >
+                    {myReaction ? (
+                      <Emoji emoji={myReaction.emoji} size={18} />
+                    ) : (
+                      <Heart size={18} color={th.tagText} />
+                    )}
+                  </TouchableOpacity>
+
+                  {reactors.length > 0 && (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={t.moments.viewReactions}
+                      activeOpacity={0.75}
+                      onPress={() => setReactorsPostId(post.id)}
+                      style={styles.anonReactorPreview}
+                    >
+                      {reactors.slice(0, 5).map(({ id, name, avatarUrl, emoji }, index) => (
+                        <View
+                          key={id}
+                          style={[
+                            styles.anonReactorItem,
+                            { marginLeft: index ? -8 : 0, zIndex: 6 - index },
+                          ]}
+                        >
+                          <View style={styles.anonReactorAvatar}>
+                            {avatarUrl ? (
+                              <RNImage
+                                source={{ uri: resolveMobileMediaUrl(avatarUrl) }}
+                                resizeMode="cover"
+                                style={StyleSheet.absoluteFill}
+                              />
+                            ) : (
+                              <Text style={styles.anonReactorInitial}>
+                                {(name || t.moments.defaultAuthorName).slice(0, 2).toUpperCase()}
+                              </Text>
+                            )}
+                          </View>
+                          <View style={styles.anonReactorEmojiBadge}>
+                            <Emoji emoji={emoji} size={10} />
+                          </View>
+                        </View>
+                      ))}
+                      {reactors.length > 5 && (
+                        <View style={[styles.anonReactorAvatar, styles.anonReactorMore]}>
+                          <Text style={styles.anonReactorMoreLabel}>+{reactors.length - 5}</Text>
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            );
+          })
+        )}
+      </View>
+    </View>
+  );
+
+  return (
+    <>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContainer,
+          {
+            paddingTop: topPadding + 12,
+            paddingBottom: bottomPadding + 80,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => void handleRefresh()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        {isWideLayout ? (
+          <View style={styles.twoColumnLayout}>
+            <View style={styles.primaryColumn}>
+              {pinnedSection}
+              {utilitiesSection}
+              {momentsSection}
+              {upcomingEventsSection}
+            </View>
+            <View style={styles.secondaryColumn}>
+              {ongoingSection}
+              {anonymousSection}
+            </View>
+          </View>
+        ) : (
+          <View style={styles.singleColumnLayout}>
+            {pinnedSection}
+            {utilitiesSection}
+            {momentsSection}
+            {upcomingEventsSection}
+            {ongoingSection}
+            {anonymousSection}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Reused PinnedMessagesModal for "View All" pinned items */}
+      <PinnedMessagesModal
+        visible={isPinnedModalOpen}
+        onClose={() => setIsPinnedModalOpen(false)}
+        pinnedMessages={pinnedMessages}
+        onJumpToMessage={(messageId) => {
+          setIsPinnedModalOpen(false);
+          handlePinnedTap(messageId);
+        }}
+        colors={colors}
+        t={t}
+      />
+
+      {/* Quick Emoji Picker Overlay for Anonymous Cards */}
+      <Modal
+        visible={Boolean(activeQuickReactionPostId)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setActiveQuickReactionPostId(null)}
+      >
+        <TouchableOpacity
+          style={styles.quickReactionBackdrop}
+          activeOpacity={1}
+          onPress={() => setActiveQuickReactionPostId(null)}
+        >
+          <View
+            style={[
+              styles.quickReactionBar,
+              { backgroundColor: colors.surface, borderColor: colors.hairline },
+            ]}
+          >
+            {PROMINENT_QUICK_EMOJIS.map((emoji) => (
+              <TouchableOpacity
+                key={emoji}
+                activeOpacity={0.75}
+                onPress={() => {
+                  if (activeQuickReactionPostId) {
+                    void handleToggleAnonReaction(activeQuickReactionPostId, emoji);
+                  }
+                }}
+                style={styles.quickEmojiBtn}
+              >
+                <Emoji emoji={emoji} size={24} />
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                const targetId = activeQuickReactionPostId;
+                setActiveQuickReactionPostId(null);
+                if (targetId) setFullEmojiPostId(targetId);
+              }}
+              style={[styles.quickEmojiMoreBtn, { backgroundColor: colors.wash }]}
+              accessibilityLabel={t.emoji.addOtherEmoji}
+            >
+              <Plus size={18} color={colors.text} />
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Full Emoji Picker Modal */}
+      <FullEmojiPickerModal
+        visible={Boolean(fullEmojiPostId)}
+        onClose={() => setFullEmojiPostId(null)}
+        onSelectEmoji={(emoji) => {
+          const targetId = fullEmojiPostId;
+          setFullEmojiPostId(null);
+          if (targetId) void handleToggleAnonReaction(targetId, emoji);
+        }}
+      />
+
+      {/* Reactors List Modal */}
+      <MobileReactionListModal
+        visible={Boolean(activeReactorsPost)}
+        onClose={() => setReactorsPostId(null)}
+        colors={colors}
+        t={t}
+        reactions={(activeReactorsPost?.reactors ?? []).map((r) => ({
+          id: r.id,
+          emoji: r.emoji,
+          user: {
+            profile: {
+              displayName: r.name || t.moments.defaultAuthorName,
+              avatarUrl: r.avatarUrl,
+            },
+          },
+        }))}
+      />
+    </>
   );
 };
 
 const styles = StyleSheet.create({
   scrollContainer: {
     paddingHorizontal: 16,
-    gap: 14,
   },
-  bentoGrid: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 12,
+  singleColumnLayout: {
+    gap: 18,
   },
-  bentoMomentCard: {
+  twoColumnLayout: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 20,
+    maxWidth: 1120,
     width: '100%',
+    alignSelf: 'center',
   },
-  bentoChatCard: {
-    width: '100%',
+  primaryColumn: {
+    flex: 1.15,
+    minWidth: 0,
+    gap: 18,
   },
-  bentoPollCard: {
-    width: '100%',
+  secondaryColumn: {
+    flex: 0.85,
+    minWidth: 0,
+    gap: 18,
   },
-  hubBlockCard: {
-    padding: 14,
-    borderRadius: 24,
-    borderWidth: 1,
-    gap: 12,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.035,
-    shadowRadius: 6,
-    elevation: 1,
+  section: {
+    gap: 10,
   },
-  blockHeaderRow: {
+  sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 2,
   },
-  blockTitleWithIcon: {
+  sectionTitleWithIcon: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
-  blockIconBubble: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  blockTitleText: {
-    fontSize: 15,
+  sectionTitle: {
+    fontSize: 15.5,
     fontWeight: '800',
-    letterSpacing: -0.3,
+    letterSpacing: -0.25,
   },
-  timePillText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-  },
-  blockSeeAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  blockSeeAllText: {
-    fontSize: 12,
+  sectionLinkText: {
+    fontSize: 13,
     fontWeight: '600',
   },
-  eventHeadline: {
-    fontSize: 16,
-    fontWeight: '700',
-    lineHeight: 22,
-  },
-  eventSummary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
+  countPill: {
+    paddingHorizontal: 7,
     paddingVertical: 2,
+    borderRadius: 999,
   },
-  eventDateMark: {
-    width: 76,
-    minHeight: 76,
-    borderRadius: 20,
+  countPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  compactCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+  },
+  listCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  centerRow: {
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 8,
-    gap: 6,
+    minHeight: 68,
   },
-  eventDateMarkText: {
-    fontSize: 10,
-    lineHeight: 13,
-    fontWeight: '700',
-    textAlign: 'center',
+  // Section 1: Pinned Content (unboxed — colored accent bar + content only)
+  pinnedUnboxedList: {
+    paddingHorizontal: 2,
   },
-  eventSummaryText: {
+  pinnedUnboxedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+  },
+  pinnedAccentBar: {
+    width: 3,
+    alignSelf: 'stretch',
+    minHeight: 20,
+    borderRadius: 2,
+  },
+  pinnedRowBody: {
     flex: 1,
-    gap: 3,
     minWidth: 0,
   },
-  eventTimeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 1,
-  },
-  eventLocationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 4,
-  },
-  eventLocationText: {
-    fontSize: 12,
+  pinnedPreview: {
+    fontSize: 13.5,
     fontWeight: '500',
+    lineHeight: 19,
   },
-  rsvpActionRow: {
+  // Section 2: Utilities 3x2 Grid (unboxed)
+  utilitiesGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 14,
+    columnGap: 6,
+    paddingVertical: 4,
+  },
+  utilityGridCell: {
+    width: '31.5%',
+    flexGrow: 1,
+    minWidth: 92,
+    minHeight: 64,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     alignItems: 'center',
-    gap: 8,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'flex-start',
+    gap: 6,
   },
-  rsvpBtn: {
-    flex: 1,
-    minHeight: 44,
+  utilityGridLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 15.5,
+    textAlign: 'center',
+  },
+  // Section 3: Recent Moments (up to 4, with Dual PiP overlay)
+  momentsStripRow: {
     flexDirection: 'row',
+    gap: 8,
+  },
+  momentThumbTile: {
+    flex: 1,
+    aspectRatio: 1,
+    maxHeight: 168,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  momentThumbSingle: {
+    maxWidth: 180,
+  },
+  momentPipOverlay: {
+    position: 'absolute',
+    width: '34%',
+    height: '34%',
+    borderRadius: 7,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+  },
+  momentFallbackBox: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 9,
-    borderRadius: 14,
-    borderWidth: 1,
   },
-  rsvpBtnText: {
+  videoBadge: {
+    position: 'absolute',
+    right: 6,
+    bottom: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyMomentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  emptyInlineText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  // Section 4: Events (Horizontal swipeable rail — Today + 1 Upcoming with inline RSVP)
+  eventCardsRail: {
+    gap: 10,
+    paddingVertical: 2,
+    alignItems: 'stretch',
+  },
+  eventCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+  },
+  eventCardTop: {
+    flex: 1,
+    padding: 13,
+    gap: 6,
+  },
+  eventBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  eventClockLeftText: {
     fontSize: 12.5,
     fontWeight: '700',
   },
-  activityCountBadge: {
-    minHeight: 22,
-    justifyContent: 'center',
+  eventTagPill: {
     paddingHorizontal: 8,
-    borderRadius: 11,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
-  activityCountText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  featuredMoment: {
-    height: 184,
-    borderRadius: 18,
-    overflow: 'hidden',
-  },
-  featuredMomentImage: {
-    width: '100%',
-    height: '100%',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-  },
-  momentEmptyPreview: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 22,
-  },
-  momentEmptyText: {
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  featuredMomentCaption: {
-    position: 'absolute',
-    left: 10,
-    right: 10,
-    bottom: 10,
-    borderRadius: 12,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-  },
-  featuredMomentAuthor: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  featuredMomentText: {
+  eventTagText: {
     fontSize: 11,
-    marginTop: 2,
+    fontWeight: '700',
   },
-  momentLoading: {
-    height: 184,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  momentFooter: {
+  eventTitleLine: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  momentCountText: {
-    fontSize: 12,
-    fontWeight: '600',
+  eventCardTitle: {
     flex: 1,
+    fontSize: 14.5,
+    fontWeight: '700',
+    lineHeight: 19,
   },
-  addMomentButton: {
-    minHeight: 40,
+  metaInlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metaInlineText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  rsvpRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    borderRadius: 20,
-  },
-  addMomentText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  inlineStateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  chatPreviewStack: {
-    gap: 8,
-  },
-  chatPreviewMessage: {
-    gap: 3,
-    paddingHorizontal: 12,
     paddingVertical: 9,
-    borderRadius: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  miniChatAuthor: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  miniChatContent: {
-    fontSize: 12,
-    fontWeight: '500',
-    lineHeight: 17,
-  },
-  chatLoading: {
-    minHeight: 104,
+  rsvpChip: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  chatEmptyState: {
-    minHeight: 88,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 14,
-    borderRadius: 14,
-  },
-  chatEmptyText: {
-    fontSize: 12,
-    flex: 1,
-  },
-  chatFooter: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  chatUnreadHint: {
-    flex: 1,
-    fontSize: 12,
+  rsvpChipText: {
+    flexShrink: 1,
+    fontSize: 11.5,
     fontWeight: '600',
   },
-  chatOpenIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
+  // Section 5: Ongoing Activities (Poll cards, Live Map, Planning Sheets)
+  ongoingCardsStack: {
+    gap: 10,
   },
-  pollQuestionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    lineHeight: 20,
+  pollCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 13,
+    gap: 10,
   },
-  pollOptionsContainer: {
-    gap: 8,
-  },
-  pollOptionBtn: {
-    position: 'relative',
+  pollCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 14,
+    gap: 8,
+  },
+  pollTitleRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  pollQuestionText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 19,
+  },
+  pollOptionsList: {
+    gap: 7,
+  },
+  pollOptionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 38,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 11,
     borderWidth: 1,
     overflow: 'hidden',
+    position: 'relative',
   },
-  pollProgressFill: {
+  pollProgressBar: {
     position: 'absolute',
+    left: 0,
     top: 0,
     bottom: 0,
-    left: 0,
   },
   pollOptionLabel: {
-    fontSize: 13,
     flex: 1,
-    marginRight: 8,
+    fontSize: 13,
+    paddingRight: 8,
   },
   pollOptionPct: {
     fontSize: 12,
     fontWeight: '700',
   },
-  toolsShortcutGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
+  pollFooterMeta: {
+    fontSize: 11.5,
+    fontWeight: '500',
   },
-  toolGridItem: {
-    width: '31%',
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 14,
-    borderRadius: 16,
+  liveMapCard: {
+    borderRadius: 18,
     borderWidth: 1,
+    overflow: 'hidden',
+    height: 168,
+    position: 'relative',
   },
-  toolIconFrame: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  liveMapFrame: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  liveMapWebFallback: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toolGridLabel: {
+  liveMapOverlayFooter: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  liveMapBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: '100%',
+  },
+  liveMapBadgeText: {
     fontSize: 12,
     fontWeight: '700',
+    flexShrink: 1,
+  },
+  ongoingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 54,
+  },
+  ongoingRowBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  ongoingRowTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  ongoingRowMeta: {
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  statusBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  // Section 6: Words Unsaid (Themed Cards like MobileAnonymousView)
+  anonCardsStack: {
+    gap: 10,
+  },
+  anonThemedCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+    gap: 8,
+  },
+  anonCardBodyTap: {
+    gap: 8,
+  },
+  anonCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  anonTagPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  anonTagText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  anonCardTime: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  anonCardContent: {
+    fontSize: 14,
+    fontWeight: '500',
+    lineHeight: 20,
+  },
+  anonCardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 8,
+    marginTop: 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(0, 0, 0, 0.08)',
+  },
+  anonReactionBtn: {
+    padding: 4,
+    borderRadius: 12,
+  },
+  anonReactorPreview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  anonReactorItem: {
+    position: 'relative',
+  },
+  anonReactorAvatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  anonReactorInitial: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#334155',
+  },
+  anonReactorEmojiBadge: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  anonReactorMore: {
+    marginLeft: -6,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+  },
+  anonReactorMoreLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  quickReactionBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  quickReactionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  quickEmojiBtn: {
+    padding: 4,
+  },
+  quickEmojiMoreBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

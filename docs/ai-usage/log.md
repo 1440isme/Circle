@@ -8966,3 +8966,47 @@
 - **PR:** https://github.com/1440isme/Circle/pull/172
 
 ---
+
+## AI-0266: Redesign Mobile Circle Home (Group Dashboard) with Realtime Widgets & Rich Interactive Cards (#173)
+
+- **Date:** 2026-12-06 02:27:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Neon (Medium)
+- **Related Issue:** #173
+- **Purpose:** Redesign the Circle Home screen (`CircleActivityHubView`) on Mobile into a headerless Group Dashboard combining Pinned Content, unboxed colored Utilities, 4 Recent Moments with Dual-cam PiP & video support, horizontal Upcoming Event cards with inline RSVP, live Ongoing activity widgets (interactive Polls, Leaflet live-location map preview, and today's Planning Sheets), and interactive themed Words Unsaid cards synced over Socket.IO in realtime.
+- **Prompt Summary:** Redesign the mobile Circle Home screen into a Group Dashboard without a Group Header: (1) Place Pinned Content at the very top without a gray container box, using a left vertical accent bar and preview text only, with "View All" opening `PinnedMessagesModal` and item tap jumping to the original message in Chat. (2) Render the Utilities 3×2 grid unboxed with colored theme-token icons and 2-line centered labels (`Tiện ích`). (3) Display the 4 newest Moments with both video preview and Dual-cam PiP overlay fixed. (4) Display the 3 nearest upcoming Events in a horizontal swipeable rail with `Today` / `Upcoming` tags, Event Detail date-time range formatting (title, address, full start-to-end date/time), and bottom-aligned inline RSVP buttons. (5) Display Ongoing activities (interactive Poll cards with inline voting, live Leaflet map preview showing all sharing members and meeting point via `getLiveLocationsApi` & `getMeetingPointApi`, and today's Planning Sheets without an "Open" tag) — hidden completely when empty. (6) Display the 3 newest themed Words Unsaid cards matching `MobileAnonymousView` with full inline emoji reaction interaction (tap/long-press/reactors list) and no compose button. (7) Sync all inline votes, RSVPs, locations, and reactions in realtime over Socket.IO without triggering pull-to-refresh spinners.
+- **Files Affected:**
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `apps/mobile/src/components/tools/MobileAnonymousView.tsx`
+  - `apps/mobile/app/circle/[id].tsx`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+- **AI-Generated Portion:** ~85% (Group Dashboard layout, Dual-cam PiP thumbnail fix, horizontal event RSVP cards, inline interactive Poll cards, Leaflet live-location map preview, themed anonymous cards with reactions, Socket.IO realtime sync, and i18n keys).
+- **Human Modifications:** Engineer directed every UX iteration from live mobile device review (section order, unboxed pinned accent bar, unboxed colored utility icons, 3-event detail range formatting, bottom-aligned RSVP alignment, live map API parity, anonymous card reactions, and silent realtime voting) and audited the consolidated log entry.
+- **Verification Method:** `npm --workspace=@circle/shared run build` (pass), `cd apps/mobile && npx tsc --noEmit` (0 errors), `node apps/mobile/src/components/moment/dual-moment-operations.test.cjs` (11/11 pass), `git diff --check` (clean), and live visual testing on mobile device via Expo.
+- **Official Source Checked:** React Native `ScrollView` / `WebView` docs, Leaflet `fitBounds` API docs, `Intl.DateTimeFormat` MDN specification, Socket.IO client docs.
+- **Security & License Check:** Zero secrets, credentials, or tokens; no new dependencies or GPL-licensed code; Words Unsaid cards strictly display anonymous metadata only (never exposing real sender identity).
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Used `StyleSheet.absoluteFillObject` (removed in RN 0.88 types), passed `{ emoji }` instead of `emoji` to `reactAnonymousPostApi`, accessed `result.reactions` instead of `myReactions`, and omitted `colors`/`t` props on `MobileReactionListModal`.
+  - **Root Cause:** Relied on earlier RN/service signatures instead of verifying the exact exported types before editing.
+  - **Resolution / Fix:** Replaced with explicit absolute coordinates, matched `reactAnonymousPostApi(circleId, postId, emoji)` returning `{ myReactions, reactors }`, passed `colors` and `t` to `MobileReactionListModal`, and verified `tsc --noEmit` exited with 0 errors.
+- **Commit:** 244ecb8
+- **PR:** https://github.com/1440isme/Circle/pull/174
+
+---
+
+## AI-0267: Review fixes for Circle Home dashboard — theme-token map colors and React Query section caches (#173)
+
+- **Date:** 2026-12-06 09:52:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #173
+- **Purpose:** Address the two notes from the peer review of PR #174: (1) the Leaflet WebView map template in `CircleActivityHubView` now receives its colors from theme tokens (`colors.surface`, `colors.elevated`, `colors.coral`) instead of literal hex values; (2) the dashboard sections (upcoming events, open polls, live locations, meeting point, today's planning sheets, anonymous posts) now live in React Query caches with one query key per section instead of parallel local state loaded by a single aggregate loader — realtime socket events invalidate only the section they affect, pull-to-refresh refetches the section queries, and inline RSVP/vote/reaction actions patch or invalidate only their own section's cache.
+- **Prompt Summary:** Fix both review notes on PR #174 directly on the branch: derive every theme-varying color in the live-location map HTML from `ColorTokens` passed into `buildLiveLocationsPreviewHtml`, and refactor `CircleActivityHubView` dashboard data from `useState` + `loadDashboardData` to `useQuery` section caches with per-section socket invalidation, preserving the existing filtering, sorting, RSVP seeding, optimistic updates, and loading/error presentation.
+- **Files Affected:**
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (token plumbing in the map HTML builder and the React Query section-cache refactor with per-event invalidation mapping).
+- **Human Modifications:** Reviewer identified the two issues during the PR #174 peer review and directed the fixes; behavior parity (filters, RSVP seeding, optimistic patches, section visibility) was specified to remain identical to the reviewed implementation.
