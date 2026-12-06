@@ -9375,7 +9375,7 @@
 - **Engineer:** Trương Công Bình (23110184)
 - **Tool & Model:** Antigravity IDE (Gemini)
 - **Related Issue:** Production Deployment Configuration
-- **Purpose:** Ensure all Backend and Web integration environment variables (`IMAGEKIT_CIRCLE_ATTACHMENTS_ENABLED`, Cloudflare R2, Google OAuth redirect/origin URIs, Turnstile enabled/hostnames, static TURN credentials, `STORAGE_LOCAL_CAPACITY_BYTES`, `CIRCLE_API_INTERNAL_URL`, flexible `CORS_ORIGIN`) and safe `mem_limit`/`NODE_OPTIONS` caps for a 4 GiB Lightsail VPS are wired in `docker-compose.prod.yml`.
+- **Purpose:** Ensure all Backend and Web integration environment variables (`IMAGEKIT_CIRCLE_ATTACHMENTS_ENABLED`, Google OAuth redirect/origin URIs, Turnstile enabled/hostnames, static TURN credentials, `STORAGE_LOCAL_CAPACITY_BYTES`, `CIRCLE_API_INTERNAL_URL`, flexible `CORS_ORIGIN`) and safe `mem_limit`/`NODE_OPTIONS` caps for a 4 GiB Lightsail VPS are wired in `docker-compose.prod.yml`.
 - **Prompt Summary:** Supplement all missing production integration environment variables in `docker-compose.prod.yml` and evaluate hosting capacity on the $24/month Lightsail VPS.
 - **Files Affected:**
   - `docker-compose.prod.yml`
