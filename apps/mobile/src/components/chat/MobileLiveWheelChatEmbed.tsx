@@ -38,12 +38,11 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
     payload = null;
   }
 
-  if (!payload) return null;
-
-  const [isSessionClosed, setIsSessionClosed] = useState(payload.stageStatus === 'finished');
+  const [isSessionClosed, setIsSessionClosed] = useState(payload?.stageStatus === 'finished');
 
   useEffect(() => {
-    if (payload?.stageStatus === 'finished') {
+    if (!payload) return;
+    if (payload.stageStatus === 'finished') {
       setIsSessionClosed(true);
       return;
     }
@@ -66,6 +65,8 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
 
     return () => cleanup?.();
   }, [circleId, payload?.stageStatus]);
+
+  if (!payload) return null;
 
   const results = payload.results || [];
   const hasResults = results.length > 0;
