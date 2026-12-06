@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { LoadingIndicator } from '@/components/ui/LoadingIndicator';
 import { Avatar } from '@/components/ui/Avatar';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 
 export function WelcomeOnboardingHub() {
   const router = useRouter();
@@ -73,9 +74,7 @@ export function WelcomeOnboardingHub() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:p-8 text-center animate-fadeIn select-none overflow-y-auto">
-      <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-circle-primary text-circle-charcoal shadow-md mb-6">
-        <span className="text-2xl font-black">C</span>
-      </div>
+      <BrandLogo className="h-16 w-16 rounded-full shadow-md mb-6" />
       <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-circle-charcoal dark:text-circle-dark-text mb-3">
         {t.home.welcomeTitle.replace('{name}', displayName)}
       </h2>

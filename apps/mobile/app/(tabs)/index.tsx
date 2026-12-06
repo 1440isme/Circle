@@ -34,6 +34,7 @@ import { useCircleStore } from '../../src/stores/circle.store';
 import { useMyCirclesQuery, CircleListItem } from '../../src/hooks/use-circle-queries';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Avatar } from '../../src/components/ui/Avatar';
+import { MobileBrandLogo } from '../../src/components/ui/MobileBrandLogo';
 import { getUnreadCountApi } from '../../src/services/notifications.service';
 import { getMobileSocket } from '../../src/services/socket';
 import {
@@ -470,9 +471,7 @@ export default function HomeScreen() {
           ]}
           pointerEvents="auto"
         >
-          <View style={[styles.logoPill, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.logoText, { color: colors.onPrimary }]}>C</Text>
-          </View>
+          <MobileBrandLogo size={30} />
           <View>
             <Text style={[styles.brandText, { color: colors.text }]}>{t.common.appName}</Text>
             <View style={styles.statusRow}>
