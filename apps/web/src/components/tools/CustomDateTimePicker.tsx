@@ -5,6 +5,8 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronDown, X, Ch
 import { MonthYearWheelPicker } from './MonthYearWheelPicker';
 import { useLanguageStore } from '../../stores/language.store';
 
+import { locales, getUiExt } from '@circle/shared';
+
 interface CustomDateTimePickerProps {
   value: string; // "YYYY-MM-DDTHH:mm" hoặc "YYYY-MM-DD" hoặc ""
   onChange: (val: string) => void;
@@ -297,7 +299,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
                 e.stopPropagation();
                 onChange('');
               }}
-              title={locale === 'en' ? 'Clear time' : 'Xóa thời gian'}
+              title={getUiExt(locale).clearTime}
               className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-rose-500 transition-colors"
             >
               <X className="h-3.5 w-3.5" />

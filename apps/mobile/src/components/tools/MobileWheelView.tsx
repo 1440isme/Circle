@@ -63,6 +63,8 @@ import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
+import { locales, getUiExt } from '@circle/shared';
+
 interface WheelMobileState {
   optionsText: string;
   isSpinning: boolean;
@@ -463,7 +465,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
       await shareWheelResultsToChatApi(
         circleId,
         resultLines.map((line, idx) => ({
-          wheelTitle: (t.luckyWheel.turnNumber || (locale === 'en' ? 'Turn {number}' : 'Lần {number}')).replace('{number}', String(idx + 1)),
+          wheelTitle: (t.luckyWheel.turnNumber || (getUiExt(locale).turnNumber)).replace('{number}', String(idx + 1)),
           winner: line,
         })),
       );

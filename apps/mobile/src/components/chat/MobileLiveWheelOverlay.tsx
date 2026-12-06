@@ -69,6 +69,8 @@ import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
+import { locales, getUiExt } from '@circle/shared';
+
 export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ circleId }) => {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -180,7 +182,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       return [
         {
           wheelId: session.wheelId || 'single-wheel',
-          wheelTitle: session.wheelTitle || (locale === 'vi' ? 'Vòng 1' : 'Wheel 1'),
+          wheelTitle: session.wheelTitle || (getUiExt(locale).wheel1),
           options: session.options,
           winningIndex: session.winningIndex,
           winningOption: session.winningOption,
@@ -403,7 +405,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 w.wheelId,
                 winIdx,
                 count,
-                w.wheelTitle || (useLanguageStore.getState().locale === 'en' ? 'Wheel' : 'Vòng quay'),
+                w.wheelTitle || (getUiExt(useLanguageStore.getState().locale).wheel),
                 winLabel,
                 duration,
               );
@@ -524,7 +526,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             w.wheelId,
             winIdx,
             count,
-            w.wheelTitle || (useLanguageStore.getState().locale === 'en' ? 'Wheel' : 'Vòng quay'),
+            w.wheelTitle || (getUiExt(useLanguageStore.getState().locale).wheel),
             winLabel,
             remaining,
           );
@@ -571,7 +573,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             textAnchor="middle"
             alignmentBaseline="central"
           >
-            {locale === 'vi' ? 'Hết phương án' : 'Empty'}
+            {getUiExt(locale).empty}
           </SvgText>
         </G>
       );
@@ -655,7 +657,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
     const hasAnyOption = wheelsList.some((w) => w.options && w.options.length > 0);
     if (!hasAnyOption) {
-      Alert.alert(t.common.notice, locale === 'vi' ? 'Tất cả vòng quay đã hết phương án lựa chọn' : 'All wheels have no options left');
+      Alert.alert(t.common.notice, getUiExt(locale).allWheelsHaveNoOptions);
       return;
     }
 
@@ -666,7 +668,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
         channelId: session?.channelId,
       });
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not start spinning' : 'Không thể bắt đầu quay'));
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotStartSpinning));
     } finally {
       setIsSubmittingSpinAll(false);
     }
@@ -679,7 +681,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
     const target = wheelsList.find((w) => w.wheelId === wheelId);
     if (!target || !target.options || target.options.length === 0) {
-      Alert.alert(t.common.notice, locale === 'vi' ? 'Vòng quay này đã hết phương án lựa chọn' : 'This wheel has no options left');
+      Alert.alert(t.common.notice, getUiExt(locale).thisWheelHasNoOptions);
       return;
     }
 
@@ -692,7 +694,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
         channelId: session?.channelId,
       });
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not spin this wheel' : 'Không thể quay vòng này'));
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotSpinThisWheel));
     } finally {
       submittingSpinRef.current.delete(wheelId);
       setSubmittingWheelIds((prev) => {
@@ -729,7 +731,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
     } catch (err: any) {
       Alert.alert(
         t.common.error,
-        err?.response?.data?.message || err?.message || (locale === 'en' ? 'Could not remove result' : 'Không thể loại bỏ kết quả'),
+        err?.response?.data?.message || err?.message || (getUiExt(locale).couldNotRemoveResult),
       );
     }
   };
@@ -748,10 +750,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       const nextNumber = wheelsList.length + 1;
       const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', String(nextNumber));
       const sampleOptions = [
-        { optionLabel: locale === 'en' ? 'Option 1' : 'Phương án 1' },
-        { optionLabel: locale === 'en' ? 'Option 2' : 'Phương án 2' },
-        { optionLabel: locale === 'en' ? 'Option 3' : 'Phương án 3' },
-        { optionLabel: locale === 'en' ? 'Option 4' : 'Phương án 4' },
+        { optionLabel: getUiExt(locale).option1 },
+        { optionLabel: getUiExt(locale).option2 },
+        { optionLabel: getUiExt(locale).option3 },
+        { optionLabel: getUiExt(locale).option4 },
       ];
 
       await createWheelApi(circleId, {
@@ -765,7 +767,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       const updated = await getActiveLiveWheelApi(circleId);
       if (updated) setSession(updated);
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not add wheel' : 'Không thể thêm vòng quay'));
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotAddWheel));
     } finally {
       setIsAddingWheel(false);
     }
@@ -785,7 +787,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             const updated = await getActiveLiveWheelApi(circleId);
             if (updated) setSession(updated);
           } catch (err: any) {
-            Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not delete wheel' : 'Không thể xóa vòng quay'));
+            Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotDeleteWheel));
           }
         },
       },
@@ -808,7 +810,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
     } catch (err: any) {
       Alert.alert(
         t.common.error,
-        err?.response?.data?.message || err?.message || (locale === 'en' ? 'Could not update permission' : 'Không thể cập nhật quyền'),
+        err?.response?.data?.message || err?.message || (getUiExt(locale).couldNotUpdatePermission),
       );
     } finally {
       setIsUpdatingSettings(false);
@@ -827,18 +829,14 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   const handleCloseStageConfirm = () => {
     const hasResults = resultsText.trim().length > 0;
     Alert.alert(
-      locale === 'vi' ? 'Đóng phòng quay' : 'Close stage',
+      getUiExt(locale).closeStage2,
       hasResults
-        ? (locale === 'vi'
-            ? 'Bạn có chắc chắn muốn đóng phòng quay và gửi kết quả vào nhóm chat không?'
-            : 'Are you sure you want to close the stage and share results?')
-        : (locale === 'vi'
-            ? 'Bạn có chắc chắn muốn đóng phòng quay trực tiếp?'
-            : 'Are you sure you want to close this live wheel stage?'),
+        ? (getUiExt(locale).areYouSureYouWant7)
+        : (getUiExt(locale).areYouSureYouWant8),
       [
         { text: t.common.cancel, style: 'cancel' },
         {
-          text: locale === 'vi' ? 'Đóng phòng' : 'Close',
+          text: getUiExt(locale).close2,
           style: 'destructive',
           onPress: async () => {
             try {
@@ -865,7 +863,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               setCombinedWinnersModal(null);
               await closeLiveWheelStageApi(circleId, formattedResults);
             } catch (err: any) {
-              Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not close stage' : 'Không thể đóng phòng quay'));
+              Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotCloseStage));
             }
           },
         },
@@ -881,14 +879,12 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
     if (otherParticipants.length === 0) {
       Alert.alert(
-        locale === 'vi' ? 'Không có người thay thế' : 'No other participants',
-        locale === 'vi'
-          ? 'Hiện tại không có thành viên nào khác trong phòng để chuyển quyền chủ phòng. Bạn có muốn đóng phòng quay không?'
-          : 'There are no other participants in this stage to transfer host to. Would you like to close the stage?',
+        getUiExt(locale).noOtherParticipants,
+        getUiExt(locale).thereAreNoOtherParticipants,
         [
-          { text: locale === 'vi' ? 'Hủy' : 'Cancel', style: 'cancel' },
+          { text: getUiExt(locale).cancel, style: 'cancel' },
           {
-            text: locale === 'vi' ? 'Đóng phòng' : 'Close stage',
+            text: getUiExt(locale).closeStage,
             style: 'destructive',
             onPress: handleCloseStageConfirm,
           },
@@ -913,7 +909,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           : `Transferred host to ${nextHost.displayName} and left stage.`,
       );
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not transfer host' : 'Không thể chuyển quyền chủ phòng'));
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotTransferHost));
     }
   };
 
@@ -921,36 +917,32 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   const handleArrowLeaveStage = () => {
     if (isHost) {
       Alert.alert(
-        locale === 'vi' ? 'Rời phòng quay' : 'Leave stage',
-        locale === 'vi'
-          ? 'Bạn muốn đóng phòng quay hay vẫn mở và chuyển chủ phòng cho người khác?'
-          : 'Do you want to close the stage or keep it open and transfer host to another member?',
+        getUiExt(locale).leaveStage,
+        getUiExt(locale).doYouWantToClose2,
         [
           {
-            text: locale === 'vi' ? 'Hủy' : 'Cancel',
+            text: getUiExt(locale).cancel,
             style: 'cancel',
           },
           {
-            text: locale === 'vi' ? 'Đóng phòng' : 'Close stage',
+            text: getUiExt(locale).closeStage,
             style: 'destructive',
             onPress: handleCloseStageConfirm,
           },
           {
-            text: locale === 'vi' ? 'Vẫn mở (Chuyển chủ)' : 'Transfer Host',
+            text: getUiExt(locale).transferHost,
             onPress: handleTransferHostAndLeave,
           },
         ],
       );
     } else {
       Alert.alert(
-        locale === 'vi' ? 'Rời phòng quay' : 'Leave stage',
-        locale === 'vi'
-          ? 'Bạn có chắc chắn muốn rời khỏi phòng quay không?'
-          : 'Are you sure you want to leave this stage?',
+        getUiExt(locale).leaveStage,
+        getUiExt(locale).areYouSureYouWant9,
         [
           { text: t.common.cancel, style: 'cancel' },
           {
-            text: locale === 'vi' ? 'Rời phòng' : 'Leave',
+            text: getUiExt(locale).leave,
             style: 'destructive',
             onPress: async () => {
               try {
@@ -997,9 +989,9 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       });
       const updated = await getActiveLiveWheelApi(circleId);
       if (updated) setSession(updated);
-      Alert.alert(t.common.notice, locale === 'vi' ? 'Đã lưu lựa chọn' : 'Options saved');
+      Alert.alert(t.common.notice, getUiExt(locale).optionsSaved);
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not save options' : 'Không thể lưu lựa chọn'));
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotSaveOptions));
     }
   };
 
@@ -1062,7 +1054,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       if (updated) setSession(updated);
       Alert.alert(t.common.notice, t.luckyWheel.saveAsInitialSuccess);
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not save options' : 'Không thể lưu lựa chọn'));
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotSaveOptions));
     }
   };
 
@@ -1095,7 +1087,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               setActiveTab(res.defaultWheel.id);
             }
           } catch (err: any) {
-            Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not delete wheels' : 'Không thể xóa các vòng quay'));
+            Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotDeleteWheels));
           }
         },
       },
@@ -1219,7 +1211,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           >
             <ActivityIndicator size="large" color={colors.primary} />
             <Text style={{ marginTop: 12, color: colors.text, fontWeight: '600' }}>
-              {locale === 'vi' ? 'Đang kết nối vòng quay...' : 'Connecting to wheel...'}
+              {getUiExt(locale).connectingToWheel}
             </Text>
           </View>
         </View>
@@ -1266,7 +1258,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               onPress={handleArrowLeaveStage}
               style={styles.floatingPillIconBtn}
-              accessibilityLabel={locale === 'vi' ? 'Rời phòng quay' : 'Leave stage'}
+              accessibilityLabel={getUiExt(locale).leaveStage}
             >
               <ArrowLeft size={16} color={colors.text} />
             </TouchableOpacity>
@@ -1305,7 +1297,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 );
               }}
               activeOpacity={0.8}
-              accessibilityLabel={locale === 'vi' ? 'Người xem' : 'Viewers'}
+              accessibilityLabel={getUiExt(locale).viewers}
             >
               <Users
                 size={16}
@@ -1351,7 +1343,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 style={styles.floatingPillIconBtn}
                 onPress={() => setIsMoreMenuVisible(true)}
                 activeOpacity={0.8}
-                accessibilityLabel={locale === 'vi' ? 'Cài đặt phòng quay' : 'Stage settings'}
+                accessibilityLabel={getUiExt(locale).stageSettings2}
               >
                 <MoreHorizontal size={16} color={colors.text} />
               </TouchableOpacity>
@@ -1363,7 +1355,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 style={styles.floatingPillIconBtn}
                 onPress={handleCloseStageConfirm}
                 activeOpacity={0.8}
-                accessibilityLabel={locale === 'vi' ? 'Đóng phòng quay' : 'Close stage'}
+                accessibilityLabel={getUiExt(locale).closeStage2}
               >
                 <X size={16} color={MOBILE_PALETTE.danger} />
               </TouchableOpacity>
@@ -1536,8 +1528,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   <RotateCw size={18} color={MOBILE_PALETTE.white} />
                   <Text style={styles.arenaCenterSpinText}>
                     {wheelsList.length > 1
-                      ? (t.luckyWheel.spinAll || (locale === 'vi' ? 'Quay tất cả' : 'Spin all'))
-                      : (locale === 'vi' ? 'Quay ngay' : 'Spin now')}
+                      ? (t.luckyWheel.spinAll || (getUiExt(locale).spinAll))
+                      : (getUiExt(locale).spinNow)}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1637,7 +1629,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   numberOfLines={1}
                   ellipsizeMode="tail"
                 >
-                  {locale === 'vi' ? 'Người xem' : 'Viewers'}
+                  {getUiExt(locale).viewers}
                 </Text>
                 <View
                   style={[
@@ -1733,14 +1725,14 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   <View style={styles.resultsHeaderLeft}>
                     <Users size={16} color={colors.primary} />
                     <Text style={styles.resultsHeaderTitle} numberOfLines={1}>
-                      {locale === 'vi' ? 'Đang trong phòng quay' : 'In Stage'}
+                      {getUiExt(locale).inStage}
                     </Text>
                     <Text style={styles.resultsHeaderCount}>({participants.length})</Text>
                   </View>
                   <View style={styles.liveIndicatorBadge}>
                     <View style={styles.liveGreenDot} />
                     <Text style={styles.liveIndicatorText}>
-                      {locale === 'vi' ? 'Trực tiếp' : 'Live'}
+                      {getUiExt(locale).live}
                     </Text>
                   </View>
                 </View>
@@ -2100,7 +2092,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               {/* Header Menu */}
               <View style={[styles.moreMenuHeader, { borderBottomColor: colors.hairline }]}>
                 <Text style={[styles.moreMenuHeaderTitle, { color: colors.text }]}>
-                  {locale === 'vi' ? 'Cài đặt phòng quay' : 'Stage settings'}
+                  {getUiExt(locale).stageSettings2}
                 </Text>
                 <TouchableOpacity
                   onPress={() => setIsMoreMenuVisible(false)}
@@ -2141,12 +2133,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     </Text>
                     <Text style={[styles.moreMenuItemSub, { color: colors.subtle }]}>
                       {soundEnabled
-                        ? locale === 'vi'
-                          ? 'Bật âm thanh quay & chúc mừng'
-                          : 'Sound enabled'
-                        : locale === 'vi'
-                        ? 'Đang tắt âm thanh'
-                        : 'Muted'}
+                        ? getUiExt(locale).soundEnabled
+                        : getUiExt(locale).muted}
                     </Text>
                   </View>
                 </View>
@@ -2202,16 +2190,12 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.moreMenuItemLabel, { color: colors.text }]}>
-                        {t.luckyWheel.allowEdit || (locale === 'vi' ? 'Cho phép sửa' : 'Allow edit')}
+                        {t.luckyWheel.allowEdit || (getUiExt(locale).allowEdit)}
                       </Text>
                       <Text style={[styles.moreMenuItemSub, { color: colors.subtle }]}>
                         {allowMembersToEdit
-                          ? locale === 'vi'
-                            ? 'Tất cả thành viên đều được sửa'
-                            : 'All members can edit'
-                          : locale === 'vi'
-                          ? 'Chỉ chủ phòng mới được sửa'
-                          : 'Host only'}
+                          ? getUiExt(locale).allMembersCanEdit
+                          : getUiExt(locale).hostOnly}
                       </Text>
                     </View>
                   </View>
@@ -2260,16 +2244,12 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.moreMenuItemLabel, { color: colors.text }]}>
-                        {t.luckyWheel.allowEdit || (locale === 'vi' ? 'Quyền chỉnh sửa' : 'Edit permission')}
+                        {t.luckyWheel.allowEdit || (getUiExt(locale).editPermission)}
                       </Text>
                       <Text style={[styles.moreMenuItemSub, { color: colors.subtle }]}>
                         {allowMembersToEdit
-                          ? locale === 'vi'
-                            ? 'Được phép sửa nội dung'
-                            : 'Can edit content'
-                          : locale === 'vi'
-                          ? 'Chế độ chỉ xem'
-                          : 'View only mode'}
+                          ? getUiExt(locale).canEditContent
+                          : getUiExt(locale).viewOnlyMode}
                       </Text>
                     </View>
                   </View>
@@ -2293,12 +2273,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       ]}
                     >
                       {allowMembersToEdit
-                        ? locale === 'vi'
-                          ? 'Được sửa'
-                          : 'Can edit'
-                        : locale === 'vi'
-                        ? 'Chỉ xem'
-                        : 'View only'}
+                        ? getUiExt(locale).canEdit
+                        : getUiExt(locale).viewOnly}
                     </Text>
                   </View>
                 </View>

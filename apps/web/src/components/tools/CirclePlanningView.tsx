@@ -77,8 +77,7 @@ import {
   PRESET_COLUMNS,
   ColumnPreset,
   PlanningTemplateType,
-  SheetColumnType,
-} from '@circle/shared';
+  SheetColumnType, getUiExt } from '@circle/shared';
 
 interface CirclePlanningViewProps {
   circleId: string;
@@ -1945,7 +1944,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
                 <div>
                   <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
-                    {locale === 'vi' ? 'Kiểu dữ liệu cột' : 'Column Data Type'}
+                    {getUiExt(locale).columnDataType}
                   </label>
                   <select
                     value={newColumnType}
@@ -2028,7 +2027,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
                 <div>
                   <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
-                    {locale === 'vi' ? 'Kiểu dữ liệu cột' : 'Column Data Type'}
+                    {getUiExt(locale).columnDataType}
                   </label>
                   <select
                     value={editingColumn.type}

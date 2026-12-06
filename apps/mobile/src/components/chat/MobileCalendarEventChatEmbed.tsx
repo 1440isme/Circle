@@ -44,8 +44,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
-  formatCollabActivityLog,
-} from '@circle/shared';
+  formatCollabActivityLog, locales, getUiExt } from '@circle/shared';
 
 interface CalendarEmbedData {
   id?: string;
@@ -266,7 +265,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           displayName:
             r.user?.profile?.displayName ||
             r.displayName ||
-            (locale === 'en' ? 'Member' : 'Thành viên'),
+            (getUiExt(locale).member),
           avatarUrl: r.user?.profile?.avatarUrl || r.avatarUrl || null,
         })),
       };
@@ -284,7 +283,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           displayName:
             senderDisplayName ||
             data.creatorName ||
-            (locale === 'en' ? 'Creator' : 'Người tạo'),
+            (getUiExt(locale).creator),
           avatarUrl: senderAvatarUrl || null,
         },
       ],
@@ -316,7 +315,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             type: 'RSVP_UPDATED',
             actorName:
               payload.rsvp.user?.profile?.displayName ||
-              (useLanguageStore.getState().locale === 'en' ? 'Member' : 'Thành viên'),
+              (getUiExt(useLanguageStore.getState().locale).member),
             actorUserId: payload.rsvp.userId,
             rsvpStatus: payload.rsvp.status,
           });
@@ -437,7 +436,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       filtered.push({
         userId: effectiveUserId || '',
         status,
-        displayName: locale === 'en' ? 'You' : 'Bạn',
+        displayName: getUiExt(locale).you,
         avatarUrl: null,
       });
       const yesCount = filtered.filter((u) => u.status === EventRsvpStatus.YES).length;
@@ -449,7 +448,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     // Cập nhật thông báo hệ thống phía trên thẻ
     setLastAction({
       type: 'RSVP_UPDATED',
-      actorName: locale === 'en' ? 'You' : 'Bạn',
+      actorName: getUiExt(locale).you,
       actorUserId: effectiveUserId,
       rsvpStatus: status,
     });
@@ -543,7 +542,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   const pollOptions = [
     {
       status: EventRsvpStatus.YES,
-      label: locale === 'en' ? 'Going' : 'Tham gia',
+      label: getUiExt(locale).going,
       icon: Check,
       count: rsvps?.yesCount || 0,
       percent: yesPercent,
@@ -556,7 +555,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     },
     {
       status: EventRsvpStatus.MAYBE,
-      label: locale === 'en' ? 'Maybe' : 'Có thể',
+      label: getUiExt(locale).maybe,
       icon: HelpCircle,
       count: rsvps?.maybeCount || 0,
       percent: maybePercent,
@@ -569,7 +568,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     },
     {
       status: EventRsvpStatus.NO,
-      label: locale === 'en' ? 'Decline' : 'Từ chối',
+      label: getUiExt(locale).decline,
       icon: X,
       count: rsvps?.noCount || 0,
       percent: noPercent,
@@ -585,7 +584,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   // Nội dung thông báo hệ thống động theo hành động: Tạo, Sửa, Huỷ, Xoá, hoặc Bình chọn
   // Tất cả đều có "lịch hẹn [tên lịch hẹn]" theo yêu cầu
   const systemMessageText = useMemo(() => {
-    const meLabel = locale === 'en' ? 'You' : 'Bạn';
+    const meLabel = getUiExt(locale).you;
     const isMe =
       (lastAction.actorUserId && lastAction.actorUserId === effectiveUserId) ||
       lastAction.actorName === meLabel ||
@@ -595,12 +594,12 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       : (lastAction.actorName ||
           senderDisplayName ||
           data?.creatorName ||
-          (locale === 'en' ? 'A member' : 'Một thành viên'));
+          (getUiExt(locale).aMember));
     const name =
       eventTitle ||
       data?.eventTitle ||
       (data as any)?.title ||
-      (locale === 'en' ? 'event' : 'sự kiện');
+      (getUiExt(locale).event);
 
     if (lastAction.type === 'DELETED' || data?.action === 'DELETED' || (data as any)?.latestAction === 'DELETED') {
       return locale === 'en'
@@ -635,11 +634,11 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         : `Nhắc hẹn: Lịch hẹn "${name}" sắp diễn ra`;
     }
     if (lastAction.type === 'RSVP_UPDATED') {
-      let actionVerb = locale === 'en' ? 'going to' : 'tham gia';
+      let actionVerb = getUiExt(locale).goingTo;
       if (lastAction.rsvpStatus === EventRsvpStatus.MAYBE) {
-        actionVerb = locale === 'en' ? 'maybe going to' : 'có thể tham gia';
+        actionVerb = getUiExt(locale).maybeGoingTo;
       } else if (lastAction.rsvpStatus === EventRsvpStatus.NO) {
-        actionVerb = locale === 'en' ? 'declining' : 'từ chối tham gia';
+        actionVerb = getUiExt(locale).declining;
       }
       return locale === 'en'
         ? isMe
@@ -686,37 +685,33 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       data?.eventTitle ||
       (data as any)?.title ||
       t.collab.calendarEventFallback ||
-      (locale === 'en' ? 'event' : 'lịch hẹn');
+      (getUiExt(locale).event2);
 
     const userRsvps = (rsvps as any)?.userRsvps || [];
     userRsvps.forEach((u: any, idx: number) => {
       const isMe = u.userId === effectiveUserId || (isSenderMe && idx === 0);
       const actor = isMe
-        ? (t.collab.meLabel || (locale === 'en' ? 'You' : 'Bạn'))
+        ? (t.collab.meLabel || (getUiExt(locale).you))
         : (u.displayName ||
             u.user?.profile?.displayName ||
             t.collab.memberDefault ||
-            (locale === 'en' ? 'Member' : 'Thành viên'));
-      let statusText = t.collab.eventRsvpYes || (locale === 'en' ? 'going' : 'tham gia');
+            (getUiExt(locale).member));
+      let statusText = t.collab.eventRsvpYes || (getUiExt(locale).going2);
       if (u.status === EventRsvpStatus.MAYBE) {
-        statusText = t.collab.eventRsvpMaybe || (locale === 'en' ? 'maybe' : 'có thể tham gia');
+        statusText = t.collab.eventRsvpMaybe || (getUiExt(locale).maybe2);
       } else if (u.status === EventRsvpStatus.NO) {
-        statusText = t.collab.eventRsvpNo || (locale === 'en' ? 'declined' : 'từ chối');
+        statusText = t.collab.eventRsvpNo || (getUiExt(locale).declined);
       }
       const text = isMe
         ? (
             t.collab.eventRsvpLogMe ||
-            (locale === 'en'
-              ? 'You responded {status} to "{title}"'
-              : 'Bạn đã xác nhận {status} lịch hẹn "{title}"')
+            (getUiExt(locale).youRespondedStatusToTitle)
           )
             .replace('{status}', statusText)
             .replace('{title}', name)
         : (
             t.collab.eventRsvpLog ||
-            (locale === 'en'
-              ? '{actor} responded {status} to "{title}"'
-              : '{actor} đã xác nhận {status} lịch hẹn "{title}"')
+            (getUiExt(locale).actorRespondedStatusToTitle)
           )
             .replace('{actor}', actor)
             .replace('{status}', statusText)
@@ -742,7 +737,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       return log.userId !== lastAction.actorUserId;
     }
 
-    const defaultMeLabel = locale === 'en' ? 'You' : 'Bạn';
+    const defaultMeLabel = getUiExt(locale).you;
     const actorName = lastAction.actorName === defaultMeLabel
       ? t.collab.meLabel || defaultMeLabel
       : lastAction.actorName;
@@ -859,7 +854,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         >
           <Text style={[styles.viewMoreText, { color: effectiveColors.primary }]}>
             {isExpandedLogs
-              ? (t.common.collapse || (locale === 'en' ? 'Show less' : 'Thu gọn'))
+              ? (t.common.collapse || (getUiExt(locale).showLess))
               : (t.common.viewMoreCount?.replace('{count}', String(eventLogs.length - 1)) ||
                   (locale === 'en'
                     ? `Show more (${eventLogs.length - 1})`
@@ -973,7 +968,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             >
               <Check size={11} color={myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.subtle || MOBILE_PALETTE.textMuted)} />
               <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
-                {locale === 'en' ? 'Going' : 'Tham gia'} ({rsvps?.yesCount || 0})
+                {getUiExt(locale).going} ({rsvps?.yesCount || 0})
               </Text>
             </TouchableOpacity>
 
@@ -991,7 +986,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             >
               <HelpCircle size={11} color={myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.subtle || MOBILE_PALETTE.textMuted)} />
               <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
-                {locale === 'en' ? 'Maybe' : 'Có thể'} ({rsvps?.maybeCount || 0})
+                {getUiExt(locale).maybe} ({rsvps?.maybeCount || 0})
               </Text>
             </TouchableOpacity>
 
@@ -1009,7 +1004,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             >
               <X size={11} color={myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.white : MOBILE_PALETTE.dangerRose} />
               <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.white : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
-                {locale === 'en' ? 'Decline' : 'Từ chối'} ({rsvps?.noCount || 0})
+                {getUiExt(locale).decline} ({rsvps?.noCount || 0})
               </Text>
             </TouchableOpacity>
           </View>
@@ -1024,7 +1019,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             ]}
           >
             <Text style={[styles.joinBtnText, { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted }]}>
-              {locale === 'en' ? 'Event cancelled' : 'Lịch hẹn đã bị hủy'}
+              {getUiExt(locale).eventCancelled}
             </Text>
           </View>
         ) : (
@@ -1035,7 +1030,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           >
             <CalendarDays size={15} color={MOBILE_PALETTE.white} />
             <Text style={styles.joinBtnText}>
-              {locale === 'en' ? 'View event details' : 'Xem chi tiết lịch hẹn'}
+              {getUiExt(locale).viewEventDetails}
             </Text>
             <ArrowRight size={14} color={MOBILE_PALETTE.white} />
           </TouchableOpacity>
@@ -1049,7 +1044,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           setShowScopeModal(false);
           setPendingVoteStatus(null);
         }}
-        title={locale === 'en' ? 'How would you like to apply this change?' : 'Bạn muốn áp dụng thay đổi như thế nào?'}
+        title={getUiExt(locale).howWouldYouLikeTo}
         confirmVariant="default"
         confirmLabel={t.common.confirm}
         cancelLabel={t.common.cancel}
@@ -1060,7 +1055,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         options={[
           {
             id: 'this',
-            title: locale === 'en' ? 'This event only' : 'Chỉ lần này',
+            title: getUiExt(locale).thisEventOnly,
             description:
               locale === 'en'
                 ? `Apply response only to this occurrence (${startDateStr}).`
@@ -1068,7 +1063,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           },
           {
             id: 'future',
-            title: locale === 'en' ? 'This and following events' : 'Lần này và các lần tiếp theo',
+            title: getUiExt(locale).thisAndFollowingEvents,
             description:
               locale === 'en'
                 ? `Apply response from ${startDateStr} onward.`
@@ -1076,11 +1071,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           },
           {
             id: 'all',
-            title: locale === 'en' ? 'All events' : 'Tất cả các lần',
+            title: getUiExt(locale).allEvents,
             description:
-              locale === 'en'
-                ? 'Apply to all occurrences in this recurring series.'
-                : 'Áp dụng cho toàn bộ các lần trong chuỗi lặp lại.',
+              getUiExt(locale).applyToAllOccurrencesIn,
           },
         ]}
         onConfirm={(selectedId) => {

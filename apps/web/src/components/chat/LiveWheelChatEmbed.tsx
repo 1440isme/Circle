@@ -9,6 +9,8 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useJoinLiveWheelMutation } from '../../hooks/use-circle-tools';
 import { getSocket } from '../../lib/socket';
 
+import { getUiExt } from '@circle/shared';
+
 export interface LiveWheelChatEmbedProps {
   payload: LiveWheelMessagePayload;
   circleId: string;
@@ -75,7 +77,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
 
   const participants = payload.participants || [];
   const participantsCount = participants.length;
-  const title = payload.wheelTitle || (locale === 'vi' ? 'Vòng quay ngẫu nhiên' : 'Random Wheel');
+  const title = payload.wheelTitle || (getUiExt(locale).randomWheel);
   const status = (
     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
       isFinished
@@ -103,12 +105,8 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
           {payload.creatorName}
         </strong>{' '}
         {hasResults
-          ? locale === 'vi'
-            ? 'đã hoàn tất vòng quay ngẫu nhiên'
-            : 'completed the random wheel'
-          : locale === 'vi'
-            ? 'đã mở phiên vòng quay ngẫu nhiên'
-            : 'started a random wheel session'}
+          ? getUiExt(locale).completedTheRandomWheel
+          : getUiExt(locale).startedARandomWheelSession}
       </span>
     </div>
   );
@@ -119,7 +117,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-circle-slate dark:text-circle-dark-muted">
             <Trophy className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary" />
-            <span>{locale === 'vi' ? 'Kết quả vòng quay' : 'Wheel results'}</span>
+            <span>{getUiExt(locale).wheelResults}</span>
           </div>
           <ul className="space-y-1.5">
             {results.map((item, idx) => (
@@ -146,9 +144,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
                 ? locale === 'vi'
                   ? `${participantsCount} người đang tham gia`
                   : `${participantsCount} participants`
-                : locale === 'vi'
-                ? 'Chưa có người tham gia'
-                : 'No participants yet'}
+                : getUiExt(locale).noParticipantsYet}
             </span>
           </div>
           {participantsCount > 0 && (
@@ -178,7 +174,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
 
           {isFinished ? (
             <div className="flex min-h-10 w-full items-center justify-center rounded-full bg-circle-wash px-4 py-2 text-xs font-semibold text-circle-slate dark:bg-circle-dark-wash dark:text-circle-dark-muted">
-              <span>{locale === 'vi' ? 'Phiên quay đã kết thúc' : 'Session ended'}</span>
+              <span>{getUiExt(locale).sessionEnded}</span>
             </div>
           ) : (
             <button
@@ -188,7 +184,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
               className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-circle-primary px-4 py-2 text-xs font-semibold text-circle-charcoal transition-colors hover:bg-circle-sage hover:text-white active:scale-[0.99] disabled:opacity-60 cursor-pointer"
             >
               <Compass className="h-4 w-4" />
-              <span>{locale === 'vi' ? 'Tham gia vòng quay' : 'Join Wheel'}</span>
+              <span>{getUiExt(locale).joinWheel}</span>
               <ArrowRight className="ml-0.5 h-4 w-4" />
             </button>
           )}

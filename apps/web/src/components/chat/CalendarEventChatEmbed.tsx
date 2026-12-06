@@ -37,8 +37,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
-  formatCollabActivityLog,
-} from '@circle/shared';
+  formatCollabActivityLog, getUiExt } from '@circle/shared';
 
 export interface CalendarEventChatEmbedProps {
   eventData: CalendarEventMessagePayload;
@@ -659,7 +658,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" />
-              <span>{locale === 'vi' ? 'Tham gia' : 'Yes'}</span>
+              <span>{getUiExt(locale).yes}</span>
               <span className="text-[10px] opacity-75">({rsvps?.yesCount || 0})</span>
             </button>
             <button
@@ -673,7 +672,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               }`}
             >
               <HelpCircle className="h-3.5 w-3.5 shrink-0" />
-              <span>{locale === 'vi' ? 'Có thể' : 'Maybe'}</span>
+              <span>{getUiExt(locale).maybe}</span>
               <span className="text-[10px] opacity-75">({rsvps?.maybeCount || 0})</span>
             </button>
             <button
@@ -687,7 +686,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               }`}
             >
               <X className="h-3.5 w-3.5 shrink-0" />
-              <span>{locale === 'vi' ? 'Từ chối' : 'No'}</span>
+              <span>{getUiExt(locale).no}</span>
               <span className="text-[10px] opacity-75">({rsvps?.noCount || 0})</span>
             </button>
           </div>
@@ -696,7 +695,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
         {/* Action Button: Xem chi tiết lịch hẹn (chuẩn theo Live Wheel Embed) */}
         {isCancelled ? (
           <div className="w-full py-2.5 px-4 rounded-2xl bg-circle-wash dark:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-default border border-circle-hairline/80 dark:border-circle-dark-hairline">
-            <span>{locale === 'vi' ? 'Lịch hẹn đã bị hủy' : 'Event cancelled'}</span>
+            <span>{getUiExt(locale).eventCancelled}</span>
           </div>
         ) : (
           <button
@@ -705,7 +704,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
             className="w-full py-2.5 px-4 rounded-2xl bg-circle-primary hover:bg-circle-primary/90 text-circle-charcoal dark:text-circle-dark-canvas font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98] cursor-pointer"
           >
             <CalendarDays className="w-4 h-4" />
-            <span>{locale === 'vi' ? 'Xem chi tiết lịch hẹn' : 'View Event Details'}</span>
+            <span>{getUiExt(locale).viewEventDetails2}</span>
             <ArrowRight className="w-4 h-4 ml-0.5" />
           </button>
         )}

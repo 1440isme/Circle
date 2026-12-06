@@ -50,6 +50,8 @@ import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUt
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
+import { locales, getUiExt } from '@circle/shared';
+
 interface MobileLocationViewProps {
   circleId: string;
   onBack?: () => void;
@@ -365,11 +367,11 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         const { lat, lng } = parsed;
         setMeetingLat(lat);
         setMeetingLng(lng);
-        setMeetingTitle(t.collab.dropMeetingPointHere || (locale === 'en' ? 'New meeting point' : 'Điểm hẹn mới'));
+        setMeetingTitle(t.collab.dropMeetingPointHere || (getUiExt(locale).newMeetingPoint));
         setMeetingAddress(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
         webViewRef.current?.injectJavaScript(`
           if (window.dropTempPin) {
-            window.dropTempPin(${lat}, ${lng}, '${t.collab.dropMeetingPointHere || (locale === 'en' ? 'Meeting point' : 'Điểm hẹn')}');
+            window.dropTempPin(${lat}, ${lng}, '${t.collab.dropMeetingPointHere || (getUiExt(locale).meetingPoint)}');
           }
           true;
         `);
@@ -680,7 +682,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         iconAnchor: [20, 28],
         html: '<div class="mp-pin-marker" style="transform: scale(1.05);">' +
                 '<div class="mp-icon-box" style="background:#059669;box-shadow:0 0 16px rgba(16,185,129,0.9);"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 7.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg></div>' +
-                '<div class="mp-tag" style="background:#059669;border-color:#34D399;">' + (title || '${locale === 'en' ? 'Selected point' : 'Điểm đã chọn'}') + '</div>' +
+                '<div class="mp-tag" style="background:#059669;border-color:#34D399;">' + (title || '${getUiExt(locale).selectedPoint}') + '</div>' +
               '</div>'
       });
       tempPinMarker = L.marker([lat, lng], { icon: tempIcon }).addTo(map);
@@ -987,7 +989,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
             <TextInput
               value={meetingTitle}
               onChangeText={setMeetingTitle}
-              placeholder={locale === 'en' ? 'e.g. Main Gate, Central Park' : 'Ví dụ: Cổng 1 Công viên Lê Văn Tám'}
+              placeholder={getUiExt(locale).eGMainGateCentral}
               placeholderTextColor={colors.subtle}
               autoFocus
               style={[styles.input, { color: colors.text, borderColor: colors.hairline, backgroundColor: colors.canvas }]}
@@ -1015,7 +1017,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
             {meetingLat !== null && meetingLng !== null && (
               <Text style={{ fontSize: 11, color: colors.subtle, marginTop: 8 }}>
-                {locale === 'en' ? 'Pin coordinates' : 'Tọa độ ghim'}: {meetingLat.toFixed(4)}, {meetingLng.toFixed(4)}
+                {getUiExt(locale).pinCoordinates}: {meetingLat.toFixed(4)}, {meetingLng.toFixed(4)}
               </Text>
             )}
 

@@ -33,6 +33,8 @@ import { useAuthStore } from '../../stores/auth.store';
 import { CalendarEventEntity, EventRsvpStatus } from '@circle/types';
 import { MOBILE_PALETTE } from '../../constants/theme';
 
+import { locales, getUiExt } from '@circle/shared';
+
 import {
   MobileRsvpScopeModal,
   RsvpRecurrenceScope,
@@ -69,7 +71,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
       setEvents(data);
     } catch (err: any) {
       if (!isPull) {
-        Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not load upcoming events' : 'Không thể tải kèo sắp tới'));
+        Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotLoadUpcomingEvents));
       }
     } finally {
       setIsLoading(false);
@@ -137,7 +139,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
       await shareCalendarEventToChatApi(circleId, eventId);
       Alert.alert(t.collab.shareToChatSuccess);
     } catch (err: any) {
-      Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not share to chat' : 'Không thể chia sẻ vào chat'));
+      Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotShareToChat));
     } finally {
       setSharingEventId(null);
     }
@@ -240,10 +242,10 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   }, [events]);
 
   const sections = [
-    { key: 'today', label: locale === 'en' ? 'Today' : 'Hôm nay', items: grouped.today },
-    { key: 'tomorrow', label: locale === 'en' ? 'Tomorrow' : 'Ngày mai', items: grouped.tomorrow },
-    { key: 'thisWeek', label: locale === 'en' ? 'This week' : 'Tuần này', items: grouped.thisWeek },
-    { key: 'upcoming', label: locale === 'en' ? 'Upcoming' : 'Sắp diễn ra', items: grouped.upcoming },
+    { key: 'today', label: getUiExt(locale).today, items: grouped.today },
+    { key: 'tomorrow', label: getUiExt(locale).tomorrow, items: grouped.tomorrow },
+    { key: 'thisWeek', label: getUiExt(locale).thisWeek, items: grouped.thisWeek },
+    { key: 'upcoming', label: getUiExt(locale).upcoming, items: grouped.upcoming },
   ];
 
   const isEmpty =
@@ -257,7 +259,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
       <View style={styles.centerContainer}>
         <ActivityIndicator size="small" color={MOBILE_PALETTE.accent} />
         <Text style={styles.loadingText}>
-          {locale === 'en' ? 'Loading upcoming events...' : 'Đang tải kèo sắp tới...'}
+          {getUiExt(locale).loadingUpcomingEvents}
         </Text>
       </View>
     );
@@ -281,12 +283,10 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
         <View style={styles.emptyContainer}>
           <CalendarDays size={42} color={MOBILE_PALETTE.textSubtle} />
           <Text style={styles.emptyTitle}>
-            {locale === 'en' ? 'No upcoming events yet' : 'Chưa có kèo nào sắp diễn ra'}
+            {getUiExt(locale).noUpcomingEventsYet}
           </Text>
           <Text style={styles.emptySubtitle}>
-            {locale === 'en'
-              ? 'Create a new event or invite members to plan together!'
-              : 'Tạo sự kiện mới hoặc mời các thành viên cùng lên lịch nhé!'}
+            {getUiExt(locale).createANewEventOr}
           </Text>
         </View>
       ) : (
@@ -332,7 +332,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                         </Text>
                         {ev.isCancelled && (
                           <Text style={styles.cancelledBadge}>
-                            {locale === 'en' ? 'CANCELLED' : 'ĐÃ HỦY'}
+                            {getUiExt(locale).cancelled}
                           </Text>
                         )}
                       </View>
@@ -349,7 +349,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                           <>
                             <MessageSquareShare size={13} color={MOBILE_PALETTE.accent} />
                             <Text style={styles.shareBtnText}>
-                              {locale === 'en' ? 'Share to chat' : 'Gửi chat'}
+                              {getUiExt(locale).shareToChat}
                             </Text>
                           </>
                         )}
@@ -376,20 +376,20 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                       <View style={styles.rsvpBadgesGroup}>
                         <View style={[styles.rsvpBadge, { backgroundColor: MOBILE_PALETTE.token_DCFCE7 }]}>
                           <Text style={[styles.rsvpBadgeText, { color: MOBILE_PALETTE.token_15803D }]}>
-                            {yesList.length} {locale === 'en' ? 'Going' : 'Tham gia'}
+                            {yesList.length} {getUiExt(locale).going}
                           </Text>
                         </View>
                         {maybeList.length > 0 && (
                           <View style={[styles.rsvpBadge, { backgroundColor: MOBILE_PALETTE.token_FEF9C3 }]}>
                             <Text style={[styles.rsvpBadgeText, { color: MOBILE_PALETTE.token_A16207 }]}>
-                              {maybeList.length} {locale === 'en' ? 'Maybe' : 'Chưa chắc'}
+                              {maybeList.length} {getUiExt(locale).maybe3}
                             </Text>
                           </View>
                         )}
                         {noList.length > 0 && (
                           <View style={[styles.rsvpBadge, { backgroundColor: MOBILE_PALETTE.dangerBorder }]}>
                             <Text style={[styles.rsvpBadgeText, { color: MOBILE_PALETTE.token_B91C1C }]}>
-                              {noList.length} {locale === 'en' ? 'Busy' : 'Bận'}
+                              {noList.length} {getUiExt(locale).busy}
                             </Text>
                           </View>
                         )}
@@ -442,7 +442,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                               : { color: MOBILE_PALETTE.token_15803D },
                           ]}
                         >
-                          {locale === 'en' ? 'Going' : 'Tham gia'}
+                          {getUiExt(locale).going}
                         </Text>
                       </TouchableOpacity>
 
@@ -465,7 +465,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                               : { color: MOBILE_PALETTE.token_A16207 },
                           ]}
                         >
-                          {locale === 'en' ? 'Maybe' : 'Chưa chắc'}
+                          {getUiExt(locale).maybe3}
                         </Text>
                       </TouchableOpacity>
 
@@ -488,7 +488,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                               : { color: MOBILE_PALETTE.token_B91C1C },
                           ]}
                         >
-                          {locale === 'en' ? 'Busy' : 'Bận'}
+                          {getUiExt(locale).busy}
                         </Text>
                       </TouchableOpacity>
                     </View>

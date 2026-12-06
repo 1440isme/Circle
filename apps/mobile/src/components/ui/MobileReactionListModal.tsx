@@ -15,6 +15,8 @@ import { useLanguageStore } from '../../stores/language.store';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
+import { locales, getUiExt } from '@circle/shared';
+
 export interface MobileReactionListModalProps {
   visible: boolean;
   onClose: () => void;
@@ -74,7 +76,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
 
   if (!visible) return null;
 
-  const defaultName = t?.chat?.defaultMemberName || t?.collab?.memberDefault || (locale === 'en' ? 'Member' : 'Thành viên');
+  const defaultName = t?.chat?.defaultMemberName || t?.collab?.memberDefault || (getUiExt(locale).member);
   const normalizedList = reactions.map((r) => normalizeMobileReactionItem(r, defaultName));
 
   const computedCounts: Record<string, number> = reactionCounts
@@ -93,7 +95,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
     ? normalizedList.filter((r) => r.emoji === selectedEmojiFilter)
     : normalizedList;
 
-  const headerTitle = title || t?.chat?.reactorsListTitle || t?.moments?.reactionsTitle || (locale === 'en' ? 'Reactions' : 'Người thả cảm xúc');
+  const headerTitle = title || t?.chat?.reactorsListTitle || t?.moments?.reactionsTitle || (getUiExt(locale).reactions);
 
   return (
     <MobileUtilitySheetModal
@@ -133,7 +135,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               style={[styles.closeBtn, { backgroundColor: colors.wash }]}
-              accessibilityLabel={t?.common?.close || (locale === 'en' ? 'Close' : 'Đóng')}
+              accessibilityLabel={t?.common?.close || (getUiExt(locale).close)}
             >
               <X size={16} color={colors.subtle} />
             </TouchableOpacity>
@@ -169,7 +171,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                     },
                   ]}
                 >
-                  {t?.moments?.viewAll || t?.common?.all || (locale === 'en' ? 'All' : 'Tất cả')} ({totalCount})
+                  {t?.moments?.viewAll || t?.common?.all || (getUiExt(locale).all)} ({totalCount})
                 </Text>
               </TouchableOpacity>
               {emojiTabs.map((emoji) => (
@@ -279,7 +281,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                   >
                     <Emoji emoji={emoji} size={20} />
                     <Text style={[styles.reactorName, { color: colors.text }]}>
-                      {computedCounts[emoji]} {t?.chat?.reactionsCountSuffix || (locale === 'en' ? 'reactions' : 'lượt')}
+                      {computedCounts[emoji]} {t?.chat?.reactionsCountSuffix || (getUiExt(locale).reactions2)}
                     </Text>
                   </View>
                 ))}
@@ -288,7 +290,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
               <View style={styles.emptyWrap}>
                 <Smile size={32} color={colors.subtle} />
                 <Text style={[styles.emptyText, { color: colors.subtle }]}>
-                  {t?.chat?.noReactionsYet || t?.moments?.noReactorsForEmoji || (locale === 'en' ? 'No reactions yet' : 'Chưa có cảm xúc nào')}
+                  {t?.chat?.noReactionsYet || t?.moments?.noReactorsForEmoji || (getUiExt(locale).noReactionsYet)}
                 </Text>
               </View>
             )}

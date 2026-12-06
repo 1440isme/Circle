@@ -59,6 +59,8 @@ interface LiveWheelOverlayProps {
 
 import { PASTEL_WHEEL_COLORS, WHEEL_CANVAS_COLORS } from './wheel-palette';
 
+import { locales, getUiExt } from '@circle/shared';
+
 // Web Audio API Synthesizer (Zero external dependencies)
 class WheelAudioEngine {
   private ctx: AudioContext | null = null;
@@ -171,7 +173,7 @@ const WheelCanvas: React.FC<{
       ctx.fillStyle = canvasTheme.emptyText;
       const emptyFontSize = size > 420 ? 14 : size > 300 ? 12 : 11;
       ctx.font = `600 ${emptyFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillText(locale === 'en' ? 'No options left' : 'Hết phương án', 0, 0);
+      ctx.fillText(getUiExt(locale).noOptionsLeft, 0, 0);
     } else {
       options.forEach((opt, idx) => {
         const startAngle = idx * sliceAngle;
@@ -345,7 +347,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       return [
         {
           wheelId: liveSession.wheelId || 'single-wheel',
-          wheelTitle: liveSession.wheelTitle || (locale === 'vi' ? 'Vòng 1' : 'Wheel 1'),
+          wheelTitle: liveSession.wheelTitle || (getUiExt(locale).wheel1),
           options: liveSession.options,
           initialOptions,
           winningIndex: liveSession.winningIndex ?? -1,
@@ -414,9 +416,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     const otherParticipant = (liveSession?.participants || []).find((p) => p.userId !== user?.id);
     if (!otherParticipant) {
       alert(
-        locale === 'vi'
-          ? 'Phòng hiện không có thành viên khác tham gia để chuyển quyền. Bạn có thể chọn Đóng phòng.'
-          : 'No other participant available to transfer host. You can choose Close stage.'
+        getUiExt(locale).noOtherParticipantAvailableTo
       );
       return;
     }
@@ -921,7 +921,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     if (localState?.isSpinning || submittingWheelRef.current.has(wheel.wheelId)) return;
 
     if (!wheel.options || wheel.options.length === 0) {
-      alert(locale === 'vi' ? 'Vòng quay này đã hết phương án lựa chọn' : 'This wheel has no options left');
+      alert(getUiExt(locale).thisWheelHasNoOptions);
       return;
     }
 
@@ -945,7 +945,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
     const hasAnyOption = liveWheels.some((w) => w.options && w.options.length > 0);
     if (!hasAnyOption) {
-      alert(locale === 'vi' ? 'Tất cả vòng quay đã hết phương án lựa chọn' : 'All wheels have no options left');
+      alert(getUiExt(locale).allWheelsHaveNoOptions);
       return;
     }
 
@@ -1045,12 +1045,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     if (!skipConfirm) {
       const confirmMsg =
         resultLines.length > 0
-          ? (locale === 'vi'
-              ? 'Đóng phòng quay và tự động gửi kết quả vào tin nhắn nhóm?'
-              : 'Close wheel stage and auto-share results to group chat?')
-          : (locale === 'vi'
-              ? 'Bạn có chắc chắn muốn đóng phòng quay trực tiếp?'
-              : 'Are you sure you want to end this live wheel stage?');
+          ? (getUiExt(locale).closeWheelStageAndAuto)
+          : (getUiExt(locale).areYouSureYouWant5);
 
       if (!window.confirm(confirmMsg)) return;
     }
@@ -1269,8 +1265,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
             type="button"
             onClick={handleArrowLeaveStage}
             className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-xs hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text transition-all active:scale-95 cursor-pointer shrink-0"
-            title={locale === 'vi' ? 'Rời phòng quay' : 'Leave stage'}
-            aria-label={locale === 'vi' ? 'Rời phòng quay' : 'Leave stage'}
+            title={getUiExt(locale).leaveStage}
+            aria-label={getUiExt(locale).leaveStage}
           >
             <ArrowLeft className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
           </button>
@@ -1279,10 +1275,10 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
           </div>
           <div>
             <h2 className="font-bold text-sm sm:text-base text-circle-charcoal dark:text-circle-dark-text leading-tight">
-              {locale === 'vi' ? 'Vòng quay ngẫu nhiên' : 'Random Wheel'}
+              {getUiExt(locale).randomWheel}
             </h2>
             <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted hidden sm:block">
-              {locale === 'vi' ? 'Sân khấu trực tiếp trong nhóm chat' : 'Live stage in group chat'}
+              {getUiExt(locale).liveStageInGroupChat}
             </p>
           </div>
         </div>
@@ -1332,10 +1328,10 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   ? 'bg-circle-primary text-white border-circle-primary shadow-md'
                   : 'bg-white/92 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text'
               }`}
-              title={locale === 'vi' ? 'Người xem trực tiếp' : 'Live viewers'}
+              title={getUiExt(locale).liveViewers}
             >
               <Users className={`w-4 h-4 ${activeTab === 'viewers' && !isPanelCollapsed ? 'text-white' : 'text-circle-primary'}`} />
-              <span>{locale === 'vi' ? 'Người xem' : 'Viewers'}</span>
+              <span>{getUiExt(locale).viewers}</span>
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                   activeTab === 'viewers' && !isPanelCollapsed
@@ -1395,8 +1391,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       ? 'bg-circle-primary text-white border-circle-primary shadow-md'
                       : 'bg-white/92 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text'
                   }`}
-                  title={locale === 'vi' ? 'Cài đặt phòng quay (Âm thanh & Quyền sửa)' : 'Stage settings'}
-                  aria-label={locale === 'vi' ? 'Cài đặt phòng quay' : 'Stage settings'}
+                  title={getUiExt(locale).stageSettings}
+                  aria-label={getUiExt(locale).stageSettings2}
                 >
                   <MoreHorizontal className="w-4.5 h-4.5" />
                 </button>
@@ -1409,7 +1405,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   >
                     {/* Header Menu */}
                     <div className="px-2.5 py-1 text-[11px] font-bold text-circle-slate dark:text-circle-dark-muted uppercase tracking-wider">
-                      {locale === 'vi' ? 'Cài đặt phòng quay' : 'Stage settings'}
+                      {getUiExt(locale).stageSettings2}
                     </div>
 
                     {/* 1. ÂM THANH */}
@@ -1435,8 +1431,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           </p>
                           <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted truncate">
                             {currentSoundEnabled
-                              ? (locale === 'vi' ? 'Bật âm thanh quay & chúc mừng' : 'Sound enabled')
-                              : (locale === 'vi' ? 'Đang tắt âm thanh' : 'Muted')}
+                              ? (getUiExt(locale).soundEnabled)
+                              : (getUiExt(locale).muted)}
                           </p>
                         </div>
                       </div>
@@ -1476,12 +1472,12 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text truncate">
-                            {t.luckyWheel.allowEdit || (locale === 'vi' ? 'Cho phép sửa' : 'Allow edit')}
+                            {t.luckyWheel.allowEdit || (getUiExt(locale).allowEdit)}
                           </p>
                           <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted truncate">
                             {allowMembersToEdit
-                              ? (locale === 'vi' ? 'Tất cả thành viên đều được sửa' : 'All members can edit')
-                              : (locale === 'vi' ? 'Chỉ chủ phòng mới được sửa' : 'Host only')}
+                              ? (getUiExt(locale).allMembersCanEdit)
+                              : (getUiExt(locale).hostOnly)}
                           </p>
                         </div>
                       </div>
@@ -1509,10 +1505,10 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                 onClick={() => setConfirmLeaveModalOpen(true)}
                 disabled={closeLiveMutation.isPending}
                 className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 shadow-sm font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer shrink-0"
-                title={locale === 'vi' ? 'Đóng phòng quay và gửi kết quả vào chat' : 'Close stage & share results'}
+                title={getUiExt(locale).closeStageShareResults}
               >
                 <X className="w-4 h-4" />
-                <span>{t.luckyWheel.closeStage || (locale === 'vi' ? 'Đóng phòng' : 'Close')}</span>
+                <span>{t.luckyWheel.closeStage || (getUiExt(locale).close2)}</span>
               </button>
             </div>
           )}
@@ -1848,7 +1844,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   }`}
                 >
                   <Users className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{locale === 'vi' ? 'Người xem' : 'Viewers'}</span>
+                  <span className="truncate">{getUiExt(locale).viewers}</span>
                   <span
                     className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                       activeTab === 'viewers'
@@ -1953,7 +1949,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     <div className="flex items-center gap-2">
                       <Users className="w-4 h-4 text-circle-primary" />
                       <span className="font-bold text-sm text-circle-charcoal dark:text-circle-dark-text truncate">
-                        {locale === 'vi' ? 'Người đang xem trực tiếp' : 'Live Viewers'}
+                        {getUiExt(locale).liveViewers2}
                       </span>
                       <span className="text-xs text-circle-slate dark:text-circle-dark-muted font-semibold">
                         ({participants.length})
@@ -1965,7 +1961,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     {participants.length === 0 ? (
                       <div className="h-full flex flex-col items-center justify-center text-center p-6 text-circle-slate dark:text-circle-dark-muted text-xs">
                         <Users className="w-8 h-8 mb-2 opacity-30" />
-                        <p>{locale === 'vi' ? 'Chưa có người xem nào' : 'No viewers yet'}</p>
+                        <p>{getUiExt(locale).noViewersYet}</p>
                       </div>
                     ) : (
                       participants.map((p) => {
@@ -1998,19 +1994,19 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                                   </p>
                                   {isMe && (
                                     <span className="text-[10px] text-circle-slate dark:text-circle-dark-muted font-normal">
-                                      ({locale === 'vi' ? 'Bạn' : 'You'})
+                                      ({getUiExt(locale).you})
                                     </span>
                                   )}
                                 </div>
                                 <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                                  {locale === 'vi' ? 'Đang theo dõi' : 'Watching'}
+                                  {getUiExt(locale).watching}
                                 </p>
                               </div>
                             </div>
 
                             {isCreator && (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
-                                {locale === 'vi' ? 'Chủ phòng' : 'Host'}
+                                {getUiExt(locale).host}
                               </span>
                             )}
                           </div>
@@ -2396,19 +2392,15 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
               </div>
               <div className="min-w-0">
                 <h3 className="text-base font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  {locale === 'vi' ? 'Rời phòng quay' : 'Leave stage'}
+                  {getUiExt(locale).leaveStage}
                 </h3>
               </div>
             </div>
 
             <p className="text-xs sm:text-sm text-circle-charcoal dark:text-circle-dark-text/90 leading-relaxed">
               {isHost
-                ? (locale === 'vi'
-                    ? 'Bạn muốn đóng phòng quay hay vẫn mở và chuyển chủ phòng cho người khác?'
-                    : 'Do you want to close the wheel stage or keep it open and transfer host?')
-                : (locale === 'vi'
-                    ? 'Bạn có chắc chắn muốn rời khỏi phòng quay không?'
-                    : 'Are you sure you want to leave the live stage?')}
+                ? (getUiExt(locale).doYouWantToClose)
+                : (getUiExt(locale).areYouSureYouWant6)}
             </p>
 
             <div className="flex flex-col sm:flex-row-reverse items-stretch sm:items-center gap-2.5 pt-2">
@@ -2423,7 +2415,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     disabled={closeLiveMutation.isPending}
                     className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
                   >
-                    {locale === 'vi' ? 'Đóng phòng' : 'Close stage'}
+                    {getUiExt(locale).closeStage}
                   </button>
                   <button
                     type="button"
@@ -2431,7 +2423,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     disabled={leaveLiveMutation.isPending}
                     className="flex-1 py-2.5 px-4 rounded-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
                   >
-                    {locale === 'vi' ? 'Vẫn mở (Chuyển chủ)' : 'Keep open (Transfer)'}
+                    {getUiExt(locale).keepOpenTransfer}
                   </button>
                 </>
               ) : (
@@ -2441,7 +2433,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   disabled={leaveLiveMutation.isPending}
                   className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
                 >
-                  {locale === 'vi' ? 'Rời phòng' : 'Leave'}
+                  {getUiExt(locale).leave}
                 </button>
               )}
               <button
@@ -2449,7 +2441,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                 onClick={() => setConfirmLeaveModalOpen(false)}
                 className="py-2.5 px-4 rounded-xl border border-circle-hairline dark:border-white/10 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer text-center"
               >
-                {locale === 'vi' ? 'Hủy' : 'Cancel'}
+                {getUiExt(locale).cancel}
               </button>
             </div>
           </div>

@@ -40,7 +40,7 @@ import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
 import { Emoji } from '../ui/Emoji';
 import { resolveMobileMediaUrl } from '../../services/api';
-import { PROMINENT_QUICK_EMOJIS, updateWordsUnsaidPages } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, updateWordsUnsaidPages, locales, getUiExt } from '@circle/shared';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
@@ -107,15 +107,15 @@ const getMobileTheme = getMobileAnonymousTheme;
 const getThemeName = (id: string, t: any, locale: string): string => {
   switch (id) {
     case 'sunset':
-      return t.collab?.anonymousThemeSunset || (locale === 'en' ? 'Sunset' : 'Hoàng hôn');
+      return t.collab?.anonymousThemeSunset || (getUiExt(locale).sunset);
     case 'ocean':
-      return t.collab?.anonymousThemeOcean || (locale === 'en' ? 'Ocean' : 'Đại dương');
+      return t.collab?.anonymousThemeOcean || (getUiExt(locale).ocean);
     case 'lavender':
-      return t.collab?.anonymousThemeLavender || (locale === 'en' ? 'Lavender' : 'Oải hương');
+      return t.collab?.anonymousThemeLavender || (getUiExt(locale).lavender);
     case 'rose':
-      return t.collab?.anonymousThemeRose || (locale === 'en' ? 'Rose' : 'Hoa hồng');
+      return t.collab?.anonymousThemeRose || (getUiExt(locale).rose);
     case 'mint':
-      return t.collab?.anonymousThemeMint || (locale === 'en' ? 'Mint' : 'Bạc hà');
+      return t.collab?.anonymousThemeMint || (getUiExt(locale).mint);
     default:
       return id;
   }
@@ -236,7 +236,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
 
   const handleCreatePost = async () => {
     if (!content.trim()) {
-      Alert.alert(t.common.notice, t.collab.anonymousContentRequired || (locale === 'en' ? 'Please enter your message' : 'Vui lòng nhập nội dung tâm sự'));
+      Alert.alert(t.common.notice, t.collab.anonymousContentRequired || (getUiExt(locale).pleaseEnterYourMessage));
       return;
     }
 
@@ -274,7 +274,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
             );
             if (!updated) void queryClient.invalidateQueries({ queryKey });
           } catch (err: any) {
-            Alert.alert(t.common.error, err.message || t.collab.anonymousRemoveError || (locale === 'en' ? 'Could not remove post' : 'Không thể gỡ bài viết'));
+            Alert.alert(t.common.error, err.message || t.collab.anonymousRemoveError || (getUiExt(locale).couldNotRemovePost));
           }
         },
       },

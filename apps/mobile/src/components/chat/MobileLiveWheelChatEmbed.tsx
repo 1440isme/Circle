@@ -8,6 +8,8 @@ import { useThemeStore } from '../../stores/theme.store';
 import { joinLiveWheelApi } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
 
+import { getUiExt } from '@circle/shared';
+
 export interface MobileLiveWheelChatEmbedProps {
   content: string;
   circleId: string;
@@ -88,7 +90,7 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
     }
   };
 
-  const title = payload.wheelTitle || (locale === 'vi' ? 'Vòng quay ngẫu nhiên' : 'Random Wheel');
+  const title = payload.wheelTitle || (getUiExt(locale).randomWheel);
   const status = (
     <Text
       style={[
@@ -116,12 +118,8 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
       <Text style={[styles.creatorText, { color: colors.subtle }]}>
         <Text style={[styles.creatorNameBold, { color: colors.text }]}>{payload.creatorName}</Text>{' '}
         {hasResults
-          ? locale === 'vi'
-            ? 'đã hoàn tất vòng quay ngẫu nhiên'
-            : 'completed the random wheel'
-          : locale === 'vi'
-            ? 'đã mở phiên vòng quay ngẫu nhiên'
-            : 'started a random wheel session'}
+          ? getUiExt(locale).completedTheRandomWheel
+          : getUiExt(locale).startedARandomWheelSession}
       </Text>
     </View>
   );
@@ -133,7 +131,7 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
           <View style={styles.resultsHeaderRow}>
             <Trophy size={13} color={colors.primary} />
             <Text style={[styles.resultsHeaderText, { color: colors.subtle }]}>
-              {locale === 'vi' ? 'KẾT QUẢ VÒNG QUAY' : 'WHEEL RESULTS'}
+              {getUiExt(locale).wheelResults2}
             </Text>
           </View>
           {results.map((item, idx) => (
@@ -165,9 +163,7 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
                 ? locale === 'vi'
                   ? `${participantsCount} người đang tham gia`
                   : `${participantsCount} participants`
-                : locale === 'vi'
-                ? 'Chưa có người tham gia'
-                : 'No participants'}
+                : getUiExt(locale).noParticipants}
             </Text>
           </View>
           {participantsCount > 0 && (
@@ -222,8 +218,8 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
                   ]}
                 >
                   {isFinished
-                    ? (locale === 'vi' ? 'Phiên đã kết thúc' : 'Stage Closed')
-                    : (locale === 'vi' ? 'Tham gia vòng quay' : 'Join Wheel')}
+                    ? (getUiExt(locale).stageClosed)
+                    : (getUiExt(locale).joinWheel)}
                 </Text>
                 {!isFinished && <ArrowRight size={14} color={colors.onPrimary} />}
               </>

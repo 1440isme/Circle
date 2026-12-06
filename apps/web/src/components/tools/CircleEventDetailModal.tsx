@@ -32,8 +32,7 @@ import {
   isEventCancelledOnDate,
   getNextOrPrevOccurrence,
   getActiveStageForDate,
-  getNthOrderFromDate,
-} from '@circle/shared';
+  getNthOrderFromDate, locales, getUiExt } from '@circle/shared';
 import { useAuth } from '../../context/AuthContext';
 import {
   useRespondEventRsvpMutation,
@@ -403,7 +402,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             type="button"
             onClick={() => onClose(currentOccDate)}
             className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
-            title={locale === 'en' ? 'Back to Calendar' : 'Quay lại Lịch'}
+            title={getUiExt(locale).backToCalendar}
           >
           <ChevronLeft className="w-4 h-4 text-circle-sage dark:text-circle-dark-primary" />
           <span>
@@ -422,7 +421,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             <button
               type="button"
               onClick={handleShareClick}
-              title={locale === 'en' ? 'Share to group chat' : 'Chia sẻ vào tin nhắn nhóm'}
+              title={getUiExt(locale).shareToGroupChat}
               className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary transition-all active:scale-95 cursor-pointer"
             >
               <Share2 className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted" />
@@ -433,7 +432,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             <button
               type="button"
               onClick={() => onEdit(event, currentOccDate)}
-              title={locale === 'en' ? 'Edit event' : 'Chỉnh sửa lịch hẹn'}
+              title={getUiExt(locale).editEvent}
               className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary transition-all active:scale-95 cursor-pointer"
             >
               <Pencil className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted" />
@@ -444,7 +443,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             <button
               type="button"
               onClick={() => onRestore(event, currentOccDate)}
-              title={locale === 'en' ? 'Restore event' : 'Khôi phục lịch hẹn'}
+              title={getUiExt(locale).restoreEvent}
               className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-emerald-600 transition-all active:scale-95 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
@@ -453,7 +452,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             <button
               type="button"
               onClick={() => onCancel(event, currentOccDate)}
-              title={locale === 'en' ? 'Cancel this occurrence' : 'Hủy lịch hẹn lần này'}
+              title={getUiExt(locale).cancelThisOccurrence}
               className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-amber-600 transition-all active:scale-95 cursor-pointer"
             >
               <Ban className="w-4 h-4" />
@@ -463,7 +462,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           <button
             type="button"
             onClick={() => onDelete(event, currentOccDate)}
-            title={locale === 'en' ? 'Delete event' : 'Xóa lịch hẹn'}
+            title={getUiExt(locale).deleteEvent}
             className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-rose-50 dark:hover:bg-rose-950/40 text-circle-slate hover:text-rose-600 transition-all active:scale-95 cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
@@ -630,7 +629,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
               }
             }}
             className="flex items-center gap-3 min-w-0 cursor-pointer group flex-1"
-            title={locale === 'en' ? 'View attendees' : 'Xem danh sách người tham gia'}
+            title={getUiExt(locale).viewAttendees}
           >
             <div className="h-9 w-9 rounded-xl bg-circle-primary/10 flex items-center justify-center text-circle-sage dark:text-circle-dark-primary shrink-0 group-hover:bg-circle-wash transition-colors">
               <Users className="h-5 w-5" />

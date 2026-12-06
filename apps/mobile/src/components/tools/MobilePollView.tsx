@@ -35,7 +35,7 @@ import {
 } from '../../services/circle-tools.service';
 import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity, MessageType, UpdatePollInput } from '@circle/types';
-import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
+import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput, locales, getUiExt } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
@@ -606,7 +606,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                     {(poll as any).isMultipleChoice && (
                       <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#6366f120' }}>
                         <Text style={{ fontSize: 10, fontWeight: '700', color: MOBILE_PALETTE.token_6366F1 }}>
-                          {t.collab.pollIsMultipleChoice || (locale === 'en' ? 'Multiple choice' : 'Nhiều lựa chọn')}
+                          {t.collab.pollIsMultipleChoice || (getUiExt(locale).multipleChoice)}
                         </Text>
                       </View>
                     )}
@@ -614,7 +614,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#10b98120' }}>
                         <Lock size={10} color={MOBILE_PALETTE.primary} />
                         <Text style={{ fontSize: 10, fontWeight: '700', color: MOBILE_PALETTE.primary }}>
-                          {t.collab.pollIsAnonymous || (locale === 'en' ? 'Anonymous' : 'Ẩn danh')}
+                          {t.collab.pollIsAnonymous || (getUiExt(locale).anonymous)}
                         </Text>
                       </View>
                     )}
@@ -790,27 +790,27 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
             {!editingPoll && (
             <View style={{ marginBottom: 12 }}>
               <Text style={[styles.inputSectionTitle, { color: colors.subtle, marginBottom: 6 }]}>
-                {t.collab.pollQuickTemplates || (locale === 'en' ? 'Quick poll templates' : 'Mẫu bình chọn nhanh')}
+                {t.collab.pollQuickTemplates || (getUiExt(locale).quickPollTemplates)}
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {[
                   {
-                    label: t.collab.pollTemplateFood || (locale === 'en' ? '🍜 Food?' : '🍜 Ăn gì?'),
-                    question: locale === 'en' ? 'What should we eat for lunch?' : 'Trưa nay ăn gì cả nhà?',
+                    label: t.collab.pollTemplateFood || (getUiExt(locale).food),
+                    question: getUiExt(locale).whatShouldWeEatFor,
                     options: locale === 'en'
                       ? ['Broken rice', 'Hue beef noodle soup', 'Beef pho', 'Milk tea']
                       : ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
                   },
                   {
-                    label: t.collab.pollTemplateOuting || (locale === 'en' ? '🏖️ Hangout?' : '🏖️ Đi đâu?'),
-                    question: locale === 'en' ? 'Where should we go this weekend?' : 'Cuối tuần này đi đâu chơi?',
+                    label: t.collab.pollTemplateOuting || (getUiExt(locale).hangout),
+                    question: getUiExt(locale).whereShouldWeGoThis,
                     options: locale === 'en'
                       ? ['Chill cafe', 'Camping picnic', 'Watch a movie', 'Stay home and rest']
                       : ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
                   },
                   {
-                    label: t.collab.pollTemplateTime || (locale === 'en' ? '⏰ Time?' : '⏰ Giờ hẹn?'),
-                    question: locale === 'en' ? 'What time should we meet?' : 'Mấy giờ hẹn gặp nhau?',
+                    label: t.collab.pollTemplateTime || (getUiExt(locale).time),
+                    question: getUiExt(locale).whatTimeShouldWeMeet,
                     options: locale === 'en'
                       ? ['08:00 AM', '10:30 AM', '02:00 PM', '06:30 PM']
                       : ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],

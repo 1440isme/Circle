@@ -81,8 +81,7 @@ import {
   ColumnPreset,
   PlanningTemplateType,
   SheetColumnType,
-  resolveExpenseMemberId,
-} from '@circle/shared';
+  resolveExpenseMemberId, locales, getUiExt } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useThemeStore } from '../../stores/theme.store';
@@ -537,7 +536,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         title: renameDraft.trim(),
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showNotice(t.collab.autoSaved || (locale === 'en' ? 'Saved' : 'Đã lưu'), 'success');
+      showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
       setSelectedSheet(updated);
       setIsRenameSheetModalOpen(false);
       loadSheets();
@@ -732,7 +731,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       await updateSheetCellApi(circleId, selectedSheet.id, cellId, {
         cellValue,
       });
-      showNotice(t.collab.autoSaved || (locale === 'en' ? 'Saved' : 'Đã lưu'), 'success');
+      showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
       loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
       showNotice(err?.message || t.collab.updateCellError, 'error');
@@ -915,7 +914,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         cellValue: editingCell.value,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showNotice(t.collab.autoSaved || (locale === 'en' ? 'Saved' : 'Đã lưu'), 'success');
+      showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
       setEditingCell(null);
       loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
@@ -1250,7 +1249,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                             type: 'row',
                             id: row.id,
                             title: t.common.delete,
-                            description: t.collab.deleteRowConfirm || (locale === 'vi' ? 'Bạn có chắc chắn muốn xóa hàng này không?' : 'Are you sure you want to delete this row?'),
+                            description: t.collab.deleteRowConfirm || (getUiExt(locale).areYouSureYouWant10),
                           })
                         }
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -2305,7 +2304,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         <MobileUtilitySheetModal
           visible={isRenameSheetModalOpen}
           heightPreset="half"
-          title={t.collab.renameSheet || (locale === 'en' ? 'Rename planning sheet' : 'Đổi tên bảng kế hoạch')}
+          title={t.collab.renameSheet || (getUiExt(locale).renamePlanningSheet)}
           submitLabel={t.common.save}
           onClose={() => setIsRenameSheetModalOpen(false)}
           onSubmit={handleSaveRenameSheet}
@@ -2360,7 +2359,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
           >
             {/* Preset Column Choices Grid */}
             <Text style={[styles.inputLabel, { color: colors.subtle, marginBottom: 8 }]}>
-              {t.collab.presetColumnsLabel || (locale === 'en' ? 'Preset columns' : 'Mẫu cột có sẵn')}
+              {t.collab.presetColumnsLabel || (getUiExt(locale).presetColumns)}
             </Text>
             <View style={styles.presetGrid}>
               {PRESET_COLUMNS.map((preset) => {

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { MapPin, Search, Map, X, Loader2 } from 'lucide-react';
 import type { SelectedLocationData } from './MapLocationPickerModal';
-import { searchLocationsUnified, sanitizeLocationQuery } from '@circle/shared';
+import { searchLocationsUnified, sanitizeLocationQuery, locales, getUiExt } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
 
 const MapLocationPickerModal = dynamic(
@@ -30,9 +30,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
   const locale = useLanguageStore((s) => s.locale);
   const resolvedPlaceholder =
     placeholder ??
-    (locale === 'en'
-      ? 'Add map location or online meeting link...'
-      : 'Thêm địa điểm trên bản đồ hoặc link họp online...');
+    (getUiExt(locale).addMapLocationOrOnline);
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -168,7 +166,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
                   setShowSuggestions(false);
                 }}
                 className="text-circle-slate hover:text-circle-charcoal dark:hover:text-circle-dark-text transition-colors cursor-pointer"
-                title={locale === 'en' ? 'Clear location' : 'Xóa địa điểm'}
+                title={getUiExt(locale).clearLocation}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -188,7 +186,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
               setIsMapModalOpen(true);
             }}
             className="flex items-center gap-1.5 rounded-xl border border-circle-primary/30 bg-circle-primary/10 hover:bg-circle-primary/15 active:bg-circle-primary/20 px-3.5 py-2 text-xs font-bold text-circle-primary dark:text-circle-dark-primary transition-all shrink-0 active:scale-95 shadow-2xs cursor-pointer focus:outline-none"
-            title={locale === 'en' ? 'Open map to search and pin location' : 'Mở bản đồ tìm kiếm và ghim vị trí'}
+            title={getUiExt(locale).openMapToSearchAnd}
           >
             <Map className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Bản đồ</span>

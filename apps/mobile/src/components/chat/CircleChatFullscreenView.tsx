@@ -144,7 +144,7 @@ import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, isMomentVideoUrl } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, isMomentVideoUrl, locales, getUiExt } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
@@ -860,7 +860,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
       msg.sender?.name ||
       msg.sender?.user?.email?.split('@')[0] ||
       calendarEventData.creatorName ||
-      (locale === 'en' ? 'Member' : 'Thành viên');
+      (getUiExt(locale).member);
     const senderAvatar =
       msg.sender?.user?.profile?.avatarUrl ||
       msg.sender?.profile?.avatarUrl ||
@@ -1436,7 +1436,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     msg.sender?.displayName ||
                     msg.sender?.name ||
                     msg.sender?.user?.email?.split('@')[0] ||
-                    (locale === 'en' ? 'Member' : 'Thành viên')
+                    (getUiExt(locale).member)
                   }
                   senderAvatarUrl={
                     msg.sender?.user?.profile?.avatarUrl ||
@@ -3380,7 +3380,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   >
                     <Calendar size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
-                      {t.collab?.createEventTitle || (locale === 'en' ? 'Create new event' : 'Tạo sự kiện mới')}
+                      {t.collab?.createEventTitle || (getUiExt(locale).createNewEvent)}
                     </Text>
                   </TouchableOpacity>
 

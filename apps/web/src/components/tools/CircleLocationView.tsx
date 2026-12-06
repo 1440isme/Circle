@@ -38,7 +38,7 @@ import { getSocket } from '../../lib/socket';
 import { useSendMessageMutation } from '../../hooks/use-chat-queries';
 import { useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MessageType } from '@circle/types';
-import { calculateDistanceMeters, formatDistance } from '@circle/shared';
+import { calculateDistanceMeters, formatDistance, locales, getUiExt } from '@circle/shared';
 import { LocationSearchInput } from './LocationSearchInput';
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
 
@@ -748,7 +748,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                   type="text"
                   value={meetingPointTitle}
                   onChange={(e) => setMeetingPointTitle(e.target.value)}
-                  placeholder={locale === 'en' ? 'e.g. Main Gate, Central Park' : 'Ví dụ: Cổng 1 Công viên Lê Văn Tám'}
+                  placeholder={getUiExt(locale).eGMainGateCentral}
                   required
                   autoFocus
                   className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"

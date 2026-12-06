@@ -35,7 +35,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { SessionEntity } from '@circle/types';
-import { checkPasswordRequirements } from '@circle/shared';
+import { checkPasswordRequirements, getUiExt } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
 import {
   useThemeStore,
@@ -686,9 +686,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setLocale('vi')}
-                    className={`w-full p-4 rounded-2xl border flex items-center justify-between transition-all ${locale === 'vi'
-                        ? 'border-circle-sage dark:border-circle-primary bg-circle-wash/50 dark:bg-circle-primary/10 shadow-xs'
-                        : 'border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/30 dark:bg-circle-dark-surface hover:border-circle-slate/40'
+                    className={`w-full p-4 rounded-2xl border flex items-center justify-between transition-all ${getUiExt(locale).borderCircleHairlineDarkBorder
                       }`}
                   >
                     <div className="flex items-center gap-3">
@@ -707,9 +705,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setLocale('en')}
-                    className={`w-full p-4 rounded-2xl border flex items-center justify-between transition-all ${locale === 'en'
-                        ? 'border-circle-sage dark:border-circle-primary bg-circle-wash/50 dark:bg-circle-primary/10 shadow-xs'
-                        : 'border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/30 dark:bg-circle-dark-surface hover:border-circle-slate/40'
+                    className={`w-full p-4 rounded-2xl border flex items-center justify-between transition-all ${getUiExt(locale).borderCircleSageDarkBorder
                       }`}
                   >
                     <div className="flex items-center gap-3">
