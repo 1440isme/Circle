@@ -31,6 +31,12 @@ import { getSocket } from '../../services/socket';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { CalendarEventEntity, EventRsvpStatus } from '@circle/types';
+import {
+  MobileRsvpScopeModal,
+  RsvpRecurrenceScope,
+  isRecurringCalendarEvent,
+  executeScopedEventRsvp,
+} from './MobileRsvpScopeModal';
 
 interface MobileUpcomingEventsFeedProps {
   circleId: string;
@@ -47,6 +53,10 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [sharingEventId, setSharingEventId] = useState<string | null>(null);
+  const [pendingRsvp, setPendingRsvp] = useState<{
+    event: CalendarEventEntity;
+    status: EventRsvpStatus;
+  } | null>(null);
 
   const fetchUpcoming = useCallback(async (isPull = false) => {
     try {
@@ -130,8 +140,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
     }
   };
 
-  const handleRsvp = async (eventId: string, status: EventRsvpStatus) => {
-    Haptics.selectionAsync();
+  const applyOptimisticRsvp = (eventId: string, status: EventRsvpStatus) => {
     setEvents((prev) =>
       prev.map((ev) => {
         if (ev.id !== eventId) return ev;
@@ -148,9 +157,39 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
         return { ...ev, rsvps: filtered };
       }),
     );
+  };
+
+  const handleRsvp = async (eventId: string, status: EventRsvpStatus) => {
+    Haptics.selectionAsync();
+    const targetEvent = events.find((ev) => ev.id === eventId);
+    if (targetEvent && isRecurringCalendarEvent(targetEvent.description)) {
+      setPendingRsvp({ event: targetEvent, status });
+      return;
+    }
+
+    applyOptimisticRsvp(eventId, status);
 
     try {
       await respondCalendarEventRsvpApi(circleId, eventId, { status });
+    } catch {
+      fetchUpcoming();
+    }
+  };
+
+  const handleSelectRsvpScope = async (scope: RsvpRecurrenceScope) => {
+    const pending = pendingRsvp;
+    setPendingRsvp(null);
+    if (!pending) return;
+
+    applyOptimisticRsvp(pending.event.id, pending.status);
+    try {
+      await executeScopedEventRsvp({
+        circleId,
+        event: pending.event,
+        status: pending.status,
+        scope,
+        occDate: new Date(pending.event.startTime),
+      });
     } catch {
       fetchUpcoming();
     }
@@ -220,6 +259,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   }
 
   return (
+    <>
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.scrollContent}
@@ -447,6 +487,12 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
         })
       )}
     </ScrollView>
+    <MobileRsvpScopeModal
+      visible={pendingRsvp !== null}
+      onClose={() => setPendingRsvp(null)}
+      onSelectScope={handleSelectRsvpScope}
+    />
+    </>
   );
 };
 

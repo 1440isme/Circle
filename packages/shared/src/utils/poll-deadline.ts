@@ -1,3 +1,13 @@
+export const DEFAULT_POLL_DURATION_DAYS = 7;
+
+export function getDefaultPollDeadlineIso(now = Date.now()): string {
+  return new Date(now + DEFAULT_POLL_DURATION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+}
+
+export function getDefaultPollDeadlineInput(now = Date.now()): string {
+  return formatPollDeadlineInput(getDefaultPollDeadlineIso(now));
+}
+
 export function formatPollDeadlineInput(value?: string | null): string {
   if (!value) return '';
   const date = new Date(value);

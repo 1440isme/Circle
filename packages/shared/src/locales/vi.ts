@@ -1763,6 +1763,14 @@ export const vi = {
     upcomingEvents: 'Sự kiện sắp tới',
     deleteEventConfirm: 'Bạn có chắc chắn muốn xóa sự kiện này?',
     cancelEventConfirm: 'Hủy tổ chức sự kiện này?',
+    rsvpScopeTitle: 'Phạm vi áp dụng bình chọn',
+    rsvpScopeSubtitle: 'Đây là sự kiện lặp lại. Bạn muốn áp dụng phản hồi tham gia cho phạm vi nào?',
+    rsvpScopeThis: 'Chỉ áp dụng cho lần này',
+    rsvpScopeThisDesc: 'Chỉ cập nhật phản hồi cho lịch hẹn lần này',
+    rsvpScopeFuture: 'Từ giờ đến sau',
+    rsvpScopeFutureDesc: 'Áp dụng cho lần này và các lần lặp lại tiếp theo',
+    rsvpScopeAll: 'Tất cả sự kiện',
+    rsvpScopeAllDesc: 'Áp dụng cho toàn bộ chuỗi sự kiện lặp lại',
 
     // Lucky Wheel
     wheelTitle: 'Vòng quay may mắn',

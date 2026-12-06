@@ -1050,7 +1050,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   Lần này và các lần tiếp theo
                 </p>
                 <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                  Áp dụng thay đổi từ ngày {formatDateOnly(occStartDate)} trở đi (sẽ tách làm 2 sự kiện có chu kỳ lặp khác nhau).
+                  Áp dụng thay đổi từ ngày {formatDateOnly(occStartDate)} trở đi.
                 </p>
               </button>
 
@@ -1116,7 +1116,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   Lần này và các lần tiếp theo
                 </p>
                 <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                  Áp dụng phản hồi từ ngày {formatDateOnly(occStartDate)} trở đi (sẽ tách làm 2 sự kiện có chu kỳ lặp khác nhau).
+                  Áp dụng phản hồi từ ngày {formatDateOnly(occStartDate)} trở đi.
                 </p>
               </button>
 

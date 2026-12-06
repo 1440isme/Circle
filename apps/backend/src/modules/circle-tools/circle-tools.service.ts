@@ -4151,7 +4151,10 @@ export class CircleToolsService {
 
     const validOptions = this.validatePollOptions(dto.options);
     const question = this.validatePollQuestion(dto.question);
-    const deadline = this.parsePollDeadline(dto.deadline ?? null);
+    const defaultDeadlineIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const deadline = this.parsePollDeadline(
+      dto.deadline === undefined ? defaultDeadlineIso : dto.deadline,
+    );
 
     const poll = await this.prisma.$transaction(async (tx) => {
       const createdPoll = await tx.groupPoll.create({

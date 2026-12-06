@@ -789,6 +789,10 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   // Poll & Reminder Scope / Confirmation Modals (đồng bộ 100% với Web)
   const [showPollScopeModal, setShowPollScopeModal] = useState(false);
   const [pendingPollStatus, setPendingPollStatus] = useState<EventRsvpStatus | null>(null);
+  const [pendingPollTarget, setPendingPollTarget] = useState<{
+    event: CalendarEventEntity;
+    occDate: Date;
+  } | null>(null);
   const [showReminderScopeModal, setShowReminderScopeModal] = useState(false);
   const [showReminderConfirmModal, setShowReminderConfirmModal] = useState(false);
   const [pendingReminderValue, setPendingReminderValue] = useState<string | null>(null);
@@ -3460,9 +3464,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   };
 
   const executeVote = async (status: EventRsvpStatus, scope: 'this' | 'future' | 'all') => {
-    if (!detailEvent) return;
-    const currentOccDate = detailOccurrenceDate || selectedDate || new Date(detailEvent.startTime);
-    const { recurrenceConfig, cleanDesc } = parseEventRecurrence(detailEvent.description);
+    const targetEvent = detailEvent || pendingPollTarget?.event;
+    if (!targetEvent) return;
+    const currentOccDate = detailEvent
+      ? detailOccurrenceDate || selectedDate || new Date(detailEvent.startTime)
+      : pendingPollTarget?.occDate || new Date(targetEvent.startTime);
+    const { recurrenceConfig, cleanDesc } = parseEventRecurrence(targetEvent.description);
     const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
 
     try {
@@ -3480,22 +3487,20 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         };
         const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
 
-        await updateCalendarEventApi(circleId, detailEvent.id, {
+        await updateCalendarEventApi(circleId, targetEvent.id, {
           description: updatedParentDesc,
         });
 
-        await respondCalendarEventRsvpApi(circleId, detailEvent.id, { status });
+        await respondCalendarEventRsvpApi(circleId, targetEvent.id, { status });
       } else {
-        await respondCalendarEventRsvpApi(circleId, detailEvent.id, { status });
+        await respondCalendarEventRsvpApi(circleId, targetEvent.id, { status });
       }
 
-      setDetailEvent((prev) => {
-        if (!prev) return null;
-        const existing = prev.rsvps || [];
+      const buildNextRsvps = (existing: CalendarEventRsvpEntity[] = []) => {
         const filtered = existing.filter((r) => r.userId !== user?.id);
         const newRsvp: CalendarEventRsvpEntity = {
           id: `rsvp-${Date.now()}`,
-          eventId: prev.id,
+          eventId: targetEvent.id,
           userId: user?.id || '',
           status,
           createdAt: new Date().toISOString(),
@@ -3513,11 +3518,26 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               }
             : undefined,
         };
+        return [...filtered, newRsvp];
+      };
+
+      setDetailEvent((prev) => {
+        if (!prev || prev.id !== targetEvent.id) return prev;
         return {
           ...prev,
-          rsvps: [...filtered, newRsvp],
+          rsvps: buildNextRsvps(prev.rsvps || []),
         };
       });
+      setAllSearchEvents((list) =>
+        list.map((item) =>
+          item.id === targetEvent.id ? { ...item, rsvps: buildNextRsvps(item.rsvps || []) } : item,
+        ),
+      );
+      setEvents((list) =>
+        list.map((item) =>
+          item.id === targetEvent.id ? { ...item, rsvps: buildNextRsvps(item.rsvps || []) } : item,
+        ),
+      );
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       loadEvents();
@@ -3527,6 +3547,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     } finally {
       setShowPollScopeModal(false);
       setPendingPollStatus(null);
+      setPendingPollTarget(null);
     }
   };
 
@@ -3628,8 +3649,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
   {/* SCOPE MODAL KHI BÌNH CHỌN CHO SỰ KIỆN LẶP LẠI (3 OPTIONS) */}
   const renderPollScopeModal = () => {
-    if (!showPollScopeModal || !detailEvent) return null;
-    const currentOccDate = detailOccurrenceDate || selectedDate || new Date(detailEvent.startTime);
+    const activeEvent = detailEvent || pendingPollTarget?.event;
+    if (!showPollScopeModal || !activeEvent) return null;
+    const currentOccDate = detailEvent
+      ? detailOccurrenceDate || selectedDate || new Date(detailEvent.startTime)
+      : pendingPollTarget?.occDate || new Date(activeEvent.startTime);
 
     return (
       <View style={styles.inModalPopupBackdrop}>
@@ -3639,6 +3663,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           onPress={() => {
             setShowPollScopeModal(false);
             setPendingPollStatus(null);
+            setPendingPollTarget(null);
           }}
         />
         <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
@@ -3665,7 +3690,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             >
               <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>Lần này và các lần tiếp theo</Text>
               <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                Áp dụng phản hồi từ ngày {formatDateOnly(currentOccDate)} trở đi (sẽ tách làm 2 sự kiện có chu kỳ lặp khác nhau).
+                Áp dụng phản hồi từ ngày {formatDateOnly(currentOccDate)} trở đi.
               </Text>
             </TouchableOpacity>
 
@@ -3737,7 +3762,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             >
               <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>Lần này và các lần tiếp theo</Text>
               <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                Áp dụng thay đổi từ ngày {formatDateOnly(currentOccDate)} trở đi (sẽ tách làm 2 sự kiện có chu kỳ lặp khác nhau).
+                Áp dụng thay đổi từ ngày {formatDateOnly(currentOccDate)} trở đi.
               </Text>
             </TouchableOpacity>
 
@@ -5161,8 +5186,17 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   }, [calendarTab, currentTargetDateKey, debouncedSearchQuery]);
 
   const handleScheduleCardRsvp = useCallback(
-    async (ev: CalendarEventEntity, status: EventRsvpStatus) => {
+    async (ev: CalendarEventEntity, status: EventRsvpStatus, occDate?: Date) => {
       Haptics.selectionAsync();
+      const { recurrenceConfig: rec } = parseEventRecurrence(ev.description);
+      const isRecurring = Boolean(rec && rec.frequency !== 'none');
+      if (isRecurring) {
+        setPendingPollTarget({ event: ev, occDate: occDate || new Date(ev.startTime) });
+        setPendingPollStatus(status);
+        setShowPollScopeModal(true);
+        return;
+      }
+
       const optimisticUpdate = (list: CalendarEventEntity[]) =>
         list.map((item) => {
           if (item.id !== ev.id) return item;
@@ -5686,7 +5720,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                   key={btn.status}
                                   disabled={ev.isCancelled}
                                   activeOpacity={0.7}
-                                  onPress={() => handleScheduleCardRsvp(ev, btn.status)}
+                                  onPress={() => handleScheduleCardRsvp(ev, btn.status, group.dateObj)}
                                   style={[
                                     styles.scheduleRsvpBtn,
                                     isSelected
@@ -6101,13 +6135,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   onFocus={closeAllPickers}
                 />
                 <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.surface }]} />
-                <View style={{ paddingVertical: 4 }}>
-                  <MobileLocationSearchInput
-                    value={location}
-                    onChange={setLocation}
-                    placeholder="Thêm địa điểm..."
-                  />
-                </View>
+                <MobileLocationSearchInput
+                  variant="inline"
+                  value={location}
+                  onChange={setLocation}
+                  placeholder={t.collab.eventLocationPlaceholder || 'Địa điểm hoặc liên kết cuộc gọi...'}
+                />
               </View>
 
               {/* Group 2: Thời gian & Lặp lại (Apple Calendar Style - Đã bỏ Cả ngày) */}

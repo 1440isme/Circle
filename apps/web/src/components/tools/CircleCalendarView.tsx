@@ -2642,7 +2642,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   Lần này và các lần tiếp theo
                 </p>
                 <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                  Áp dụng phản hồi từ ngày {formatDateOnly(pollScopeState.occDate)} trở đi (sẽ tách làm 2 sự kiện có chu kỳ lặp khác nhau).
+                  Áp dụng phản hồi từ ngày {formatDateOnly(pollScopeState.occDate)} trở đi.
                 </p>
               </button>
 

@@ -28,7 +28,7 @@ import {
 import { useCircleStore } from '../../stores/circle.store';
 import { getSocket } from '../../lib/socket';
 import { GroupPollEntity, UpdatePollInput } from '@circle/types';
-import { formatPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
+import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
 
 interface CirclePollViewProps {
   circleId: string;
@@ -127,7 +127,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     setCreateError(null);
     setQuestion('');
     setOptions(['', '']);
-    setDeadline('');
+    setDeadline(getDefaultPollDeadlineInput());
     setIsMultipleChoice(false);
     setIsAnonymous(false);
     setIsCreateModalOpen(true);

@@ -20,6 +20,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { createPollApi } from '../../services/circle-tools.service';
+import { getDefaultPollDeadlineIso } from '@circle/shared';
 import { GroupPollEntity } from '@circle/types';
 
 interface MobileCreatePollModalProps {
@@ -102,6 +103,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
       const created = await createPollApi(circleId, {
         question: trimmedQuestion,
         options: validOptions,
+        deadline: getDefaultPollDeadlineIso(),
         isMultipleChoice,
         isAnonymous,
       });
