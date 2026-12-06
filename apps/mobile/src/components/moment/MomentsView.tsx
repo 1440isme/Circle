@@ -114,11 +114,21 @@ const isExpoGo =
   (Constants as any).appOwnership === 'expo';
 
 // Safe dynamic resolution for native MultiCam module (only active on Development Build)
+const fallbackDualCameraReadyHook = () => ({
+  isReady: false,
+  error: null as string | null,
+  onFrontCameraReady: () => {},
+  onBackCameraReady: () => {},
+  onFrontMountError: () => {},
+  onBackMountError: () => {},
+  reset: () => {},
+});
+
 let DualCameraFrontView: any = null;
 let DualCameraBackView: any = null;
 let takeDualPictureAsync: any = null;
 let checkDualCameraHardwareSupportedAsync: (() => Promise<boolean>) | null = null;
-let useIsDualCameraReadyHook: (() => {
+let useSafeDualCameraReady: () => {
   isReady: boolean;
   error: string | null;
   onFrontCameraReady: () => void;
@@ -126,7 +136,7 @@ let useIsDualCameraReadyHook: (() => {
   onFrontMountError: (e: any) => void;
   onBackMountError: (e: any) => void;
   reset: () => void;
-}) | null = null;
+} = fallbackDualCameraReadyHook;
 
 if (!isExpoGo) {
   try {
@@ -136,7 +146,9 @@ if (!isExpoGo) {
     DualCameraBackView = dualCam?.DualCameraBackView;
     takeDualPictureAsync = dualCam?.takePictureAsync;
     checkDualCameraHardwareSupportedAsync = dualCam?.isSupported;
-    useIsDualCameraReadyHook = dualCam?.useIsDualCameraReady;
+    if (typeof dualCam?.useIsDualCameraReady === 'function') {
+      useSafeDualCameraReady = dualCam.useIsDualCameraReady;
+    }
   } catch {
     // Native module 'ExpoDualCamera' not present in this client
   }
@@ -1230,17 +1242,7 @@ export function MomentsView({
   const [isHardwareConcurrentSupported, setIsHardwareConcurrentSupported] = useState<boolean>(false);
   const [useSequentialDual, setUseSequentialDual] = useState(false);
   const [dualCaptureFailure, setDualCaptureFailure] = useState<{ mainUri: string | null } | null>(null);
-  const dualCameraReady = useIsDualCameraReadyHook
-    ? useIsDualCameraReadyHook()
-    : {
-        isReady: false,
-        error: null as string | null,
-        onFrontCameraReady: () => {},
-        onBackCameraReady: () => {},
-        onFrontMountError: () => {},
-        onBackMountError: () => {},
-        reset: () => {},
-      };
+  const dualCameraReady = useSafeDualCameraReady();
 
   useEffect(() => {
     let isMounted = true;
