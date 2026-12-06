@@ -9118,6 +9118,32 @@
   - **Error Description:** The first regression-test draft contained implicit parameter types.
   - **Root Cause:** The existing Prisma test double is untyped.
   - **Resolution / Fix:** Type the mock inputs explicitly and rerun the suite.
+## AI-0272: Expand backend unit test coverage above 70% and add Playwright E2E smoke suite (#23)
+
+- **Date:** 2026-12-06 12:32:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE (Paseo)
+- **Model:** Gemini 4 Neon
+- **Related Issue:** #23
+- **Purpose:** Raise backend automated unit test coverage above the 70% rubric threshold (KPI-05), publish reproducible Markdown/HTML coverage evidence, and add a deterministic Playwright E2E smoke suite.
+- **Prompt Summary:** Continue Track B (#23) sequentially: add unit tests for uncovered backend services/controllers, generate HTML coverage evidence, and verify Playwright E2E smoke tests.
+- **Files Affected:**
+  - `apps/backend/src/modules/moderation/moderation.service.spec.ts`, `moderation.controller.spec.ts`
+  - `apps/backend/src/modules/admin/admin.service.spec.ts`, `admin.controller.spec.ts`, `admin-account-status.spec.ts`
+  - `apps/backend/src/modules/support/support.service.spec.ts`, `support.controller.spec.ts`
+  - `apps/backend/src/modules/chat/link-preview.util.spec.ts`, `chat.controller.spec.ts`
+  - `apps/backend/src/modules/auth/auth.controller.spec.ts`, `circles/circles.controller.spec.ts`, `storage/storage.controller.spec.ts`, `notifications/notifications.controller.spec.ts`, `notifications/calendar-reminder.service.spec.ts`, `moments/moments.controller.spec.ts`, `mail/mail.service.spec.ts`, `database/redis.service.spec.ts`
+  - `playwright.config.ts`, `tests/e2e/smoke-core-routes.spec.ts`
+  - `docs/evidence/testing/test-coverage-report.md`, `docs/evidence/testing/backend-coverage-summary.html`
+- **AI-Generated Portion:** Unit test suites, Playwright smoke spec, coverage evidence generation, and local verification.
+- **Human Modifications:** Directed sequential execution of Track A -> B -> C and verified git author configuration.
+- **Verification Method:** Full backend Jest suite with coverage (39 suites, 411 passed, 0 failed; Statements 70.55%, Lines 71.74%), Playwright E2E smoke suite (3/3 passed against local Web server), pre-commit agent-map and secret checks.
+- **Official Source Checked:** `PROJECT_GOD.md` §35 (TC2.5), Jest coverage configuration, Playwright configuration.
+- **Security & License Check:** No secrets or hardcoded credentials; SSRF protection in `link-preview.util.ts` explicitly unit-tested against localhost and RFC1918/link-local ranges.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial strict TypeScript assertions in `moderation.service.spec.ts` and `admin.service.spec.ts` failed under `noUncheckedIndexedAccess`; Playwright video recording required bundled ffmpeg when using an external Brave binary.
+  - **Root Cause:** Strict array indexing types and unconditional `video: 'retain-on-failure'` in `playwright.config.ts`.
+  - **Resolution / Fix:** Added safe optional chaining in test assertions and made Playwright video recording opt-in via `PLAYWRIGHT_VIDEO=on`.
 - **Commit:** Pending
 - **PR:** Pending
 
