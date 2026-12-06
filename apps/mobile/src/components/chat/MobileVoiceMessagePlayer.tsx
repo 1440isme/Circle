@@ -51,6 +51,23 @@ export function formatMobileVoiceDuration(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+function isLightHexColor(hexColor?: string): boolean {
+  if (!hexColor) return false;
+  const cleaned = hexColor.trim().replace(/^#/, '');
+  const fullHex =
+    cleaned.length === 3
+      ? cleaned.split('').map((c) => c + c).join('')
+      : cleaned.length === 6
+      ? cleaned
+      : null;
+  if (!fullHex || !/^[0-9a-f]{6}$/i.test(fullHex)) return false;
+  const r = parseInt(fullHex.slice(0, 2), 16);
+  const g = parseInt(fullHex.slice(2, 4), 16);
+  const b = parseInt(fullHex.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance >= 0.72;
+}
+
 function buildWaveformBars(seedKey: string): number[] {
   let hash = 2166136261;
   for (let i = 0; i < seedKey.length; i += 1) {
@@ -254,11 +271,7 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
   const displayTime = status.playing || currentTime > 0 ? currentTime : effectiveDuration;
   const showUnplayedDot = !isPreview && !isSenderMe && Boolean(messageId) && !hasPlayed;
 
-  const normalizedSenderText = (senderTextColor || '').trim().toLowerCase();
-  const isWhiteSenderText =
-    normalizedSenderText === '#fff' ||
-    normalizedSenderText === '#ffffff' ||
-    normalizedSenderText.startsWith('#f');
+  const isWhiteSenderText = isLightHexColor(senderTextColor);
   const hasDarkSenderInk =
     isSenderMe && !isPreview && !isWhiteSenderText && (Boolean(senderTextColor) || !isDark);
 

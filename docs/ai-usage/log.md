@@ -9318,7 +9318,7 @@
 - **Developer:** Ninh Thị Mỹ Hạnh
 - **Tool:** Antigravity IDE
 - **Model:** Gemini 4 Hydrogen
-- **Related Issue:** #194 (post-merge follow-up)
+- **Related Issue:** #198 (follow-up after #194 and #196)
 - **Purpose:** Fix Web voice message playback returning HTTP 403 from ImageKit and restore System Settings modal headers & clean version label across Web and Mobile:
   1. Extended `ImageKitStorageService.signPath` to apply `tr:orig-true/` for audio/video attachments (`.webm`, `.mp4`, `.mov`, `.m4v`, `.m4a`, `.mp3`, `.ogg`, `.wav`, `.aac`) in addition to `.gif`, preventing ImageKit from invoking video transformations on voice recordings and returning HTTP 403.
   2. Added left-sidebar title (`t.common.systemSettings`) and right-panel `<header>` (active tab title + close button) in Web `SystemSettingsModal.tsx` to match `CircleManagementModal.tsx`.
