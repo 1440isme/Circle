@@ -807,7 +807,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
   const sheetSummary = useMemo(() => {
     if (!activeSheet) return null;
     return computePlanningSheetSummary(activeSheet, Math.max(1, activeExpenseParticipantIds.length));
-  }, [activeSheet, activeExpenseParticipantIds.length, members.length]);
+  }, [activeSheet, activeExpenseParticipantIds.length]);
   const triggerAutoSaveFeedback = useCallback(() => {
     setAutoSaveStatus('saving');
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);

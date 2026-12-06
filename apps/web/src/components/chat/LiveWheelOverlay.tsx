@@ -155,17 +155,18 @@ const WheelCanvas: React.FC<{
 
     // Draw slices
     if (options.length === 0) {
+      const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
       ctx.beginPath();
       ctx.arc(0, 0, radius, 0, 2 * Math.PI);
-      ctx.fillStyle = '#F8FAFC';
+      ctx.fillStyle = isDark ? '#16181B' : '#F8FAFC';
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#E2E8F0';
+      ctx.strokeStyle = isDark ? '#26292E' : '#E2E8F0';
       ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#94A3B8';
+      ctx.fillStyle = isDark ? '#9CA3AF' : '#94A3B8';
       const emptyFontSize = size > 420 ? 14 : size > 300 ? 12 : 11;
       ctx.font = `600 ${emptyFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
       ctx.fillText(locale === 'en' ? 'No options left' : 'Hết phương án', 0, 0);

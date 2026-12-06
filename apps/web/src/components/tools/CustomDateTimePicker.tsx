@@ -154,16 +154,19 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
     return new Date(year, month - 1, 1).getDay(); // 0 = Chủ nhật
   }, [year, month]);
 
+  const activeTimeRef = useRef({ hour: activeHour, minute: activeMinute });
+  activeTimeRef.current = { hour: activeHour, minute: activeMinute };
+
   // Định vị bánh xe Giờ & Phút NGAY LẬP TỨC khi mở popover (KHÔNG scroll animation từ 0)
   useEffect(() => {
     if (isOpen && !dateOnly) {
       isProgrammaticScrollRef.current = true;
       const timer = setTimeout(() => {
         if (hoursScrollRef.current) {
-          hoursScrollRef.current.scrollTop = activeHour * ITEM_HEIGHT;
+          hoursScrollRef.current.scrollTop = activeTimeRef.current.hour * ITEM_HEIGHT;
         }
         if (minutesScrollRef.current) {
-          minutesScrollRef.current.scrollTop = activeMinute * ITEM_HEIGHT;
+          minutesScrollRef.current.scrollTop = activeTimeRef.current.minute * ITEM_HEIGHT;
         }
         setTimeout(() => {
           isProgrammaticScrollRef.current = false;

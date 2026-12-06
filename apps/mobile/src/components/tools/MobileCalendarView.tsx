@@ -621,7 +621,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
         await shareCalendarEventToChatApi(circleId, eventId);
         Alert.alert(t.collab.shareToChatSuccess);
       } catch (err: any) {
-        Alert.alert('Lỗi', err.message || 'Không thể chia sẻ sự kiện vào chat');
+        Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not share event to chat' : 'Không thể chia sẻ sự kiện vào chat'));
       } finally {
         setIsSharingToChat(null);
       }
@@ -849,7 +849,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
       const data = await getCalendarEventsApi(circleId, month, year);
       setEvents(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      Alert.alert('Lỗi', err.message || 'Không thể tải lịch hẹn');
+      Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not load calendar events' : 'Không thể tải lịch hẹn'));
     } finally {
       setIsLoading(false);
     }
@@ -1326,7 +1326,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const validationError = validateForm();
     if (validationError) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      Alert.alert('Chưa hợp lệ', validationError);
+      Alert.alert(locale === 'en' ? 'Invalid input' : 'Chưa hợp lệ', validationError);
       return;
     }
 
@@ -1525,7 +1525,17 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       loadEvents();
       loadAllSearchEvents();
     } catch (err: any) {
-      Alert.alert('Lỗi', err.message || (editingEvent ? 'Không thể cập nhật sự kiện' : 'Không thể tạo sự kiện'));
+      Alert.alert(
+        t.common.error,
+        err.message ||
+          (editingEvent
+            ? locale === 'en'
+              ? 'Could not update event'
+              : 'Không thể cập nhật sự kiện'
+            : locale === 'en'
+              ? 'Could not create event'
+              : 'Không thể tạo sự kiện'),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -1589,7 +1599,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       loadEvents();
       loadAllSearchEvents();
     } catch (err: any) {
-      Alert.alert('Lỗi', err.message || 'Không thể xóa sự kiện');
+      Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not delete event' : 'Không thể xóa sự kiện'));
     }
   };
 
@@ -1654,7 +1664,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       loadEvents();
       loadAllSearchEvents();
     } catch (err: any) {
-      Alert.alert('Lỗi', err.message || 'Không thể hủy lịch hẹn');
+      Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not cancel event' : 'Không thể hủy lịch hẹn'));
     }
   };
 
@@ -1716,7 +1726,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       loadEvents();
       loadAllSearchEvents();
     } catch (err: any) {
-      Alert.alert('Lỗi', err.message || 'Không thể khôi phục lịch hẹn');
+      Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not restore event' : 'Không thể khôi phục lịch hẹn'));
     }
   };
 
@@ -3545,7 +3555,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       loadEvents();
       loadAllSearchEvents();
     } catch (err: any) {
-      Alert.alert('Lỗi', err.message || 'Không thể gửi phản hồi tham gia');
+      Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not submit RSVP' : 'Không thể gửi phản hồi tham gia'));
     } finally {
       setShowPollScopeModal(false);
       setPendingPollStatus(null);
@@ -3642,7 +3652,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       loadEvents();
       loadAllSearchEvents();
     } catch (err: any) {
-      Alert.alert('Lỗi', err.message || 'Không thể cập nhật nhắc nhở');
+      Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not update reminder' : 'Không thể cập nhật nhắc nhở'));
     } finally {
       setIsUpdatingReminder(false);
       setPendingReminderValue(null);
@@ -5188,7 +5198,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       try {
         await respondCalendarEventRsvpApi(circleId, ev.id, { status });
       } catch (err: any) {
-        Alert.alert('Lỗi', err.message || 'Không thể cập nhật bình chọn');
+        Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not update vote' : 'Không thể cập nhật bình chọn'));
         loadAllSearchEvents();
       }
     },

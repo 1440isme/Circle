@@ -718,7 +718,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
 
       requestAnimationFrame(step);
     },
-    [wheelsState]
+    [wheelsState, wheels]
   );
 
   // Spin a single wheel

@@ -48,6 +48,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   onSelectEvent,
 }) => {
   const t = useLanguageStore((state) => state.t);
+  const locale = useLanguageStore((state) => state.locale);
   const user = useAuthStore((s) => s.user);
   const [events, setEvents] = useState<CalendarEventEntity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -66,7 +67,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
       setEvents(data);
     } catch (err: any) {
       if (!isPull) {
-        Alert.alert('Lỗi', err.message || 'Không thể tải kèo sắp tới');
+        Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not load upcoming events' : 'Không thể tải kèo sắp tới'));
       }
     } finally {
       setIsLoading(false);
@@ -134,7 +135,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
       await shareCalendarEventToChatApi(circleId, eventId);
       Alert.alert(t.collab.shareToChatSuccess);
     } catch (err: any) {
-      Alert.alert('Lỗi', err.message || 'Không thể chia sẻ vào chat');
+      Alert.alert(t.common.error, err.message || (locale === 'en' ? 'Could not share to chat' : 'Không thể chia sẻ vào chat'));
     } finally {
       setSharingEventId(null);
     }
