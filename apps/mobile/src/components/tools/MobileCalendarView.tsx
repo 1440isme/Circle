@@ -66,6 +66,8 @@ import {
 } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
 import { CalendarEventEntity, CalendarEventRsvpEntity, EventRsvpStatus } from '@circle/types';
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 import {
   RecurrenceFrequency,
   NthWeekdayOrder,
@@ -467,7 +469,7 @@ const YearSectionBlock = React.memo<YearSectionBlockProps>(
                       style={[
                         styles.miniWeekdayChar,
                         isDark && styles.miniWeekdayCharDark,
-                        di === 0 && { color: '#EF4444' },
+                        di === 0 && { color: MOBILE_PALETTE.danger },
                       ]}
                     >
                       {d}
@@ -1850,7 +1852,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => executeDelete('this')}
               >
-                <Text style={[styles.scopeOptionTitle, { color: '#E11D48' }]}>
+                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.dangerRose }]}>
                   Chỉ xóa lần này
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
@@ -1863,7 +1865,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => executeDelete('future')}
               >
-                <Text style={[styles.scopeOptionTitle, { color: '#E11D48' }]}>
+                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.dangerRose }]}>
                   Xóa lần này và các lần tiếp theo
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
@@ -1876,7 +1878,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => executeDelete('all')}
               >
-                <Text style={[styles.scopeOptionTitle, { color: '#E11D48' }]}>
+                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.dangerRose }]}>
                   Xóa tất cả các lần
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
@@ -1890,7 +1892,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   activeOpacity={0.7}
                   onPress={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
                 >
-                  <Text style={[styles.scopeModalCloseText, isDark && { color: '#E2E8F0' }]}>Đóng</Text>
+                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -1901,7 +1903,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
               >
-                <Text style={[styles.scopeModalCloseText, isDark && { color: '#E2E8F0' }]}>Đóng</Text>
+                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.scopeConfirmDeleteBtn}
@@ -1949,7 +1951,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => executeCancel('this')}
               >
-                <Text style={[styles.scopeOptionTitle, { color: '#D97706' }]}>
+                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.warningDark }]}>
                   Chỉ hủy lần này
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
@@ -1962,7 +1964,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => executeCancel('future')}
               >
-                <Text style={[styles.scopeOptionTitle, { color: '#D97706' }]}>
+                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.warningDark }]}>
                   Hủy lần này và các lần tiếp theo
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
@@ -1975,7 +1977,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => executeCancel('all')}
               >
-                <Text style={[styles.scopeOptionTitle, { color: '#D97706' }]}>
+                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.warningDark }]}>
                   Hủy tất cả các lần
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
@@ -1989,7 +1991,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   activeOpacity={0.7}
                   onPress={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
                 >
-                  <Text style={[styles.scopeModalCloseText, isDark && { color: '#E2E8F0' }]}>Quay lại</Text>
+                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Quay lại</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -2000,7 +2002,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
               >
-                <Text style={[styles.scopeModalCloseText, isDark && { color: '#E2E8F0' }]}>Quay lại</Text>
+                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Quay lại</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.scopeConfirmCancelBtn}
@@ -2048,7 +2050,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => executeRestore('this')}
               >
-                <Text style={[styles.scopeOptionTitle, { color: '#059669' }]}>
+                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.primaryDark }]}>
                   Chỉ khôi phục lần này
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
@@ -2061,7 +2063,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => executeRestore('all')}
               >
-                <Text style={[styles.scopeOptionTitle, { color: '#059669' }]}>
+                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.primaryDark }]}>
                   Khôi phục tất cả các lần
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
@@ -2075,7 +2077,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   activeOpacity={0.7}
                   onPress={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
                 >
-                  <Text style={[styles.scopeModalCloseText, isDark && { color: '#E2E8F0' }]}>Quay lại</Text>
+                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Quay lại</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -2086,10 +2088,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
               >
-                <Text style={[styles.scopeModalCloseText, isDark && { color: '#E2E8F0' }]}>Quay lại</Text>
+                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Quay lại</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.scopeConfirmCancelBtn, { backgroundColor: '#059669' }]}
+                style={[styles.scopeConfirmCancelBtn, { backgroundColor: MOBILE_PALETTE.primaryDark }]}
                 activeOpacity={0.7}
                 onPress={() => executeRestore('all')}
               >
@@ -2750,10 +2752,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             paddingHorizontal: 16,
             paddingVertical: 10,
             borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: '#E5E5EA',
+            borderTopColor: MOBILE_PALETTE.borderIos,
           }}
         >
-          <Text style={{ fontSize: 13, color: '#8E8E93' }}>
+          <Text style={{ fontSize: 13, color: MOBILE_PALETTE.textIosMuted }}>
             {recurrenceConfig.endDate ? 'Đang chọn ngày kết thúc' : 'Chưa đặt ngày kết thúc'}
           </Text>
           <TouchableOpacity
@@ -2770,7 +2772,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
             activeOpacity={0.7}
           >
-            <Text style={{ fontSize: 14, fontWeight: '500', color: '#EF4444' }}>
+            <Text style={{ fontSize: 14, fontWeight: '500', color: MOBILE_PALETTE.danger }}>
               Hủy
             </Text>
           </TouchableOpacity>
@@ -3727,7 +3729,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 setPendingPollStatus(null);
               }}
             >
-              <Text style={[styles.scopeModalCloseText, isDark && { color: '#E2E8F0' }]}>Đóng</Text>
+              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3799,7 +3801,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 setPendingReminderValue(null);
               }}
             >
-              <Text style={[styles.scopeModalCloseText, isDark && { color: '#E2E8F0' }]}>Đóng</Text>
+              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3838,7 +3840,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 setPendingReminderValue(null);
               }}
             >
-              <Text style={[styles.scopeModalCloseText, isDark && { color: '#E2E8F0' }]}>Đóng</Text>
+              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.scopeConfirmPrimaryBtn}
@@ -4062,7 +4064,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               {isThisOccurrenceCancelled && (
                 <View style={[styles.detailStatusCancelledBadge, { justifyContent: 'space-between', width: '100%' }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Ban size={13} color="#EF4444" />
+                    <Ban size={13} color={MOBILE_PALETTE.danger} />
                     <Text style={styles.detailStatusCancelledText}>Đã hủy lịch hẹn</Text>
                   </View>
                   <TouchableOpacity
@@ -4073,9 +4075,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         occDate: currentOccDate,
                       });
                     }}
-                    style={{ backgroundColor: '#059669', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}
+                    style={{ backgroundColor: MOBILE_PALETTE.primaryDark, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}
                   >
-                    <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>Khôi phục</Text>
+                    <Text style={{ color: MOBILE_PALETTE.white, fontSize: 11, fontWeight: '700' }}>Khôi phục</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -4087,7 +4089,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View style={[styles.detailCleanDivider, isDark && { backgroundColor: colors.surface }]} />
                 <View style={styles.detailRowClean}>
                   <View style={styles.detailIconSlot}>
-                    <MapPin size={18} color="#D97706" />
+                    <MapPin size={18} color={MOBILE_PALETTE.warningDark} />
                   </View>
                   <TouchableOpacity
                     activeOpacity={0.7}
@@ -4107,7 +4109,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     <Text style={styles.detailLinkCleanText} numberOfLines={2}>
                       {cleanLocationText(detailEvent.location)}
                     </Text>
-                    <ChevronRight size={16} color="#94A3B8" />
+                    <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
                   </TouchableOpacity>
                 </View>
               </>
@@ -4178,7 +4180,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   }}
                   style={{ flex: 1, paddingVertical: 4 }}
                 >
-                  <Text style={[styles.detailCleanBodyText, isDark && { color: '#F1F5F9' }]}>{repeatSummary}</Text>
+                  <Text style={[styles.detailCleanBodyText, isDark && { color: MOBILE_PALETTE.surfaceSubtle }]}>{repeatSummary}</Text>
                 </TouchableOpacity>
 
                 {hasRecurrence && (
@@ -4274,7 +4276,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   )}
                 </View>
 
-                <ChevronRight size={16} color="#94A3B8" />
+                <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
               </TouchableOpacity>
             </View>
           </View>
@@ -4296,15 +4298,15 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             >
               <View style={styles.detailRowCleanLeft}>
                 <View style={styles.detailIconSlot}>
-                  <Bell size={18} color="#D97706" />
+                  <Bell size={18} color={MOBILE_PALETTE.warningDark} />
                 </View>
-                <Text style={[styles.detailAppleReminderLabel, isDark && { color: '#F1F5F9' }]}>Nhắc trước</Text>
+                <Text style={[styles.detailAppleReminderLabel, isDark && { color: MOBILE_PALETTE.surfaceSubtle }]}>Nhắc trước</Text>
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={styles.detailAppleReminderValue}>{reminderLabel}</Text>
                 {!isThisOccurrenceCancelled && (
-                  <ChevronRight size={16} color="#94A3B8" />
+                  <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
                 )}
               </View>
             </TouchableOpacity>
@@ -4318,7 +4320,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View style={styles.detailIconSlot}>
                   <Info size={18} color={colors.primary} />
                 </View>
-                <Text style={[styles.detailAppleReminderLabel, isDark && { color: '#F1F5F9' }]}>Ghi chú</Text>
+                <Text style={[styles.detailAppleReminderLabel, isDark && { color: MOBILE_PALETTE.surfaceSubtle }]}>Ghi chú</Text>
               </View>
 
               <View style={styles.detailNotesContentWrap}>
@@ -4390,7 +4392,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 setIsDetailMenuOpen(true);
               }}
             >
-              <MoreHorizontal size={19} color="#475569" />
+              <MoreHorizontal size={19} color={MOBILE_PALETTE.textSecondary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -4414,13 +4416,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             }}
           >
             <Users size={17} color={isPollClosed ? '#EF4444' : colors.primary} />
-            <Text style={[styles.detailFloatingPollPillText, isPollClosed && { color: '#EF4444' }]}>
+            <Text style={[styles.detailFloatingPollPillText, isPollClosed && { color: MOBILE_PALETTE.danger }]}>
               Tham gia bình chọn
             </Text>
             <View
               style={[
                 styles.detailStickyMyRsvpDot,
-                { backgroundColor: isPollClosed ? '#EF4444' : '#10B981' },
+                { backgroundColor: isPollClosed ? '#EF4444' : MOBILE_PALETTE.primary },
               ]}
             />
           </TouchableOpacity>
@@ -4460,7 +4462,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       percent: totalRsvps > 0 ? Math.round((yesRsvps.length / totalRsvps) * 100) : 0,
                       bgColor: '#ECFDF5',
                       activeBgColor: '#D1FAE5',
-                      borderColor: '#10B981',
+                      borderColor: MOBILE_PALETTE.primary,
                       textColor: '#047857',
                     },
                     {
@@ -4470,7 +4472,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       percent: totalRsvps > 0 ? Math.round((maybeRsvps.length / totalRsvps) * 100) : 0,
                       bgColor: '#FFFBEB',
                       activeBgColor: '#FEF3C7',
-                      borderColor: '#F59E0B',
+                      borderColor: MOBILE_PALETTE.warning,
                       textColor: '#B45309',
                     },
                     {
@@ -4478,9 +4480,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       label: 'Bận',
                       rsvps: noRsvps,
                       percent: totalRsvps > 0 ? Math.round((noRsvps.length / totalRsvps) * 100) : 0,
-                      bgColor: '#FEF2F2',
-                      activeBgColor: '#FEE2E2',
-                      borderColor: '#EF4444',
+                      bgColor: MOBILE_PALETTE.dangerWash,
+                      activeBgColor: MOBILE_PALETTE.dangerBorder,
+                      borderColor: MOBILE_PALETTE.danger,
                       textColor: '#B91C1C',
                     },
                   ].map((opt) => {
@@ -4516,16 +4518,16 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                             <View
                               style={[
                                 styles.detailRsvpCheckCircle,
-                                isDark && { backgroundColor: colors.surface, borderColor: '#475569' },
+                                isDark && { backgroundColor: colors.surface, borderColor: MOBILE_PALETTE.textSecondary },
                                 isSelected && { backgroundColor: opt.borderColor, borderColor: opt.borderColor },
                               ]}
                             >
-                              {isSelected && <Check size={10} color="#FFFFFF" />}
+                              {isSelected && <Check size={10} color={MOBILE_PALETTE.white} />}
                             </View>
                             <Text
                               style={[
                                 styles.detailRsvpOptionLabel,
-                                isDark && !isSelected && { color: '#F1F5F9' },
+                                isDark && !isSelected && { color: MOBILE_PALETTE.surfaceSubtle },
                                 isSelected && { color: opt.textColor, fontWeight: '700' },
                               ]}
                             >
@@ -4548,13 +4550,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View
                   style={[
                     styles.detailPollStatusFooter,
-                    { backgroundColor: isPollClosed ? (isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2') : (isDark ? 'rgba(13, 148, 136, 0.15)' : '#F0FDFA') },
+                    { backgroundColor: isPollClosed ? (isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerWash) : (isDark ? 'rgba(13, 148, 136, 0.15)' : MOBILE_PALETTE.accentWash) },
                   ]}
                 >
                   <View
                     style={[
                       styles.detailPollStatusIndicatorDot,
-                      { backgroundColor: isPollClosed ? '#EF4444' : '#10B981' },
+                      { backgroundColor: isPollClosed ? '#EF4444' : MOBILE_PALETTE.primary },
                     ]}
                   />
                   <Text
@@ -4735,8 +4737,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   disabled={isPrevDisabled}
                   onPress={() => handleJumpOccurrence('prev')}
                 >
-                  <ChevronLeft size={16} color={isPrevDisabled ? '#CBD5E1' : (isDark ? '#94A3B8' : '#64748B')} />
-                  <Text style={[styles.detailRecurrenceNavBtnText, isDark && { color: '#E2E8F0' }, isPrevDisabled && { color: colors.subtle }]}>
+                  <ChevronLeft size={16} color={isPrevDisabled ? '#CBD5E1' : (isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted)} />
+                  <Text style={[styles.detailRecurrenceNavBtnText, isDark && { color: MOBILE_PALETTE.borderLight }, isPrevDisabled && { color: colors.subtle }]}>
                     Đi đến lần diễn ra trước đó
                   </Text>
                 </TouchableOpacity>
@@ -4780,9 +4782,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       });
                     }}
                   >
-                    <Ban size={18} color="#D97706" />
+                    <Ban size={18} color={MOBILE_PALETTE.warningDark} />
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.detailMenuActionBtnText, { color: '#D97706' }]}>
+                      <Text style={[styles.detailMenuActionBtnText, { color: MOBILE_PALETTE.warningDark }]}>
                         Hủy lịch hẹn
                       </Text>
                       <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
@@ -4803,9 +4805,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       });
                     }}
                   >
-                    <Check size={18} color="#059669" />
+                    <Check size={18} color={MOBILE_PALETTE.primaryDark} />
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.detailMenuActionBtnText, { color: '#059669' }]}>
+                      <Text style={[styles.detailMenuActionBtnText, { color: MOBILE_PALETTE.primaryDark }]}>
                         Khôi phục lịch hẹn
                       </Text>
                       <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
@@ -4816,7 +4818,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 )}
 
                 <TouchableOpacity
-                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2', borderColor: isDark ? '#EF4444' : '#FECACA' }]}
+                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? '#EF4444' : '#FECACA' }]}
                   activeOpacity={0.7}
                   onPress={() => {
                     setIsDetailMenuOpen(false);
@@ -4827,9 +4829,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     });
                   }}
                 >
-                  <Trash2 size={18} color="#EF4444" />
+                  <Trash2 size={18} color={MOBILE_PALETTE.danger} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailMenuActionBtnText, { color: '#EF4444' }]}>
+                    <Text style={[styles.detailMenuActionBtnText, { color: MOBILE_PALETTE.danger }]}>
                       Xóa vĩnh viễn
                     </Text>
                     <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
@@ -4853,7 +4855,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
               <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Bell size={18} color="#D97706" />
+                  <Bell size={18} color={MOBILE_PALETTE.warningDark} />
                   <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>Chọn thông báo nhắc nhở</Text>
                 </View>
                 <TouchableOpacity
@@ -4879,7 +4881,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       <Text
                         style={[
                           styles.popupItemText,
-                          isDark && { color: '#F1F5F9' },
+                          isDark && { color: MOBILE_PALETTE.surfaceSubtle },
                           isSelected && styles.popupItemTextSelected,
                         ]}
                       >
@@ -5324,14 +5326,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               },
             ]}
           >
-            <Search size={16} color={isDark ? '#94A3B8' : '#64748B'} style={{ marginRight: 8 }} />
+            <Search size={16} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} style={{ marginRight: 8 }} />
             <TextInput
               style={[
                 styles.searchInputFloating,
                 { color: colors.text },
               ]}
               placeholder={locale === 'en' ? 'Search events by title or location...' : 'Tìm kiếm sự kiện theo tên, địa điểm...'}
-              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+              placeholderTextColor={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle}
               value={searchQuery}
               onChangeText={(text) => {
                 setSearchQuery(text);
@@ -5349,7 +5351,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <View style={styles.searchClearIconWrap}>
-                  <X size={10} color="#FFFFFF" />
+                  <X size={10} color={MOBILE_PALETTE.white} />
                 </View>
               </TouchableOpacity>
             )}
@@ -5358,7 +5360,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               onPress={handleCloseSearch}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <X size={16} color={isDark ? '#94A3B8' : '#64748B'} />
+              <X size={16} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} />
             </TouchableOpacity>
           </Animated.View>
         )}
@@ -5413,7 +5415,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 calendarTab === 'month' && styles.viewModeOptionActive,
               ]}
             >
-              <View style={[styles.viewModeOptionIconWrap, { backgroundColor: calendarTab === 'month' ? '#ECFDF5' : (isDark ? colors.surface : '#F1F5F9') }]}>
+              <View style={[styles.viewModeOptionIconWrap, { backgroundColor: calendarTab === 'month' ? '#ECFDF5' : (isDark ? colors.surface : MOBILE_PALETTE.surfaceSubtle) }]}>
                 <CalendarDays size={18} color={calendarTab === 'month' ? colors.primary : colors.text} />
               </View>
               <View style={{ flex: 1 }}>
@@ -5440,7 +5442,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 calendarTab === 'upcoming' && styles.viewModeOptionActive,
               ]}
             >
-              <View style={[styles.viewModeOptionIconWrap, { backgroundColor: calendarTab === 'upcoming' ? '#ECFDF5' : (isDark ? colors.surface : '#F1F5F9') }]}>
+              <View style={[styles.viewModeOptionIconWrap, { backgroundColor: calendarTab === 'upcoming' ? '#ECFDF5' : (isDark ? colors.surface : MOBILE_PALETTE.surfaceSubtle) }]}>
                 <Clock size={18} color={calendarTab === 'upcoming' ? colors.primary : colors.text} />
               </View>
               <View style={{ flex: 1 }}>
@@ -5466,7 +5468,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         {isSearchLoading ? (
           <View style={[styles.searchLoadingContainer, { paddingTop: topHeaderTop + (isSearchActive ? 110 : 70) }]}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.searchLoadingText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+            <Text style={[styles.searchLoadingText, { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted }]}>
               Đang tải lịch hẹn...
             </Text>
           </View>
@@ -5474,9 +5476,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           <View style={[styles.searchEmptyContainer, { paddingTop: topHeaderTop + (isSearchActive ? 110 : 70) }]}>
             <View style={[styles.searchEmptyIconWrap, { backgroundColor: colors.surface }]}>
               {debouncedSearchQuery.trim() ? (
-                <Search size={32} color={isDark ? '#64748B' : '#94A3B8'} />
+                <Search size={32} color={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle} />
               ) : (
-                <Clock size={32} color={isDark ? '#64748B' : '#94A3B8'} />
+                <Clock size={32} color={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle} />
               )}
             </View>
             <Text style={[styles.searchEmptyTitle, { color: colors.text }]}>
@@ -5484,7 +5486,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 ? 'Không tìm thấy sự kiện phù hợp'
                 : 'Chưa có sự kiện nào trong lịch'}
             </Text>
-            <Text style={[styles.searchEmptySubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+            <Text style={[styles.searchEmptySubtitle, { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted }]}>
               {debouncedSearchQuery.trim()
                 ? `Không có sự kiện nào chứa từ khóa "${debouncedSearchQuery.trim()}"`
                 : 'Hãy tạo sự kiện mới để bắt đầu lên lịch cùng nhóm nhé'}
@@ -5495,7 +5497,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 onPress={handleOpenCreateModal}
                 style={[styles.scheduleEmptyCreateBtn, { marginTop: 16 }]}
               >
-                <Plus size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                <Plus size={16} color={MOBILE_PALETTE.white} style={{ marginRight: 6 }} />
                 <Text style={styles.scheduleEmptyCreateBtnText}>Tạo sự kiện đầu tiên</Text>
               </TouchableOpacity>
             )}
@@ -5533,7 +5535,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <Text
                     style={[
                       styles.scheduleLoadMoreText,
-                      { color: isDark ? '#94A3B8' : '#64748B' },
+                      { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted },
                     ]}
                   >
                     {isLoadingMorePast ? 'Đang tải sự kiện trước đó...' : 'Tải sự kiện trước đó (+10 sự kiện)'}
@@ -5559,7 +5561,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         styles.scheduleDateLabel,
                         { color: colors.text },
                         isCurrentTarget && styles.scheduleDateLabelToday,
-                        group.isPast && { color: isDark ? '#64748B' : '#94A3B8', fontWeight: '500' },
+                        group.isPast && { color: isDark ? '#64748B' : MOBILE_PALETTE.textSubtle, fontWeight: '500' },
                       ]}
                     >
                       {group.dateLabel}
@@ -5634,10 +5636,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                             {/* Hàng 3: Địa điểm (nếu có) */}
                             {Boolean(ev.location) && (
                               <View style={styles.scheduleMetaRow}>
-                                <MapPin size={14} color={isDark ? '#94A3B8' : '#64748B'} style={{ marginRight: 6 }} />
+                                <MapPin size={14} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} style={{ marginRight: 6 }} />
                                 <Text
                                   numberOfLines={1}
-                                  style={[styles.scheduleLocationText, { color: isDark ? '#94A3B8' : '#64748B' }]}
+                                  style={[styles.scheduleLocationText, { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted }]}
                                 >
                                   {ev.location}
                                 </Text>
@@ -5659,23 +5661,23 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                 icon: Check,
                                 activeBg: isDark ? 'rgba(5, 150, 105, 0.25)' : '#ECFDF5',
                                 activeBorder: isDark ? '#059669' : '#A7F3D0',
-                                activeColor: isDark ? '#34D399' : '#059669',
+                                activeColor: isDark ? '#34D399' : MOBILE_PALETTE.primaryDark,
                               },
                               {
                                 status: EventRsvpStatus.MAYBE,
                                 label: 'Chưa chắc',
                                 icon: HelpCircle,
                                 activeBg: isDark ? 'rgba(217, 119, 6, 0.25)' : '#FFFBEB',
-                                activeBorder: isDark ? '#D97706' : '#FDE68A',
-                                activeColor: isDark ? '#FBBF24' : '#D97706',
+                                activeBorder: isDark ? '#D97706' : MOBILE_PALETTE.warningBorder,
+                                activeColor: isDark ? '#FBBF24' : MOBILE_PALETTE.warningDark,
                               },
                               {
                                 status: EventRsvpStatus.NO,
                                 label: 'Bận',
                                 icon: X,
-                                activeBg: isDark ? 'rgba(220, 38, 38, 0.25)' : '#FEF2F2',
+                                activeBg: isDark ? 'rgba(220, 38, 38, 0.25)' : MOBILE_PALETTE.dangerWash,
                                 activeBorder: isDark ? '#DC2626' : '#FECACA',
-                                activeColor: isDark ? '#F87171' : '#DC2626',
+                                activeColor: isDark ? '#F87171' : MOBILE_PALETTE.dangerDark,
                               },
                             ].map((btn) => {
                               const isSelected = myRsvp === btn.status;
@@ -5704,7 +5706,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                 >
                                   <Icon
                                     size={12}
-                                    color={isSelected ? btn.activeColor : (isDark ? '#94A3B8' : '#64748B')}
+                                    color={isSelected ? btn.activeColor : (isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted)}
                                     style={{ marginRight: 4 }}
                                   />
                                   <Text
@@ -5712,7 +5714,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                       styles.scheduleRsvpBtnText,
                                       isSelected
                                         ? { color: btn.activeColor, fontWeight: '700' }
-                                        : { color: isDark ? '#94A3B8' : '#64748B', fontWeight: '500' },
+                                        : { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted, fontWeight: '500' },
                                     ]}
                                   >
                                     {btn.label}
@@ -5750,7 +5752,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <Text
                     style={[
                       styles.scheduleLoadMoreText,
-                      { color: isDark ? '#94A3B8' : '#64748B' },
+                      { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted },
                     ]}
                   >
                     {isLoadingMoreFuture ? 'Đang tải sự kiện tiếp theo...' : 'Tải sự kiện tiếp theo (+10 sự kiện)'}
@@ -5894,7 +5896,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   style={[
                     styles.appleMonthWeekdayText,
                     isDark && styles.appleMonthWeekdayTextDark,
-                    i === 0 && { color: '#EF4444' },
+                    i === 0 && { color: MOBILE_PALETTE.danger },
                   ]}
                 >
                   {d}
@@ -5993,7 +5995,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                             </View>
                           )}
                         </View>
-                        <ChevronRight size={16} color={isDark ? '#64748B' : '#94A3B8'} />
+                        <ChevronRight size={16} color={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle} />
                       </View>
 
                       {/* 1. Thời gian */}
@@ -6007,7 +6009,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       {/* 2. Địa chỉ thực tế */}
                       {ev.location ? (
                         <View style={styles.eventInfoRow}>
-                          <MapPin size={12} color={isDark ? '#94A3B8' : '#64748B'} />
+                          <MapPin size={12} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} />
                           <Text
                             style={[styles.eventInfoText, isDark && styles.eventInfoTextDark]}
                             numberOfLines={1}
@@ -6022,7 +6024,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               </View>
             ) : (
               <View style={[styles.noEventsCard, isDark && styles.noEventsCardDark]}>
-                <CalendarDays size={32} color={isDark ? '#64748B' : '#94A3B8'} />
+                <CalendarDays size={32} color={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle} />
                 <Text style={[styles.noEventsText, isDark && styles.noEventsTextDark]}>
                   Không có lịch hẹn trong ngày này
                 </Text>
@@ -6094,7 +6096,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <TextInput
                   style={[styles.appleTitleInput, isDark && { color: colors.text }]}
                   placeholder={locale === 'en' ? 'Title' : 'Tiêu đề'}
-                  placeholderTextColor="#8E8E93"
+                  placeholderTextColor={MOBILE_PALETTE.textIosMuted}
                   value={title}
                   onChangeText={setTitle}
                   onFocus={closeAllPickers}
@@ -6294,7 +6296,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               styles.applePillText,
                               isDark && { color: colors.text },
                               isEndRepeatPickerOpen && styles.applePillTextActive,
-                              !recurrenceConfig.endDate && { color: '#8E8E93', fontWeight: '400' },
+                              !recurrenceConfig.endDate && { color: MOBILE_PALETTE.textIosMuted, fontWeight: '400' },
                             ]}
                           >
                             {recurrenceConfig.endDate
@@ -6316,7 +6318,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               setIsEndRepeatPickerOpen(false);
                             }}
                           >
-                            <X size={15} color="#94A3B8" />
+                            <X size={15} color={MOBILE_PALETTE.textSubtle} />
                           </TouchableOpacity>
                         )}
                       </View>
@@ -6343,7 +6345,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>Nhắc trước</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={[styles.appleRowValue, isDark && { color: colors.subtle }]}>{currentReminderLabel}</Text>
-                    <ChevronRight size={16} color="#94A3B8" />
+                    <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
                   </View>
                 </TouchableOpacity>
 
@@ -6353,7 +6355,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <TextInput
                     style={[styles.appleNotesInput, isDark && { color: colors.text }]}
                     placeholder={locale === 'en' ? 'Notes' : 'Ghi chú'}
-                    placeholderTextColor="#8E8E93"
+                    placeholderTextColor={MOBILE_PALETTE.textIosMuted}
                     multiline
                     numberOfLines={3}
                     value={description}
@@ -6477,7 +6479,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           <Text
                             style={[
                               styles.popupItemText,
-                              isDark && { color: '#F1F5F9' },
+                              isDark && { color: MOBILE_PALETTE.surfaceSubtle },
                               isSelected && styles.popupItemTextSelected,
                             ]}
                           >
@@ -6530,7 +6532,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           <Text
                             style={[
                               styles.popupItemText,
-                              isDark && { color: '#F1F5F9' },
+                              isDark && { color: MOBILE_PALETTE.surfaceSubtle },
                               isSelected && styles.popupItemTextSelected,
                             ]}
                           >
@@ -6573,7 +6575,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   header: {
     flexDirection: 'row',
@@ -6582,8 +6584,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
+    borderBottomColor: MOBILE_PALETTE.borderLight,
+    backgroundColor: MOBILE_PALETTE.white,
   },
   monthNav: {
     flexDirection: 'row',
@@ -6608,7 +6610,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   addBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -6627,11 +6629,11 @@ const styles = StyleSheet.create({
   daysGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 14,
     padding: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   emptyDayCell: {
     width: `${100 / 7}%`,
@@ -6655,7 +6657,7 @@ const styles = StyleSheet.create({
     color: CircleColors.light.subtle,
   },
   dayTextSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
   eventDotsContainer: {
@@ -6673,7 +6675,7 @@ const styles = StyleSheet.create({
     backgroundColor: CircleColors.light.primary,
   },
   eventDotSelected: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
   },
   eventsSection: {
     marginTop: 18,
@@ -6686,21 +6688,21 @@ const styles = StyleSheet.create({
   },
   eventCardCancelled: {
     opacity: 0.75,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderColor: MOBILE_PALETTE.borderLight,
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   eventCardTitleCancelled: {
     textDecorationLine: 'line-through',
     color: CircleColors.light.subtle,
   },
   cancelledBadge: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: MOBILE_PALETTE.dangerBorder,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   cancelledBadgeText: {
-    color: '#EF4444',
+    color: MOBILE_PALETTE.danger,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -6721,20 +6723,20 @@ const styles = StyleSheet.create({
   detailNavIconBtn: {
     padding: 6,
     borderRadius: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   detailLinkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: MOBILE_PALETTE.accentBorder,
     gap: 8,
   },
   detailLinkText: {
@@ -6748,24 +6750,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     gap: 8,
   },
   detailJumpTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: MOBILE_PALETTE.accentBorder,
   },
   detailJumpTagText: {
     fontSize: 12,
@@ -6778,11 +6780,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   detailAttendeesPreviewRow: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     marginTop: 2,
   },
   detailQuickRsvpRow: {
@@ -6797,15 +6799,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     borderRadius: 10,
     paddingVertical: 9,
   },
   detailQuickRsvpBtnText: {
     fontSize: 13,
-    color: '#475569',
+    color: MOBILE_PALETTE.textSecondary,
     fontWeight: '600',
   },
   detailMyRsvpBadgeText: {
@@ -6820,10 +6822,10 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E2E8F0',
-    shadowColor: '#000000',
+    borderTopColor: MOBILE_PALETTE.borderLight,
+    shadowColor: MOBILE_PALETTE.black,
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.06,
     shadowRadius: 6,
@@ -6844,7 +6846,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   detailFloatingPollBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -6858,7 +6860,7 @@ const styles = StyleSheet.create({
   popupCardLarge: {
     width: '90%',
     maxHeight: '80%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 20,
     overflow: 'hidden',
     shadowColor: '#000',
@@ -6887,14 +6889,14 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: MOBILE_PALETTE.surfaceSubtle,
   },
   detailAttendeeAvatarWrap: {
     width: 34,
     height: 34,
     borderRadius: 17,
     overflow: 'hidden',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: MOBILE_PALETTE.borderLight,
   },
   detailAttendeeAvatarImg: {
     width: '100%',
@@ -6910,7 +6912,7 @@ const styles = StyleSheet.create({
   detailAttendeeAvatarInitial: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   detailAttendeeName: {
     fontSize: 14,
@@ -6953,9 +6955,9 @@ const styles = StyleSheet.create({
   detailRecurrenceNavBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -6963,14 +6965,14 @@ const styles = StyleSheet.create({
   detailRecurrenceNavBtnNext: {
     justifyContent: 'flex-end',
     gap: 8,
-    backgroundColor: '#F0FDFA',
-    borderColor: '#CCFBF1',
+    backgroundColor: MOBILE_PALETTE.accentWash,
+    borderColor: MOBILE_PALETTE.accentBorder,
   },
   detailRecurrenceNavBtnPrev: {
     justifyContent: 'flex-start',
     gap: 8,
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   detailRecurrenceNavBtnText: {
     fontSize: 14,
@@ -6986,7 +6988,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: MOBILE_PALETTE.warningBorder,
   },
   detailMenuActionBtnText: {
     fontSize: 15,
@@ -7010,13 +7012,13 @@ const styles = StyleSheet.create({
     color: CircleColors.light.primary,
   },
   detailCleanCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   detailCleanHeader: {
     gap: 8,
@@ -7024,7 +7026,7 @@ const styles = StyleSheet.create({
   },
   detailCleanDivider: {
     height: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
     marginVertical: 12,
   },
   detailRowClean: {
@@ -7079,7 +7081,7 @@ const styles = StyleSheet.create({
   detailCleanTimeDivider: {
     width: 1,
     height: 32,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: MOBILE_PALETTE.borderLight,
     marginHorizontal: 16,
   },
   detailCleanRecurrenceBtn: {
@@ -7136,7 +7138,7 @@ const styles = StyleSheet.create({
   },
   detailAppleReminderValue: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: MOBILE_PALETTE.textIosMuted,
   },
   detailNotesContainer: {
     gap: 8,
@@ -7178,10 +7180,10 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: 20,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000000',
+    borderColor: MOBILE_PALETTE.borderLight,
+    shadowColor: MOBILE_PALETTE.black,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
@@ -7196,7 +7198,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#10B981',
+    backgroundColor: MOBILE_PALETTE.primary,
   },
   detailFullScreenContainer: {
     position: 'absolute',
@@ -7204,11 +7206,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     zIndex: 999,
   },
   detailNavHeader: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -7240,7 +7242,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 8,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
   },
   detailNavEditText: {
     fontSize: 14,
@@ -7271,13 +7273,13 @@ const styles = StyleSheet.create({
   detailFloatingPillBtn: {
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
+    shadowColor: MOBILE_PALETTE.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 5,
@@ -7296,13 +7298,13 @@ const styles = StyleSheet.create({
     color: CircleColors.light.primary,
   },
   detailUnifiedCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 18,
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000000',
+    borderColor: MOBILE_PALETTE.borderLight,
+    shadowColor: MOBILE_PALETTE.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 6,
@@ -7314,7 +7316,7 @@ const styles = StyleSheet.create({
   },
   detailUnifiedDivider: {
     height: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
     marginVertical: 14,
   },
   detailSectionHeaderBetween: {
@@ -7329,9 +7331,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: MOBILE_PALETTE.accentBorder,
   },
   detailQuickReminderBtnText: {
     fontSize: 12,
@@ -7342,12 +7344,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   detailReminderValueText: {
     fontSize: 14,
@@ -7373,7 +7375,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     height: 44,
     justifyContent: 'center',
   },
@@ -7404,7 +7406,7 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
   },
   detailRsvpOptionLabel: {
     fontSize: 13,
@@ -7429,9 +7431,9 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: MOBILE_PALETTE.white,
     overflow: 'hidden',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: MOBILE_PALETTE.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -7449,17 +7451,17 @@ const styles = StyleSheet.create({
   detailRsvpAvatarInitial: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   detailRsvpAvatarMoreWrap: {
-    backgroundColor: '#F1F5F9',
-    borderColor: '#E2E8F0',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
+    borderColor: MOBILE_PALETTE.borderLight,
     marginLeft: -6,
   },
   detailRsvpAvatarMoreText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#475569',
+    color: MOBILE_PALETTE.textSecondary,
   },
   detailWebStyleReminderCard: {
     flexDirection: 'row',
@@ -7467,7 +7469,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: MOBILE_PALETTE.warningBorder,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -7492,9 +7494,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: MOBILE_PALETTE.accentBorder,
   },
   detailWebStyleReminderActionText: {
     fontSize: 12,
@@ -7523,12 +7525,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   detailMainCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 16,
     padding: 18,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     gap: 10,
   },
   detailEventTitleLarge: {
@@ -7541,7 +7543,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: MOBILE_PALETTE.dangerWash,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
@@ -7550,7 +7552,7 @@ const styles = StyleSheet.create({
     borderColor: '#FECACA',
   },
   detailStatusCancelledText: {
-    color: '#EF4444',
+    color: MOBILE_PALETTE.danger,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -7578,12 +7580,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   detailCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 16,
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   detailCallCard: {
     backgroundColor: '#F0F9FF',
@@ -7611,7 +7613,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     borderRadius: 12,
     padding: 12,
   },
@@ -7621,7 +7623,7 @@ const styles = StyleSheet.create({
   detailTimeDivider: {
     width: 1,
     height: 40,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: MOBILE_PALETTE.borderLight,
     marginHorizontal: 12,
   },
   detailTimeLabel: {
@@ -7650,7 +7652,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: CircleColors.light.subtle,
     lineHeight: 22,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     padding: 12,
     borderRadius: 10,
   },
@@ -7669,7 +7671,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   detailJoinCallBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -7697,7 +7699,7 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: MOBILE_PALETTE.warningBorder,
     borderRadius: 14,
     paddingVertical: 14,
   },
@@ -7711,14 +7713,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: MOBILE_PALETTE.dangerWash,
     borderWidth: 1,
     borderColor: '#FECACA',
     borderRadius: 14,
     paddingVertical: 14,
   },
   detailActionDeleteBtnText: {
-    color: '#EF4444',
+    color: MOBILE_PALETTE.danger,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -7737,15 +7739,15 @@ appleYearBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: MOBILE_PALETTE.groupedCanvas,
     alignItems: 'center',
     justifyContent: 'center',
   },
   calendarTopContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     height: 312,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
+    borderBottomColor: MOBILE_PALETTE.borderIos,
   },
   appleMonthWeekdaysRowFixed: {
     flexDirection: 'row',
@@ -7754,8 +7756,8 @@ appleYearBtn: {
     paddingTop: 8,
     paddingBottom: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F2F2F7',
-    backgroundColor: '#FFFFFF',
+    borderBottomColor: MOBILE_PALETTE.groupedCanvas,
+    backgroundColor: MOBILE_PALETTE.white,
   },
   monthScrollViewport: {
     height: 276,
@@ -7777,7 +7779,7 @@ appleYearBtn: {
     lineHeight: 34,
     height: 34,
     fontWeight: '800',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     letterSpacing: -0.5,
     marginBottom: 12,
     paddingHorizontal: 4,
@@ -7785,7 +7787,7 @@ appleYearBtn: {
   },
   eventsScrollView: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   eventsScrollContent: {
     paddingHorizontal: 16,
@@ -7794,7 +7796,7 @@ appleYearBtn: {
   },
   yearViewContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
   },
   appleYearHeader: {
     flexDirection: 'row',
@@ -7804,19 +7806,19 @@ appleYearBtn: {
     paddingTop: 16,
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
+    borderBottomColor: MOBILE_PALETTE.borderIos,
   },
   appleYearHeaderTitle: {
     fontSize: 32,
     fontWeight: '800',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     letterSpacing: -0.5,
   },
   yearCloseBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: MOBILE_PALETTE.groupedCanvas,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -7838,12 +7840,12 @@ appleYearBtn: {
     borderRadius: 12,
     padding: 8,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: MOBILE_PALETTE.surfaceSubtle,
     overflow: 'hidden',
   },
   miniMonthBoxActive: {
     borderColor: CircleColors.light.primary,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
   },
   miniMonthName: {
     fontSize: 13,
@@ -8007,7 +8009,7 @@ appleYearBtn: {
     fontWeight: '700',
   },
   appleMonthDayTextSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
   appleMonthEventDotsContainer: {
@@ -8052,11 +8054,11 @@ appleYearBtn: {
     color: CircleColors.light.subtle,
   },
   eventCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     gap: 6,
   },
   eventCardHeader: {
@@ -8077,7 +8079,7 @@ appleYearBtn: {
   },
   eventInfoText: {
     fontSize: 11,
-    color: '#475569',
+    color: MOBILE_PALETTE.textSecondary,
     fontWeight: '500',
   },
   eventCardDesc: {
@@ -8087,13 +8089,13 @@ appleYearBtn: {
     lineHeight: 16,
   },
   noEventsCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 12,
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     gap: 8,
     marginTop: 8,
   },
@@ -8108,7 +8110,7 @@ appleYearBtn: {
     justifyContent: 'flex-end',
   },
   appleModalContent: {
-    backgroundColor: '#F2F2F7',
+    backgroundColor: MOBILE_PALETTE.groupedCanvas,
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
     height: '92%',
@@ -8136,7 +8138,7 @@ appleYearBtn: {
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -8150,7 +8152,7 @@ appleYearBtn: {
   appleNavTitle: {
     fontSize: 17,
     fontWeight: '600',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     textAlign: 'center',
   },
   appleCancelText: {
@@ -8169,7 +8171,7 @@ appleYearBtn: {
     paddingBottom: 36,
   },
   appleGroupCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 12,
     marginBottom: 16,
     overflow: 'hidden',
@@ -8190,11 +8192,11 @@ appleYearBtn: {
   appleRowLabel: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
   },
   appleRowValue: {
     fontSize: 15,
-    color: '#8E8E93',
+    color: MOBILE_PALETTE.textIosMuted,
     fontWeight: '400',
   },
   popupBackdrop: {
@@ -8207,7 +8209,7 @@ appleYearBtn: {
   popupCard: {
     width: '100%',
     maxWidth: 340,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 16,
     overflow: 'hidden',
     shadowColor: '#000',
@@ -8223,13 +8225,13 @@ appleYearBtn: {
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
-    backgroundColor: '#F8FAFC',
+    borderBottomColor: MOBILE_PALETTE.borderIos,
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   popupTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
   },
   popupCloseText: {
     fontSize: 15,
@@ -8248,11 +8250,11 @@ appleYearBtn: {
   },
   popupItemBorder: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F2F2F7',
+    borderBottomColor: MOBILE_PALETTE.groupedCanvas,
   },
   popupItemText: {
     fontSize: 15,
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     fontWeight: '400',
   },
   popupItemTextSelected: {
@@ -8261,12 +8263,12 @@ appleYearBtn: {
   },
   hairlineDivider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: '#E5E5EA',
+    backgroundColor: MOBILE_PALETTE.borderIos,
     marginLeft: 16,
   },
   appleTitleInput: {
     fontSize: 16,
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     paddingHorizontal: 16,
     paddingVertical: 13,
   },
@@ -8279,7 +8281,7 @@ appleYearBtn: {
   appleLocationInput: {
     flex: 1,
     fontSize: 15,
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     padding: 0,
   },
   applePillsContainer: {
@@ -8299,7 +8301,7 @@ appleYearBtn: {
   applePillText: {
     fontSize: 15,
     fontWeight: '400',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
   },
   applePillTextActive: {
     color: CircleColors.light.primary,
@@ -8317,12 +8319,12 @@ appleYearBtn: {
     color: CircleColors.light.primary,
   },
   appleInlinePickerContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     paddingHorizontal: 8,
     paddingTop: 8,
     paddingBottom: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5EA',
+    borderTopColor: MOBILE_PALETTE.borderIos,
   },
   applePickerMonthNav: {
     flexDirection: 'row',
@@ -8340,7 +8342,7 @@ appleYearBtn: {
   applePickerMonthText: {
     fontSize: 17,
     fontWeight: '600',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
   },
   applePickerArrows: {
     flexDirection: 'row',
@@ -8359,7 +8361,7 @@ appleYearBtn: {
   appleWeekdayText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8E8E93',
+    color: MOBILE_PALETTE.textIosMuted,
     width: `${100 / 7}%`,
     textAlign: 'center',
   },
@@ -8386,7 +8388,7 @@ appleYearBtn: {
   },
   appleDayNumber: {
     fontSize: 17,
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     fontWeight: '400',
   },
   appleDayNumberToday: {
@@ -8394,20 +8396,20 @@ appleYearBtn: {
     fontWeight: '700',
   },
   appleDayNumberSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '600',
   },
   appleRemoveEndBtn: {
     padding: 4,
     borderRadius: 12,
-    backgroundColor: '#E5E5EA',
+    backgroundColor: MOBILE_PALETTE.borderIos,
     marginLeft: 2,
   },
   appleReminderChip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: MOBILE_PALETTE.groupedCanvas,
   },
   appleReminderChipSelected: {
     backgroundColor: CircleColors.light.primary,
@@ -8418,7 +8420,7 @@ appleYearBtn: {
     fontWeight: '500',
   },
   appleReminderChipTextSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '600',
   },
   appleNotesRow: {
@@ -8427,7 +8429,7 @@ appleYearBtn: {
   },
   appleNotesInput: {
     fontSize: 15,
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     minHeight: 60,
     textAlignVertical: 'top',
     padding: 0,
@@ -8441,12 +8443,12 @@ appleYearBtn: {
     marginTop: 4,
   },
   appleSubmitBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 15,
     fontWeight: '600',
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 18,
@@ -8458,7 +8460,7 @@ appleYearBtn: {
     justifyContent: 'space-between',
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: MOBILE_PALETTE.borderLight,
     marginBottom: 12,
   },
   modalTitle: {
@@ -8472,32 +8474,32 @@ appleYearBtn: {
   label: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: MOBILE_PALETTE.textSecondary,
     marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 12,
     color: CircleColors.light.text,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   locationInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     borderRadius: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   suggestionsDropdown: {
     marginTop: 6,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     borderRadius: 10,
     overflow: 'hidden',
     shadowColor: '#000',
@@ -8511,7 +8513,7 @@ appleYearBtn: {
     color: CircleColors.light.subtle,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
   },
   suggestionItem: {
     flexDirection: 'row',
@@ -8520,7 +8522,7 @@ appleYearBtn: {
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: MOBILE_PALETTE.surfaceSubtle,
   },
   suggestionName: {
     fontSize: 12,
@@ -8542,15 +8544,15 @@ appleYearBtn: {
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   splitBtnActive: {
     borderColor: CircleColors.light.primary,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
   },
   splitBtnText: {
     fontSize: 12,
@@ -8566,7 +8568,7 @@ appleYearBtn: {
   removeEndTimeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#EF4444',
+    color: MOBILE_PALETTE.danger,
   },
   addEndTimeBtn: {
     flexDirection: 'row',
@@ -8579,7 +8581,7 @@ appleYearBtn: {
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderStyle: 'dashed',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   addEndTimeBtnText: {
     fontSize: 12,
@@ -8605,15 +8607,15 @@ appleYearBtn: {
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 9,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   pickerTriggerBtnEmpty: {
     borderStyle: 'dashed',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
   },
   pickerTriggerText: {
     fontSize: 11,
@@ -8638,7 +8640,7 @@ appleYearBtn: {
   },
   errorBannerText: {
     fontSize: 11,
-    color: '#E11D48',
+    color: MOBILE_PALETTE.dangerRose,
     fontWeight: '600',
     flex: 1,
   },
@@ -8646,9 +8648,9 @@ appleYearBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     marginRight: 6,
   },
   chipSelected: {
@@ -8658,10 +8660,10 @@ appleYearBtn: {
   chipText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#475569',
+    color: MOBILE_PALETTE.textSecondary,
   },
   chipTextSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   modalButtons: {
     flexDirection: 'row',
@@ -8671,7 +8673,7 @@ appleYearBtn: {
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: MOBILE_PALETTE.borderLight,
   },
   cancelBtn: {
     paddingHorizontal: 14,
@@ -8695,18 +8697,18 @@ appleYearBtn: {
   submitText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
 
   pickerTriggerBtnActive: {
     borderColor: CircleColors.light.primary,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
   },
   inlinePickerContainer: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     padding: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5EA',
+    borderTopColor: MOBILE_PALETTE.borderIos,
   },
   inlinePickerHeaderRow: {
     flexDirection: 'row',
@@ -8715,7 +8717,7 @@ appleYearBtn: {
     paddingBottom: 8,
     marginBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: MOBILE_PALETTE.surfaceSubtle,
   },
   inlinePickerTargetBadge: {
     fontSize: 12,
@@ -8734,7 +8736,7 @@ appleYearBtn: {
   inlinePickerCloseBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   pickerMonthNav: {
     flexDirection: 'row',
@@ -8750,7 +8752,7 @@ appleYearBtn: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
   },
   pickerMonthYearHeaderText: {
     fontSize: 12,
@@ -8773,7 +8775,7 @@ appleYearBtn: {
     right: 8,
     top: WHEEL_PADDING,
     height: WHEEL_ITEM_HEIGHT,
-    backgroundColor: '#E5E5EA', // Màu xám nhạt Apple thay vì màu đen
+    backgroundColor: MOBILE_PALETTE.borderIos, // Màu xám nhạt Apple thay vì màu đen
     borderRadius: 10,
     zIndex: 1,
   },
@@ -8790,7 +8792,7 @@ appleYearBtn: {
   wheelItemText: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#8E8E93',
+    color: MOBILE_PALETTE.textIosMuted,
     opacity: 0.65,
   },
   wheelItemTextSelected: {
@@ -8832,19 +8834,19 @@ appleYearBtn: {
     color: CircleColors.light.subtle,
   },
   pickerDayTextSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
   timeWheelSection: {
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: MOBILE_PALETTE.surfaceSubtle,
   },
   timeSectionHeader: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: MOBILE_PALETTE.textSecondary,
     marginBottom: 4,
     textAlign: 'center',
   },
@@ -8858,7 +8860,7 @@ appleYearBtn: {
   stepperLabel: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
   },
   stepperControls: {
     flexDirection: 'row',
@@ -8869,11 +8871,11 @@ appleYearBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   stepperBtnText: {
     fontSize: 18,
@@ -8902,11 +8904,11 @@ appleYearBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   weekdayBtnActive: {
     backgroundColor: CircleColors.light.primary,
@@ -8918,7 +8920,7 @@ appleYearBtn: {
     color: CircleColors.light.subtle,
   },
   weekdayBtnTextActive: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
   radioRow: {
@@ -8948,7 +8950,7 @@ appleYearBtn: {
   },
   radioLabel: {
     fontSize: 15,
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     fontWeight: '500',
     flex: 1,
   },
@@ -8958,7 +8960,7 @@ appleYearBtn: {
     padding: 10,
     paddingTop: 4,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#F2F2F7',
+    borderTopColor: MOBILE_PALETTE.groupedCanvas,
   },
   monthDayCell: {
     width: `${100 / 7}%`,
@@ -8971,11 +8973,11 @@ appleYearBtn: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   monthDayCircleSelected: {
     backgroundColor: CircleColors.light.primary,
@@ -8987,7 +8989,7 @@ appleYearBtn: {
     color: CircleColors.light.text,
   },
   monthDayNumberSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
   pillPickerRow: {
@@ -9001,9 +9003,9 @@ appleYearBtn: {
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   optionPillSelected: {
     backgroundColor: CircleColors.light.primary,
@@ -9015,7 +9017,7 @@ appleYearBtn: {
     color: CircleColors.light.subtle,
   },
   optionPillTextSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
   monthsGridContainer: {
@@ -9029,11 +9031,11 @@ appleYearBtn: {
     width: '22.8%',
     paddingVertical: 9,
     borderRadius: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   monthBtnPillSelected: {
     backgroundColor: CircleColors.light.primary,
@@ -9045,15 +9047,15 @@ appleYearBtn: {
     color: CircleColors.light.subtle,
   },
   monthBtnPillTextSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
   summaryPreviewBox: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: MOBILE_PALETTE.accentBorder,
     marginTop: 6,
     flexDirection: 'row',
     alignItems: 'center',
@@ -9096,13 +9098,13 @@ appleYearBtn: {
     textAlign: 'center',
     fontSize: 15,
     fontWeight: '600',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     paddingVertical: 0,
     paddingHorizontal: 6,
   },
   appleStepperUnit: {
     fontSize: 15,
-    color: '#8E8E93',
+    color: MOBILE_PALETTE.textIosMuted,
     fontWeight: '400',
     marginLeft: 4,
   },
@@ -9128,10 +9130,10 @@ appleYearBtn: {
   appleWeekdayPillText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
   },
   appleWeekdayPillTextActive: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '600',
   },
 
@@ -9150,7 +9152,7 @@ appleYearBtn: {
     justifyContent: 'center',
   },
   appleSegmentBtnActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.12,
@@ -9160,7 +9162,7 @@ appleYearBtn: {
   appleSegmentBtnText: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#8E8E93',
+    color: MOBILE_PALETTE.textIosMuted,
   },
   appleSegmentBtnTextActive: {
     color: CircleColors.light.primary,
@@ -9173,7 +9175,7 @@ appleYearBtn: {
     flexWrap: 'wrap',
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
   },
   appleDayCellContainer: {
     width: `${100 / 7}%`,
@@ -9196,10 +9198,10 @@ appleYearBtn: {
   appleDayNumberText: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
   },
   appleDayNumberTextActive: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
 
@@ -9211,7 +9213,7 @@ appleYearBtn: {
   appleSubRowLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8E8E93',
+    color: MOBILE_PALETTE.textIosMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 8,
@@ -9231,7 +9233,7 @@ appleYearBtn: {
     paddingVertical: 11,
     backgroundColor: 'rgba(13, 148, 136, 0.05)',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5EA',
+    borderTopColor: MOBILE_PALETTE.borderIos,
   },
   appleSectionFooterText: {
     fontSize: 13,
@@ -9248,7 +9250,7 @@ appleYearBtn: {
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     zIndex: 1100,
   },
   customRepeatHeader: {
@@ -9258,17 +9260,17 @@ appleYearBtn: {
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
-    backgroundColor: '#FFFFFF',
+    borderBottomColor: MOBILE_PALETTE.borderIos,
+    backgroundColor: MOBILE_PALETTE.white,
   },
   customRepeatTitle: {
     fontSize: 17,
     fontWeight: '600',
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
   },
   customRepeatCancelText: {
     fontSize: 16,
-    color: '#000000',
+    color: MOBILE_PALETTE.black,
     fontWeight: '400',
   },
   customRepeatDoneText: {
@@ -9284,7 +9286,7 @@ appleYearBtn: {
   segmentTabBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
     borderRadius: 10,
     padding: 3,
     marginHorizontal: 16,
@@ -9300,7 +9302,7 @@ appleYearBtn: {
     borderRadius: 8,
   },
   segmentTabItemActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
@@ -9320,14 +9322,14 @@ appleYearBtn: {
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 6,
-    backgroundColor: '#CCFBF1',
+    backgroundColor: MOBILE_PALETTE.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scopeModalCard: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 20,
     padding: 20,
     shadowColor: '#000',
@@ -9336,7 +9338,7 @@ appleYearBtn: {
     shadowRadius: 16,
     elevation: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   scopeModalTitle: {
     fontSize: 15,
@@ -9357,8 +9359,8 @@ appleYearBtn: {
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderColor: MOBILE_PALETTE.borderLight,
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   scopeOptionBtnDelete: {
     backgroundColor: '#FFF1F2',
@@ -9366,7 +9368,7 @@ appleYearBtn: {
   },
   scopeOptionBtnCancel: {
     backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
+    borderColor: MOBILE_PALETTE.warningBorder,
   },
   scopeOptionTitle: {
     fontSize: 13,
@@ -9386,7 +9388,7 @@ appleYearBtn: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: MOBILE_PALETTE.borderLight,
   },
   scopeModalCloseBtn: {
     paddingVertical: 7,
@@ -9399,13 +9401,13 @@ appleYearBtn: {
     color: CircleColors.light.subtle,
   },
   scopeConfirmDeleteBtn: {
-    backgroundColor: '#E11D48',
+    backgroundColor: MOBILE_PALETTE.dangerRose,
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 10,
   },
   scopeConfirmCancelBtn: {
-    backgroundColor: '#D97706',
+    backgroundColor: MOBILE_PALETTE.warningDark,
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 10,
@@ -9419,16 +9421,16 @@ appleYearBtn: {
   scopeConfirmBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
 
   // Search Header Styles
   searchHeaderContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: MOBILE_PALETTE.surfaceSubtle,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -9445,12 +9447,12 @@ appleYearBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
     borderRadius: 12,
     paddingHorizontal: 12,
     height: 40,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   searchIcon: {
     marginRight: 8,
@@ -9469,7 +9471,7 @@ appleYearBtn: {
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: '#94A3B8',
+    backgroundColor: MOBILE_PALETTE.textSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -9507,7 +9509,7 @@ appleYearBtn: {
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -9550,31 +9552,31 @@ appleYearBtn: {
     color: CircleColors.light.text,
   },
   scheduleDateLabelToday: {
-    color: '#DC2626',
+    color: MOBILE_PALETTE.dangerDark,
     fontWeight: '800',
   },
   scheduleTodayBadge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: MOBILE_PALETTE.dangerWash,
     borderWidth: 1,
     borderColor: '#FECACA',
   },
   scheduleTodayBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#DC2626',
+    color: MOBILE_PALETTE.dangerDark,
   },
   scheduleCardsList: {
     gap: 10,
   },
   scheduleCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: webUserRadius.surface,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -9611,14 +9613,14 @@ appleYearBtn: {
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: MOBILE_PALETTE.dangerBorder,
     borderWidth: 1,
     borderColor: '#FECACA',
   },
   scheduleCancelledBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#DC2626',
+    color: MOBILE_PALETTE.dangerDark,
   },
   scheduleMetaRow: {
     flexDirection: 'row',
@@ -9642,7 +9644,7 @@ appleYearBtn: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: MOBILE_PALETTE.surfaceSubtle,
   },
   scheduleRsvpBtn: {
     flexDirection: 'row',
@@ -9653,8 +9655,8 @@ appleYearBtn: {
     borderWidth: 1,
   },
   scheduleRsvpBtnInactive: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   scheduleRsvpBtnText: {
     fontSize: 12,
@@ -9706,7 +9708,7 @@ appleYearBtn: {
   scheduleEmptyCreateBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   scheduleCardCancelledDark: {
     backgroundColor: 'rgba(239, 68, 68, 0.12)',
@@ -9774,7 +9776,7 @@ appleYearBtn: {
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -9811,7 +9813,7 @@ appleYearBtn: {
     borderRadius: webUserRadius.capsule,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: MOBILE_PALETTE.surfaceSubtle,
   },
 
   // View Mode Modal Styles
@@ -9838,7 +9840,7 @@ appleYearBtn: {
     marginBottom: 16,
     paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: MOBILE_PALETTE.borderLight,
   },
   viewModeModalTitle: {
     fontSize: 16,
@@ -9851,7 +9853,7 @@ appleYearBtn: {
     borderRadius: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
     gap: 12,
   },
   viewModeOptionActive: {

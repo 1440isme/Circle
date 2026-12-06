@@ -42,6 +42,8 @@ import { Emoji } from '../ui/Emoji';
 import { resolveMobileMediaUrl } from '../../services/api';
 import { PROMINENT_QUICK_EMOJIS, updateWordsUnsaidPages } from '@circle/shared';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 interface MobileAnonymousViewProps {
   circleId: string;
   onBack?: () => void;
@@ -59,9 +61,9 @@ interface MobileThemeColors {
 const THEME_PRESETS: Record<string, MobileThemeColors> = {
   sunset: {
     bg: '#FEF3C7',
-    border: '#FDE68A',
+    border: MOBILE_PALETTE.warningBorder,
     text: '#78350F',
-    tagBg: '#FDE68A',
+    tagBg: MOBILE_PALETTE.warningBorder,
     tagText: '#92400E',
   },
   ocean: {
@@ -333,7 +335,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                   onPress={() => handleDeletePost(post.id)}
                   accessibilityLabel={t.collab.anonymousRemoveTooltip}
                 >
-                  <Trash2 size={14} color="#64748B" />
+                  <Trash2 size={14} color={MOBILE_PALETTE.textMuted} />
                 </TouchableOpacity>
               </View>
 
@@ -417,7 +419,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
           </TouchableOpacity>
         ) : (
           <View style={[styles.emptyContainer, { backgroundColor: colors.canvas }]}>
-            <Heart size={48} color={isDark ? '#475569' : '#94A3B8'} />
+            <Heart size={48} color={isDark ? '#475569' : MOBILE_PALETTE.textSubtle} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{t.collab.notesEmptyTitle}</Text>
             <Text style={[styles.emptySub, { color: colors.subtle }]}>
               {t.collab.notesEmptyDesc}
@@ -426,7 +428,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
               style={[styles.createEmptyBtn, { backgroundColor: colors.primary }]}
               onPress={() => setIsComposeModalOpen(true)}
             >
-              <Plus size={16} color="#FFFFFF" />
+              <Plus size={16} color={MOBILE_PALETTE.white} />
               <Text style={styles.createEmptyText}>{t.collab.createAnonymousNote}</Text>
             </TouchableOpacity>
           </View>
@@ -471,7 +473,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
               style={[styles.quickReactionItem, { paddingHorizontal: 8 }]}
               accessibilityLabel={t.emoji.addOtherEmoji}
             >
-              <Smile size={20} color={isDark ? '#94A3B8' : '#64748B'} />
+              <Smile size={20} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} />
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -508,7 +510,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                     { backgroundColor: th.bg, borderColor: th.border },
                     isSelected && {
                       borderWidth: 2,
-                      borderColor: isDark ? '#FFFFFF' : '#0F172A',
+                      borderColor: isDark ? '#FFFFFF' : MOBILE_PALETTE.textPrimary,
                     },
                   ]}
                   onPress={() => setSelectedTheme(id)}
@@ -535,7 +537,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
               },
             ]}
             placeholder={t.collab.anonymousContentExample}
-            placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+            placeholderTextColor={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle}
             multiline
             numberOfLines={5}
             maxLength={1000}
@@ -643,7 +645,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginTop: 16,
   },
   createEmptyText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -768,7 +770,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   quickReactionPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+    backgroundColor: isDark ? '#1E293B' : MOBILE_PALETTE.white,
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 24,

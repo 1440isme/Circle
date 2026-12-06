@@ -23,6 +23,8 @@ import { createPollApi } from '../../services/circle-tools.service';
 import { getDefaultPollDeadlineIso } from '@circle/shared';
 import { GroupPollEntity } from '@circle/types';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 interface MobileCreatePollModalProps {
   visible: boolean;
   onClose: () => void;
@@ -294,14 +296,14 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
                 setIsMultipleChoice(val);
               }}
               trackColor={{ false: colors.wash, true: colors.primary }}
-              thumbColor="#FFFFFF"
+              thumbColor={MOBILE_PALETTE.white}
             />
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flex: 1, paddingRight: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Lock size={14} color="#10b981" />
+                <Lock size={14} color={MOBILE_PALETTE.primary} />
                 <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
                   {t.collab.pollIsAnonymous || 'Bình chọn ẩn danh'}
                 </Text>
@@ -317,7 +319,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
                 setIsAnonymous(val);
               }}
               trackColor={{ false: colors.wash, true: colors.primary }}
-              thumbColor="#FFFFFF"
+              thumbColor={MOBILE_PALETTE.white}
             />
           </View>
         </View>

@@ -1,5 +1,7 @@
 import React from 'react';
 import { Trash2, User, Users } from 'lucide-react-native';
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 import {
   MobileActionChoiceModal,
   MobileActionChoiceOption,
@@ -42,7 +44,7 @@ export const MobileDeleteMessageModal: React.FC<MobileDeleteMessageModalProps> =
       id: 'EVERYONE',
       title: t.chat.unsendEveryoneTitle,
       description: t.chat.unsendEveryoneDesc,
-      icon: <Users size={16} color="#EF4444" />,
+      icon: <Users size={16} color={MOBILE_PALETTE.danger} />,
       variant: 'danger',
     });
   }
@@ -52,7 +54,7 @@ export const MobileDeleteMessageModal: React.FC<MobileDeleteMessageModalProps> =
       visible={visible}
       onClose={onClose}
       title={t.chat.deleteMessageModalTitle}
-      icon={<Trash2 size={18} color="#EF4444" />}
+      icon={<Trash2 size={18} color={MOBILE_PALETTE.danger} />}
       options={options}
       defaultSelectedId="FOR_ME"
       confirmLabel={t.common.confirm}

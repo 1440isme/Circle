@@ -51,6 +51,8 @@ import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { MobileSupportPanel } from '../support/MobileSupportPanel';
 import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 export type SystemSettingsSubView = 'root' | 'appearance' | 'security' | 'sessions' | 'language' | 'help';
 
 interface SystemSettingsModalProps {
@@ -280,10 +282,10 @@ export function SystemSettingsModal({
                   <TouchableOpacity
                     onPress={handleConfirmLogout}
                     disabled={loggingOut}
-                    style={[styles.inlineDangerBtn, { backgroundColor: '#DC2626' }]}
+                    style={[styles.inlineDangerBtn, { backgroundColor: MOBILE_PALETTE.dangerDark }]}
                   >
                     {loggingOut ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
                     ) : (
                       <Text style={styles.inlineDangerText}>{t.auth.logout}</Text>
                     )}
@@ -868,7 +870,7 @@ export function SystemSettingsSubViewContent({
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => executeRevokeSingle(session.id)}
-                            style={[styles.inlineDangerBtn, { backgroundColor: '#DC2626' }]}
+                            style={[styles.inlineDangerBtn, { backgroundColor: MOBILE_PALETTE.dangerDark }]}
                           >
                             <Text style={styles.inlineDangerText}>{t.auth.revokeSession}</Text>
                           </TouchableOpacity>
@@ -919,10 +921,10 @@ export function SystemSettingsSubViewContent({
                     <TouchableOpacity
                       onPress={executeRevokeAllOther}
                       disabled={revokeOtherSessionsMutation.isPending}
-                      style={[styles.inlineDangerBtn, { backgroundColor: '#DC2626' }]}
+                      style={[styles.inlineDangerBtn, { backgroundColor: MOBILE_PALETTE.dangerDark }]}
                     >
                       {revokeOtherSessionsMutation.isPending ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
+                        <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
                       ) : (
                         <Text style={styles.inlineDangerText}>{t.common.confirm}</Text>
                       )}
@@ -1417,7 +1419,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   inlineDangerText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 12,
     fontWeight: '700',
   },

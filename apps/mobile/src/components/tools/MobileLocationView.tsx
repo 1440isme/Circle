@@ -48,6 +48,8 @@ import { useSendMessageMutation, useCircleDetailQuery } from '../../hooks/use-ci
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 interface MobileLocationViewProps {
   circleId: string;
   onBack?: () => void;
@@ -488,9 +490,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     const tileUrl = MAPBOX_TOKEN
       ? `https://api.mapbox.com/styles/v1/mapbox/${mapboxStyle}/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`
       : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-    const canvasBg = isDark ? '#131316' : '#FFFFFF';
+    const canvasBg = isDark ? '#131316' : MOBILE_PALETTE.white;
     const tagBg = isDark ? 'rgba(22, 22, 26, 0.92)' : 'rgba(23, 23, 26, 0.88)';
-    const borderSurface = isDark ? '#1D1D21' : '#FFFFFF';
+    const borderSurface = isDark ? '#1D1D21' : MOBILE_PALETTE.white;
 
     return `<!DOCTYPE html>
 <html>
@@ -857,7 +859,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       {/* Inline Error Banner */}
       {errorNotice && (
         <View pointerEvents="box-none" style={[styles.errorWrapper, { top: topClearance + (meetingPoint ? 92 : 46) }]}>
-          <View style={[styles.errorBanner, { backgroundColor: colors.surface, borderColor: '#DC2626' }]}>
+          <View style={[styles.errorBanner, { backgroundColor: colors.surface, borderColor: MOBILE_PALETTE.dangerDark }]}>
             <Text style={[styles.errorText, { color: colors.text }]} numberOfLines={2}>
               {errorNotice}
             </Text>
@@ -1033,9 +1035,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
                 style={[styles.modalSubmitBtn, { backgroundColor: colors.primary }]}
               >
                 {isSavingMeetingPoint ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
                 ) : (
-                  <Text style={[styles.modalSubmitText, { color: '#FFFFFF' }]}>
+                  <Text style={[styles.modalSubmitText, { color: MOBILE_PALETTE.white }]}>
                     {t.common.save}
                   </Text>
                 )}
@@ -1102,7 +1104,7 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: 14,
     borderRadius: 999,
-    backgroundColor: '#DC2626',
+    backgroundColor: MOBILE_PALETTE.dangerDark,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
@@ -1112,7 +1114,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   stopBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 12,
     fontWeight: '700',
   },

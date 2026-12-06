@@ -80,6 +80,8 @@ import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUt
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { copyTextSafe } from '../../utils/clipboard';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 function formatUploadDate(timestamp: string | null | undefined, locale: string) {
   if (!timestamp) return null;
   const date = new Date(timestamp);
@@ -1288,7 +1290,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             },
           ]}
         >
-          <Text style={[styles.noticeText, { color: '#FFFFFF' }]}>{statusNotice.message}</Text>
+          <Text style={[styles.noticeText, { color: MOBILE_PALETTE.white }]}>{statusNotice.message}</Text>
         </View>
       </View>
     ) : null;
@@ -1673,7 +1675,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               {
                 top: topHeaderTop + 48,
                 backgroundColor: colors.surface,
-                borderColor: '#DC2626',
+                borderColor: MOBILE_PALETTE.dangerDark,
               },
             ]}
           >
@@ -1694,7 +1696,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 style={styles.inlineDangerBtn}
               >
                 {isDeletingAlbum ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
                 ) : (
                   <Text style={styles.inlineDangerText}>{t.common.delete}</Text>
                 )}
@@ -1767,10 +1769,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                         styles.selectCheckbox,
                         isSelected
                           ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                          : { backgroundColor: 'rgba(0,0,0,0.4)', borderColor: '#FFFFFF' },
+                          : { backgroundColor: 'rgba(0,0,0,0.4)', borderColor: MOBILE_PALETTE.white },
                       ]}
                     >
-                      {isSelected && <Check size={12} color="#FFFFFF" />}
+                      {isSelected && <Check size={12} color={MOBILE_PALETTE.white} />}
                     </View>
                   )}
                 </TouchableOpacity>
@@ -2565,7 +2567,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                                   borderRadius: 6,
                                 }}
                               >
-                                <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '700' }}>
+                                <Text style={{ color: MOBILE_PALETTE.white, fontSize: 9, fontWeight: '700' }}>
                                   {photoCount}
                                 </Text>
                               </View>
@@ -3488,7 +3490,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
     formErrorBox: {
       backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : 'rgba(220, 38, 38, 0.08)',
       borderWidth: 1,
-      borderColor: '#DC2626',
+      borderColor: MOBILE_PALETTE.dangerDark,
       borderRadius: webUserRadius.button,
       paddingHorizontal: 12,
       paddingVertical: 8,
@@ -3608,13 +3610,13 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       paddingHorizontal: 14,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: '#DC2626',
+      backgroundColor: MOBILE_PALETTE.dangerDark,
       minWidth: 72,
       alignItems: 'center',
       justifyContent: 'center',
     },
     inlineDangerText: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
       fontSize: 12,
       fontWeight: '700',
     },

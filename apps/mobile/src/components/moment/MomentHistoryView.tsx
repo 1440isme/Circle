@@ -39,6 +39,8 @@ import { getGlassTheme } from '../../constants/glass-theme';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
 import { styles } from './moment-history.styles';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 export interface MomentImageSelection {
   mainUrl: string;
   pipUrl: string | null;
@@ -1130,7 +1132,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
               onPress={() => setLightboxActionsOpen((open) => !open)}
               style={mobilePreviewActionStyle}
             >
-              <MoreHorizontal size={20} color="#FFFFFF" />
+              <MoreHorizontal size={20} color={MOBILE_PALETTE.white} />
             </TouchableOpacity>
           }
         >
@@ -1230,12 +1232,12 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                   <TouchableOpacity
                     disabled={isLightboxProcessing}
                     onPress={handleConfirmLightboxAction}
-                    style={[styles.lightboxInlineBtn, { backgroundColor: '#DC2626' }]}
+                    style={[styles.lightboxInlineBtn, { backgroundColor: MOBILE_PALETTE.dangerDark }]}
                   >
                     {isLightboxProcessing ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
                     ) : (
-                      <Text style={[styles.lightboxInlineBtnText, { color: '#FFFFFF' }]}>
+                      <Text style={[styles.lightboxInlineBtnText, { color: MOBILE_PALETTE.white }]}>
                         {t.common.delete}
                       </Text>
                     )}
@@ -1306,7 +1308,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                         }}
                         style={[styles.navArrowBtn, { left: 10 }]}
                       >
-                        <ChevronLeft size={20} color="#FFFFFF" />
+                        <ChevronLeft size={20} color={MOBILE_PALETTE.white} />
                       </TouchableOpacity>
                     )}
                     {activePhotoIndex < selectedDayMoments.length - 1 && (
@@ -1324,7 +1326,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                         }}
                         style={[styles.navArrowBtn, { right: 10 }]}
                       >
-                        <ChevronRight size={20} color="#FFFFFF" />
+                        <ChevronRight size={20} color={MOBILE_PALETTE.white} />
                       </TouchableOpacity>
                     )}
                   </>

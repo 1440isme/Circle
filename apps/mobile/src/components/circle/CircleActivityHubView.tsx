@@ -77,6 +77,8 @@ import { Button } from '../common/Button';
 import { MobileEmptyState } from '../common/MobileEmptyState';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobileNoticeBanner } from '../common/MobileNoticeBanner';
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 import {
   MobileRsvpScopeModal,
   RsvpRecurrenceScope,
@@ -905,7 +907,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                         firstFrameOnly
                       />
                       <View style={styles.videoBadge}>
-                        <Play size={11} color="#FFFFFF" fill="#FFFFFF" />
+                        <Play size={11} color={MOBILE_PALETTE.white} fill={MOBILE_PALETTE.white} />
                       </View>
                     </>
                   ) : (
@@ -2088,7 +2090,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.85)',
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: MOBILE_PALETTE.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2104,7 +2106,7 @@ const styles = StyleSheet.create({
     width: 15,
     height: 15,
     borderRadius: 7.5,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2115,7 +2117,7 @@ const styles = StyleSheet.create({
   anonReactorMoreLabel: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   quickReactionBackdrop: {
     flex: 1,

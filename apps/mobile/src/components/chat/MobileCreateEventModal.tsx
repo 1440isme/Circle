@@ -36,6 +36,8 @@ import { getGlassTheme } from '../../constants/glass-theme';
 import { createCalendarEventApi } from '../../services/circle-tools.service';
 import { CalendarEventEntity } from '@circle/types';
 import { MobileLocationSearchInput } from '../tools/MobileLocationSearchInput';
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 import {
   createDefaultRecurrenceConfig,
   serializeRecurrence,
@@ -387,7 +389,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           {isPickerMonthYearOpen ? (
             <View style={styles.wheelStage}>
               <View
-                style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : '#E5E5EA' }]}
+                style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.borderIos }]}
                 pointerEvents="none"
               />
               <ScrollView
@@ -571,7 +573,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       >
         <View style={styles.wheelStage}>
           <View
-            style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : '#E5E5EA' }]}
+            style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.borderIos }]}
             pointerEvents="none"
           />
 
@@ -811,7 +813,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           style={[
             styles.errorBanner,
             {
-              backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
+              backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerBorder,
               borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FCA5A5',
             },
           ]}
@@ -878,7 +880,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   activePickerTarget === 'start_date' && [
                     styles.pillBtnActive,
                     { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -901,7 +903,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   activePickerTarget === 'start_time' && [
                     styles.pillBtnActive,
                     { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -942,7 +944,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   activePickerTarget === 'end_date' && [
                     styles.pillBtnActive,
                     { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -965,7 +967,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   activePickerTarget === 'end_time' && [
                     styles.pillBtnActive,
                     { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -1032,7 +1034,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                   <TouchableOpacity
                     style={[
                       styles.pillBtn,
-                      { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                      { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                       isEndRepeatPickerOpen && [
                         styles.pillBtnActive,
                         { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -1176,7 +1178,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       <View
         style={{
           flex: 1,
-          backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
           paddingBottom: Math.max(insets.bottom, 20),
         }}
       >
@@ -1194,7 +1196,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               style={[
                 styles.popupCard,
                 {
-                  backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                  backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
                   borderColor: colors.hairline,
                 },
               ]}
@@ -1306,13 +1308,13 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           <View
             style={[
               styles.customRepeatModalContainer,
-              { backgroundColor: isDark ? colors.canvas : '#F2F2F7' },
+              { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.groupedCanvas },
             ]}
           >
             <View
               style={[
                 styles.customRepeatHeader,
-                { backgroundColor: isDark ? colors.surface : '#FFFFFF', borderBottomColor: colors.hairline },
+                { backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white, borderBottomColor: colors.hairline },
               ]}
             >
               <TouchableOpacity
@@ -1343,7 +1345,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               <View
                 style={[
                   styles.cardBlock,
-                  { backgroundColor: isDark ? colors.surface : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white, borderColor: colors.hairline },
                 ]}
               >
                 <View style={styles.blockRow}>
@@ -1354,7 +1356,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                         key={f}
                         style={[
                           styles.pillBtn,
-                          { backgroundColor: isDark ? colors.canvas : '#E5E5EA', borderColor: colors.hairline },
+                          { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                           customRecConfig.frequency === f && [
                             styles.pillBtnActive,
                             { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -1396,7 +1398,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                     <TouchableOpacity
                       style={[
                         styles.counterBtn,
-                        { backgroundColor: isDark ? colors.canvas : '#E5E5EA', borderColor: colors.hairline },
+                        { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                       ]}
                       onPress={() => {
                         Haptics.selectionAsync();
@@ -1414,7 +1416,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                     <TouchableOpacity
                       style={[
                         styles.counterBtn,
-                        { backgroundColor: isDark ? colors.canvas : '#E5E5EA', borderColor: colors.hairline },
+                        { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                       ]}
                       onPress={() => {
                         Haptics.selectionAsync();
@@ -1434,7 +1436,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                 <View
                   style={[
                     styles.cardBlock,
-                    { backgroundColor: isDark ? colors.surface : '#FFFFFF', borderColor: colors.hairline },
+                    { backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   ]}
                 >
                   <View style={{ padding: 12 }}>
@@ -1457,7 +1459,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                             key={num}
                             style={[
                               styles.weekdayChip,
-                              { backgroundColor: isDark ? colors.canvas : '#E5E5EA', borderColor: colors.hairline },
+                              { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                               isPicked && { backgroundColor: colors.primary, borderColor: colors.primary },
                             ]}
                             onPress={() => {
@@ -1476,7 +1478,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                               style={[
                                 styles.weekdayChipText,
                                 { color: colors.text },
-                                isPicked && { color: '#FFFFFF', fontWeight: '700' },
+                                isPicked && { color: MOBILE_PALETTE.white, fontWeight: '700' },
                               ]}
                             >
                               {label}
@@ -1504,7 +1506,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               style={[
                 styles.popupCard,
                 {
-                  backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                  backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
                   borderColor: colors.hairline,
                 },
               ]}
@@ -1785,7 +1787,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   dayTextSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
 

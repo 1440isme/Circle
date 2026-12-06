@@ -96,6 +96,8 @@ import {
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { useAuthStore } from '../../stores/auth.store';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 interface MobilePlanningViewProps {
   circleId: string;
   onBack?: () => void;
@@ -986,14 +988,14 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
             styles.noticeBanner,
             {
               backgroundColor: colors.surface,
-              borderColor: statusNotice.type === 'success' ? colors.sage : '#DC2626',
+              borderColor: statusNotice.type === 'success' ? colors.sage : MOBILE_PALETTE.dangerDark,
             },
           ]}
         >
           {statusNotice.type === 'success' ? (
             <Check size={14} color={colors.sage} />
           ) : (
-            <X size={14} color="#DC2626" />
+            <X size={14} color={MOBILE_PALETTE.dangerDark} />
           )}
           <Text style={[styles.noticeText, { color: colors.text }]} numberOfLines={2}>
             {statusNotice.message}
@@ -1891,7 +1893,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
             />
 
             {editCellError && (
-              <Text style={[styles.inlineErrorText, { color: '#DC2626' }]}>
+              <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
                 {editCellError}
               </Text>
             )}
@@ -2418,7 +2420,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
             />
 
             {addColError && (
-              <Text style={[styles.inlineErrorText, { color: '#DC2626' }]}>
+              <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
                 {addColError}
               </Text>
             )}
@@ -2734,7 +2736,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
           />
 
           {createError && (
-            <Text style={[styles.inlineErrorText, { color: '#DC2626' }]}>
+            <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
               {createError}
             </Text>
           )}
@@ -2987,13 +2989,13 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       gap: 8,
     },
     rowCardDeleteConfirmBtn: {
-      backgroundColor: '#DC2626',
+      backgroundColor: MOBILE_PALETTE.dangerDark,
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 6,
     },
     rowCardDeleteConfirmText: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
       fontSize: 10,
       fontWeight: '700',
     },

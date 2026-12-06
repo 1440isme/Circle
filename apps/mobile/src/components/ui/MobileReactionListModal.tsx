@@ -12,6 +12,8 @@ import { X, Smile } from 'lucide-react-native';
 import { Emoji } from './Emoji';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 export interface MobileReactionListModalProps {
   visible: boolean;
   onClose: () => void;
@@ -160,7 +162,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                     {
                       color:
                         selectedEmojiFilter === null
-                          ? colors.onPrimary || '#FFFFFF'
+                          ? colors.onPrimary || MOBILE_PALETTE.white
                           : colors.text,
                     },
                   ]}
@@ -188,7 +190,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                       {
                         color:
                           selectedEmojiFilter === emoji
-                            ? colors.onPrimary || '#FFFFFF'
+                            ? colors.onPrimary || MOBILE_PALETTE.white
                             : colors.text,
                       },
                     ]}
@@ -250,7 +252,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                       style={[
                         styles.emojiBadge,
                         {
-                          backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+                          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
                           borderColor: colors.hairline,
                         },
                       ]}

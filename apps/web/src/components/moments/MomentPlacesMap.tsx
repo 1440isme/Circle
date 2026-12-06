@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { LocateFixed, MapPin, X } from 'lucide-react';
+import { CircleColors } from '@circle/shared';
 import { useLanguageStore } from '@/stores/language.store';
 import { useThemeStore } from '@/stores/theme.store';
 
@@ -269,7 +270,7 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full min-h-0 overflow-hidden select-none ${
+      className={`relative isolate z-0 w-full h-full min-h-0 overflow-hidden select-none ${
         isDark ? 'places-map-dark bg-circle-dark-canvas' : 'places-map-light bg-circle-canvas'
       }`}
     >
@@ -286,10 +287,10 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
           bottom: 0 !important;
         }
         .places-map-dark .leaflet-container {
-          background: #0f1115 !important;
+          background: ${CircleColors.dark.canvas} !important;
         }
         .places-map-light .leaflet-container {
-          background: #faf9f7 !important;
+          background: ${CircleColors.light.surface} !important;
         }
         .custom-pin-container {
           background: none !important;
@@ -314,8 +315,8 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
           width: 48px;
           height: 48px;
           border-radius: 24px;
-          background: #181a20;
-          border: 3px solid #ffffff;
+          background: ${CircleColors.dark.surface};
+          border: 3px solid ${CircleColors.light.canvas};
           box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
           position: relative;
           overflow: hidden;
@@ -325,7 +326,7 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
           transition: border-color 0.2s, box-shadow 0.2s;
         }
         .photo-pin-bubble.selected {
-          border-color: #10b981;
+          border-color: ${CircleColors.light.primary};
           box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35), 0 8px 24px rgba(0, 0, 0, 0.5);
         }
         .photo-pin-img {
@@ -338,13 +339,13 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
           position: absolute;
           top: -3px;
           right: -3px;
-          background: #10b981;
-          color: #131316;
+          background: ${CircleColors.light.primary};
+          color: ${CircleColors.light.onPrimary};
           font-size: 10px;
           font-weight: 800;
           padding: 1px 5px;
           border-radius: 10px;
-          border: 1.5px solid #ffffff;
+          border: 1.5px solid ${CircleColors.light.canvas};
           line-height: 1.2;
         }
         .photo-pin-tail {
@@ -352,7 +353,7 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
           height: 0;
           border-left: 6px solid transparent;
           border-right: 6px solid transparent;
-          border-top: 7px solid #ffffff;
+          border-top: 7px solid ${CircleColors.light.canvas};
           margin-top: -1px;
         }
         .leaflet-control-zoom {
@@ -364,26 +365,26 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
           margin-bottom: 24px !important;
         }
         .places-map-dark .leaflet-control-zoom a {
-          background: #181a20 !important;
-          color: #f3f4f6 !important;
+          background: ${CircleColors.dark.surface} !important;
+          color: ${CircleColors.dark.text} !important;
           border: 1px solid rgba(255, 255, 255, 0.1) !important;
           width: 36px !important;
           height: 36px !important;
           line-height: 36px !important;
         }
         .places-map-dark .leaflet-control-zoom a:hover {
-          background: #27272a !important;
+          background: ${CircleColors.dark.elevated} !important;
         }
         .places-map-light .leaflet-control-zoom a {
-          background: #ffffff !important;
-          color: #131316 !important;
+          background: ${CircleColors.light.canvas} !important;
+          color: ${CircleColors.light.text} !important;
           border: 1px solid rgba(0, 0, 0, 0.08) !important;
           width: 36px !important;
           height: 36px !important;
           line-height: 36px !important;
         }
         .places-map-light .leaflet-control-zoom a:hover {
-          background: #f3f4f6 !important;
+          background: ${CircleColors.light.surface} !important;
         }
       `}</style>
 

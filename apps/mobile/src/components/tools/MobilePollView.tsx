@@ -43,6 +43,8 @@ import { useSendMessageMutation } from '../../hooks/use-circle-queries';
 import { MobileUtilityHeader, MobileUtilityFab } from '../common/MobileUtilityHeader';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 interface MobilePollViewProps {
   notificationPollId?: string;
   circleId: string;
@@ -379,14 +381,14 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
               styles.noticeBanner,
               {
                 backgroundColor: colors.surface,
-                borderColor: statusNotice.type === 'success' ? colors.sage : '#DC2626',
+                borderColor: statusNotice.type === 'success' ? colors.sage : MOBILE_PALETTE.dangerDark,
               },
             ]}
           >
             {statusNotice.type === 'success' ? (
               <Check size={14} color={colors.sage} />
             ) : (
-              <X size={14} color="#DC2626" />
+              <X size={14} color={MOBILE_PALETTE.dangerDark} />
             )}
             <Text style={[styles.noticeText, { color: colors.text }]} numberOfLines={2}>
               {statusNotice.message}
@@ -610,8 +612,8 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                     )}
                     {(poll as any).isAnonymous && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#10b98120' }}>
-                        <Lock size={10} color="#10b981" />
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#10b981' }}>
+                        <Lock size={10} color={MOBILE_PALETTE.primary} />
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: MOBILE_PALETTE.primary }}>
                           {t.collab.pollIsAnonymous || 'Ẩn danh'}
                         </Text>
                       </View>
@@ -948,14 +950,14 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                     setIsMultipleChoice(val);
                   }}
                   trackColor={{ false: colors.wash, true: colors.primary }}
-                  thumbColor="#FFFFFF"
+                  thumbColor={MOBILE_PALETTE.white}
                 />
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Lock size={12} color="#10b981" />
+                    <Lock size={12} color={MOBILE_PALETTE.primary} />
                     <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
                       {t.collab.pollIsAnonymous}
                     </Text>
@@ -973,13 +975,13 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                     setIsAnonymous(val);
                   }}
                   trackColor={{ false: colors.wash, true: colors.primary }}
-                  thumbColor="#FFFFFF"
+                  thumbColor={MOBILE_PALETTE.white}
                 />
               </View>
             </View>
 
             {formError ? (
-              <Text style={[styles.inlineErrorText, { color: isDark ? '#F87171' : '#DC2626' }]}>
+              <Text style={[styles.inlineErrorText, { color: isDark ? '#F87171' : MOBILE_PALETTE.dangerDark }]}>
                 {formError}
               </Text>
             ) : null}
@@ -1140,7 +1142,7 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       alignItems: 'center',
     },
     inlineDeleteConfirmBtn: {
-      backgroundColor: '#DC2626',
+      backgroundColor: MOBILE_PALETTE.dangerDark,
       paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: 8,

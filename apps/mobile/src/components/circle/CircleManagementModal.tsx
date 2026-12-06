@@ -92,6 +92,8 @@ import {
 import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificationSettingsInput, MemberRole, PublicUserEntity, ModerationReason } from '@circle/types';
 import { sendMobileCircleThemeUpdate } from '../../services/socket';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
@@ -991,7 +993,7 @@ export function CircleManagementModal() {
                     </View>
                     <View style={styles.menuRowRight}>
                       {joinRequests.length > 0 && isOwner && (
-                        <View style={[styles.requestCountBadge, { backgroundColor: '#DC2626' }]}>
+                        <View style={[styles.requestCountBadge, { backgroundColor: MOBILE_PALETTE.dangerDark }]}>
                           <Text style={styles.requestCountText}>{joinRequests.length}</Text>
                         </View>
                       )}
@@ -1298,9 +1300,9 @@ export function CircleManagementModal() {
                           {/* Right: Role & Actions */}
                           <View style={styles.memberRight}>
                             {isMemberOwner ? (
-                              <View style={[styles.roleBadge, { backgroundColor: `${colors.warning || '#F59E0B'}20` }]}>
-                                <Crown size={12} color={colors.warning || '#F59E0B'} />
-                                <Text style={[styles.roleText, { color: colors.warning || '#F59E0B' }]}>
+                              <View style={[styles.roleBadge, { backgroundColor: `${colors.warning || MOBILE_PALETTE.warning}20` }]}>
+                                <Crown size={12} color={colors.warning || MOBILE_PALETTE.warning} />
+                                <Text style={[styles.roleText, { color: colors.warning || MOBILE_PALETTE.warning }]}>
                                   {t.circle.memberRoleOwner}
                                 </Text>
                               </View>
@@ -1319,10 +1321,10 @@ export function CircleManagementModal() {
                                 <TouchableOpacity
                                   hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                   onPress={() => handleTransferOwnership(m.id, realDisplayName)}
-                                  style={[styles.iconActionBtn, { backgroundColor: `${colors.warning || '#F59E0B'}15` }]}
+                                  style={[styles.iconActionBtn, { backgroundColor: `${colors.warning || MOBILE_PALETTE.warning}15` }]}
                                   accessibilityLabel={t.circle.transferOwnership}
                                 >
-                                  <Crown size={14} color={colors.warning || '#F59E0B'} />
+                                  <Crown size={14} color={colors.warning || MOBILE_PALETTE.warning} />
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
@@ -1716,7 +1718,7 @@ export function CircleManagementModal() {
                       }}
                       style={styles.menuRowItem}
                     >
-                      <Flag size={18} color="#F59E0B" />
+                      <Flag size={18} color={MOBILE_PALETTE.warning} />
                       <View style={styles.menuRowContent}>
                         <Text style={[styles.menuRowTitle, { color: colors.text }]}>
                           {t.circle.reportCircleTitle}
@@ -1753,7 +1755,7 @@ export function CircleManagementModal() {
                                 ]}
                               >
                                 <View style={[styles.radioCircle, { borderColor: selected ? '#D97706' : colors.subtle }]}>
-                                  {selected && <View style={[styles.radioDot, { backgroundColor: '#D97706' }]} />}
+                                  {selected && <View style={[styles.radioDot, { backgroundColor: MOBILE_PALETTE.warningDark }]} />}
                                 </View>
                                 <Text style={[styles.radioLabel, { color: colors.text }]}>{t.moderation[r]}</Text>
                               </TouchableOpacity>
@@ -1792,12 +1794,12 @@ export function CircleManagementModal() {
                           <TouchableOpacity
                             onPress={handleSubmitReportCircle}
                             disabled={isSubmittingReport}
-                            style={[styles.actionBtn, { backgroundColor: '#D97706' }]}
+                            style={[styles.actionBtn, { backgroundColor: MOBILE_PALETTE.warningDark }]}
                           >
                             {isSubmittingReport ? (
-                              <ActivityIndicator color="#FFFFFF" size="small" />
+                              <ActivityIndicator color={MOBILE_PALETTE.white} size="small" />
                             ) : (
-                              <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>{t.circle.sendReportBtn}</Text>
+                              <Text style={[styles.actionBtnText, { color: MOBILE_PALETTE.white }]}>{t.circle.sendReportBtn}</Text>
                             )}
                           </TouchableOpacity>
                         </View>
@@ -1816,7 +1818,7 @@ export function CircleManagementModal() {
                       }}
                       style={styles.menuRowItem}
                     >
-                      <UserX size={18} color="#F59E0B" />
+                      <UserX size={18} color={MOBILE_PALETTE.warning} />
                       <View style={styles.menuRowContent}>
                         <Text style={[styles.menuRowTitle, { color: colors.text }]}>
                           {t.circle.reportUserTitle}
@@ -1885,7 +1887,7 @@ export function CircleManagementModal() {
                                 ]}
                               >
                                 <View style={[styles.radioCircle, { borderColor: selected ? '#D97706' : colors.subtle }]}>
-                                  {selected && <View style={[styles.radioDot, { backgroundColor: '#D97706' }]} />}
+                                  {selected && <View style={[styles.radioDot, { backgroundColor: MOBILE_PALETTE.warningDark }]} />}
                                 </View>
                                 <Text style={[styles.radioLabel, { color: colors.text }]}>{t.moderation[r]}</Text>
                               </TouchableOpacity>
@@ -1925,12 +1927,12 @@ export function CircleManagementModal() {
                           <TouchableOpacity
                             onPress={handleSubmitReportUser}
                             disabled={isSubmittingUserReport}
-                            style={[styles.actionBtn, { backgroundColor: '#D97706' }]}
+                            style={[styles.actionBtn, { backgroundColor: MOBILE_PALETTE.warningDark }]}
                           >
                             {isSubmittingUserReport ? (
-                              <ActivityIndicator color="#FFFFFF" size="small" />
+                              <ActivityIndicator color={MOBILE_PALETTE.white} size="small" />
                             ) : (
-                              <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>{t.circle.sendReportBtn}</Text>
+                              <Text style={[styles.actionBtnText, { color: MOBILE_PALETTE.white }]}>{t.circle.sendReportBtn}</Text>
                             )}
                           </TouchableOpacity>
                         </View>
@@ -2641,7 +2643,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   requestCountText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 11,
     fontWeight: '800',
   },
@@ -3118,7 +3120,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   dangerFullBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 13,
     fontWeight: '700',
   },

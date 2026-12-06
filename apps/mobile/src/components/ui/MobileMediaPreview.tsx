@@ -10,6 +10,8 @@ import { Text } from './UserTypography';
 import { MobilePreviewAttachment, MobilePreviewSave } from './MobilePreviewAttachment';
 import { SvgUri } from 'react-native-svg';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 type PreviewSource =
   | { kind: 'image' | 'video'; uri: string; label?: string; square?: boolean }
   | { kind: 'file'; name: string; uri: string };
@@ -198,6 +200,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8 },
   media: { width: '100%', height: '76%' },
   squareMedia: { borderRadius: 28, overflow: 'hidden' },
-  mediaError: { color: '#FFFFFF', textAlign: 'center', margin: 16 },
+  mediaError: { color: MOBILE_PALETTE.white, textAlign: 'center', margin: 16 },
   mediaFill: { width: '100%', height: '100%' },
 });

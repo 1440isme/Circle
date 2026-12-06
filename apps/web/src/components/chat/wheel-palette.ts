@@ -12,3 +12,26 @@ export const PASTEL_WHEEL_COLORS = [
   '#D7E3FC', // Pastel Periwinkle
   '#FDE2E4', // Pastel Rose Blossom
 ] as const;
+
+export const WHEEL_CANVAS_COLORS = {
+  light: {
+    emptyFill: '#F8FAFC',
+    emptyStroke: '#E2E8F0',
+    emptyText: '#94A3B8',
+    labelText: '#1E293B',
+    hubFill: '#FFFFFF',
+    hubStroke: '#E2E8F0',
+    accent: '#0D9488',
+    accentDark: '#0F766E',
+  },
+  dark: {
+    emptyFill: '#16181B',
+    emptyStroke: '#26292E',
+    emptyText: '#9CA3AF',
+    labelText: '#1E293B',
+    hubFill: '#16181B',
+    hubStroke: '#26292E',
+    accent: '#0D9488',
+    accentDark: '#0F766E',
+  },
+} as const;

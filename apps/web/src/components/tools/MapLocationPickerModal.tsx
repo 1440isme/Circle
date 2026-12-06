@@ -173,7 +173,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
         className: 'custom-map-pin',
         html: `
           <div style="transform: translate(-50%, -100%);">
-            <div style="background-color: #0D9488; color: white; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(13, 148, 136, 0.45); border: 2px solid white;">
+            <div style="background-color: var(--circle-primary, currentColor); color: white; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(13, 148, 136, 0.45); border: 2px solid white;">
               <div style="width: 10px; height: 10px; background-color: white; border-radius: 50%;"></div>
             </div>
           </div>

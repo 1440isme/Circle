@@ -46,6 +46,8 @@ import {
 } from '../../services/notifications.service';
 import { getMobileSocket } from '../../services/socket';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 interface MobileNotificationCenterModalProps {
   visible: boolean;
   onClose: () => void;
@@ -609,7 +611,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   unreadBadgeText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 11,
     fontWeight: '700',
   },

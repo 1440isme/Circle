@@ -35,6 +35,8 @@ import {
 } from '../../services/circle-tools.service';
 import { useCalendarEventDetailQuery } from '../../hooks/use-circle-queries';
 import { EventRsvpStatus, CollabActivityEntry } from '@circle/types';
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 import {
   parseEventRecurrence,
   formatRecurrenceSummary,
@@ -127,7 +129,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   senderDisplayName,
   senderAvatarUrl,
   sentAt,
-  senderTextColor = '#FFFFFF',
+  senderTextColor = MOBILE_PALETTE.white,
   colors = {},
   onOpenCalendar,
   onViewOnCalendar,
@@ -542,9 +544,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       users: yesUsers,
       barColor: '#DCFCE7',
       activeBarColor: '#BBF7D0',
-      activeBorder: '#10B981',
-      iconColor: '#059669',
-      textColor: '#059669',
+      activeBorder: MOBILE_PALETTE.primary,
+      iconColor: MOBILE_PALETTE.primaryDark,
+      textColor: MOBILE_PALETTE.primaryDark,
     },
     {
       status: EventRsvpStatus.MAYBE,
@@ -566,9 +568,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       count: rsvps?.noCount || 0,
       percent: noPercent,
       users: noUsers,
-      barColor: '#FEE2E2',
+      barColor: MOBILE_PALETTE.dangerBorder,
       activeBarColor: '#FECACA',
-      activeBorder: '#DC2626',
+      activeBorder: MOBILE_PALETTE.dangerDark,
       iconColor: '#B91C1C',
       textColor: '#B91C1C',
     },
@@ -816,9 +818,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         {/* Details Area: Time, Location, Recurrence, Notes */}
         <View style={styles.detailsArea}>
           {/* Time */}
-          <View style={[styles.detailItemBox, { backgroundColor: effectiveColors.wash || '#F8FAFC', borderColor: effectiveColors.hairline || '#E2E8F0' }]}>
-            <Clock size={13} color={effectiveColors.primary || '#10B981'} />
-            <Text numberOfLines={1} style={[styles.detailItemText, { color: effectiveColors.text || '#0F172A' }]}>
+          <View style={[styles.detailItemBox, { backgroundColor: effectiveColors.wash || MOBILE_PALETTE.surfaceLight, borderColor: effectiveColors.hairline || MOBILE_PALETTE.borderLight }]}>
+            <Clock size={13} color={effectiveColors.primary || MOBILE_PALETTE.primary} />
+            <Text numberOfLines={1} style={[styles.detailItemText, { color: effectiveColors.text || MOBILE_PALETTE.textPrimary }]}>
               {isSameDay
                 ? `${startTimeStr}${endTimeStr ? ` – ${endTimeStr}` : ''} • ${weekdayStr}, ${startDateStr}`
                 : `${startTimeStr}, ${startDateStr} ➔ ${endTimeStr || ''}, ${endDateStr}`}
@@ -827,9 +829,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
 
           {/* Location if exists */}
           {Boolean(data?.location) && (
-            <View style={[styles.detailItemBox, { backgroundColor: effectiveColors.wash || '#F8FAFC', borderColor: effectiveColors.hairline || '#E2E8F0' }]}>
-              <MapPin size={13} color="#EF4444" />
-              <Text numberOfLines={1} style={[styles.detailItemText, { color: effectiveColors.text || '#0F172A' }]}>
+            <View style={[styles.detailItemBox, { backgroundColor: effectiveColors.wash || MOBILE_PALETTE.surfaceLight, borderColor: effectiveColors.hairline || MOBILE_PALETTE.borderLight }]}>
+              <MapPin size={13} color={MOBILE_PALETTE.danger} />
+              <Text numberOfLines={1} style={[styles.detailItemText, { color: effectiveColors.text || MOBILE_PALETTE.textPrimary }]}>
                 {data?.location}
               </Text>
             </View>
@@ -837,9 +839,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
 
           {/* Recurrence if exists */}
           {isRecurring && recurrenceSummaryText ? (
-            <View style={[styles.detailItemBox, { backgroundColor: effectiveColors.wash || '#F8FAFC', borderColor: effectiveColors.hairline || '#E2E8F0' }]}>
-              <Repeat size={13} color={effectiveColors.primary || '#10B981'} />
-              <Text numberOfLines={1} style={[styles.detailItemText, { color: effectiveColors.text || '#0F172A' }]}>
+            <View style={[styles.detailItemBox, { backgroundColor: effectiveColors.wash || MOBILE_PALETTE.surfaceLight, borderColor: effectiveColors.hairline || MOBILE_PALETTE.borderLight }]}>
+              <Repeat size={13} color={effectiveColors.primary || MOBILE_PALETTE.primary} />
+              <Text numberOfLines={1} style={[styles.detailItemText, { color: effectiveColors.text || MOBILE_PALETTE.textPrimary }]}>
                 {recurrenceSummaryText}
               </Text>
             </View>
@@ -847,9 +849,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
 
           {/* Notes if exists */}
           {cleanDesc ? (
-            <View style={[styles.detailItemBox, { backgroundColor: effectiveColors.wash || '#F8FAFC', borderColor: effectiveColors.hairline || '#E2E8F0', alignItems: 'flex-start' }]}>
-              <FileText size={13} color="#64748B" style={{ marginTop: 1 }} />
-              <Text numberOfLines={2} style={[styles.detailItemText, { color: effectiveColors.subtle || '#64748B', fontStyle: 'italic', flex: 1 }]}>
+            <View style={[styles.detailItemBox, { backgroundColor: effectiveColors.wash || MOBILE_PALETTE.surfaceLight, borderColor: effectiveColors.hairline || MOBILE_PALETTE.borderLight, alignItems: 'flex-start' }]}>
+              <FileText size={13} color={MOBILE_PALETTE.textMuted} style={{ marginTop: 1 }} />
+              <Text numberOfLines={2} style={[styles.detailItemText, { color: effectiveColors.subtle || MOBILE_PALETTE.textMuted, fontStyle: 'italic', flex: 1 }]}>
                 {cleanDesc}
               </Text>
             </View>
@@ -865,22 +867,22 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
                 style={[
                   styles.stackedAvatar,
                   {
-                    borderColor: isDark ? (effectiveColors.elevated || '#1E293B') : '#FFFFFF',
-                    backgroundColor: `${effectiveColors.primary || '#10B981'}30`,
+                    borderColor: isDark ? (effectiveColors.elevated || MOBILE_PALETTE.textHeading) : MOBILE_PALETTE.white,
+                    backgroundColor: `${effectiveColors.primary || MOBILE_PALETTE.primary}30`,
                   },
                 ]}
               >
                 {p.avatarUrl ? (
                   <Image source={{ uri: p.avatarUrl }} style={styles.stackedImg} />
                 ) : (
-                  <Text style={[styles.stackedFallbackText, { color: effectiveColors.primary || '#10B981' }]}>
+                  <Text style={[styles.stackedFallbackText, { color: effectiveColors.primary || MOBILE_PALETTE.primary }]}>
                     {(p.displayName || 'U').charAt(0).toUpperCase()}
                   </Text>
                 )}
               </View>
             ))}
             {yesUsers.length > 5 && (
-              <Text style={[styles.moreCountText, { color: effectiveColors.subtle || '#64748B' }]}>
+              <Text style={[styles.moreCountText, { color: effectiveColors.subtle || MOBILE_PALETTE.textMuted }]}>
                 +{yesUsers.length - 5}
               </Text>
             )}
@@ -897,13 +899,13 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
               style={[
                 styles.quickRsvpBtn,
                 {
-                  backgroundColor: myRsvp === EventRsvpStatus.YES ? (effectiveColors.primary || '#10B981') : (effectiveColors.wash || '#F8FAFC'),
-                  borderColor: myRsvp === EventRsvpStatus.YES ? (effectiveColors.primary || '#10B981') : (effectiveColors.hairline || '#E2E8F0'),
+                  backgroundColor: myRsvp === EventRsvpStatus.YES ? (effectiveColors.primary || MOBILE_PALETTE.primary) : (effectiveColors.wash || MOBILE_PALETTE.surfaceLight),
+                  borderColor: myRsvp === EventRsvpStatus.YES ? (effectiveColors.primary || MOBILE_PALETTE.primary) : (effectiveColors.hairline || MOBILE_PALETTE.borderLight),
                 },
               ]}
             >
-              <Check size={11} color={myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || '#FFFFFF') : (effectiveColors.subtle || '#64748B')} />
-              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || '#FFFFFF') : (effectiveColors.text || '#0F172A') }]}>
+              <Check size={11} color={myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.subtle || MOBILE_PALETTE.textMuted)} />
+              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
                 Tham gia ({rsvps?.yesCount || 0})
               </Text>
             </TouchableOpacity>
@@ -915,13 +917,13 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
               style={[
                 styles.quickRsvpBtn,
                 {
-                  backgroundColor: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.primary || '#10B981') : (effectiveColors.wash || '#F8FAFC'),
-                  borderColor: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.primary || '#10B981') : (effectiveColors.hairline || '#E2E8F0'),
+                  backgroundColor: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.primary || MOBILE_PALETTE.primary) : (effectiveColors.wash || MOBILE_PALETTE.surfaceLight),
+                  borderColor: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.primary || MOBILE_PALETTE.primary) : (effectiveColors.hairline || MOBILE_PALETTE.borderLight),
                 },
               ]}
             >
-              <HelpCircle size={11} color={myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || '#FFFFFF') : (effectiveColors.subtle || '#64748B')} />
-              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || '#FFFFFF') : (effectiveColors.text || '#0F172A') }]}>
+              <HelpCircle size={11} color={myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.subtle || MOBILE_PALETTE.textMuted)} />
+              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
                 Có thể ({rsvps?.maybeCount || 0})
               </Text>
             </TouchableOpacity>
@@ -933,13 +935,13 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
               style={[
                 styles.quickRsvpBtn,
                 {
-                  backgroundColor: myRsvp === EventRsvpStatus.NO ? '#E11D48' : (effectiveColors.wash || '#F8FAFC'),
-                  borderColor: myRsvp === EventRsvpStatus.NO ? '#E11D48' : (effectiveColors.hairline || '#E2E8F0'),
+                  backgroundColor: myRsvp === EventRsvpStatus.NO ? '#E11D48' : (effectiveColors.wash || MOBILE_PALETTE.surfaceLight),
+                  borderColor: myRsvp === EventRsvpStatus.NO ? '#E11D48' : (effectiveColors.hairline || MOBILE_PALETTE.borderLight),
                 },
               ]}
             >
-              <X size={11} color={myRsvp === EventRsvpStatus.NO ? '#FFFFFF' : '#E11D48'} />
-              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.NO ? '#FFFFFF' : (effectiveColors.text || '#0F172A') }]}>
+              <X size={11} color={myRsvp === EventRsvpStatus.NO ? '#FFFFFF' : MOBILE_PALETTE.dangerRose} />
+              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.NO ? '#FFFFFF' : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
                 Từ chối ({rsvps?.noCount || 0})
               </Text>
             </TouchableOpacity>
@@ -951,10 +953,10 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           <View
             style={[
               styles.joinBtn,
-              { backgroundColor: isDark ? '#334155' : '#F1F5F9', borderWidth: 1, borderColor: effectiveColors.hairline || '#E2E8F0' },
+              { backgroundColor: isDark ? '#334155' : MOBILE_PALETTE.surfaceSubtle, borderWidth: 1, borderColor: effectiveColors.hairline || MOBILE_PALETTE.borderLight },
             ]}
           >
-            <Text style={[styles.joinBtnText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+            <Text style={[styles.joinBtnText, { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted }]}>
               Lịch hẹn đã bị hủy
             </Text>
           </View>
@@ -962,11 +964,11 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={handleOpenCalendar}
-            style={[styles.joinBtn, { backgroundColor: effectiveColors.primary || '#10B981' }]}
+            style={[styles.joinBtn, { backgroundColor: effectiveColors.primary || MOBILE_PALETTE.primary }]}
           >
-            <CalendarDays size={15} color="#FFFFFF" />
+            <CalendarDays size={15} color={MOBILE_PALETTE.white} />
             <Text style={styles.joinBtnText}>Xem chi tiết lịch hẹn</Text>
-            <ArrowRight size={14} color="#FFFFFF" />
+            <ArrowRight size={14} color={MOBILE_PALETTE.white} />
           </TouchableOpacity>
         )}
       </MobileChatActivityCard>
@@ -986,13 +988,13 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             style={[
               styles.modalDialog,
               {
-                backgroundColor: colors.surface || '#FFFFFF',
-                borderColor: colors.hairline || '#E2E8F0',
+                backgroundColor: colors.surface || MOBILE_PALETTE.white,
+                borderColor: colors.hairline || MOBILE_PALETTE.borderLight,
               },
             ]}
           >
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text || '#0F172A' }]}>
+              <Text style={[styles.modalTitle, { color: colors.text || MOBILE_PALETTE.textPrimary }]}>
                 Bạn muốn áp dụng thay đổi như thế nào ?
               </Text>
             </View>
@@ -1003,16 +1005,16 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
                 style={[
                   styles.modalOptionBtn,
                   {
-                    backgroundColor: colors.wash || '#F8FAFC',
-                    borderColor: colors.hairline || '#E2E8F0',
+                    backgroundColor: colors.wash || MOBILE_PALETTE.surfaceLight,
+                    borderColor: colors.hairline || MOBILE_PALETTE.borderLight,
                   },
                 ]}
                 onPress={() => handleApplyVoteScope('this')}
               >
-                <Text style={[styles.modalOptionTitle, { color: colors.text || '#0F172A' }]}>
+                <Text style={[styles.modalOptionTitle, { color: colors.text || MOBILE_PALETTE.textPrimary }]}>
                   Chỉ lần này
                 </Text>
-                <Text style={[styles.modalOptionDesc, { color: colors.subtle || '#64748B' }]}>
+                <Text style={[styles.modalOptionDesc, { color: colors.subtle || MOBILE_PALETTE.textMuted }]}>
                   Chỉ áp dụng phản hồi cho riêng lần diễn ra này ({startDateStr}).
                 </Text>
               </TouchableOpacity>
@@ -1022,16 +1024,16 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
                 style={[
                   styles.modalOptionBtn,
                   {
-                    backgroundColor: colors.wash || '#F8FAFC',
-                    borderColor: colors.hairline || '#E2E8F0',
+                    backgroundColor: colors.wash || MOBILE_PALETTE.surfaceLight,
+                    borderColor: colors.hairline || MOBILE_PALETTE.borderLight,
                   },
                 ]}
                 onPress={() => handleApplyVoteScope('future')}
               >
-                <Text style={[styles.modalOptionTitle, { color: colors.text || '#0F172A' }]}>
+                <Text style={[styles.modalOptionTitle, { color: colors.text || MOBILE_PALETTE.textPrimary }]}>
                   Lần này và các lần tiếp theo
                 </Text>
-                <Text style={[styles.modalOptionDesc, { color: colors.subtle || '#64748B' }]}>
+                <Text style={[styles.modalOptionDesc, { color: colors.subtle || MOBILE_PALETTE.textMuted }]}>
                   Áp dụng phản hồi từ ngày {startDateStr} trở đi.
                 </Text>
               </TouchableOpacity>
@@ -1041,16 +1043,16 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
                 style={[
                   styles.modalOptionBtn,
                   {
-                    backgroundColor: colors.wash || '#F8FAFC',
-                    borderColor: colors.hairline || '#E2E8F0',
+                    backgroundColor: colors.wash || MOBILE_PALETTE.surfaceLight,
+                    borderColor: colors.hairline || MOBILE_PALETTE.borderLight,
                   },
                 ]}
                 onPress={() => handleApplyVoteScope('all')}
               >
-                <Text style={[styles.modalOptionTitle, { color: colors.text || '#0F172A' }]}>
+                <Text style={[styles.modalOptionTitle, { color: colors.text || MOBILE_PALETTE.textPrimary }]}>
                   Tất cả các lần
                 </Text>
-                <Text style={[styles.modalOptionDesc, { color: colors.subtle || '#64748B' }]}>
+                <Text style={[styles.modalOptionDesc, { color: colors.subtle || MOBILE_PALETTE.textMuted }]}>
                   Áp dụng cho toàn bộ các lần trong chuỗi lặp lại.
                 </Text>
               </TouchableOpacity>
@@ -1065,7 +1067,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
                 }}
                 style={styles.modalCancelBtn}
               >
-                <Text style={[styles.modalCancelText, { color: colors.subtle || '#64748B' }]}>
+                <Text style={[styles.modalCancelText, { color: colors.subtle || MOBILE_PALETTE.textMuted }]}>
                   Hủy
                 </Text>
               </TouchableOpacity>
@@ -1197,13 +1199,13 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   joinBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 12,
     fontWeight: 'bold',
   },
   titleCancelled: {
     textDecorationLine: 'line-through',
-    color: '#EF4444',
+    color: MOBILE_PALETTE.danger,
     opacity: 0.8,
   },
   modalBackdrop: {
@@ -1220,7 +1222,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 18,
     gap: 14,
-    shadowColor: '#000000',
+    shadowColor: MOBILE_PALETTE.black,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 12,

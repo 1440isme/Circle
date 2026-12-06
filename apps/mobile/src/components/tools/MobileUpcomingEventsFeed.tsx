@@ -31,6 +31,8 @@ import { getSocket } from '../../services/socket';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { CalendarEventEntity, EventRsvpStatus } from '@circle/types';
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 import {
   MobileRsvpScopeModal,
   RsvpRecurrenceScope,
@@ -253,7 +255,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   if (isLoading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="small" color="#0D9488" />
+        <ActivityIndicator size="small" color={MOBILE_PALETTE.accent} />
         <Text style={styles.loadingText}>Đang tải kèo sắp tới...</Text>
       </View>
     );
@@ -269,13 +271,13 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
         <RefreshControl
           refreshing={isRefreshing}
           onRefresh={() => fetchUpcoming(true)}
-          tintColor="#0D9488"
+          tintColor={MOBILE_PALETTE.accent}
         />
       }
     >
       {isEmpty ? (
         <View style={styles.emptyContainer}>
-          <CalendarDays size={42} color="#94A3B8" />
+          <CalendarDays size={42} color={MOBILE_PALETTE.textSubtle} />
           <Text style={styles.emptyTitle}>Chưa có kèo nào sắp diễn ra</Text>
           <Text style={styles.emptySubtitle}>
             Tạo sự kiện mới hoặc mời các thành viên cùng lên lịch nhé!
@@ -287,7 +289,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
           return (
             <View key={sec.key} style={styles.sectionWrap}>
               <View style={styles.sectionHeaderRow}>
-                <Sparkles size={14} color="#0D9488" />
+                <Sparkles size={14} color={MOBILE_PALETTE.accent} />
                 <Text style={styles.sectionHeaderTitle}>{sec.label}</Text>
                 <Text style={styles.sectionHeaderCount}>({sec.items.length})</Text>
               </View>
@@ -334,10 +336,10 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                         onPress={() => handleShareToChat(ev.id)}
                       >
                         {sharingEventId === ev.id ? (
-                          <ActivityIndicator size="small" color="#0D9488" />
+                          <ActivityIndicator size="small" color={MOBILE_PALETTE.accent} />
                         ) : (
                           <>
-                            <MessageSquareShare size={13} color="#0D9488" />
+                            <MessageSquareShare size={13} color={MOBILE_PALETTE.accent} />
                             <Text style={styles.shareBtnText}>Gửi chat</Text>
                           </>
                         )}
@@ -346,13 +348,13 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
 
                     {/* Meta */}
                     <View style={styles.metaRow}>
-                      <Clock size={12} color="#0D9488" />
+                      <Clock size={12} color={MOBILE_PALETTE.accent} />
                       <Text style={styles.metaText}>{timeStr}</Text>
                     </View>
 
                     {ev.location ? (
                       <View style={styles.metaRow}>
-                        <MapPin size={12} color="#64748B" />
+                        <MapPin size={12} color={MOBILE_PALETTE.textMuted} />
                         <Text numberOfLines={1} style={styles.metaText}>
                           {ev.location}
                         </Text>
@@ -375,7 +377,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                           </View>
                         )}
                         {noList.length > 0 && (
-                          <View style={[styles.rsvpBadge, { backgroundColor: '#FEE2E2' }]}>
+                          <View style={[styles.rsvpBadge, { backgroundColor: MOBILE_PALETTE.dangerBorder }]}>
                             <Text style={[styles.rsvpBadgeText, { color: '#B91C1C' }]}>
                               {noList.length} Bận
                             </Text>
@@ -426,7 +428,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                           style={[
                             styles.quickRsvpBtnText,
                             myRsvp === EventRsvpStatus.YES
-                              ? { color: '#FFFFFF', fontWeight: '700' }
+                              ? { color: MOBILE_PALETTE.white, fontWeight: '700' }
                               : { color: '#15803D' },
                           ]}
                         >
@@ -449,7 +451,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                           style={[
                             styles.quickRsvpBtnText,
                             myRsvp === EventRsvpStatus.MAYBE
-                              ? { color: '#FFFFFF', fontWeight: '700' }
+                              ? { color: MOBILE_PALETTE.white, fontWeight: '700' }
                               : { color: '#A16207' },
                           ]}
                         >
@@ -472,7 +474,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                           style={[
                             styles.quickRsvpBtnText,
                             myRsvp === EventRsvpStatus.NO
-                              ? { color: '#FFFFFF', fontWeight: '700' }
+                              ? { color: MOBILE_PALETTE.white, fontWeight: '700' }
                               : { color: '#B91C1C' },
                           ]}
                         >
@@ -500,7 +502,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   scrollContent: {
     padding: 16,
@@ -515,7 +517,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 13,
-    color: '#64748B',
+    color: MOBILE_PALETTE.textMuted,
   },
   emptyContainer: {
     alignItems: 'center',
@@ -526,11 +528,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1E293B',
+    color: MOBILE_PALETTE.textHeading,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: MOBILE_PALETTE.textMuted,
     textAlign: 'center',
     maxWidth: 260,
   },
@@ -546,23 +548,23 @@ const styles = StyleSheet.create({
   sectionHeaderTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0D9488',
+    color: MOBILE_PALETTE.accent,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   sectionHeaderCount: {
     fontSize: 12,
-    color: '#64748B',
+    color: MOBILE_PALETTE.textMuted,
     fontWeight: '600',
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000000',
+    borderColor: MOBILE_PALETTE.borderLight,
+    shadowColor: MOBILE_PALETTE.black,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 3,
@@ -581,12 +583,12 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: MOBILE_PALETTE.textPrimary,
   },
   cancelledBadge: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#EF4444',
+    color: MOBILE_PALETTE.danger,
     marginTop: 2,
   },
   shareBtn: {
@@ -596,14 +598,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: MOBILE_PALETTE.accentWash,
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: MOBILE_PALETTE.accentBorder,
   },
   shareBtnText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#0D9488',
+    color: MOBILE_PALETTE.accent,
   },
   metaRow: {
     flexDirection: 'row',
@@ -612,7 +614,7 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 12,
-    color: '#475569',
+    color: MOBILE_PALETTE.textSecondary,
     flex: 1,
   },
   rsvpSummaryRow: {
@@ -621,7 +623,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 4,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: MOBILE_PALETTE.surfaceSubtle,
   },
   rsvpBadgesGroup: {
     flexDirection: 'row',
@@ -647,7 +649,7 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: MOBILE_PALETTE.white,
     overflow: 'hidden',
   },
   avatarImg: {
@@ -657,14 +659,14 @@ const styles = StyleSheet.create({
   avatarFallback: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#0D9488',
+    backgroundColor: MOBILE_PALETTE.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitial: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   quickRsvpRow: {
     flexDirection: 'row',
@@ -680,9 +682,9 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: MOBILE_PALETTE.surfaceLight,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: MOBILE_PALETTE.borderLight,
   },
   quickRsvpBtnActiveYes: {
     backgroundColor: '#16A34A',
@@ -693,7 +695,7 @@ const styles = StyleSheet.create({
     borderColor: '#A16207',
   },
   quickRsvpBtnActiveNo: {
-    backgroundColor: '#DC2626',
+    backgroundColor: MOBILE_PALETTE.dangerDark,
     borderColor: '#B91C1C',
   },
   quickRsvpBtnText: {

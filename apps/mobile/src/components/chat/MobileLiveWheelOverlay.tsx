@@ -67,6 +67,8 @@ interface MobileLiveWheelOverlayProps {
 
 import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ circleId }) => {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -556,14 +558,14 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             cx={centerX}
             cy={centerY}
             r={radius}
-            fill={isDark ? '#1E293B' : '#F8FAFC'}
-            stroke={isDark ? '#334155' : '#E2E8F0'}
+            fill={isDark ? '#1E293B' : MOBILE_PALETTE.surfaceLight}
+            stroke={isDark ? '#334155' : MOBILE_PALETTE.borderLight}
             strokeWidth={1.5}
           />
           <SvgText
             x={centerX}
             y={centerY}
-            fill={isDark ? '#64748B' : '#94A3B8'}
+            fill={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle}
             fontSize={discSize > 200 ? 12 : 9}
             fontWeight="600"
             textAnchor="middle"
@@ -586,7 +588,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           <SvgText
             x={centerX}
             y={centerY}
-            fill="#1E293B"
+            fill={MOBILE_PALETTE.textHeading}
             fontSize={discSize > 200 ? 14 : 11}
             fontWeight="bold"
             textAnchor="middle"
@@ -628,11 +630,11 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
       return (
         <G key={`slice-${idx}`}>
-          <Path d={pathD} fill={color} stroke="#FFFFFF" strokeWidth={1} />
+          <Path d={pathD} fill={color} stroke={MOBILE_PALETTE.white} strokeWidth={1} />
           <SvgText
             x={tx}
             y={ty}
-            fill="#1E293B"
+            fill={MOBILE_PALETTE.textHeading}
             fontSize={discSize > 200 ? 11 : 9}
             fontWeight="600"
             textAnchor="middle"
@@ -1132,7 +1134,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
         >
           <Compass
             size={12}
-            color={isSelected ? '#FFFFFF' : isDark ? colors.primary : '#0D9488'}
+            color={isSelected ? '#FFFFFF' : isDark ? colors.primary : MOBILE_PALETTE.accent}
           />
           <Text
             style={[styles.mobileWheelTitleText, isSelected && styles.mobileWheelTitleTextActive]}
@@ -1163,7 +1165,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   cx={discSize / 2}
                   cy={discSize / 2}
                   r={12}
-                  fill={isDark ? colors.elevated : '#FFFFFF'}
+                  fill={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   stroke={colors.primary}
                   strokeWidth={2}
                 />
@@ -1176,7 +1178,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 <Path
                   d="M2 8L14 2C16 1 17 2 17 3.5V12.5C17 14 16 15 14 14L2 8Z"
                   fill={colors.primary}
-                  stroke={isDark ? colors.elevated : '#FFFFFF'}
+                  stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   strokeWidth={1.5}
                   strokeLinejoin="round"
                 />
@@ -1187,10 +1189,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   height={10}
                   rx={2}
                   fill={isDark ? colors.primaryDark : '#0F766E'}
-                  stroke={isDark ? colors.elevated : '#FFFFFF'}
+                  stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   strokeWidth={1.5}
                 />
-                <Circle cx={18.5} cy={8} r={2} fill={isDark ? colors.elevated : '#FFFFFF'} />
+                <Circle cx={18.5} cy={8} r={2} fill={isDark ? colors.elevated : MOBILE_PALETTE.white} />
                 <Circle cx={18.5} cy={8} r={1} fill={colors.primary} />
               </Svg>
             </View>
@@ -1210,7 +1212,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             style={[
               styles.loadingBox,
               {
-                backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+                backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
                 borderColor: colors.hairline,
               },
             ]}
@@ -1323,7 +1325,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 activeOpacity={0.8}
                 accessibilityLabel={t.luckyWheel.addWheel}
               >
-                <Plus size={16} color={isDark ? colors.primary : '#0D9488'} />
+                <Plus size={16} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
               </TouchableOpacity>
             )}
 
@@ -1339,7 +1341,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 activeOpacity={0.8}
                 accessibilityLabel={t.luckyWheel.spinAll}
               >
-                <RotateCw size={16} color="#FFFFFF" />
+                <RotateCw size={16} color={MOBILE_PALETTE.white} />
               </TouchableOpacity>
             )}
 
@@ -1363,7 +1365,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 activeOpacity={0.8}
                 accessibilityLabel={locale === 'vi' ? 'Đóng phòng quay' : 'Close stage'}
               >
-                <X size={16} color="#EF4444" />
+                <X size={16} color={MOBILE_PALETTE.danger} />
               </TouchableOpacity>
             )}
           </View>
@@ -1407,10 +1409,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       size={13}
                       color={
                         activeTab === wheelsList[0]!.wheelId
-                          ? '#FFFFFF'
+                          ? MOBILE_PALETTE.white
                           : isDark
                           ? colors.primary
-                          : '#0D9488'
+                          : MOBILE_PALETTE.accent
                       }
                     />
                     <Text
@@ -1448,7 +1450,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                             cx={singleDiscSize / 2}
                             cy={singleDiscSize / 2}
                             r={16}
-                            fill={isDark ? colors.elevated : '#FFFFFF'}
+                            fill={isDark ? colors.elevated : MOBILE_PALETTE.white}
                             stroke={colors.primary}
                             strokeWidth={3}
                           />
@@ -1461,7 +1463,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           <Path
                             d="M2 10L18 2C20 1 21 2 21 4V16C21 18 20 19 18 18L2 10Z"
                             fill={colors.primary}
-                            stroke={isDark ? colors.elevated : '#FFFFFF'}
+                            stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                             strokeWidth={1.5}
                             strokeLinejoin="round"
                           />
@@ -1472,10 +1474,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                             height={12}
                             rx={3}
                             fill={isDark ? colors.primaryDark : '#0F766E'}
-                            stroke={isDark ? colors.elevated : '#FFFFFF'}
+                            stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                             strokeWidth={1.5}
                           />
-                          <Circle cx={23.5} cy={10} r={2.5} fill={isDark ? colors.elevated : '#FFFFFF'} />
+                          <Circle cx={23.5} cy={10} r={2.5} fill={isDark ? colors.elevated : MOBILE_PALETTE.white} />
                           <Circle cx={23.5} cy={10} r={1.2} fill={colors.primary} />
                         </Svg>
                       </View>
@@ -1531,7 +1533,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     (isSpinning || isSubmittingSpinAll) && { opacity: 0.5 },
                   ]}
                 >
-                  <RotateCw size={18} color="#FFFFFF" />
+                  <RotateCw size={18} color={MOBILE_PALETTE.white} />
                   <Text style={styles.arenaCenterSpinText}>
                     {wheelsList.length > 1
                       ? (t.luckyWheel.spinAll || (locale === 'vi' ? 'Quay tất cả' : 'Spin all'))
@@ -1605,7 +1607,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     <Text
                       style={[
                         styles.tabBadgeText,
-                        activeTab === 'results' && { color: '#FFFFFF' },
+                        activeTab === 'results' && { color: MOBILE_PALETTE.white },
                       ]}
                     >
                       {resultLinesCount}
@@ -1646,7 +1648,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   <Text
                     style={[
                       styles.tabBadgeText,
-                      activeTab === 'participants' && { color: '#FFFFFF' },
+                      activeTab === 'participants' && { color: MOBILE_PALETTE.white },
                     ]}
                   >
                     {participants.length}
@@ -1676,7 +1678,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     editable={false}
                     value={resultsText}
                     placeholder={t.luckyWheel.resultsPlaceholder}
-                    placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    placeholderTextColor={isDark ? '#6B7280' : MOBILE_PALETTE.textGrayLight}
                   />
                   <Text style={styles.resultsHintText} numberOfLines={1} ellipsizeMode="tail">
                     {t.luckyWheel.resultsHint}
@@ -1706,7 +1708,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     onPress={() => handleRemoveLiveResult(undefined, undefined, true)}
                     accessibilityLabel={t.luckyWheel.clearResults}
                   >
-                    <Trash2 size={18} color="#EF4444" />
+                    <Trash2 size={18} color={MOBILE_PALETTE.danger} />
                   </TouchableOpacity>
                 </View>
 
@@ -1717,8 +1719,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     onPress={handleDeleteAllWheels}
                     disabled={isSpinning || wheelsList.length === 0 || !canEdit}
                   >
-                    <Trash2 size={15} color="#EF4444" />
-                    <Text style={[styles.toggleItemText, { color: '#EF4444', fontWeight: 'bold' }]}>
+                    <Trash2 size={15} color={MOBILE_PALETTE.danger} />
+                    <Text style={[styles.toggleItemText, { color: MOBILE_PALETTE.danger, fontWeight: 'bold' }]}>
                       {t.luckyWheel.deleteAllWheels}
                     </Text>
                   </TouchableOpacity>
@@ -1755,7 +1757,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       style={[
                         styles.participantCard,
                         {
-                          backgroundColor: isDark ? colors.elevated : '#F8FAFC',
+                          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.surfaceLight,
                           borderColor: colors.hairline,
                         },
                       ]}
@@ -1816,7 +1818,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                         }, 200);
                       }}
                       placeholder={t.luckyWheel.wheelNamePlaceholder}
-                      placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                      placeholderTextColor={isDark ? '#6B7280' : MOBILE_PALETTE.textGrayLight}
                     />
                     {wheelsList.length > 1 && canEdit && (
                       <TouchableOpacity
@@ -1825,7 +1827,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                         style={[styles.delWheelBtn, isSpinning && { opacity: 0.3 }]}
                         accessibilityLabel={t.luckyWheel.confirmDeleteTitle}
                       >
-                        <Trash2 size={18} color="#EF4444" />
+                        <Trash2 size={18} color={MOBILE_PALETTE.danger} />
                       </TouchableOpacity>
                     )}
                   </View>
@@ -1856,7 +1858,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       }, 200);
                     }}
                     placeholder={t.luckyWheel.optionsPlaceholder}
-                    placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    placeholderTextColor={isDark ? '#6B7280' : MOBILE_PALETTE.textGrayLight}
                   />
 
                   {/* Action Buttons: Shuffle, Sort A-Z, BookmarkCheck, RotateCcw (Icons only, y hệt Web) */}
@@ -1867,7 +1869,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       onPress={() => handleShuffleWheel(activeWheel.wheelId)}
                       accessibilityLabel={t.luckyWheel.shuffleOptions}
                     >
-                      <Shuffle size={18} color={isDark ? colors.primary : '#0D9488'} />
+                      <Shuffle size={18} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -1899,7 +1901,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                             ? colors.primary
                             : isDark
                             ? colors.primary
-                            : '#0D9488'
+                            : MOBILE_PALETTE.accent
                         }
                       />
                     </TouchableOpacity>
@@ -1921,8 +1923,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       onPress={handleDeleteAllWheels}
                       disabled={isSpinning || wheelsList.length === 0 || !canEdit}
                     >
-                      <Trash2 size={15} color="#EF4444" />
-                      <Text style={[styles.toggleItemText, { color: '#EF4444', fontWeight: 'bold' }]}>
+                      <Trash2 size={15} color={MOBILE_PALETTE.danger} />
+                      <Text style={[styles.toggleItemText, { color: MOBILE_PALETTE.danger, fontWeight: 'bold' }]}>
                         {t.luckyWheel.deleteAllWheels}
                       </Text>
                     </TouchableOpacity>
@@ -1956,7 +1958,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
                   accessibilityLabel={t.luckyWheel.close}
                 >
-                  <X size={18} color={isDark ? colors.subtle : '#94A3B8'} />
+                  <X size={18} color={isDark ? colors.subtle : MOBILE_PALETTE.textSubtle} />
                 </TouchableOpacity>
 
                 {/* Clean Trophy Icon */}
@@ -2008,7 +2010,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           }
                           activeOpacity={0.8}
                         >
-                          <Trash2 size={14} color={isDark ? '#F87171' : '#E11D48'} />
+                          <Trash2 size={14} color={isDark ? '#F87171' : MOBILE_PALETTE.dangerRose} />
                           <Text style={styles.secondaryRemoveBtnText}>{t.luckyWheel.removeResult}</Text>
                         </TouchableOpacity>
                       )}
@@ -2037,7 +2039,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                               hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
                               accessibilityLabel={t.luckyWheel.removeResult}
                             >
-                              <Trash2 size={16} color={isDark ? '#F87171' : '#E11D48'} />
+                              <Trash2 size={16} color={isDark ? '#F87171' : MOBILE_PALETTE.dangerRose} />
                             </TouchableOpacity>
                           )}
                         </View>
@@ -2058,7 +2060,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           onPress={() => handleRemoveLiveResult(undefined, undefined, true)}
                           activeOpacity={0.8}
                         >
-                          <Trash2 size={14} color={isDark ? '#F87171' : '#E11D48'} />
+                          <Trash2 size={14} color={isDark ? '#F87171' : MOBILE_PALETTE.dangerRose} />
                           <Text style={styles.secondaryRemoveBtnText}>
                             {t.luckyWheel.removeAllResults}
                           </Text>
@@ -2090,7 +2092,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               style={[
                 styles.moreMenuCard,
                 {
-                  backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+                  backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
                   borderColor: colors.hairline,
                 },
               ]}
@@ -2123,7 +2125,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           ? `${colors.primary}18`
                           : isDark
                           ? colors.surface
-                          : '#F1F5F9',
+                          : MOBILE_PALETTE.surfaceSubtle,
                       },
                     ]}
                   >
@@ -2193,9 +2195,9 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       ]}
                     >
                       {allowMembersToEdit ? (
-                        <LockOpen size={16} color="#10B981" />
+                        <LockOpen size={16} color={MOBILE_PALETTE.primary} />
                       ) : (
-                        <Lock size={16} color="#D97706" />
+                        <Lock size={16} color={MOBILE_PALETTE.warningDark} />
                       )}
                     </View>
                     <View style={{ flex: 1 }}>
@@ -2220,7 +2222,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       styles.switchTrack,
                       {
                         backgroundColor: allowMembersToEdit
-                          ? '#10B981'
+                          ? MOBILE_PALETTE.primary
                           : isDark
                           ? colors.surface
                           : '#CBD5E1',
@@ -2246,12 +2248,12 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                             ? 'rgba(16, 185, 129, 0.15)'
                             : isDark
                             ? colors.surface
-                            : '#F1F5F9',
+                            : MOBILE_PALETTE.surfaceSubtle,
                         },
                       ]}
                     >
                       {allowMembersToEdit ? (
-                        <LockOpen size={16} color="#10B981" />
+                        <LockOpen size={16} color={MOBILE_PALETTE.primary} />
                       ) : (
                         <Lock size={16} color={colors.subtle} />
                       )}
@@ -2280,7 +2282,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           ? 'rgba(16, 185, 129, 0.15)'
                           : isDark
                           ? colors.surface
-                          : '#F1F5F9',
+                          : MOBILE_PALETTE.surfaceSubtle,
                       },
                     ]}
                   >
@@ -2410,7 +2412,7 @@ function createStyles(colors: any, isDark: boolean) {
       elevation: 3,
     },
     floatingPillSpinAllText: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
       fontSize: 12,
       fontWeight: 'bold',
     },
@@ -2436,7 +2438,7 @@ function createStyles(colors: any, isDark: boolean) {
       elevation: 4,
     },
     arenaCenterSpinText: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
       fontSize: 14.5,
       fontWeight: 'bold',
     },
@@ -2468,7 +2470,7 @@ function createStyles(colors: any, isDark: boolean) {
       paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: 12,
-      backgroundColor: isDark ? colors.elevated : '#F1F5F9',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.surfaceSubtle,
       borderWidth: 1,
       borderColor: colors.hairline,
       marginBottom: 8,
@@ -2484,7 +2486,7 @@ function createStyles(colors: any, isDark: boolean) {
       color: colors.text,
     },
     mobileWheelTitleTextActive: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
     },
     cleanWheelCard: {
       alignItems: 'center',
@@ -2528,7 +2530,7 @@ function createStyles(colors: any, isDark: boolean) {
       maxWidth: '50%',
     },
     tabbedBoard: {
-      backgroundColor: isDark ? colors.surface : '#FFFFFF',
+      backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
       borderRadius: 16,
       borderWidth: 1,
       borderColor: colors.hairline,
@@ -2544,7 +2546,7 @@ function createStyles(colors: any, isDark: boolean) {
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 10,
-      backgroundColor: isDark ? colors.elevated : '#F1F5F9',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.surfaceSubtle,
     },
     tabPillActive: {
       backgroundColor: colors.primary,
@@ -2617,7 +2619,7 @@ function createStyles(colors: any, isDark: boolean) {
       borderRadius: 10,
       borderWidth: 1,
       borderColor: colors.hairline,
-      backgroundColor: isDark ? colors.elevated : '#FEF2F2',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.dangerWash,
     },
     counterRow: {
       flexDirection: 'row',
@@ -2724,12 +2726,12 @@ function createStyles(colors: any, isDark: boolean) {
       width: 6,
       height: 6,
       borderRadius: 3,
-      backgroundColor: '#10B981',
+      backgroundColor: MOBILE_PALETTE.primary,
     },
     liveIndicatorText: {
       fontSize: 10,
       fontWeight: 'bold',
-      color: '#10B981',
+      color: MOBILE_PALETTE.primary,
     },
     participantsListScroll: {
       flexDirection: 'row',
@@ -2826,7 +2828,7 @@ function createStyles(colors: any, isDark: boolean) {
     modalBox: {
       width: '100%',
       maxWidth: 340,
-      backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
       borderRadius: 24,
       padding: 20,
       alignItems: 'center',
@@ -2891,12 +2893,12 @@ function createStyles(colors: any, isDark: boolean) {
       gap: 6,
       paddingVertical: 10,
       borderRadius: 14,
-      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
+      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerBorder,
     },
     secondaryRemoveBtnText: {
       fontSize: 12.5,
       fontWeight: '700',
-      color: isDark ? '#F87171' : '#E11D48',
+      color: isDark ? '#F87171' : MOBILE_PALETTE.dangerRose,
     },
     multiWinnersScroll: {
       width: '100%',
@@ -3001,7 +3003,7 @@ function createStyles(colors: any, isDark: boolean) {
       width: 18,
       height: 18,
       borderRadius: 9,
-      backgroundColor: '#FFFFFF',
+      backgroundColor: MOBILE_PALETTE.white,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.2,

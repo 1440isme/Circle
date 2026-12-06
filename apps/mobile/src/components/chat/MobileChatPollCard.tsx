@@ -17,6 +17,8 @@ import { GroupPollEntity } from '@circle/types';
 import { formatCollabActivityLog } from '@circle/shared';
 import { MobileChatActivityCard } from './MobileChatActivityCard';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 interface MobileChatPollCardProps {
   circleId: string;
   pollId: string;
@@ -287,7 +289,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   const textColor = isSenderMe ? senderTextColor || colors.text : colors.text;
   const subtleColor = isSenderMe ? (senderTextColor || colors.text) : colors.subtle;
   const senderCheckIconColor = isSenderMe
-    ? (isHexColorLight(textColor) ? colors.canvas : '#FFFFFF')
+    ? (isHexColorLight(textColor) ? colors.canvas : MOBILE_PALETTE.white)
     : colors.onPrimary;
 
   const activityLogs = voteLogs.length > 0 ? (
@@ -365,7 +367,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         ) : null}
 
       {notice && (
-        <Text style={{ fontSize: 11, color: '#DC2626', fontWeight: '600', marginTop: -2 }}>
+        <Text style={{ fontSize: 11, color: MOBILE_PALETTE.dangerDark, fontWeight: '600', marginTop: -2 }}>
           {notice}
         </Text>
       )}

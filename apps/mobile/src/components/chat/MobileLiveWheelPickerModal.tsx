@@ -51,6 +51,8 @@ interface MobileLiveWheelPickerModalProps {
 
 import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProps> = ({
   visible,
   onClose,
@@ -363,7 +365,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       <View
         style={{
           flex: 1,
-          backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
           paddingBottom: 12,
         }}
       >
@@ -414,7 +416,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                           ? colors.primary
                           : isDark
                           ? colors.surface
-                          : '#F1F5F9',
+                          : MOBILE_PALETTE.surfaceSubtle,
                       },
                     ]}
                   >
@@ -463,14 +465,14 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                             style={[
                               styles.titleInput,
                               {
-                                backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                                backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                                 borderColor: colors.primary,
                                 color: colors.text,
                               },
                             ]}
                           />
                           <TouchableOpacity style={styles.titleConfirmBtn} onPress={saveEditTitle}>
-                            <Check size={16} color="#FFFFFF" />
+                            <Check size={16} color={MOBILE_PALETTE.white} />
                           </TouchableOpacity>
                         </View>
                       ) : (
@@ -498,7 +500,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                           style={styles.delWheelBtn}
                           onPress={handleDeleteCurrentWheel}
                         >
-                          <Trash2 size={16} color="#EF4444" />
+                          <Trash2 size={16} color={MOBILE_PALETTE.danger} />
                         </TouchableOpacity>
                       )}
                     </View>
@@ -532,11 +534,11 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                       multiline
                       numberOfLines={5}
                       placeholder={t.luckyWheel.optionsPlaceholder}
-                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      placeholderTextColor={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle}
                       style={[
                         styles.optionsTextarea,
                         {
-                          backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                          backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                           borderColor: colors.hairline,
                           color: colors.text,
                         },
@@ -553,20 +555,20 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                         style={[
                           styles.boardActionBtnIconOnly,
                           {
-                            backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                            backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                             borderColor: colors.hairline,
                           },
                         ]}
                         onPress={handleShuffle}
                       >
-                        <Shuffle size={16} color={isDark ? colors.primary : '#0D9488'} />
+                        <Shuffle size={16} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
                       </TouchableOpacity>
 
                       <TouchableOpacity
                         style={[
                           styles.boardActionBtnIconOnly,
                           {
-                            backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                            backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                             borderColor: colors.hairline,
                           },
                         ]}
@@ -583,7 +585,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                               ? `${colors.primary}20`
                               : isDark
                               ? colors.surface
-                              : '#F8FAFC',
+                              : MOBILE_PALETTE.surfaceLight,
                             borderColor: saveInitialFeedback ? colors.primary : colors.hairline,
                           },
                         ]}
@@ -591,7 +593,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                       >
                         <BookmarkCheck
                           size={16}
-                          color={saveInitialFeedback ? colors.primary : isDark ? colors.primary : '#0D9488'}
+                          color={saveInitialFeedback ? colors.primary : isDark ? colors.primary : MOBILE_PALETTE.accent}
                         />
                       </TouchableOpacity>
 
@@ -599,7 +601,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                         style={[
                           styles.boardActionBtnIconOnly,
                           {
-                            backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                            backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                             borderColor: colors.hairline,
                           },
                         ]}
@@ -620,8 +622,8 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                 onPress={handleDeleteAllWheels}
                 disabled={wheels.length === 0}
               >
-                <Trash2 size={15} color="#EF4444" />
-                <Text style={[styles.toggleItemText, { color: '#EF4444', fontWeight: 'bold' }]}>
+                <Trash2 size={15} color={MOBILE_PALETTE.danger} />
+                <Text style={[styles.toggleItemText, { color: MOBILE_PALETTE.danger, fontWeight: 'bold' }]}>
                   {t.luckyWheel.deleteAllWheels}
                 </Text>
               </TouchableOpacity>
@@ -637,7 +639,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                 style={[
                   styles.addWheelBtn,
                   {
-                    backgroundColor: isDark ? colors.surface : '#F1F5F9',
+                    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceSubtle,
                     borderColor: colors.hairline,
                   },
                   wheels.length >= 4 && { opacity: 0.4 },
@@ -661,9 +663,9 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                 ]}
               >
                 {isSubmitting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
                 ) : (
-                  <Sparkles size={16} color="#FFFFFF" />
+                  <Sparkles size={16} color={MOBILE_PALETTE.white} />
                 )}
                 <Text style={styles.spinAllBtnText}>
                   {isSubmitting
@@ -827,7 +829,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: '#10B981',
+    backgroundColor: MOBILE_PALETTE.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -941,7 +943,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   spinAllBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 13.5,
     fontWeight: 'bold',
   },
@@ -1066,7 +1068,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   arenaSpinBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 14,
     fontWeight: 'bold',
   },

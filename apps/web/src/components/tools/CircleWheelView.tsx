@@ -43,20 +43,7 @@ interface CircleWheelViewProps {
   circleId: string;
 }
 
-const PASTEL_WHEEL_COLORS = [
-  '#FFD6A5', // Pastel Warm Apricot
-  '#CAFFBF', // Pastel Mint Green
-  '#9BF6FF', // Pastel Sky Cyan
-  '#FFADAD', // Pastel Coral Pink
-  '#BDB2FF', // Pastel Soft Lavender
-  '#FDFFB6', // Pastel Cream Butter
-  '#A0C4FF', // Pastel Powder Blue
-  '#FFC6FF', // Pastel Light Orchid
-  '#B8E0D2', // Pastel Celadon Sage
-  '#FED1BA', // Pastel Peach
-  '#D7E3FC', // Pastel Periwinkle
-  '#FDE2E4', // Pastel Rose Blossom
-];
+import { PASTEL_WHEEL_COLORS, WHEEL_CANVAS_COLORS } from '../chat/wheel-palette';
 
 // Web Audio API Synthesizer (Zero external dependencies)
 class WheelAudioEngine {
@@ -170,7 +157,7 @@ const WheelCanvas: React.FC<{
       const midAngle = startAngle + sliceAngle / 2;
       ctx.rotate(midAngle);
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#1E293B';
+      ctx.fillStyle = WHEEL_CANVAS_COLORS.light.labelText;
       ctx.font = `600 ${size > 280 ? 13 : 11}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
       ctx.shadowColor = 'rgba(255, 255, 255, 0.7)';
       ctx.shadowBlur = 2;
@@ -189,7 +176,9 @@ const WheelCanvas: React.FC<{
     // Center circular hub
     ctx.beginPath();
     ctx.arc(center, center, size > 280 ? 22 : 18, 0, 2 * Math.PI);
-    ctx.fillStyle = '#FFFFFF';
+    const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+    const canvasTheme = isDark ? WHEEL_CANVAS_COLORS.dark : WHEEL_CANVAS_COLORS.light;
+    ctx.fillStyle = canvasTheme.hubFill;
     ctx.shadowColor = 'rgba(0, 0, 0, 0.12)';
     ctx.shadowBlur = 5;
     ctx.shadowOffsetY = 2;
@@ -197,13 +186,13 @@ const WheelCanvas: React.FC<{
     ctx.shadowColor = 'transparent';
 
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#E2E8F0';
+    ctx.strokeStyle = canvasTheme.hubStroke;
     ctx.stroke();
 
     // Center small circle (brand teal)
     ctx.beginPath();
     ctx.arc(center, center, size > 280 ? 8 : 6, 0, 2 * Math.PI);
-    ctx.fillStyle = '#0D9488';
+    ctx.fillStyle = canvasTheme.accent;
     ctx.fill();
   }, [options, rotation, size]);
 
@@ -227,15 +216,15 @@ const WheelCanvas: React.FC<{
           {/* Needle body pointing left */}
           <path
             d="M 2 12 L 20 3 C 22 2 24 3 24 5.5 V 18.5 C 24 21 22 22 20 21 L 2 12 Z"
-            fill="#0D9488"
-            stroke="#FFFFFF"
+            fill={WHEEL_CANVAS_COLORS.light.accent}
+            stroke={WHEEL_CANVAS_COLORS.light.hubFill}
             strokeWidth="1.5"
             strokeLinejoin="round"
           />
           {/* Base mounting bracket on the right (firmly outside the wheel) */}
-          <rect x="22" y="5" width="10" height="14" rx="3.5" fill="#0F766E" stroke="#FFFFFF" strokeWidth="1.5" />
-          <circle cx="27" cy="12" r="3" fill="#FFFFFF" />
-          <circle cx="27" cy="12" r="1.5" fill="#0D9488" />
+          <rect x="22" y="5" width="10" height="14" rx="3.5" fill={WHEEL_CANVAS_COLORS.light.accentDark} stroke={WHEEL_CANVAS_COLORS.light.hubFill} strokeWidth="1.5" />
+          <circle cx="27" cy="12" r="3" fill={WHEEL_CANVAS_COLORS.light.hubFill} />
+          <circle cx="27" cy="12" r="1.5" fill={WHEEL_CANVAS_COLORS.light.accent} />
         </svg>
       </div>
     </div>
