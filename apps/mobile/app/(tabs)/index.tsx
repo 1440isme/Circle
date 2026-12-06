@@ -1,0 +1,1444 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  AppState,
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Platform,
+  RefreshControl,
+  ActivityIndicator,
+} from 'react-native';
+import {
+  Plus,
+  Bell,
+  Calendar,
+  Users,
+  MessageSquare,
+  Camera,
+  Vote,
+  Sparkles,
+  KeyRound,
+  ChevronRight,
+  Clock,
+  MapPin,
+  PhoneCall,
+} from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useThemeStore } from '../../src/stores/theme.store';
+import { getGlassTheme } from '../../src/constants/glass-theme';
+import { useLanguageStore } from '../../src/stores/language.store';
+import { useAuthStore } from '../../src/stores/auth.store';
+import { useCircleStore } from '../../src/stores/circle.store';
+import { useMyCirclesQuery, CircleListItem } from '../../src/hooks/use-circle-queries';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Avatar } from '../../src/components/ui/Avatar';
+import { MobileBrandLogo } from '../../src/components/ui/MobileBrandLogo';
+import { getUnreadCountApi } from '../../src/services/notifications.service';
+import { getMobileSocket } from '../../src/services/socket';
+import {
+  getActiveLiveWheelApi,
+  getPollsApi,
+  getUpcomingCalendarEventsApi,
+} from '../../src/services/circle-tools.service';
+import { getActiveCallApi } from '../../src/hooks/use-call-queries';
+import {
+  CalendarEventEntity,
+  CallSessionDetailEntity,
+  CallType,
+  GroupPollEntity,
+  LiveWheelSession,
+} from '@circle/types';
+import { hasPollEnded } from '@circle/shared';
+import * as Haptics from 'expo-haptics';
+
+type HomeOpenActivity = {
+  id: string;
+  kind: 'poll' | 'call' | 'wheel';
+  circleId: string;
+  circleName: string;
+  circleAvatarUrl?: string | null;
+  title: string;
+  callType?: CallType;
+  sortTime: number;
+};
+
+function toLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function buildNextSevenDays(locale: string): Array<{
+  key: string;
+  weekdayLabel: string;
+  dayNumber: string;
+  isToday: boolean;
+}> {
+  const intlLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
+  const weekdayFmt = new Intl.DateTimeFormat(intlLocale, { weekday: 'short' });
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  return Array.from({ length: 7 }, (_, offset) => {
+    const d = new Date(startOfToday);
+    d.setDate(startOfToday.getDate() + offset);
+    return {
+      key: toLocalDateKey(d),
+      weekdayLabel: weekdayFmt.format(d),
+      dayNumber: String(d.getDate()),
+      isToday: offset === 0,
+    };
+  });
+}
+
+function formatEventStartClock(startStr: string, locale: string): string {
+  const intlLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
+  const d = new Date(startStr);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat(intlLocale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+}
+
+const EMPTY_CIRCLES: CircleListItem[] = [];
+
+export default function HomeScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { colors, resolvedTheme, uiStyle } = useThemeStore();
+  const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
+  const { user } = useAuthStore();
+
+  const isDark = resolvedTheme === 'dark';
+  const isGlass = uiStyle === 'glass';
+  const glassTheme = getGlassTheme(isDark, uiStyle);
+  const displayName = user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;
+
+  const {
+    data: myCircles = EMPTY_CIRCLES,
+    isLoading: isLoadingCircles,
+    isRefetching,
+    refetch,
+  } = useMyCirclesQuery();
+
+  const setCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
+  const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
+  const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
+
+  // Notifications state
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Multi-circle upcoming events (next 7 calendar days)
+  const [upcomingEvents, setUpcomingEvents] = useState<
+    Array<CalendarEventEntity & {
+      circleName?: string;
+      circleAvatarUrl?: string | null;
+      circleId: string;
+    }>
+  >([]);
+  const nextSevenDays = useMemo(() => buildNextSevenDays(locale), [locale]);
+  const [selectedEventDateKey, setSelectedEventDateKey] = useState<string>(() =>
+    toLocalDateKey(new Date()),
+  );
+  const [openActivities, setOpenActivities] = useState<HomeOpenActivity[]>([]);
+  const [isLoadingActivities, setIsLoadingActivities] = useState(false);
+  const [activityLoadError, setActivityLoadError] = useState(false);
+  const [partialActivityLoadError, setPartialActivityLoadError] = useState(false);
+
+  // Fetch upcoming events across user's circles (non-cancelled, within next 7 days)
+  const fetchUpcomingEvents = useCallback(async () => {
+    if (!myCircles || myCircles.length === 0) {
+      setUpcomingEvents([]);
+      return;
+    }
+    try {
+      const results = await Promise.allSettled(
+        myCircles.map((c) => getUpcomingCalendarEventsApi(c.id)),
+      );
+      const collected: Array<CalendarEventEntity & {
+        circleName?: string;
+        circleAvatarUrl?: string | null;
+        circleId: string;
+      }> = [];
+      const now = new Date();
+      const nowMs = now.getTime();
+      const sevenDayEnd = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 6,
+        23,
+        59,
+        59,
+        999,
+      );
+      const maxWindowMs = sevenDayEnd.getTime();
+
+      results.forEach((res, idx) => {
+        if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+          const c = myCircles[idx];
+          res.value.forEach((ev) => {
+            if (ev.isCancelled) return;
+            const startMs = new Date(ev.startTime).getTime();
+            if (Number.isNaN(startMs) || startMs < nowMs || startMs > maxWindowMs) return;
+            collected.push({
+              ...ev,
+              circleId: ev.circleId || c.id,
+              circleName: c.name,
+              circleAvatarUrl: c.avatarUrl,
+            });
+          });
+        }
+      });
+      collected.sort(
+        (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
+      );
+      setUpcomingEvents(collected);
+    } catch {
+      setUpcomingEvents([]);
+    }
+  }, [myCircles]);
+
+  const eventsByDateKey = useMemo(() => {
+    const map = new Map<string, typeof upcomingEvents>();
+    upcomingEvents.forEach((ev) => {
+      const d = new Date(ev.startTime);
+      if (Number.isNaN(d.getTime())) return;
+      const key = toLocalDateKey(d);
+      const existing = map.get(key);
+      if (existing) {
+        existing.push(ev);
+      } else {
+        map.set(key, [ev]);
+      }
+    });
+    return map;
+  }, [upcomingEvents]);
+
+  const selectedDayEvents = useMemo(
+    () => eventsByDateKey.get(selectedEventDateKey) ?? [],
+    [eventsByDateKey, selectedEventDateKey],
+  );
+
+  useEffect(() => {
+    fetchUpcomingEvents();
+  }, [fetchUpcomingEvents]);
+
+  const fetchOpenActivities = useCallback(async () => {
+    if (myCircles.length === 0) {
+      setOpenActivities([]);
+      setActivityLoadError(false);
+      setPartialActivityLoadError(false);
+      return;
+    }
+
+    setIsLoadingActivities(true);
+    try {
+      const results = await Promise.all(
+        myCircles.map(async (circle) => {
+          const [pollResult, callResult, wheelResult] = await Promise.allSettled([
+            getPollsApi(circle.id),
+            getActiveCallApi(circle.id),
+            getActiveLiveWheelApi(circle.id),
+          ]);
+          const activities: HomeOpenActivity[] = [];
+          let successfulRequests = 0;
+
+          if (pollResult.status === 'fulfilled') {
+            successfulRequests += 1;
+            pollResult.value
+              .filter((poll: GroupPollEntity) => !poll.isClosed && !hasPollEnded(poll))
+              .forEach((poll) => {
+                activities.push({
+                  id: poll.id,
+                  kind: 'poll',
+                  circleId: circle.id,
+                  circleName: circle.name,
+                  circleAvatarUrl: circle.avatarUrl,
+                  title: poll.question,
+                  sortTime: new Date(poll.createdAt).getTime(),
+                });
+              });
+          }
+
+          if (callResult.status === 'fulfilled') {
+            successfulRequests += 1;
+            if (callResult.value) {
+              const call: CallSessionDetailEntity = callResult.value;
+              activities.push({
+                id: call.id,
+                kind: 'call',
+                circleId: circle.id,
+                circleName: circle.name,
+                circleAvatarUrl: circle.avatarUrl,
+                title: '',
+                callType: call.callType,
+                sortTime: new Date(call.startedAt).getTime(),
+              });
+            }
+          }
+
+          if (wheelResult.status === 'fulfilled') {
+            successfulRequests += 1;
+            const wheel: LiveWheelSession | null = wheelResult.value;
+            if (
+              wheel &&
+              wheel.stageStatus !== 'finished' &&
+              Date.now() <= wheel.startedAt + wheel.durationMs
+            ) {
+              activities.push({
+                id: wheel.id,
+                kind: 'wheel',
+                circleId: circle.id,
+                circleName: circle.name,
+                circleAvatarUrl: circle.avatarUrl,
+                title: wheel.wheelTitle,
+                sortTime: wheel.startedAt,
+              });
+            }
+          }
+
+          return {
+            activities,
+            successfulRequests,
+            failedRequests: 3 - successfulRequests,
+          };
+        }),
+      );
+      const successfulRequests = results.reduce(
+        (total, result) => total + result.successfulRequests,
+        0,
+      );
+      const failedRequests = results.reduce(
+        (total, result) => total + result.failedRequests,
+        0,
+      );
+      setOpenActivities(
+        results
+          .flatMap((result) => result.activities)
+          .sort((a, b) => b.sortTime - a.sortTime)
+          .slice(0, 8),
+      );
+      setActivityLoadError(successfulRequests === 0);
+      setPartialActivityLoadError(successfulRequests > 0 && failedRequests > 0);
+    } finally {
+      setIsLoadingActivities(false);
+    }
+  }, [myCircles]);
+
+  useEffect(() => {
+    void fetchOpenActivities();
+  }, [fetchOpenActivities]);
+
+  // Notifications socket & initial count
+  useEffect(() => {
+    let isMounted = true;
+    const refreshUnreadCount = () => {
+      getUnreadCountApi()
+        .then((res) => {
+          if (isMounted && res.success && res.data) {
+            setUnreadCount(res.data.unreadCount);
+          }
+        })
+        .catch(() => {});
+    };
+    refreshUnreadCount();
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshUnreadCount();
+    });
+
+    let detach: (() => void) | undefined;
+    getMobileSocket().then((socket) => {
+      if (!isMounted || !socket) return;
+
+      const handleUnread = (payload: { unreadCount: number }) => {
+        if (isMounted && typeof payload?.unreadCount === 'number') {
+          setUnreadCount(payload.unreadCount);
+        }
+      };
+      socket.on('notification:unread_count', handleUnread);
+      socket.on('notification:new', handleUnread);
+      socket.on('connect', refreshUnreadCount);
+      detach = () => {
+        socket.off('notification:unread_count', handleUnread);
+        socket.off('notification:new', handleUnread);
+        socket.off('connect', refreshUnreadCount);
+      };
+    });
+
+    return () => {
+      isMounted = false;
+      detach?.();
+      foreground.remove();
+    };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      let isFocused = true;
+      getUnreadCountApi()
+        .then((res) => {
+          if (isFocused && res.success && res.data) {
+            setUnreadCount(res.data.unreadCount);
+          }
+        })
+        .catch((error) => {
+          console.error('Failed to refresh unread notification count:', error);
+        });
+      return () => {
+        isFocused = false;
+      };
+    }, []),
+  );
+
+  // Circles sorted by most recent activity.
+  const filteredCircles = useMemo(() => {
+    const list = [...myCircles];
+    // Sort by most recent activity (updatedAt desc)
+    list.sort((a, b) => {
+      const timeA = new Date(a.updatedAt || a.createdAt || 0).getTime();
+      const timeB = new Date(b.updatedAt || b.createdAt || 0).getTime();
+      return timeB - timeA;
+    });
+    return list;
+  }, [myCircles]);
+
+  // Open Circle Workspace: always enters at Home hub per Brief Mục 4.3 & 9
+  const handleOpenCircle = (circle: CircleListItem) => {
+    Haptics.selectionAsync();
+    setActiveCircle(circle);
+    router.push({
+      pathname: '/circle/[id]' as any,
+      params: { id: circle.id, tab: 'home' },
+    });
+  };
+
+  // Open Event context directly in circle calendar
+  const handleOpenEventContext = (circleId: string, eventId: string) => {
+    Haptics.selectionAsync();
+    const target = myCircles.find((c) => c.id === circleId);
+    if (target) {
+      setActiveCircle(target);
+    }
+    router.push({
+      pathname: '/circle/[id]' as any,
+      params: { id: circleId, tab: 'tools', tool: 'calendar', eventId },
+    });
+  };
+
+  const handleOpenActivity = (activity: HomeOpenActivity) => {
+    Haptics.selectionAsync();
+    const circle = myCircles.find((item) => item.id === activity.circleId);
+    if (circle) setActiveCircle(circle);
+    router.push({
+      pathname: '/circle/[id]' as any,
+      params: {
+        id: activity.circleId,
+        tab: activity.kind === 'call' ? 'chat' : 'tools',
+        ...(activity.kind === 'call'
+          ? { joinCallId: activity.id }
+          : {
+              tool: activity.kind === 'poll' ? 'poll' : 'wheel',
+              ...(activity.kind === 'poll' ? { toolTargetId: activity.id } : {}),
+            }),
+      },
+    });
+  };
+
+  const onRefresh = async () => {
+    Haptics.selectionAsync();
+    await Promise.allSettled([refetch(), fetchUpcomingEvents(), fetchOpenActivities()]);
+  };
+
+  const topClearance = Math.max(insets.top + 8, Platform.OS === 'ios' ? 52 : 36);
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.canvas }]}>
+      {/* Header: Brand and notifications */}
+      <View style={[styles.headerBar, { paddingTop: topClearance }]} pointerEvents="box-none">
+        <View
+          style={[
+            styles.brandCapsule,
+            {
+              backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
+              borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
+            },
+          ]}
+          pointerEvents="auto"
+        >
+          <MobileBrandLogo size={30} />
+          <View>
+            <Text style={[styles.brandText, { color: colors.text }]}>{t.common.appName}</Text>
+            <View style={styles.statusRow}>
+              <View style={[styles.onlineDot, { backgroundColor: colors.success }]} />
+              <Text style={[styles.subBrandText, { color: colors.subtle }]}>
+                {displayName}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Notifications */}
+        <View style={styles.headerRightGroup} pointerEvents="auto">
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/notifications' as any);
+            }}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            style={[
+              styles.headerActionBtn,
+              {
+                backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
+                borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
+              },
+            ]}
+            accessibilityLabel={t.nav.notifications}
+          >
+            <Bell size={17} color={colors.text} />
+            {unreadCount > 0 && (
+              <View style={[styles.headerCoralDot, { backgroundColor: colors.coral }]} />
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: topClearance + 62 },
+        ]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={onRefresh}
+            tintColor={colors.sage}
+          />
+        }
+      >
+        <View style={styles.openActivitiesSection}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleWithIcon}>
+              <Sparkles size={15} color={colors.text} />
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                {t.home.activeActivitiesTitle}
+              </Text>
+            </View>
+          </View>
+
+          {isLoadingActivities ? (
+            <View style={[styles.openActivitiesState, { backgroundColor: colors.surface }]}>
+              <ActivityIndicator size="small" color={colors.primary} />
+            </View>
+          ) : activityLoadError ? (
+            <View style={[styles.openActivitiesState, { backgroundColor: colors.surface }]}>
+              <Text style={[styles.openActivitiesEmptyText, { color: colors.subtle }]}>
+                {t.home.activityLoadError}
+              </Text>
+              <TouchableOpacity
+                onPress={() => void fetchOpenActivities()}
+                accessibilityRole="button"
+                style={styles.activityRetryButton}
+              >
+                <Text style={[styles.activityRetryText, { color: colors.primary }]}>
+                  {t.common.retry}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : openActivities.length === 0 ? (
+            <View style={[styles.openActivitiesState, { backgroundColor: colors.surface }]}>
+              <Text style={[styles.openActivitiesEmptyText, { color: colors.subtle }]}>
+                {t.home.noActiveActivities}
+              </Text>
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.openActivitiesRail}
+            >
+              {openActivities.map((activity) => {
+                const activityLabel =
+                  activity.kind === 'poll'
+                    ? t.hub.activePoll
+                    : activity.kind === 'call'
+                    ? t.hub.activeCall
+                    : t.nav.luckyWheel;
+                const activityTitle =
+                  activity.kind === 'call'
+                    ? activity.callType === CallType.VIDEO
+                      ? t.calls.groupVideoCall
+                      : t.calls.voiceRoomTitle
+                    : activity.title;
+                return (
+                  <TouchableOpacity
+                    key={`${activity.kind}:${activity.id}`}
+                    activeOpacity={0.82}
+                    onPress={() => handleOpenActivity(activity)}
+                    accessibilityRole="button"
+                    style={[
+                      styles.openActivityCard,
+                      { backgroundColor: colors.surface, borderColor: colors.hairline },
+                    ]}
+                  >
+                    <View style={styles.activityCardTopRow}>
+                      <View style={[styles.activityTypePill, { backgroundColor: colors.wash }]}>
+                        {activity.kind === 'poll' ? (
+                          <Vote size={12} color={colors.text} />
+                        ) : activity.kind === 'call' ? (
+                          <PhoneCall size={12} color={colors.text} />
+                        ) : (
+                          <Sparkles size={12} color={colors.text} />
+                        )}
+                        <Text style={[styles.activityTypeText, { color: colors.text }]}>
+                          {activityLabel}
+                        </Text>
+                      </View>
+                      <Avatar
+                        name={activity.circleName}
+                        src={activity.circleAvatarUrl}
+                        size={28}
+                        variant="circle"
+                      />
+                    </View>
+                    <Text
+                      style={[styles.openActivityTitle, { color: colors.text }]}
+                      numberOfLines={2}
+                    >
+                      {activityTitle}
+                    </Text>
+                    <Text
+                      style={[styles.openActivityCircleName, { color: colors.subtle }]}
+                      numberOfLines={1}
+                    >
+                      {activity.circleName}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
+          {!isLoadingActivities && partialActivityLoadError && (
+            <Text style={[styles.openActivitiesPartialNote, { color: colors.warning }]}>
+              {t.home.partialActivityLoadError}
+            </Text>
+          )}
+        </View>
+
+        {/* 4.2 Upcoming events across all joined circles — Mini Calendar (7 days) + Scrollable Event List */}
+        {myCircles.length > 0 && (
+          <View style={styles.upcomingSection}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.sectionTitleWithIcon}>
+                <Calendar size={15} color={colors.text} />
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  {t.home.upcomingSectionTitle}
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.miniCalendarCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.hairline,
+                },
+              ]}
+            >
+              {/* 7-day horizontal strip (fits full width without horizontal scroll) */}
+              <View style={styles.miniCalendarRow}>
+                {nextSevenDays.map((day) => {
+                  const isSelected = day.key === selectedEventDateKey;
+                  const hasEvents = (eventsByDateKey.get(day.key)?.length ?? 0) > 0;
+                  const isTodaySelected = day.isToday && isSelected;
+
+                  return (
+                    <TouchableOpacity
+                      key={day.key}
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedEventDateKey(day.key);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${day.weekdayLabel} ${day.dayNumber}`}
+                      accessibilityState={{ selected: isSelected }}
+                      style={[
+                        styles.miniDayCell,
+                        isTodaySelected
+                          ? { backgroundColor: colors.primary }
+                          : day.isToday
+                            ? { backgroundColor: `${colors.primary}18` }
+                            : isSelected
+                              ? {
+                                  backgroundColor: colors.wash,
+                                  borderWidth: 1,
+                                  borderColor: colors.primary,
+                                }
+                              : null,
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.miniDayWeekday,
+                          {
+                            color: isTodaySelected
+                              ? colors.onPrimary
+                              : day.isToday
+                                ? colors.primary
+                                : colors.subtle,
+                          },
+                        ]}
+                      >
+                        {day.weekdayLabel}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.miniDayNumber,
+                          {
+                            color: isTodaySelected
+                              ? colors.onPrimary
+                              : day.isToday
+                                ? colors.primary
+                                : colors.text,
+                            fontWeight: isSelected || day.isToday ? '800' : '600',
+                          },
+                        ]}
+                      >
+                        {day.dayNumber}
+                      </Text>
+                      <View
+                        style={[
+                          styles.miniDayDot,
+                          {
+                            backgroundColor: isTodaySelected ? colors.onPrimary : colors.primary,
+                            opacity: hasEvents ? 1 : 0,
+                          },
+                        ]}
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Selected Day Events (scrollable 2-3 rows across all joined circles, or compact empty state) */}
+              <View style={[styles.miniPreviewDivider, { borderTopColor: colors.hairline }]}>
+                {selectedDayEvents.length > 0 ? (
+                  <ScrollView
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator={true}
+                    style={styles.miniEventsScroll}
+                    contentContainerStyle={styles.miniEventsScrollContent}
+                  >
+                    {selectedDayEvents.map((ev, index) => (
+                      <TouchableOpacity
+                        key={ev.id}
+                        activeOpacity={0.78}
+                        onPress={() => handleOpenEventContext(ev.circleId, ev.id)}
+                        accessibilityRole="button"
+                        style={[
+                          styles.miniEventRow,
+                          index > 0 && {
+                            borderTopWidth: StyleSheet.hairlineWidth,
+                            borderTopColor: colors.hairline,
+                            paddingTop: 8,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.miniEventTimeBadge, { backgroundColor: colors.wash }]}>
+                          <Clock size={11} color={colors.primary} />
+                          <Text style={[styles.miniEventTimeText, { color: colors.text }]}>
+                            {formatEventStartClock(ev.startTime, locale)}
+                          </Text>
+                        </View>
+
+                        <View style={styles.miniEventInfo}>
+                          <Text
+                            style={[styles.miniEventTitle, { color: colors.text }]}
+                            numberOfLines={1}
+                          >
+                            {(ev as any).title || ev.eventTitle}
+                          </Text>
+                          {ev.location ? (
+                            <View style={styles.upcomingMetaRow}>
+                              <MapPin size={11} color={colors.subtle} />
+                              <Text
+                                style={[styles.upcomingMetaText, { color: colors.subtle }]}
+                                numberOfLines={1}
+                              >
+                                {ev.location}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+
+                        <View style={styles.upcomingAgendaRight}>
+                          {ev.circleAvatarUrl || ev.circleName ? (
+                            <Avatar
+                              name={ev.circleName}
+                              src={ev.circleAvatarUrl}
+                              size={28}
+                              variant="circle"
+                            />
+                          ) : null}
+                          <ChevronRight size={15} color={colors.subtle} style={{ opacity: 0.6 }} />
+                        </View>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                ) : (
+                  <View style={styles.miniEmptyDayRow}>
+                    <Text
+                      style={[styles.miniEmptyDayText, { color: colors.subtle }]}
+                      numberOfLines={1}
+                    >
+                      {t.collab.noEventsOnDay}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* 4.3 Circles list */}
+        <View style={styles.circlesSection}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {t.home.myCirclesHeading}
+            </Text>
+          </View>
+
+          {isLoadingCircles ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="small" color={colors.sage} />
+            </View>
+          ) : filteredCircles.length === 0 ? (
+            /* Trạng thái trống khi chưa có nhóm hoặc không tìm thấy */
+            <View
+              style={[
+                styles.emptyCirclesCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.hairline,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.emptyIconContainer,
+                  { backgroundColor: `${colors.primary}15` },
+                ]}
+              >
+                <Users size={32} color={colors.sage} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                {t.home.emptyCirclesTitle}
+              </Text>
+              <Text style={[styles.emptySubtitle, { color: colors.subtle }]}>
+                {t.home.emptyCirclesDesc}
+              </Text>
+
+              <View style={styles.emptyActionRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.82}
+                    onPress={() => setCreateModalVisible(true)}
+                    style={[
+                      styles.emptyCreateBtn,
+                      { backgroundColor: colors.primary, borderColor: colors.primary },
+                    ]}
+                  >
+                    <Plus size={16} color={colors.onPrimary} strokeWidth={2.4} />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.emptyCreateBtnText, { color: colors.onPrimary }]}
+                    >
+                      {t.home.createCircleBtn}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.82}
+                    onPress={() => setJoinModalVisible(true)}
+                    style={[
+                      styles.emptyJoinBtn,
+                      { backgroundColor: colors.wash, borderColor: colors.hairline },
+                    ]}
+                  >
+                    <KeyRound size={15} color={colors.text} />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.emptyJoinBtnText, { color: colors.text }]}
+                    >
+                      {t.home.joinWithCodeBtn}
+                    </Text>
+                  </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            /* Danh sách các nhóm với hoạt động tổng hợp */
+            <View style={styles.circlesListStack}>
+              {filteredCircles.map((circle) => {
+                const memberCount = circle.memberCount || (circle as any)._count?.members || 1;
+
+                return (
+                  <TouchableOpacity
+                    key={circle.id}
+                    activeOpacity={0.85}
+                    onPress={() => handleOpenCircle(circle)}
+                    style={[
+                      styles.circleCard,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.hairline,
+                      },
+                    ]}
+                  >
+                    <View style={styles.circleCardTopRow}>
+                      {/* Avatar nhóm */}
+                      <Avatar name={circle.name} src={circle.avatarUrl} size={48} variant="circle" />
+
+                      {/* Tên nhóm & Thông tin thành viên */}
+                      <View style={styles.circleMainInfo}>
+                        <View style={styles.circleNameLine}>
+                          <Text
+                            style={[styles.circleNameText, { color: colors.text }]}
+                            numberOfLines={1}
+                          >
+                            {circle.name}
+                          </Text>
+                        </View>
+
+                        <Text style={[styles.circleSubText, { color: colors.subtle }]} numberOfLines={1}>
+                          {t.home.membersCountShort.replace('{count}', String(memberCount))}
+                        </Text>
+                      </View>
+
+                      {/* Mũi tên điều hướng */}
+                      <ChevronRight size={17} color={colors.subtle} style={{ opacity: 0.6 }} />
+                    </View>
+
+                    {/* Quick Circle Navigation Pills (responsive equal-width fit) */}
+                    <View style={[styles.activityPillsRow, { borderColor: colors.hairline }]}>
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          Haptics.selectionAsync();
+                          setActiveCircle(circle);
+                          router.push({
+                            pathname: '/circle/[id]' as any,
+                            params: { id: circle.id, tab: 'moments' },
+                          });
+                        }}
+                        style={[styles.activityPill, { backgroundColor: colors.wash }]}
+                      >
+                        <Camera size={12} color={colors.text} />
+                        <Text
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                          style={[styles.activityPillText, { color: colors.text }]}
+                        >
+                          {t.moments.title}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          Haptics.selectionAsync();
+                          setActiveCircle(circle);
+                          router.push({
+                            pathname: '/circle/[id]' as any,
+                            params: { id: circle.id, tab: 'chat' },
+                          });
+                        }}
+                        style={[styles.activityPill, { backgroundColor: colors.wash }]}
+                      >
+                        <MessageSquare size={12} color={colors.text} />
+                        <Text
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                          style={[styles.activityPillText, { color: colors.text }]}
+                        >
+                          {t.chat.title}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          Haptics.selectionAsync();
+                          setActiveCircle(circle);
+                          router.push({
+                            pathname: '/circle/[id]' as any,
+                            params: { id: circle.id, tab: 'tools' },
+                          });
+                        }}
+                        style={[styles.activityPill, { backgroundColor: colors.wash }]}
+                      >
+                        <Sparkles size={12} color={colors.text} />
+                        <Text
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                          style={[styles.activityPillText, { color: colors.text }]}
+                        >
+                          {t.nav.groupTools}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  headerBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 30,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  brandCapsule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingLeft: 4,
+    paddingRight: 14,
+    paddingVertical: 4,
+    borderRadius: 24,
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  logoPill: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoText: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  brandText: {
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 1,
+  },
+  onlineDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  subBrandText: {
+    fontSize: 11,
+    fontWeight: '500',
+    maxWidth: 120,
+  },
+  headerRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerActionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  headerCoralDot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 110,
+    gap: 20,
+  },
+  openActivitiesSection: {
+    gap: 10,
+  },
+  openActivitiesState: {
+    minHeight: 64,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  openActivitiesEmptyText: {
+    fontSize: 12,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  openActivitiesPartialNote: {
+    fontSize: 11,
+    fontWeight: '500',
+    paddingHorizontal: 2,
+  },
+  activityRetryButton: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityRetryText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  openActivitiesRail: {
+    gap: 10,
+    paddingVertical: 2,
+  },
+  openActivityCard: {
+    width: 220,
+    minHeight: 128,
+    padding: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  activityCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  activityTypePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  activityTypeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  openActivityTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 19,
+  },
+  openActivityCircleName: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  upcomingSection: {
+    gap: 10,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sectionTitleWithIcon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  sectionCountBadge: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  sectionActionLink: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  miniCalendarCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: Platform.OS === 'web' ? 16 : 10,
+    paddingVertical: Platform.OS === 'web' ? 14 : 10,
+    gap: 10,
+  },
+  miniCalendarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Platform.OS === 'web' ? 8 : 3,
+  },
+  miniDayCell: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: Platform.OS === 'web' ? 60 : 54,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    gap: 2,
+  },
+  miniDayWeekday: {
+    fontSize: Platform.OS === 'web' ? 11 : 10,
+    fontWeight: '600',
+  },
+  miniDayNumber: {
+    fontSize: Platform.OS === 'web' ? 16 : 15,
+    lineHeight: 20,
+  },
+  miniDayDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    marginTop: 1,
+  },
+  miniPreviewDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+  },
+  miniEventsScroll: {
+    maxHeight: 162,
+  },
+  miniEventsScrollContent: {
+    gap: 8,
+  },
+  miniEventRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+  },
+  miniEventTimeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  miniEventTimeText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  miniEventInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  miniEventTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  upcomingMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  upcomingMetaText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
+  upcomingAgendaRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  miniEmptyDayRow: {
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniEmptyDayText: {
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  circlesSection: {
+    gap: 12,
+  },
+  loadingContainer: {
+    paddingVertical: 36,
+    alignItems: 'center',
+  },
+  circlesListStack: {
+    gap: 12,
+  },
+  circleCard: {
+    padding: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    gap: 12,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  circleCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  circleMainInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  circleNameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  circleNameText: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  circleSubText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  activityPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    width: '100%',
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  activityPill: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    borderRadius: 12,
+  },
+  activityPillText: {
+    flexShrink: 1,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  emptyCirclesCard: {
+    padding: 24,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
+  emptyIconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
+    lineHeight: 18,
+    maxWidth: 260,
+    marginBottom: 12,
+  },
+  emptyActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    width: '100%',
+  },
+  emptyCreateBtn: {
+    flex: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  emptyCreateBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'center',
+  },
+  emptyJoinBtn: {
+    flex: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  emptyJoinBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    flexShrink: 1,
+    textAlign: 'center',
+  },
+});

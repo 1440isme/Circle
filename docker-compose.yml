@@ -1,0 +1,79 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: circle-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-circle_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - circle_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-circle_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - circle-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: circle-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - circle_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - circle-network
+
+  turn:
+    image: coturn/coturn:4.19.1-alpine
+    container_name: circle-turn
+    profiles: [lan-turn]
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:-}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -n "$$TURN_AUTH_SECRET"
+        exec turnserver -n "$$@" --static-auth-secret="$$TURN_AUTH_SECRET"
+      - circle-turn
+      - --log-file=stdout
+      - --no-tls
+      - --no-multicast-peers
+      - --realm=circle.lan
+      - --fingerprint
+      - --listening-ip=${TURN_LAN_IP:-127.0.0.1}
+      - --relay-ip=${TURN_LAN_IP:-127.0.0.1}
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49259
+      - --use-auth-secret
+      - --denied-peer-ip=0.0.0.0-255.255.255.255
+      - --allowed-peer-ip=${TURN_LAN_IP:-127.0.0.1}
+      - --total-quota=40
+      - --unauthorized-ratelimit=enforce
+      - --max-bps=1000000
+
+
+volumes:
+  circle_pgdata:
+    name: circle_pgdata
+  circle_redisdata:
+    name: circle_redisdata
+
+networks:
+  circle-network:
+    name: circle-network
+    driver: bridge

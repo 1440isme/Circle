@@ -1,0 +1,1068 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum GlobalRole {
+  USER
+  ADMIN
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  BLOCKED
+}
+
+enum JoinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MODERATOR
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  LEFT
+  REMOVED
+}
+
+enum CircleMembershipAction {
+  JOINED
+  LEFT
+  REMOVED
+  REJOINED
+}
+
+enum ChannelType {
+  TEXT
+  VOICE
+}
+
+enum MessageType {
+  TEXT
+  FILE
+  VOICE
+}
+
+enum CallType {
+  AUDIO
+  VIDEO
+}
+
+enum CallStatus {
+  ACTIVE
+  ENDED
+}
+
+enum MomentMediaType {
+  IMAGE
+  VIDEO
+}
+
+// =============================================================================
+enum EventRsvpStatus {
+  YES
+  NO
+  MAYBE
+}
+
+// 1. ACCOUNT & SOCIAL CONNECTIONS
+// =============================================================================
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String?
+  googleSubject String? @unique
+  isActivated  Boolean    @default(false)
+  globalRole   GlobalRole @default(USER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
+  growthCampaignId String?
+  growthCampaign   GrowthCampaign? @relation(fields: [growthCampaignId], references: [id], onDelete: SetNull)
+
+
+  suspendedAt  DateTime?
+  sessionsValidAfter DateTime?
+
+  profile                UserProfile?
+  refreshTokens          RefreshToken[]
+  sentFriendships        Friendship[]            @relation("FriendshipSender")
+  receivedFriendships    Friendship[]            @relation("FriendshipReceiver")
+  notifications          Notification[]
+  deviceTokens           DeviceToken[]
+  memberships            CircleMember[]
+  circleJoinRequests     CircleJoinRequest[]
+  moments                Moment[]
+  momentReactions        MomentReaction[]
+  messageReceipts        MessageReceipt[]
+  filedReports           CircleReport[]          @relation("ReportedBy")
+  receivedReports        CircleReport[]          @relation("ReportedUser")
+  calendarEventRsvps     CalendarEventRsvp[]
+  calendarReminders        CalendarReminderDelivery[]
+  anonymousPostReactions   AnonymousPostReaction[]
+  membershipHistories      CircleMembershipHistory[] @relation("MembershipHistoryUser")
+  actedMembershipHistories CircleMembershipHistory[] @relation("MembershipHistoryActor")
+
+  @@index([email])
+  @@index([growthCampaignId, createdAt])
+}
+
+model UserProfile {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  handle      String?   @unique
+  displayName String
+  avatarUrl   String?
+  bio         String?
+  dateOfBirth DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([handle])
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  isRevoked Boolean  @default(false)
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+}
+
+model Friendship {
+  id         String           @id @default(cuid())
+  senderId   String
+  receiverId String
+  status     FriendshipStatus @default(PENDING)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  sender   User @relation("FriendshipSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("FriendshipReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([senderId])
+  @@index([receiverId])
+}
+
+model Notification {
+  id         String    @id @default(cuid())
+  userId     String
+  title      String
+  content    String
+  type       String    @default("SYSTEM")
+  targetType String?
+  targetId   String?
+  dedupeKey  String?   @unique
+  deepLink   String?
+  metadata   Json?
+  isRead     Boolean   @default(false)
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([userId, type])
+}
+
+model CalendarReminderDelivery {
+  eventId    String
+  userId     String
+  reminderAt DateTime
+
+  event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@id([eventId, userId, reminderAt])
+}
+
+model DeviceToken {
+  id         String   @id @default(cuid())
+  userId     String
+  deviceId   String
+  platform   String   @default("ANDROID") // IOS | ANDROID | WEB
+  token      String
+  status     String   @default("ACTIVE") // ACTIVE | INVALID
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceId])
+  @@index([userId, status])
+  @@index([token])
+}
+
+// =============================================================================
+// 2. CIRCLE CORE DOMAIN
+// =============================================================================
+
+model Circle {
+  id         String    @id @default(cuid())
+  name       String
+  handle     String    @unique
+  avatarUrl  String?
+  inviteCode String    @unique
+  isPrivate  Boolean   @default(false)
+  maxMembers Int?
+  themeColor String?   @default("sage")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  growthCampaignId String?
+  growthCampaign   GrowthCampaign? @relation(fields: [growthCampaignId], references: [id], onDelete: SetNull)
+
+
+  members             CircleMember[]
+  membershipHistories CircleMembershipHistory[]
+  channels           Channel[]
+  invites            CircleInvite[]
+  joinRequests       CircleJoinRequest[]
+  planningSheets     PlanningSheet[]
+  sharedAlbums       SharedAlbum[]
+  pinnedRecords      PinnedRecord[]
+  polls              GroupPoll[]
+  decisionWheels     DecisionWheel[]
+  wheelFolders       WheelFolder[]
+  anonymousPosts     AnonymousPost[]
+  calendarEvents     CalendarEvent[]
+  liveLocations      LiveLocationShare[]
+  callSessions       CallSession[]
+  momentVisibilities MomentVisibility[]
+  reports            CircleReport[]
+  meetingPoint       CircleMeetingPoint?
+  collabActivityLogs CollabActivityLog[]
+
+  @@index([handle])
+  @@index([inviteCode])
+  @@index([growthCampaignId, createdAt])
+}
+
+model CircleMember {
+  id                String       @id @default(cuid())
+  circleId          String
+  userId            String
+  role              MemberRole   @default(MEMBER)
+  status            MemberStatus @default(ACTIVE)
+  nickname          String?
+  notificationLevel String       @default("ALL") // ALL | MENTIONS | NONE
+  mutedUntil        DateTime?
+  clearedChatAt     DateTime?
+  joinedAt          DateTime     @default(now())
+  leftAt            DateTime?
+  removedAt         DateTime?
+  updatedAt         DateTime     @updatedAt
+
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  messages            Message[]
+  reactions           Reaction[]
+  pollVotes           PollVote[]
+  createdEvents       CalendarEvent[]
+  createdSheets       PlanningSheet[]
+  editedCells         SheetCell[]
+  liveLocations       LiveLocationShare[]
+  callParticipants    CallParticipant[]
+  createdInvites      CircleInvite[]
+  createdAlbums       SharedAlbum[]
+  uploadedPhotos      Photo[]
+  createdWheels       DecisionWheel[]
+  createdWheelFolders WheelFolder[]
+  createdPolls        GroupPoll[]
+
+  @@unique([circleId, userId])
+  @@index([circleId])
+  @@index([userId])
+  @@index([circleId, status])
+  @@index([userId, status])
+}
+
+model CircleMembershipHistory {
+  id        String                 @id @default(cuid())
+  circleId  String
+  userId    String
+  action    CircleMembershipAction
+  actorId   String?
+  createdAt DateTime               @default(now())
+
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  user   User   @relation("MembershipHistoryUser", fields: [userId], references: [id], onDelete: Cascade)
+  actor  User?  @relation("MembershipHistoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([circleId, userId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model CircleInvite {
+  id          String    @id @default(cuid())
+  circleId    String
+  code        String    @unique
+  createdById String
+  expiresAt   DateTime?
+  maxUses     Int?
+  useCount    Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  circle    Circle       @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  createdBy CircleMember @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([circleId])
+  @@index([code])
+}
+
+model CircleJoinRequest {
+  id        String            @id @default(cuid())
+  circleId  String
+  userId    String
+  message   String?
+  status    JoinRequestStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([circleId, userId])
+  @@index([circleId, status])
+  @@index([userId])
+}
+
+// =============================================================================
+// 3. MESSAGING & CHANNELS
+// =============================================================================
+
+model Channel {
+  id        String      @id @default(cuid())
+  circleId  String
+  name      String
+  type      ChannelType @default(TEXT)
+  topic     String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  circle   Circle    @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([circleId])
+}
+
+model Message {
+  id              String      @id @default(cuid())
+  channelId       String
+  memberId        String
+  type            MessageType @default(TEXT)
+  content         String?
+  previousContent String?
+  fileUrl         String?
+  fileName        String?
+  fileSize        Int?
+  audioDuration   Int?
+  replyToId       String?
+  sentAt          DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  deletedAt       DateTime?
+
+  channel      Channel          @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  sender       CircleMember     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  replyTo      Message?         @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]        @relation("MessageReplies")
+  reactions    Reaction[]
+  pinnedRecord PinnedRecord?
+  receipts     MessageReceipt[]
+
+  @@index([channelId, sentAt(sort: Desc)])
+  @@index([memberId])
+}
+
+model Reaction {
+  id        String   @id @default(cuid())
+  messageId String
+  memberId  String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message Message      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  member  CircleMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([memberId])
+}
+
+// =============================================================================
+// 4. MOMENTS & SHARED ALBUMS
+// =============================================================================
+
+model Moment {
+  id           String          @id @default(cuid())
+  authorId     String
+  photoUrl     String
+  mediaType    MomentMediaType @default(IMAGE)
+  caption      String?
+  locationName String?
+  address      String?
+  latitude     Float?
+  longitude    Float?
+  capturedAt   DateTime        @default(now())
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  deletedAt    DateTime?
+  clientDraftId String?
+  processingStatus MomentProcessingStatus @default(READY)
+  publicationPending Boolean @default(false)
+  publicationLeaseUntil DateTime?
+
+  author       User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  visibilities MomentVisibility[]
+  reactions    MomentReaction[]
+  processingFiles MomentProcessingFile[]
+
+  @@unique([authorId, clientDraftId])
+  @@index([processingStatus, publicationPending, publicationLeaseUntil], map: "Moment_processingStatus_publicationPending_publicationLease_idx")
+  @@index([authorId, createdAt(sort: Desc)])
+}
+
+enum MomentProcessingStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum MomentFileStatus {
+  UPLOADING
+  PENDING
+  READY
+  FAILED
+}
+
+model MomentProcessingFile {
+  id           String   @id @default(cuid())
+  ownerId      String
+  draftId      String
+  part         String
+  momentId     String?
+  imageKitId   String?
+  publicUrl    String?
+  key          String?
+  status       MomentFileStatus @default(UPLOADING)
+  attempts     Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseUntil   DateTime?
+  leaseToken   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  moment Moment? @relation(fields: [momentId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, draftId, part])
+  @@index([status, nextAttemptAt, leaseUntil])
+  @@index([momentId])
+}
+
+model MomentVisibility {
+  id        String   @id @default(cuid())
+  momentId  String
+  circleId  String
+  createdAt DateTime @default(now())
+
+  moment Moment @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@unique([momentId, circleId])
+  @@index([circleId])
+  @@index([momentId])
+}
+
+model MomentReaction {
+  id        String   @id @default(cuid())
+  momentId  String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  moment Moment @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([momentId, userId, emoji])
+  @@index([momentId])
+  @@index([userId])
+}
+
+model Photo {
+  id            String   @id @default(cuid())
+  sharedAlbumId String?
+  fileUrl       String
+  width         Int?
+  height        Int?
+  caption       String?
+  uploaderId    String?
+  createdAt     DateTime @default(now())
+
+  sharedAlbum SharedAlbum?  @relation(fields: [sharedAlbumId], references: [id], onDelete: Cascade)
+  uploader    CircleMember? @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+
+  @@index([sharedAlbumId])
+  @@index([uploaderId])
+}
+
+model SharedAlbum {
+  id          String   @id @default(cuid())
+  circleId    String
+  albumTitle  String
+  description String?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  circle  Circle        @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  creator CircleMember? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  photos  Photo[]
+
+  @@index([createdById])
+  @@index([circleId])
+}
+
+// =============================================================================
+// 5. COLLABORATIVE PLANNING SHEET (GRID MATRIX)
+// =============================================================================
+
+model PlanningSheet {
+  id           String   @id @default(cuid())
+  circleId     String
+  createdById  String
+  title        String
+  templateType String   @default("custom")
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  circle  Circle        @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  creator CircleMember  @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  columns SheetColumn[]
+  rows    SheetRow[]
+
+  @@index([circleId])
+}
+
+model SheetColumn {
+  id           String   @id @default(cuid())
+  sheetId      String
+  columnIndex  Int
+  columnTitle  String
+  columnType   String   @default("text")
+  columnConfig Json?
+  createdAt    DateTime @default(now())
+
+  sheet PlanningSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  cells SheetCell[]
+
+  @@unique([sheetId, columnIndex])
+}
+
+model SheetRow {
+  id        String   @id @default(cuid())
+  sheetId   String
+  rowIndex  Int
+  createdAt DateTime @default(now())
+
+  sheet PlanningSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  cells SheetCell[]
+
+  @@unique([sheetId, rowIndex])
+}
+
+model SheetCell {
+  id             String   @id @default(cuid())
+  rowId          String
+  columnId       String
+  cellValue      String   @default("")
+  lastEditedById String?
+  updatedAt      DateTime @updatedAt
+
+  row          SheetRow      @relation(fields: [rowId], references: [id], onDelete: Cascade)
+  column       SheetColumn   @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  lastEditedBy CircleMember? @relation(fields: [lastEditedById], references: [id], onDelete: SetNull)
+
+  @@unique([rowId, columnId])
+  @@index([lastEditedById])
+}
+
+// =============================================================================
+// 6. CIRCLE UTILITIES
+// =============================================================================
+
+model PinnedRecord {
+  id        String   @id @default(cuid())
+  circleId  String
+  messageId String   @unique
+  pinnedAt  DateTime @default(now())
+
+  circle  Circle  @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([circleId])
+}
+
+model GroupPoll {
+  id               String    @id @default(cuid())
+  circleId         String
+  createdById      String?
+  question         String
+  isMultipleChoice Boolean   @default(false)
+  isAnonymous      Boolean   @default(false)
+  deadlineChanges  Json?
+  deadline         DateTime?
+  isClosed         Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+
+  circle  Circle        @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  creator CircleMember? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  options PollOption[]
+  votes   PollVote[]
+
+  @@index([circleId])
+  @@index([createdById])
+}
+
+model PollOption {
+  id         String @id @default(cuid())
+  pollId     String
+  optionText String
+  orderIndex Int    @default(0)
+
+  poll  GroupPoll  @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes PollVote[]
+
+  @@index([pollId])
+}
+
+model PollVote {
+  id       String   @id @default(cuid())
+  pollId   String
+  optionId String
+  memberId String
+  votedAt  DateTime @default(now())
+
+  poll   GroupPoll    @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option PollOption   @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  member CircleMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, memberId, optionId])
+  @@index([pollId])
+  @@index([memberId])
+}
+
+// Append-only, per-action change log for collaboration entities that are
+// shared into chat (poll, calendar event, planning sheet). One row per
+// action; entries are never collapsed per actor, so the chat card footer
+// can replay the full action history (issue #148).
+model CollabActivityLog {
+  id          String   @id @default(cuid())
+  circleId    String
+  entityType  String
+  entityId    String
+  actorUserId String?
+  actorName   String?
+  action      String
+  detail      Json?
+  createdAt   DateTime @default(now())
+
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@index([circleId])
+  @@index([entityType, entityId, createdAt])
+}
+
+model DecisionWheel {
+  id              String    @id @default(cuid())
+  circleId        String
+  title           String
+  createdById     String?
+  lastResult      String?
+  lastSpunAt      DateTime?
+  soundEnabled    Boolean   @default(true)
+  confettiEnabled Boolean   @default(true)
+  initialOptions  String[]  @default([])
+  createdAt       DateTime  @default(now())
+
+  circle  Circle        @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  creator CircleMember? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  options WheelOption[]
+
+  @@index([circleId])
+  @@index([createdById])
+}
+
+model WheelOption {
+  id          String  @id @default(cuid())
+  wheelId     String
+  optionLabel String
+  color       String?
+
+  wheel DecisionWheel @relation(fields: [wheelId], references: [id], onDelete: Cascade)
+
+  @@index([wheelId])
+}
+
+model WheelFolder {
+  id          String   @id @default(cuid())
+  circleId    String
+  name        String
+  data        Json
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  circle  Circle        @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  creator CircleMember? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([circleId, createdAt(sort: Desc)])
+  @@index([createdById])
+}
+
+model AnonymousPost {
+  id        String   @id @default(cuid())
+  circleId  String
+  content   String
+  cardTheme String?  @default("sunset")
+  postedAt  DateTime @default(now())
+
+  circle    Circle                  @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  reactions AnonymousPostReaction[]
+
+  @@index([circleId, postedAt(sort: Desc)])
+}
+
+model AnonymousPostReaction {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  post AnonymousPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId, emoji])
+  @@index([postId])
+  @@index([userId])
+}
+
+model CalendarEvent {
+  id           String    @id @default(cuid())
+  circleId     String
+  createdById  String
+  eventTitle   String
+  description  String?
+  location     String?
+  startTime    DateTime
+  endTime      DateTime?
+  reminderTime DateTime?
+  isCancelled  Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  circle  Circle              @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  creator CircleMember        @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  rsvps   CalendarEventRsvp[]
+  reminderDeliveries CalendarReminderDelivery[]
+
+  @@index([circleId, startTime])
+  @@index([createdById])
+  @@index([reminderTime])
+}
+
+model CalendarEventRsvp {
+  id        String          @id @default(cuid())
+  eventId   String
+  userId    String
+  status    EventRsvpStatus @default(YES)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([eventId, status])
+  @@index([userId])
+}
+
+model LiveLocationShare {
+  id            String   @id @default(cuid())
+  circleId      String
+  memberId      String
+  latitude      Float
+  longitude     Float
+  shareDuration Int // in minutes
+  expiresAt     DateTime
+  isActive      Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+
+  circle Circle       @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  member CircleMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([circleId, isActive])
+  @@index([memberId])
+}
+
+model CircleMeetingPoint {
+  id          String   @id @default(cuid())
+  circleId    String   @unique
+  title       String
+  latitude    Float
+  longitude   Float
+  address     String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  circle Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@index([circleId])
+}
+
+model CallSession {
+  id        String     @id @default(cuid())
+  circleId  String
+  callType  CallType   @default(AUDIO)
+  status    CallStatus @default(ACTIVE)
+  startedAt DateTime   @default(now())
+  endedAt   DateTime?
+
+  circle       Circle            @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  participants CallParticipant[]
+
+  @@index([circleId, status])
+}
+
+model CallParticipant {
+  id            String    @id @default(cuid())
+  callSessionId String
+  memberId      String
+  joinedAt      DateTime  @default(now())
+  leftAt        DateTime?
+
+  callSession CallSession  @relation(fields: [callSessionId], references: [id], onDelete: Cascade)
+  member      CircleMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([callSessionId])
+  @@index([memberId])
+}
+
+// =============================================================================
+// 9. READ RECEIPTS & REPORT MODERATION
+// =============================================================================
+
+model MessageReceipt {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+  @@index([userId])
+}
+
+enum ReportTargetType {
+  CIRCLE
+  USER
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+model CircleReport {
+  id           String           @id @default(cuid())
+  reporterId   String
+  circleId     String
+  targetUserId String?
+  targetType   ReportTargetType @default(CIRCLE)
+  reason       String
+  details      String?
+  status       ReportStatus     @default(PENDING)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  reporter   User   @relation("ReportedBy", fields: [reporterId], references: [id], onDelete: Cascade)
+  circle     Circle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  targetUser User?  @relation("ReportedUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([circleId])
+  @@index([reporterId])
+  @@index([targetUserId])
+}
+
+
+model AdminAccountAudit {
+  id          String   @id @default(cuid())
+  actorId     String
+  targetId    String
+  suspended   Boolean
+  reason      String
+  createdAt   DateTime @default(now())
+
+  @@index([targetId, createdAt])
+}
+
+enum SupportKind {
+  HELP
+  FEEDBACK
+}
+
+enum SupportStatus {
+  OPEN
+  WAITING_USER
+  RESOLVED
+}
+
+model SupportCase {
+  id         String        @id @default(cuid())
+  userId     String
+  kind       SupportKind
+  subject    String
+  status     SupportStatus @default(OPEN)
+  assigneeId String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  messages   SupportMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([status, updatedAt])
+}
+
+model SupportMessage {
+  id        String      @id @default(cuid())
+  caseId    String
+  actorId   String
+  staff     Boolean
+  body      String
+  createdAt DateTime    @default(now())
+  supportCase SupportCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+enum ModerationKind {
+  MESSAGE
+  MOMENT
+  USER
+  CIRCLE
+}
+
+enum ModerationStatus {
+  OPEN
+  REVIEWING
+  NEEDS_EVIDENCE
+  RESOLVED
+  DISMISSED
+}
+
+model ModerationCase {
+  id                String             @id @default(cuid())
+  openKey           String?            @unique
+  kind              ModerationKind
+  targetId          String
+  circleId          String
+  subjectUserId     String?
+  assigneeId        String?
+  status            ModerationStatus   @default(OPEN)
+  createdAt         DateTime           @default(now())
+  closedAt          DateTime?
+  evidenceExpiresAt DateTime?
+  reports           ModerationReport[]
+  audit             ModerationAudit[]
+
+  @@index([status, createdAt])
+  @@index([evidenceExpiresAt])
+}
+
+model ModerationReport {
+  id        String         @id @default(cuid())
+  caseId    String
+  reporterId String
+  reason    String
+  evidence  Json?
+  createdAt DateTime       @default(now())
+  case      ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, reporterId])
+  @@index([reporterId, createdAt])
+}
+
+model ModerationAudit {
+  id        String         @id @default(cuid())
+  caseId    String
+  actorId   String
+  action    String
+  reason    String?
+  createdAt DateTime       @default(now())
+  case      ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+
+model GrowthCampaign {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  label     String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  users     User[]
+  circles   Circle[]
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  reason     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId, createdAt])
+}

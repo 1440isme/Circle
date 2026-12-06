@@ -1,0 +1,385 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
+import {
+  MessageSquare,
+  Image as ImageIcon,
+  Calendar,
+  FileSpreadsheet,
+  HelpCircle,
+  Settings,
+  Plus,
+  HeartHandshake,
+  Check,
+  ChevronDown,
+  Link2,
+  KeyRound,
+  Camera,
+  MapPin,
+  Vote,
+  X,
+} from 'lucide-react';
+import { useLanguageStore } from '../../stores/language.store';
+import { useCircleStore } from '../../stores/circle.store';
+import { useMyCirclesQuery } from '../../hooks/use-circle-queries';
+import { Avatar } from '../ui/Avatar';
+
+interface NavItemProps {
+  icon: React.ReactNode;
+  label: string;
+  count?: number;
+  active?: boolean;
+  onClick?: () => void;
+}
+
+const NavItem: React.FC<NavItemProps> = ({ icon, label, count, active, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs sm:text-sm font-medium transition-all text-left ${
+      active
+        ? 'bg-circle-wash dark:bg-circle-dark-wash text-circle-sage dark:text-circle-primary font-bold shadow-xs'
+        : 'text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas hover:text-circle-sage dark:hover:text-circle-primary'
+    }`}
+  >
+    <div className="flex items-center gap-2.5 text-left min-w-0">
+      <span className={`shrink-0 ${active ? 'text-circle-sage dark:text-circle-primary' : 'text-circle-slate dark:text-circle-dark-muted'}`}>{icon}</span>
+      <span className="text-left leading-snug">{label}</span>
+    </div>
+    {count !== undefined && (
+      <span
+        className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
+          active ? 'bg-circle-primary text-circle-charcoal' : 'bg-circle-canvas dark:bg-circle-dark-elevated text-circle-slate dark:text-circle-dark-muted'
+        }`}
+      >
+        {count}
+      </span>
+    )}
+  </button>
+);
+
+export const Sidebar: React.FC = () => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const t = useLanguageStore((s) => s.t);
+  const activeCircle = useCircleStore((s) => s.activeCircle);
+  const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
+  const setCreateModalOpen = useCircleStore((s) => s.setCreateModalOpen);
+  const setJoinModalOpen = useCircleStore((s) => s.setJoinModalOpen);
+  const setAddCircleModalOpen = useCircleStore((s) => s.setAddCircleModalOpen);
+  const setManageModalOpen = useCircleStore((s) => s.setManageModalOpen);
+  const activeCircleView = useCircleStore((s) => s.activeCircleView);
+  const setActiveCircleView = useCircleStore((s) => s.setActiveCircleView);
+  const setActiveChannelId = useCircleStore((s) => s.setActiveChannelId);
+  const isMobileDrawerOpen = useCircleStore((s) => s.isMobileDrawerOpen);
+  const setMobileDrawerOpen = useCircleStore((s) => s.setMobileDrawerOpen);
+
+  const { data: circles = [], isLoading } = useMyCirclesQuery();
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const navigateTo = (view: string) => {
+    setActiveCircleView(view);
+    router.push(`/${view}`);
+  };
+
+  useEffect(() => {
+    if (!isMobileDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMobileDrawerOpen, setMobileDrawerOpen]);
+
+  const handleCopyLink = async () => {
+    if (activeCircle) {
+      const url = `${window.location.origin}/@${activeCircle.handle}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2000);
+      } catch {
+        // Ignore clipboard errors in non-secure contexts
+      }
+    }
+  };
+
+  const renderSidebarBody = () => (
+    <>
+      {/* Circle Switcher Section */}
+      <div className="p-1 transition-colors">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[11px] font-bold tracking-wider text-circle-slate dark:text-circle-dark-muted uppercase px-1">
+            {t.nav.yourCircles}
+          </span>
+          <div className="flex items-center gap-1">
+            {activeCircle && (
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-circle-canvas dark:bg-circle-dark-canvas text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-sage dark:hover:text-circle-primary transition-colors"
+                title={copiedLink ? t.home.linkCopiedNotice : t.home.copyLinkBtn}
+                aria-label={t.home.copyLinkBtn}
+              >
+                {copiedLink ? (
+                  <Check className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary" />
+                ) : (
+                  <Link2 className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                setAddCircleModalOpen(true);
+              }}
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-circle-canvas dark:bg-circle-dark-canvas text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-sage dark:hover:text-circle-primary transition-colors"
+              title={t.circle.addCircleTitle}
+              aria-label={t.circle.addCircleTitle}
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="py-4 text-center text-xs text-circle-slate dark:text-circle-dark-muted animate-pulse">
+            {t.circle.loadingCircles}
+          </div>
+        ) : circles.length > 0 ? (
+          <div className="relative">
+            {/* Active Circle Button */}
+            <button
+              type="button"
+              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              className="flex w-full items-center justify-between rounded-xl bg-circle-canvas dark:bg-circle-dark-canvas p-2.5 text-left hover:bg-circle-wash/80 dark:hover:bg-circle-dark-wash/80 transition-all shadow-2xs"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Avatar name={activeCircle?.name} src={activeCircle?.avatarUrl} size={32} variant="circle" />
+                <div className="truncate">
+                  <h4 className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text truncate">
+                    {activeCircle?.name || t.circle.selectCircle}
+                  </h4>
+                </div>
+              </div>
+              <ChevronDown className="h-3.5 w-3.5 text-circle-slate dark:text-circle-dark-muted shrink-0" />
+            </button>
+
+            {/* Circle Selector Dropdown */}
+            {isDropdownOpen && (
+              <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-1.5 shadow-xl animate-in fade-in duration-150">
+                <div className="max-h-48 overflow-y-auto space-y-0.5">
+                  {circles.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveCircle(c);
+                        setIsDropdownOpen(false);
+                        if (pathname === '/') {
+                          router.push('/chat');
+                        }
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors ${
+                        activeCircle?.id === c.id
+                          ? 'bg-circle-wash dark:bg-circle-dark-wash text-circle-sage dark:text-circle-primary font-semibold'
+                          : 'hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <Avatar name={c.name} src={c.avatarUrl} size={20} variant="circle" />
+                        <span className="text-xs font-medium truncate">{c.name}</span>
+                      </div>
+                      {activeCircle?.id === c.id && (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-circle-sage dark:text-circle-primary" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="pt-1.5 mt-1 border-t border-circle-hairline dark:border-circle-dark-hairline space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDropdownOpen(false);
+                      setMobileDrawerOpen(false);
+                      setCreateModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{t.home.createCircleBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDropdownOpen(false);
+                      setMobileDrawerOpen(false);
+                      setJoinModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary transition-colors"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    <span>{t.home.joinWithCodeBtn}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Clean Empty Circle State */
+          <div className="flex flex-col gap-2 rounded-xl border border-dashed border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 p-3 text-center">
+            <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-circle-primary/10 text-circle-sage dark:text-circle-primary">
+              <HeartHandshake className="h-4 w-4" />
+            </div>
+            <div>
+              <h4 className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
+                {t.nav.noActiveCircle}
+              </h4>
+              <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted mt-0.5 leading-snug">
+                {t.home.emptyCirclesTitle}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                setAddCircleModalOpen(true);
+              }}
+              className="w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-1.5 text-xs font-medium text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-sage hover:text-white dark:hover:text-white transition-all active:scale-98"
+            >
+              {t.circle.addCircleTitle}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Intimate Circle Navigation: Single Chat & Moments */}
+      {Boolean(activeCircle && circles.length > 0) && (
+        <>
+          <div className="flex flex-col gap-1">
+            <NavItem
+              icon={<MessageSquare className="h-4 w-4" />}
+              label={t.chat.title}
+              active={pathname === '/chat' || (pathname === '/' && activeCircleView === 'chat')}
+              onClick={() => {
+                const defaultChannel = (activeCircle as any)?.channels?.[0];
+                if (defaultChannel) {
+                  setActiveChannelId(defaultChannel.id);
+                }
+                navigateTo('chat');
+              }}
+            />
+            <NavItem
+              icon={<Camera className="h-4 w-4" />}
+              label={t.moments.momentWidgetTitle}
+              active={pathname === '/moments'}
+              onClick={() => navigateTo('moments')}
+            />
+          </div>
+
+          {/* Divider line between navigation and group utilities */}
+          <div className="border-t border-circle-hairline/80 dark:border-circle-dark-hairline/80 my-1 mx-1" />
+
+          {/* Group Tools & Utilities */}
+          <div className="flex flex-col gap-1 pt-1">
+            <span className="px-3 text-xs font-semibold tracking-wider text-circle-slate dark:text-circle-dark-muted uppercase mb-1">
+              {t.nav.groupTools}
+            </span>
+            <NavItem
+              icon={<ImageIcon className="h-4 w-4" />}
+              label={t.nav.photoAlbum}
+              active={pathname === '/albums'}
+              onClick={() => navigateTo('albums')}
+            />
+            <NavItem
+              icon={<Calendar className="h-4 w-4" />}
+              label={t.nav.calendarEvents}
+              active={pathname === '/calendar'}
+              onClick={() => navigateTo('calendar')}
+            />
+            <NavItem
+              icon={<FileSpreadsheet className="h-4 w-4" />}
+              label={t.nav.planningSheet}
+              active={pathname === '/planning'}
+              onClick={() => navigateTo('planning')}
+            />
+            <NavItem
+              icon={<MapPin className="h-4 w-4" />}
+              label={t.nav.liveLocation}
+              active={pathname === '/location'}
+              onClick={() => navigateTo('location')}
+            />
+            <NavItem
+              icon={<Vote className="h-4 w-4" />}
+              label={t.nav.groupPoll}
+              active={pathname === '/polls'}
+              onClick={() => navigateTo('polls')}
+            />
+            <NavItem
+              icon={<HelpCircle className="h-4 w-4" />}
+              label={t.nav.reflectionMailbox}
+              active={pathname === '/anonymous'}
+              onClick={() => navigateTo('anonymous')}
+            />
+          </div>
+
+          {/* Circle Settings */}
+          <div className="mt-auto pt-3">
+            <NavItem
+              icon={<Settings className="h-4 w-4" />}
+              label={t.nav.circleSettings}
+              onClick={() => {
+                if (activeCircle) {
+                  setManageModalOpen(true, 'chatInfo');
+                }
+              }}
+            />
+          </div>
+        </>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <aside className="hidden md:flex w-64 shrink-0 flex-col gap-4 bg-white dark:bg-circle-dark-surface p-3 pt-16 min-[1680px]:pt-3 h-full overflow-y-auto transition-colors border-r border-circle-hairline/60 dark:border-circle-dark-hairline/60">
+        {renderSidebarBody()}
+      </aside>
+
+      {/* Responsive Mobile Navigation Drawer (< 768px) */}
+      {isMobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex animate-fadeIn">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            onClick={() => setMobileDrawerOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[84vw] h-full flex flex-col gap-4 bg-white dark:bg-circle-dark-surface p-4 shadow-2xl border-r border-circle-hairline dark:border-circle-dark-hairline overflow-y-auto">
+            <div className="flex items-center justify-between pb-2 border-b border-circle-hairline dark:border-circle-dark-hairline">
+              <div className="flex items-center gap-2">
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-circle-primary text-circle-charcoal font-black text-xs">
+                  C
+                </div>
+                <span className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
+                  {t.common.appName}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                aria-label={t.common.closeMenu}
+                className="flex h-8 w-8 items-center justify-center text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {renderSidebarBody()}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+};

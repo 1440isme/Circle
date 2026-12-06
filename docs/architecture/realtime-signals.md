@@ -32,3 +32,7 @@ Peer A (Caller)                 Socket.IO Server                Peer B (Callee)
       │                                                                │
       ▼══════════════ Direct P2P Encrypted Media Stream ══════════════▼
 ```
+
+## Media hub invalidation
+
+`circle:media-hub-changed` is sent to the existing Circle room following recall, channel clearing for everyone, album deletion or photo removal. Its payload contains the Circle ID and the affected message, channel, album or photo ID. Clients remove the affected preview data and refresh the matching cache. The event carries no message content or media URLs.

@@ -1,0 +1,29 @@
+{
+  "cli": {
+    "version": ">= 24.11.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.joincircle.live/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://joincircle.live"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.joincircle.live/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://joincircle.live"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

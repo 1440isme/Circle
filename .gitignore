@@ -11,6 +11,7 @@ dist/
 build/
 .next/
 .expo/
+*.tsbuildinfo
 
 # Coverage
 coverage/
@@ -26,10 +27,15 @@ Thumbs.db
 # IDE
 .idea/
 .vscode/
+ui-kit-liquid-glass/
+ui-kit/
 
-# Temporary
+# Root Screenshots & Temporary
+/*.png
 tmp/
 temp/
+uploads/
+apps/backend/uploads/
 
 # Prisma
 *.db
@@ -38,3 +44,9 @@ temp/
 # Secrets
 *.pem
 *.key
+
+# Playwright Test Artifacts
+playwright-report/
+test-results/
+tests/e2e/*.png
+tests/e2e/screenshots/

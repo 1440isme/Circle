@@ -1,0 +1,45 @@
+{
+  "name": "circle-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CIRCLE — Social Platform for Group Connectivity & Collaboration",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:ps": "docker compose ps",
+    "check:integrity": "./scripts/check-agent-map.sh",
+    "check:secrets": "./scripts/check-secrets.sh",
+    "verify:imagekit": "node scripts/verify-imagekit.mjs",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "dev:backend": "npm run start:dev --workspace=@circle/backend",
+    "dev:web": "npm run dev --workspace=@circle/web",
+    "dev:mobile": "npm run start --workspace=@circle/mobile",
+    "build": "npm run build --workspace=@circle/types --if-present && npm run build --workspace=@circle/shared --if-present && npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "playwright test",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "typescript": "^5.4.5"
+  },
+  "overrides": {
+    "expo": {
+      "expo-modules-core": "58.0.30",
+      "@expo/metro-config": "58.0.21"
+    },
+    "expo-modules-core": "58.0.30",
+    "@expo/metro-config": "58.0.21"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "expo-modules-core": "58.0.30"
+  }
+}

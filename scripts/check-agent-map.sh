@@ -13,7 +13,7 @@ if [ ! -f AGENTS.md ]; then
 fi
 
 python3 - <<'PY'
-import os, re, sys
+import os, re, sys, urllib.parse
 
 ROOT = os.getcwd()
 broken = []
@@ -38,6 +38,7 @@ SOURCES = [
 # plus every skill + memory + map + learning + capabilities + architecture + guides + reference + examples + backend/docs
 for sub in (
     "agentic/skills", "agentic/memory", "agentic/map", "agentic/learning",
+    "agentic/playbooks",
     "docs/capabilities", "docs/getting-started", "docs/principles",
     "docs/architecture", "docs/guides", "docs/reference", "docs/examples",
     "apps/backend/docs"
@@ -59,8 +60,8 @@ def check_link(target, src):
     """Markdown link targets are source-relative (web semantics)."""
     if skip(target):
         return
-    # Strip anchor and query if any
-    target = target.split("#", 1)[0].split("?", 1)[0]
+    # Strip anchor and query if any, then unquote URL encoding
+    target = urllib.parse.unquote(target.split("#", 1)[0].split("?", 1)[0])
     if not target:
         return
     base = os.path.dirname(src)

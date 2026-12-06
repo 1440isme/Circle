@@ -1,0 +1,3385 @@
+import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
+import { MobilePill } from '../common/MobilePill';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { webUserRadius } from '../ui/control-styles';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
+  Modal,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { Avatar } from '../ui/Avatar';
+import { Text, TextInput } from '../ui/UserTypography';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import {
+  FileSpreadsheet,
+  Plus,
+  Trash2,
+  X,
+  Check,
+  Table,
+  Share2,
+  CheckSquare,
+  Square,
+  Layers,
+  LayoutGrid,
+  Wallet,
+  Luggage,
+  MapPin,
+  ListTodo,
+  Sparkles,
+  Edit3,
+  MoreVertical,
+  User,
+  Users,
+  Activity,
+  Calendar,
+  FileText,
+  Tag,
+} from 'lucide-react-native';
+import {
+  getPlanningSheetsApi,
+  getPlanningSheetDetailApi,
+  createPlanningSheetApi,
+  updatePlanningSheetApi,
+  addSheetColumnApi,
+  updateSheetColumnApi,
+  deleteSheetColumnApi,
+  addSheetRowApi,
+  deleteSheetRowApi,
+  updateSheetCellApi,
+  deletePlanningSheetApi,
+  sharePlanningSheetApi,
+  getCircleMembersApi,
+} from '../../services/circle-tools.service';
+import { getSocket } from '../../services/socket';
+import { PlanningSheetEntity, SheetCellEntity } from '@circle/types';
+import {
+  ALL_EXPENSE_PARTICIPANTS,
+  buildTripExpenseInitialRows,
+  computePlanningSheetSummary,
+  computeTripExpectedPerPerson,
+  computeExpenseSettlement,
+  EXPENSE_SETTLEMENT_NOTES_METADATA_KEY,
+  encodeExpenseMemberValue,
+  encodeExpenseParticipantSelection,
+  ExpenseMember,
+  getExpenseSettlementNotes,
+  formatVnd,
+  getExpenseMemberLabel,
+  getExpenseParticipantIds,
+  getExpenseSplitMemberIds,
+  isExpensePayerColumn,
+  isExpenseSplitColumn,
+  parseVnd,
+  PRESET_COLUMNS,
+  ColumnPreset,
+  PlanningTemplateType,
+  SheetColumnType,
+  resolveExpenseMemberId, locales, getUiExt } from '@circle/shared';
+import { ColorTheme } from '../../constants/theme';
+import { getGlassTheme } from '../../constants/glass-theme';
+import { useThemeStore } from '../../stores/theme.store';
+import { useLanguageStore } from '../../stores/language.store';
+import { MobileConfirmModal } from '../ui/MobileConfirmModal';
+import {
+  MobileUtilityFab,
+  MobileUtilityHeader,
+  MobileUtilityIconButton,
+} from '../common/MobileUtilityHeader';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { useAuthStore } from '../../stores/auth.store';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
+
+interface MobilePlanningViewProps {
+  circleId: string;
+  onBack?: () => void;
+  onRegisterBack?: (handler: (() => boolean) | null) => void;
+}
+
+export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
+  circleId,
+  onBack,
+  onRegisterBack,
+}) => {
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const { colors, resolvedTheme, uiStyle } = useThemeStore();
+  const isDark = resolvedTheme === 'dark';
+  const isGlass = uiStyle === 'glass';
+  const glassTheme = useMemo(() => getGlassTheme(isDark, uiStyle), [isDark, uiStyle]);
+  const { t, locale } = useLanguageStore();
+  const insets = useSafeAreaInsets();
+  const dateLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
+  const headerButtonTop = Math.max(insets.top + 8, 16);
+  const topClearance = Math.max(insets.top + 56, Platform.OS === 'ios' ? 88 : 72);
+  const bottomClearance = Math.max(insets.bottom + 24, 32);
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+
+  const [sheets, setSheets] = useState<PlanningSheetEntity[]>([]);
+  const [members, setMembers] = useState<any[]>([]);
+  const [isLoadingMembers, setIsLoadingMembers] = useState(true);
+  const [membersLoadError, setMembersLoadError] = useState<string | null>(null);
+  const [selectedSheet, setSelectedSheet] = useState<PlanningSheetEntity | null>(null);
+  const selectedSheetRef = useRef<PlanningSheetEntity | null>(null);
+  selectedSheetRef.current = selectedSheet;
+  const [settlementSheet, setSettlementSheet] = useState<PlanningSheetEntity | null>(null);
+  const [settlementNotesDraft, setSettlementNotesDraft] = useState<Record<string, string>>({});
+  const [isSavingSettlementNotes, setIsSavingSettlementNotes] = useState(false);
+  const [settlementNotesSaveError, setSettlementNotesSaveError] = useState<string | null>(null);
+  const [settlementNotesSaved, setSettlementNotesSaved] = useState(false);
+  const settlementNotesDraftRef = useRef<Record<string, string>>({});
+  const savedSettlementNotesRef = useRef<Record<string, string>>({});
+  const settlementMetadataRef = useRef<Record<string, unknown>>({});
+  const settlementNotesQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const settlementNotesTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isExpenseParticipantsOpen, setIsExpenseParticipantsOpen] = useState(false);
+  const [participantDraftIds, setParticipantDraftIds] = useState<string[]>([]);
+  const [isParticipantDraftInitialized, setIsParticipantDraftInitialized] = useState(false);
+  const [isSavingParticipants, setIsSavingParticipants] = useState(false);
+
+  const expenseMembers = useMemo<ExpenseMember[]>(
+    () =>
+      members.map((member) => {
+        const displayName =
+          member.nickname ||
+          member.user?.profile?.displayName ||
+          member.user?.username ||
+          t.collab.memberDefault;
+        return {
+          id: member.userId,
+          displayName,
+          aliases: [
+            member.nickname,
+            member.user?.profile?.displayName,
+            member.user?.username,
+            ...(member.userId === currentUserId ? ['Tôi', 'Me'] : []),
+          ],
+        };
+      }),
+    [members, currentUserId, t.collab.memberDefault],
+  );
+
+  // View Mode: 'cards' (default ergonomic list for mobile) or 'table' (matrix grid)
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isAddingRow, setIsAddingRow] = useState(false);
+  const [isSharingSheet, setIsSharingSheet] = useState(false);
+  const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
+
+  // Inline feedback & Unified confirmation modal
+  const [statusNotice, setStatusNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isDeletingSheet, setIsDeletingSheet] = useState(false);
+  const [confirmModal, setConfirmModal] = useState<{
+    isOpen: boolean;
+    type: 'sheet' | 'column' | 'row';
+    id?: string;
+    title: string;
+    description?: string;
+  } | null>(null);
+  const [isConfirmBusy, setIsConfirmBusy] = useState(false);
+
+  // Modal: Create Sheet with Template Picker
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<PlanningTemplateType>('expense');
+  const [newTitle, setNewTitle] = useState('');
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isCreatingTripFund, setIsCreatingTripFund] = useState(false);
+  const [tripExpenseNavigation, setTripExpenseNavigation] = useState<{
+    itineraryId: string;
+    expenseSheetId: string;
+  } | null>(null);
+
+  // Modal: Rename Sheet Title (CRUD Sheet Update)
+  const [isRenameSheetModalOpen, setIsRenameSheetModalOpen] = useState(false);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [isRenaming, setIsRenaming] = useState(false);
+
+  // Modal: Add Column with Presets
+  const [isAddColumnModalOpen, setIsAddColumnModalOpen] = useState(false);
+  const [activeDeleteColId, setActiveDeleteColId] = useState<string | null>(null);
+  const [activeDeleteRowId, setActiveDeleteRowId] = useState<string | null>(null);
+  const [editingColumn, setEditingColumn] = useState<{ id: string; title: string } | null>(null);
+  const [isRenamingColumn, setIsRenamingColumn] = useState(false);
+  const [newColumnTitle, setNewColumnTitle] = useState('');
+  const [newColumnType, setNewColumnType] = useState<SheetColumnType>('text');
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
+  const [addColError, setAddColError] = useState<string | null>(null);
+  const [isAddingCol, setIsAddingCol] = useState(false);
+
+  // Modal: Edit Cell (with Auto-save)
+  const [editingCell, setEditingCell] = useState<{
+    cellId: string;
+    columnTitle: string;
+    columnType?: string;
+    value: string;
+  } | null>(null);
+  const [editCellError, setEditCellError] = useState<string | null>(null);
+  const [isSavingCell, setIsSavingCell] = useState(false);
+  const autoSaveDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Modal: Member Assignee Picker (1-tap auto-save)
+  const [memberPickerCell, setMemberPickerCell] = useState<{
+    cellId: string;
+    currentVal: string;
+    mode: 'single' | 'multiple';
+    isPayer: boolean;
+    selectedMemberIds: string[];
+    availableMemberIds: string[];
+    multipleTitle: string;
+  } | null>(null);
+
+  const showNotice = (message: string, type: 'success' | 'error' = 'error') => {
+    if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+    setStatusNotice({ type, message });
+    statusTimerRef.current = setTimeout(() => {
+      setStatusNotice(null);
+    }, 2800);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+      if (autoSaveDebounceTimerRef.current) clearTimeout(autoSaveDebounceTimerRef.current);
+      if (settlementNotesTimerRef.current) clearTimeout(settlementNotesTimerRef.current);
+    };
+  }, []);
+
+  // Back handling
+  useEffect(() => {
+    if (onRegisterBack) {
+      if (selectedSheet) {
+        onRegisterBack(() => {
+          setConfirmModal(null);
+          if (
+            tripExpenseNavigation?.expenseSheetId === selectedSheet.id &&
+            selectedSheet.templateType === 'expense'
+          ) {
+            const itinerary = sheets.find(
+              (sheet) => sheet.id === tripExpenseNavigation.itineraryId,
+            );
+            if (itinerary) setSelectedSheet(itinerary);
+            else setSelectedSheet(null);
+          } else {
+            setSelectedSheet(null);
+          }
+          return true;
+        });
+      } else {
+        onRegisterBack(null);
+      }
+    }
+    return () => {
+      onRegisterBack?.(null);
+    };
+  }, [selectedSheet, onRegisterBack, tripExpenseNavigation, sheets]);
+
+  const loadSheets = async () => {
+    try {
+      setIsLoading(true);
+      const data = await getPlanningSheetsApi(circleId);
+      setSheets(data);
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.loadSheetsError, 'error');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const loadMembers = async () => {
+    setIsLoadingMembers(true);
+    setMembersLoadError(null);
+    try {
+      const data = await getCircleMembersApi(circleId);
+      setMembers(Array.isArray(data) ? data : []);
+    } catch {
+      setMembersLoadError(t.collab.expenseMembersLoadError);
+    } finally {
+      setIsLoadingMembers(false);
+    }
+  };
+
+  const loadSheetDetail = async (sheetId: string, silent = false) => {
+    try {
+      if (!silent) setIsLoading(true);
+      const data = await getPlanningSheetDetailApi(circleId, sheetId);
+      setSelectedSheet(data);
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.loadSheetDetailError, 'error');
+    } finally {
+      if (!silent) setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setSelectedSheet(null);
+    setConfirmModal(null);
+    setMembers([]);
+    setMembersLoadError(null);
+    loadSheets();
+    loadMembers();
+  }, [circleId]);
+
+  // Real-time Socket Synchronization
+  useEffect(() => {
+    let isSubscribed = true;
+    getSocket().then((socket) => {
+      if (!socket || !isSubscribed) return;
+
+      const handleUpdate = (payload: any) => {
+        loadSheets();
+        if (
+          selectedSheetRef.current &&
+          (payload?.sheetId === selectedSheetRef.current.id || !payload?.sheetId)
+        ) {
+          loadSheetDetail(selectedSheetRef.current.id, true);
+        }
+      };
+
+      const handleDeleted = (payload: any) => {
+        loadSheets();
+        if (selectedSheetRef.current?.id === payload?.sheetId) {
+          setSelectedSheet(null);
+        }
+      };
+
+      socket.on('circle:sheet-cell-updated', handleUpdate);
+      socket.on('circle:sheet-structure-updated', handleUpdate);
+      socket.on('circle:sheet-deleted', handleDeleted);
+    });
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [circleId]);
+
+  const activeExpenseParticipantIds = useMemo(
+    () =>
+      selectedSheet
+        ? getExpenseParticipantIds(selectedSheet.metadata, expenseMembers)
+        : [],
+    [selectedSheet, expenseMembers],
+  );
+  const tripExpectedPerPerson = useMemo(
+    () =>
+      selectedSheet?.templateType === 'trip'
+        ? computeTripExpectedPerPerson(selectedSheet, activeExpenseParticipantIds.length)
+        : 0,
+    [selectedSheet, activeExpenseParticipantIds.length],
+  );
+  useEffect(() => {
+    if (
+      isExpenseParticipantsOpen &&
+      !isParticipantDraftInitialized &&
+      !isLoadingMembers &&
+      expenseMembers.length > 0
+    ) {
+      setParticipantDraftIds(getExpenseParticipantIds(selectedSheet?.metadata, expenseMembers));
+      setIsParticipantDraftInitialized(true);
+    }
+  }, [
+    isExpenseParticipantsOpen,
+    isParticipantDraftInitialized,
+    isLoadingMembers,
+    expenseMembers,
+    selectedSheet?.metadata,
+  ]);
+  const settlementEntries = useMemo(
+    () =>
+      settlementSheet
+        ? computeExpenseSettlement(
+            settlementSheet,
+            expenseMembers,
+            getExpenseParticipantIds(settlementSheet.metadata, expenseMembers),
+            t.collab.unassignedMember,
+            currentUserId,
+          )
+        : [],
+    [settlementSheet, expenseMembers, currentUserId, t.collab.unassignedMember],
+  );
+
+  // Use the selected Circle participants for all planning summaries.
+  const sheetSummary = useMemo(() => {
+    if (!selectedSheet) return null;
+    return computePlanningSheetSummary(
+      selectedSheet,
+      Math.max(1, activeExpenseParticipantIds.length),
+    );
+  }, [selectedSheet, activeExpenseParticipantIds.length, members.length]);
+
+  const isMemberColumn = (col: { columnType?: string; columnTitle: string }) => {
+    if (col.columnType === 'member') return true;
+    const lower = col.columnTitle.toLowerCase();
+    return (
+      lower.includes('người') ||
+      lower.includes('phụ trách') ||
+      lower.includes('thực hiện') ||
+      lower.includes('trả') ||
+      lower.includes('assignee') ||
+      lower.includes('member') ||
+      isExpenseSplitColumn(col)
+    );
+  };
+
+  const getColumnDisplayTitle = (col: { id: string; columnTitle: string }) =>
+    selectedSheet?.templateType === 'expense' && selectedSheet.columns[0]?.id === col.id
+      ? t.collab.expenseNameColumn
+      : col.columnTitle;
+
+  const handleOpenCreateModal = () => {
+    setCreateError(null);
+    setSelectedTemplate('expense');
+    setNewTitle('');
+    setIsCreateModalOpen(true);
+  };
+
+  const getTemplateDefaultTitle = (templateType: PlanningTemplateType) => {
+    const titles: Record<PlanningTemplateType, string> = {
+      expense: t.collab.templateExpenseTitle,
+      packing: t.collab.templatePackingTitle,
+      trip: t.collab.templateTripTitle,
+      task: t.collab.templateTaskTitle,
+      custom: t.collab.templateCustomTitle,
+    };
+    return titles[templateType];
+  };
+
+  const handleCreateSheet = async () => {
+    const titleToUse =
+      newTitle.trim() ||
+      getTemplateDefaultTitle(selectedTemplate) ||
+      t.collab.createSheet;
+
+    try {
+      setIsCreating(true);
+      setCreateError(null);
+      const created = await createPlanningSheetApi(circleId, {
+        title: titleToUse,
+        templateType: selectedTemplate,
+        locale,
+      });
+      setNewTitle('');
+      setIsCreateModalOpen(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showNotice(t.collab.planningSheetCreated, 'success');
+      loadSheets();
+      setSelectedSheet(created);
+      setConfirmModal(null);
+    } catch (err: any) {
+      setCreateError(err?.message || t.collab.createSheetError);
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleOpenOrCreateTripFund = async () => {
+    if (!selectedSheet || selectedSheet.templateType !== 'trip') return;
+    const expectedExpenseTitle = t.collab.tripExpenseSheetTitle.replace(
+      '{itinerary}',
+      selectedSheet.title,
+    );
+    const existingExpenseSheet =
+      (tripExpenseNavigation?.itineraryId === selectedSheet.id
+        ? sheets.find((sheet) => sheet.id === tripExpenseNavigation.expenseSheetId)
+        : undefined) ||
+      sheets.find(
+        (sheet) =>
+          sheet.templateType === 'expense' &&
+          sheet.title.trim().toLowerCase() === expectedExpenseTitle.trim().toLowerCase(),
+      );
+
+    if (existingExpenseSheet) {
+      setTripExpenseNavigation({
+        itineraryId: selectedSheet.id,
+        expenseSheetId: existingExpenseSheet.id,
+      });
+      setSelectedSheet(existingExpenseSheet);
+      void loadSheetDetail(existingExpenseSheet.id, true);
+      return;
+    }
+
+    setIsCreatingTripFund(true);
+    try {
+      const created = await createPlanningSheetApi(circleId, {
+        title: expectedExpenseTitle,
+        templateType: 'expense',
+        locale,
+        initialRows: buildTripExpenseInitialRows(selectedSheet),
+      });
+      setSheets((current) => [created, ...current.filter((sheet) => sheet.id !== created.id)]);
+      setTripExpenseNavigation({ itineraryId: selectedSheet.id, expenseSheetId: created.id });
+      setSelectedSheet(created);
+      await loadSheetDetail(created.id, true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showNotice(t.collab.planningSheetCreated, 'success');
+    } catch (error: any) {
+      showNotice(error?.message || t.collab.createSheetError, 'error');
+    } finally {
+      setIsCreatingTripFund(false);
+    }
+  };
+
+  // Sheet Title Rename (Auto-save)
+  const handleSaveRenameSheet = async () => {
+    if (!selectedSheet || !renameDraft.trim() || isRenaming) return;
+    try {
+      setIsRenaming(true);
+      const updated = await updatePlanningSheetApi(circleId, selectedSheet.id, {
+        title: renameDraft.trim(),
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
+      setSelectedSheet(updated);
+      setIsRenameSheetModalOpen(false);
+      loadSheets();
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.createSheetError, 'error');
+    } finally {
+      setIsRenaming(false);
+    }
+  };
+
+  const handleOpenAddColModal = () => {
+    setAddColError(null);
+    setNewColumnTitle('');
+    setNewColumnType('text');
+    setSelectedPresetId(null);
+    setIsAddColumnModalOpen(true);
+  };
+
+  const handleSelectPreset = (preset: ColumnPreset) => {
+    setSelectedPresetId(preset.id);
+    const presetLabel = locale === 'vi' ? preset.defaultTitle : preset.enTitle;
+    setNewColumnTitle(presetLabel);
+    setNewColumnType(preset.type);
+  };
+
+  const handleAddColumn = async () => {
+    if (!selectedSheet) return;
+    if (!newColumnTitle.trim()) {
+      setAddColError(t.collab.newColumnTitlePrompt);
+      return;
+    }
+
+    try {
+      setIsAddingCol(true);
+      setAddColError(null);
+      const updated = await addSheetColumnApi(circleId, selectedSheet.id, {
+        columnTitle: newColumnTitle.trim(),
+        columnType: newColumnType,
+      });
+      setNewColumnTitle('');
+      setIsAddColumnModalOpen(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showNotice(t.collab.planningColumnAdded, 'success');
+      setSelectedSheet(updated);
+      loadSheets();
+    } catch (err: any) {
+      setAddColError(err?.message || t.collab.addColumnError);
+    } finally {
+      setIsAddingCol(false);
+    }
+  };
+
+  const handleAddRow = async () => {
+    if (!selectedSheet || isAddingRow) return;
+
+    try {
+      setIsAddingRow(true);
+      const updated = await addSheetRowApi(circleId, selectedSheet.id, {});
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      showNotice(t.collab.planningRowAdded, 'success');
+      setSelectedSheet(updated);
+      loadSheets();
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.addRowError, 'error');
+    } finally {
+      setIsAddingRow(false);
+    }
+  };
+
+  const handleDeleteRow = async (rowId: string) => {
+    if (!selectedSheet) return;
+    try {
+      const updated = await deleteSheetRowApi(circleId, selectedSheet.id, rowId);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setSelectedSheet(updated);
+      loadSheets();
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.deleteRow, 'error');
+    }
+  };
+
+  const handleDeleteColumn = async (columnId: string) => {
+    if (!selectedSheet) return;
+    try {
+      const updated = await deleteSheetColumnApi(circleId, selectedSheet.id, columnId);
+      setEditingCell(null);
+      setMemberPickerCell(null);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      showNotice(t.collab.planningColumnDeleted, 'success');
+      setSelectedSheet(updated);
+      loadSheets();
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.deleteColumn, 'error');
+    }
+  };
+
+  const handleSaveRenameColumn = async () => {
+    if (!selectedSheet || !editingColumn || !editingColumn.title.trim() || isRenamingColumn) return;
+    setIsRenamingColumn(true);
+    try {
+      const updated = await updateSheetColumnApi(circleId, selectedSheet.id, editingColumn.id, {
+        columnTitle: editingColumn.title.trim(),
+      });
+      setSelectedSheet(updated);
+      setEditingColumn(null);
+      loadSheets();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err: any) {
+      showNotice(err?.message || t.common.error, 'error');
+    } finally {
+      setIsRenamingColumn(false);
+    }
+  };
+
+  // Instant Checkbox Toggle (1-tap, no modal, auto-save)
+  const handleToggleCheckbox = async (cell: SheetCellEntity) => {
+    if (!selectedSheet) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const nextVal = cell.cellValue === 'true' ? '' : 'true';
+    try {
+      await updateSheetCellApi(circleId, selectedSheet.id, cell.id, {
+        cellValue: nextVal,
+      });
+      loadSheetDetail(selectedSheet.id, true);
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.updateCellError, 'error');
+    }
+  };
+
+  // Instant Status Cycle (1-tap, no modal, auto-save)
+  const handleCycleStatus = async (cell: SheetCellEntity) => {
+    if (!selectedSheet) return;
+    Haptics.selectionAsync();
+    const current = cell.cellValue || 'todo';
+    const nextStatus = current === 'todo' ? 'in_progress' : current === 'in_progress' ? 'done' : 'todo';
+    try {
+      await updateSheetCellApi(circleId, selectedSheet.id, cell.id, {
+        cellValue: nextStatus,
+      });
+      loadSheetDetail(selectedSheet.id, true);
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.updateCellError, 'error');
+    }
+  };
+
+  const openMemberPicker = (
+    cellId: string,
+    currentValue: string,
+    column: { columnTitle: string },
+  ) => {
+    const isSplitColumn = isExpenseSplitColumn(column);
+    const isPayer = isExpensePayerColumn(column);
+    const isMultipleSelection =
+      isSplitColumn || selectedSheet?.templateType !== 'expense';
+    const availableMemberIds =
+      isMultipleSelection || (selectedSheet?.templateType === 'expense' && isPayer)
+        ? activeExpenseParticipantIds
+        : expenseMembers.map((member) => member.id);
+    setMemberPickerCell({
+      cellId,
+      currentVal: currentValue,
+      mode: isMultipleSelection ? 'multiple' : 'single',
+      isPayer,
+      selectedMemberIds: isMultipleSelection
+        ? getExpenseSplitMemberIds(
+            currentValue,
+            expenseMembers,
+            availableMemberIds,
+            currentUserId,
+          )
+        : [resolveExpenseMemberId(currentValue, expenseMembers, currentUserId)].filter(
+            (memberId): memberId is string => Boolean(memberId),
+          ),
+      availableMemberIds,
+      multipleTitle: isSplitColumn
+        ? t.collab.selectExpenseParticipants
+        : t.collab.selectResponsibleMembers,
+    });
+  };
+
+  const handleSelectMember = async (memberIdOrValue: string) => {
+    if (!memberPickerCell || !selectedSheet) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const cellId = memberPickerCell.cellId;
+    const selectedMember = expenseMembers.find((member) => member.id === memberIdOrValue);
+    const cellValue =
+      memberPickerCell.isPayer && selectedMember
+        ? encodeExpenseMemberValue(selectedMember.id)
+        : selectedMember?.displayName || memberIdOrValue;
+    setMemberPickerCell(null);
+    try {
+      await updateSheetCellApi(circleId, selectedSheet.id, cellId, {
+        cellValue,
+      });
+      showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
+      loadSheetDetail(selectedSheet.id, true);
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.updateCellError, 'error');
+    }
+  };
+
+  const toggleMemberPickerSelection = (memberId: string) => {
+    setMemberPickerCell((picker) => {
+      if (!picker) return picker;
+      const selected = new Set(picker.selectedMemberIds);
+      if (selected.has(memberId)) selected.delete(memberId);
+      else selected.add(memberId);
+      return { ...picker, selectedMemberIds: [...selected] };
+    });
+  };
+
+  const saveMemberPickerSelection = async () => {
+    if (
+      !memberPickerCell ||
+      memberPickerCell.mode !== 'multiple' ||
+      !selectedSheet ||
+      memberPickerCell.selectedMemberIds.length === 0
+    ) {
+      return;
+    }
+
+    const isAllParticipants =
+      memberPickerCell.selectedMemberIds.length === memberPickerCell.availableMemberIds.length &&
+      memberPickerCell.availableMemberIds.every((memberId) =>
+        memberPickerCell.selectedMemberIds.includes(memberId),
+      );
+    const cellValue = isAllParticipants
+      ? ALL_EXPENSE_PARTICIPANTS
+      : encodeExpenseParticipantSelection(memberPickerCell.selectedMemberIds);
+    const cellId = memberPickerCell.cellId;
+    setMemberPickerCell(null);
+    try {
+      await updateSheetCellApi(circleId, selectedSheet.id, cellId, { cellValue });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showNotice(t.collab.autoSaved, 'success');
+      loadSheetDetail(selectedSheet.id, true);
+    } catch (error: any) {
+      showNotice(error?.message || t.collab.updateCellError, 'error');
+    }
+  };
+
+  const openExpenseParticipantPicker = () => {
+    setParticipantDraftIds(activeExpenseParticipantIds);
+    setIsParticipantDraftInitialized(false);
+    setIsExpenseParticipantsOpen(true);
+  };
+
+  const openSettlementDetails = (sheet: PlanningSheetEntity) => {
+    const notes = getExpenseSettlementNotes(sheet.metadata);
+    settlementNotesDraftRef.current = notes;
+    savedSettlementNotesRef.current = notes;
+    settlementMetadataRef.current = sheet.metadata || {};
+    setSettlementNotesDraft(notes);
+    setSettlementNotesSaveError(null);
+    setSettlementNotesSaved(false);
+    setSettlementSheet(sheet);
+  };
+
+  const persistSettlementNotes = (sheetId: string, draft: Record<string, string>) => {
+    const save = settlementNotesQueueRef.current.then(async () => {
+      const saved = savedSettlementNotesRef.current;
+      if (
+        Object.keys(saved).length === Object.keys(draft).length &&
+        Object.keys(saved).every((memberId) => saved[memberId] === draft[memberId])
+      ) {
+        return true;
+      }
+
+      setIsSavingSettlementNotes(true);
+      setSettlementNotesSaveError(null);
+      try {
+        const updated = await updatePlanningSheetApi(circleId, sheetId, {
+          metadata: {
+            ...settlementMetadataRef.current,
+            [EXPENSE_SETTLEMENT_NOTES_METADATA_KEY]: draft,
+          },
+        });
+        settlementMetadataRef.current = updated.metadata || {
+          ...settlementMetadataRef.current,
+          [EXPENSE_SETTLEMENT_NOTES_METADATA_KEY]: draft,
+        };
+        savedSettlementNotesRef.current = draft;
+        setSettlementNotesSaved(true);
+        setSelectedSheet((current) => (current?.id === updated.id ? updated : current));
+        setSettlementSheet((current) => (current?.id === updated.id ? updated : current));
+        return true;
+      } catch (error: any) {
+        setSettlementNotesSaveError(error?.message || t.collab.updateCellError);
+        return false;
+      } finally {
+        setIsSavingSettlementNotes(false);
+      }
+    });
+    settlementNotesQueueRef.current = save;
+    return save;
+  };
+
+  const updateSettlementNote = (memberId: string, value: string) => {
+    const draft = { ...settlementNotesDraftRef.current, [memberId]: value };
+    settlementNotesDraftRef.current = draft;
+    setSettlementNotesDraft(draft);
+    setSettlementNotesSaveError(null);
+    setSettlementNotesSaved(false);
+    if (settlementNotesTimerRef.current) clearTimeout(settlementNotesTimerRef.current);
+    const sheetId = settlementSheet?.id;
+    if (sheetId) {
+      settlementNotesTimerRef.current = setTimeout(() => {
+        settlementNotesTimerRef.current = null;
+        void persistSettlementNotes(sheetId, draft);
+      }, 500);
+    }
+  };
+
+  const closeSettlementDetails = async () => {
+    if (settlementNotesTimerRef.current) {
+      clearTimeout(settlementNotesTimerRef.current);
+      settlementNotesTimerRef.current = null;
+    }
+    if (
+      !settlementSheet ||
+      (await persistSettlementNotes(settlementSheet.id, settlementNotesDraftRef.current))
+    ) {
+      setSettlementSheet(null);
+    }
+  };
+
+  const saveExpenseParticipants = async () => {
+    if (!selectedSheet || isSavingParticipants || participantDraftIds.length === 0) return;
+    setIsSavingParticipants(true);
+    try {
+      const updated = await updatePlanningSheetApi(circleId, selectedSheet.id, {
+        metadata: {
+          ...(selectedSheet.metadata || {}),
+          expenseParticipantIds: participantDraftIds,
+        },
+      });
+      setSelectedSheet(updated);
+      setIsExpenseParticipantsOpen(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showNotice(t.collab.autoSaved, 'success');
+      loadSheets();
+    } catch (error: any) {
+      showNotice(error?.message || t.collab.updateCellError, 'error');
+    } finally {
+      setIsSavingParticipants(false);
+    }
+  };
+
+  // Cell Text/Currency Auto-save with Debounce
+  const handleCellTextChange = (text: string) => {
+    if (!editingCell || !selectedSheet) return;
+    setEditingCell((prev) => (prev ? { ...prev, value: text } : null));
+
+    if (autoSaveDebounceTimerRef.current) clearTimeout(autoSaveDebounceTimerRef.current);
+    autoSaveDebounceTimerRef.current = setTimeout(async () => {
+      try {
+        await updateSheetCellApi(circleId, selectedSheet.id, editingCell.cellId, {
+          cellValue: text,
+        });
+        loadSheetDetail(selectedSheet.id, true);
+      } catch {
+        // silent fail on debounce
+      }
+    }, 600);
+  };
+
+  const handleSaveCellModal = async () => {
+    if (!editingCell || !selectedSheet || isSavingCell) return;
+    if (autoSaveDebounceTimerRef.current) clearTimeout(autoSaveDebounceTimerRef.current);
+
+    try {
+      setIsSavingCell(true);
+      setEditCellError(null);
+      await updateSheetCellApi(circleId, selectedSheet.id, editingCell.cellId, {
+        cellValue: editingCell.value,
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
+      setEditingCell(null);
+      loadSheetDetail(selectedSheet.id, true);
+    } catch (err: any) {
+      setEditCellError(err?.message || t.collab.updateCellError);
+    } finally {
+      setIsSavingCell(false);
+    }
+  };
+
+  const handleConfirmDeleteSheet = async () => {
+    if (!selectedSheet || isDeletingSheet) return;
+    try {
+      setIsDeletingSheet(true);
+      await deletePlanningSheetApi(circleId, selectedSheet.id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSelectedSheet(null);
+      showNotice(t.collab.planningSheetDeleted, 'success');
+      loadSheets();
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.deleteSheetError, 'error');
+    } finally {
+      setIsDeletingSheet(false);
+    }
+  };
+
+  const handleExecuteConfirm = async () => {
+    if (!confirmModal || isConfirmBusy) return;
+    setIsConfirmBusy(true);
+    try {
+      if (confirmModal.type === 'sheet') {
+        await handleConfirmDeleteSheet();
+      } else if (confirmModal.type === 'row' && confirmModal.id) {
+        await handleDeleteRow(confirmModal.id);
+      } else if (confirmModal.type === 'column' && confirmModal.id) {
+        await handleDeleteColumn(confirmModal.id);
+      }
+      setConfirmModal(null);
+    } catch {
+      // errors already shown
+    } finally {
+      setIsConfirmBusy(false);
+    }
+  };
+
+  const handleShareToChat = async () => {
+    if (!selectedSheet || isSharingSheet) return;
+    try {
+      setIsSharingSheet(true);
+      await sharePlanningSheetApi(circleId, selectedSheet.id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showNotice(t.collab.sharedSheetSuccess, 'success');
+    } catch (err: any) {
+      showNotice(err?.message || t.collab.shareSheetToChat, 'error');
+    } finally {
+      setIsSharingSheet(false);
+    }
+  };
+
+  const renderNoticeBanner = () =>
+    statusNotice ? (
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.noticeWrapper,
+          { top: selectedSheet ? headerButtonTop + 48 : topClearance + 4 },
+        ]}
+      >
+        <View
+          style={[
+            styles.noticeBanner,
+            {
+              backgroundColor: colors.surface,
+              borderColor: statusNotice.type === 'success' ? colors.sage : MOBILE_PALETTE.dangerDark,
+            },
+          ]}
+        >
+          {statusNotice.type === 'success' ? (
+            <Check size={14} color={colors.sage} />
+          ) : (
+            <X size={14} color={MOBILE_PALETTE.dangerDark} />
+          )}
+          <Text style={[styles.noticeText, { color: colors.text }]} numberOfLines={2}>
+            {statusNotice.message}
+          </Text>
+          <TouchableOpacity
+            onPress={() => setStatusNotice(null)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={t.common.close}
+          >
+            <X size={14} color={colors.subtle} />
+          </TouchableOpacity>
+        </View>
+      </View>
+    ) : null;
+
+  // Helper for preset icons on mobile
+  const renderPresetIcon = (iconName: string) => {
+    switch (iconName) {
+      case 'check-square':
+        return <CheckSquare size={13} color={colors.primary} />;
+      case 'activity':
+        return <Activity size={13} color={colors.primary} />;
+      case 'user':
+        return <User size={13} color={colors.primary} />;
+      case 'dollar-sign':
+        return <Wallet size={13} color={colors.primary} />;
+      case 'calendar':
+        return <Calendar size={13} color={colors.primary} />;
+      case 'file-text':
+        return <FileText size={13} color={colors.primary} />;
+      case 'tag':
+        return <Tag size={13} color={colors.primary} />;
+      default:
+        return <Check size={13} color={colors.primary} />;
+    }
+  };
+
+  // =========================================================================
+  // VIEW: SHEET DETAIL (CARDS / TABLE VIEW)
+  // =========================================================================
+  if (selectedSheet) {
+    const columns = selectedSheet.columns || [];
+    const rows = selectedSheet.rows || [];
+
+    return (
+      <View style={[styles.container, { backgroundColor: colors.canvas }]}>
+        {renderNoticeBanner()}
+
+        <MobileUtilityHeader
+          title={selectedSheet.title}
+          top={headerButtonTop}
+          onBack={() => {
+            setConfirmModal(null);
+            if (
+              tripExpenseNavigation?.expenseSheetId === selectedSheet.id &&
+              selectedSheet.templateType === 'expense'
+            ) {
+              const itinerary = sheets.find(
+                (sheet) => sheet.id === tripExpenseNavigation.itineraryId,
+              );
+              setSelectedSheet(itinerary ?? null);
+            } else {
+              setSelectedSheet(null);
+            }
+          }}
+          onTitlePress={() => {
+            setRenameDraft(selectedSheet.title);
+            setIsRenameSheetModalOpen(true);
+          }}
+          titleAccessibilityLabel={t.collab.renameSheet}
+          titleAccessory={<Edit3 size={13} color={colors.subtle} />}
+        >
+          {selectedSheet.templateType === 'trip' ? (
+            <MobilePill
+              accessibilityLabel={t.collab.createTripFund}
+              onPress={handleOpenOrCreateTripFund}
+              disabled={isCreatingTripFund}
+              variant="primary"
+              style={{ paddingHorizontal: 8, gap: 3 }}
+            >
+              {isCreatingTripFund ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Wallet size={14} color={colors.onPrimary} />
+              )}
+              <Text style={{ color: colors.onPrimary, fontSize: 11, fontWeight: '700' }}>
+                {t.collab.createTripFund}
+              </Text>
+            </MobilePill>
+          ) : null}
+          <MobilePill
+            accessibilityLabel={t.collab.addColumn}
+            onPress={handleOpenAddColModal}
+            style={{ paddingHorizontal: 8, gap: 3 }}
+          >
+            <Plus size={14} color={colors.text} />
+            <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>
+              {t.collab.addColumnShort}
+            </Text>
+          </MobilePill>
+          <MobilePill
+            accessibilityLabel={t.collab.addRow}
+            onPress={handleAddRow}
+            disabled={isAddingRow}
+            style={{ paddingHorizontal: 8, gap: 3 }}
+          >
+            {isAddingRow ? (
+              <ActivityIndicator size="small" color={colors.text} />
+            ) : (
+              <Plus size={14} color={colors.text} />
+            )}
+            <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>
+              {t.collab.addRowShort}
+            </Text>
+          </MobilePill>
+          <MobileUtilityIconButton
+            accessibilityLabel={t.collab.moreOptions}
+            onPress={() => setIsActionsMenuOpen((open) => !open)}
+            selected={isActionsMenuOpen}
+          >
+            <MoreVertical size={16} color={isActionsMenuOpen ? colors.onPrimary : colors.text} />
+          </MobileUtilityIconButton>
+        </MobileUtilityHeader>
+
+        {isActionsMenuOpen && (
+          <>
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={() => setIsActionsMenuOpen(false)}
+              style={styles.sheetActionsScrim}
+              accessibilityLabel={t.common.close}
+            />
+            <View
+              style={[
+                styles.sheetActionsMenu,
+                { top: headerButtonTop + 48, backgroundColor: colors.sheetBg, borderColor: colors.hairline },
+              ]}
+            >
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setViewMode((prev) => (prev === 'cards' ? 'table' : 'cards'));
+                  setIsActionsMenuOpen(false);
+                }}
+                style={styles.sheetActionItem}
+              >
+                {viewMode === 'cards' ? (
+                  <Table size={16} color={colors.text} />
+                ) : (
+                  <LayoutGrid size={16} color={colors.text} />
+                )}
+                <Text style={[styles.sheetActionText, { color: colors.text }]}>
+                  {viewMode === 'cards' ? t.collab.tableView : t.collab.cardView}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => {
+                  setIsActionsMenuOpen(false);
+                  void handleShareToChat();
+                }}
+                disabled={isSharingSheet}
+                style={styles.sheetActionItem}
+              >
+                {isSharingSheet ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Share2 size={16} color={colors.primary} />
+                )}
+                <Text style={[styles.sheetActionText, { color: colors.text }]}>
+                  {t.collab.shareSheetToChat}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => {
+                  setIsActionsMenuOpen(false);
+                  setConfirmModal({
+                    isOpen: true,
+                    type: 'sheet',
+                    title: t.collab.planningDeleteConfirmTitle,
+                    description: t.collab.deleteSheetConfirm,
+                  });
+                }}
+                style={styles.sheetActionItem}
+              >
+                <Trash2 size={16} color={colors.danger} />
+                <Text style={[styles.sheetActionText, { color: colors.danger }]}>
+                  {t.collab.deleteSheet}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+
+        {/* Content Area: Cards View (Default Mobile Ergonomics) */}
+        {viewMode === 'cards' ? (
+          <ScrollView
+            style={styles.gridContainer}
+            contentContainerStyle={{
+              paddingTop: headerButtonTop + 54,
+              paddingHorizontal: 14,
+              paddingBottom: bottomClearance + 64,
+            }}
+            showsVerticalScrollIndicator={false}
+          >
+            {rows.length === 0 ? (
+              <View style={[styles.emptyNoticeCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+                <Table size={28} color={colors.sage} />
+                <Text style={[styles.emptyNoticeTitle, { color: colors.text }]}>
+                  {t.collab.sheetEmptyRows}
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={handleAddRow}
+                  style={[styles.emptyAddRowBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Plus size={14} color={colors.onPrimary} />
+                  <Text style={[styles.emptyAddRowText, { color: colors.onPrimary }]}>
+                    {t.collab.addRow}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              rows.map((row, rIdx) => {
+                return (
+                  <View
+                    key={row.id}
+                    style={[
+                      styles.rowCard,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.hairline,
+                      },
+                    ]}
+                  >
+                    {/* Row Card Header */}
+                    <View style={styles.rowCardHeader}>
+                      <View style={styles.rowCardBadge}>
+                        <Text style={[styles.rowCardIndexText, { color: colors.subtle }]}>
+                          #{rIdx + 1}
+                        </Text>
+                      </View>
+
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t.collab.deleteRow} ${rIdx + 1}`}
+                        onPress={() =>
+                          setConfirmModal({
+                            isOpen: true,
+                            type: 'row',
+                            id: row.id,
+                            title: t.common.delete,
+                            description: t.collab.deleteRowConfirm || (getUiExt(locale).areYouSureYouWant10),
+                          })
+                        }
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={styles.rowCardDeleteBtn}
+                      >
+                        <Trash2 size={14} color={colors.subtle} />
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* Columns rendered inside Card */}
+                    <View style={styles.rowCardFields}>
+                      {columns.map((col) => {
+                        const cell = row.cells.find((c) => c.columnId === col.id);
+                        const isMemberCol = isMemberColumn(col);
+                        const colType = (col.columnType || (isMemberCol ? 'member' : 'text')) as SheetColumnType;
+                        const memberCellLabel =
+                          isMemberCol
+                            ? getExpenseMemberLabel(
+                                cell?.cellValue || '',
+                                expenseMembers,
+                                {
+                                  allParticipants: t.collab.allParticipantsLabel,
+                                  unassigned: t.collab.unassignedMember,
+                                },
+                                currentUserId,
+                                selectedSheet?.templateType === 'expense' &&
+                                  (isExpensePayerColumn(col) || isExpenseSplitColumn(col))
+                                  ? activeExpenseParticipantIds
+                                  : undefined,
+                              )
+                            : cell?.cellValue || t.collab.unassignedMember;
+
+                        // Checkbox column
+                        if (colType === 'checkbox') {
+                          const isChecked = cell?.cellValue === 'true';
+                          return (
+                            <TouchableOpacity
+                              key={col.id}
+                              activeOpacity={0.7}
+                              onPress={() => cell && handleToggleCheckbox(cell)}
+                              style={styles.rowCardCheckboxRow}
+                            >
+                              {isChecked ? (
+                                <CheckSquare size={20} color={colors.primary} />
+                              ) : (
+                                <Square size={20} color={colors.subtle} />
+                              )}
+                              <Text
+                                style={[
+                                  styles.rowCardCheckboxLabel,
+                                  {
+                                    color: isChecked ? colors.subtle : colors.text,
+                                    textDecorationLine: isChecked ? 'line-through' : 'none',
+                                  },
+                                ]}
+                              >
+                                {getColumnDisplayTitle(col)}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        }
+
+                        // Status column
+                        if (colType === 'status') {
+                          const status = cell?.cellValue || 'todo';
+                          return (
+                            <TouchableOpacity
+                              key={col.id}
+                              activeOpacity={0.7}
+                              onPress={() => cell && handleCycleStatus(cell)}
+                              style={styles.rowCardStatusRow}
+                            >
+                              <Text style={[styles.rowCardFieldLabel, { color: colors.subtle }]}>
+                                {getColumnDisplayTitle(col)}:
+                              </Text>
+                              <MobilePill
+                                size="sm"
+                                variant={
+                                  status === 'done'
+                                    ? 'success'
+                                    : status === 'in_progress'
+                                      ? 'warning'
+                                      : 'muted'
+                                }
+                              >
+                                {status === 'done'
+                                  ? t.collab.completed
+                                  : status === 'in_progress'
+                                  ? t.collab.progress
+                                  : t.collab.markUncompleted}
+                              </MobilePill>
+                            </TouchableOpacity>
+                          );
+                        }
+
+                        // Member Assignee Column
+                        if (isMemberCol) {
+                          return (
+                            <TouchableOpacity
+                              key={col.id}
+                              activeOpacity={0.7}
+                              onPress={() =>
+                                cell && openMemberPicker(cell.id, cell.cellValue || '', col)
+                              }
+                              style={styles.rowCardFieldRow}
+                            >
+                              <Text style={[styles.rowCardFieldLabel, { color: colors.subtle }]}>
+                                {getColumnDisplayTitle(col)}:
+                              </Text>
+                              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
+                                <View
+                                  style={{
+                                    width: 20,
+                                    height: 20,
+                                    borderRadius: 10,
+                                    backgroundColor: colors.wash,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  <User size={12} color={colors.primary} />
+                                </View>
+                                <Text
+                                  style={[
+                                    styles.rowCardFieldValue,
+                                    {
+                                      flex: undefined,
+                                      flexShrink: 1,
+                                      color:
+                                        memberCellLabel !== t.collab.unassignedMember
+                                          ? colors.text
+                                          : colors.subtle,
+                                      fontWeight:
+                                        memberCellLabel !== t.collab.unassignedMember
+                                          ? '600'
+                                          : 'normal',
+                                      fontStyle:
+                                        memberCellLabel !== t.collab.unassignedMember
+                                          ? 'normal'
+                                          : 'italic',
+                                    },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {memberCellLabel}
+                                </Text>
+                              </View>
+                            </TouchableOpacity>
+                          );
+                        }
+
+                        // Currency Column
+                        if (colType === 'currency') {
+                          return (
+                            <TouchableOpacity
+                              key={col.id}
+                              activeOpacity={0.7}
+                              onPress={() =>
+                                cell &&
+                                setEditingCell({
+                                  cellId: cell.id,
+                                  columnTitle: getColumnDisplayTitle(col),
+                                  columnType: 'currency',
+                                  value: cell.cellValue || '',
+                                })
+                              }
+                              style={styles.rowCardFieldRow}
+                            >
+                              <Text style={[styles.rowCardFieldLabel, { color: colors.subtle }]}>
+                                {getColumnDisplayTitle(col)}:
+                              </Text>
+                              <Text style={[styles.rowCardCurrencyText, { color: colors.primary }]}>
+                                {cell?.cellValue ? formatVnd(parseVnd(cell.cellValue)) : '0đ'}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        }
+
+                        // Text / Date / Other columns
+                        return (
+                          <TouchableOpacity
+                            key={col.id}
+                            activeOpacity={0.7}
+                            onPress={() =>
+                              cell &&
+                              setEditingCell({
+                                cellId: cell.id,
+                                columnTitle: getColumnDisplayTitle(col),
+                                columnType: colType,
+                                value: cell.cellValue || '',
+                              })
+                            }
+                            style={styles.rowCardFieldRow}
+                          >
+                            <Text style={[styles.rowCardFieldLabel, { color: colors.subtle }]}>
+                              {getColumnDisplayTitle(col)}:
+                            </Text>
+                            <Text
+                              style={[
+                                styles.rowCardFieldValue,
+                                {
+                                  color: cell?.cellValue ? colors.text : colors.subtle,
+                                  fontStyle: cell?.cellValue ? 'normal' : 'italic',
+                                },
+                              ]}
+                              numberOfLines={2}
+                            >
+                              {cell?.cellValue || '—'}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </ScrollView>
+        ) : (
+          /* Table Matrix View (Original spreadsheet grid) */
+          <ScrollView
+            style={styles.gridContainer}
+            contentContainerStyle={{
+              paddingTop: headerButtonTop + 54,
+              paddingHorizontal: 14,
+              paddingBottom: bottomClearance + 64,
+            }}
+            showsVerticalScrollIndicator={false}
+          >
+            <ScrollView horizontal showsHorizontalScrollIndicator={true}>
+              <View style={[styles.table, { borderColor: colors.hairline, backgroundColor: colors.canvas }]}>
+                {/* Header Row */}
+                <View style={[styles.tableHeaderRow, { borderBottomColor: colors.hairline, backgroundColor: colors.surface }]}>
+                  <View style={[styles.indexCell, { borderRightColor: colors.hairline }]}>
+                    <Text style={[styles.indexCellText, { color: colors.subtle }]}>#</Text>
+                  </View>
+                  {columns.map((col) => {
+                    const isDeleteColActive = activeDeleteColId === col.id;
+                    return (
+                      <TouchableOpacity
+                        key={col.id}
+                        activeOpacity={0.75}
+                        onPress={() => {
+                          setActiveDeleteRowId(null);
+                          setActiveDeleteColId((prev) => (prev === col.id ? null : col.id));
+                        }}
+                        style={[styles.headerCell, { borderRightColor: colors.hairline }]}
+                      >
+                        <View style={styles.headerCellContent}>
+                          <Text
+                            style={[styles.headerCellText, { color: colors.text }]}
+                            numberOfLines={1}
+                          >
+                            {getColumnDisplayTitle(col)}
+                          </Text>
+                          {isDeleteColActive && (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                              <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => {
+                                  setActiveDeleteColId(null);
+                                  setEditingColumn({ id: col.id, title: getColumnDisplayTitle(col) });
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${t.collab.newColumnTitlePrompt}: ${getColumnDisplayTitle(col)}`}
+                                style={styles.tableDeleteButton}
+                              >
+                                <Edit3 size={14} color={colors.primary} />
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => {
+                                  if (!selectedSheet) return;
+                                  setActiveDeleteColId(null);
+                                  const affectsExpenseSplit =
+                                    selectedSheet.templateType === 'expense' &&
+                                    (isExpensePayerColumn(col) ||
+                                      isExpenseSplitColumn(col) ||
+                                      col.columnType === 'currency');
+                                  setConfirmModal({
+                                    isOpen: true,
+                                    type: 'column',
+                                    id: col.id,
+                                    title: t.collab.deleteColumn,
+                                    description: affectsExpenseSplit
+                                      ? t.collab.deleteExpenseFormulaColumnConfirm
+                                      : t.collab.deleteColumnConfirm,
+                                  });
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${t.collab.deleteColumn}: ${getColumnDisplayTitle(col)}`}
+                                style={styles.tableDeleteButton}
+                              >
+                                <Trash2 size={14} color={colors.coral} />
+                              </TouchableOpacity>
+                            </View>
+                          )}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Data Rows */}
+                {rows.length === 0 ? (
+                  <View style={styles.emptyTableNotice}>
+                    <Text style={[styles.emptyTableText, { color: colors.subtle }]}>
+                      {t.collab.sheetEmptyRows}
+                    </Text>
+                  </View>
+                ) : (
+                  rows.map((row, rIdx) => (
+                    <View
+                      key={row.id}
+                      style={[
+                        styles.tableDataRow,
+                        {
+                          borderBottomColor: colors.hairline,
+                          backgroundColor: rIdx % 2 === 0 ? colors.canvas : colors.surface,
+                        },
+                      ]}
+                    >
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        onPress={() => {
+                          setActiveDeleteColId(null);
+                          setActiveDeleteRowId((prev) => (prev === row.id ? null : row.id));
+                        }}
+                        style={[styles.indexCell, styles.rowIndexCell, { borderRightColor: colors.hairline }]}
+                      >
+                        {activeDeleteRowId === row.id ? (
+                          <TouchableOpacity
+                            activeOpacity={0.7}
+                            onPress={() => {
+                              setActiveDeleteRowId(null);
+                              setConfirmModal({
+                                isOpen: true,
+                                type: 'row',
+                                id: row.id,
+                                title: t.collab.deleteRow,
+                                description: t.collab.deleteRowConfirm,
+                              });
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${t.collab.deleteRow} ${rIdx + 1}`}
+                            style={styles.tableDeleteButton}
+                          >
+                            <Trash2 size={15} color={colors.coral} />
+                          </TouchableOpacity>
+                        ) : (
+                          <Text style={[styles.indexCellText, { color: colors.subtle }]}>{rIdx + 1}</Text>
+                        )}
+                      </TouchableOpacity>
+                      {columns.map((col) => {
+                        const cell = row.cells.find((c) => c.columnId === col.id);
+                        const isMemberCol = isMemberColumn(col);
+                        const colType = (col.columnType || (isMemberCol ? 'member' : 'text')) as SheetColumnType;
+                        const memberCellLabel =
+                          isMemberCol
+                            ? getExpenseMemberLabel(
+                                cell?.cellValue || '',
+                                expenseMembers,
+                                {
+                                  allParticipants: t.collab.allParticipantsLabel,
+                                  unassigned: t.collab.unassignedMember,
+                                },
+                                currentUserId,
+                                selectedSheet?.templateType === 'expense' &&
+                                  (isExpensePayerColumn(col) || isExpenseSplitColumn(col))
+                                  ? activeExpenseParticipantIds
+                                  : undefined,
+                              )
+                            : cell?.cellValue || t.collab.unassignedMember;
+
+                        return (
+                          <TouchableOpacity
+                            key={col.id}
+                            activeOpacity={0.65}
+                            onPress={() => {
+                              if (!cell) return;
+                              if (colType === 'checkbox') {
+                                handleToggleCheckbox(cell);
+                              } else if (colType === 'status') {
+                                handleCycleStatus(cell);
+                              } else if (isMemberCol) {
+                                openMemberPicker(cell.id, cell.cellValue || '', col);
+                              } else {
+                                setEditingCell({
+                                  cellId: cell.id,
+                                  columnTitle: getColumnDisplayTitle(col),
+                                  columnType: colType,
+                                  value: cell.cellValue || '',
+                                });
+                              }
+                            }}
+                            style={[styles.dataCell, { borderRightColor: colors.hairline }]}
+                          >
+                            {colType === 'checkbox' ? (
+                              <View style={{ alignItems: 'center' }}>
+                                {cell?.cellValue === 'true' ? (
+                                  <CheckSquare size={16} color={colors.primary} />
+                                ) : (
+                                  <Square size={16} color={colors.subtle} />
+                                )}
+                              </View>
+                            ) : isMemberCol ? (
+                              <Text
+                                style={[
+                                  styles.dataCellText,
+                                  {
+                                    color:
+                                      memberCellLabel !== t.collab.unassignedMember
+                                        ? colors.text
+                                        : colors.subtle,
+                                    fontWeight:
+                                      memberCellLabel !== t.collab.unassignedMember
+                                        ? '600'
+                                        : 'normal',
+                                  },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {memberCellLabel}
+                              </Text>
+                            ) : (
+                              <Text
+                                style={[
+                                  styles.dataCellText,
+                                  {
+                                    color: cell?.cellValue ? colors.text : colors.subtle,
+                                    fontStyle: cell?.cellValue ? 'normal' : 'italic',
+                                  },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {colType === 'currency'
+                                  ? cell?.cellValue
+                                    ? formatVnd(parseVnd(cell.cellValue))
+                                    : '0đ'
+                                  : cell?.cellValue || '—'}
+                              </Text>
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ))
+                )}
+              </View>
+            </ScrollView>
+          </ScrollView>
+        )}
+
+        {/* Floating Bottom Glass Summary Bar (Dynamic expense & split calculation) */}
+        {sheetSummary && (() => {
+          const showTotal =
+            selectedSheet?.templateType === 'trip' ||
+            selectedSheet?.templateType === 'expense' ||
+            (sheetSummary.totalVnd || 0) > 0;
+          const showPerPerson =
+            selectedSheet?.templateType === 'expense' ||
+            selectedSheet?.templateType === 'trip';
+          const showProgress = (sheetSummary.totalCheckboxes || 0) > 0;
+          const hasMetrics = showTotal || showPerPerson || showProgress;
+
+          return (
+            <View pointerEvents="box-none" style={[styles.summaryFooterWrapper, { bottom: bottomClearance }]}>
+              <View
+                style={[
+                  styles.summaryFooterCard,
+                  {
+                    backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
+                    borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
+                  },
+                ]}
+              >
+                {hasMetrics && (
+                  <View style={styles.summaryFooterStats}>
+                    {showTotal && (
+                      <View style={styles.summaryStatItem}>
+                        <Text style={[styles.summaryStatLabel, { color: colors.subtle }]}>
+                          {selectedSheet?.templateType === 'trip'
+                            ? t.collab.totalExpected
+                            : t.collab.totalExpense}
+                          :
+                        </Text>
+                        <Text style={[styles.summaryStatValue, { color: colors.primary }]}>
+                          {formatVnd(sheetSummary.totalVnd || 0)}
+                        </Text>
+                      </View>
+                    )}
+
+                    {selectedSheet?.templateType === 'expense' && (
+                      <View style={styles.summaryStatItem}>
+                        <Text style={[styles.summaryStatLabel, { color: colors.subtle }]}>
+                          {t.collab.perPerson}:
+                        </Text>
+                        <Text style={[styles.summaryStatValue, { color: colors.text }]}>
+                          {formatVnd(sheetSummary.splitPerPerson || 0)}
+                        </Text>
+                      </View>
+                    )}
+
+                    {selectedSheet?.templateType === 'trip' && (
+                      <View style={styles.summaryStatItem}>
+                        <Text style={[styles.summaryStatLabel, { color: colors.subtle }]}>
+                          {t.collab.perPerson}:
+                        </Text>
+                        <Text style={[styles.summaryStatValue, { color: colors.text }]}>
+                          {formatVnd(tripExpectedPerPerson)}
+                        </Text>
+                      </View>
+                    )}
+
+                    {showProgress && (
+                      <View style={styles.summaryStatItem}>
+                        <View style={[styles.progressBarTrack, { backgroundColor: colors.hairline }]}>
+                          <View
+                            style={[
+                              styles.progressBarFill,
+                              {
+                                width: `${sheetSummary.completionPercent || 0}%`,
+                                backgroundColor: colors.primary,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <Text style={[styles.summaryProgressText, { color: colors.subtle }]}>
+                          {sheetSummary.completedCheckboxes || 0}/{sheetSummary.totalCheckboxes || 0} ({sheetSummary.completionPercent || 0}%)
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {selectedSheet && (
+                  <View
+                    style={[
+                      styles.summaryFooterActions,
+                      hasMetrics && {
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderTopColor: colors.hairline,
+                        paddingTop: 8,
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      onPress={openExpenseParticipantPicker}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.collab.selectPlanningParticipants}
+                      style={[
+                        styles.summaryFooterAction,
+                        {
+                          flex: 1,
+                          justifyContent: 'center',
+                          borderColor: colors.hairline,
+                          backgroundColor: colors.wash,
+                        },
+                      ]}
+                    >
+                      <Users size={14} color={colors.primary} />
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.summaryFooterActionText, { color: colors.text }]}
+                      >
+                        {t.collab.expenseParticipants} ({activeExpenseParticipantIds.length})
+                      </Text>
+                    </TouchableOpacity>
+
+                    {selectedSheet.templateType === 'expense' && (
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        onPress={() => openSettlementDetails(selectedSheet)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t.collab.viewSettlementDetails}
+                        style={[
+                          styles.summaryFooterAction,
+                          {
+                            flex: 1,
+                            justifyContent: 'center',
+                            borderColor: colors.primary,
+                            backgroundColor: colors.primary,
+                          },
+                        ]}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.summaryFooterActionText, { color: colors.onPrimary }]}
+                        >
+                          {t.collab.viewSettlementDetails}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+              </View>
+            </View>
+          );
+        })()}
+
+        {/* Modal: Edit Cell Value with Auto-save */}
+        <MobileUtilitySheetModal
+          visible={!!editingCell}
+          heightPreset="half"
+          title={editingCell?.columnTitle || ''}
+          submitLabel={t.common.save}
+          onClose={() => setEditingCell(null)}
+          onSubmit={handleSaveCellModal}
+          isSubmitting={isSavingCell}
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 16,
+            }}
+          >
+            <Text style={[styles.inputLabel, { color: colors.subtle }]}>
+              {t.collab.editCellHint}
+            </Text>
+            <TextInput
+              value={editingCell?.value || ''}
+              onChangeText={handleCellTextChange}
+              onBlur={handleSaveCellModal}
+              keyboardType={editingCell?.columnType === 'currency' ? 'numeric' : 'default'}
+              placeholder={t.collab.editCellHint}
+              placeholderTextColor={colors.subtle}
+              autoFocus
+              style={[
+                styles.input,
+                {
+                  color: colors.text,
+                  borderColor: colors.hairline,
+                  backgroundColor: colors.canvas,
+                },
+              ]}
+            />
+
+            {editCellError && (
+              <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
+                {editCellError}
+              </Text>
+            )}
+          </View>
+        </MobileUtilitySheetModal>
+
+        {/* Member picker */}
+        <MobileUtilitySheetModal
+          visible={!!memberPickerCell}
+          heightPreset="half"
+          title={
+            memberPickerCell?.mode === 'multiple'
+              ? memberPickerCell.multipleTitle
+              : t.collab.selectMemberPrompt
+          }
+          submitLabel={memberPickerCell?.mode === 'multiple' ? t.common.save : undefined}
+          onClose={() => setMemberPickerCell(null)}
+          onSubmit={memberPickerCell?.mode === 'multiple' ? saveMemberPickerSelection : undefined}
+          submitDisabled={
+            memberPickerCell?.mode === 'multiple' && !memberPickerCell.selectedMemberIds.length
+          }
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+              borderWidth: 1,
+              borderRadius: 16,
+              overflow: 'hidden',
+            }}
+          >
+                {memberPickerCell?.mode === 'multiple' ? (
+                  <>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() =>
+                        setMemberPickerCell({
+                          ...memberPickerCell,
+                          selectedMemberIds: activeExpenseParticipantIds,
+                        })
+                      }
+                      accessibilityRole="checkbox"
+                      accessibilityState={{
+                        checked:
+                          activeExpenseParticipantIds.length > 0 &&
+                          memberPickerCell.selectedMemberIds.length ===
+                            activeExpenseParticipantIds.length &&
+                          activeExpenseParticipantIds.every((memberId) =>
+                            memberPickerCell.selectedMemberIds.includes(memberId),
+                          ),
+                      }}
+                      style={[
+                        styles.memberPickerRow,
+                        { borderBottomColor: colors.hairline, backgroundColor: colors.wash },
+                      ]}
+                    >
+                      {activeExpenseParticipantIds.length > 0 &&
+                      memberPickerCell.selectedMemberIds.length ===
+                        activeExpenseParticipantIds.length &&
+                      activeExpenseParticipantIds.every((memberId) =>
+                        memberPickerCell.selectedMemberIds.includes(memberId),
+                      ) ? (
+                        <CheckSquare size={18} color={colors.primary} />
+                      ) : (
+                        <Users size={16} color={colors.primary} />
+                      )}
+                      <Text style={[styles.memberNameText, { color: colors.text, fontWeight: '700' }]}>
+                        {t.collab.splitAllLabel}
+                      </Text>
+                    </TouchableOpacity>
+                    {expenseMembers
+                      .filter((member) => activeExpenseParticipantIds.includes(member.id))
+                      .map((member) => {
+                        const isSelected = memberPickerCell.selectedMemberIds.includes(member.id);
+                        return (
+                          <TouchableOpacity
+                            key={member.id}
+                            activeOpacity={0.7}
+                            onPress={() => toggleMemberPickerSelection(member.id)}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: isSelected }}
+                            style={[styles.memberPickerRow, { borderBottomColor: colors.hairline }]}
+                          >
+                            {isSelected ? (
+                              <CheckSquare size={18} color={colors.primary} />
+                            ) : (
+                              <Square size={18} color={colors.subtle} />
+                            )}
+                            <Text style={[styles.memberNameText, { color: colors.text }]}>
+                              {member.displayName}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                  </>
+                ) : (
+                  <>
+                    {!memberPickerCell?.isPayer && (
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={() => handleSelectMember(t.collab.allMembersLabel)}
+                        style={[
+                          styles.memberPickerRow,
+                          { borderBottomColor: colors.hairline, backgroundColor: colors.wash },
+                        ]}
+                      >
+                        <Users size={16} color={colors.primary} />
+                        <Text style={[styles.memberNameText, { color: colors.text, fontWeight: '700' }]}>
+                          {t.collab.allMembersLabel}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => handleSelectMember('')}
+                      style={[styles.memberPickerRow, { borderBottomColor: colors.hairline }]}
+                    >
+                      <X size={16} color={colors.subtle} />
+                      <Text style={[styles.memberNameText, { color: colors.subtle }]}>
+                        {t.collab.unassignedMember}
+                      </Text>
+                    </TouchableOpacity>
+                    {expenseMembers
+                      .filter(
+                        (member) =>
+                          memberPickerCell?.availableMemberIds.includes(member.id) ?? false,
+                      )
+                      .map((member) => (
+                      <TouchableOpacity
+                        key={member.id}
+                        activeOpacity={0.7}
+                        onPress={() => handleSelectMember(member.id)}
+                        style={[styles.memberPickerRow, { borderBottomColor: colors.hairline }]}
+                      >
+                        {memberPickerCell?.selectedMemberIds.includes(member.id) ? (
+                          <Check size={18} color={colors.primary} />
+                        ) : (
+                          <User size={18} color={colors.subtle} />
+                        )}
+                        <Text style={[styles.memberNameText, { color: colors.text }]}>
+                          {member.displayName}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </>
+                )}
+          </View>
+        </MobileUtilitySheetModal>
+
+        <MobileUtilitySheetModal
+          visible={isExpenseParticipantsOpen}
+          heightPreset="half"
+          title={t.collab.selectPlanningParticipants}
+          submitLabel={t.common.save}
+          onClose={() => setIsExpenseParticipantsOpen(false)}
+          onSubmit={saveExpenseParticipants}
+          isSubmitting={isSavingParticipants}
+          submitDisabled={
+            expenseMembers.length === 0 || participantDraftIds.length === 0
+          }
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+              borderWidth: 1,
+              borderRadius: 16,
+              overflow: 'hidden',
+            }}
+          >
+                {isLoadingMembers && expenseMembers.length === 0 ? (
+                  <View style={styles.memberPickerEmptyState}>
+                    <ActivityIndicator size="small" color={colors.primary} />
+                    <Text style={[styles.memberPickerStatusText, { color: colors.subtle }]}>
+                      {t.collab.expenseMembersLoading}
+                    </Text>
+                  </View>
+                ) : membersLoadError ? (
+                  <View style={styles.memberPickerEmptyState}>
+                    <Text style={[styles.memberPickerStatusText, { color: colors.coral }]}>
+                      {membersLoadError}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={loadMembers}
+                      accessibilityRole="button"
+                      style={styles.memberPickerRetry}
+                    >
+                      <Text style={[styles.memberPickerRetryText, { color: colors.primary }]}>
+                        {t.collab.retryExpenseMembers}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : expenseMembers.length === 0 ? (
+                  <View style={styles.memberPickerEmptyState}>
+                    <Text style={[styles.memberPickerStatusText, { color: colors.subtle }]}>
+                      {t.collab.expenseMembersEmpty}
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() =>
+                        setParticipantDraftIds(
+                          expenseMembers.every((member) =>
+                            participantDraftIds.includes(member.id),
+                          )
+                            ? []
+                            : expenseMembers.map((member) => member.id),
+                        )
+                      }
+                      accessibilityRole="checkbox"
+                      accessibilityState={{
+                        checked: expenseMembers.every((member) =>
+                          participantDraftIds.includes(member.id),
+                        ),
+                      }}
+                      style={[
+                        styles.memberPickerRow,
+                        { borderBottomColor: colors.hairline, backgroundColor: colors.wash },
+                      ]}
+                    >
+                      <Users size={18} color={colors.primary} />
+                      <Text style={[styles.memberNameText, { color: colors.text, fontWeight: '700' }]}>
+                        {t.collab.allParticipantsLabel}
+                      </Text>
+                      {expenseMembers.every((member) =>
+                        participantDraftIds.includes(member.id),
+                      ) ? (
+                        <CheckSquare size={18} color={colors.primary} />
+                      ) : (
+                        <Square size={18} color={colors.subtle} />
+                      )}
+                    </TouchableOpacity>
+                    {expenseMembers.map((member) => {
+                      const isSelected = participantDraftIds.includes(member.id);
+                      return (
+                        <TouchableOpacity
+                          key={member.id}
+                          activeOpacity={0.7}
+                          onPress={() =>
+                            setParticipantDraftIds((current) =>
+                              current.includes(member.id)
+                                ? current.filter((id) => id !== member.id)
+                                : [...current, member.id],
+                            )
+                          }
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: isSelected }}
+                          style={[styles.memberPickerRow, { borderBottomColor: colors.hairline }]}
+                        >
+                          {isSelected ? (
+                            <CheckSquare size={18} color={colors.primary} />
+                          ) : (
+                            <Square size={18} color={colors.subtle} />
+                          )}
+                          <Text style={[styles.memberNameText, { color: colors.text }]}>
+                            {member.displayName}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </>
+                )}
+          </View>
+        </MobileUtilitySheetModal>
+
+        <MobileUtilitySheetModal
+          visible={!!settlementSheet}
+          heightPreset="half"
+          title={t.collab.settlementTitle}
+          submitLabel={t.common.close}
+          onClose={closeSettlementDetails}
+          onSubmit={closeSettlementDetails}
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 16,
+            }}
+          >
+            <Text style={[styles.inputLabel, { color: colors.subtle, marginBottom: 8 }]}>
+              {t.collab.settlementDesc}
+            </Text>
+              {settlementEntries.length === 0 ? (
+                <Text style={[styles.settlementEmptyText, { color: colors.subtle }]}>
+                  {t.collab.settlementNoParticipants}
+                </Text>
+              ) : (
+                <View style={{ gap: 12 }}>
+                  {settlementEntries.map((entry) => {
+                    const balanceColor =
+                      entry.balance > 0
+                        ? colors.success
+                        : entry.balance < 0
+                        ? colors.coral
+                        : colors.subtle;
+                    const balanceBg =
+                      entry.balance > 0
+                        ? 'rgba(16, 185, 129, 0.14)'
+                        : entry.balance < 0
+                        ? 'rgba(239, 68, 68, 0.14)'
+                        : colors.wash;
+                    return (
+                      <View
+                        key={entry.memberId}
+                        style={{
+                          backgroundColor: colors.canvas,
+                          borderColor: colors.hairline,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderRadius: 14,
+                          padding: 12,
+                          gap: 10,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <Text numberOfLines={1} style={[styles.settlementPersonName, { color: colors.text, flex: 1 }]}>
+                            {entry.displayName}
+                          </Text>
+                          <View
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 4,
+                              borderRadius: 999,
+                              backgroundColor: balanceBg,
+                            }}
+                          >
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: balanceColor }}>
+                              {entry.balance > 0 ? `+${formatVnd(entry.balance)}` : formatVnd(entry.balance)}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                          <View
+                            style={{
+                              flex: 1,
+                              backgroundColor: colors.surface,
+                              borderRadius: 10,
+                              padding: 8,
+                            }}
+                          >
+                            <Text style={[styles.settlementColumnLabel, { color: colors.subtle }]}>
+                              {t.collab.settlementPaid}
+                            </Text>
+                            <Text style={[styles.settlementValue, { color: colors.text, marginTop: 2 }]}>
+                              {formatVnd(entry.paid)}
+                            </Text>
+                          </View>
+                          <View
+                            style={{
+                              flex: 1,
+                              backgroundColor: colors.surface,
+                              borderRadius: 10,
+                              padding: 8,
+                            }}
+                          >
+                            <Text style={[styles.settlementColumnLabel, { color: colors.subtle }]}>
+                              {t.collab.settlementShare}
+                            </Text>
+                            <Text style={[styles.settlementValue, { color: colors.text, marginTop: 2 }]}>
+                              {formatVnd(entry.share)}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={[styles.settlementNotes, { backgroundColor: colors.surface, marginTop: 0 }]}>
+                          <Text style={[styles.settlementColumnLabel, { color: colors.subtle }]}>
+                            {t.collab.settlementNotes}
+                          </Text>
+                          <TextInput
+                            accessibilityLabel={`${t.collab.settlementNotes}: ${entry.displayName}`}
+                            value={settlementNotesDraft[entry.memberId] ?? entry.notes}
+                            onChangeText={(text) => updateSettlementNote(entry.memberId, text)}
+                            multiline
+                            textAlignVertical="top"
+                            style={[
+                              styles.settlementNoteInput,
+                              { color: colors.text, borderColor: colors.hairline },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+              {isSavingSettlementNotes || settlementNotesSaveError || settlementNotesSaved ? (
+                <Text
+                  accessibilityRole={settlementNotesSaveError ? 'alert' : 'text'}
+                  style={[
+                    styles.settlementSaveStatus,
+                    {
+                      color: settlementNotesSaveError ? colors.coral : colors.subtle,
+                    },
+                  ]}
+                >
+                  {settlementNotesSaveError ||
+                    (isSavingSettlementNotes ? t.common.loading : t.collab.autoSaved)}
+                </Text>
+              ) : null}
+          </View>
+        </MobileUtilitySheetModal>
+
+        {/* Modal: Rename Sheet Title (CRUD Sheet Update) */}
+        <MobileUtilitySheetModal
+          visible={isRenameSheetModalOpen}
+          heightPreset="half"
+          title={t.collab.renameSheet || (getUiExt(locale).renamePlanningSheet)}
+          submitLabel={t.common.save}
+          onClose={() => setIsRenameSheetModalOpen(false)}
+          onSubmit={handleSaveRenameSheet}
+          isSubmitting={isRenaming}
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 16,
+            }}
+          >
+            <Text style={[styles.inputLabel, { color: colors.subtle }]}>
+              {t.collab.sheetTitlePlaceholder}
+            </Text>
+            <TextInput
+              value={renameDraft}
+              onChangeText={setRenameDraft}
+              autoFocus
+              placeholderTextColor={colors.subtle}
+              style={[
+                styles.input,
+                {
+                  color: colors.text,
+                  borderColor: colors.hairline,
+                  backgroundColor: colors.canvas,
+                },
+              ]}
+            />
+          </View>
+        </MobileUtilitySheetModal>
+
+        {/* Modal: Add Column with Preset Choices (Apple Sheet) */}
+        <MobileUtilitySheetModal
+          visible={isAddColumnModalOpen}
+          title={t.collab.addColumn}
+          submitLabel={t.collab.addColumn}
+          onClose={() => setIsAddColumnModalOpen(false)}
+          onSubmit={handleAddColumn}
+          isSubmitting={isAddingCol}
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 16,
+            }}
+          >
+            {/* Preset Column Choices Grid */}
+            <Text style={[styles.inputLabel, { color: colors.subtle, marginBottom: 8 }]}>
+              {t.collab.presetColumnsLabel || (getUiExt(locale).presetColumns)}
+            </Text>
+            <View style={styles.presetGrid}>
+              {PRESET_COLUMNS.map((preset) => {
+                const isSelected = selectedPresetId === preset.id;
+                const presetLabel = locale === 'vi' ? preset.defaultTitle : preset.enTitle;
+                return (
+                  <TouchableOpacity
+                    key={preset.id}
+                    activeOpacity={0.7}
+                    onPress={() => handleSelectPreset(preset)}
+                    style={[
+                      styles.presetChip,
+                      {
+                        backgroundColor: isSelected
+                          ? isDark
+                            ? 'rgba(16,185,129,0.2)'
+                            : 'rgba(16,185,129,0.1)'
+                          : colors.canvas,
+                        borderColor: isSelected ? colors.primary : colors.hairline,
+                      },
+                    ]}
+                  >
+                    {renderPresetIcon(preset.iconName)}
+                    <Text
+                      style={[
+                        styles.presetChipText,
+                        {
+                          color: isSelected ? colors.primary : colors.text,
+                          fontWeight: isSelected ? '700' : '500',
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {presetLabel}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.inputLabel, { color: colors.subtle, marginTop: 12 }]}>
+              {t.collab.newColumnTitlePrompt}
+            </Text>
+            <TextInput
+              value={newColumnTitle}
+              onChangeText={setNewColumnTitle}
+              placeholder={t.collab.columnTitlePlaceholder}
+              placeholderTextColor={colors.subtle}
+              style={[
+                styles.input,
+                {
+                  color: colors.text,
+                  borderColor: colors.hairline,
+                  backgroundColor: colors.canvas,
+                },
+              ]}
+            />
+
+            {addColError && (
+              <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
+                {addColError}
+              </Text>
+            )}
+          </View>
+        </MobileUtilitySheetModal>
+
+        <MobileUtilitySheetModal
+          visible={!!editingColumn}
+          heightPreset="half"
+          title={t.collab.newColumnTitlePrompt}
+          submitLabel={t.common.save}
+          onClose={() => setEditingColumn(null)}
+          onSubmit={handleSaveRenameColumn}
+          isSubmitting={isRenamingColumn}
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 16,
+            }}
+          >
+            <Text style={[styles.inputLabel, { color: colors.subtle }]}>
+              {t.collab.newColumnTitlePrompt}
+            </Text>
+            <TextInput
+              value={editingColumn?.title || ''}
+              onChangeText={(text) =>
+                setEditingColumn((prev) => (prev ? { ...prev, title: text } : null))
+              }
+              placeholder={t.collab.columnTitlePlaceholder}
+              placeholderTextColor={colors.subtle}
+              style={[
+                styles.input,
+                {
+                  color: colors.text,
+                  borderColor: colors.hairline,
+                  backgroundColor: colors.canvas,
+                },
+              ]}
+            />
+          </View>
+        </MobileUtilitySheetModal>
+
+        <MobileConfirmModal
+          visible={!!confirmModal?.isOpen}
+          onClose={() => setConfirmModal(null)}
+          onConfirm={handleExecuteConfirm}
+          title={confirmModal?.title || ''}
+          description={confirmModal?.description}
+          confirmLabel={t.common.delete}
+          variant="danger"
+          isLoading={isConfirmBusy || isDeletingSheet}
+        />
+      </View>
+    );
+  }
+
+  // =========================================================================
+  // VIEW: LIST OF PLANNING SHEETS
+  // =========================================================================
+  return (
+    <View style={[styles.container, { backgroundColor: colors.canvas }]}>
+      {renderNoticeBanner()}
+
+      <MobileUtilityHeader
+        title={t.collab.planningTitle}
+        onBack={onBack}
+        top={headerButtonTop}
+      />
+
+      {/* Sheet List (scroll-under) */}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{
+          paddingTop: headerButtonTop + 50,
+          paddingHorizontal: 16,
+          paddingBottom: bottomClearance + 64,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+
+        {isLoading ? (
+          <MobileLoadingIndicator label={t.common.loading} style={styles.loadingContainer} />
+        ) : sheets.length === 0 ? (
+          <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+            <FileSpreadsheet size={40} color={colors.sage} />
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              {t.collab.sheetEmptyTitle}
+            </Text>
+            <Text style={[styles.emptyDesc, { color: colors.subtle }]}>
+              {t.collab.sheetEmptyDesc}
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={handleOpenCreateModal}
+              style={[styles.emptyBtn, { backgroundColor: colors.primary }]}
+            >
+              <Plus size={15} color={colors.onPrimary} />
+              <Text style={[styles.emptyBtnText, { color: colors.onPrimary }]}>
+                {t.collab.createFirstSheet}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.sheetList}>
+            {sheets.map((sheet) => {
+              const selectedParticipantIds = new Set(
+                getExpenseParticipantIds(sheet.metadata, expenseMembers),
+              );
+              const sheetParticipants = members.filter((member) =>
+                selectedParticipantIds.has(member.userId),
+              );
+              const participantCountLabel = t.collab.planningParticipantCount.replace(
+                '{count}',
+                String(sheetParticipants.length),
+              );
+
+              return (
+                <TouchableOpacity
+                  key={sheet.id}
+                  activeOpacity={0.75}
+                  onPress={() => setSelectedSheet(sheet)}
+                  style={[
+                    styles.sheetCard,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.hairline,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.sheetCardTitle, { color: colors.text }]} numberOfLines={1}>
+                    {sheet.title}
+                  </Text>
+
+                  {sheetParticipants.length > 0 && (
+                    <View
+                      accessible
+                      accessibilityLabel={participantCountLabel}
+                      style={styles.sheetParticipantsRow}
+                    >
+                      <View style={styles.sheetParticipantAvatars}>
+                        {sheetParticipants.slice(0, 4).map((member, index) => {
+                          const displayName =
+                            member.nickname ||
+                            member.user?.profile?.displayName ||
+                            member.user?.username ||
+                            t.collab.memberDefault;
+                          const avatarUrl = member.user?.profile?.avatarUrl;
+
+                          return (
+                            <Avatar
+                              key={member.userId}
+                              name={displayName}
+                              src={avatarUrl}
+                              size={26}
+                              style={[
+                                styles.sheetParticipantAvatar,
+                                {
+                                  borderColor: colors.surface,
+                                  marginLeft: index === 0 ? 0 : -7,
+                                },
+                              ]}
+                            />
+                          );
+                        })}
+                      </View>
+                      <Text style={[styles.sheetParticipantCount, { color: colors.subtle }]}>
+                        {participantCountLabel}
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={[styles.sheetCardFooter, { borderTopColor: colors.hairline }]}>
+                    <Text style={[styles.sheetCreator, { color: colors.subtle }]}>
+                      {sheet.creator?.user?.profile?.displayName || t.collab.memberDefault}
+                    </Text>
+                    <Text style={[styles.sheetDate, { color: colors.subtle }]}>
+                      {new Date(sheet.createdAt).toLocaleDateString(dateLocale)}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+
+      <MobileUtilityFab
+        label={t.collab.createSheet}
+        onPress={handleOpenCreateModal}
+        bottom={bottomClearance}
+      />
+
+      {/* Modal: Create Sheet with Template Picker (Apple Sheet) */}
+      <MobileUtilitySheetModal
+        visible={isCreateModalOpen}
+        title={t.collab.createSheet}
+        submitLabel={t.collab.createSheet}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={handleCreateSheet}
+        isSubmitting={isCreating}
+      >
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderColor: colors.hairline,
+            borderWidth: 1,
+            borderRadius: 16,
+            padding: 16,
+          }}
+        >
+          <Text style={[styles.inputLabel, { color: colors.subtle }]}>
+            {t.collab.selectTemplate}
+          </Text>
+
+          {/* Template selector pills */}
+          <View style={styles.templatePickerGrid}>
+            {(['expense', 'task', 'trip', 'packing', 'custom'] as PlanningTemplateType[]).map(
+              (tpl) => {
+                const isSelected = selectedTemplate === tpl;
+                const label =
+                  tpl === 'expense'
+                    ? t.collab.templateExpenseTitle
+                    : tpl === 'packing'
+                    ? t.collab.templatePackingTitle
+                    : tpl === 'trip'
+                    ? t.collab.templateTripTitle
+                    : tpl === 'task'
+                    ? t.collab.templateTaskTitle
+                    : t.collab.templateCustomTitle;
+
+                return (
+                  <TouchableOpacity
+                    key={tpl}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      const currentTitle = newTitle.trim();
+                      setSelectedTemplate(tpl);
+                      if (
+                        !currentTitle ||
+                        currentTitle === getTemplateDefaultTitle(selectedTemplate)
+                      ) {
+                        setNewTitle(getTemplateDefaultTitle(tpl));
+                      }
+                    }}
+                    style={[
+                      styles.templatePill,
+                      {
+                        backgroundColor: isSelected
+                          ? isDark
+                            ? 'rgba(16,185,129,0.2)'
+                            : 'rgba(16,185,129,0.1)'
+                          : colors.canvas,
+                        borderColor: isSelected ? colors.primary : colors.hairline,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.templatePillText,
+                        {
+                          color: isSelected ? colors.primary : colors.text,
+                          fontWeight: isSelected ? '700' : '500',
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              },
+            )}
+          </View>
+
+          <Text style={[styles.inputLabel, { color: colors.subtle, marginTop: 12 }]}>
+            {t.collab.sheetTitlePlaceholder}
+          </Text>
+          <TextInput
+            value={newTitle}
+            onChangeText={setNewTitle}
+            placeholder={
+              getTemplateDefaultTitle(selectedTemplate) || t.collab.sheetTitlePlaceholder
+            }
+            placeholderTextColor={colors.subtle}
+            style={[
+              styles.input,
+              {
+                color: colors.text,
+                borderColor: colors.hairline,
+                backgroundColor: colors.canvas,
+              },
+            ]}
+          />
+
+          {createError && (
+            <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
+              {createError}
+            </Text>
+          )}
+        </View>
+      </MobileUtilitySheetModal>
+
+      {/* Shared Mobile Confirmation Modal */}
+      <MobileConfirmModal
+        visible={!!confirmModal?.isOpen}
+        onClose={() => setConfirmModal(null)}
+        onConfirm={handleExecuteConfirm}
+        title={confirmModal?.title || ''}
+        description={confirmModal?.description}
+        confirmLabel={t.common.delete}
+        variant="danger"
+        isLoading={isConfirmBusy || isDeletingSheet}
+      />
+    </View>
+  );
+};
+
+const createStyles = (colors: ColorTheme, isDark: boolean) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    sheetActionsScrim: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 50,
+    },
+    sheetActionsMenu: {
+      position: 'absolute',
+      right: 14,
+      zIndex: 60,
+      width: 220,
+      padding: 6,
+      borderRadius: 16,
+      borderWidth: 1,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.14,
+      shadowRadius: 12,
+      elevation: 8,
+    },
+    sheetActionItem: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 11,
+      borderRadius: 11,
+    },
+    sheetActionText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    noticeWrapper: {
+      position: 'absolute',
+      left: 16,
+      right: 16,
+      zIndex: 50,
+      alignItems: 'center',
+    },
+    noticeBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      width: '100%',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 6,
+      elevation: 3,
+    },
+    noticeText: {
+      fontSize: 12,
+      fontWeight: '600',
+      flex: 1,
+    },
+    headingTitle: {
+      fontSize: 22,
+      fontWeight: '800',
+      letterSpacing: -0.3,
+    },
+    headingSubtitle: {
+      fontSize: 13,
+      marginTop: 4,
+      marginBottom: 20,
+    },
+    loadingContainer: {
+      paddingVertical: 40,
+      alignItems: 'center',
+    },
+    emptyCard: {
+      borderWidth: 1,
+      borderRadius: 16,
+      padding: 24,
+      alignItems: 'center',
+      marginTop: 20,
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      marginTop: 12,
+    },
+    emptyDesc: {
+      fontSize: 12,
+      textAlign: 'center',
+      marginTop: 6,
+      marginBottom: 16,
+      lineHeight: 18,
+    },
+    emptyBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 999,
+    },
+    emptyBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    sheetList: {
+      gap: 12,
+    },
+    sheetCard: {
+      borderRadius: 16,
+      padding: 14,
+      borderWidth: 1,
+      gap: 10,
+    },
+    sheetCardTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    sheetParticipantsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 10,
+      marginBottom: 2,
+    },
+    sheetParticipantAvatars: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    sheetParticipantAvatar: {
+      borderWidth: 2,
+    },
+    sheetParticipantCount: {
+      fontSize: 11,
+      fontWeight: '500',
+    },
+    sheetCardFooter: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      borderTopWidth: StyleSheet.hairlineWidth,
+      marginTop: 10,
+      paddingTop: 8,
+    },
+    sheetCreator: {
+      fontSize: 11,
+    },
+    sheetDate: {
+      fontSize: 11,
+    },
+    fab: {
+      position: 'absolute',
+      right: 18,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 18,
+      height: 44,
+      borderRadius: 999,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.35 : 0.22,
+      shadowRadius: 8,
+      elevation: 4,
+      zIndex: 20,
+    },
+    fabText: {
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    gridContainer: {
+      flex: 1,
+    },
+    // Row Card Styles
+    rowCard: {
+      borderWidth: 1,
+      borderRadius: webUserRadius.surface,
+      padding: 12,
+      marginBottom: 10,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 3,
+      elevation: 1,
+    },
+    rowCardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    rowCardBadge: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    rowCardIndexText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    rowCardDeleteBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    rowCardDeleteConfirm: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    rowCardDeleteConfirmBtn: {
+      backgroundColor: MOBILE_PALETTE.dangerDark,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    rowCardDeleteConfirmText: {
+      color: MOBILE_PALETTE.white,
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    rowCardCancelBtn: {
+      paddingHorizontal: 6,
+      paddingVertical: 3,
+    },
+    rowCardCancelText: {
+      fontSize: 10,
+      fontWeight: '600',
+    },
+    rowCardFields: {
+      gap: 6,
+    },
+    rowCardCheckboxRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 4,
+    },
+    rowCardCheckboxLabel: {
+      fontSize: 14,
+      fontWeight: '600',
+      flex: 1,
+    },
+    rowCardStatusRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 3,
+    },
+    rowCardFieldRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 4,
+      gap: 8,
+    },
+    rowCardFieldLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    rowCardFieldValue: {
+      fontSize: 13,
+      flex: 1,
+      textAlign: 'right',
+    },
+    rowCardCurrencyText: {
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    emptyNoticeCard: {
+      borderWidth: 1,
+      borderRadius: webUserRadius.surface,
+      padding: 24,
+      alignItems: 'center',
+      marginTop: 20,
+    },
+    emptyNoticeTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      marginTop: 10,
+      marginBottom: 12,
+    },
+    emptyAddRowBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 999,
+    },
+    emptyAddRowText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    // Summary Footer Card
+    summaryFooterWrapper: {
+      position: 'absolute',
+      left: 14,
+      right: 14,
+      zIndex: 25,
+    },
+    summaryFooterCard: {
+      borderRadius: 16,
+      borderWidth: StyleSheet.hairlineWidth,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      gap: 10,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.12,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    summaryFooterStats: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      flex: 1,
+      flexWrap: 'wrap',
+    },
+    summaryFooterActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    summaryFooterAction: {
+      minHeight: 40,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    summaryFooterActionText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    summaryStatItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    summaryStatLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    summaryStatValue: {
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    progressBarTrack: {
+      width: 50,
+      height: 5,
+      borderRadius: 999,
+      overflow: 'hidden',
+    },
+    progressBarFill: {
+      height: '100%',
+      borderRadius: 999,
+    },
+    summaryProgressText: {
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    // Table Grid
+    table: {
+      borderWidth: 1,
+      borderRadius: webUserRadius.button,
+      overflow: 'hidden',
+    },
+    headerCellContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+    },
+    tableDeleteButton: {
+      width: 44,
+      height: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    rowIndexCell: {
+      flexDirection: 'row',
+      gap: 2,
+    },
+    tableHeaderRow: {
+      flexDirection: 'row',
+      borderBottomWidth: 1,
+    },
+    tableDataRow: {
+      flexDirection: 'row',
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    indexCell: {
+      width: 68,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerCell: {
+      width: 140,
+      paddingVertical: 10,
+      paddingHorizontal: 10,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      justifyContent: 'center',
+    },
+    headerCellText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    dataCell: {
+      width: 140,
+      minHeight: 44,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      justifyContent: 'center',
+    },
+    dataCellText: {
+      fontSize: 12,
+    },
+    indexCellText: {
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    emptyTableNotice: {
+      padding: 28,
+      alignItems: 'center',
+      minWidth: 320,
+    },
+    emptyTableText: {
+      fontSize: 12,
+      textAlign: 'center',
+    },
+    // Modals
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 20,
+    },
+    modalCard: {
+      borderRadius: webUserRadius.surface,
+      borderWidth: 1,
+      padding: 20,
+      width: '100%',
+      maxWidth: 360,
+    },
+    modalHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 14,
+      gap: 8,
+    },
+    modalTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      flex: 1,
+    },
+    templatePickerGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginBottom: 6,
+    },
+    templatePill: {
+      borderWidth: 1,
+      borderRadius: 999,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    templatePillText: {
+      fontSize: 11,
+    },
+    presetGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginBottom: 8,
+    },
+    presetChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      borderWidth: 1,
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+    },
+    presetChipText: {
+      fontSize: 11,
+    },
+    memberPickerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    memberPickerEmptyState: {
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 24,
+      paddingHorizontal: 12,
+    },
+    memberPickerStatusText: {
+      fontSize: 13,
+      textAlign: 'center',
+    },
+    memberPickerRetry: {
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: 12,
+    },
+    memberPickerRetryText: {
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    modalCloseButton: {
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    settlementEmptyText: {
+      fontSize: 13,
+      lineHeight: 19,
+      paddingVertical: 16,
+    },
+    settlementColumnsHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      paddingVertical: 8,
+      paddingHorizontal: 2,
+    },
+    settlementColumnLabel: {
+      fontSize: 10,
+      fontWeight: '600',
+    },
+    settlementPersonRow: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      paddingVertical: 12,
+      gap: 8,
+    },
+    settlementPersonName: {
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    settlementValuesRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    settlementValueCell: {
+      flex: 1,
+      gap: 4,
+    },
+    settlementValue: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    settlementNotes: {
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderRadius: 8,
+      gap: 4,
+    },
+    settlementNoteInput: {
+      minHeight: 64,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      fontSize: 12,
+      lineHeight: 18,
+    },
+    settlementSaveStatus: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      fontSize: 12,
+      textAlign: 'right',
+    },
+    memberNameText: {
+      fontSize: 13,
+      fontWeight: '500',
+      flex: 1,
+    },
+    inputLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+      marginBottom: 6,
+    },
+    input: {
+      borderWidth: 1,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 13,
+    },
+    inlineErrorText: {
+      fontSize: 12,
+      fontWeight: '600',
+      marginTop: 8,
+    },
+    modalActions: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 16,
+    },
+    modalCancelBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderRadius: 8,
+    },
+    modalCancelText: {
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    modalSubmitBtn: {
+      paddingHorizontal: 18,
+      paddingVertical: 9,
+      borderRadius: 999,
+      minWidth: 80,
+      alignItems: 'center',
+    },
+    modalSubmitText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+  });
