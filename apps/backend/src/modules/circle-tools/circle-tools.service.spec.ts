@@ -15,6 +15,7 @@ describe('CircleToolsService', () => {
   beforeEach(async () => {
     mockChatGateway = {
       broadcastNewMessage: jest.fn(),
+      broadcastMessageUpdated: jest.fn(),
       broadcastMediaHubChanged: jest.fn(),
       broadcastCalendarEventRsvp: jest.fn(),
       broadcastSheetCellUpdated: jest.fn(),
@@ -1312,6 +1313,60 @@ describe('CircleToolsService', () => {
           }),
         }),
       );
+    });
+
+    it('updates only the original card when a member changes RSVP twice', async () => {
+      const channel = { id: 'event-channel', circleId: 'circle-1' };
+      const startTime = new Date(Date.now() + 86_400_000);
+      const event = { id: 'event-1', circleId: 'circle-1', eventTitle: 'Team planning', startTime, rsvps: [] };
+      const prefix = '[CALENDAR_EVENT]:';
+      const original = {
+        id: 'original-card',
+        channel,
+        content: prefix + JSON.stringify({ type: 'CALENDAR_EVENT', eventId: event.id, action: 'CREATED' }),
+      };
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue(event);
+      mockPrisma.calendarEvent.findUnique.mockResolvedValue(event);
+      mockPrisma.calendarEventRsvp.upsert.mockImplementation(({ update }: { update: { status: string } }) =>
+        Promise.resolve({
+          id: 'rsvp-1',
+          eventId: event.id,
+          userId: 'user-1',
+          status: update.status,
+          createdAt: startTime,
+          updatedAt: startTime,
+        }),
+      );
+      mockPrisma.message.findFirst.mockResolvedValue(original);
+      mockPrisma.message.update.mockImplementation(({ where, data }: { where: { id: string }; data: { content: string } }) =>
+        Promise.resolve({ ...original, id: where.id, content: data.content }),
+      );
+      mockPrisma.message.create.mockImplementation(({ data }: { data: { content: string } }) => Promise.resolve(data));
+
+      await service.respondEventRsvp('circle-1', event.id, 'user-1', { status: 'YES' as any });
+      await service.respondEventRsvp('circle-1', event.id, 'user-1', { status: 'NO' as any });
+
+      expect(mockPrisma.message.findFirst).toHaveBeenCalledTimes(2);
+      for (const [query] of mockPrisma.message.findFirst.mock.calls) {
+        expect(query.where).toMatchObject({
+          channel: { circleId: 'circle-1' },
+          deletedAt: null,
+          content: { startsWith: prefix, contains: '"eventId":"event-1"' },
+          AND: [{ content: { contains: '"action":"CREATED"' } }],
+        });
+      }
+      for (const [index, status] of ['YES', 'NO'].entries()) {
+        expect(mockPrisma.message.update).toHaveBeenNthCalledWith(
+          index + 1,
+          expect.objectContaining({ where: { id: original.id } }),
+        );
+        const [notice] = mockPrisma.message.create.mock.calls[index];
+        expect(JSON.parse(notice.data.content.slice(prefix.length))).toMatchObject({
+          action: 'RSVP_UPDATED',
+          lastRsvpStatus: status,
+        });
+      }
     });
 
 it('should throw BadRequestException if event has already started when responding RSVP', async () => {

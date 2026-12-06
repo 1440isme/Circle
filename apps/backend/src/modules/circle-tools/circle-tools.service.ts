@@ -2965,21 +2965,15 @@ export class CircleToolsService {
         const existingMessage = await this.prisma.message.findFirst({
           where: {
             channel: { circleId },
+            deletedAt: null,
             content: {
+              startsWith: '[CALENDAR_EVENT]:',
               contains: `"eventId":"${eventId}"`,
             },
+            AND: [{ content: { contains: '"action":"CREATED"' } }],
           },
-          orderBy: { sentAt: 'desc' },
-          include: {
-            channel: true,
-            sender: {
-              include: {
-                user: { select: INTERNAL_CHAT_USER_SELECT },
-              },
-            },
-            reactions: true,
-            pinnedRecord: true,
-          },
+          orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
+          include: { channel: true },
         });
 
         const defaultChannel = await this.prisma.channel.findFirst({
@@ -2992,23 +2986,33 @@ export class CircleToolsService {
           const actorName =
             rsvp.user?.profile?.displayName || rsvp.user?.email?.split('@')[0] || 'Thành viên';
 
-          if (existingMessage && existingMessage.content) {
-            let parsedContent: any = {};
+          let originalCard: CalendarEventMessagePayload | undefined;
+          if (existingMessage?.content) {
             try {
-              parsedContent = JSON.parse(existingMessage.content.replace('[CALENDAR_EVENT]:', ''));
-            } catch {}
-            parsedContent.rsvps = rsvpsBreakdown;
-            // Thẻ gốc giữ action: 'CREATED' để vẫn hiển thị đầy đủ thẻ sự kiện, nhưng cập nhật latestAction
-            parsedContent.action = 'CREATED';
-            parsedContent.latestAction = 'RSVP_UPDATED';
-            parsedContent.lastActorName = actorName;
-            parsedContent.lastActorUserId = rsvp.userId;
-            parsedContent.lastRsvpStatus = rsvp.status as any;
+              originalCard = JSON.parse(existingMessage.content.slice('[CALENDAR_EVENT]:'.length));
+            } catch {
+              // A malformed historical payload must not prevent the RSVP notice.
+            }
+          }
 
+          if (
+            existingMessage &&
+            originalCard?.type === 'CALENDAR_EVENT' &&
+            originalCard.eventId === eventId &&
+            originalCard.action === 'CREATED'
+          ) {
+            const updatedCard = {
+              ...originalCard,
+              rsvps: rsvpsBreakdown,
+              latestAction: 'RSVP_UPDATED',
+              lastActorName: actorName,
+              lastActorUserId: rsvp.userId,
+              lastRsvpStatus: rsvp.status,
+            };
             const updatedRaw = await this.prisma.message.update({
               where: { id: existingMessage.id },
               data: {
-                content: `[CALENDAR_EVENT]:${JSON.stringify(parsedContent)}`,
+                content: `[CALENDAR_EVENT]:${JSON.stringify(updatedCard)}`,
               },
               include: {
                 sender: {
