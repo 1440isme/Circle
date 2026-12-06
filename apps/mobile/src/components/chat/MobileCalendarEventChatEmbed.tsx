@@ -29,6 +29,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { getSocket } from '../../services/socket';
 import { useAuthStore } from '../../stores/auth.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobileActionChoiceModal } from '../ui/MobileActionChoiceModal';
 import {
   respondCalendarEventRsvpApi,
   updateCalendarEventApi,
@@ -262,7 +263,10 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         userRsvps: data.rsvps.map((r: any) => ({
           userId: r.userId,
           status: r.status,
-          displayName: r.user?.profile?.displayName || r.displayName || 'Thành viên',
+          displayName:
+            r.user?.profile?.displayName ||
+            r.displayName ||
+            (locale === 'en' ? 'Member' : 'Thành viên'),
           avatarUrl: r.user?.profile?.avatarUrl || r.avatarUrl || null,
         })),
       };
@@ -277,12 +281,15 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         {
           userId: isSenderMe ? (effectiveUserId || '') : '',
           status: EventRsvpStatus.YES,
-          displayName: senderDisplayName || data.creatorName || 'Người tạo',
+          displayName:
+            senderDisplayName ||
+            data.creatorName ||
+            (locale === 'en' ? 'Creator' : 'Người tạo'),
           avatarUrl: senderAvatarUrl || null,
         },
       ],
     };
-  }, [data, isSenderMe, effectiveUserId, senderDisplayName, senderAvatarUrl]);
+  }, [data, isSenderMe, effectiveUserId, senderDisplayName, senderAvatarUrl, locale]);
 
   const [rsvps, setRsvps] = useState(initialNormalizedRsvps);
 
@@ -307,7 +314,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         if (payload.rsvp) {
           setLastAction({
             type: 'RSVP_UPDATED',
-            actorName: payload.rsvp.user?.profile?.displayName || 'Thành viên',
+            actorName:
+              payload.rsvp.user?.profile?.displayName ||
+              (useLanguageStore.getState().locale === 'en' ? 'Member' : 'Thành viên'),
             actorUserId: payload.rsvp.userId,
             rsvpStatus: payload.rsvp.status,
           });
@@ -357,15 +366,10 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     return Math.max(1, Math.round((endDay - startDay) / (24 * 60 * 60 * 1000)) + 1);
   }, [startDate, endDate]);
 
-  const WEEKDAY_NAMES = [
-    'Chủ Nhật',
-    'Thứ Hai',
-    'Thứ Ba',
-    'Thứ Tư',
-    'Thứ Năm',
-    'Thứ Sáu',
-    'Thứ Bảy',
-  ];
+  const WEEKDAY_NAMES =
+    locale === 'en'
+      ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+      : ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   const weekdayStr = WEEKDAY_NAMES[startDate.getDay()];
 
   const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
@@ -393,14 +397,16 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     if (diffMinutes <= 0) return null;
     if (diffMinutes >= 1440) {
       const days = Math.round(diffMinutes / 1440);
-      return `Trước ${days} ngày`;
+      return locale === 'en' ? `${days} ${days > 1 ? 'days' : 'day'} before` : `Trước ${days} ngày`;
     }
     if (diffMinutes >= 60) {
       const hours = Math.round(diffMinutes / 60);
-      return `Trước ${hours} giờ`;
+      return locale === 'en' ? `${hours} ${hours > 1 ? 'hours' : 'hour'} before` : `Trước ${hours} giờ`;
     }
-    return `Trước ${diffMinutes} phút`;
-  }, [data?.reminderTime, startDate]);
+    return locale === 'en'
+      ? `${diffMinutes} ${diffMinutes > 1 ? 'minutes' : 'minute'} before`
+      : `Trước ${diffMinutes} phút`;
+  }, [data?.reminderTime, startDate, locale]);
 
   const isCancelled = Boolean(
     data?.isCancelled || data?.action === 'CANCELLED' || data?.action === 'DELETED'
@@ -431,7 +437,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       filtered.push({
         userId: effectiveUserId || '',
         status,
-        displayName: 'Bạn',
+        displayName: locale === 'en' ? 'You' : 'Bạn',
         avatarUrl: null,
       });
       const yesCount = filtered.filter((u) => u.status === EventRsvpStatus.YES).length;
@@ -443,7 +449,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     // Cập nhật thông báo hệ thống phía trên thẻ
     setLastAction({
       type: 'RSVP_UPDATED',
-      actorName: 'Bạn',
+      actorName: locale === 'en' ? 'You' : 'Bạn',
       actorUserId: effectiveUserId,
       rsvpStatus: status,
     });
@@ -537,81 +543,119 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   const pollOptions = [
     {
       status: EventRsvpStatus.YES,
-      label: 'Tham gia',
+      label: locale === 'en' ? 'Going' : 'Tham gia',
       icon: Check,
       count: rsvps?.yesCount || 0,
       percent: yesPercent,
       users: yesUsers,
-      barColor: '#DCFCE7',
-      activeBarColor: '#BBF7D0',
+      barColor: MOBILE_PALETTE.token_DCFCE7,
+      activeBarColor: MOBILE_PALETTE.token_BBF7D0,
       activeBorder: MOBILE_PALETTE.primary,
       iconColor: MOBILE_PALETTE.primaryDark,
       textColor: MOBILE_PALETTE.primaryDark,
     },
     {
       status: EventRsvpStatus.MAYBE,
-      label: 'Có thể',
+      label: locale === 'en' ? 'Maybe' : 'Có thể',
       icon: HelpCircle,
       count: rsvps?.maybeCount || 0,
       percent: maybePercent,
       users: maybeUsers,
-      barColor: '#FEF9C3',
-      activeBarColor: '#FDE047',
-      activeBorder: '#CA8A04',
-      iconColor: '#A16207',
-      textColor: '#A16207',
+      barColor: MOBILE_PALETTE.token_FEF9C3,
+      activeBarColor: MOBILE_PALETTE.token_FDE047,
+      activeBorder: MOBILE_PALETTE.token_CA8A04,
+      iconColor: MOBILE_PALETTE.token_A16207,
+      textColor: MOBILE_PALETTE.token_A16207,
     },
     {
       status: EventRsvpStatus.NO,
-      label: 'Từ chối',
+      label: locale === 'en' ? 'Decline' : 'Từ chối',
       icon: X,
       count: rsvps?.noCount || 0,
       percent: noPercent,
       users: noUsers,
       barColor: MOBILE_PALETTE.dangerBorder,
-      activeBarColor: '#FECACA',
+      activeBarColor: MOBILE_PALETTE.token_FECACA,
       activeBorder: MOBILE_PALETTE.dangerDark,
-      iconColor: '#B91C1C',
-      textColor: '#B91C1C',
+      iconColor: MOBILE_PALETTE.token_B91C1C,
+      textColor: MOBILE_PALETTE.token_B91C1C,
     },
   ];
 
   // Nội dung thông báo hệ thống động theo hành động: Tạo, Sửa, Huỷ, Xoá, hoặc Bình chọn
   // Tất cả đều có "lịch hẹn [tên lịch hẹn]" theo yêu cầu
   const systemMessageText = useMemo(() => {
+    const meLabel = locale === 'en' ? 'You' : 'Bạn';
     const isMe =
       (lastAction.actorUserId && lastAction.actorUserId === effectiveUserId) ||
-      lastAction.actorName === 'Bạn' ||
+      lastAction.actorName === meLabel ||
       (isSenderMe && lastAction.type === 'CREATED');
     const actor = isMe
-      ? 'Bạn'
-      : (lastAction.actorName || senderDisplayName || data?.creatorName || 'Một thành viên');
-    const name = eventTitle || data?.eventTitle || (data as any)?.title || 'sự kiện';
+      ? meLabel
+      : (lastAction.actorName ||
+          senderDisplayName ||
+          data?.creatorName ||
+          (locale === 'en' ? 'A member' : 'Một thành viên'));
+    const name =
+      eventTitle ||
+      data?.eventTitle ||
+      (data as any)?.title ||
+      (locale === 'en' ? 'event' : 'sự kiện');
 
     if (lastAction.type === 'DELETED' || data?.action === 'DELETED' || (data as any)?.latestAction === 'DELETED') {
-      return isMe ? `Bạn đã xóa lịch hẹn "${name}"` : `${actor} đã xóa lịch hẹn "${name}"`;
+      return locale === 'en'
+        ? isMe
+          ? `You deleted the event "${name}"`
+          : `${actor} deleted the event "${name}"`
+        : isMe
+        ? `Bạn đã xóa lịch hẹn "${name}"`
+        : `${actor} đã xóa lịch hẹn "${name}"`;
     }
     if (lastAction.type === 'CANCELLED' || isCancelled) {
-      return isMe ? `Bạn đã hủy lịch hẹn "${name}"` : `${actor} đã hủy lịch hẹn "${name}"`;
+      return locale === 'en'
+        ? isMe
+          ? `You cancelled the event "${name}"`
+          : `${actor} cancelled the event "${name}"`
+        : isMe
+        ? `Bạn đã hủy lịch hẹn "${name}"`
+        : `${actor} đã hủy lịch hẹn "${name}"`;
     }
     if (lastAction.type === 'UPDATED') {
-      return isMe ? `Bạn đã cập nhật lịch hẹn "${name}"` : `${actor} đã cập nhật lịch hẹn "${name}"`;
+      return locale === 'en'
+        ? isMe
+          ? `You updated the event "${name}"`
+          : `${actor} updated the event "${name}"`
+        : isMe
+        ? `Bạn đã cập nhật lịch hẹn "${name}"`
+        : `${actor} đã cập nhật lịch hẹn "${name}"`;
     }
     if (data?.action === 'REMINDER' || (data as any)?.latestAction === 'REMINDER') {
-      return `Nhắc hẹn: Lịch hẹn "${name}" sắp diễn ra`;
+      return locale === 'en'
+        ? `Reminder: Event "${name}" is starting soon`
+        : `Nhắc hẹn: Lịch hẹn "${name}" sắp diễn ra`;
     }
     if (lastAction.type === 'RSVP_UPDATED') {
-      let actionVerb = 'tham gia';
+      let actionVerb = locale === 'en' ? 'going to' : 'tham gia';
       if (lastAction.rsvpStatus === EventRsvpStatus.MAYBE) {
-        actionVerb = 'có thể tham gia';
+        actionVerb = locale === 'en' ? 'maybe going to' : 'có thể tham gia';
       } else if (lastAction.rsvpStatus === EventRsvpStatus.NO) {
-        actionVerb = 'từ chối tham gia';
+        actionVerb = locale === 'en' ? 'declining' : 'từ chối tham gia';
       }
-      return isMe
+      return locale === 'en'
+        ? isMe
+          ? `You confirmed ${actionVerb} "${name}"`
+          : `${actor} confirmed ${actionVerb} "${name}"`
+        : isMe
         ? `Bạn đã xác nhận ${actionVerb} lịch hẹn "${name}"`
         : `${actor} đã xác nhận ${actionVerb} lịch hẹn "${name}"`;
     }
-    return isMe ? `Bạn đã tạo lịch hẹn "${name}"` : `${actor} đã tạo lịch hẹn "${name}"`;
+    return locale === 'en'
+      ? isMe
+        ? `You created the event "${name}"`
+        : `${actor} created the event "${name}"`
+      : isMe
+      ? `Bạn đã tạo lịch hẹn "${name}"`
+      : `${actor} đã tạo lịch hẹn "${name}"`;
   }, [
     lastAction,
     isCancelled,
@@ -623,6 +667,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     (data as any)?.latestAction,
     eventTitle,
     data?.eventTitle,
+    locale,
   ]);
 
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
@@ -636,25 +681,43 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       actorName: string;
       status: EventRsvpStatus;
     }> = [];
-    const name = eventTitle || data?.eventTitle || (data as any)?.title || t.collab.calendarEventFallback || 'lịch hẹn';
+    const name =
+      eventTitle ||
+      data?.eventTitle ||
+      (data as any)?.title ||
+      t.collab.calendarEventFallback ||
+      (locale === 'en' ? 'event' : 'lịch hẹn');
 
     const userRsvps = (rsvps as any)?.userRsvps || [];
     userRsvps.forEach((u: any, idx: number) => {
       const isMe = u.userId === effectiveUserId || (isSenderMe && idx === 0);
       const actor = isMe
-        ? (t.collab.meLabel || 'Bạn')
-        : (u.displayName || u.user?.profile?.displayName || t.collab.memberDefault || 'Thành viên');
-      let statusText = t.collab.eventRsvpYes || 'tham gia';
+        ? (t.collab.meLabel || (locale === 'en' ? 'You' : 'Bạn'))
+        : (u.displayName ||
+            u.user?.profile?.displayName ||
+            t.collab.memberDefault ||
+            (locale === 'en' ? 'Member' : 'Thành viên'));
+      let statusText = t.collab.eventRsvpYes || (locale === 'en' ? 'going' : 'tham gia');
       if (u.status === EventRsvpStatus.MAYBE) {
-        statusText = t.collab.eventRsvpMaybe || 'có thể tham gia';
+        statusText = t.collab.eventRsvpMaybe || (locale === 'en' ? 'maybe' : 'có thể tham gia');
       } else if (u.status === EventRsvpStatus.NO) {
-        statusText = t.collab.eventRsvpNo || 'từ chối';
+        statusText = t.collab.eventRsvpNo || (locale === 'en' ? 'declined' : 'từ chối');
       }
       const text = isMe
-        ? (t.collab.eventRsvpLogMe || 'Bạn đã xác nhận {status} lịch hẹn "{title}"')
+        ? (
+            t.collab.eventRsvpLogMe ||
+            (locale === 'en'
+              ? 'You responded {status} to "{title}"'
+              : 'Bạn đã xác nhận {status} lịch hẹn "{title}"')
+          )
             .replace('{status}', statusText)
             .replace('{title}', name)
-        : (t.collab.eventRsvpLog || '{actor} đã xác nhận {status} lịch hẹn "{title}"')
+        : (
+            t.collab.eventRsvpLog ||
+            (locale === 'en'
+              ? '{actor} responded {status} to "{title}"'
+              : '{actor} đã xác nhận {status} lịch hẹn "{title}"')
+          )
             .replace('{actor}', actor)
             .replace('{status}', statusText)
             .replace('{title}', name);
@@ -668,7 +731,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     });
 
     return list;
-  }, [rsvps, eventTitle, data?.eventTitle, effectiveUserId, isSenderMe, t]);
+  }, [rsvps, eventTitle, data?.eventTitle, effectiveUserId, isSenderMe, t, locale]);
 
   const visibleRsvpLogs = rsvpLogs.filter((log) => {
     if (lastAction.type !== 'RSVP_UPDATED' || log.status !== lastAction.rsvpStatus) {
@@ -679,8 +742,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       return log.userId !== lastAction.actorUserId;
     }
 
-    const actorName = lastAction.actorName === 'Bạn'
-      ? t.collab.meLabel || 'Bạn'
+    const defaultMeLabel = locale === 'en' ? 'You' : 'Bạn';
+    const actorName = lastAction.actorName === defaultMeLabel
+      ? t.collab.meLabel || defaultMeLabel
       : lastAction.actorName;
     return log.actorName !== actorName;
   });
@@ -795,8 +859,11 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         >
           <Text style={[styles.viewMoreText, { color: effectiveColors.primary }]}>
             {isExpandedLogs
-              ? (t.common.collapse || 'Thu gọn')
-              : (t.common.viewMoreCount?.replace('{count}', String(eventLogs.length - 1)) || `Xem thêm (${eventLogs.length - 1})`)}
+              ? (t.common.collapse || (locale === 'en' ? 'Show less' : 'Thu gọn'))
+              : (t.common.viewMoreCount?.replace('{count}', String(eventLogs.length - 1)) ||
+                  (locale === 'en'
+                    ? `Show more (${eventLogs.length - 1})`
+                    : `Xem thêm (${eventLogs.length - 1})`))}
           </Text>
           {isExpandedLogs ? (
             <ChevronUp size={11} color={effectiveColors.primary} />
@@ -906,7 +973,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             >
               <Check size={11} color={myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.subtle || MOBILE_PALETTE.textMuted)} />
               <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
-                Tham gia ({rsvps?.yesCount || 0})
+                {locale === 'en' ? 'Going' : 'Tham gia'} ({rsvps?.yesCount || 0})
               </Text>
             </TouchableOpacity>
 
@@ -924,7 +991,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             >
               <HelpCircle size={11} color={myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.subtle || MOBILE_PALETTE.textMuted)} />
               <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
-                Có thể ({rsvps?.maybeCount || 0})
+                {locale === 'en' ? 'Maybe' : 'Có thể'} ({rsvps?.maybeCount || 0})
               </Text>
             </TouchableOpacity>
 
@@ -935,14 +1002,14 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
               style={[
                 styles.quickRsvpBtn,
                 {
-                  backgroundColor: myRsvp === EventRsvpStatus.NO ? '#E11D48' : (effectiveColors.wash || MOBILE_PALETTE.surfaceLight),
-                  borderColor: myRsvp === EventRsvpStatus.NO ? '#E11D48' : (effectiveColors.hairline || MOBILE_PALETTE.borderLight),
+                  backgroundColor: myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.dangerRose : (effectiveColors.wash || MOBILE_PALETTE.surfaceLight),
+                  borderColor: myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.dangerRose : (effectiveColors.hairline || MOBILE_PALETTE.borderLight),
                 },
               ]}
             >
-              <X size={11} color={myRsvp === EventRsvpStatus.NO ? '#FFFFFF' : MOBILE_PALETTE.dangerRose} />
-              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.NO ? '#FFFFFF' : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
-                Từ chối ({rsvps?.noCount || 0})
+              <X size={11} color={myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.white : MOBILE_PALETTE.dangerRose} />
+              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.white : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
+                {locale === 'en' ? 'Decline' : 'Từ chối'} ({rsvps?.noCount || 0})
               </Text>
             </TouchableOpacity>
           </View>
@@ -953,11 +1020,11 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           <View
             style={[
               styles.joinBtn,
-              { backgroundColor: isDark ? '#334155' : MOBILE_PALETTE.surfaceSubtle, borderWidth: 1, borderColor: effectiveColors.hairline || MOBILE_PALETTE.borderLight },
+              { backgroundColor: isDark ? MOBILE_PALETTE.token_334155 : MOBILE_PALETTE.surfaceSubtle, borderWidth: 1, borderColor: effectiveColors.hairline || MOBILE_PALETTE.borderLight },
             ]}
           >
-            <Text style={[styles.joinBtnText, { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted }]}>
-              Lịch hẹn đã bị hủy
+            <Text style={[styles.joinBtnText, { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted }]}>
+              {locale === 'en' ? 'Event cancelled' : 'Lịch hẹn đã bị hủy'}
             </Text>
           </View>
         ) : (
@@ -967,114 +1034,59 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             style={[styles.joinBtn, { backgroundColor: effectiveColors.primary || MOBILE_PALETTE.primary }]}
           >
             <CalendarDays size={15} color={MOBILE_PALETTE.white} />
-            <Text style={styles.joinBtnText}>Xem chi tiết lịch hẹn</Text>
+            <Text style={styles.joinBtnText}>
+              {locale === 'en' ? 'View event details' : 'Xem chi tiết lịch hẹn'}
+            </Text>
             <ArrowRight size={14} color={MOBILE_PALETTE.white} />
           </TouchableOpacity>
         )}
       </MobileChatActivityCard>
 
-      {/* 5. Scope Confirmation Modal for Recurring Events ("KHI BÌNH CHỌN THÌ CÓ XÁC NHẬN CHỌN CHO LẦN NÀO") */}
-      <Modal
+      {/* 5. Scope Confirmation Modal for Recurring Events (unified via MobileActionChoiceModal) */}
+      <MobileActionChoiceModal
         visible={showScopeModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
+        onClose={() => {
           setShowScopeModal(false);
           setPendingVoteStatus(null);
         }}
-      >
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[
-              styles.modalDialog,
-              {
-                backgroundColor: colors.surface || MOBILE_PALETTE.white,
-                borderColor: colors.hairline || MOBILE_PALETTE.borderLight,
-              },
-            ]}
-          >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text || MOBILE_PALETTE.textPrimary }]}>
-                Bạn muốn áp dụng thay đổi như thế nào ?
-              </Text>
-            </View>
-
-            <View style={styles.modalOptionsCol}>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                style={[
-                  styles.modalOptionBtn,
-                  {
-                    backgroundColor: colors.wash || MOBILE_PALETTE.surfaceLight,
-                    borderColor: colors.hairline || MOBILE_PALETTE.borderLight,
-                  },
-                ]}
-                onPress={() => handleApplyVoteScope('this')}
-              >
-                <Text style={[styles.modalOptionTitle, { color: colors.text || MOBILE_PALETTE.textPrimary }]}>
-                  Chỉ lần này
-                </Text>
-                <Text style={[styles.modalOptionDesc, { color: colors.subtle || MOBILE_PALETTE.textMuted }]}>
-                  Chỉ áp dụng phản hồi cho riêng lần diễn ra này ({startDateStr}).
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.7}
-                style={[
-                  styles.modalOptionBtn,
-                  {
-                    backgroundColor: colors.wash || MOBILE_PALETTE.surfaceLight,
-                    borderColor: colors.hairline || MOBILE_PALETTE.borderLight,
-                  },
-                ]}
-                onPress={() => handleApplyVoteScope('future')}
-              >
-                <Text style={[styles.modalOptionTitle, { color: colors.text || MOBILE_PALETTE.textPrimary }]}>
-                  Lần này và các lần tiếp theo
-                </Text>
-                <Text style={[styles.modalOptionDesc, { color: colors.subtle || MOBILE_PALETTE.textMuted }]}>
-                  Áp dụng phản hồi từ ngày {startDateStr} trở đi.
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.7}
-                style={[
-                  styles.modalOptionBtn,
-                  {
-                    backgroundColor: colors.wash || MOBILE_PALETTE.surfaceLight,
-                    borderColor: colors.hairline || MOBILE_PALETTE.borderLight,
-                  },
-                ]}
-                onPress={() => handleApplyVoteScope('all')}
-              >
-                <Text style={[styles.modalOptionTitle, { color: colors.text || MOBILE_PALETTE.textPrimary }]}>
-                  Tất cả các lần
-                </Text>
-                <Text style={[styles.modalOptionDesc, { color: colors.subtle || MOBILE_PALETTE.textMuted }]}>
-                  Áp dụng cho toàn bộ các lần trong chuỗi lặp lại.
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.modalFooter}>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => {
-                  setShowScopeModal(false);
-                  setPendingVoteStatus(null);
-                }}
-                style={styles.modalCancelBtn}
-              >
-                <Text style={[styles.modalCancelText, { color: colors.subtle || MOBILE_PALETTE.textMuted }]}>
-                  Hủy
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        title={locale === 'en' ? 'How would you like to apply this change?' : 'Bạn muốn áp dụng thay đổi như thế nào?'}
+        confirmVariant="default"
+        confirmLabel={t.common.confirm}
+        cancelLabel={t.common.cancel}
+        defaultSelectedId="this"
+        colors={colors}
+        isDark={isDark}
+        t={t}
+        options={[
+          {
+            id: 'this',
+            title: locale === 'en' ? 'This event only' : 'Chỉ lần này',
+            description:
+              locale === 'en'
+                ? `Apply response only to this occurrence (${startDateStr}).`
+                : `Chỉ áp dụng phản hồi cho riêng lần diễn ra này (${startDateStr}).`,
+          },
+          {
+            id: 'future',
+            title: locale === 'en' ? 'This and following events' : 'Lần này và các lần tiếp theo',
+            description:
+              locale === 'en'
+                ? `Apply response from ${startDateStr} onward.`
+                : `Áp dụng phản hồi từ ngày ${startDateStr} trở đi.`,
+          },
+          {
+            id: 'all',
+            title: locale === 'en' ? 'All events' : 'Tất cả các lần',
+            description:
+              locale === 'en'
+                ? 'Apply to all occurrences in this recurring series.'
+                : 'Áp dụng cho toàn bộ các lần trong chuỗi lặp lại.',
+          },
+        ]}
+        onConfirm={(selectedId) => {
+          handleApplyVoteScope(selectedId as 'this' | 'future' | 'all');
+        }}
+      />
     </View>
   );
 };

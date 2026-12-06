@@ -154,8 +154,8 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         const isMe = v.member?.userId === user?.id || (v as any).memberId === user?.id;
         const memberKey = v.member?.userId || (v as any).memberId || v.id;
         const actorName = isMe
-          ? (t.collab.meLabel || 'Bạn')
-          : (v.member?.user?.profile?.displayName || t.collab.memberDefault || 'Thành viên');
+          ? (t.collab.meLabel || (locale === 'en' ? 'You' : 'Bạn'))
+          : (v.member?.user?.profile?.displayName || t.collab.memberDefault || (locale === 'en' ? 'Member' : 'Thành viên'));
         const existing = currentByMember.get(memberKey);
         if (existing) {
           existing.optionNames.push(opt.optionText);
@@ -210,8 +210,8 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         const isMe = v.member?.userId === user?.id || (v as any).memberId === user?.id;
         const memberKey = v.member?.userId || (v as any).memberId || v.id;
         const actorName = isMe
-          ? (t.collab.meLabel || 'Bạn')
-          : (v.member?.user?.profile?.displayName || t.collab.memberDefault || 'Thành viên');
+          ? (t.collab.meLabel || (locale === 'en' ? 'You' : 'Bạn'))
+          : (v.member?.user?.profile?.displayName || t.collab.memberDefault || (locale === 'en' ? 'Member' : 'Thành viên'));
         const existing = byMember.get(memberKey);
         if (existing) {
           existing.optionNames.push(opt.optionText);
@@ -234,8 +234,8 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
       logs.push({
         id: entry.id,
         text: entry.isMe
-          ? (t.collab.pollVotedLogMe || 'Bạn đã bình chọn cho "{option}"').replace('{option}', summary)
-          : (t.collab.pollVotedLog || '{actor} đã bình chọn cho "{option}"')
+          ? (t.collab.pollVotedLogMe || (locale === 'en' ? 'You voted for "{option}"' : 'Bạn đã bình chọn cho "{option}"')).replace('{option}', summary)
+          : (t.collab.pollVotedLog || (locale === 'en' ? '{actor} voted for "{option}"' : '{actor} đã bình chọn cho "{option}"'))
               .replace('{actor}', entry.actorName)
               .replace('{option}', summary),
       });
@@ -331,8 +331,8 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
           >
             <Text style={[styles.viewMoreText, { color: colors.primary }]}>
               {isExpandedLogs
-                ? (t.common.collapse || 'Thu gọn')
-                : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length - 2)) || `Xem thêm (${voteLogs.length - 2})`)}
+                ? (t.common.collapse || (locale === 'en' ? 'Collapse' : 'Thu gọn'))
+                : (t.common.viewMoreCount?.replace('{count}', String(voteLogs.length - 2)) || (locale === 'en' ? `View more (${voteLogs.length - 2})` : `Xem thêm (${voteLogs.length - 2})`))}
             </Text>
             {isExpandedLogs ? (
               <ChevronUp size={11} color={colors.primary} />

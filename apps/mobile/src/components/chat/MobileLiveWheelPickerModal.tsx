@@ -104,10 +104,10 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       if (sorted.length === 0) {
         const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', '1');
         const sampleOptions = [
-          { optionLabel: 'Lựa chọn 1' },
-          { optionLabel: 'Lựa chọn 2' },
-          { optionLabel: 'Lựa chọn 3' },
-          { optionLabel: 'Lựa chọn 4' },
+          { optionLabel: locale === 'en' ? 'Option 1' : 'Lựa chọn 1' },
+          { optionLabel: locale === 'en' ? 'Option 2' : 'Lựa chọn 2' },
+          { optionLabel: locale === 'en' ? 'Option 3' : 'Lựa chọn 3' },
+          { optionLabel: locale === 'en' ? 'Option 4' : 'Lựa chọn 4' },
         ];
         try {
           const newWheel = await createWheelApi(circleId, {
@@ -153,7 +153,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
     finally {
       setIsLoadingWheels(false);
     }
-  }, [circleId, t.luckyWheel.wheelNumber]);
+  }, [circleId, t.luckyWheel.wheelNumber, locale]);
 
   useEffect(() => {
     if (visible) {
@@ -186,12 +186,20 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       setIsSubmitting(true);
       const nextNumber = wheels.length + 1;
       const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', String(nextNumber));
-      const sampleOptions = [
-        { optionLabel: 'Phở bò' },
-        { optionLabel: 'Bún chả' },
-        { optionLabel: 'Cơm tấm' },
-        { optionLabel: 'Bánh mì' },
-      ];
+      const sampleOptions =
+        locale === 'en'
+          ? [
+              { optionLabel: 'Pizza' },
+              { optionLabel: 'Burger' },
+              { optionLabel: 'Sushi' },
+              { optionLabel: 'Pasta' },
+            ]
+          : [
+              { optionLabel: 'Phở bò' },
+              { optionLabel: 'Bún chả' },
+              { optionLabel: 'Cơm tấm' },
+              { optionLabel: 'Bánh mì' },
+            ];
 
       const newWheel = await createWheelApi(circleId, {
         title: defaultTitle,
@@ -206,7 +214,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
         setActiveWheelId(newWheel.id);
       }
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể thêm vòng quay');
+      Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not add wheel' : 'Không thể thêm vòng quay'));
     } finally {
       setIsSubmitting(false);
     }
@@ -348,7 +356,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       } catch {}
       onClose();
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể tạo sân khấu vòng quay');
+      Alert.alert(t.common.error, err?.message || (locale === 'en' ? 'Could not create wheel stage' : 'Không thể tạo sân khấu vòng quay'));
     } finally {
       setIsSubmitting(false);
     }
@@ -373,7 +381,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
             <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
               <View style={styles.headerLeft}>
                 <View style={[styles.iconCircle, { backgroundColor: 'rgba(37, 99, 235, 0.12)' }]}>
-                  <Compass size={18} color="#2563EB" />
+                  <Compass size={18} color={MOBILE_PALETTE.token_2563EB} />
                 </View>
                 <View>
                   <Text style={[styles.headerTitle, { color: colors.text }]}>
@@ -423,7 +431,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                     <Text
                       style={[
                         styles.tabItemText,
-                        { color: isSelected ? '#FFFFFF' : colors.text },
+                        { color: isSelected ? MOBILE_PALETTE.white : colors.text },
                         isSelected && styles.tabItemTextBold,
                       ]}
                       numberOfLines={1}
@@ -534,7 +542,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                       multiline
                       numberOfLines={5}
                       placeholder={t.luckyWheel.optionsPlaceholder}
-                      placeholderTextColor={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle}
+                      placeholderTextColor={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle}
                       style={[
                         styles.optionsTextarea,
                         {

@@ -1749,12 +1749,12 @@ export function CircleManagementModal() {
                                     paddingVertical: 8,
                                     borderRadius: 10,
                                     borderWidth: 1,
-                                    borderColor: selected ? '#F59E0B' : colors.hairline,
+                                    borderColor: selected ? MOBILE_PALETTE.warning : colors.hairline,
                                     backgroundColor: selected ? 'rgba(245, 158, 11, 0.1)' : colors.canvas,
                                   },
                                 ]}
                               >
-                                <View style={[styles.radioCircle, { borderColor: selected ? '#D97706' : colors.subtle }]}>
+                                <View style={[styles.radioCircle, { borderColor: selected ? MOBILE_PALETTE.warningDark : colors.subtle }]}>
                                   {selected && <View style={[styles.radioDot, { backgroundColor: MOBILE_PALETTE.warningDark }]} />}
                                 </View>
                                 <Text style={[styles.radioLabel, { color: colors.text }]}>{t.moderation[r]}</Text>
@@ -1881,12 +1881,12 @@ export function CircleManagementModal() {
                                     paddingVertical: 8,
                                     borderRadius: 10,
                                     borderWidth: 1,
-                                    borderColor: selected ? '#F59E0B' : colors.hairline,
+                                    borderColor: selected ? MOBILE_PALETTE.warning : colors.hairline,
                                     backgroundColor: selected ? 'rgba(245, 158, 11, 0.1)' : colors.canvas,
                                   },
                                 ]}
                               >
-                                <View style={[styles.radioCircle, { borderColor: selected ? '#D97706' : colors.subtle }]}>
+                                <View style={[styles.radioCircle, { borderColor: selected ? MOBILE_PALETTE.warningDark : colors.subtle }]}>
                                   {selected && <View style={[styles.radioDot, { backgroundColor: MOBILE_PALETTE.warningDark }]} />}
                                 </View>
                                 <Text style={[styles.radioLabel, { color: colors.text }]}>{t.moderation[r]}</Text>

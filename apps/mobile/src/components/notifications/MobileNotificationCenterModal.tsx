@@ -675,7 +675,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#E07A5F',
+    backgroundColor: MOBILE_PALETTE.token_E07A5F,
   },
   scrollList: {
     flexGrow: 0,
@@ -747,7 +747,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#E07A5F',
+    backgroundColor: MOBILE_PALETTE.token_E07A5F,
   },
   notifBody: {
     fontSize: 12,

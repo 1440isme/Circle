@@ -342,7 +342,7 @@ export const styles = StyleSheet.create({
   detailPhotoContainer: {
     borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: '#1C1C1E',
+    backgroundColor: MOBILE_PALETTE.token_1C1C1E,
     position: 'relative',
   },
   detailMainImage: {
@@ -424,7 +424,7 @@ export const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#334155',
+    backgroundColor: MOBILE_PALETTE.token_334155,
   },
   detailMiniMapImg: {
     width: '100%',

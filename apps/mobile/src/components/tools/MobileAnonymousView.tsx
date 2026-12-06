@@ -60,39 +60,39 @@ interface MobileThemeColors {
 
 const THEME_PRESETS: Record<string, MobileThemeColors> = {
   sunset: {
-    bg: '#FEF3C7',
+    bg: MOBILE_PALETTE.token_FEF3C7,
     border: MOBILE_PALETTE.warningBorder,
-    text: '#78350F',
+    text: MOBILE_PALETTE.token_78350F,
     tagBg: MOBILE_PALETTE.warningBorder,
-    tagText: '#92400E',
+    tagText: MOBILE_PALETTE.token_92400E,
   },
   ocean: {
-    bg: '#E0F2FE',
-    border: '#BAE6FD',
-    text: '#0C4A6E',
-    tagBg: '#BAE6FD',
-    tagText: '#0369A1',
+    bg: MOBILE_PALETTE.token_E0F2FE,
+    border: MOBILE_PALETTE.token_BAE6FD,
+    text: MOBILE_PALETTE.token_0C4A6E,
+    tagBg: MOBILE_PALETTE.token_BAE6FD,
+    tagText: MOBILE_PALETTE.token_0369A1,
   },
   lavender: {
-    bg: '#F3E8FF',
-    border: '#E9D5FF',
-    text: '#581C87',
-    tagBg: '#E9D5FF',
-    tagText: '#7E22CE',
+    bg: MOBILE_PALETTE.token_F3E8FF,
+    border: MOBILE_PALETTE.token_E9D5FF,
+    text: MOBILE_PALETTE.token_581C87,
+    tagBg: MOBILE_PALETTE.token_E9D5FF,
+    tagText: MOBILE_PALETTE.token_7E22CE,
   },
   rose: {
-    bg: '#FFE4E6',
-    border: '#FECDD3',
-    text: '#881337',
-    tagBg: '#FECDD3',
-    tagText: '#BE123C',
+    bg: MOBILE_PALETTE.token_FFE4E6,
+    border: MOBILE_PALETTE.token_FECDD3,
+    text: MOBILE_PALETTE.token_881337,
+    tagBg: MOBILE_PALETTE.token_FECDD3,
+    tagText: MOBILE_PALETTE.token_BE123C,
   },
   mint: {
-    bg: '#D1FAE5',
-    border: '#A7F3D0',
-    text: '#064E3B',
-    tagBg: '#A7F3D0',
-    tagText: '#047857',
+    bg: MOBILE_PALETTE.token_D1FAE5,
+    border: MOBILE_PALETTE.token_A7F3D0,
+    text: MOBILE_PALETTE.token_064E3B,
+    tagBg: MOBILE_PALETTE.token_A7F3D0,
+    tagText: MOBILE_PALETTE.token_047857,
   },
 };
 
@@ -104,18 +104,18 @@ export const getMobileAnonymousTheme = (id?: string | null): MobileThemeColors =
 
 const getMobileTheme = getMobileAnonymousTheme;
 
-const getThemeName = (id: string, t: any): string => {
+const getThemeName = (id: string, t: any, locale: string): string => {
   switch (id) {
     case 'sunset':
-      return t.collab?.anonymousThemeSunset || 'Hoàng hôn';
+      return t.collab?.anonymousThemeSunset || (locale === 'en' ? 'Sunset' : 'Hoàng hôn');
     case 'ocean':
-      return t.collab?.anonymousThemeOcean || 'Đại dương';
+      return t.collab?.anonymousThemeOcean || (locale === 'en' ? 'Ocean' : 'Đại dương');
     case 'lavender':
-      return t.collab?.anonymousThemeLavender || 'Oải hương';
+      return t.collab?.anonymousThemeLavender || (locale === 'en' ? 'Lavender' : 'Oải hương');
     case 'rose':
-      return t.collab?.anonymousThemeRose || 'Hoa hồng';
+      return t.collab?.anonymousThemeRose || (locale === 'en' ? 'Rose' : 'Hoa hồng');
     case 'mint':
-      return t.collab?.anonymousThemeMint || 'Bạc hà';
+      return t.collab?.anonymousThemeMint || (locale === 'en' ? 'Mint' : 'Bạc hà');
     default:
       return id;
   }
@@ -137,7 +137,7 @@ const formatPostDate = (isoString: string) => {
 export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circleId, onBack, onRegisterBack }) => {
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [reactorsPostId, setReactorsPostId] = useState<string | null>(null);
@@ -236,7 +236,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
 
   const handleCreatePost = async () => {
     if (!content.trim()) {
-      Alert.alert(t.common.notice, t.collab.anonymousContentRequired || 'Vui lòng nhập nội dung tâm sự');
+      Alert.alert(t.common.notice, t.collab.anonymousContentRequired || (locale === 'en' ? 'Please enter your message' : 'Vui lòng nhập nội dung tâm sự'));
       return;
     }
 
@@ -274,7 +274,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
             );
             if (!updated) void queryClient.invalidateQueries({ queryKey });
           } catch (err: any) {
-            Alert.alert(t.common.error, err.message || t.collab.anonymousRemoveError || 'Không thể gỡ bài viết');
+            Alert.alert(t.common.error, err.message || t.collab.anonymousRemoveError || (locale === 'en' ? 'Could not remove post' : 'Không thể gỡ bài viết'));
           }
         },
       },
@@ -419,7 +419,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
           </TouchableOpacity>
         ) : (
           <View style={[styles.emptyContainer, { backgroundColor: colors.canvas }]}>
-            <Heart size={48} color={isDark ? '#475569' : MOBILE_PALETTE.textSubtle} />
+            <Heart size={48} color={isDark ? MOBILE_PALETTE.textSecondary : MOBILE_PALETTE.textSubtle} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{t.collab.notesEmptyTitle}</Text>
             <Text style={[styles.emptySub, { color: colors.subtle }]}>
               {t.collab.notesEmptyDesc}
@@ -473,7 +473,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
               style={[styles.quickReactionItem, { paddingHorizontal: 8 }]}
               accessibilityLabel={t.emoji.addOtherEmoji}
             >
-              <Smile size={20} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} />
+              <Smile size={20} color={isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted} />
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -510,13 +510,13 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                     { backgroundColor: th.bg, borderColor: th.border },
                     isSelected && {
                       borderWidth: 2,
-                      borderColor: isDark ? '#FFFFFF' : MOBILE_PALETTE.textPrimary,
+                      borderColor: isDark ? MOBILE_PALETTE.white : MOBILE_PALETTE.textPrimary,
                     },
                   ]}
                   onPress={() => setSelectedTheme(id)}
                 >
                   <Text style={[styles.themeBtnText, { color: th.text }]}>
-                    {getThemeName(id, t)}
+                    {getThemeName(id, t, locale)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -537,7 +537,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
               },
             ]}
             placeholder={t.collab.anonymousContentExample}
-            placeholderTextColor={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle}
+            placeholderTextColor={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle}
             multiline
             numberOfLines={5}
             maxLength={1000}
@@ -770,7 +770,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   quickReactionPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: isDark ? '#1E293B' : MOBILE_PALETTE.white,
+    backgroundColor: isDark ? MOBILE_PALETTE.textHeading : MOBILE_PALETTE.white,
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 24,

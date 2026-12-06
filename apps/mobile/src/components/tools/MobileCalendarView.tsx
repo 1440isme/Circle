@@ -4,6 +4,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobileActionChoiceModal } from '../ui/MobileActionChoiceModal';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
@@ -141,14 +142,14 @@ const extractLocationUrl = (loc?: string | null): string | null => {
   return match[0].startsWith('http') ? match[0] : `https://${match[0]}`;
 };
 
-const cleanLocationText = (loc?: string | null): string => {
+const cleanLocationText = (loc?: string | null, locale: 'vi' | 'en' = 'vi'): string => {
   if (!loc) return '';
   const cleaned = loc.replace(/https?:\/\/[^\s]+/g, '').trim().replace(/\s*[-–—:]+\s*$/g, '').trim();
   if (!cleaned) {
     if (/meet\.google\.com/i.test(loc)) return 'Google Meet';
     if (/zoom\.us/i.test(loc)) return 'Zoom Meeting';
-    if (/maps/i.test(loc)) return 'Vị trí trên bản đồ';
-    return 'Xem liên kết';
+    if (/maps/i.test(loc)) return locale === 'en' ? 'Map location' : 'Vị trí trên bản đồ';
+    return locale === 'en' ? 'View link' : 'Xem liên kết';
   }
   return cleaned;
 };
@@ -162,7 +163,10 @@ const formatDateOnly = (d: Date) => {
   return `${day}/${month}/${year}`;
 };
 
-const formatAppleDate = (d: Date) => {
+const formatAppleDate = (d: Date, locale: 'vi' | 'en' = 'vi') => {
+  if (locale === 'en') {
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
   return `${d.getDate()} thg ${d.getMonth() + 1}, ${d.getFullYear()}`;
 };
 
@@ -188,7 +192,94 @@ const END_YEAR = 2100;
 const YEAR_SECTION_HEIGHT = 614;
 const MAX_YEAR_SCROLL_RETRIES = 3;
 const MONTH_INDICES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const MINI_WEEKDAY_CHARS = ['C', '2', '3', '4', '5', '6', '7'];
+const MINI_WEEKDAY_CHARS_VI = ['C', '2', '3', '4', '5', '6', '7'];
+const MINI_WEEKDAY_CHARS_EN = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const EN_MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const EN_MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const getWeekdayHeaders = (locale: 'vi' | 'en' = 'vi') =>
+  locale === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const getMonthNames = (locale: 'vi' | 'en' = 'vi') =>
+  locale === 'en'
+    ? EN_MONTH_NAMES
+    : Array.from({ length: 12 }, (_, i) => `Tháng ${String(i + 1).padStart(2, '0')}`);
+
+const EN_WEEKDAY_SHORT: Record<number, string> = {
+  1: 'Sun',
+  2: 'Mon',
+  3: 'Tue',
+  4: 'Wed',
+  5: 'Thu',
+  6: 'Fri',
+  7: 'Sat',
+};
+const EN_WEEKDAY_FULL: Record<number, string> = {
+  1: 'Sunday',
+  2: 'Monday',
+  3: 'Tuesday',
+  4: 'Wednesday',
+  5: 'Thursday',
+  6: 'Friday',
+  7: 'Saturday',
+};
+const EN_NTH_ORDER: Record<NthWeekdayOrder, string> = {
+  first: 'first',
+  second: 'second',
+  third: 'third',
+  fourth: 'fourth',
+  last: 'last',
+};
+
+const formatLocalizedRecurrenceSummary = (config: RecurrenceConfig, locale: 'vi' | 'en' = 'vi'): string => {
+  if (locale !== 'en') return formatRecurrenceSummary(config);
+  if (config.frequency === 'none') return 'Does not repeat';
+  const interval = Math.max(1, config.interval || 1);
+  if (config.frequency === 'daily') {
+    return interval === 1 ? 'Daily' : `Every ${interval} days`;
+  }
+  if (config.frequency === 'weekly') {
+    const days = Array.isArray(config.weeklyDays) ? [...config.weeklyDays] : [];
+    const daysStr = days
+      .sort((a, b) => a - b)
+      .map((d) => EN_WEEKDAY_SHORT[d] || `D${d}`)
+      .join(', ');
+    const base = interval === 1 ? 'Weekly' : `Every ${interval} weeks`;
+    return daysStr ? `${base} on ${daysStr}` : base;
+  }
+  if (config.frequency === 'monthly') {
+    const base = interval === 1 ? 'Monthly' : `Every ${interval} months`;
+    if (config.monthlyType === 'nth_weekday') {
+      const ord = EN_NTH_ORDER[config.monthlyNthOrder || 'first'];
+      const wd = EN_WEEKDAY_FULL[config.monthlyNthWeekday || 2];
+      return `${base} on the ${ord} ${wd}`;
+    }
+    return `${base} on day ${config.monthlyDay || 1}`;
+  }
+  if (config.frequency === 'yearly') {
+    const base = interval === 1 ? 'Yearly' : `Every ${interval} years`;
+    if (config.yearlyType === 'nth_weekday') {
+      const ord = EN_NTH_ORDER[config.yearlyNthOrder || 'first'];
+      const wd = EN_WEEKDAY_FULL[config.yearlyNthWeekday || 2];
+      const mName = EN_MONTH_NAMES[(config.yearlyNthMonth || 1) - 1] || 'January';
+      return `${base} on the ${ord} ${wd} of ${mName}`;
+    }
+    const mName = EN_MONTH_NAMES[(config.yearlyMonth || 1) - 1] || 'January';
+    return `${base} on ${mName} ${config.yearlyDay || 1}`;
+  }
+  return 'Does not repeat';
+};
 const EMPTY_SLOTS_POOL = Array.from({ length: 7 }, (_, i) => i);
 const DAY_NUMBERS_POOL = Array.from({ length: 31 }, (_, i) => i + 1);
 const yearKeyExtractor = (item: number) => String(item);
@@ -200,32 +291,31 @@ const getYearItemLayout = (_: ArrayLike<number> | null | undefined, index: numbe
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i); // 00 - 59
-const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => `Tháng ${String(i + 1).padStart(2, '0')}`);
 const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => START_YEAR + i); // 1950 - 2100
 
 const WHEEL_ITEM_HEIGHT = 38;
 const WHEEL_VISIBLE_HEIGHT = 228;
 const WHEEL_PADDING = (WHEEL_VISIBLE_HEIGHT - WHEEL_ITEM_HEIGHT) / 2; // 95px
 
-const REPEAT_OPTIONS = [
-  { label: 'Không lặp lại', value: 'none' },
-  { label: 'Hằng ngày', value: 'daily' },
-  { label: 'Hằng tuần', value: 'weekly' },
-  { label: 'Hằng tháng', value: 'monthly' },
-  { label: 'Hằng năm', value: 'yearly' },
-  { label: 'Tùy chỉnh...', value: 'custom' },
+const getRepeatOptions = (locale: 'vi' | 'en' = 'vi') => [
+  { label: locale === 'en' ? 'Does not repeat' : 'Không lặp lại', value: 'none' },
+  { label: locale === 'en' ? 'Daily' : 'Hằng ngày', value: 'daily' },
+  { label: locale === 'en' ? 'Weekly' : 'Hằng tuần', value: 'weekly' },
+  { label: locale === 'en' ? 'Monthly' : 'Hằng tháng', value: 'monthly' },
+  { label: locale === 'en' ? 'Yearly' : 'Hằng năm', value: 'yearly' },
+  { label: locale === 'en' ? 'Custom...' : 'Tùy chỉnh...', value: 'custom' },
 ];
 
-const REMINDER_OPTIONS = [
-  { label: 'Không nhắc', value: 'none' },
-  { label: 'Khi sự kiện diễn ra', value: '0' },
-  { label: 'Trước 5 phút', value: '5' },
-  { label: 'Trước 15 phút', value: '15' },
-  { label: 'Trước 30 phút', value: '30' },
-  { label: 'Trước 1 giờ', value: '60' },
-  { label: 'Trước 2 giờ', value: '120' },
-  { label: 'Trước 1 ngày', value: '1440' },
-  { label: 'Trước 2 ngày', value: '2880' },
+const getReminderOptions = (locale: 'vi' | 'en' = 'vi') => [
+  { label: locale === 'en' ? 'No reminder' : 'Không nhắc', value: 'none' },
+  { label: locale === 'en' ? 'At time of event' : 'Khi sự kiện diễn ra', value: '0' },
+  { label: locale === 'en' ? '5 minutes before' : 'Trước 5 phút', value: '5' },
+  { label: locale === 'en' ? '15 minutes before' : 'Trước 15 phút', value: '15' },
+  { label: locale === 'en' ? '30 minutes before' : 'Trước 30 phút', value: '30' },
+  { label: locale === 'en' ? '1 hour before' : 'Trước 1 giờ', value: '60' },
+  { label: locale === 'en' ? '2 hours before' : 'Trước 2 giờ', value: '120' },
+  { label: locale === 'en' ? '1 day before' : 'Trước 1 ngày', value: '1440' },
+  { label: locale === 'en' ? '2 days before' : 'Trước 2 ngày', value: '2880' },
 ];
 
 // =============================================================================
@@ -413,12 +503,14 @@ interface YearSectionBlockProps {
   todayMonth: number;
   todayDay: number;
   isDark?: boolean;
+  locale?: 'vi' | 'en';
   onSelectMonth: (year: number, month: number) => void;
 }
 
 const YearSectionBlock = React.memo<YearSectionBlockProps>(
-  ({ itemYear, todayYear, todayMonth, todayDay, isDark, onSelectMonth }) => {
+  ({ itemYear, todayYear, todayMonth, todayDay, isDark, locale = 'vi', onSelectMonth }) => {
     const isThisYear = todayYear === itemYear;
+    const miniWeekdayChars = locale === 'en' ? MINI_WEEKDAY_CHARS_EN : MINI_WEEKDAY_CHARS_VI;
 
     return (
       <View style={styles.yearSectionContainer}>
@@ -457,12 +549,12 @@ const YearSectionBlock = React.memo<YearSectionBlockProps>(
                     isCurrentMonthOfToday && styles.miniMonthNameActive,
                   ]}
                 >
-                  Tháng {m}
+                  {locale === 'en' ? EN_MONTH_SHORT[m - 1] : `Tháng ${m}`}
                 </Text>
 
                 {/* Mini Weekday */}
                 <View style={styles.miniWeekdaysHeader}>
-                  {MINI_WEEKDAY_CHARS.map((d, di) => (
+                  {miniWeekdayChars.map((d, di) => (
                     <Text
                       key={di}
                       allowFontScaling={false}
@@ -1040,30 +1132,38 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     [year, month],
   );
 
+  const repeatOptions = useMemo(() => getRepeatOptions(locale), [locale]);
+  const reminderOptions = useMemo(() => getReminderOptions(locale), [locale]);
+  const monthNames = useMemo(() => getMonthNames(locale), [locale]);
+  const weekdayHeaders = useMemo(() => getWeekdayHeaders(locale), [locale]);
+
   const currentRepeatLabel = useMemo(() => {
     if (recurrenceConfig.frequency === 'none') {
-      return 'Không lặp lại';
+      return locale === 'en' ? 'Does not repeat' : 'Không lặp lại';
     }
     if (recurrenceConfig.isCustom) {
-      return formatRecurrenceSummary(recurrenceConfig);
+      return formatLocalizedRecurrenceSummary(recurrenceConfig, locale);
     }
     switch (recurrenceConfig.frequency) {
       case 'daily':
-        return 'Hằng ngày';
+        return locale === 'en' ? 'Daily' : 'Hằng ngày';
       case 'weekly':
-        return 'Hằng tuần';
+        return locale === 'en' ? 'Weekly' : 'Hằng tuần';
       case 'monthly':
-        return 'Hằng tháng';
+        return locale === 'en' ? 'Monthly' : 'Hằng tháng';
       case 'yearly':
-        return 'Hằng năm';
+        return locale === 'en' ? 'Yearly' : 'Hằng năm';
       default:
-        return 'Không lặp lại';
+        return locale === 'en' ? 'Does not repeat' : 'Không lặp lại';
     }
-  }, [recurrenceConfig]);
+  }, [recurrenceConfig, locale]);
 
   const currentReminderLabel = useMemo(() => {
-    return REMINDER_OPTIONS.find((r) => r.value === reminderMinutes)?.label || 'Trước 15 phút';
-  }, [reminderMinutes]);
+    return (
+      reminderOptions.find((r) => r.value === reminderMinutes)?.label ||
+      (locale === 'en' ? '15 minutes before' : 'Trước 15 phút')
+    );
+  }, [reminderMinutes, reminderOptions, locale]);
 
   // Đóng các bộ chọn ngày/giờ mà không tắt bàn phím (dùng khi người dùng focus ô nhập text)
   const closeAllPickers = useCallback(() => {
@@ -1147,7 +1247,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
             const name = p.name || p.street || trimmed;
             const parts = [
               p.name,
-              p.housenumber ? `Số ${p.housenumber}` : '',
+              p.housenumber ? (locale === 'en' ? `No. ${p.housenumber}` : `Số ${p.housenumber}`) : '',
               p.street,
               p.locality || p.district,
               p.city,
@@ -1185,13 +1285,17 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
 
   // Hàm kiểm tra tính hợp lệ khi người dùng nhấn "Thêm"
   const validateForm = (): string | null => {
-    if (!title.trim()) return 'Vui lòng nhập tên sự kiện';
+    if (!title.trim()) {
+      return locale === 'en' ? 'Please enter an event title' : 'Vui lòng nhập tên sự kiện';
+    }
 
     const start = createDateFromParts(startDate, startHour, startMinute);
     const end = createDateFromParts(endDate, endHour, endMinute);
 
     if (end.getTime() <= start.getTime()) {
-      return 'Thời gian kết thúc phải lớn hơn thời gian bắt đầu';
+      return locale === 'en'
+        ? 'End time must be after start time'
+        : 'Thời gian kết thúc phải lớn hơn thời gian bắt đầu';
     }
 
     if (recurrenceConfig.frequency !== 'none' && recurrenceConfig.endType === 'on_date' && recurrenceConfig.endDate) {
@@ -1202,7 +1306,9 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
         recurrenceConfig.endDate.getDate(),
       );
       if (endRepeatDay.getTime() < startDay.getTime()) {
-        return 'Ngày kết thúc lặp lại phải sau hoặc cùng ngày bắt đầu sự kiện';
+        return locale === 'en'
+          ? 'Recurrence end date must be on or after the event start date'
+          : 'Ngày kết thúc lặp lại phải sau hoặc cùng ngày bắt đầu sự kiện';
       }
     }
 
@@ -1755,7 +1861,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         />
         <View style={styles.scopeModalCard}>
           <Text style={styles.scopeModalTitle}>
-            Bạn muốn áp dụng thay đổi như thế nào ?
+            {locale === 'en' ? 'How would you like to apply changes?' : 'Bạn muốn áp dụng thay đổi như thế nào ?'}
           </Text>
 
           <View style={styles.scopeOptionsContainer}>
@@ -1768,9 +1874,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   handleCreateOrUpdateEvent('this');
                 }}
               >
-                <Text style={styles.scopeOptionTitle}>Chỉ lần này</Text>
+                <Text style={styles.scopeOptionTitle}>
+                  {locale === 'en' ? 'This event only' : 'Chỉ lần này'}
+                </Text>
                 <Text style={styles.scopeOptionSubtext}>
-                  Chỉ thay đổi riêng ngày {editingOccurrenceDate ? formatDateOnly(editingOccurrenceDate) : ''}, các lần khác giữ nguyên.
+                  {locale === 'en'
+                    ? `Only change ${editingOccurrenceDate ? formatDateOnly(editingOccurrenceDate) : ''}; other occurrences stay the same.`
+                    : `Chỉ thay đổi riêng ngày ${editingOccurrenceDate ? formatDateOnly(editingOccurrenceDate) : ''}, các lần khác giữ nguyên.`}
                 </Text>
               </TouchableOpacity>
             )}
@@ -1783,11 +1893,17 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 handleCreateOrUpdateEvent('future');
               }}
             >
-              <Text style={styles.scopeOptionTitle}>Lần này và các lần tiếp theo</Text>
+              <Text style={styles.scopeOptionTitle}>
+                {locale === 'en' ? 'This and following events' : 'Lần này và các lần tiếp theo'}
+              </Text>
               <Text style={styles.scopeOptionSubtext}>
                 {hasRecurrenceRuleChanged
-                  ? `Áp dụng chu kỳ lặp mới từ ngày ${startDate ? formatDateOnly(startDate) : ''} trở đi (các lần trước đó giữ nguyên lịch cũ).`
-                  : `Cập nhật thông tin (tên, địa điểm, ghi chú) từ ngày ${startDate ? formatDateOnly(startDate) : ''} trở đi, chu kỳ lặp được giữ nguyên 100%.`}
+                  ? locale === 'en'
+                    ? `Apply the new recurrence schedule starting from ${startDate ? formatDateOnly(startDate) : ''} (earlier occurrences keep the previous schedule).`
+                    : `Áp dụng chu kỳ lặp mới từ ngày ${startDate ? formatDateOnly(startDate) : ''} trở đi (các lần trước đó giữ nguyên lịch cũ).`
+                  : locale === 'en'
+                    ? `Update details (title, location, notes) from ${startDate ? formatDateOnly(startDate) : ''} onward while keeping the recurrence schedule unchanged.`
+                    : `Cập nhật thông tin (tên, địa điểm, ghi chú) từ ngày ${startDate ? formatDateOnly(startDate) : ''} trở đi, chu kỳ lặp được giữ nguyên 100%.`}
               </Text>
             </TouchableOpacity>
 
@@ -1799,9 +1915,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 handleCreateOrUpdateEvent('all');
               }}
             >
-              <Text style={styles.scopeOptionTitle}>Tất cả các lần</Text>
+              <Text style={styles.scopeOptionTitle}>
+                {locale === 'en' ? 'All events' : 'Tất cả các lần'}
+              </Text>
               <Text style={styles.scopeOptionSubtext}>
-                Cập nhật toàn bộ các lần diễn ra trong chuỗi lặp lại.
+                {locale === 'en'
+                  ? 'Update all occurrences in this recurring series.'
+                  : 'Cập nhật toàn bộ các lần diễn ra trong chuỗi lặp lại.'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1812,7 +1932,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               activeOpacity={0.7}
               onPress={() => setShowScopeModal(false)}
             >
-              <Text style={styles.scopeModalCloseText}>Đóng</Text>
+              <Text style={styles.scopeModalCloseText}>{locale === 'en' ? 'Close' : 'Đóng'}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1837,12 +1957,18 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         />
         <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
           <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            {isRecurring ? 'Xóa sự kiện lặp lại' : 'Xóa vĩnh viễn sự kiện'}
+            {isRecurring
+              ? locale === 'en' ? 'Delete recurring event' : 'Xóa sự kiện lặp lại'
+              : locale === 'en' ? 'Delete event permanently' : 'Xóa vĩnh viễn sự kiện'}
           </Text>
           <Text style={[styles.scopeModalSubtitle, isDark && { color: colors.subtle }]}>
             {isRecurring
-              ? 'Bạn muốn xóa sự kiện này cho lần diễn ra này, các lần tiếp theo hay tất cả các lần?'
-              : 'Bạn có chắc chắn muốn xóa vĩnh viễn sự kiện này khỏi lịch nhóm?'}
+              ? locale === 'en'
+                ? 'Do you want to delete this occurrence, this and following occurrences, or all occurrences?'
+                : 'Bạn muốn xóa sự kiện này cho lần diễn ra này, các lần tiếp theo hay tất cả các lần?'
+              : locale === 'en'
+                ? 'Are you sure you want to permanently delete this event from the circle calendar?'
+                : 'Bạn có chắc chắn muốn xóa vĩnh viễn sự kiện này khỏi lịch nhóm?'}
           </Text>
 
           {isRecurring ? (
@@ -1853,10 +1979,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 onPress={() => executeDelete('this')}
               >
                 <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.dangerRose }]}>
-                  Chỉ xóa lần này
+                  {locale === 'en' ? 'Delete this event only' : 'Chỉ xóa lần này'}
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  Ẩn sự kiện vào ngày {formatDateOnly(occD)}. Các lần khác vẫn hiển thị bình thường.
+                  {locale === 'en'
+                    ? `Hide the event on ${formatDateOnly(occD)}. Other occurrences remain visible.`
+                    : `Ẩn sự kiện vào ngày ${formatDateOnly(occD)}. Các lần khác vẫn hiển thị bình thường.`}
                 </Text>
               </TouchableOpacity>
 
@@ -1866,10 +1994,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 onPress={() => executeDelete('future')}
               >
                 <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.dangerRose }]}>
-                  Xóa lần này và các lần tiếp theo
+                  {locale === 'en' ? 'Delete this and following events' : 'Xóa lần này và các lần tiếp theo'}
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  Ngừng chuỗi lặp lại từ ngày {formatDateOnly(occD)} trở đi.
+                  {locale === 'en'
+                    ? `Stop the recurring series starting from ${formatDateOnly(occD)}.`
+                    : `Ngừng chuỗi lặp lại từ ngày ${formatDateOnly(occD)} trở đi.`}
                 </Text>
               </TouchableOpacity>
 
@@ -1879,10 +2009,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 onPress={() => executeDelete('all')}
               >
                 <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.dangerRose }]}>
-                  Xóa tất cả các lần
+                  {locale === 'en' ? 'Delete all events' : 'Xóa tất cả các lần'}
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  Xóa vĩnh viễn toàn bộ chuỗi sự kiện khỏi lịch nhóm.
+                  {locale === 'en'
+                    ? 'Permanently delete the entire recurring series from the circle calendar.'
+                    : 'Xóa vĩnh viễn toàn bộ chuỗi sự kiện khỏi lịch nhóm.'}
                 </Text>
               </TouchableOpacity>
 
@@ -1892,7 +2024,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   activeOpacity={0.7}
                   onPress={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
                 >
-                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
+                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
+                    {locale === 'en' ? 'Close' : 'Đóng'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -1903,14 +2037,18 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
               >
-                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
+                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
+                  {locale === 'en' ? 'Close' : 'Đóng'}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.scopeConfirmDeleteBtn}
                 activeOpacity={0.7}
                 onPress={() => executeDelete('all')}
               >
-                <Text style={styles.scopeConfirmBtnText}>Xác nhận xóa</Text>
+                <Text style={styles.scopeConfirmBtnText}>
+                  {locale === 'en' ? 'Confirm delete' : 'Xác nhận xóa'}
+                </Text>
               </TouchableOpacity>
             </View>
           )}
@@ -1936,12 +2074,18 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         />
         <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
           <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            {isRecurring ? 'Hủy sự kiện lặp lại' : 'Hủy lịch hẹn'}
+            {isRecurring
+              ? locale === 'en' ? 'Cancel recurring event' : 'Hủy sự kiện lặp lại'
+              : locale === 'en' ? 'Cancel event' : 'Hủy lịch hẹn'}
           </Text>
           <Text style={[styles.scopeModalSubtitle, isDark && { color: colors.subtle }]}>
             {isRecurring
-              ? 'Bạn muốn hủy sự kiện này cho lần diễn ra này, các lần tiếp theo hay tất cả các lần?'
-              : 'Bạn có chắc chắn muốn hủy lịch hẹn này? Sự kiện sẽ được đánh dấu [Đã hủy] và giữ lại trên lịch nhóm.'}
+              ? locale === 'en'
+                ? 'Do you want to cancel this occurrence, this and following occurrences, or all occurrences?'
+                : 'Bạn muốn hủy sự kiện này cho lần diễn ra này, các lần tiếp theo hay tất cả các lần?'
+              : locale === 'en'
+                ? 'Are you sure you want to cancel this event? It will be marked [Cancelled] and kept on the circle calendar.'
+                : 'Bạn có chắc chắn muốn hủy lịch hẹn này? Sự kiện sẽ được đánh dấu [Đã hủy] và giữ lại trên lịch nhóm.'}
           </Text>
 
           {isRecurring ? (
@@ -1952,10 +2096,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 onPress={() => executeCancel('this')}
               >
                 <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.warningDark }]}>
-                  Chỉ hủy lần này
+                  {locale === 'en' ? 'Cancel this event only' : 'Chỉ hủy lần này'}
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  Đánh dấu đã hủy cho ngày {formatDateOnly(occD)}. Lịch hẹn vẫn lưu lại để nhóm theo dõi.
+                  {locale === 'en'
+                    ? `Mark ${formatDateOnly(occD)} as cancelled. The event stays on the calendar for reference.`
+                    : `Đánh dấu đã hủy cho ngày ${formatDateOnly(occD)}. Lịch hẹn vẫn lưu lại để nhóm theo dõi.`}
                 </Text>
               </TouchableOpacity>
 
@@ -1965,10 +2111,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 onPress={() => executeCancel('future')}
               >
                 <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.warningDark }]}>
-                  Hủy lần này và các lần tiếp theo
+                  {locale === 'en' ? 'Cancel this and following events' : 'Hủy lần này và các lần tiếp theo'}
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  Đánh dấu đã hủy từ ngày {formatDateOnly(occD)} trở đi.
+                  {locale === 'en'
+                    ? `Mark occurrences from ${formatDateOnly(occD)} onward as cancelled.`
+                    : `Đánh dấu đã hủy từ ngày ${formatDateOnly(occD)} trở đi.`}
                 </Text>
               </TouchableOpacity>
 
@@ -1978,10 +2126,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 onPress={() => executeCancel('all')}
               >
                 <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.warningDark }]}>
-                  Hủy tất cả các lần
+                  {locale === 'en' ? 'Cancel all events' : 'Hủy tất cả các lần'}
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  Đánh dấu đã hủy cho toàn bộ chuỗi sự kiện.
+                  {locale === 'en'
+                    ? 'Mark the entire recurring series as cancelled.'
+                    : 'Đánh dấu đã hủy cho toàn bộ chuỗi sự kiện.'}
                 </Text>
               </TouchableOpacity>
 
@@ -1991,7 +2141,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   activeOpacity={0.7}
                   onPress={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
                 >
-                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Quay lại</Text>
+                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
+                    {locale === 'en' ? 'Back' : 'Quay lại'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -2002,14 +2154,18 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
               >
-                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Quay lại</Text>
+                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
+                  {locale === 'en' ? 'Back' : 'Quay lại'}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.scopeConfirmCancelBtn}
                 activeOpacity={0.7}
                 onPress={() => executeCancel('all')}
               >
-                <Text style={styles.scopeConfirmBtnText}>Xác nhận hủy</Text>
+                <Text style={styles.scopeConfirmBtnText}>
+                  {locale === 'en' ? 'Confirm cancel' : 'Xác nhận hủy'}
+                </Text>
               </TouchableOpacity>
             </View>
           )}
@@ -2035,39 +2191,49 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         />
         <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
           <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            {isRecurring ? 'Khôi phục sự kiện lặp lại' : 'Khôi phục lịch hẹn'}
+            {isRecurring
+              ? locale === 'en' ? 'Restore recurring event' : 'Khôi phục sự kiện lặp lại'
+              : locale === 'en' ? 'Restore event' : 'Khôi phục lịch hẹn'}
           </Text>
           <Text style={[styles.scopeModalSubtitle, isDark && { color: colors.subtle }]}>
             {isRecurring
-              ? 'Bạn muốn khôi phục sự kiện này cho lần diễn ra này hay khôi phục tất cả các lần?'
-              : 'Bạn có chắc chắn muốn khôi phục lịch hẹn này? Lịch hẹn sẽ hoạt động bình thường trở lại.'}
+              ? locale === 'en'
+                ? 'Do you want to restore this occurrence or restore all occurrences?'
+                : 'Bạn muốn khôi phục sự kiện này cho lần diễn ra này hay khôi phục tất cả các lần?'
+              : locale === 'en'
+                ? 'Are you sure you want to restore this event? It will become active again.'
+                : 'Bạn có chắc chắn muốn khôi phục lịch hẹn này? Lịch hẹn sẽ hoạt động bình thường trở lại.'}
           </Text>
 
           {isRecurring ? (
             <View style={styles.scopeOptionsContainer}>
               <TouchableOpacity
-                style={[styles.scopeOptionBtn, { borderColor: isDark ? '#059669' : '#A7F3D0', backgroundColor: isDark ? 'rgba(5, 150, 105, 0.15)' : '#F0FDF4' }]}
+                style={[styles.scopeOptionBtn, { borderColor: isDark ? MOBILE_PALETTE.primaryDark : MOBILE_PALETTE.token_A7F3D0, backgroundColor: isDark ? 'rgba(5, 150, 105, 0.15)' : MOBILE_PALETTE.token_F0FDF4 }]}
                 activeOpacity={0.7}
                 onPress={() => executeRestore('this')}
               >
                 <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.primaryDark }]}>
-                  Chỉ khôi phục lần này
+                  {locale === 'en' ? 'Restore this event only' : 'Chỉ khôi phục lần này'}
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  Khôi phục lịch hẹn cho ngày {formatDateOnly(occD)}. Lịch hẹn sẽ hoạt động bình thường trở lại.
+                  {locale === 'en'
+                    ? `Restore the event on ${formatDateOnly(occD)}. It will become active again.`
+                    : `Khôi phục lịch hẹn cho ngày ${formatDateOnly(occD)}. Lịch hẹn sẽ hoạt động bình thường trở lại.`}
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.scopeOptionBtn, { borderColor: isDark ? '#059669' : '#A7F3D0', backgroundColor: isDark ? 'rgba(5, 150, 105, 0.15)' : '#F0FDF4' }]}
+                style={[styles.scopeOptionBtn, { borderColor: isDark ? MOBILE_PALETTE.primaryDark : MOBILE_PALETTE.token_A7F3D0, backgroundColor: isDark ? 'rgba(5, 150, 105, 0.15)' : MOBILE_PALETTE.token_F0FDF4 }]}
                 activeOpacity={0.7}
                 onPress={() => executeRestore('all')}
               >
                 <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.primaryDark }]}>
-                  Khôi phục tất cả các lần
+                  {locale === 'en' ? 'Restore all events' : 'Khôi phục tất cả các lần'}
                 </Text>
                 <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  Khôi phục trạng thái hoạt động cho toàn bộ chuỗi sự kiện.
+                  {locale === 'en'
+                    ? 'Restore active status for the entire recurring series.'
+                    : 'Khôi phục trạng thái hoạt động cho toàn bộ chuỗi sự kiện.'}
                 </Text>
               </TouchableOpacity>
 
@@ -2077,7 +2243,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   activeOpacity={0.7}
                   onPress={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
                 >
-                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Quay lại</Text>
+                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
+                    {locale === 'en' ? 'Back' : 'Quay lại'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -2088,14 +2256,18 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
               >
-                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Quay lại</Text>
+                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
+                  {locale === 'en' ? 'Back' : 'Quay lại'}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.scopeConfirmCancelBtn, { backgroundColor: MOBILE_PALETTE.primaryDark }]}
                 activeOpacity={0.7}
                 onPress={() => executeRestore('all')}
               >
-                <Text style={styles.scopeConfirmBtnText}>Xác nhận khôi phục</Text>
+                <Text style={styles.scopeConfirmBtnText}>
+                  {locale === 'en' ? 'Confirm restore' : 'Xác nhận khôi phục'}
+                </Text>
               </TouchableOpacity>
             </View>
           )}
@@ -2212,7 +2384,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             activeOpacity={0.7}
           >
             <Text style={[styles.applePickerMonthText, isDark && { color: colors.text }]}>
-              Tháng {pickerMonth} {pickerYear}
+              {locale === 'en' ? `${EN_MONTH_NAMES[pickerMonth - 1]} ${pickerYear}` : `Tháng ${pickerMonth} ${pickerYear}`}
             </Text>
             {isPickerMonthYearOpen ? (
               <ChevronDown size={16} color={colors.primary} />
@@ -2263,7 +2435,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   Haptics.selectionAsync();
                 }}
               >
-                {MONTH_NAMES.map((mName, idx) => {
+                {monthNames.map((mName, idx) => {
                   const isSelected = idx === pickerMonth - 1;
                   return (
                     <TouchableOpacity
@@ -2326,7 +2498,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             /* Chế độ xem Lưới ngày chuẩn Apple: số tròn, hôm nay màu nhấn */
             <View>
               <View style={styles.appleWeekdaysRow}>
-                {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((d) => (
+                {weekdayHeaders.map((d) => (
                   <Text key={d} style={styles.appleWeekdayText}>
                     {d}
                   </Text>
@@ -2543,7 +2715,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             activeOpacity={0.7}
           >
             <Text style={[styles.applePickerMonthText, isDark && { color: colors.text }]}>
-              Tháng {endRepeatPickerMonth} {endRepeatPickerYear}
+              {locale === 'en'
+                ? `${EN_MONTH_NAMES[endRepeatPickerMonth - 1]} ${endRepeatPickerYear}`
+                : `Tháng ${endRepeatPickerMonth} ${endRepeatPickerYear}`}
             </Text>
             {isEndRepeatMonthYearOpen ? (
               <ChevronDown size={16} color={colors.primary} />
@@ -2590,7 +2764,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   Haptics.selectionAsync();
                 }}
               >
-                {MONTH_NAMES.map((mName, idx) => {
+                {monthNames.map((mName, idx) => {
                   const isSelected = idx === endRepeatPickerMonth - 1;
                   return (
                     <TouchableOpacity
@@ -2676,7 +2850,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           ) : (
             <View>
               <View style={styles.appleWeekdaysRow}>
-                {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((d) => (
+                {weekdayHeaders.map((d) => (
                   <Text key={d} style={styles.appleWeekdayText}>
                     {d}
                   </Text>
@@ -2756,7 +2930,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           }}
         >
           <Text style={{ fontSize: 13, color: MOBILE_PALETTE.textIosMuted }}>
-            {recurrenceConfig.endDate ? 'Đang chọn ngày kết thúc' : 'Chưa đặt ngày kết thúc'}
+            {recurrenceConfig.endDate
+              ? locale === 'en' ? 'End date selected' : 'Đang chọn ngày kết thúc'
+              : locale === 'en' ? 'No end date set' : 'Chưa đặt ngày kết thúc'}
           </Text>
           <TouchableOpacity
             onPress={() => {
@@ -2773,7 +2949,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             activeOpacity={0.7}
           >
             <Text style={{ fontSize: 14, fontWeight: '500', color: MOBILE_PALETTE.danger }}>
-              Hủy
+              {locale === 'en' ? 'Clear' : 'Hủy'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -2792,10 +2968,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             onPress={() => setIsCustomRepeatOpen(false)}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={[styles.customRepeatCancelText, isDark && { color: colors.text }]}>Hủy</Text>
+            <Text style={[styles.customRepeatCancelText, isDark && { color: colors.text }]}>
+              {locale === 'en' ? 'Cancel' : 'Hủy'}
+            </Text>
           </TouchableOpacity>
 
-          <Text style={[styles.customRepeatTitle, isDark && { color: colors.text }]}>Tùy chỉnh</Text>
+          <Text style={[styles.customRepeatTitle, isDark && { color: colors.text }]}>
+            {locale === 'en' ? 'Custom' : 'Tùy chỉnh'}
+          </Text>
 
           <TouchableOpacity
             onPress={() => {
@@ -2809,7 +2989,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={styles.customRepeatDoneText}>Xong</Text>
+            <Text style={styles.customRepeatDoneText}>{locale === 'en' ? 'Done' : 'Xong'}</Text>
           </TouchableOpacity>
         </View>
 
@@ -2818,13 +2998,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           <View style={styles.appleGroupCard}>
             {/* Hàng Chu kỳ */}
             <View style={styles.appleRow}>
-              <Text style={styles.appleRowLabel}>Chu kỳ</Text>
+              <Text style={styles.appleRowLabel}>{locale === 'en' ? 'Frequency' : 'Chu kỳ'}</Text>
               <View style={styles.appleSegmentWrapper}>
                 {[
-                  { key: 'daily', label: 'Ngày' },
-                  { key: 'weekly', label: 'Tuần' },
-                  { key: 'monthly', label: 'Tháng' },
-                  { key: 'yearly', label: 'Năm' },
+                  { key: 'daily', label: locale === 'en' ? 'Day' : 'Ngày' },
+                  { key: 'weekly', label: locale === 'en' ? 'Week' : 'Tuần' },
+                  { key: 'monthly', label: locale === 'en' ? 'Month' : 'Tháng' },
+                  { key: 'yearly', label: locale === 'en' ? 'Year' : 'Năm' },
                 ].map((seg) => {
                   const isSel = customRecConfig.frequency === seg.key;
                   return (
@@ -2861,7 +3041,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
             {/* Hàng Khoảng cách lặp (Tần suất) */}
             <View style={styles.appleRow}>
-              <Text style={styles.appleRowLabel}>Khoảng cách lặp</Text>
+              <Text style={styles.appleRowLabel}>{locale === 'en' ? 'Every' : 'Khoảng cách lặp'}</Text>
               <View style={styles.appleStepperGroup}>
                 <TouchableOpacity
                   style={styles.appleStepperMinusBtn}
@@ -2907,10 +3087,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 </TouchableOpacity>
 
                 <Text style={styles.appleStepperUnit}>
-                  {customRecConfig.frequency === 'daily' && 'ngày'}
-                  {customRecConfig.frequency === 'weekly' && 'tuần'}
-                  {customRecConfig.frequency === 'monthly' && 'tháng'}
-                  {customRecConfig.frequency === 'yearly' && 'năm'}
+                  {customRecConfig.frequency === 'daily' && (locale === 'en' ? 'day(s)' : 'ngày')}
+                  {customRecConfig.frequency === 'weekly' && (locale === 'en' ? 'week(s)' : 'tuần')}
+                  {customRecConfig.frequency === 'monthly' && (locale === 'en' ? 'month(s)' : 'tháng')}
+                  {customRecConfig.frequency === 'yearly' && (locale === 'en' ? 'year(s)' : 'năm')}
                 </Text>
               </View>
             </View>
@@ -2921,17 +3101,19 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           {customRecConfig.frequency === 'weekly' && (
             <View style={styles.appleGroupCard}>
               <View style={styles.appleSubRow}>
-                <Text style={styles.appleSubRowLabel}>Vào các ngày trong tuần</Text>
+                <Text style={styles.appleSubRowLabel}>
+                  {locale === 'en' ? 'On days of the week' : 'Vào các ngày trong tuần'}
+                </Text>
               </View>
               <View style={styles.appleWeekdaysRowWrapper}>
                 {[
-                  { w: 2, label: 'T2' },
-                  { w: 3, label: 'T3' },
-                  { w: 4, label: 'T4' },
-                  { w: 5, label: 'T5' },
-                  { w: 6, label: 'T6' },
-                  { w: 7, label: 'T7' },
-                  { w: 1, label: 'CN' },
+                  { w: 2, label: locale === 'en' ? 'Mon' : 'T2' },
+                  { w: 3, label: locale === 'en' ? 'Tue' : 'T3' },
+                  { w: 4, label: locale === 'en' ? 'Wed' : 'T4' },
+                  { w: 5, label: locale === 'en' ? 'Thu' : 'T5' },
+                  { w: 6, label: locale === 'en' ? 'Fri' : 'T6' },
+                  { w: 7, label: locale === 'en' ? 'Sat' : 'T7' },
+                  { w: 1, label: locale === 'en' ? 'Sun' : 'CN' },
                 ].map(({ w, label }) => {
                   const isSelected = customRecConfig.weeklyDays.includes(w);
                   return (
@@ -2973,7 +3155,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           {customRecConfig.frequency === 'monthly' && (
             <View style={styles.appleGroupCard}>
               <View style={styles.appleRow}>
-                <Text style={styles.appleRowLabel}>Quy tắc lặp</Text>
+                <Text style={styles.appleRowLabel}>{locale === 'en' ? 'Repeat by' : 'Quy tắc lặp'}</Text>
                 <View style={styles.appleSegmentWrapper}>
                   <TouchableOpacity
                     style={[
@@ -2997,7 +3179,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           styles.appleSegmentBtnTextActive,
                       ]}
                     >
-                      Theo ngày
+                      {locale === 'en' ? 'By date' : 'Theo ngày'}
                     </Text>
                   </TouchableOpacity>
 
@@ -3023,7 +3205,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           styles.appleSegmentBtnTextActive,
                       ]}
                     >
-                      Theo thứ
+                      {locale === 'en' ? 'By weekday' : 'Theo thứ'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -3069,7 +3251,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View>
                   <View style={styles.hairlineDivider} />
                   <View style={styles.appleSubRow}>
-                    <Text style={styles.appleSubRowLabel}>Thứ tự xuất hiện</Text>
+                    <Text style={styles.appleSubRowLabel}>
+                      {locale === 'en' ? 'Occurrence' : 'Thứ tự xuất hiện'}
+                    </Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -3077,11 +3261,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     >
                       {(
                         [
-                          { key: 'first', label: 'Đầu tiên' },
-                          { key: 'second', label: 'Thứ 2' },
-                          { key: 'third', label: 'Thứ 3' },
-                          { key: 'fourth', label: 'Thứ 4' },
-                          { key: 'last', label: 'Cuối cùng' },
+                          { key: 'first', label: locale === 'en' ? 'First' : 'Đầu tiên' },
+                          { key: 'second', label: locale === 'en' ? 'Second' : 'Thứ 2' },
+                          { key: 'third', label: locale === 'en' ? 'Third' : 'Thứ 3' },
+                          { key: 'fourth', label: locale === 'en' ? 'Fourth' : 'Thứ 4' },
+                          { key: 'last', label: locale === 'en' ? 'Last' : 'Cuối cùng' },
                         ] as const
                       ).map((item) => {
                         const isSel = customRecConfig.monthlyNthOrder === item.key;
@@ -3117,20 +3301,22 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
                   <View style={styles.hairlineDivider} />
                   <View style={styles.appleSubRow}>
-                    <Text style={styles.appleSubRowLabel}>Thứ trong tuần</Text>
+                    <Text style={styles.appleSubRowLabel}>
+                      {locale === 'en' ? 'Day of week' : 'Thứ trong tuần'}
+                    </Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.applePillsScroll}
                     >
                       {[
-                        { w: 2, label: 'Thứ Hai' },
-                        { w: 3, label: 'Thứ Ba' },
-                        { w: 4, label: 'Thứ Tư' },
-                        { w: 5, label: 'Thứ Năm' },
-                        { w: 6, label: 'Thứ Sáu' },
-                        { w: 7, label: 'Thứ Bảy' },
-                        { w: 1, label: 'Chủ Nhật' },
+                        { w: 2, label: locale === 'en' ? 'Monday' : 'Thứ Hai' },
+                        { w: 3, label: locale === 'en' ? 'Tuesday' : 'Thứ Ba' },
+                        { w: 4, label: locale === 'en' ? 'Wednesday' : 'Thứ Tư' },
+                        { w: 5, label: locale === 'en' ? 'Thursday' : 'Thứ Năm' },
+                        { w: 6, label: locale === 'en' ? 'Friday' : 'Thứ Sáu' },
+                        { w: 7, label: locale === 'en' ? 'Saturday' : 'Thứ Bảy' },
+                        { w: 1, label: locale === 'en' ? 'Sunday' : 'Chủ Nhật' },
                       ].map(({ w, label }) => {
                         const isSel = customRecConfig.monthlyNthWeekday === w;
                         return (
@@ -3171,7 +3357,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           {customRecConfig.frequency === 'yearly' && (
             <View style={styles.appleGroupCard}>
               <View style={styles.appleRow}>
-                <Text style={styles.appleRowLabel}>Quy tắc lặp</Text>
+                <Text style={styles.appleRowLabel}>{locale === 'en' ? 'Repeat by' : 'Quy tắc lặp'}</Text>
                 <View style={styles.appleSegmentWrapper}>
                   <TouchableOpacity
                     style={[
@@ -3195,7 +3381,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           styles.appleSegmentBtnTextActive,
                       ]}
                     >
-                      Theo ngày
+                      {locale === 'en' ? 'By date' : 'Theo ngày'}
                     </Text>
                   </TouchableOpacity>
 
@@ -3221,7 +3407,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           styles.appleSegmentBtnTextActive,
                       ]}
                     >
-                      Theo thứ
+                      {locale === 'en' ? 'By weekday' : 'Theo thứ'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -3231,7 +3417,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View>
                   <View style={styles.hairlineDivider} />
                   <View style={styles.appleSubRow}>
-                    <Text style={styles.appleSubRowLabel}>Chọn Tháng</Text>
+                    <Text style={styles.appleSubRowLabel}>
+                      {locale === 'en' ? 'Select month' : 'Chọn Tháng'}
+                    </Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -3261,7 +3449,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                 isSel && styles.applePillTextActive,
                               ]}
                             >
-                              Tháng {m}
+                              {locale === 'en' ? EN_MONTH_SHORT[m - 1] : `Tháng ${m}`}
                             </Text>
                           </TouchableOpacity>
                         );
@@ -3309,7 +3497,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View>
                   <View style={styles.hairlineDivider} />
                   <View style={styles.appleSubRow}>
-                    <Text style={styles.appleSubRowLabel}>Thứ tự xuất hiện</Text>
+                    <Text style={styles.appleSubRowLabel}>
+                      {locale === 'en' ? 'Occurrence' : 'Thứ tự xuất hiện'}
+                    </Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -3317,11 +3507,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     >
                       {(
                         [
-                          { key: 'first', label: 'Đầu tiên' },
-                          { key: 'second', label: 'Thứ 2' },
-                          { key: 'third', label: 'Thứ 3' },
-                          { key: 'fourth', label: 'Thứ 4' },
-                          { key: 'last', label: 'Cuối cùng' },
+                          { key: 'first', label: locale === 'en' ? 'First' : 'Đầu tiên' },
+                          { key: 'second', label: locale === 'en' ? 'Second' : 'Thứ 2' },
+                          { key: 'third', label: locale === 'en' ? 'Third' : 'Thứ 3' },
+                          { key: 'fourth', label: locale === 'en' ? 'Fourth' : 'Thứ 4' },
+                          { key: 'last', label: locale === 'en' ? 'Last' : 'Cuối cùng' },
                         ] as const
                       ).map((item) => {
                         const isSel = customRecConfig.yearlyNthOrder === item.key;
@@ -3357,20 +3547,22 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
                   <View style={styles.hairlineDivider} />
                   <View style={styles.appleSubRow}>
-                    <Text style={styles.appleSubRowLabel}>Thứ trong tuần</Text>
+                    <Text style={styles.appleSubRowLabel}>
+                      {locale === 'en' ? 'Day of week' : 'Thứ trong tuần'}
+                    </Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.applePillsScroll}
                     >
                       {[
-                        { w: 2, label: 'Thứ Hai' },
-                        { w: 3, label: 'Thứ Ba' },
-                        { w: 4, label: 'Thứ Tư' },
-                        { w: 5, label: 'Thứ Năm' },
-                        { w: 6, label: 'Thứ Sáu' },
-                        { w: 7, label: 'Thứ Bảy' },
-                        { w: 1, label: 'Chủ Nhật' },
+                        { w: 2, label: locale === 'en' ? 'Monday' : 'Thứ Hai' },
+                        { w: 3, label: locale === 'en' ? 'Tuesday' : 'Thứ Ba' },
+                        { w: 4, label: locale === 'en' ? 'Wednesday' : 'Thứ Tư' },
+                        { w: 5, label: locale === 'en' ? 'Thursday' : 'Thứ Năm' },
+                        { w: 6, label: locale === 'en' ? 'Friday' : 'Thứ Sáu' },
+                        { w: 7, label: locale === 'en' ? 'Saturday' : 'Thứ Bảy' },
+                        { w: 1, label: locale === 'en' ? 'Sunday' : 'Chủ Nhật' },
                       ].map(({ w, label }) => {
                         const isSel = customRecConfig.yearlyNthWeekday === w;
                         return (
@@ -3405,7 +3597,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
                   <View style={styles.hairlineDivider} />
                   <View style={styles.appleSubRow}>
-                    <Text style={styles.appleSubRowLabel}>Trong tháng</Text>
+                    <Text style={styles.appleSubRowLabel}>
+                      {locale === 'en' ? 'In month' : 'Trong tháng'}
+                    </Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -3435,7 +3629,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                 isSel && styles.applePillTextActive,
                               ]}
                             >
-                              Tháng {m}
+                              {locale === 'en' ? EN_MONTH_SHORT[m - 1] : `Tháng ${m}`}
                             </Text>
                           </TouchableOpacity>
                         );
@@ -3452,7 +3646,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             <View style={styles.appleSectionFooter}>
               <Info size={14} color={colors.primary} style={{ marginTop: 2 }} />
               <Text style={styles.appleSectionFooterText}>
-                {formatRecurrenceSummary(customRecConfig)}
+                {formatLocalizedRecurrenceSummary(customRecConfig, locale)}
               </Text>
             </View>
           </View>
@@ -3525,7 +3719,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 email: user.email,
                 profile: user.profile
                   ? {
-                      displayName: user.profile.displayName || 'Tôi',
+                      displayName: user.profile.displayName || (locale === 'en' ? 'Me' : 'Tôi'),
                       avatarUrl: user.profile.avatarUrl,
                     }
                   : null,
@@ -3682,7 +3876,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         />
         <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
           <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            Bạn muốn áp dụng thay đổi như thế nào ?
+            {locale === 'en' ? 'How would you like to apply changes?' : 'Bạn muốn áp dụng thay đổi như thế nào ?'}
           </Text>
 
           <View style={styles.scopeOptionsContainer}>
@@ -3691,9 +3885,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               activeOpacity={0.7}
               onPress={() => executeVote(pendingPollStatus!, 'this')}
             >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>Chỉ lần này</Text>
+              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
+                {locale === 'en' ? 'This event only' : 'Chỉ lần này'}
+              </Text>
               <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                Chỉ áp dụng phản hồi cho riêng ngày {formatDateOnly(currentOccDate)}, các lần khác giữ nguyên.
+                {locale === 'en'
+                  ? `Apply response only to ${formatDateOnly(currentOccDate)}; other occurrences stay the same.`
+                  : `Chỉ áp dụng phản hồi cho riêng ngày ${formatDateOnly(currentOccDate)}, các lần khác giữ nguyên.`}
               </Text>
             </TouchableOpacity>
 
@@ -3702,9 +3900,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               activeOpacity={0.7}
               onPress={() => executeVote(pendingPollStatus!, 'future')}
             >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>Lần này và các lần tiếp theo</Text>
+              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
+                {locale === 'en' ? 'This and following events' : 'Lần này và các lần tiếp theo'}
+              </Text>
               <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                Áp dụng phản hồi từ ngày {formatDateOnly(currentOccDate)} trở đi.
+                {locale === 'en'
+                  ? `Apply response from ${formatDateOnly(currentOccDate)} onward.`
+                  : `Áp dụng phản hồi từ ngày ${formatDateOnly(currentOccDate)} trở đi.`}
               </Text>
             </TouchableOpacity>
 
@@ -3713,9 +3915,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               activeOpacity={0.7}
               onPress={() => executeVote(pendingPollStatus!, 'all')}
             >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>Tất cả các lần</Text>
+              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
+                {locale === 'en' ? 'All events' : 'Tất cả các lần'}
+              </Text>
               <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                Cập nhật phản hồi cho toàn bộ các lần diễn ra trong chuỗi lặp lại.
+                {locale === 'en'
+                  ? 'Update response for all occurrences in this recurring series.'
+                  : 'Cập nhật phản hồi cho toàn bộ các lần diễn ra trong chuỗi lặp lại.'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -3729,7 +3935,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 setPendingPollStatus(null);
               }}
             >
-              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
+              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
+                {locale === 'en' ? 'Close' : 'Đóng'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3754,7 +3962,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         />
         <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
           <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            Bạn muốn áp dụng thay đổi như thế nào ?
+            {locale === 'en' ? 'How would you like to apply changes?' : 'Bạn muốn áp dụng thay đổi như thế nào ?'}
           </Text>
 
           <View style={styles.scopeOptionsContainer}>
@@ -3763,9 +3971,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               activeOpacity={0.7}
               onPress={() => executeReminder('this')}
             >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>Chỉ lần này</Text>
+              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
+                {locale === 'en' ? 'This event only' : 'Chỉ lần này'}
+              </Text>
               <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                Chỉ thay đổi riêng ngày {formatDateOnly(currentOccDate)}, các lần khác giữ nguyên.
+                {locale === 'en'
+                  ? `Only change ${formatDateOnly(currentOccDate)}; other occurrences stay the same.`
+                  : `Chỉ thay đổi riêng ngày ${formatDateOnly(currentOccDate)}, các lần khác giữ nguyên.`}
               </Text>
             </TouchableOpacity>
 
@@ -3774,9 +3986,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               activeOpacity={0.7}
               onPress={() => executeReminder('future')}
             >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>Lần này và các lần tiếp theo</Text>
+              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
+                {locale === 'en' ? 'This and following events' : 'Lần này và các lần tiếp theo'}
+              </Text>
               <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                Áp dụng thay đổi từ ngày {formatDateOnly(currentOccDate)} trở đi.
+                {locale === 'en'
+                  ? `Apply changes from ${formatDateOnly(currentOccDate)} onward.`
+                  : `Áp dụng thay đổi từ ngày ${formatDateOnly(currentOccDate)} trở đi.`}
               </Text>
             </TouchableOpacity>
 
@@ -3785,9 +4001,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               activeOpacity={0.7}
               onPress={() => executeReminder('all')}
             >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>Tất cả các lần</Text>
+              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
+                {locale === 'en' ? 'All events' : 'Tất cả các lần'}
+              </Text>
               <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                Cập nhật thời gian nhắc hẹn cho toàn bộ các lần diễn ra trong chuỗi lặp lại.
+                {locale === 'en'
+                  ? 'Update the reminder time for all occurrences in this recurring series.'
+                  : 'Cập nhật thời gian nhắc hẹn cho toàn bộ các lần diễn ra trong chuỗi lặp lại.'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -3801,7 +4021,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 setPendingReminderValue(null);
               }}
             >
-              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
+              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
+                {locale === 'en' ? 'Close' : 'Đóng'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3825,10 +4047,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         />
         <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
           <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            Cập nhật thời gian nhắc hẹn
+            {locale === 'en' ? 'Update reminder time' : 'Cập nhật thời gian nhắc hẹn'}
           </Text>
           <Text style={[styles.scopeModalSubtitle, isDark && { color: colors.subtle }]}>
-            Bạn có chắc chắn muốn thay đổi thời gian nhắc hẹn cho sự kiện này?
+            {locale === 'en'
+              ? 'Are you sure you want to change the reminder time for this event?'
+              : 'Bạn có chắc chắn muốn thay đổi thời gian nhắc hẹn cho sự kiện này?'}
           </Text>
 
           <View style={[styles.scopeModalFooter, { justifyContent: 'flex-end', gap: 10, marginTop: 16 }]}>
@@ -3840,14 +4064,18 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 setPendingReminderValue(null);
               }}
             >
-              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>Đóng</Text>
+              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
+                {locale === 'en' ? 'Close' : 'Đóng'}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.scopeConfirmPrimaryBtn}
               activeOpacity={0.7}
               onPress={() => executeReminder('all')}
             >
-              <Text style={styles.scopeConfirmBtnText}>Cập nhật</Text>
+              <Text style={styles.scopeConfirmBtnText}>
+                {locale === 'en' ? 'Update' : 'Cập nhật'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3891,7 +4119,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const activeRule = activeStage || recurrenceConfig;
 
     // Recurrence summary (Luôn có chữ 'Lặp lại', phản ánh đúng chu kỳ tại currentOccDate)
-    let repeatSummary = 'Không lặp lại';
+    let repeatSummary = locale === 'en' ? 'Does not repeat' : 'Không lặp lại';
     const hasRecurrence = Boolean(
       (activeRule && activeRule.frequency !== 'none') ||
       (recurrenceConfig && recurrenceConfig.frequency !== 'none') ||
@@ -3916,17 +4144,27 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         yearlyNthWeekday: activeRule.yearlyNthWeekday || getWeekdayNumber(currentOccDate),
         yearlyNthMonth: activeRule.yearlyNthMonth || currentOccDate.getMonth() + 1,
       };
-      const summary = formatRecurrenceSummary(cfg);
-      repeatSummary = summary.toLowerCase().startsWith('lặp lại')
-        ? summary
-        : `Lặp lại ${summary.charAt(0).toLowerCase() + summary.slice(1)}`;
+      const summary = formatLocalizedRecurrenceSummary(cfg, locale);
+      if (locale === 'en') {
+        repeatSummary = summary.toLowerCase().startsWith('repeats')
+          ? summary
+          : `Repeats ${summary.charAt(0).toLowerCase() + summary.slice(1)}`;
+      } else {
+        repeatSummary = summary.toLowerCase().startsWith('lặp lại')
+          ? summary
+          : `Lặp lại ${summary.charAt(0).toLowerCase() + summary.slice(1)}`;
+      }
     } else if (detailEvent.description) {
       const match = detailEvent.description.match(/\[Lặp lại:\s*([^\]]+)\]/);
       if (match) {
         const rawTxt = match[1].trim();
-        repeatSummary = rawTxt.toLowerCase().startsWith('lặp lại')
-          ? rawTxt
-          : `Lặp lại ${rawTxt.charAt(0).toLowerCase() + rawTxt.slice(1)}`;
+        if (locale === 'en') {
+          repeatSummary = `Repeats (${rawTxt})`;
+        } else {
+          repeatSummary = rawTxt.toLowerCase().startsWith('lặp lại')
+            ? rawTxt
+            : `Lặp lại ${rawTxt.charAt(0).toLowerCase() + rawTxt.slice(1)}`;
+        }
       }
     }
 
@@ -3944,20 +4182,31 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       return detailEvent.location;
     })();
 
-    let reminderLabel = 'Không nhắc';
+    const dateLocaleTag = locale === 'en' ? 'en-US' : 'vi-VN';
+    let reminderLabel = locale === 'en' ? 'No reminder' : 'Không nhắc';
     if (detailEvent.reminderTime) {
       const remDate = new Date(detailEvent.reminderTime);
+      const remTimeStr = remDate.toLocaleTimeString(dateLocaleTag, { hour: '2-digit', minute: '2-digit' });
       const diffMinutes = Math.round((startDateObj.getTime() - remDate.getTime()) / (60 * 1000));
       if (diffMinutes <= 0) {
-        reminderLabel = 'Khi sự kiện diễn ra';
+        reminderLabel = locale === 'en' ? 'At time of event' : 'Khi sự kiện diễn ra';
       } else if (diffMinutes >= 1440) {
         const days = Math.round(diffMinutes / 1440);
-        reminderLabel = `Trước ${days} ngày (${remDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})`;
+        reminderLabel =
+          locale === 'en'
+            ? `${days} ${days === 1 ? 'day' : 'days'} before (${remTimeStr})`
+            : `Trước ${days} ngày (${remTimeStr})`;
       } else if (diffMinutes >= 60) {
         const hours = Math.round(diffMinutes / 60);
-        reminderLabel = `Trước ${hours} giờ (${remDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})`;
+        reminderLabel =
+          locale === 'en'
+            ? `${hours} ${hours === 1 ? 'hour' : 'hours'} before (${remTimeStr})`
+            : `Trước ${hours} giờ (${remTimeStr})`;
       } else {
-        reminderLabel = `Trước ${diffMinutes} phút (${remDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})`;
+        reminderLabel =
+          locale === 'en'
+            ? `${diffMinutes} ${diffMinutes === 1 ? 'minute' : 'minutes'} before (${remTimeStr})`
+            : `Trước ${diffMinutes} phút (${remTimeStr})`;
       }
     }
 
@@ -4000,7 +4249,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       const startMs = new Date(detailEvent.startTime).getTime();
       const diffMinutes = Math.round((startMs - remMs) / (60 * 1000));
       if (diffMinutes <= 0) return '0';
-      const found = REMINDER_OPTIONS.find((o) => o.value === String(diffMinutes));
+      const found = reminderOptions.find((o) => o.value === String(diffMinutes));
       return found ? found.value : String(diffMinutes);
     })();
 
@@ -4065,7 +4314,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View style={[styles.detailStatusCancelledBadge, { justifyContent: 'space-between', width: '100%' }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Ban size={13} color={MOBILE_PALETTE.danger} />
-                    <Text style={styles.detailStatusCancelledText}>Đã hủy lịch hẹn</Text>
+                    <Text style={styles.detailStatusCancelledText}>
+                      {locale === 'en' ? 'Event cancelled' : 'Đã hủy lịch hẹn'}
+                    </Text>
                   </View>
                   <TouchableOpacity
                     onPress={() => {
@@ -4077,7 +4328,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     }}
                     style={{ backgroundColor: MOBILE_PALETTE.primaryDark, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}
                   >
-                    <Text style={{ color: MOBILE_PALETTE.white, fontSize: 11, fontWeight: '700' }}>Khôi phục</Text>
+                    <Text style={{ color: MOBILE_PALETTE.white, fontSize: 11, fontWeight: '700' }}>
+                      {locale === 'en' ? 'Restore' : 'Khôi phục'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -4107,7 +4360,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     }}
                   >
                     <Text style={styles.detailLinkCleanText} numberOfLines={2}>
-                      {cleanLocationText(detailEvent.location)}
+                      {cleanLocationText(detailEvent.location, locale)}
                     </Text>
                     <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
                   </TouchableOpacity>
@@ -4125,10 +4378,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <View style={styles.detailCleanTimeWrap}>
                 <View style={styles.detailCleanTimeCol}>
                   <Text style={[styles.detailCleanTimeHour, isDark && { color: colors.text }]}>
-                    {startDateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                    {startDateObj.toLocaleTimeString(dateLocaleTag, { hour: '2-digit', minute: '2-digit' })}
                   </Text>
                   <Text style={[styles.detailCleanTimeDate, isDark && { color: colors.subtle }]}>
-                    {currentOccDate.toLocaleDateString('vi-VN', {
+                    {currentOccDate.toLocaleDateString(dateLocaleTag, {
                       weekday: 'short',
                       day: '2-digit',
                       month: '2-digit',
@@ -4143,10 +4396,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   {endDateObj ? (
                     <>
                       <Text style={[styles.detailCleanTimeHour, isDark && { color: colors.text }]}>
-                        {endDateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                        {endDateObj.toLocaleTimeString(dateLocaleTag, { hour: '2-digit', minute: '2-digit' })}
                       </Text>
                       <Text style={[styles.detailCleanTimeDate, isDark && { color: colors.subtle }]}>
-                        {occEndDate.toLocaleDateString('vi-VN', {
+                        {occEndDate.toLocaleDateString(dateLocaleTag, {
                           weekday: 'short',
                           day: '2-digit',
                           month: '2-digit',
@@ -4233,15 +4486,17 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               >
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.detailCleanAttendeesStats, isDark && { color: colors.text }]}>
-                    {totalRsvps} phản hồi ({yesRsvps.length} tham gia)
+                    {locale === 'en'
+                      ? `${totalRsvps} ${totalRsvps === 1 ? 'response' : 'responses'} (${yesRsvps.length} going)`
+                      : `${totalRsvps} phản hồi (${yesRsvps.length} tham gia)`}
                   </Text>
                   {totalRsvps > 0 ? (
                     <View style={styles.detailRsvpAvatarsRowClean}>
                       {(detailEvent.rsvps || []).slice(0, 7).map((r, rIdx) => {
                         const isMe = r.userId === user?.id;
                         const dName = isMe
-                          ? 'Bạn'
-                          : r.user?.profile?.displayName || 'TV';
+                          ? locale === 'en' ? 'You' : 'Bạn'
+                          : r.user?.profile?.displayName || (locale === 'en' ? 'M' : 'TV');
                         const avUrl = r.user?.profile?.avatarUrl;
 
                         return (
@@ -4271,7 +4526,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     </View>
                   ) : (
                     <Text style={[styles.detailCleanBodyText, { color: colors.subtle, fontSize: 13, marginTop: 2 }]}>
-                      Chưa có phản hồi nào
+                      {locale === 'en' ? 'No responses yet' : 'Chưa có phản hồi nào'}
                     </Text>
                   )}
                 </View>
@@ -4300,7 +4555,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View style={styles.detailIconSlot}>
                   <Bell size={18} color={MOBILE_PALETTE.warningDark} />
                 </View>
-                <Text style={[styles.detailAppleReminderLabel, isDark && { color: MOBILE_PALETTE.surfaceSubtle }]}>Nhắc trước</Text>
+                <Text style={[styles.detailAppleReminderLabel, isDark && { color: MOBILE_PALETTE.surfaceSubtle }]}>
+                  {locale === 'en' ? 'Reminder' : 'Nhắc trước'}
+                </Text>
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -4320,15 +4577,17 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View style={styles.detailIconSlot}>
                   <Info size={18} color={colors.primary} />
                 </View>
-                <Text style={[styles.detailAppleReminderLabel, isDark && { color: MOBILE_PALETTE.surfaceSubtle }]}>Ghi chú</Text>
+                <Text style={[styles.detailAppleReminderLabel, isDark && { color: MOBILE_PALETTE.surfaceSubtle }]}>
+                  {locale === 'en' ? 'Notes' : 'Ghi chú'}
+                </Text>
               </View>
 
               <View style={styles.detailNotesContentWrap}>
                 {hasValidDesc ? (
-                  <Text style={[styles.detailNotesCleanText, isDark && { color: '#CBD5E1' }]}>{cleanDescriptionText}</Text>
+                  <Text style={[styles.detailNotesCleanText, isDark && { color: MOBILE_PALETTE.token_CBD5E1 }]}>{cleanDescriptionText}</Text>
                 ) : (
                   <Text style={[styles.detailCleanBodyText, { color: colors.subtle, fontStyle: 'italic' }]}>
-                    Không có ghi chú
+                    {locale === 'en' ? 'No notes' : 'Không có ghi chú'}
                   </Text>
                 )}
               </View>
@@ -4415,14 +4674,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               setIsDetailPollModalOpen(true);
             }}
           >
-            <Users size={17} color={isPollClosed ? '#EF4444' : colors.primary} />
+            <Users size={17} color={isPollClosed ? MOBILE_PALETTE.danger : colors.primary} />
             <Text style={[styles.detailFloatingPollPillText, isPollClosed && { color: MOBILE_PALETTE.danger }]}>
-              Tham gia bình chọn
+              {locale === 'en' ? 'RSVP' : 'Tham gia bình chọn'}
             </Text>
             <View
               style={[
                 styles.detailStickyMyRsvpDot,
-                { backgroundColor: isPollClosed ? '#EF4444' : MOBILE_PALETTE.primary },
+                { backgroundColor: isPollClosed ? MOBILE_PALETTE.danger : MOBILE_PALETTE.primary },
               ]}
             />
           </TouchableOpacity>
@@ -4442,13 +4701,15 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Users size={18} color={colors.primary} />
-                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>Bình chọn tham gia</Text>
+                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
+                    {locale === 'en' ? 'Attendance RSVP' : 'Bình chọn tham gia'}
+                  </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setIsDetailPollModalOpen(false)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.popupCloseText}>Đóng</Text>
+                  <Text style={styles.popupCloseText}>{locale === 'en' ? 'Close' : 'Đóng'}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -4457,33 +4718,33 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   {[
                     {
                       status: EventRsvpStatus.YES,
-                      label: 'Tham gia',
+                      label: locale === 'en' ? 'Going' : 'Tham gia',
                       rsvps: yesRsvps,
                       percent: totalRsvps > 0 ? Math.round((yesRsvps.length / totalRsvps) * 100) : 0,
-                      bgColor: '#ECFDF5',
-                      activeBgColor: '#D1FAE5',
+                      bgColor: MOBILE_PALETTE.token_ECFDF5,
+                      activeBgColor: MOBILE_PALETTE.token_D1FAE5,
                       borderColor: MOBILE_PALETTE.primary,
-                      textColor: '#047857',
+                      textColor: MOBILE_PALETTE.token_047857,
                     },
                     {
                       status: EventRsvpStatus.MAYBE,
-                      label: 'Chưa chắc',
+                      label: locale === 'en' ? 'Maybe' : 'Chưa chắc',
                       rsvps: maybeRsvps,
                       percent: totalRsvps > 0 ? Math.round((maybeRsvps.length / totalRsvps) * 100) : 0,
-                      bgColor: '#FFFBEB',
-                      activeBgColor: '#FEF3C7',
+                      bgColor: MOBILE_PALETTE.token_FFFBEB,
+                      activeBgColor: MOBILE_PALETTE.token_FEF3C7,
                       borderColor: MOBILE_PALETTE.warning,
-                      textColor: '#B45309',
+                      textColor: MOBILE_PALETTE.token_B45309,
                     },
                     {
                       status: EventRsvpStatus.NO,
-                      label: 'Bận',
+                      label: locale === 'en' ? 'Busy' : 'Bận',
                       rsvps: noRsvps,
                       percent: totalRsvps > 0 ? Math.round((noRsvps.length / totalRsvps) * 100) : 0,
                       bgColor: MOBILE_PALETTE.dangerWash,
                       activeBgColor: MOBILE_PALETTE.dangerBorder,
                       borderColor: MOBILE_PALETTE.danger,
-                      textColor: '#B91C1C',
+                      textColor: MOBILE_PALETTE.token_B91C1C,
                     },
                   ].map((opt) => {
                     const isSelected = myRsvp === opt.status;
@@ -4556,22 +4817,22 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <View
                     style={[
                       styles.detailPollStatusIndicatorDot,
-                      { backgroundColor: isPollClosed ? '#EF4444' : MOBILE_PALETTE.primary },
+                      { backgroundColor: isPollClosed ? MOBILE_PALETTE.danger : MOBILE_PALETTE.primary },
                     ]}
                   />
                   <Text
                     style={[
                       styles.detailPollStatusFooterText,
-                      { color: isPollClosed ? '#EF4444' : colors.primary },
+                      { color: isPollClosed ? MOBILE_PALETTE.danger : colors.primary },
                     ]}
                   >
                     {isThisOccurrenceCancelled
-                      ? 'Đã đóng — Lịch hẹn đã bị hủy'
+                      ? locale === 'en' ? 'Closed — Event cancelled' : 'Đã đóng — Lịch hẹn đã bị hủy'
                       : isEnded
-                      ? 'Đã đóng — Sự kiện đã kết thúc'
+                      ? locale === 'en' ? 'Closed — Event ended' : 'Đã đóng — Sự kiện đã kết thúc'
                       : isHappeningNow
-                      ? 'Đang diễn ra'
-                      : 'Đang diễn ra'}
+                      ? locale === 'en' ? 'Open' : 'Đang diễn ra'
+                      : locale === 'en' ? 'Open' : 'Đang diễn ra'}
                   </Text>
                 </View>
               </View>
@@ -4593,13 +4854,15 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Users size={18} color={colors.primary} />
-                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>Danh sách phản hồi</Text>
+                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
+                    {locale === 'en' ? 'Responses' : 'Danh sách phản hồi'}
+                  </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setIsAttendeesModalOpen(false)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.popupCloseText}>Đóng</Text>
+                  <Text style={styles.popupCloseText}>{locale === 'en' ? 'Close' : 'Đóng'}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -4638,7 +4901,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     return (
                       <View style={styles.detailAttendeesEmptyWrap}>
                         <Text style={[styles.detailAttendeesEmptyText, isDark && { color: colors.subtle }]}>
-                          Chưa có thành viên nào chọn mục này
+                          {locale === 'en' ? 'No members selected this option yet' : 'Chưa có thành viên nào chọn mục này'}
                         </Text>
                       </View>
                     );
@@ -4647,11 +4910,15 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   return list.map((r, idx) => {
                     const isMe = r.userId === user?.id;
                     const dName = isMe
-                      ? 'Bạn'
-                      : r.user?.profile?.displayName || 'Thành viên';
+                      ? locale === 'en' ? 'You' : 'Bạn'
+                      : r.user?.profile?.displayName || (locale === 'en' ? 'Member' : 'Thành viên');
                     const realNameOrHandle =
                       (r.user?.profile as any)?.fullName ||
-                      ((r.user?.profile as any)?.handle ? `@${(r.user?.profile as any).handle}` : (isMe ? '@toi' : '@thanhvien'));
+                      ((r.user?.profile as any)?.handle
+                        ? `@${(r.user?.profile as any).handle}`
+                        : isMe
+                          ? locale === 'en' ? '@me' : '@toi'
+                          : locale === 'en' ? '@member' : '@thanhvien');
                     const avUrl = r.user?.profile?.avatarUrl;
 
                     return (
@@ -4669,7 +4936,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.detailAttendeeName, isDark && { color: colors.text }]}>
-                            {dName} {isMe && '(Tôi)'}
+                            {dName} {isMe && (locale === 'en' ? '(Me)' : '(Tôi)')}
                           </Text>
                           <Text style={[styles.detailAttendeeSubText, isDark && { color: colors.subtle }]}>{realNameOrHandle}</Text>
                         </View>
@@ -4696,13 +4963,15 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Repeat size={18} color={colors.primary} />
-                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>Chu kỳ lặp lại</Text>
+                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
+                    {locale === 'en' ? 'Recurrence' : 'Chu kỳ lặp lại'}
+                  </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setIsRecurrenceNavModalOpen(false)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.popupCloseText}>Đóng</Text>
+                  <Text style={styles.popupCloseText}>{locale === 'en' ? 'Close' : 'Đóng'}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -4720,7 +4989,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   onPress={() => handleJumpOccurrence('next')}
                 >
                   <Text style={[styles.detailRecurrenceNavBtnText, { color: isNextDisabled ? colors.subtle : colors.primary }]}>
-                    Đi đến lần diễn ra tiếp theo
+                    {locale === 'en' ? 'Go to next occurrence' : 'Đi đến lần diễn ra tiếp theo'}
                   </Text>
                   <ChevronRight size={16} color={isNextDisabled ? colors.subtle : colors.primary} />
                 </TouchableOpacity>
@@ -4737,9 +5006,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   disabled={isPrevDisabled}
                   onPress={() => handleJumpOccurrence('prev')}
                 >
-                  <ChevronLeft size={16} color={isPrevDisabled ? '#CBD5E1' : (isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted)} />
+                  <ChevronLeft size={16} color={isPrevDisabled ? MOBILE_PALETTE.token_CBD5E1 : (isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted)} />
                   <Text style={[styles.detailRecurrenceNavBtnText, isDark && { color: MOBILE_PALETTE.borderLight }, isPrevDisabled && { color: colors.subtle }]}>
-                    Đi đến lần diễn ra trước đó
+                    {locale === 'en' ? 'Go to previous occurrence' : 'Đi đến lần diễn ra trước đó'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -4759,12 +5028,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             />
             <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
               <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>Tùy chọn sự kiện</Text>
+                <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
+                  {locale === 'en' ? 'Event options' : 'Tùy chọn sự kiện'}
+                </Text>
                 <TouchableOpacity
                   onPress={() => setIsDetailMenuOpen(false)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.popupCloseText}>Đóng</Text>
+                  <Text style={styles.popupCloseText}>{locale === 'en' ? 'Close' : 'Đóng'}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -4785,16 +5056,18 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     <Ban size={18} color={MOBILE_PALETTE.warningDark} />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.detailMenuActionBtnText, { color: MOBILE_PALETTE.warningDark }]}>
-                        Hủy lịch hẹn
+                        {locale === 'en' ? 'Cancel event' : 'Hủy lịch hẹn'}
                       </Text>
                       <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
-                        Đánh dấu đã hủy nhưng vẫn lưu lại trên lịch nhóm
+                        {locale === 'en'
+                          ? 'Mark as cancelled while keeping it on the circle calendar'
+                          : 'Đánh dấu đã hủy nhưng vẫn lưu lại trên lịch nhóm'}
                       </Text>
                     </View>
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
-                    style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(5, 150, 105, 0.15)' : '#ECFDF5', borderColor: isDark ? '#059669' : '#A7F3D0' }]}
+                    style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(5, 150, 105, 0.15)' : MOBILE_PALETTE.token_ECFDF5, borderColor: isDark ? MOBILE_PALETTE.primaryDark : MOBILE_PALETTE.token_A7F3D0 }]}
                     activeOpacity={0.7}
                     onPress={() => {
                       setIsDetailMenuOpen(false);
@@ -4808,17 +5081,19 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     <Check size={18} color={MOBILE_PALETTE.primaryDark} />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.detailMenuActionBtnText, { color: MOBILE_PALETTE.primaryDark }]}>
-                        Khôi phục lịch hẹn
+                        {locale === 'en' ? 'Restore event' : 'Khôi phục lịch hẹn'}
                       </Text>
                       <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
-                        Khôi phục lại lịch hẹn đã bị hủy trước đó
+                        {locale === 'en'
+                          ? 'Restore a previously cancelled event'
+                          : 'Khôi phục lại lịch hẹn đã bị hủy trước đó'}
                       </Text>
                     </View>
                   </TouchableOpacity>
                 )}
 
                 <TouchableOpacity
-                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? '#EF4444' : '#FECACA' }]}
+                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? MOBILE_PALETTE.danger : MOBILE_PALETTE.token_FECACA }]}
                   activeOpacity={0.7}
                   onPress={() => {
                     setIsDetailMenuOpen(false);
@@ -4832,10 +5107,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <Trash2 size={18} color={MOBILE_PALETTE.danger} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.detailMenuActionBtnText, { color: MOBILE_PALETTE.danger }]}>
-                      Xóa vĩnh viễn
+                      {locale === 'en' ? 'Delete permanently' : 'Xóa vĩnh viễn'}
                     </Text>
                     <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
-                      Xóa hoàn toàn sự kiện khỏi lịch của cả nhóm
+                      {locale === 'en'
+                        ? 'Permanently remove this event from the circle calendar'
+                        : 'Xóa hoàn toàn sự kiện khỏi lịch của cả nhóm'}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -4856,24 +5133,26 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Bell size={18} color={MOBILE_PALETTE.warningDark} />
-                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>Chọn thông báo nhắc nhở</Text>
+                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
+                    {locale === 'en' ? 'Choose reminder' : 'Chọn thông báo nhắc nhở'}
+                  </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setIsQuickReminderModalOpen(false)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.popupCloseText}>Đóng</Text>
+                  <Text style={styles.popupCloseText}>{locale === 'en' ? 'Close' : 'Đóng'}</Text>
                 </TouchableOpacity>
               </View>
               <ScrollView style={styles.popupList}>
-                {REMINDER_OPTIONS.map((item, idx) => {
+                {reminderOptions.map((item, idx) => {
                   const isSelected = activeReminderOptionValue === item.value;
                   return (
                     <TouchableOpacity
                       key={item.value}
                       style={[
                         styles.popupItem,
-                        idx < REMINDER_OPTIONS.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
+                        idx < reminderOptions.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
                       ]}
                       onPress={() => handleReminderOptionSelect(item.value)}
                       activeOpacity={0.6}
@@ -4949,6 +5228,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const upcomingOccurrences: OccItem[] = [];
 
     const formatHeaderDate = (d: Date) => {
+      if (locale === 'en') {
+        return d.toLocaleDateString('en-US', {
+          weekday: 'long',
+          month: 'long',
+          day: 'numeric',
+          year: 'numeric',
+        });
+      }
       const rawWeekday = d.toLocaleDateString('vi-VN', { weekday: 'long' });
       const weekday = rawWeekday
         .split(' ')
@@ -5112,7 +5399,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       hasMorePast,
       hasMoreFuture,
     };
-  }, [calendarTab, isSearchActive, allSearchEvents, events, debouncedSearchQuery, schedulePastLimit, scheduleFutureLimit]);
+  }, [calendarTab, isSearchActive, allSearchEvents, events, debouncedSearchQuery, schedulePastLimit, scheduleFutureLimit, locale]);
 
   const currentTargetDateKey = useMemo(() => {
     if (calendarTab !== 'upcoming' && !isSearchActive) return null;
@@ -5184,7 +5471,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   email: user.email,
                   profile: user.profile
                     ? {
-                        displayName: user.profile.displayName || 'Tôi',
+                        displayName: user.profile.displayName || (locale === 'en' ? 'Me' : 'Tôi'),
                         avatarUrl: user.profile.avatarUrl,
                       }
                     : null,
@@ -5326,14 +5613,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               },
             ]}
           >
-            <Search size={16} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} style={{ marginRight: 8 }} />
+            <Search size={16} color={isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted} style={{ marginRight: 8 }} />
             <TextInput
               style={[
                 styles.searchInputFloating,
                 { color: colors.text },
               ]}
               placeholder={locale === 'en' ? 'Search events by title or location...' : 'Tìm kiếm sự kiện theo tên, địa điểm...'}
-              placeholderTextColor={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle}
+              placeholderTextColor={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle}
               value={searchQuery}
               onChangeText={(text) => {
                 setSearchQuery(text);
@@ -5360,7 +5647,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               onPress={handleCloseSearch}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <X size={16} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} />
+              <X size={16} color={isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted} />
             </TouchableOpacity>
           </Animated.View>
         )}
@@ -5372,92 +5659,43 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     if (!isViewModeModalOpen) return null;
 
     return (
-      <Modal
+      <MobileActionChoiceModal
         visible={isViewModeModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsViewModeModalOpen(false)}
-      >
-        <TouchableOpacity
-          style={styles.viewModeModalBackdrop}
-          activeOpacity={1}
-          onPress={() => setIsViewModeModalOpen(false)}
-        >
-          <View
-            style={[
-              styles.viewModeModalCard,
-              { backgroundColor: colors.surface },
-            ]}
-            onStartShouldSetResponder={() => true}
-          >
-            <View style={styles.viewModeModalHeader}>
-              <Text style={[styles.viewModeModalTitle, { color: colors.text }]}>
-                Dạng xem lịch
-              </Text>
-              <TouchableOpacity
-                onPress={() => setIsViewModeModalOpen(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <X size={18} color={colors.subtle} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Option 1: Theo tháng */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                setCalendarTab('month');
-                setIsViewModeModalOpen(false);
-                Haptics.selectionAsync();
-              }}
-              style={[
-                styles.viewModeOptionItem,
-                calendarTab === 'month' && styles.viewModeOptionActive,
-              ]}
-            >
-              <View style={[styles.viewModeOptionIconWrap, { backgroundColor: calendarTab === 'month' ? '#ECFDF5' : (isDark ? colors.surface : MOBILE_PALETTE.surfaceSubtle) }]}>
-                <CalendarDays size={18} color={calendarTab === 'month' ? colors.primary : colors.text} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.viewModeOptionTitle, { color: colors.text }]}>
-                  Theo tháng
-                </Text>
-                <Text style={[styles.viewModeOptionSubtitle, { color: colors.subtle }]}>
-                  Xem lịch theo tháng, cuộn lướt và xem sự kiện từng ngày
-                </Text>
-              </View>
-              {calendarTab === 'month' && <Check size={18} color={colors.primary} />}
-            </TouchableOpacity>
-
-            {/* Option 2: Theo lịch trình */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                setCalendarTab('upcoming');
-                setIsViewModeModalOpen(false);
-                Haptics.selectionAsync();
-              }}
-              style={[
-                styles.viewModeOptionItem,
-                calendarTab === 'upcoming' && styles.viewModeOptionActive,
-              ]}
-            >
-              <View style={[styles.viewModeOptionIconWrap, { backgroundColor: calendarTab === 'upcoming' ? '#ECFDF5' : (isDark ? colors.surface : MOBILE_PALETTE.surfaceSubtle) }]}>
-                <Clock size={18} color={calendarTab === 'upcoming' ? colors.primary : colors.text} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.viewModeOptionTitle, { color: colors.text }]}>
-                  Theo lịch trình
-                </Text>
-                <Text style={[styles.viewModeOptionSubtitle, { color: colors.subtle }]}>
-                  Xem danh sách các sự kiện gom nhóm theo dòng thời gian
-                </Text>
-              </View>
-              {calendarTab === 'upcoming' && <Check size={18} color={colors.primary} />}
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
+        onClose={() => setIsViewModeModalOpen(false)}
+        title={locale === 'en' ? 'Calendar view' : 'Dạng xem lịch'}
+        confirmVariant="default"
+        confirmLabel={t.common.confirm}
+        cancelLabel={t.common.cancel}
+        defaultSelectedId={calendarTab}
+        colors={colors}
+        isDark={isDark}
+        t={t}
+        options={[
+          {
+            id: 'month',
+            title: locale === 'en' ? 'Monthly view' : 'Theo tháng',
+            description:
+              locale === 'en'
+                ? 'Browse the monthly grid and view daily events'
+                : 'Xem lịch theo tháng, cuộn lướt và xem sự kiện từng ngày',
+            icon: CalendarDays,
+          },
+          {
+            id: 'upcoming',
+            title: locale === 'en' ? 'Schedule view' : 'Theo lịch trình',
+            description:
+              locale === 'en'
+                ? 'View events grouped chronologically by date'
+                : 'Xem danh sách các sự kiện gom nhóm theo dòng thời gian',
+            icon: Clock,
+          },
+        ]}
+        onConfirm={(selectedId) => {
+          setCalendarTab(selectedId as 'month' | 'upcoming');
+          setIsViewModeModalOpen(false);
+          Haptics.selectionAsync();
+        }}
+      />
     );
   };
 
@@ -5468,28 +5706,32 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         {isSearchLoading ? (
           <View style={[styles.searchLoadingContainer, { paddingTop: topHeaderTop + (isSearchActive ? 110 : 70) }]}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.searchLoadingText, { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted }]}>
-              Đang tải lịch hẹn...
+            <Text style={[styles.searchLoadingText, { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted }]}>
+              {locale === 'en' ? 'Loading events...' : 'Đang tải lịch hẹn...'}
             </Text>
           </View>
         ) : groupedScheduleByDate.length === 0 ? (
           <View style={[styles.searchEmptyContainer, { paddingTop: topHeaderTop + (isSearchActive ? 110 : 70) }]}>
             <View style={[styles.searchEmptyIconWrap, { backgroundColor: colors.surface }]}>
               {debouncedSearchQuery.trim() ? (
-                <Search size={32} color={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle} />
+                <Search size={32} color={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle} />
               ) : (
-                <Clock size={32} color={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle} />
+                <Clock size={32} color={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle} />
               )}
             </View>
             <Text style={[styles.searchEmptyTitle, { color: colors.text }]}>
               {debouncedSearchQuery.trim()
-                ? 'Không tìm thấy sự kiện phù hợp'
-                : 'Chưa có sự kiện nào trong lịch'}
+                ? locale === 'en' ? 'No matching events found' : 'Không tìm thấy sự kiện phù hợp'
+                : locale === 'en' ? 'No events in calendar yet' : 'Chưa có sự kiện nào trong lịch'}
             </Text>
-            <Text style={[styles.searchEmptySubtitle, { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted }]}>
+            <Text style={[styles.searchEmptySubtitle, { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted }]}>
               {debouncedSearchQuery.trim()
-                ? `Không có sự kiện nào chứa từ khóa "${debouncedSearchQuery.trim()}"`
-                : 'Hãy tạo sự kiện mới để bắt đầu lên lịch cùng nhóm nhé'}
+                ? locale === 'en'
+                  ? `No events match "${debouncedSearchQuery.trim()}"`
+                  : `Không có sự kiện nào chứa từ khóa "${debouncedSearchQuery.trim()}"`
+                : locale === 'en'
+                  ? 'Create a new event to start planning with your circle'
+                  : 'Hãy tạo sự kiện mới để bắt đầu lên lịch cùng nhóm nhé'}
             </Text>
             {!debouncedSearchQuery.trim() && (
               <TouchableOpacity
@@ -5498,7 +5740,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 style={[styles.scheduleEmptyCreateBtn, { marginTop: 16 }]}
               >
                 <Plus size={16} color={MOBILE_PALETTE.white} style={{ marginRight: 6 }} />
-                <Text style={styles.scheduleEmptyCreateBtnText}>Tạo sự kiện đầu tiên</Text>
+                <Text style={styles.scheduleEmptyCreateBtnText}>
+                  {locale === 'en' ? 'Create first event' : 'Tạo sự kiện đầu tiên'}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -5535,10 +5779,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <Text
                     style={[
                       styles.scheduleLoadMoreText,
-                      { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted },
+                      { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted },
                     ]}
                   >
-                    {isLoadingMorePast ? 'Đang tải sự kiện trước đó...' : 'Tải sự kiện trước đó (+10 sự kiện)'}
+                    {isLoadingMorePast
+                      ? locale === 'en' ? 'Loading earlier events...' : 'Đang tải sự kiện trước đó...'
+                      : locale === 'en' ? 'Load earlier events (+10)' : 'Tải sự kiện trước đó (+10 sự kiện)'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -5561,18 +5807,22 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         styles.scheduleDateLabel,
                         { color: colors.text },
                         isCurrentTarget && styles.scheduleDateLabelToday,
-                        group.isPast && { color: isDark ? '#64748B' : MOBILE_PALETTE.textSubtle, fontWeight: '500' },
+                        group.isPast && { color: isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle, fontWeight: '500' },
                       ]}
                     >
                       {group.dateLabel}
                     </Text>
                     {group.isToday ? (
                       <View style={[styles.scheduleTodayBadge, isDark && styles.scheduleTodayBadgeDark]}>
-                        <Text style={styles.scheduleTodayBadgeText}>Hôm nay</Text>
+                        <Text style={styles.scheduleTodayBadgeText}>
+                          {locale === 'en' ? 'Today' : 'Hôm nay'}
+                        </Text>
                       </View>
                     ) : isCurrentTarget ? (
                       <View style={[styles.scheduleTodayBadge, isDark && styles.scheduleTodayBadgeDark]}>
-                        <Text style={styles.scheduleTodayBadgeText}>Sắp diễn ra</Text>
+                        <Text style={styles.scheduleTodayBadgeText}>
+                          {locale === 'en' ? 'Upcoming' : 'Sắp diễn ra'}
+                        </Text>
                       </View>
                     ) : null}
                   </View>
@@ -5619,7 +5869,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                 </Text>
                                 {isCancelled && (
                                   <View style={[styles.scheduleCancelledBadge, isDark && styles.scheduleCancelledBadgeDark]}>
-                                    <Text style={styles.scheduleCancelledBadgeText}>ĐÃ HỦY</Text>
+                                    <Text style={styles.scheduleCancelledBadgeText}>
+                                      {locale === 'en' ? 'CANCELLED' : 'ĐÃ HỦY'}
+                                    </Text>
                                   </View>
                                 )}
                               </View>
@@ -5636,10 +5888,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                             {/* Hàng 3: Địa điểm (nếu có) */}
                             {Boolean(ev.location) && (
                               <View style={styles.scheduleMetaRow}>
-                                <MapPin size={14} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} style={{ marginRight: 6 }} />
+                                <MapPin size={14} color={isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted} style={{ marginRight: 6 }} />
                                 <Text
                                   numberOfLines={1}
-                                  style={[styles.scheduleLocationText, { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted }]}
+                                  style={[styles.scheduleLocationText, { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted }]}
                                 >
                                   {ev.location}
                                 </Text>
@@ -5657,27 +5909,27 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                             {[
                               {
                                 status: EventRsvpStatus.YES,
-                                label: 'Tham gia',
+                                label: locale === 'en' ? 'Going' : 'Tham gia',
                                 icon: Check,
-                                activeBg: isDark ? 'rgba(5, 150, 105, 0.25)' : '#ECFDF5',
-                                activeBorder: isDark ? '#059669' : '#A7F3D0',
-                                activeColor: isDark ? '#34D399' : MOBILE_PALETTE.primaryDark,
+                                activeBg: isDark ? 'rgba(5, 150, 105, 0.25)' : MOBILE_PALETTE.token_ECFDF5,
+                                activeBorder: isDark ? MOBILE_PALETTE.primaryDark : MOBILE_PALETTE.token_A7F3D0,
+                                activeColor: isDark ? MOBILE_PALETTE.token_34D399 : MOBILE_PALETTE.primaryDark,
                               },
                               {
                                 status: EventRsvpStatus.MAYBE,
-                                label: 'Chưa chắc',
+                                label: locale === 'en' ? 'Maybe' : 'Chưa chắc',
                                 icon: HelpCircle,
-                                activeBg: isDark ? 'rgba(217, 119, 6, 0.25)' : '#FFFBEB',
-                                activeBorder: isDark ? '#D97706' : MOBILE_PALETTE.warningBorder,
-                                activeColor: isDark ? '#FBBF24' : MOBILE_PALETTE.warningDark,
+                                activeBg: isDark ? 'rgba(217, 119, 6, 0.25)' : MOBILE_PALETTE.token_FFFBEB,
+                                activeBorder: isDark ? MOBILE_PALETTE.warningDark : MOBILE_PALETTE.warningBorder,
+                                activeColor: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.warningDark,
                               },
                               {
                                 status: EventRsvpStatus.NO,
-                                label: 'Bận',
+                                label: locale === 'en' ? 'Busy' : 'Bận',
                                 icon: X,
                                 activeBg: isDark ? 'rgba(220, 38, 38, 0.25)' : MOBILE_PALETTE.dangerWash,
-                                activeBorder: isDark ? '#DC2626' : '#FECACA',
-                                activeColor: isDark ? '#F87171' : MOBILE_PALETTE.dangerDark,
+                                activeBorder: isDark ? MOBILE_PALETTE.dangerDark : MOBILE_PALETTE.token_FECACA,
+                                activeColor: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerDark,
                               },
                             ].map((btn) => {
                               const isSelected = myRsvp === btn.status;
@@ -5706,7 +5958,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                 >
                                   <Icon
                                     size={12}
-                                    color={isSelected ? btn.activeColor : (isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted)}
+                                    color={isSelected ? btn.activeColor : (isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted)}
                                     style={{ marginRight: 4 }}
                                   />
                                   <Text
@@ -5714,7 +5966,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                       styles.scheduleRsvpBtnText,
                                       isSelected
                                         ? { color: btn.activeColor, fontWeight: '700' }
-                                        : { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted, fontWeight: '500' },
+                                        : { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted, fontWeight: '500' },
                                     ]}
                                   >
                                     {btn.label}
@@ -5752,10 +6004,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <Text
                     style={[
                       styles.scheduleLoadMoreText,
-                      { color: isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted },
+                      { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted },
                     ]}
                   >
-                    {isLoadingMoreFuture ? 'Đang tải sự kiện tiếp theo...' : 'Tải sự kiện tiếp theo (+10 sự kiện)'}
+                    {isLoadingMoreFuture
+                      ? locale === 'en' ? 'Loading more events...' : 'Đang tải sự kiện tiếp theo...'
+                      : locale === 'en' ? 'Load more events (+10)' : 'Tải sự kiện tiếp theo (+10 sự kiện)'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -5793,10 +6047,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         todayMonth={todayParts.month}
         todayDay={todayParts.day}
         isDark={isDark}
+        locale={locale}
         onSelectMonth={handleSelectYearMonth}
       />
     ),
-    [todayParts.year, todayParts.month, todayParts.day, isDark, handleSelectYearMonth],
+    [todayParts.year, todayParts.month, todayParts.day, isDark, locale, handleSelectYearMonth],
   );
 
   const renderYearView = () => {
@@ -5863,7 +6118,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <Text style={styles.appleYearBtnText}>{year}</Text>
               </TouchableOpacity>
               <Text style={[styles.appleMonthTitleText, isDark && styles.appleMonthTitleTextDark]}>
-                Tháng {month}
+                {locale === 'en' ? EN_MONTH_NAMES[month - 1] : `Tháng ${month}`}
               </Text>
             </View>
 
@@ -5880,7 +6135,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 }}
               >
                 <Text style={[styles.appleMonthTodayBtnText, isDark && styles.appleMonthTodayBtnTextDark]}>
-                  Hôm nay
+                  {locale === 'en' ? 'Today' : 'Hôm nay'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -5890,7 +6145,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           <View style={[styles.calendarTopContainer, isDark && styles.calendarTopContainerDark]}>
             {/* Days of Week - Cố định trên đầu */}
             <View style={[styles.appleMonthWeekdaysRowFixed, isDark && styles.appleMonthWeekdaysRowFixedDark]}>
-              {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((d, i) => (
+              {weekdayHeaders.map((d, i) => (
                 <Text
                   key={i}
                   style={[
@@ -5960,7 +6215,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <View style={{ gap: 10, marginTop: 4 }}>
                 {selectedDayEvents.map((ev, idx) => {
                   const timeDisplayStr = formatEventTimeForDate(ev, selectedDate);
-                  const locClean = cleanLocationText(ev.location);
+                  const locClean = cleanLocationText(ev.location, locale);
                   const isOccCancelled = isEventCancelledOnDate(ev, selectedDate);
 
                   return (
@@ -5991,11 +6246,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           </Text>
                           {isOccCancelled && (
                             <View style={[styles.cancelledBadge, isDark && styles.scheduleCancelledBadgeDark]}>
-                              <Text style={styles.cancelledBadgeText}>Đã hủy</Text>
+                              <Text style={styles.cancelledBadgeText}>
+                                {locale === 'en' ? 'Cancelled' : 'Đã hủy'}
+                              </Text>
                             </View>
                           )}
                         </View>
-                        <ChevronRight size={16} color={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle} />
+                        <ChevronRight size={16} color={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle} />
                       </View>
 
                       {/* 1. Thời gian */}
@@ -6009,7 +6266,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       {/* 2. Địa chỉ thực tế */}
                       {ev.location ? (
                         <View style={styles.eventInfoRow}>
-                          <MapPin size={12} color={isDark ? '#94A3B8' : MOBILE_PALETTE.textMuted} />
+                          <MapPin size={12} color={isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted} />
                           <Text
                             style={[styles.eventInfoText, isDark && styles.eventInfoTextDark]}
                             numberOfLines={1}
@@ -6024,9 +6281,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               </View>
             ) : (
               <View style={[styles.noEventsCard, isDark && styles.noEventsCardDark]}>
-                <CalendarDays size={32} color={isDark ? '#64748B' : MOBILE_PALETTE.textSubtle} />
+                <CalendarDays size={32} color={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle} />
                 <Text style={[styles.noEventsText, isDark && styles.noEventsTextDark]}>
-                  Không có lịch hẹn trong ngày này
+                  {locale === 'en' ? 'No events on this day' : 'Không có lịch hẹn trong ngày này'}
                 </Text>
               </View>
             )}
@@ -6053,10 +6310,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 disabled={isSubmitting}
                 style={styles.appleNavBtn}
               >
-                <Text style={styles.appleCancelText}>Hủy</Text>
+                <Text style={styles.appleCancelText}>{locale === 'en' ? 'Cancel' : 'Hủy'}</Text>
               </TouchableOpacity>
 
-              <Text style={[styles.appleNavTitle, isDark && { color: colors.text }]}>{editingEvent ? 'Chỉnh sửa lịch hẹn' : 'Sự kiện mới'}</Text>
+              <Text style={[styles.appleNavTitle, isDark && { color: colors.text }]}>
+                {editingEvent
+                  ? locale === 'en' ? 'Edit event' : 'Chỉnh sửa lịch hẹn'
+                  : locale === 'en' ? 'New event' : 'Sự kiện mới'}
+              </Text>
 
               <TouchableOpacity
                 onPress={() => {
@@ -6079,7 +6340,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 {isSubmitting ? (
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
-                  <Text style={styles.appleAddText}>{editingEvent ? 'Lưu' : 'Thêm'}</Text>
+                  <Text style={styles.appleAddText}>
+                    {editingEvent
+                      ? locale === 'en' ? 'Save' : 'Lưu'
+                      : locale === 'en' ? 'Add' : 'Thêm'}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -6106,7 +6371,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   variant="inline"
                   value={location}
                   onChange={setLocation}
-                  placeholder={t.collab.eventLocationPlaceholder || 'Địa điểm hoặc liên kết cuộc gọi...'}
+                  placeholder={
+                    t.collab.eventLocationPlaceholder ||
+                    (locale === 'en' ? 'Location or meeting link...' : 'Địa điểm hoặc liên kết cuộc gọi...')
+                  }
                 />
               </View>
 
@@ -6114,7 +6382,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
                 {/* Hàng Bắt đầu */}
                 <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
-                  <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>Bắt đầu</Text>
+                  <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
+                    {locale === 'en' ? 'Starts' : 'Bắt đầu'}
+                  </Text>
                   <View style={styles.applePillsContainer}>
                     <TouchableOpacity
                       style={[
@@ -6168,7 +6438,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
                 {/* Hàng Kết thúc (Bắt buộc có, không có nút x) */}
                 <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
-                  <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>Kết thúc</Text>
+                  <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
+                    {locale === 'en' ? 'Ends' : 'Kết thúc'}
+                  </Text>
                   <View style={styles.applePillsContainer}>
                     <TouchableOpacity
                       style={[
@@ -6235,7 +6507,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   }}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.appleRowLabel, isDark && { color: colors.text }, { minWidth: 70 }]}>Lặp lại</Text>
+                  <Text style={[styles.appleRowLabel, isDark && { color: colors.text }, { minWidth: 70 }]}>
+                    {locale === 'en' ? 'Repeat' : 'Lặp lại'}
+                  </Text>
                   <View
                     style={{
                       flexDirection: 'row',
@@ -6260,7 +6534,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     >
                       {currentRepeatLabel}
                     </Text>
-                    <ChevronRight size={14} color={isDark ? '#64748B' : '#C7C7CC'} style={{ flexShrink: 0 }} />
+                    <ChevronRight size={14} color={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.token_C7C7CC} style={{ flexShrink: 0 }} />
                   </View>
                 </TouchableOpacity>
 
@@ -6269,7 +6543,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <>
                     <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.surface }]} />
                     <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
-                      <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>Kết thúc lặp</Text>
+                      <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
+                        {locale === 'en' ? 'End repeat' : 'Kết thúc lặp'}
+                      </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <TouchableOpacity
                           style={[
@@ -6301,7 +6577,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           >
                             {recurrenceConfig.endDate
                               ? formatDateOnly(recurrenceConfig.endDate)
-                              : 'Không giới hạn'}
+                              : locale === 'en' ? 'Never' : 'Không giới hạn'}
                           </Text>
                         </TouchableOpacity>
                         {Boolean(recurrenceConfig.endDate) && (
@@ -6342,7 +6618,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   }}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>Nhắc trước</Text>
+                  <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
+                    {locale === 'en' ? 'Reminder' : 'Nhắc trước'}
+                  </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={[styles.appleRowValue, isDark && { color: colors.subtle }]}>{currentReminderLabel}</Text>
                     <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
@@ -6383,16 +6661,18 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 />
                 <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
                   <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                    <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>Lặp lại</Text>
+                    <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
+                      {locale === 'en' ? 'Repeat' : 'Lặp lại'}
+                    </Text>
                     <TouchableOpacity
                       onPress={() => setIsRepeatModalOpen(false)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                      <Text style={styles.popupCloseText}>Đóng</Text>
+                      <Text style={styles.popupCloseText}>{locale === 'en' ? 'Close' : 'Đóng'}</Text>
                     </TouchableOpacity>
                   </View>
                   <ScrollView style={styles.popupList}>
-                    {REPEAT_OPTIONS.map((item, idx) => {
+                    {repeatOptions.map((item, idx) => {
                       const isSelected =
                         item.value === 'custom'
                           ? Boolean(recurrenceConfig.isCustom)
@@ -6404,7 +6684,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           key={item.value}
                           style={[
                             styles.popupItem,
-                            idx < REPEAT_OPTIONS.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
+                            idx < repeatOptions.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
                           ]}
                           onPress={() => {
                             Haptics.selectionAsync();
@@ -6504,23 +6784,25 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 />
                 <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
                   <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                    <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>Nhắc trước</Text>
+                    <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
+                      {locale === 'en' ? 'Reminder' : 'Nhắc trước'}
+                    </Text>
                     <TouchableOpacity
                       onPress={() => setIsReminderModalOpen(false)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                      <Text style={styles.popupCloseText}>Đóng</Text>
+                      <Text style={styles.popupCloseText}>{locale === 'en' ? 'Close' : 'Đóng'}</Text>
                     </TouchableOpacity>
                   </View>
                   <ScrollView style={styles.popupList}>
-                    {REMINDER_OPTIONS.map((item, idx) => {
+                    {reminderOptions.map((item, idx) => {
                       const isSelected = reminderMinutes === item.value;
                       return (
                         <TouchableOpacity
                           key={item.value}
                           style={[
                             styles.popupItem,
-                            idx < REMINDER_OPTIONS.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
+                            idx < reminderOptions.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
                           ]}
                           onPress={() => {
                             setReminderMinutes(item.value);
@@ -6854,7 +7136,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#34D399',
+    backgroundColor: MOBILE_PALETTE.token_34D399,
     marginLeft: 2,
   },
   popupCardLarge: {
@@ -6986,7 +7268,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: MOBILE_PALETTE.token_FFFBEB,
     borderWidth: 1,
     borderColor: MOBILE_PALETTE.warningBorder,
   },
@@ -7403,7 +7685,7 @@ const styles = StyleSheet.create({
     height: 16,
     borderRadius: 8,
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: MOBILE_PALETTE.token_CBD5E1,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: MOBILE_PALETTE.white,
@@ -7467,7 +7749,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFBEB',
+    backgroundColor: MOBILE_PALETTE.token_FFFBEB,
     borderWidth: 1,
     borderColor: MOBILE_PALETTE.warningBorder,
     borderRadius: 12,
@@ -7483,7 +7765,7 @@ const styles = StyleSheet.create({
   },
   detailWebStyleReminderText: {
     fontSize: 13,
-    color: '#B45309',
+    color: MOBILE_PALETTE.token_B45309,
     fontWeight: '600',
     flex: 1,
   },
@@ -7517,8 +7799,8 @@ const styles = StyleSheet.create({
     color: CircleColors.light.subtle,
   },
   detailCallEmbed: {
-    backgroundColor: '#F0F9FF',
-    borderColor: '#BAE6FD',
+    backgroundColor: MOBILE_PALETTE.token_F0F9FF,
+    borderColor: MOBILE_PALETTE.token_BAE6FD,
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
@@ -7549,7 +7831,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: MOBILE_PALETTE.token_FECACA,
   },
   detailStatusCancelledText: {
     color: MOBILE_PALETTE.danger,
@@ -7560,22 +7842,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: MOBILE_PALETTE.token_F0FDF4,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: MOBILE_PALETTE.token_BBF7D0,
   },
   detailStatusActiveDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#16A34A',
+    backgroundColor: MOBILE_PALETTE.token_16A34A,
   },
   detailStatusActiveText: {
-    color: '#16A34A',
+    color: MOBILE_PALETTE.token_16A34A,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -7588,8 +7870,8 @@ const styles = StyleSheet.create({
     borderColor: MOBILE_PALETTE.borderLight,
   },
   detailCallCard: {
-    backgroundColor: '#F0F9FF',
-    borderColor: '#BAE6FD',
+    backgroundColor: MOBILE_PALETTE.token_F0F9FF,
+    borderColor: MOBILE_PALETTE.token_BAE6FD,
   },
   detailCardHeader: {
     flexDirection: 'row',
@@ -7658,7 +7940,7 @@ const styles = StyleSheet.create({
   },
   detailCallDesc: {
     fontSize: 14,
-    color: '#0369A1',
+    color: MOBILE_PALETTE.token_0369A1,
     fontWeight: '500',
     marginBottom: 12,
   },
@@ -7697,14 +7979,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: MOBILE_PALETTE.token_FFFBEB,
     borderWidth: 1,
     borderColor: MOBILE_PALETTE.warningBorder,
     borderRadius: 14,
     paddingVertical: 14,
   },
   detailActionCancelBtnText: {
-    color: '#B45309',
+    color: MOBILE_PALETTE.token_B45309,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -7715,7 +7997,7 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: MOBILE_PALETTE.dangerWash,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: MOBILE_PALETTE.token_FECACA,
     borderRadius: 14,
     paddingVertical: 14,
   },
@@ -7836,7 +8118,7 @@ appleYearBtn: {
   miniMonthBox: {
     width: '30.5%',
     height: 126,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: MOBILE_PALETTE.token_FAFAFA,
     borderRadius: 12,
     padding: 8,
     borderWidth: 1,
@@ -7851,7 +8133,7 @@ appleYearBtn: {
     fontSize: 13,
     lineHeight: 16,
     fontWeight: '700',
-    color: '#1C1C1E',
+    color: MOBILE_PALETTE.token_1C1C1E,
     marginBottom: 4,
     textAlign: 'center',
     includeFontPadding: false,
@@ -7892,7 +8174,7 @@ appleYearBtn: {
     includeFontPadding: false,
   },
   miniDayNumToday: {
-    color: '#FF3B30',
+    color: MOBILE_PALETTE.token_FF3B30,
     fontWeight: '800',
   },
   appleMonthCalendarHeader: {
@@ -7997,7 +8279,7 @@ appleYearBtn: {
     backgroundColor: CircleColors.light.text,
   },
   appleMonthDayCircleTodaySelected: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: MOBILE_PALETTE.token_FF3B30,
   },
   appleMonthDayText: {
     fontSize: 15,
@@ -8142,7 +8424,7 @@ appleYearBtn: {
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#C6C6C8',
+    borderBottomColor: MOBILE_PALETTE.token_C6C6C8,
   },
   appleNavBtn: {
     paddingVertical: 4,
@@ -8416,7 +8698,7 @@ appleYearBtn: {
   },
   appleReminderChipText: {
     fontSize: 13,
-    color: '#636366',
+    color: MOBILE_PALETTE.token_636366,
     fontWeight: '500',
   },
   appleReminderChipTextSelected: {
@@ -8579,7 +8861,7 @@ appleYearBtn: {
     paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: MOBILE_PALETTE.token_CBD5E1,
     borderStyle: 'dashed',
     backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
@@ -8631,9 +8913,9 @@ appleYearBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFE4E6',
+    backgroundColor: MOBILE_PALETTE.token_FFE4E6,
     borderWidth: 1,
-    borderColor: '#FECDD3',
+    borderColor: MOBILE_PALETTE.token_FECDD3,
     borderRadius: 8,
     padding: 8,
     marginBottom: 12,
@@ -8934,7 +9216,7 @@ appleYearBtn: {
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#C7C7CC',
+    borderColor: MOBILE_PALETTE.token_C7C7CC,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
@@ -9063,7 +9345,7 @@ appleYearBtn: {
   },
   summaryPreviewText: {
     fontSize: 14,
-    color: '#0F766E',
+    color: MOBILE_PALETTE.token_0F766E,
     fontWeight: '600',
     flex: 1,
     lineHeight: 20,
@@ -9237,7 +9519,7 @@ appleYearBtn: {
   },
   appleSectionFooterText: {
     fontSize: 13,
-    color: '#0F766E',
+    color: MOBILE_PALETTE.token_0F766E,
     lineHeight: 18,
     flex: 1,
     fontWeight: '500',
@@ -9363,11 +9645,11 @@ appleYearBtn: {
     backgroundColor: MOBILE_PALETTE.surfaceLight,
   },
   scopeOptionBtnDelete: {
-    backgroundColor: '#FFF1F2',
-    borderColor: '#FECDD3',
+    backgroundColor: MOBILE_PALETTE.token_FFF1F2,
+    borderColor: MOBILE_PALETTE.token_FECDD3,
   },
   scopeOptionBtnCancel: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: MOBILE_PALETTE.token_FFFBEB,
     borderColor: MOBILE_PALETTE.warningBorder,
   },
   scopeOptionTitle: {
@@ -9561,7 +9843,7 @@ appleYearBtn: {
     borderRadius: 999,
     backgroundColor: MOBILE_PALETTE.dangerWash,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: MOBILE_PALETTE.token_FECACA,
   },
   scheduleTodayBadgeText: {
     fontSize: 10,
@@ -9584,8 +9866,8 @@ appleYearBtn: {
     elevation: 1,
   },
   scheduleCardCancelled: {
-    backgroundColor: '#FFF1F2',
-    borderColor: '#FECDD3',
+    backgroundColor: MOBILE_PALETTE.token_FFF1F2,
+    borderColor: MOBILE_PALETTE.token_FECDD3,
   },
   scheduleCardTopRow: {
     flexDirection: 'row',
@@ -9615,7 +9897,7 @@ appleYearBtn: {
     borderRadius: 6,
     backgroundColor: MOBILE_PALETTE.dangerBorder,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: MOBILE_PALETTE.token_FECACA,
   },
   scheduleCancelledBadgeText: {
     fontSize: 10,

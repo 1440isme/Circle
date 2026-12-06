@@ -365,11 +365,11 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         const { lat, lng } = parsed;
         setMeetingLat(lat);
         setMeetingLng(lng);
-        setMeetingTitle(t.collab.dropMeetingPointHere || 'Điểm hẹn mới');
+        setMeetingTitle(t.collab.dropMeetingPointHere || (locale === 'en' ? 'New meeting point' : 'Điểm hẹn mới'));
         setMeetingAddress(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
         webViewRef.current?.injectJavaScript(`
           if (window.dropTempPin) {
-            window.dropTempPin(${lat}, ${lng}, '${t.collab.dropMeetingPointHere || 'Điểm hẹn'}');
+            window.dropTempPin(${lat}, ${lng}, '${t.collab.dropMeetingPointHere || (locale === 'en' ? 'Meeting point' : 'Điểm hẹn')}');
           }
           true;
         `);
@@ -490,9 +490,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     const tileUrl = MAPBOX_TOKEN
       ? `https://api.mapbox.com/styles/v1/mapbox/${mapboxStyle}/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`
       : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-    const canvasBg = isDark ? '#131316' : MOBILE_PALETTE.white;
+    const canvasBg = isDark ? MOBILE_PALETTE.token_131316 : MOBILE_PALETTE.white;
     const tagBg = isDark ? 'rgba(22, 22, 26, 0.92)' : 'rgba(23, 23, 26, 0.88)';
-    const borderSurface = isDark ? '#1D1D21' : MOBILE_PALETTE.white;
+    const borderSurface = isDark ? MOBILE_PALETTE.token_1D1D21 : MOBILE_PALETTE.white;
 
     return `<!DOCTYPE html>
 <html>
@@ -562,7 +562,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       border-radius: 10px;
       background: ${tagBg};
       border: 1px solid rgba(52, 211, 153, 0.4);
-      color: #FFFFFF;
+      color: ${MOBILE_PALETTE.white};
       font-size: 10px;
       font-weight: 700;
       white-space: nowrap;
@@ -577,13 +577,13 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       width: 40px;
       height: 40px;
       border-radius: 20px;
-      border: 2.5px solid #FFFFFF;
+      border: 2.5px solid ${MOBILE_PALETTE.white};
       background: ${colors.primary};
       box-shadow: 0 0 16px rgba(56, 102, 65, 0.7);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #FFFFFF;
+      color: ${MOBILE_PALETTE.white};
       font-weight: 800;
       font-size: 16px;
     }
@@ -591,9 +591,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       margin-top: 3px;
       padding: 2px 8px;
       border-radius: 10px;
-      background: #D97706;
-      border: 1px solid #FCD34D;
-      color: #FFFFFF;
+      background: ${MOBILE_PALETTE.warningDark};
+      border: 1px solid ${MOBILE_PALETTE.token_FCD34D};
+      color: ${MOBILE_PALETTE.white};
       font-size: 10px;
       font-weight: 800;
       white-space: nowrap;
@@ -680,7 +680,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         iconAnchor: [20, 28],
         html: '<div class="mp-pin-marker" style="transform: scale(1.05);">' +
                 '<div class="mp-icon-box" style="background:#059669;box-shadow:0 0 16px rgba(16,185,129,0.9);"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 7.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg></div>' +
-                '<div class="mp-tag" style="background:#059669;border-color:#34D399;">' + (title || 'Điểm đã chọn') + '</div>' +
+                '<div class="mp-tag" style="background:#059669;border-color:#34D399;">' + (title || '${locale === 'en' ? 'Selected point' : 'Điểm đã chọn'}') + '</div>' +
               '</div>'
       });
       tempPinMarker = L.marker([lat, lng], { icon: tempIcon }).addTo(map);
@@ -749,7 +749,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   const pillSurfaceColor = isGlass
     ? glassTheme.colors.glassBg
     : isDark
-    ? '#1D1D21'
+    ? MOBILE_PALETTE.token_1D1D21
     : colors.surface;
   const pillBorderColor = isGlass ? glassTheme.colors.glassBorder : colors.hairline;
 
@@ -1015,7 +1015,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
             {meetingLat !== null && meetingLng !== null && (
               <Text style={{ fontSize: 11, color: colors.subtle, marginTop: 8 }}>
-                Tọa độ ghim: {meetingLat.toFixed(4)}, {meetingLng.toFixed(4)}
+                {locale === 'en' ? 'Pin coordinates' : 'Tọa độ ghim'}: {meetingLat.toFixed(4)}, {meetingLng.toFixed(4)}
               </Text>
             )}
 

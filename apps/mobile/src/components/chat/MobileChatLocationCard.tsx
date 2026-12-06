@@ -12,6 +12,8 @@ import * as Haptics from 'expo-haptics';
 import { Navigation } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 interface MobileChatLocationCardProps {
   lat: number;
   lng: number;
@@ -65,7 +67,7 @@ export const MobileChatLocationCard: React.FC<MobileChatLocationCardProps> = ({
       delayLongPress={280}
       style={[
         styles.mapPreviewBox,
-        { backgroundColor: isDark ? '#0F172A' : colors.wash },
+        { backgroundColor: isDark ? MOBILE_PALETTE.textPrimary : colors.wash },
       ]}
     >
       {!imageError ? (

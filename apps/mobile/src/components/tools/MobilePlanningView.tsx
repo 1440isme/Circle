@@ -537,7 +537,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         title: renameDraft.trim(),
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showNotice(t.collab.autoSaved || 'Đã lưu', 'success');
+      showNotice(t.collab.autoSaved || (locale === 'en' ? 'Saved' : 'Đã lưu'), 'success');
       setSelectedSheet(updated);
       setIsRenameSheetModalOpen(false);
       loadSheets();
@@ -732,7 +732,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       await updateSheetCellApi(circleId, selectedSheet.id, cellId, {
         cellValue,
       });
-      showNotice(t.collab.autoSaved || 'Đã lưu', 'success');
+      showNotice(t.collab.autoSaved || (locale === 'en' ? 'Saved' : 'Đã lưu'), 'success');
       loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
       showNotice(err?.message || t.collab.updateCellError, 'error');
@@ -915,7 +915,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         cellValue: editingCell.value,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showNotice(t.collab.autoSaved || 'Đã lưu', 'success');
+      showNotice(t.collab.autoSaved || (locale === 'en' ? 'Saved' : 'Đã lưu'), 'success');
       setEditingCell(null);
       loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
@@ -2305,7 +2305,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         <MobileUtilitySheetModal
           visible={isRenameSheetModalOpen}
           heightPreset="half"
-          title={t.collab.renameSheet || 'Đổi tên bảng kế hoạch'}
+          title={t.collab.renameSheet || (locale === 'en' ? 'Rename planning sheet' : 'Đổi tên bảng kế hoạch')}
           submitLabel={t.common.save}
           onClose={() => setIsRenameSheetModalOpen(false)}
           onSubmit={handleSaveRenameSheet}
@@ -2360,7 +2360,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
           >
             {/* Preset Column Choices Grid */}
             <Text style={[styles.inputLabel, { color: colors.subtle, marginBottom: 8 }]}>
-              {t.collab.presetColumnsLabel || 'Mẫu cột có sẵn'}
+              {t.collab.presetColumnsLabel || (locale === 'en' ? 'Preset columns' : 'Mẫu cột có sẵn')}
             </Text>
             <View style={styles.presetGrid}>
               {PRESET_COLUMNS.map((preset) => {

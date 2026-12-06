@@ -464,7 +464,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       right: 0;
       bottom: 0;
       overflow: hidden;
-      background: ${isDark ? '#131316' : '#F8FAFC'};
+      background: ${isDark ? '${MOBILE_PALETTE.token_131316}' : '${MOBILE_PALETTE.surfaceLight}'};
     }
     #map {
       width: 100%;
@@ -494,8 +494,8 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       width: 44px;
       height: 44px;
       border-radius: 14px;
-      border: 2.5px solid #FFFFFF;
-      background: #FFFFFF;
+      border: 2.5px solid ${MOBILE_PALETTE.white};
+      background: ${MOBILE_PALETTE.white};
       box-shadow: 0 4px 14px rgba(0,0,0,0.35);
       position: relative;
       overflow: hidden;
@@ -519,7 +519,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       top: -3px;
       right: -3px;
       background: rgba(19, 19, 22, 0.92);
-      color: #FFFFFF;
+      color: ${MOBILE_PALETTE.white};
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 10px;
       font-weight: 800;
@@ -533,7 +533,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       height: 0;
       border-left: 5px solid transparent;
       border-right: 5px solid transparent;
-      border-top: 6px solid #FFFFFF;
+      border-top: 6px solid ${MOBILE_PALETTE.white};
       margin-top: -1px;
     }
     .photo-pin-bubble.selected + .photo-pin-tail {

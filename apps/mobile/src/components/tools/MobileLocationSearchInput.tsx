@@ -31,7 +31,7 @@ export const MobileLocationSearchInput: React.FC<MobileLocationSearchInputProps>
   const isInline = variant === 'inline';
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
 
   const [suggestions, setSuggestions] = useState<UnifiedLocationItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -155,7 +155,7 @@ export const MobileLocationSearchInput: React.FC<MobileLocationSearchInputProps>
           ]}
         >
           <Text style={[styles.dropdownHeader, { color: colors.subtle }]}>
-            {t.collab.searchPlaceHint || 'GỢI Ý TỪ BẢN ĐỒ'}
+            {t.collab.searchPlaceHint || (locale === 'en' ? 'MAP SUGGESTIONS' : 'GỢI Ý TỪ BẢN ĐỒ')}
           </Text>
           {suggestions.map((item, idx) => (
             <TouchableOpacity

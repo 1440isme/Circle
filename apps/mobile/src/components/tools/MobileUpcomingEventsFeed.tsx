@@ -240,10 +240,10 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   }, [events]);
 
   const sections = [
-    { key: 'today', label: 'Hôm nay', items: grouped.today },
-    { key: 'tomorrow', label: 'Ngày mai', items: grouped.tomorrow },
-    { key: 'thisWeek', label: 'Tuần này', items: grouped.thisWeek },
-    { key: 'upcoming', label: 'Sắp diễn ra', items: grouped.upcoming },
+    { key: 'today', label: locale === 'en' ? 'Today' : 'Hôm nay', items: grouped.today },
+    { key: 'tomorrow', label: locale === 'en' ? 'Tomorrow' : 'Ngày mai', items: grouped.tomorrow },
+    { key: 'thisWeek', label: locale === 'en' ? 'This week' : 'Tuần này', items: grouped.thisWeek },
+    { key: 'upcoming', label: locale === 'en' ? 'Upcoming' : 'Sắp diễn ra', items: grouped.upcoming },
   ];
 
   const isEmpty =
@@ -256,7 +256,9 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="small" color={MOBILE_PALETTE.accent} />
-        <Text style={styles.loadingText}>Đang tải kèo sắp tới...</Text>
+        <Text style={styles.loadingText}>
+          {locale === 'en' ? 'Loading upcoming events...' : 'Đang tải kèo sắp tới...'}
+        </Text>
       </View>
     );
   }
@@ -278,9 +280,13 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
       {isEmpty ? (
         <View style={styles.emptyContainer}>
           <CalendarDays size={42} color={MOBILE_PALETTE.textSubtle} />
-          <Text style={styles.emptyTitle}>Chưa có kèo nào sắp diễn ra</Text>
+          <Text style={styles.emptyTitle}>
+            {locale === 'en' ? 'No upcoming events yet' : 'Chưa có kèo nào sắp diễn ra'}
+          </Text>
           <Text style={styles.emptySubtitle}>
-            Tạo sự kiện mới hoặc mời các thành viên cùng lên lịch nhé!
+            {locale === 'en'
+              ? 'Create a new event or invite members to plan together!'
+              : 'Tạo sự kiện mới hoặc mời các thành viên cùng lên lịch nhé!'}
           </Text>
         </View>
       ) : (
@@ -325,7 +331,9 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                           {ev.eventTitle}
                         </Text>
                         {ev.isCancelled && (
-                          <Text style={styles.cancelledBadge}>ĐÃ HỦY</Text>
+                          <Text style={styles.cancelledBadge}>
+                            {locale === 'en' ? 'CANCELLED' : 'ĐÃ HỦY'}
+                          </Text>
                         )}
                       </View>
 
@@ -340,7 +348,9 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                         ) : (
                           <>
                             <MessageSquareShare size={13} color={MOBILE_PALETTE.accent} />
-                            <Text style={styles.shareBtnText}>Gửi chat</Text>
+                            <Text style={styles.shareBtnText}>
+                              {locale === 'en' ? 'Share to chat' : 'Gửi chat'}
+                            </Text>
                           </>
                         )}
                       </TouchableOpacity>
@@ -364,22 +374,22 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                     {/* RSVP Summary Pills & Avatars */}
                     <View style={styles.rsvpSummaryRow}>
                       <View style={styles.rsvpBadgesGroup}>
-                        <View style={[styles.rsvpBadge, { backgroundColor: '#DCFCE7' }]}>
-                          <Text style={[styles.rsvpBadgeText, { color: '#15803D' }]}>
-                            {yesList.length} Tham gia
+                        <View style={[styles.rsvpBadge, { backgroundColor: MOBILE_PALETTE.token_DCFCE7 }]}>
+                          <Text style={[styles.rsvpBadgeText, { color: MOBILE_PALETTE.token_15803D }]}>
+                            {yesList.length} {locale === 'en' ? 'Going' : 'Tham gia'}
                           </Text>
                         </View>
                         {maybeList.length > 0 && (
-                          <View style={[styles.rsvpBadge, { backgroundColor: '#FEF9C3' }]}>
-                            <Text style={[styles.rsvpBadgeText, { color: '#A16207' }]}>
-                              {maybeList.length} Chưa chắc
+                          <View style={[styles.rsvpBadge, { backgroundColor: MOBILE_PALETTE.token_FEF9C3 }]}>
+                            <Text style={[styles.rsvpBadgeText, { color: MOBILE_PALETTE.token_A16207 }]}>
+                              {maybeList.length} {locale === 'en' ? 'Maybe' : 'Chưa chắc'}
                             </Text>
                           </View>
                         )}
                         {noList.length > 0 && (
                           <View style={[styles.rsvpBadge, { backgroundColor: MOBILE_PALETTE.dangerBorder }]}>
-                            <Text style={[styles.rsvpBadgeText, { color: '#B91C1C' }]}>
-                              {noList.length} Bận
+                            <Text style={[styles.rsvpBadgeText, { color: MOBILE_PALETTE.token_B91C1C }]}>
+                              {noList.length} {locale === 'en' ? 'Busy' : 'Bận'}
                             </Text>
                           </View>
                         )}
@@ -422,17 +432,17 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                       >
                         <Check
                           size={12}
-                          color={myRsvp === EventRsvpStatus.YES ? '#FFFFFF' : '#15803D'}
+                          color={myRsvp === EventRsvpStatus.YES ? MOBILE_PALETTE.white : MOBILE_PALETTE.token_15803D}
                         />
                         <Text
                           style={[
                             styles.quickRsvpBtnText,
                             myRsvp === EventRsvpStatus.YES
                               ? { color: MOBILE_PALETTE.white, fontWeight: '700' }
-                              : { color: '#15803D' },
+                              : { color: MOBILE_PALETTE.token_15803D },
                           ]}
                         >
-                          Tham gia
+                          {locale === 'en' ? 'Going' : 'Tham gia'}
                         </Text>
                       </TouchableOpacity>
 
@@ -445,17 +455,17 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                       >
                         <HelpCircle
                           size={12}
-                          color={myRsvp === EventRsvpStatus.MAYBE ? '#FFFFFF' : '#A16207'}
+                          color={myRsvp === EventRsvpStatus.MAYBE ? MOBILE_PALETTE.white : MOBILE_PALETTE.token_A16207}
                         />
                         <Text
                           style={[
                             styles.quickRsvpBtnText,
                             myRsvp === EventRsvpStatus.MAYBE
                               ? { color: MOBILE_PALETTE.white, fontWeight: '700' }
-                              : { color: '#A16207' },
+                              : { color: MOBILE_PALETTE.token_A16207 },
                           ]}
                         >
-                          Chưa chắc
+                          {locale === 'en' ? 'Maybe' : 'Chưa chắc'}
                         </Text>
                       </TouchableOpacity>
 
@@ -468,17 +478,17 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                       >
                         <X
                           size={12}
-                          color={myRsvp === EventRsvpStatus.NO ? '#FFFFFF' : '#B91C1C'}
+                          color={myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.white : MOBILE_PALETTE.token_B91C1C}
                         />
                         <Text
                           style={[
                             styles.quickRsvpBtnText,
                             myRsvp === EventRsvpStatus.NO
                               ? { color: MOBILE_PALETTE.white, fontWeight: '700' }
-                              : { color: '#B91C1C' },
+                              : { color: MOBILE_PALETTE.token_B91C1C },
                           ]}
                         >
-                          Bận
+                          {locale === 'en' ? 'Busy' : 'Bận'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -687,16 +697,16 @@ const styles = StyleSheet.create({
     borderColor: MOBILE_PALETTE.borderLight,
   },
   quickRsvpBtnActiveYes: {
-    backgroundColor: '#16A34A',
-    borderColor: '#15803D',
+    backgroundColor: MOBILE_PALETTE.token_16A34A,
+    borderColor: MOBILE_PALETTE.token_15803D,
   },
   quickRsvpBtnActiveMaybe: {
-    backgroundColor: '#CA8A04',
-    borderColor: '#A16207',
+    backgroundColor: MOBILE_PALETTE.token_CA8A04,
+    borderColor: MOBILE_PALETTE.token_A16207,
   },
   quickRsvpBtnActiveNo: {
     backgroundColor: MOBILE_PALETTE.dangerDark,
-    borderColor: '#B91C1C',
+    borderColor: MOBILE_PALETTE.token_B91C1C,
   },
   quickRsvpBtnText: {
     fontSize: 11,

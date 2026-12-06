@@ -2596,7 +2596,7 @@ export function MomentsView({
                 {
                   width: momentFrameSize,
                   height: momentFrameSize,
-                  backgroundColor: '#18181B',
+                  backgroundColor: MOBILE_PALETTE.token_18181B,
                   borderColor: colors.hairline,
                 },
               ]}
@@ -2635,7 +2635,7 @@ export function MomentsView({
                   style={[
                     StyleSheet.absoluteFill,
                     {
-                      backgroundColor: '#0f1713',
+                      backgroundColor: MOBILE_PALETTE.token_0F1713,
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: 12,

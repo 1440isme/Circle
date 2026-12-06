@@ -241,10 +241,10 @@ function buildLiveLocationsPreviewHtml(
     .pin img { width: 100%; height: 100%; object-fit: cover; }
     .mp-pin {
       width: 26px; height: 26px; border-radius: 13px;
-      background: ${coralHex}; border: 2px solid #FFFFFF;
+      background: ${coralHex}; border: 2px solid ${MOBILE_PALETTE.white};
       box-shadow: 0 2px 8px rgba(0,0,0,0.3);
       display: flex; align-items: center; justify-content: center;
-      color: #FFFFFF; font-size: 12px; font-weight: 800;
+      color: ${MOBILE_PALETTE.white}; font-size: 12px; font-weight: 800;
     }
   </style>
 </head>
@@ -2097,7 +2097,7 @@ const styles = StyleSheet.create({
   anonReactorInitial: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#334155',
+    color: MOBILE_PALETTE.token_334155,
   },
   anonReactorEmojiBadge: {
     position: 'absolute',

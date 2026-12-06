@@ -860,7 +860,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
       msg.sender?.name ||
       msg.sender?.user?.email?.split('@')[0] ||
       calendarEventData.creatorName ||
-      'Thành viên';
+      (locale === 'en' ? 'Member' : 'Thành viên');
     const senderAvatar =
       msg.sender?.user?.profile?.avatarUrl ||
       msg.sender?.profile?.avatarUrl ||
@@ -1436,7 +1436,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     msg.sender?.displayName ||
                     msg.sender?.name ||
                     msg.sender?.user?.email?.split('@')[0] ||
-                    'Thành viên'
+                    (locale === 'en' ? 'Member' : 'Thành viên')
                   }
                   senderAvatarUrl={
                     msg.sender?.user?.profile?.avatarUrl ||
@@ -2862,7 +2862,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               backgroundColor:
                 chatNotice.variant === 'error'
                   ? (isDark ? 'rgba(239, 68, 68, 0.2)' : MOBILE_PALETTE.dangerBorder)
-                  : (isDark ? 'rgba(84, 180, 166, 0.2)' : '#E6F4F1'),
+                  : (isDark ? 'rgba(84, 180, 166, 0.2)' : MOBILE_PALETTE.token_E6F4F1),
               borderWidth: 1,
               borderColor: chatNotice.variant === 'error' ? colors.danger : colors.sage,
               shadowColor: '#000',
@@ -3380,7 +3380,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   >
                     <Calendar size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
-                      {t.collab?.createEventTitle || 'Tạo sự kiện mới'}
+                      {t.collab?.createEventTitle || (locale === 'en' ? 'Create new event' : 'Tạo sự kiện mới')}
                     </Text>
                   </TouchableOpacity>
 
@@ -3869,9 +3869,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               >
                 {editingMessage ? (
                   isEditingSubmitting ? (
-                    <ActivityIndicator size="small" color="#131316" />
+                    <ActivityIndicator size="small" color={MOBILE_PALETTE.token_131316} />
                   ) : (
-                    <Check size={18} color="#131316" />
+                    <Check size={18} color={MOBILE_PALETTE.token_131316} />
                   )
                 ) : (messageInput.trim() || selectedAttachment) ? (
                   sendMessageMutation.isPending || isUploadingMedia ? (

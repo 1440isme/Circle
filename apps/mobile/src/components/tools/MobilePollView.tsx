@@ -549,7 +549,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       styles.inlineConfirmBar,
                       {
                         backgroundColor: colors.canvas,
-                        borderColor: confirmAction.type === 'delete' ? '#DC2626' : colors.hairline,
+                        borderColor: confirmAction.type === 'delete' ? MOBILE_PALETTE.dangerDark : colors.hairline,
                       },
                     ]}
                   >
@@ -580,7 +580,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                         {isMutatingId === poll.id ? (
                           <ActivityIndicator
                             size="small"
-                            color={confirmAction.type === 'delete' ? '#FFFFFF' : colors.onPrimary}
+                            color={confirmAction.type === 'delete' ? MOBILE_PALETTE.white : colors.onPrimary}
                           />
                         ) : (
                           <Text
@@ -588,7 +588,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                               styles.inlineConfirmActionText,
                               {
                                 color:
-                                  confirmAction.type === 'delete' ? '#FFFFFF' : colors.onPrimary,
+                                  confirmAction.type === 'delete' ? MOBILE_PALETTE.white : colors.onPrimary,
                               },
                             ]}
                           >
@@ -605,8 +605,8 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                     {(poll as any).isMultipleChoice && (
                       <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#6366f120' }}>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#6366f1' }}>
-                          {t.collab.pollIsMultipleChoice || 'Nhiều lựa chọn'}
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: MOBILE_PALETTE.token_6366F1 }}>
+                          {t.collab.pollIsMultipleChoice || (locale === 'en' ? 'Multiple choice' : 'Nhiều lựa chọn')}
                         </Text>
                       </View>
                     )}
@@ -614,7 +614,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#10b98120' }}>
                         <Lock size={10} color={MOBILE_PALETTE.primary} />
                         <Text style={{ fontSize: 10, fontWeight: '700', color: MOBILE_PALETTE.primary }}>
-                          {t.collab.pollIsAnonymous || 'Ẩn danh'}
+                          {t.collab.pollIsAnonymous || (locale === 'en' ? 'Anonymous' : 'Ẩn danh')}
                         </Text>
                       </View>
                     )}
@@ -660,7 +660,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                                 ? colors.sage
                                 : isDark
                                 ? 'rgba(255,255,255,0.20)'
-                                : '#CBD5E1',
+                                : MOBILE_PALETTE.token_CBD5E1,
                               opacity: isSelected ? (isDark ? 0.25 : 0.16) : isDark ? 0.22 : 0.32,
                             },
                           ]}
@@ -790,24 +790,30 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
             {!editingPoll && (
             <View style={{ marginBottom: 12 }}>
               <Text style={[styles.inputSectionTitle, { color: colors.subtle, marginBottom: 6 }]}>
-                {t.collab.pollQuickTemplates || 'Mẫu bình chọn nhanh'}
+                {t.collab.pollQuickTemplates || (locale === 'en' ? 'Quick poll templates' : 'Mẫu bình chọn nhanh')}
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {[
                   {
-                    label: t.collab.pollTemplateFood || '🍜 Ăn gì?',
-                    question: 'Trưa nay ăn gì cả nhà?',
-                    options: ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
+                    label: t.collab.pollTemplateFood || (locale === 'en' ? '🍜 Food?' : '🍜 Ăn gì?'),
+                    question: locale === 'en' ? 'What should we eat for lunch?' : 'Trưa nay ăn gì cả nhà?',
+                    options: locale === 'en'
+                      ? ['Broken rice', 'Hue beef noodle soup', 'Beef pho', 'Milk tea']
+                      : ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
                   },
                   {
-                    label: t.collab.pollTemplateOuting || '🏖️ Đi đâu?',
-                    question: 'Cuối tuần này đi đâu chơi?',
-                    options: ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
+                    label: t.collab.pollTemplateOuting || (locale === 'en' ? '🏖️ Hangout?' : '🏖️ Đi đâu?'),
+                    question: locale === 'en' ? 'Where should we go this weekend?' : 'Cuối tuần này đi đâu chơi?',
+                    options: locale === 'en'
+                      ? ['Chill cafe', 'Camping picnic', 'Watch a movie', 'Stay home and rest']
+                      : ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
                   },
                   {
-                    label: t.collab.pollTemplateTime || '⏰ Giờ hẹn?',
-                    question: 'Mấy giờ hẹn gặp nhau?',
-                    options: ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],
+                    label: t.collab.pollTemplateTime || (locale === 'en' ? '⏰ Time?' : '⏰ Giờ hẹn?'),
+                    question: locale === 'en' ? 'What time should we meet?' : 'Mấy giờ hẹn gặp nhau?',
+                    options: locale === 'en'
+                      ? ['08:00 AM', '10:30 AM', '02:00 PM', '06:30 PM']
+                      : ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],
                   },
                 ].map((tpl, i) => (
                   <TouchableOpacity
@@ -981,7 +987,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
             </View>
 
             {formError ? (
-              <Text style={[styles.inlineErrorText, { color: isDark ? '#F87171' : MOBILE_PALETTE.dangerDark }]}>
+              <Text style={[styles.inlineErrorText, { color: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerDark }]}>
                 {formError}
               </Text>
             ) : null}

@@ -76,6 +76,7 @@ import { SharedAlbumEntity, PhotoEntity, MediaHubPage, MediaHubLinkItem, MediaHu
 import { CircleColors } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobileActionChoiceModal } from '../ui/MobileActionChoiceModal';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { copyTextSafe } from '../../utils/clipboard';
@@ -989,7 +990,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       });
       setAlbumTitle('');
       setIsCreateModalOpen(false);
-      showNotice(t.collab.albumCreatedSuccess || 'Đã tạo album mới!', 'success');
+      showNotice(t.collab.albumCreatedSuccess || (locale === 'en' ? 'New album created!' : 'Đã tạo album mới!'), 'success');
       loadAlbums();
     } catch (err: any) {
       setFormError(err?.message || t.collab.createAlbumError);
@@ -1013,10 +1014,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       });
       setSelectedAlbum((prev) => (prev ? { ...prev, albumTitle: trimmed } : null));
       setIsRenameModalOpen(false);
-      showNotice(t.collab.editAlbumSave || 'Đã lưu thay đổi!', 'success');
+      showNotice(t.collab.editAlbumSave || (locale === 'en' ? 'Changes saved!' : 'Đã lưu thay đổi!'), 'success');
       loadAlbums();
     } catch (err: any) {
-      showNotice(err?.message || (t.collab.renameAlbumError || 'Không thể đổi tên album'), 'error');
+      showNotice(err?.message || (t.collab.renameAlbumError || (locale === 'en' ? 'Could not rename album' : 'Không thể đổi tên album')), 'error');
     }
   };
 
@@ -1028,7 +1029,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       await deleteAlbumApi(circleId, selectedAlbum.id);
       setSelectedAlbum(null);
       setIsConfirmingDeleteAlbum(false);
-      showNotice(t.common.deleteSuccess || 'Đã xóa album', 'success');
+      showNotice(t.common.deleteSuccess || (locale === 'en' ? 'Album deleted' : 'Đã xóa album'), 'success');
       loadAlbums();
     } catch (err: any) {
       showNotice(err?.message || t.collab.deleteAlbumError, 'error');
@@ -1043,7 +1044,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        showNotice(t.collab.permissionDenied || 'Cần cấp quyền truy cập ảnh', 'error');
+        showNotice(t.collab.permissionDenied || (locale === 'en' ? 'Photo library permission required' : 'Cần cấp quyền truy cập ảnh'), 'error');
         return;
       }
 
@@ -1074,7 +1075,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
       await addPhotosApi(circleId, selectedAlbum.id, { photos: uploadedPhotos });
       await loadAlbumDetail(selectedAlbum.id);
-      showNotice(t.collab.albumUploadSuccess || 'Đã thêm ảnh vào album!', 'success');
+      showNotice(t.collab.albumUploadSuccess || (locale === 'en' ? 'Photos added to album!' : 'Đã thêm ảnh vào album!'), 'success');
       loadAlbums();
     } catch (err: any) {
       showNotice(err?.message || t.collab.uploadPhotoAlbumError, 'error');
@@ -1253,7 +1254,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   // Visual Image Search (ScanSearch icon) -> thông báo tính năng đang được hoàn thiện luôn
   const handleImageSearch = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    showNotice(t.collab.imageSearchComingSoon || 'Tính năng tìm kiếm bằng hình ảnh đang được hoàn thiện', 'success');
+    showNotice(t.collab.imageSearchComingSoon || (locale === 'en' ? 'Image search is coming soon' : 'Tính năng tìm kiếm bằng hình ảnh đang được hoàn thiện'), 'success');
   };
 
   const handleCopyLink = async (url: string) => {
@@ -1465,7 +1466,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             style={{ alignSelf: 'flex-end', marginBottom: 6 }}
           >
             <Text style={{ fontSize: 11, color: colors.danger, fontWeight: '600' }}>
-              {t.common.clear || 'Xóa ngày'}
+              {t.common.clear || (locale === 'en' ? 'Clear date' : 'Xóa ngày')}
             </Text>
           </TouchableOpacity>
         ) : null}
@@ -1660,7 +1661,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             {/* 3 Chấm Dọc (Đổi tên, Chọn, Xóa) */}
             <MobileUtilityIconButton
               onPress={() => setIsMoreMenuOpen(true)}
-              accessibilityLabel={t.collab.moreOptions || 'Tùy chọn khác'}
+              accessibilityLabel={t.collab.moreOptions || (locale === 'en' ? 'More options' : 'Tùy chọn khác')}
             >
               <MoreVertical size={16} color={colors.text} />
             </MobileUtilityIconButton>
@@ -1817,92 +1818,52 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           />
         )}
 
-        {/* 3 Chấm Dọc Menu Sheet (Đổi tên, Chọn ảnh, Xóa album) */}
-        <Modal
+        {/* 3-dot Album Menu (unified via MobileActionChoiceModal) */}
+        <MobileActionChoiceModal
           visible={isMoreMenuOpen}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsMoreMenuOpen(false)}
-        >
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={() => setIsMoreMenuOpen(false)}
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
-          >
-            <View
-              style={{
-                backgroundColor: colors.surface,
-                borderTopLeftRadius: 24,
-                borderTopRightRadius: 24,
-                padding: 20,
-                paddingBottom: Math.max(insets.bottom + 16, 24),
-              }}
-            >
-              {/* Option 1: Đổi tên album */}
-              <TouchableOpacity
-                onPress={() => {
-                  setIsMoreMenuOpen(false);
-                  setRenameTitleDraft(selectedAlbum.albumTitle);
-                  setIsRenameModalOpen(true);
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingVertical: 14,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderBottomColor: colors.hairline,
-                }}
-              >
-                <Pencil size={18} color={colors.text} />
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>
-                  {t.collab.renameAlbumTitle || 'Đổi tên album'}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Option 2: Chọn ảnh */}
-              <TouchableOpacity
-                onPress={() => {
-                  setIsMoreMenuOpen(false);
-                  setIsSelectionMode(true);
-                  setSelectedPhotoIds(new Set());
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingVertical: 14,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderBottomColor: colors.hairline,
-                }}
-              >
-                <CheckSquare size={18} color={colors.primary} />
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>
-                  {t.collab.selectAction || 'Chọn ảnh'}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Option 3: Xóa album */}
-              <TouchableOpacity
-                onPress={() => {
-                  setIsMoreMenuOpen(false);
-                  setIsConfirmingDeleteAlbum(true);
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingVertical: 14,
-                }}
-              >
-                <Trash2 size={18} color={colors.danger} />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.danger }}>
-                  {t.collab.deleteAlbumTitle || 'Xóa album'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </Modal>
+          onClose={() => setIsMoreMenuOpen(false)}
+          title={selectedAlbum.albumTitle}
+          confirmVariant="default"
+          confirmLabel={t.common.confirm}
+          cancelLabel={t.common.cancel}
+          defaultSelectedId="rename"
+          colors={colors}
+          isDark={isDark}
+          t={t}
+          options={[
+            {
+              id: 'rename',
+              title: t.collab.renameAlbumTitle || (locale === 'en' ? 'Rename album' : 'Đổi tên album'),
+              description: locale === 'en' ? 'Update this album name' : 'Cập nhật tên cho album này',
+              icon: Pencil,
+            },
+            {
+              id: 'select',
+              title: t.collab.selectAction || (locale === 'en' ? 'Select photos' : 'Chọn ảnh'),
+              description: locale === 'en' ? 'Select multiple photos to manage' : 'Chọn nhiều ảnh để thao tác',
+              icon: CheckSquare,
+            },
+            {
+              id: 'delete',
+              title: t.collab.deleteAlbumTitle || (locale === 'en' ? 'Delete album' : 'Xóa album'),
+              description: locale === 'en' ? 'Permanently remove this album' : 'Xóa vĩnh viễn album này',
+              icon: Trash2,
+              variant: 'danger',
+            },
+          ]}
+          onConfirm={(selectedId) => {
+            setIsMoreMenuOpen(false);
+            if (selectedId === 'rename') {
+              setRenameTitleDraft(selectedAlbum.albumTitle);
+              setIsRenameModalOpen(true);
+            } else if (selectedId === 'select') {
+              setIsSelectionMode(true);
+              setSelectedPhotoIds(new Set());
+            } else if (selectedId === 'delete') {
+              setIsConfirmingDeleteAlbum(true);
+            }
+          }}
+        />
 
         {/* Rename Album Modal */}
         <Modal
@@ -1927,7 +1888,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             >
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: colors.text }]}>
-                  {t.collab.renameAlbumTitle || 'Đổi tên album'}
+                  {t.collab.renameAlbumTitle || (locale === 'en' ? 'Rename album' : 'Đổi tên album')}
                 </Text>
                 <TouchableOpacity
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -1944,7 +1905,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                     styles.input,
                     { backgroundColor: colors.canvas, borderColor: colors.hairline, color: colors.text },
                   ]}
-                  placeholder={t.collab.renameAlbumPlaceholder || 'Nhập tên album...'}
+                  placeholder={t.collab.renameAlbumPlaceholder || (locale === 'en' ? 'Enter album name...' : 'Nhập tên album...')}
                   placeholderTextColor={colors.subtle}
                   value={renameTitleDraft}
                   onChangeText={setRenameTitleDraft}
@@ -2012,12 +1973,12 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 }}
               >
                 <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-                  {t.common.filter || 'Bộ lọc'}
+                  {t.common.filter || (locale === 'en' ? 'Filter' : 'Bộ lọc')}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
                   <TouchableOpacity onPress={handleResetAlbumFilters}>
                     <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>
-                      {t.collab.resetFilter || 'Đặt lại'}
+                      {t.collab.resetFilter || (locale === 'en' ? 'Reset' : 'Đặt lại')}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -2044,13 +2005,13 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   {[
                     {
                       key: 'date' as const,
-                      label: t.collab.filterDateBtn || 'Ngày gửi',
+                      label: t.collab.filterDateBtn || (locale === 'en' ? 'Date sent' : 'Ngày gửi'),
                       icon: Calendar,
                       hasFilter: Boolean(albumDraftFrom || albumDraftTo),
                     },
                     {
                       key: 'sender' as const,
-                      label: t.collab.filterBySender || 'Người gửi',
+                      label: t.collab.filterBySender || (locale === 'en' ? 'Sender' : 'Người gửi'),
                       icon: User,
                       hasFilter: draftAlbumSenderId !== 'ALL',
                     },
@@ -2245,7 +2206,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   onPress={handleApplyAlbumFilters}
                 >
                   <Text style={[styles.applyFilterText, { color: colors.onPrimary }]}>
-                    {t.collab.applyFilter || 'Áp dụng'}
+                    {t.collab.applyFilter || (locale === 'en' ? 'Apply' : 'Áp dụng')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -2858,12 +2819,12 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-                {t.common.filter || 'Bộ lọc'}
+                {t.common.filter || (locale === 'en' ? 'Filter' : 'Bộ lọc')}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
                 <TouchableOpacity onPress={handleResetUnifiedFilters}>
                   <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>
-                    {t.collab.resetFilter || 'Đặt lại'}
+                    {t.collab.resetFilter || (locale === 'en' ? 'Reset' : 'Đặt lại')}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -2890,13 +2851,13 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 {[
                   {
                     key: 'date' as const,
-                    label: t.collab.filterDateBtn || 'Ngày gửi',
+                    label: t.collab.filterDateBtn || (locale === 'en' ? 'Date sent' : 'Ngày gửi'),
                     icon: Calendar,
                     hasFilter: Boolean(draftFrom || draftTo),
                   },
                   {
                     key: 'sender' as const,
-                    label: t.collab.filterBySender || 'Người gửi',
+                    label: t.collab.filterBySender || (locale === 'en' ? 'Sender' : 'Người gửi'),
                     icon: User,
                     hasFilter: draftSenderId !== 'ALL',
                   },
@@ -2904,7 +2865,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                     ? [
                         {
                           key: 'fileType' as const,
-                          label: t.collab.filterFileType || 'Loại file',
+                          label: t.collab.filterFileType || (locale === 'en' ? 'File type' : 'Loại file'),
                           icon: FileText,
                           hasFilter: draftFileType !== 'ALL',
                         },
@@ -3152,7 +3113,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 onPress={handleApplyUnifiedFilters}
               >
                 <Text style={[styles.applyFilterText, { color: colors.onPrimary }]}>
-                  {t.collab.applyFilter || 'Áp dụng'}
+                  {t.collab.applyFilter || (locale === 'en' ? 'Apply' : 'Áp dụng')}
                 </Text>
               </TouchableOpacity>
             </View>

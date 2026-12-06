@@ -104,7 +104,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
-    backgroundColor: '#18181B',
+    backgroundColor: MOBILE_PALETTE.token_18181B,
     gap: 10,
   },
   cameraPermissionTitle: {
