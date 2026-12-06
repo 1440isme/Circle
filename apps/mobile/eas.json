@@ -11,15 +11,15 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.circle.tcbwork.com/api/v1",
-        "EXPO_PUBLIC_WEB_URL": "https://circle.tcbwork.com"
+        "EXPO_PUBLIC_API_URL": "https://api.joincircle.live/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://joincircle.live"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.circle.tcbwork.com/api/v1",
-        "EXPO_PUBLIC_WEB_URL": "https://circle.tcbwork.com"
+        "EXPO_PUBLIC_API_URL": "https://api.joincircle.live/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://joincircle.live"
       }
     }
   },
