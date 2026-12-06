@@ -1,3 +1,4 @@
+import { MOBILE_PALETTE } from '../../constants/theme';
 ﻿import { StyleSheet } from 'react-native';
 
 const LOCATION_CARD_HEIGHT = 96;
@@ -328,7 +329,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   detailDateText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -341,7 +342,7 @@ export const styles = StyleSheet.create({
   detailPhotoContainer: {
     borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: '#1C1C1E',
+    backgroundColor: MOBILE_PALETTE.token_1C1C1E,
     position: 'relative',
   },
   detailMainImage: {
@@ -356,7 +357,7 @@ export const styles = StyleSheet.create({
     height: 80,
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: MOBILE_PALETTE.white,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOpacity: 0.4,
@@ -377,7 +378,7 @@ export const styles = StyleSheet.create({
   },
   detailCaptionText: {
     backgroundColor: 'rgba(0,0,0,0.7)',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 12,
     fontWeight: '600',
     paddingHorizontal: 12,
@@ -423,7 +424,7 @@ export const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#334155',
+    backgroundColor: MOBILE_PALETTE.token_334155,
   },
   detailMiniMapImg: {
     width: '100%',
@@ -445,7 +446,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: MOBILE_PALETTE.white,
     shadowColor: '#000',
     shadowOpacity: 0.4,
     shadowOffset: { width: 0, height: 2 },

@@ -11,6 +11,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Smile } from 'lucide-react-native';
 import { Emoji } from './Emoji';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { useLanguageStore } from '../../stores/language.store';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
+
+import { locales, getUiExt } from '@circle/shared';
 
 export interface MobileReactionListModalProps {
   visible: boolean;
@@ -61,6 +66,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
   isDark = false,
 }) => {
   const insets = useSafeAreaInsets();
+  const locale = useLanguageStore((s) => s.locale);
   const [selectedEmojiFilter, setSelectedEmojiFilter] = useState<string | null>(null);
 
   useEffect(() => {
@@ -70,7 +76,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
 
   if (!visible) return null;
 
-  const defaultName = t?.chat?.defaultMemberName || t?.collab?.memberDefault || 'Thành viên';
+  const defaultName = t?.chat?.defaultMemberName || t?.collab?.memberDefault || (getUiExt(locale).member);
   const normalizedList = reactions.map((r) => normalizeMobileReactionItem(r, defaultName));
 
   const computedCounts: Record<string, number> = reactionCounts
@@ -89,7 +95,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
     ? normalizedList.filter((r) => r.emoji === selectedEmojiFilter)
     : normalizedList;
 
-  const headerTitle = title || t?.chat?.reactorsListTitle || t?.moments?.reactionsTitle || 'Người thả cảm xúc';
+  const headerTitle = title || t?.chat?.reactorsListTitle || t?.moments?.reactionsTitle || (getUiExt(locale).reactions);
 
   return (
     <MobileUtilitySheetModal
@@ -129,7 +135,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               style={[styles.closeBtn, { backgroundColor: colors.wash }]}
-              accessibilityLabel={t?.common?.close || 'Đóng'}
+              accessibilityLabel={t?.common?.close || (getUiExt(locale).close)}
             >
               <X size={16} color={colors.subtle} />
             </TouchableOpacity>
@@ -160,12 +166,12 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                     {
                       color:
                         selectedEmojiFilter === null
-                          ? colors.onPrimary || '#FFFFFF'
+                          ? colors.onPrimary || MOBILE_PALETTE.white
                           : colors.text,
                     },
                   ]}
                 >
-                  {t?.moments?.viewAll || t?.common?.all || 'Tất cả'} ({totalCount})
+                  {t?.moments?.viewAll || t?.common?.all || (getUiExt(locale).all)} ({totalCount})
                 </Text>
               </TouchableOpacity>
               {emojiTabs.map((emoji) => (
@@ -188,7 +194,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                       {
                         color:
                           selectedEmojiFilter === emoji
-                            ? colors.onPrimary || '#FFFFFF'
+                            ? colors.onPrimary || MOBILE_PALETTE.white
                             : colors.text,
                       },
                     ]}
@@ -250,7 +256,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                       style={[
                         styles.emojiBadge,
                         {
-                          backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+                          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
                           borderColor: colors.hairline,
                         },
                       ]}
@@ -275,7 +281,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                   >
                     <Emoji emoji={emoji} size={20} />
                     <Text style={[styles.reactorName, { color: colors.text }]}>
-                      {computedCounts[emoji]} {t?.chat?.reactionsCountSuffix || 'lượt'}
+                      {computedCounts[emoji]} {t?.chat?.reactionsCountSuffix || (getUiExt(locale).reactions2)}
                     </Text>
                   </View>
                 ))}
@@ -284,7 +290,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
               <View style={styles.emptyWrap}>
                 <Smile size={32} color={colors.subtle} />
                 <Text style={[styles.emptyText, { color: colors.subtle }]}>
-                  {t?.chat?.noReactionsYet || t?.moments?.noReactorsForEmoji || 'Chưa có cảm xúc nào'}
+                  {t?.chat?.noReactionsYet || t?.moments?.noReactorsForEmoji || (getUiExt(locale).noReactionsYet)}
                 </Text>
               </View>
             )}

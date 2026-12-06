@@ -9,6 +9,8 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 export function MobileMyReports({
   defaultOpen = false,
   focusedCaseId = null,
@@ -60,8 +62,8 @@ export function MobileMyReports({
   const dateLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
 
   const statusColors = (status: ModerationStatus) => {
-    if (status === 'NEEDS_EVIDENCE') return { bg: 'rgba(245, 158, 11, 0.14)', text: '#D97706' };
-    if (status === 'RESOLVED') return { bg: 'rgba(16, 185, 129, 0.14)', text: '#059669' };
+    if (status === 'NEEDS_EVIDENCE') return { bg: 'rgba(245, 158, 11, 0.14)', text: MOBILE_PALETTE.warningDark };
+    if (status === 'RESOLVED') return { bg: 'rgba(16, 185, 129, 0.14)', text: MOBILE_PALETTE.primaryDark };
     return { bg: colors.wash, text: colors.subtle };
   };
 

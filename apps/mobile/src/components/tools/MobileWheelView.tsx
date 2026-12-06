@@ -59,20 +59,11 @@ interface MobileWheelViewProps {
   onRegisterBack?: (handler: (() => boolean) | null) => void;
 }
 
-const PASTEL_WHEEL_COLORS = [
-  '#FFD6A5', // Pastel Warm Apricot
-  '#CAFFBF', // Pastel Mint Green
-  '#9BF6FF', // Pastel Sky Cyan
-  '#FFADAD', // Pastel Coral Pink
-  '#BDB2FF', // Pastel Soft Lavender
-  '#FDFFB6', // Pastel Cream Butter
-  '#A0C4FF', // Pastel Powder Blue
-  '#FFC6FF', // Pastel Light Orchid
-  '#B8E0D2', // Pastel Celadon Sage
-  '#FED1BA', // Pastel Peach
-  '#D7E3FC', // Pastel Periwinkle
-  '#FDE2E4', // Pastel Rose Blossom
-];
+import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
+
+import { locales, getUiExt } from '@circle/shared';
 
 interface WheelMobileState {
   optionsText: string;
@@ -474,7 +465,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
       await shareWheelResultsToChatApi(
         circleId,
         resultLines.map((line, idx) => ({
-          wheelTitle: (t.luckyWheel.turnNumber || 'Lần {number}').replace('{number}', String(idx + 1)),
+          wheelTitle: (t.luckyWheel.turnNumber || (getUiExt(locale).turnNumber)).replace('{number}', String(idx + 1)),
           winner: line,
         })),
       );
@@ -725,7 +716,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
           <SvgText
             x={centerX}
             y={centerY}
-            fill="#1E293B"
+            fill={MOBILE_PALETTE.textHeading}
             fontSize={discSize > 200 ? 14 : 11}
             fontWeight="bold"
             textAnchor="middle"
@@ -768,7 +759,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
           <SvgText
             x={tx}
             y={ty}
-            fill="#1E293B"
+            fill={MOBILE_PALETTE.textHeading}
             fontSize={discSize > 200 ? 11 : 9}
             fontWeight="600"
             textAnchor="middle"
@@ -826,7 +817,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         >
           <Compass
             size={12}
-            color={isActive ? '#FFFFFF' : (isDark ? colors.primary : '#0D9488')}
+            color={isActive ? MOBILE_PALETTE.white : (isDark ? colors.primary : MOBILE_PALETTE.accent)}
           />
           <Text
             style={[
@@ -870,7 +861,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                   cx={discSize / 2}
                   cy={discSize / 2}
                   r={12}
-                  fill={isDark ? colors.elevated : '#FFFFFF'}
+                  fill={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   stroke={colors.primary}
                   strokeWidth={2}
                 />
@@ -887,7 +878,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                 <Path
                   d="M2 8L14 2C16 1 17 2 17 3.5V12.5C17 14 16 15 14 14L2 8Z"
                   fill={colors.primary}
-                  stroke={isDark ? colors.elevated : '#FFFFFF'}
+                  stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   strokeWidth={1.5}
                   strokeLinejoin="round"
                 />
@@ -897,11 +888,11 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                   width={7}
                   height={10}
                   rx={2}
-                  fill={isDark ? colors.primaryDark : '#0F766E'}
-                  stroke={isDark ? colors.elevated : '#FFFFFF'}
+                  fill={isDark ? colors.primaryDark : MOBILE_PALETTE.token_0F766E}
+                  stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   strokeWidth={1.5}
                 />
-                <Circle cx={18.5} cy={8} r={2} fill={isDark ? colors.elevated : '#FFFFFF'} />
+                <Circle cx={18.5} cy={8} r={2} fill={isDark ? colors.elevated : MOBILE_PALETTE.white} />
                 <Circle cx={18.5} cy={8} r={1} fill={colors.primary} />
               </Svg>
             </View>
@@ -986,11 +977,11 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         <View style={styles.arenaContainer}>
         {wheels.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Compass size={40} color={isDark ? '#4B5563' : '#9CA3AF'} />
+            <Compass size={40} color={isDark ? MOBILE_PALETTE.token_4B5563 : MOBILE_PALETTE.textGrayLight} />
             <Text style={styles.emptyTitle}>{t.luckyWheel.emptyWheelsTitle}</Text>
             <Text style={styles.emptyDesc}>{t.luckyWheel.emptyWheelsDesc}</Text>
             <TouchableOpacity style={styles.createFirstBtn} onPress={handleAddDefaultWheel}>
-              <Plus size={16} color="#FFFFFF" />
+              <Plus size={16} color={MOBILE_PALETTE.white} />
               <Text style={styles.createFirstBtnText}>{t.luckyWheel.createWheel}</Text>
             </TouchableOpacity>
           </View>
@@ -1010,7 +1001,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     activeWheelId === wheels[0]!.id && styles.mobileWheelTitleBadgeActive,
                   ]}
                 >
-                  <Compass size={13} color={activeWheelId === wheels[0]!.id ? '#FFFFFF' : (isDark ? colors.primary : '#0D9488')} />
+                  <Compass size={13} color={activeWheelId === wheels[0]!.id ? MOBILE_PALETTE.white : (isDark ? colors.primary : MOBILE_PALETTE.accent)} />
                   <Text
                     style={[
                       styles.mobileWheelTitleText,
@@ -1056,7 +1047,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                           cx={singleDiscSize / 2}
                           cy={singleDiscSize / 2}
                           r={16}
-                          fill={isDark ? colors.elevated : '#FFFFFF'}
+                          fill={isDark ? colors.elevated : MOBILE_PALETTE.white}
                           stroke={colors.primary}
                           strokeWidth={3}
                         />
@@ -1073,12 +1064,12 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                         <Path
                           d="M2 10L18 2C20 1 21 2 21 4V16C21 18 20 19 18 18L2 10Z"
                           fill={colors.primary}
-                          stroke={isDark ? colors.elevated : '#FFFFFF'}
+                          stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                           strokeWidth={1.5}
                           strokeLinejoin="round"
                         />
-                        <Rect x={19} y={4} width={9} height={12} rx={3} fill={isDark ? colors.primaryDark : '#0F766E'} stroke={isDark ? colors.elevated : '#FFFFFF'} strokeWidth={1.5} />
-                        <Circle cx={23.5} cy={10} r={2.5} fill={isDark ? colors.elevated : '#FFFFFF'} />
+                        <Rect x={19} y={4} width={9} height={12} rx={3} fill={isDark ? colors.primaryDark : MOBILE_PALETTE.token_0F766E} stroke={isDark ? colors.elevated : MOBILE_PALETTE.white} strokeWidth={1.5} />
+                        <Circle cx={23.5} cy={10} r={2.5} fill={isDark ? colors.elevated : MOBILE_PALETTE.white} />
                         <Circle cx={23.5} cy={10} r={1.2} fill={colors.primary} />
                       </Svg>
                     </View>
@@ -1164,7 +1155,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
             <View style={styles.activeContentCard}>
               <View style={styles.resultsHeaderRow}>
                 <View style={styles.resultsHeaderLeft}>
-                  <Trophy size={16} color="#F59E0B" />
+                  <Trophy size={16} color={MOBILE_PALETTE.warning} />
                   <Text style={styles.resultsHeaderTitle} numberOfLines={1}>
                     {t.luckyWheel.resultsHistoryTitle}
                   </Text>
@@ -1180,7 +1171,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                   editable={false}
                   value={resultsText}
                   placeholder={t.luckyWheel.resultsPlaceholder}
-                  placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                  placeholderTextColor={isDark ? MOBILE_PALETTE.textGray : MOBILE_PALETTE.textGrayLight}
                 />
                 <Text style={styles.resultsHintText} numberOfLines={1} ellipsizeMode="tail">
                   {t.luckyWheel.resultsHint}
@@ -1198,7 +1189,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                   onPress={handleSortResults}
                   accessibilityLabel={t.luckyWheel.sortAZ}
                 >
-                  <ArrowDownAZ size={18} color="#6366F1" />
+                  <ArrowDownAZ size={18} color={MOBILE_PALETTE.token_6366F1} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1213,9 +1204,9 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                   {isSharingResults ? (
                     <ActivityIndicator size="small" color={colors.primary} />
                   ) : shareSuccess ? (
-                    <Check size={18} color="#10B981" />
+                    <Check size={18} color={MOBILE_PALETTE.primary} />
                   ) : (
-                    <Share2 size={18} color={isDark ? colors.primary : '#0D9488'} />
+                    <Share2 size={18} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
                   )}
                 </TouchableOpacity>
 
@@ -1228,7 +1219,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                   onPress={handleClearResults}
                   accessibilityLabel={t.luckyWheel.clearResults}
                 >
-                  <Trash2 size={18} color="#EF4444" />
+                  <Trash2 size={18} color={MOBILE_PALETTE.danger} />
                 </TouchableOpacity>
               </View>
 
@@ -1240,9 +1231,9 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                   onPress={() => setSoundEnabled((prev) => !prev)}
                 >
                   {soundEnabled ? (
-                    <Volume2 size={16} color={isDark ? colors.primary : '#0D9488'} />
+                    <Volume2 size={16} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
                   ) : (
-                    <VolumeX size={16} color={isDark ? '#6B7280' : '#9CA3AF'} />
+                    <VolumeX size={16} color={isDark ? MOBILE_PALETTE.textGray : MOBILE_PALETTE.textGrayLight} />
                   )}
                   <Text style={styles.toggleItemText} numberOfLines={1} ellipsizeMode="tail">{t.luckyWheel.soundSetting}</Text>
                 </TouchableOpacity>
@@ -1253,8 +1244,8 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                   disabled={isAnySpinning || wheels.length === 0}
                   onPress={handleDeleteAllWheels}
                 >
-                  <Trash2 size={15} color="#EF4444" />
-                  <Text style={[styles.toggleItemText, { color: '#EF4444', fontWeight: '700' }]} numberOfLines={1} ellipsizeMode="tail">
+                  <Trash2 size={15} color={MOBILE_PALETTE.danger} />
+                  <Text style={[styles.toggleItemText, { color: MOBILE_PALETTE.danger, fontWeight: '700' }]} numberOfLines={1} ellipsizeMode="tail">
                     {t.luckyWheel.deleteAllWheels}
                   </Text>
                 </TouchableOpacity>
@@ -1283,7 +1274,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                       }, 200);
                     }}
                     placeholder={t.luckyWheel.wheelNamePlaceholder}
-                    placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    placeholderTextColor={isDark ? MOBILE_PALETTE.textGray : MOBILE_PALETTE.textGrayLight}
                   />
                   {wheels.length > 1 && (
                     <TouchableOpacity
@@ -1292,7 +1283,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                       style={[styles.delWheelBtn, isAnySpinning && { opacity: 0.3 }]}
                       accessibilityLabel={t.luckyWheel.confirmDeleteTitle}
                     >
-                      <Trash2 size={18} color="#EF4444" />
+                      <Trash2 size={18} color={MOBILE_PALETTE.danger} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -1318,7 +1309,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     }, 200);
                   }}
                   placeholder={t.luckyWheel.optionsPlaceholder}
-                  placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                  placeholderTextColor={isDark ? MOBILE_PALETTE.textGray : MOBILE_PALETTE.textGrayLight}
                 />
 
                 {/* Action Buttons: Shuffle, Sort A-Z, Save Initial & Reset (Icons only, no text) */}
@@ -1329,7 +1320,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     onPress={() => handleShuffle(activeWheel.id)}
                     accessibilityLabel={t.luckyWheel.shuffleOptions}
                   >
-                    <Shuffle size={18} color={isDark ? colors.primary : '#0D9488'} />
+                    <Shuffle size={18} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -1338,7 +1329,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     onPress={() => handleSortAZ(activeWheel.id)}
                     accessibilityLabel={t.luckyWheel.sortAZ}
                   >
-                    <ArrowDownAZ size={18} color="#6366F1" />
+                    <ArrowDownAZ size={18} color={MOBILE_PALETTE.token_6366F1} />
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -1347,7 +1338,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     onPress={() => handleSaveAsInitial(activeWheel.id)}
                     accessibilityLabel={t.luckyWheel.saveAsInitial}
                   >
-                    <BookmarkCheck size={18} color={isDark ? colors.primary : '#0D9488'} />
+                    <BookmarkCheck size={18} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -1356,7 +1347,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     onPress={() => handleReset(activeWheel.id)}
                     accessibilityLabel={t.luckyWheel.resetOptions}
                   >
-                    <RotateCcw size={18} color="#D97706" />
+                    <RotateCcw size={18} color={MOBILE_PALETTE.warningDark} />
                   </TouchableOpacity>
                 </View>
 
@@ -1368,9 +1359,9 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     onPress={() => setSoundEnabled((prev) => !prev)}
                   >
                     {soundEnabled ? (
-                      <Volume2 size={16} color={isDark ? colors.primary : '#0D9488'} />
+                      <Volume2 size={16} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
                     ) : (
-                      <VolumeX size={16} color={isDark ? '#6B7280' : '#9CA3AF'} />
+                      <VolumeX size={16} color={isDark ? MOBILE_PALETTE.textGray : MOBILE_PALETTE.textGrayLight} />
                     )}
                     <Text style={styles.toggleItemText} numberOfLines={1} ellipsizeMode="tail">{t.luckyWheel.soundSetting}</Text>
                   </TouchableOpacity>
@@ -1381,8 +1372,8 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     disabled={isAnySpinning || wheels.length === 0}
                     onPress={handleDeleteAllWheels}
                   >
-                    <Trash2 size={15} color="#EF4444" />
-                    <Text style={[styles.toggleItemText, { color: '#EF4444', fontWeight: '700' }]} numberOfLines={1} ellipsizeMode="tail">
+                    <Trash2 size={15} color={MOBILE_PALETTE.danger} />
+                    <Text style={[styles.toggleItemText, { color: MOBILE_PALETTE.danger, fontWeight: '700' }]} numberOfLines={1} ellipsizeMode="tail">
                       {t.luckyWheel.deleteAllWheels}
                     </Text>
                   </TouchableOpacity>
@@ -1409,14 +1400,14 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
               hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
               accessibilityLabel={t.luckyWheel.close}
             >
-              <X size={18} color={isDark ? colors.subtle : '#94A3B8'} />
+              <X size={18} color={isDark ? colors.subtle : MOBILE_PALETTE.textSubtle} />
             </TouchableOpacity>
 
             {/* Glowing Golden Trophy Icon */}
             <View style={styles.trophyWrapper}>
               <View style={styles.trophyGlow} />
               <View style={styles.trophyIconBox}>
-                <Trophy size={28} color="#FFFFFF" />
+                <Trophy size={28} color={MOBILE_PALETTE.white} />
               </View>
             </View>
 
@@ -1430,7 +1421,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
               <>
                 <View style={styles.singleWinnerCard}>
                   <View style={styles.winnerBadgePill}>
-                    <Compass size={11} color={isDark ? '#FBBF24' : '#B45309'} />
+                    <Compass size={11} color={isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.token_B45309} />
                     <Text style={styles.singleWinnerWheelTitle} numberOfLines={1}>
                       {combinedWinnersModal[0]!.wheelTitle}
                     </Text>
@@ -1439,9 +1430,9 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     {combinedWinnersModal[0]!.winner}
                   </Text>
                   <View style={styles.sparkleRow}>
-                    <Sparkles size={12} color="#F59E0B" />
+                    <Sparkles size={12} color={MOBILE_PALETTE.warning} />
                     <Text style={styles.sparkleSubtext}>{t.luckyWheel.luckyChoiceBadge}</Text>
-                    <Sparkles size={12} color="#F59E0B" />
+                    <Sparkles size={12} color={MOBILE_PALETTE.warning} />
                   </View>
                 </View>
 
@@ -1463,7 +1454,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     }
                     activeOpacity={0.8}
                   >
-                    <Trash2 size={14} color={isDark ? '#F87171' : '#E11D48'} />
+                    <Trash2 size={14} color={isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerRose} />
                     <Text style={styles.secondaryRemoveBtnText}>{t.luckyWheel.removeResult}</Text>
                   </TouchableOpacity>
                 </View>
@@ -1490,7 +1481,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                         hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
                         accessibilityLabel={t.luckyWheel.removeResult}
                       >
-                        <Trash2 size={16} color={isDark ? '#F87171' : '#E11D48'} />
+                        <Trash2 size={16} color={isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerRose} />
                       </TouchableOpacity>
                     </View>
                   ))}
@@ -1509,7 +1500,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                     onPress={handleRemoveAllWinningOptions}
                     activeOpacity={0.8}
                   >
-                    <Trash2 size={14} color={isDark ? '#F87171' : '#E11D48'} />
+                    <Trash2 size={14} color={isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerRose} />
                     <Text style={styles.secondaryRemoveBtnText}>
                       {t.luckyWheel.removeAllResults}
                     </Text>
@@ -1542,10 +1533,10 @@ function createStyles(colors: any, isDark: boolean) {
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: '#F59E0B',
+    backgroundColor: MOBILE_PALETTE.warning,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#F59E0B',
+    shadowColor: MOBILE_PALETTE.warning,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.35,
     shadowRadius: 6,
@@ -1562,9 +1553,9 @@ function createStyles(colors: any, isDark: boolean) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7',
+    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : MOBILE_PALETTE.token_FEF3C7,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+    borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : MOBILE_PALETTE.warningBorder,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 100,
@@ -1579,7 +1570,7 @@ function createStyles(colors: any, isDark: boolean) {
   sparkleSubtext: {
     fontSize: 11,
     fontWeight: '600',
-    color: isDark ? '#FBBF24' : '#B45309',
+    color: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.token_B45309,
   },
 
   container: {
@@ -1625,7 +1616,7 @@ function createStyles(colors: any, isDark: boolean) {
   floatingPillPrimaryText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   scrollContainer: {
     flex: 1,
@@ -1636,7 +1627,7 @@ function createStyles(colors: any, isDark: boolean) {
   mobileBackBtn: {
     padding: 6,
     borderRadius: 10,
-    backgroundColor: isDark ? colors.elevated : '#F3F4F6',
+    backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.token_F3F4F6,
   },
   mobileEmptyWhiteContainer: {
     padding: 32,
@@ -1644,7 +1635,7 @@ function createStyles(colors: any, isDark: boolean) {
     borderWidth: 2,
     borderColor: colors.hairline,
     borderStyle: 'dashed',
-    backgroundColor: isDark ? colors.surface : '#FFFFFF',
+    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 20,
@@ -1653,7 +1644,7 @@ function createStyles(colors: any, isDark: boolean) {
     width: 60,
     height: 60,
     borderRadius: 20,
-    backgroundColor: isDark ? 'rgba(52, 211, 153, 0.12)' : '#F0FDFA',
+    backgroundColor: isDark ? 'rgba(52, 211, 153, 0.12)' : MOBILE_PALETTE.accentWash,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -1674,17 +1665,17 @@ function createStyles(colors: any, isDark: boolean) {
     elevation: 3,
   },
   mobileCreateFirstBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 14,
     fontWeight: '700',
   },
   mobileWheelCardItem: {
     padding: 16,
     borderRadius: webUserRadius.surface,
-    backgroundColor: isDark ? colors.surface : '#FFFFFF',
+    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
     borderWidth: 1,
     borderColor: colors.hairline,
-    shadowColor: '#000000',
+    shadowColor: MOBILE_PALETTE.black,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -1700,7 +1691,7 @@ function createStyles(colors: any, isDark: boolean) {
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: isDark ? 'rgba(52, 211, 153, 0.12)' : '#F0FDFA',
+    backgroundColor: isDark ? 'rgba(52, 211, 153, 0.12)' : MOBILE_PALETTE.accentWash,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1743,7 +1734,7 @@ function createStyles(colors: any, isDark: boolean) {
   mobileCreateModalCard: {
     width: '90%',
     maxWidth: 360,
-    backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+    backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
     borderRadius: webUserRadius.surface,
     padding: 20,
     shadowColor: '#000',
@@ -1778,7 +1769,7 @@ function createStyles(colors: any, isDark: boolean) {
     paddingVertical: 10,
     fontSize: 14,
     color: colors.text,
-    backgroundColor: isDark ? colors.surface : '#F9FAFB',
+    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.token_F9FAFB,
     marginBottom: 18,
   },
   mobileCreateModalActions: {
@@ -1804,7 +1795,7 @@ function createStyles(colors: any, isDark: boolean) {
   },
   mobileCreateModalSubmitText: {
     fontSize: 13,
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
   loadingContainer: {
@@ -1853,7 +1844,7 @@ function createStyles(colors: any, isDark: boolean) {
   createFirstBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   singleWheelWrapper: {
     alignItems: 'center',
@@ -1914,7 +1905,7 @@ function createStyles(colors: any, isDark: boolean) {
     maxWidth: 130,
   },
   tabbedBoard: {
-    backgroundColor: isDark ? colors.surface : '#FFFFFF',
+    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.hairline,
@@ -1931,7 +1922,7 @@ function createStyles(colors: any, isDark: boolean) {
   collapseBoardBtn: {
     padding: 6,
     borderRadius: 10,
-    backgroundColor: isDark ? colors.elevated : '#F0FDFA',
+    backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.accentWash,
     borderWidth: 1,
     borderColor: colors.hairline,
     alignItems: 'center',
@@ -1949,7 +1940,7 @@ function createStyles(colors: any, isDark: boolean) {
     borderWidth: 1,
     borderColor: colors.hairline,
     borderRadius: 10,
-    backgroundColor: isDark ? colors.elevated : '#F9FAFB',
+    backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.token_F9FAFB,
   },
   resultsHeaderRow: {
     flexDirection: 'row',
@@ -1986,7 +1977,7 @@ function createStyles(colors: any, isDark: boolean) {
   },
   resultsClearText: {
     fontSize: 11,
-    color: '#EF4444',
+    color: MOBILE_PALETTE.danger,
     fontWeight: '600',
   },
   emptyResultsBox: {
@@ -2073,8 +2064,8 @@ function createStyles(colors: any, isDark: boolean) {
     height: 38,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECDD3',
-    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FFF1F2',
+    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : MOBILE_PALETTE.token_FECDD3,
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2101,7 +2092,7 @@ function createStyles(colors: any, isDark: boolean) {
     color: colors.text,
     minHeight: 120,
     textAlignVertical: 'top',
-    backgroundColor: isDark ? colors.elevated : '#FAFAFA',
+    backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.token_FAFAFA,
   },
   boardActionsRow: {
     flexDirection: 'row',
@@ -2150,13 +2141,13 @@ function createStyles(colors: any, isDark: boolean) {
   modalBox: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+    backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
     borderRadius: 24,
     padding: 20,
     alignItems: 'center',
     position: 'relative',
     borderWidth: 1,
-    borderColor: isDark ? colors.hairline : '#E2E8F0',
+    borderColor: isDark ? colors.hairline : MOBILE_PALETTE.borderLight,
     shadowColor: '#000',
     shadowOpacity: isDark ? 0.35 : 0.12,
     shadowOffset: { width: 0, height: 8 },
@@ -2188,9 +2179,9 @@ function createStyles(colors: any, isDark: boolean) {
   },
   singleWinnerCard: {
     width: '100%',
-    backgroundColor: isDark ? colors.surface : '#F0FDFA',
+    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.accentWash,
     borderWidth: 1,
-    borderColor: isDark ? colors.hairline : '#99F6E4',
+    borderColor: isDark ? colors.hairline : MOBILE_PALETTE.token_99F6E4,
     borderRadius: 18,
     paddingVertical: 20,
     paddingHorizontal: 16,
@@ -2201,7 +2192,7 @@ function createStyles(colors: any, isDark: boolean) {
   singleWinnerWheelTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: isDark ? '#FBBF24' : '#0F766E',
+    color: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.token_0F766E,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     marginBottom: 6,
@@ -2221,9 +2212,9 @@ function createStyles(colors: any, isDark: boolean) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: isDark ? colors.surface : '#F0FDFA',
+    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.accentWash,
     borderWidth: 1,
-    borderColor: isDark ? colors.hairline : '#99F6E4',
+    borderColor: isDark ? colors.hairline : MOBILE_PALETTE.token_99F6E4,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -2232,7 +2223,7 @@ function createStyles(colors: any, isDark: boolean) {
   multiWinnerWheelTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: isDark ? '#FBBF24' : '#0F766E',
+    color: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.token_0F766E,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 2,
@@ -2246,8 +2237,8 @@ function createStyles(colors: any, isDark: boolean) {
     padding: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FFE4E6',
-    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FFF1F2',
+    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : MOBILE_PALETTE.token_FFE4E6,
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
   },
   modalButtonsCol: {
     width: '100%',
@@ -2271,7 +2262,7 @@ function createStyles(colors: any, isDark: boolean) {
   primaryModalBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   secondaryRemoveBtn: {
     flexDirection: 'row',
@@ -2279,8 +2270,8 @@ function createStyles(colors: any, isDark: boolean) {
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FECDD3',
-    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FFF1F2',
+    borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : MOBILE_PALETTE.token_FECDD3,
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
     paddingVertical: 10,
     borderRadius: 12,
     width: '100%',
@@ -2288,7 +2279,7 @@ function createStyles(colors: any, isDark: boolean) {
   secondaryRemoveBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: isDark ? '#F87171' : '#E11D48',
+    color: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerRose,
   },
   folderModalHeader: {
     flexDirection: 'row',
@@ -2306,7 +2297,7 @@ function createStyles(colors: any, isDark: boolean) {
   },
   saveFolderCard: {
     width: '100%',
-    backgroundColor: isDark ? colors.surface : '#F9FAFB',
+    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.token_F9FAFB,
     padding: 10,
     borderRadius: webUserRadius.surface,
     marginTop: 10,
@@ -2321,7 +2312,7 @@ function createStyles(colors: any, isDark: boolean) {
     borderWidth: 1,
     borderColor: colors.hairline,
     borderRadius: 8,
-    backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+    backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
     paddingHorizontal: 8,
     paddingVertical: 4,
     fontSize: 11,
@@ -2339,7 +2330,7 @@ function createStyles(colors: any, isDark: boolean) {
   saveFolderBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   savedFoldersListTitle: {
     fontSize: 11,
@@ -2364,7 +2355,7 @@ function createStyles(colors: any, isDark: boolean) {
     marginTop: 2,
   },
   folderCard: {
-    backgroundColor: isDark ? colors.surface : '#F9FAFB',
+    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.token_F9FAFB,
     borderRadius: webUserRadius.surface,
     padding: 10,
     marginBottom: 8,
@@ -2388,7 +2379,7 @@ function createStyles(colors: any, isDark: boolean) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : '#CCFBF1',
+    backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : MOBILE_PALETTE.accentBorder,
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 6,
@@ -2423,7 +2414,7 @@ function createStyles(colors: any, isDark: boolean) {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+    backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
     borderWidth: 1,
     borderColor: colors.hairline,
     marginBottom: 6,
@@ -2439,7 +2430,7 @@ function createStyles(colors: any, isDark: boolean) {
     color: colors.text,
   },
   mobileWheelTitleTextActive: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   resultsHintText: {
     fontSize: 11,

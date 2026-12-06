@@ -36,20 +36,9 @@ interface LiveWheelPickerModalProps {
   channelId?: string;
 }
 
-const PASTEL_WHEEL_COLORS = [
-  '#FFD6A5', // Pastel Warm Apricot
-  '#CAFFBF', // Pastel Mint Green
-  '#9BF6FF', // Pastel Sky Cyan
-  '#FFADAD', // Pastel Coral Pink
-  '#BDB2FF', // Pastel Soft Lavender
-  '#FDFFB6', // Pastel Cream Butter
-  '#A0C4FF', // Pastel Powder Blue
-  '#FFC6FF', // Pastel Light Orchid
-  '#B8E0D2', // Pastel Celadon Sage
-  '#FED1BA', // Pastel Peach
-  '#D7E3FC', // Pastel Periwinkle
-  '#FDE2E4', // Pastel Rose Blossom
-];
+import { PASTEL_WHEEL_COLORS } from './wheel-palette';
+
+import { getUiExt } from '@circle/shared';
 
 export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
   isOpen,
@@ -385,12 +374,10 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-circle-charcoal dark:text-circle-dark-text leading-tight">
-                {t.luckyWheel.createRandomWheel || (locale === 'vi' ? 'Tạo vòng quay ngẫu nhiên' : 'Create Random Wheel')}
+                {t.luckyWheel.createRandomWheel || (getUiExt(locale).createRandomWheel)}
               </h3>
               <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted">
-                {locale === 'vi'
-                  ? 'Thiết lập danh sách lựa chọn cho vòng quay'
-                  : 'Configure options for random wheel'}
+                {getUiExt(locale).configureOptionsForRandomWheel}
               </p>
             </div>
           </div>
@@ -433,7 +420,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
           {isLoadingWheels ? (
             <div className="flex items-center justify-center py-12 gap-2 text-xs text-circle-slate dark:text-circle-dark-muted">
               <Loader2 className="w-4 h-4 animate-spin text-circle-primary" />
-              <span>{locale === 'vi' ? 'Đang tải danh sách...' : 'Loading wheels...'}</span>
+              <span>{getUiExt(locale).loadingWheels}</span>
             </div>
           ) : (
             activeWheel && (
@@ -605,12 +592,8 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
             )}
             <span>
               {createStageMutation.isPending
-                ? locale === 'vi'
-                  ? 'Đang tạo...'
-                  : 'Creating...'
-                : locale === 'vi'
-                ? 'Tạo vòng quay'
-                : 'Create Wheel'}
+                ? getUiExt(locale).creating
+                : getUiExt(locale).createWheel}
             </span>
           </button>
         </div>

@@ -77,6 +77,8 @@ import { Button } from '../common/Button';
 import { MobileEmptyState } from '../common/MobileEmptyState';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobileNoticeBanner } from '../common/MobileNoticeBanner';
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 import {
   MobileRsvpScopeModal,
   RsvpRecurrenceScope,
@@ -239,10 +241,10 @@ function buildLiveLocationsPreviewHtml(
     .pin img { width: 100%; height: 100%; object-fit: cover; }
     .mp-pin {
       width: 26px; height: 26px; border-radius: 13px;
-      background: ${coralHex}; border: 2px solid #FFFFFF;
+      background: ${coralHex}; border: 2px solid ${MOBILE_PALETTE.white};
       box-shadow: 0 2px 8px rgba(0,0,0,0.3);
       display: flex; align-items: center; justify-content: center;
-      color: #FFFFFF; font-size: 12px; font-weight: 800;
+      color: ${MOBILE_PALETTE.white}; font-size: 12px; font-weight: 800;
     }
   </style>
 </head>
@@ -905,7 +907,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                         firstFrameOnly
                       />
                       <View style={styles.videoBadge}>
-                        <Play size={11} color="#FFFFFF" fill="#FFFFFF" />
+                        <Play size={11} color={MOBILE_PALETTE.white} fill={MOBILE_PALETTE.white} />
                       </View>
                     </>
                   ) : (
@@ -2088,14 +2090,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.85)',
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: MOBILE_PALETTE.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   anonReactorInitial: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#334155',
+    color: MOBILE_PALETTE.token_334155,
   },
   anonReactorEmojiBadge: {
     position: 'absolute',
@@ -2104,7 +2106,7 @@ const styles = StyleSheet.create({
     width: 15,
     height: 15,
     borderRadius: 7.5,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2115,7 +2117,7 @@ const styles = StyleSheet.create({
   anonReactorMoreLabel: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
   },
   quickReactionBackdrop: {
     flex: 1,

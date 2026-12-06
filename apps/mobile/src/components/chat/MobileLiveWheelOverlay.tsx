@@ -65,20 +65,11 @@ interface MobileLiveWheelOverlayProps {
   circleId: string;
 }
 
-const PASTEL_WHEEL_COLORS = [
-  '#FFD6A5', // Pastel Warm Apricot
-  '#CAFFBF', // Pastel Mint Green
-  '#9BF6FF', // Pastel Sky Cyan
-  '#FFADAD', // Pastel Coral Pink
-  '#BDB2FF', // Pastel Soft Lavender
-  '#FDFFB6', // Pastel Cream Butter
-  '#A0C4FF', // Pastel Powder Blue
-  '#FFC6FF', // Pastel Light Orchid
-  '#B8E0D2', // Pastel Celadon Sage
-  '#FED1BA', // Pastel Peach
-  '#D7E3FC', // Pastel Periwinkle
-  '#FDE2E4', // Pastel Rose Blossom
-];
+import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
+
+import { locales, getUiExt } from '@circle/shared';
 
 export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ circleId }) => {
   const insets = useSafeAreaInsets();
@@ -191,7 +182,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       return [
         {
           wheelId: session.wheelId || 'single-wheel',
-          wheelTitle: session.wheelTitle || (locale === 'vi' ? 'Vòng 1' : 'Wheel 1'),
+          wheelTitle: session.wheelTitle || (getUiExt(locale).wheel1),
           options: session.options,
           winningIndex: session.winningIndex,
           winningOption: session.winningOption,
@@ -414,7 +405,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 w.wheelId,
                 winIdx,
                 count,
-                w.wheelTitle || 'Vòng quay',
+                w.wheelTitle || (getUiExt(useLanguageStore.getState().locale).wheel),
                 winLabel,
                 duration,
               );
@@ -535,7 +526,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             w.wheelId,
             winIdx,
             count,
-            w.wheelTitle || 'Vòng quay',
+            w.wheelTitle || (getUiExt(useLanguageStore.getState().locale).wheel),
             winLabel,
             remaining,
           );
@@ -569,20 +560,20 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             cx={centerX}
             cy={centerY}
             r={radius}
-            fill={isDark ? '#1E293B' : '#F8FAFC'}
-            stroke={isDark ? '#334155' : '#E2E8F0'}
+            fill={isDark ? MOBILE_PALETTE.textHeading : MOBILE_PALETTE.surfaceLight}
+            stroke={isDark ? MOBILE_PALETTE.token_334155 : MOBILE_PALETTE.borderLight}
             strokeWidth={1.5}
           />
           <SvgText
             x={centerX}
             y={centerY}
-            fill={isDark ? '#64748B' : '#94A3B8'}
+            fill={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle}
             fontSize={discSize > 200 ? 12 : 9}
             fontWeight="600"
             textAnchor="middle"
             alignmentBaseline="central"
           >
-            {locale === 'vi' ? 'Hết phương án' : 'Empty'}
+            {getUiExt(locale).empty}
           </SvgText>
         </G>
       );
@@ -599,7 +590,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           <SvgText
             x={centerX}
             y={centerY}
-            fill="#1E293B"
+            fill={MOBILE_PALETTE.textHeading}
             fontSize={discSize > 200 ? 14 : 11}
             fontWeight="bold"
             textAnchor="middle"
@@ -641,11 +632,11 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
       return (
         <G key={`slice-${idx}`}>
-          <Path d={pathD} fill={color} stroke="#FFFFFF" strokeWidth={1} />
+          <Path d={pathD} fill={color} stroke={MOBILE_PALETTE.white} strokeWidth={1} />
           <SvgText
             x={tx}
             y={ty}
-            fill="#1E293B"
+            fill={MOBILE_PALETTE.textHeading}
             fontSize={discSize > 200 ? 11 : 9}
             fontWeight="600"
             textAnchor="middle"
@@ -666,7 +657,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
     const hasAnyOption = wheelsList.some((w) => w.options && w.options.length > 0);
     if (!hasAnyOption) {
-      Alert.alert(t.common.notice, locale === 'vi' ? 'Tất cả vòng quay đã hết phương án lựa chọn' : 'All wheels have no options left');
+      Alert.alert(t.common.notice, getUiExt(locale).allWheelsHaveNoOptions);
       return;
     }
 
@@ -677,7 +668,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
         channelId: session?.channelId,
       });
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể bắt đầu quay');
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotStartSpinning));
     } finally {
       setIsSubmittingSpinAll(false);
     }
@@ -690,7 +681,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
     const target = wheelsList.find((w) => w.wheelId === wheelId);
     if (!target || !target.options || target.options.length === 0) {
-      Alert.alert(t.common.notice, locale === 'vi' ? 'Vòng quay này đã hết phương án lựa chọn' : 'This wheel has no options left');
+      Alert.alert(t.common.notice, getUiExt(locale).thisWheelHasNoOptions);
       return;
     }
 
@@ -703,7 +694,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
         channelId: session?.channelId,
       });
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể quay vòng này');
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotSpinThisWheel));
     } finally {
       submittingSpinRef.current.delete(wheelId);
       setSubmittingWheelIds((prev) => {
@@ -740,7 +731,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
     } catch (err: any) {
       Alert.alert(
         t.common.error,
-        err?.response?.data?.message || err?.message || 'Không thể loại bỏ kết quả',
+        err?.response?.data?.message || err?.message || (getUiExt(locale).couldNotRemoveResult),
       );
     }
   };
@@ -759,10 +750,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       const nextNumber = wheelsList.length + 1;
       const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', String(nextNumber));
       const sampleOptions = [
-        { optionLabel: 'Phương án 1' },
-        { optionLabel: 'Phương án 2' },
-        { optionLabel: 'Phương án 3' },
-        { optionLabel: 'Phương án 4' },
+        { optionLabel: getUiExt(locale).option1 },
+        { optionLabel: getUiExt(locale).option2 },
+        { optionLabel: getUiExt(locale).option3 },
+        { optionLabel: getUiExt(locale).option4 },
       ];
 
       await createWheelApi(circleId, {
@@ -776,7 +767,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       const updated = await getActiveLiveWheelApi(circleId);
       if (updated) setSession(updated);
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể thêm vòng quay');
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotAddWheel));
     } finally {
       setIsAddingWheel(false);
     }
@@ -796,7 +787,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             const updated = await getActiveLiveWheelApi(circleId);
             if (updated) setSession(updated);
           } catch (err: any) {
-            Alert.alert(t.common.error, err?.message || 'Không thể xóa vòng quay');
+            Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotDeleteWheel));
           }
         },
       },
@@ -819,7 +810,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
     } catch (err: any) {
       Alert.alert(
         t.common.error,
-        err?.response?.data?.message || err?.message || 'Không thể cập nhật quyền',
+        err?.response?.data?.message || err?.message || (getUiExt(locale).couldNotUpdatePermission),
       );
     } finally {
       setIsUpdatingSettings(false);
@@ -838,18 +829,14 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   const handleCloseStageConfirm = () => {
     const hasResults = resultsText.trim().length > 0;
     Alert.alert(
-      locale === 'vi' ? 'Đóng phòng quay' : 'Close stage',
+      getUiExt(locale).closeStage2,
       hasResults
-        ? (locale === 'vi'
-            ? 'Bạn có chắc chắn muốn đóng phòng quay và gửi kết quả vào nhóm chat không?'
-            : 'Are you sure you want to close the stage and share results?')
-        : (locale === 'vi'
-            ? 'Bạn có chắc chắn muốn đóng phòng quay trực tiếp?'
-            : 'Are you sure you want to close this live wheel stage?'),
+        ? (getUiExt(locale).areYouSureYouWant7)
+        : (getUiExt(locale).areYouSureYouWant8),
       [
         { text: t.common.cancel, style: 'cancel' },
         {
-          text: locale === 'vi' ? 'Đóng phòng' : 'Close',
+          text: getUiExt(locale).close2,
           style: 'destructive',
           onPress: async () => {
             try {
@@ -866,7 +853,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       const sep = line.indexOf(': ');
                       return sep > 0
                         ? { wheelTitle: line.slice(0, sep).trim(), winner: line.slice(sep + 2).trim() }
-                        : { wheelTitle: `Lần ${idx + 1}`, winner: line };
+                        : { wheelTitle: locale === 'en' ? `Spin ${idx + 1}` : `Lần ${idx + 1}`, winner: line };
                     })
                   : undefined;
 
@@ -876,7 +863,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               setCombinedWinnersModal(null);
               await closeLiveWheelStageApi(circleId, formattedResults);
             } catch (err: any) {
-              Alert.alert(t.common.error, err?.message || 'Không thể đóng phòng quay');
+              Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotCloseStage));
             }
           },
         },
@@ -892,14 +879,12 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
     if (otherParticipants.length === 0) {
       Alert.alert(
-        locale === 'vi' ? 'Không có người thay thế' : 'No other participants',
-        locale === 'vi'
-          ? 'Hiện tại không có thành viên nào khác trong phòng để chuyển quyền chủ phòng. Bạn có muốn đóng phòng quay không?'
-          : 'There are no other participants in this stage to transfer host to. Would you like to close the stage?',
+        getUiExt(locale).noOtherParticipants,
+        getUiExt(locale).thereAreNoOtherParticipants,
         [
-          { text: locale === 'vi' ? 'Hủy' : 'Cancel', style: 'cancel' },
+          { text: getUiExt(locale).cancel, style: 'cancel' },
           {
-            text: locale === 'vi' ? 'Đóng phòng' : 'Close stage',
+            text: getUiExt(locale).closeStage,
             style: 'destructive',
             onPress: handleCloseStageConfirm,
           },
@@ -924,7 +909,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           : `Transferred host to ${nextHost.displayName} and left stage.`,
       );
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể chuyển quyền chủ phòng');
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotTransferHost));
     }
   };
 
@@ -932,36 +917,32 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   const handleArrowLeaveStage = () => {
     if (isHost) {
       Alert.alert(
-        locale === 'vi' ? 'Rời phòng quay' : 'Leave stage',
-        locale === 'vi'
-          ? 'Bạn muốn đóng phòng quay hay vẫn mở và chuyển chủ phòng cho người khác?'
-          : 'Do you want to close the stage or keep it open and transfer host to another member?',
+        getUiExt(locale).leaveStage,
+        getUiExt(locale).doYouWantToClose2,
         [
           {
-            text: locale === 'vi' ? 'Hủy' : 'Cancel',
+            text: getUiExt(locale).cancel,
             style: 'cancel',
           },
           {
-            text: locale === 'vi' ? 'Đóng phòng' : 'Close stage',
+            text: getUiExt(locale).closeStage,
             style: 'destructive',
             onPress: handleCloseStageConfirm,
           },
           {
-            text: locale === 'vi' ? 'Vẫn mở (Chuyển chủ)' : 'Transfer Host',
+            text: getUiExt(locale).transferHost,
             onPress: handleTransferHostAndLeave,
           },
         ],
       );
     } else {
       Alert.alert(
-        locale === 'vi' ? 'Rời phòng quay' : 'Leave stage',
-        locale === 'vi'
-          ? 'Bạn có chắc chắn muốn rời khỏi phòng quay không?'
-          : 'Are you sure you want to leave this stage?',
+        getUiExt(locale).leaveStage,
+        getUiExt(locale).areYouSureYouWant9,
         [
           { text: t.common.cancel, style: 'cancel' },
           {
-            text: locale === 'vi' ? 'Rời phòng' : 'Leave',
+            text: getUiExt(locale).leave,
             style: 'destructive',
             onPress: async () => {
               try {
@@ -1008,9 +989,9 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       });
       const updated = await getActiveLiveWheelApi(circleId);
       if (updated) setSession(updated);
-      Alert.alert(t.common.notice, locale === 'vi' ? 'Đã lưu lựa chọn' : 'Options saved');
+      Alert.alert(t.common.notice, getUiExt(locale).optionsSaved);
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể lưu lựa chọn');
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotSaveOptions));
     }
   };
 
@@ -1073,7 +1054,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       if (updated) setSession(updated);
       Alert.alert(t.common.notice, t.luckyWheel.saveAsInitialSuccess);
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể lưu lựa chọn');
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotSaveOptions));
     }
   };
 
@@ -1106,7 +1087,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               setActiveTab(res.defaultWheel.id);
             }
           } catch (err: any) {
-            Alert.alert(t.common.error, err?.message || 'Không thể xóa các vòng quay');
+            Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotDeleteWheels));
           }
         },
       },
@@ -1145,7 +1126,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
         >
           <Compass
             size={12}
-            color={isSelected ? '#FFFFFF' : isDark ? colors.primary : '#0D9488'}
+            color={isSelected ? MOBILE_PALETTE.white : isDark ? colors.primary : MOBILE_PALETTE.accent}
           />
           <Text
             style={[styles.mobileWheelTitleText, isSelected && styles.mobileWheelTitleTextActive]}
@@ -1176,7 +1157,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   cx={discSize / 2}
                   cy={discSize / 2}
                   r={12}
-                  fill={isDark ? colors.elevated : '#FFFFFF'}
+                  fill={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   stroke={colors.primary}
                   strokeWidth={2}
                 />
@@ -1189,7 +1170,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 <Path
                   d="M2 8L14 2C16 1 17 2 17 3.5V12.5C17 14 16 15 14 14L2 8Z"
                   fill={colors.primary}
-                  stroke={isDark ? colors.elevated : '#FFFFFF'}
+                  stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   strokeWidth={1.5}
                   strokeLinejoin="round"
                 />
@@ -1199,11 +1180,11 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   width={7}
                   height={10}
                   rx={2}
-                  fill={isDark ? colors.primaryDark : '#0F766E'}
-                  stroke={isDark ? colors.elevated : '#FFFFFF'}
+                  fill={isDark ? colors.primaryDark : MOBILE_PALETTE.token_0F766E}
+                  stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   strokeWidth={1.5}
                 />
-                <Circle cx={18.5} cy={8} r={2} fill={isDark ? colors.elevated : '#FFFFFF'} />
+                <Circle cx={18.5} cy={8} r={2} fill={isDark ? colors.elevated : MOBILE_PALETTE.white} />
                 <Circle cx={18.5} cy={8} r={1} fill={colors.primary} />
               </Svg>
             </View>
@@ -1223,14 +1204,14 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             style={[
               styles.loadingBox,
               {
-                backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+                backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
                 borderColor: colors.hairline,
               },
             ]}
           >
             <ActivityIndicator size="large" color={colors.primary} />
             <Text style={{ marginTop: 12, color: colors.text, fontWeight: '600' }}>
-              {locale === 'vi' ? 'Đang kết nối vòng quay...' : 'Connecting to wheel...'}
+              {getUiExt(locale).connectingToWheel}
             </Text>
           </View>
         </View>
@@ -1277,7 +1258,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               onPress={handleArrowLeaveStage}
               style={styles.floatingPillIconBtn}
-              accessibilityLabel={locale === 'vi' ? 'Rời phòng quay' : 'Leave stage'}
+              accessibilityLabel={getUiExt(locale).leaveStage}
             >
               <ArrowLeft size={16} color={colors.text} />
             </TouchableOpacity>
@@ -1316,11 +1297,11 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 );
               }}
               activeOpacity={0.8}
-              accessibilityLabel={locale === 'vi' ? 'Người xem' : 'Viewers'}
+              accessibilityLabel={getUiExt(locale).viewers}
             >
               <Users
                 size={16}
-                color={activeTab === 'participants' ? '#FFFFFF' : colors.primary}
+                color={activeTab === 'participants' ? MOBILE_PALETTE.white : colors.primary}
               />
             </TouchableOpacity>
 
@@ -1336,7 +1317,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 activeOpacity={0.8}
                 accessibilityLabel={t.luckyWheel.addWheel}
               >
-                <Plus size={16} color={isDark ? colors.primary : '#0D9488'} />
+                <Plus size={16} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
               </TouchableOpacity>
             )}
 
@@ -1352,7 +1333,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 activeOpacity={0.8}
                 accessibilityLabel={t.luckyWheel.spinAll}
               >
-                <RotateCw size={16} color="#FFFFFF" />
+                <RotateCw size={16} color={MOBILE_PALETTE.white} />
               </TouchableOpacity>
             )}
 
@@ -1362,7 +1343,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 style={styles.floatingPillIconBtn}
                 onPress={() => setIsMoreMenuVisible(true)}
                 activeOpacity={0.8}
-                accessibilityLabel={locale === 'vi' ? 'Cài đặt phòng quay' : 'Stage settings'}
+                accessibilityLabel={getUiExt(locale).stageSettings2}
               >
                 <MoreHorizontal size={16} color={colors.text} />
               </TouchableOpacity>
@@ -1374,9 +1355,9 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 style={styles.floatingPillIconBtn}
                 onPress={handleCloseStageConfirm}
                 activeOpacity={0.8}
-                accessibilityLabel={locale === 'vi' ? 'Đóng phòng quay' : 'Close stage'}
+                accessibilityLabel={getUiExt(locale).closeStage2}
               >
-                <X size={16} color="#EF4444" />
+                <X size={16} color={MOBILE_PALETTE.danger} />
               </TouchableOpacity>
             )}
           </View>
@@ -1420,10 +1401,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       size={13}
                       color={
                         activeTab === wheelsList[0]!.wheelId
-                          ? '#FFFFFF'
+                          ? MOBILE_PALETTE.white
                           : isDark
                           ? colors.primary
-                          : '#0D9488'
+                          : MOBILE_PALETTE.accent
                       }
                     />
                     <Text
@@ -1461,7 +1442,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                             cx={singleDiscSize / 2}
                             cy={singleDiscSize / 2}
                             r={16}
-                            fill={isDark ? colors.elevated : '#FFFFFF'}
+                            fill={isDark ? colors.elevated : MOBILE_PALETTE.white}
                             stroke={colors.primary}
                             strokeWidth={3}
                           />
@@ -1474,7 +1455,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           <Path
                             d="M2 10L18 2C20 1 21 2 21 4V16C21 18 20 19 18 18L2 10Z"
                             fill={colors.primary}
-                            stroke={isDark ? colors.elevated : '#FFFFFF'}
+                            stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                             strokeWidth={1.5}
                             strokeLinejoin="round"
                           />
@@ -1484,11 +1465,11 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                             width={9}
                             height={12}
                             rx={3}
-                            fill={isDark ? colors.primaryDark : '#0F766E'}
-                            stroke={isDark ? colors.elevated : '#FFFFFF'}
+                            fill={isDark ? colors.primaryDark : MOBILE_PALETTE.token_0F766E}
+                            stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                             strokeWidth={1.5}
                           />
-                          <Circle cx={23.5} cy={10} r={2.5} fill={isDark ? colors.elevated : '#FFFFFF'} />
+                          <Circle cx={23.5} cy={10} r={2.5} fill={isDark ? colors.elevated : MOBILE_PALETTE.white} />
                           <Circle cx={23.5} cy={10} r={1.2} fill={colors.primary} />
                         </Svg>
                       </View>
@@ -1544,11 +1525,11 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     (isSpinning || isSubmittingSpinAll) && { opacity: 0.5 },
                   ]}
                 >
-                  <RotateCw size={18} color="#FFFFFF" />
+                  <RotateCw size={18} color={MOBILE_PALETTE.white} />
                   <Text style={styles.arenaCenterSpinText}>
                     {wheelsList.length > 1
-                      ? (t.luckyWheel.spinAll || (locale === 'vi' ? 'Quay tất cả' : 'Spin all'))
-                      : (locale === 'vi' ? 'Quay ngay' : 'Spin now')}
+                      ? (t.luckyWheel.spinAll || (getUiExt(locale).spinAll))
+                      : (getUiExt(locale).spinNow)}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1582,7 +1563,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       numberOfLines={1}
                       ellipsizeMode="tail"
                     >
-                      {wheel.wheelTitle || `Vòng ${idx + 1}`}
+                      {wheel.wheelTitle || (locale === 'en' ? `Wheel ${idx + 1}` : `Vòng ${idx + 1}`)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -1618,7 +1599,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     <Text
                       style={[
                         styles.tabBadgeText,
-                        activeTab === 'results' && { color: '#FFFFFF' },
+                        activeTab === 'results' && { color: MOBILE_PALETTE.white },
                       ]}
                     >
                       {resultLinesCount}
@@ -1638,7 +1619,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               >
                 <Users
                   size={13}
-                  color={activeTab === 'participants' ? '#FFFFFF' : colors.primary}
+                  color={activeTab === 'participants' ? MOBILE_PALETTE.white : colors.primary}
                 />
                 <Text
                   style={[
@@ -1648,7 +1629,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   numberOfLines={1}
                   ellipsizeMode="tail"
                 >
-                  {locale === 'vi' ? 'Người xem' : 'Viewers'}
+                  {getUiExt(locale).viewers}
                 </Text>
                 <View
                   style={[
@@ -1659,7 +1640,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   <Text
                     style={[
                       styles.tabBadgeText,
-                      activeTab === 'participants' && { color: '#FFFFFF' },
+                      activeTab === 'participants' && { color: MOBILE_PALETTE.white },
                     ]}
                   >
                     {participants.length}
@@ -1689,7 +1670,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     editable={false}
                     value={resultsText}
                     placeholder={t.luckyWheel.resultsPlaceholder}
-                    placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    placeholderTextColor={isDark ? MOBILE_PALETTE.textGray : MOBILE_PALETTE.textGrayLight}
                   />
                   <Text style={styles.resultsHintText} numberOfLines={1} ellipsizeMode="tail">
                     {t.luckyWheel.resultsHint}
@@ -1719,7 +1700,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     onPress={() => handleRemoveLiveResult(undefined, undefined, true)}
                     accessibilityLabel={t.luckyWheel.clearResults}
                   >
-                    <Trash2 size={18} color="#EF4444" />
+                    <Trash2 size={18} color={MOBILE_PALETTE.danger} />
                   </TouchableOpacity>
                 </View>
 
@@ -1730,8 +1711,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     onPress={handleDeleteAllWheels}
                     disabled={isSpinning || wheelsList.length === 0 || !canEdit}
                   >
-                    <Trash2 size={15} color="#EF4444" />
-                    <Text style={[styles.toggleItemText, { color: '#EF4444', fontWeight: 'bold' }]}>
+                    <Trash2 size={15} color={MOBILE_PALETTE.danger} />
+                    <Text style={[styles.toggleItemText, { color: MOBILE_PALETTE.danger, fontWeight: 'bold' }]}>
                       {t.luckyWheel.deleteAllWheels}
                     </Text>
                   </TouchableOpacity>
@@ -1744,14 +1725,14 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   <View style={styles.resultsHeaderLeft}>
                     <Users size={16} color={colors.primary} />
                     <Text style={styles.resultsHeaderTitle} numberOfLines={1}>
-                      {locale === 'vi' ? 'Đang trong phòng quay' : 'In Stage'}
+                      {getUiExt(locale).inStage}
                     </Text>
                     <Text style={styles.resultsHeaderCount}>({participants.length})</Text>
                   </View>
                   <View style={styles.liveIndicatorBadge}>
                     <View style={styles.liveGreenDot} />
                     <Text style={styles.liveIndicatorText}>
-                      {locale === 'vi' ? 'Trực tiếp' : 'Live'}
+                      {getUiExt(locale).live}
                     </Text>
                   </View>
                 </View>
@@ -1768,7 +1749,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       style={[
                         styles.participantCard,
                         {
-                          backgroundColor: isDark ? colors.elevated : '#F8FAFC',
+                          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.surfaceLight,
                           borderColor: colors.hairline,
                         },
                       ]}
@@ -1829,7 +1810,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                         }, 200);
                       }}
                       placeholder={t.luckyWheel.wheelNamePlaceholder}
-                      placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                      placeholderTextColor={isDark ? MOBILE_PALETTE.textGray : MOBILE_PALETTE.textGrayLight}
                     />
                     {wheelsList.length > 1 && canEdit && (
                       <TouchableOpacity
@@ -1838,7 +1819,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                         style={[styles.delWheelBtn, isSpinning && { opacity: 0.3 }]}
                         accessibilityLabel={t.luckyWheel.confirmDeleteTitle}
                       >
-                        <Trash2 size={18} color="#EF4444" />
+                        <Trash2 size={18} color={MOBILE_PALETTE.danger} />
                       </TouchableOpacity>
                     )}
                   </View>
@@ -1869,7 +1850,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       }, 200);
                     }}
                     placeholder={t.luckyWheel.optionsPlaceholder}
-                    placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    placeholderTextColor={isDark ? MOBILE_PALETTE.textGray : MOBILE_PALETTE.textGrayLight}
                   />
 
                   {/* Action Buttons: Shuffle, Sort A-Z, BookmarkCheck, RotateCcw (Icons only, y hệt Web) */}
@@ -1880,7 +1861,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       onPress={() => handleShuffleWheel(activeWheel.wheelId)}
                       accessibilityLabel={t.luckyWheel.shuffleOptions}
                     >
-                      <Shuffle size={18} color={isDark ? colors.primary : '#0D9488'} />
+                      <Shuffle size={18} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -1912,7 +1893,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                             ? colors.primary
                             : isDark
                             ? colors.primary
-                            : '#0D9488'
+                            : MOBILE_PALETTE.accent
                         }
                       />
                     </TouchableOpacity>
@@ -1934,8 +1915,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       onPress={handleDeleteAllWheels}
                       disabled={isSpinning || wheelsList.length === 0 || !canEdit}
                     >
-                      <Trash2 size={15} color="#EF4444" />
-                      <Text style={[styles.toggleItemText, { color: '#EF4444', fontWeight: 'bold' }]}>
+                      <Trash2 size={15} color={MOBILE_PALETTE.danger} />
+                      <Text style={[styles.toggleItemText, { color: MOBILE_PALETTE.danger, fontWeight: 'bold' }]}>
                         {t.luckyWheel.deleteAllWheels}
                       </Text>
                     </TouchableOpacity>
@@ -1969,7 +1950,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
                   accessibilityLabel={t.luckyWheel.close}
                 >
-                  <X size={18} color={isDark ? colors.subtle : '#94A3B8'} />
+                  <X size={18} color={isDark ? colors.subtle : MOBILE_PALETTE.textSubtle} />
                 </TouchableOpacity>
 
                 {/* Clean Trophy Icon */}
@@ -2021,7 +2002,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           }
                           activeOpacity={0.8}
                         >
-                          <Trash2 size={14} color={isDark ? '#F87171' : '#E11D48'} />
+                          <Trash2 size={14} color={isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerRose} />
                           <Text style={styles.secondaryRemoveBtnText}>{t.luckyWheel.removeResult}</Text>
                         </TouchableOpacity>
                       )}
@@ -2050,7 +2031,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                               hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
                               accessibilityLabel={t.luckyWheel.removeResult}
                             >
-                              <Trash2 size={16} color={isDark ? '#F87171' : '#E11D48'} />
+                              <Trash2 size={16} color={isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerRose} />
                             </TouchableOpacity>
                           )}
                         </View>
@@ -2071,7 +2052,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           onPress={() => handleRemoveLiveResult(undefined, undefined, true)}
                           activeOpacity={0.8}
                         >
-                          <Trash2 size={14} color={isDark ? '#F87171' : '#E11D48'} />
+                          <Trash2 size={14} color={isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerRose} />
                           <Text style={styles.secondaryRemoveBtnText}>
                             {t.luckyWheel.removeAllResults}
                           </Text>
@@ -2103,7 +2084,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               style={[
                 styles.moreMenuCard,
                 {
-                  backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+                  backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
                   borderColor: colors.hairline,
                 },
               ]}
@@ -2111,7 +2092,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
               {/* Header Menu */}
               <View style={[styles.moreMenuHeader, { borderBottomColor: colors.hairline }]}>
                 <Text style={[styles.moreMenuHeaderTitle, { color: colors.text }]}>
-                  {locale === 'vi' ? 'Cài đặt phòng quay' : 'Stage settings'}
+                  {getUiExt(locale).stageSettings2}
                 </Text>
                 <TouchableOpacity
                   onPress={() => setIsMoreMenuVisible(false)}
@@ -2136,7 +2117,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           ? `${colors.primary}18`
                           : isDark
                           ? colors.surface
-                          : '#F1F5F9',
+                          : MOBILE_PALETTE.surfaceSubtle,
                       },
                     ]}
                   >
@@ -2152,12 +2133,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                     </Text>
                     <Text style={[styles.moreMenuItemSub, { color: colors.subtle }]}>
                       {soundEnabled
-                        ? locale === 'vi'
-                          ? 'Bật âm thanh quay & chúc mừng'
-                          : 'Sound enabled'
-                        : locale === 'vi'
-                        ? 'Đang tắt âm thanh'
-                        : 'Muted'}
+                        ? getUiExt(locale).soundEnabled
+                        : getUiExt(locale).muted}
                     </Text>
                   </View>
                 </View>
@@ -2171,7 +2148,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                         ? colors.primary
                         : isDark
                         ? colors.surface
-                        : '#CBD5E1',
+                        : MOBILE_PALETTE.token_CBD5E1,
                     },
                   ]}
                 >
@@ -2206,23 +2183,19 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       ]}
                     >
                       {allowMembersToEdit ? (
-                        <LockOpen size={16} color="#10B981" />
+                        <LockOpen size={16} color={MOBILE_PALETTE.primary} />
                       ) : (
-                        <Lock size={16} color="#D97706" />
+                        <Lock size={16} color={MOBILE_PALETTE.warningDark} />
                       )}
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.moreMenuItemLabel, { color: colors.text }]}>
-                        {t.luckyWheel.allowEdit || (locale === 'vi' ? 'Cho phép sửa' : 'Allow edit')}
+                        {t.luckyWheel.allowEdit || (getUiExt(locale).allowEdit)}
                       </Text>
                       <Text style={[styles.moreMenuItemSub, { color: colors.subtle }]}>
                         {allowMembersToEdit
-                          ? locale === 'vi'
-                            ? 'Tất cả thành viên đều được sửa'
-                            : 'All members can edit'
-                          : locale === 'vi'
-                          ? 'Chỉ chủ phòng mới được sửa'
-                          : 'Host only'}
+                          ? getUiExt(locale).allMembersCanEdit
+                          : getUiExt(locale).hostOnly}
                       </Text>
                     </View>
                   </View>
@@ -2233,10 +2206,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                       styles.switchTrack,
                       {
                         backgroundColor: allowMembersToEdit
-                          ? '#10B981'
+                          ? MOBILE_PALETTE.primary
                           : isDark
                           ? colors.surface
-                          : '#CBD5E1',
+                          : MOBILE_PALETTE.token_CBD5E1,
                       },
                     ]}
                   >
@@ -2259,28 +2232,24 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                             ? 'rgba(16, 185, 129, 0.15)'
                             : isDark
                             ? colors.surface
-                            : '#F1F5F9',
+                            : MOBILE_PALETTE.surfaceSubtle,
                         },
                       ]}
                     >
                       {allowMembersToEdit ? (
-                        <LockOpen size={16} color="#10B981" />
+                        <LockOpen size={16} color={MOBILE_PALETTE.primary} />
                       ) : (
                         <Lock size={16} color={colors.subtle} />
                       )}
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.moreMenuItemLabel, { color: colors.text }]}>
-                        {t.luckyWheel.allowEdit || (locale === 'vi' ? 'Quyền chỉnh sửa' : 'Edit permission')}
+                        {t.luckyWheel.allowEdit || (getUiExt(locale).editPermission)}
                       </Text>
                       <Text style={[styles.moreMenuItemSub, { color: colors.subtle }]}>
                         {allowMembersToEdit
-                          ? locale === 'vi'
-                            ? 'Được phép sửa nội dung'
-                            : 'Can edit content'
-                          : locale === 'vi'
-                          ? 'Chế độ chỉ xem'
-                          : 'View only mode'}
+                          ? getUiExt(locale).canEditContent
+                          : getUiExt(locale).viewOnlyMode}
                       </Text>
                     </View>
                   </View>
@@ -2293,23 +2262,19 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                           ? 'rgba(16, 185, 129, 0.15)'
                           : isDark
                           ? colors.surface
-                          : '#F1F5F9',
+                          : MOBILE_PALETTE.surfaceSubtle,
                       },
                     ]}
                   >
                     <Text
                       style={[
                         styles.viewOnlyBadgePillText,
-                        { color: allowMembersToEdit ? '#10B981' : colors.subtle },
+                        { color: allowMembersToEdit ? MOBILE_PALETTE.primary : colors.subtle },
                       ]}
                     >
                       {allowMembersToEdit
-                        ? locale === 'vi'
-                          ? 'Được sửa'
-                          : 'Can edit'
-                        : locale === 'vi'
-                        ? 'Chỉ xem'
-                        : 'View only'}
+                        ? getUiExt(locale).canEdit
+                        : getUiExt(locale).viewOnly}
                     </Text>
                   </View>
                 </View>
@@ -2423,7 +2388,7 @@ function createStyles(colors: any, isDark: boolean) {
       elevation: 3,
     },
     floatingPillSpinAllText: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
       fontSize: 12,
       fontWeight: 'bold',
     },
@@ -2449,7 +2414,7 @@ function createStyles(colors: any, isDark: boolean) {
       elevation: 4,
     },
     arenaCenterSpinText: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
       fontSize: 14.5,
       fontWeight: 'bold',
     },
@@ -2481,7 +2446,7 @@ function createStyles(colors: any, isDark: boolean) {
       paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: 12,
-      backgroundColor: isDark ? colors.elevated : '#F1F5F9',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.surfaceSubtle,
       borderWidth: 1,
       borderColor: colors.hairline,
       marginBottom: 8,
@@ -2497,7 +2462,7 @@ function createStyles(colors: any, isDark: boolean) {
       color: colors.text,
     },
     mobileWheelTitleTextActive: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
     },
     cleanWheelCard: {
       alignItems: 'center',
@@ -2541,7 +2506,7 @@ function createStyles(colors: any, isDark: boolean) {
       maxWidth: '50%',
     },
     tabbedBoard: {
-      backgroundColor: isDark ? colors.surface : '#FFFFFF',
+      backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
       borderRadius: 16,
       borderWidth: 1,
       borderColor: colors.hairline,
@@ -2557,7 +2522,7 @@ function createStyles(colors: any, isDark: boolean) {
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 10,
-      backgroundColor: isDark ? colors.elevated : '#F1F5F9',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.surfaceSubtle,
     },
     tabPillActive: {
       backgroundColor: colors.primary,
@@ -2620,7 +2585,7 @@ function createStyles(colors: any, isDark: boolean) {
       fontSize: 13,
       fontWeight: '700',
       color: colors.text,
-      backgroundColor: isDark ? colors.elevated : '#F9FAFB',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.token_F9FAFB,
     },
     delWheelBtn: {
       width: 38,
@@ -2630,7 +2595,7 @@ function createStyles(colors: any, isDark: boolean) {
       borderRadius: 10,
       borderWidth: 1,
       borderColor: colors.hairline,
-      backgroundColor: isDark ? colors.elevated : '#FEF2F2',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.dangerWash,
     },
     counterRow: {
       flexDirection: 'row',
@@ -2658,7 +2623,7 @@ function createStyles(colors: any, isDark: boolean) {
       fontSize: 13,
       lineHeight: 19,
       color: colors.text,
-      backgroundColor: isDark ? colors.elevated : '#F9FAFB',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.token_F9FAFB,
       textAlignVertical: 'top',
       marginBottom: 8,
     },
@@ -2675,7 +2640,7 @@ function createStyles(colors: any, isDark: boolean) {
       borderWidth: 1,
       borderColor: colors.hairline,
       borderRadius: 10,
-      backgroundColor: isDark ? colors.elevated : '#F9FAFB',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.token_F9FAFB,
     },
     togglesRow: {
       flexDirection: 'row',
@@ -2737,12 +2702,12 @@ function createStyles(colors: any, isDark: boolean) {
       width: 6,
       height: 6,
       borderRadius: 3,
-      backgroundColor: '#10B981',
+      backgroundColor: MOBILE_PALETTE.primary,
     },
     liveIndicatorText: {
       fontSize: 10,
       fontWeight: 'bold',
-      color: '#10B981',
+      color: MOBILE_PALETTE.primary,
     },
     participantsListScroll: {
       flexDirection: 'row',
@@ -2827,7 +2792,7 @@ function createStyles(colors: any, isDark: boolean) {
     sparkleSubtext: {
       fontSize: 11,
       fontWeight: '600',
-      color: isDark ? '#FBBF24' : '#B45309',
+      color: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.token_B45309,
     },
     modalBackdrop: {
       flex: 1,
@@ -2839,7 +2804,7 @@ function createStyles(colors: any, isDark: boolean) {
     modalBox: {
       width: '100%',
       maxWidth: 340,
-      backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+      backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
       borderRadius: 24,
       padding: 20,
       alignItems: 'center',
@@ -2904,12 +2869,12 @@ function createStyles(colors: any, isDark: boolean) {
       gap: 6,
       paddingVertical: 10,
       borderRadius: 14,
-      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
+      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerBorder,
     },
     secondaryRemoveBtnText: {
       fontSize: 12.5,
       fontWeight: '700',
-      color: isDark ? '#F87171' : '#E11D48',
+      color: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerRose,
     },
     multiWinnersScroll: {
       width: '100%',
@@ -3014,7 +2979,7 @@ function createStyles(colors: any, isDark: boolean) {
       width: 18,
       height: 18,
       borderRadius: 9,
-      backgroundColor: '#FFFFFF',
+      backgroundColor: MOBILE_PALETTE.white,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.2,

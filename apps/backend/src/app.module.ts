@@ -14,8 +14,10 @@ import { StorageModule } from './modules/storage/storage.module';
 import { CallsModule } from './modules/calls/calls.module';
 import { CircleToolsModule } from './modules/circle-tools/circle-tools.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { HealthModule } from './modules/health/health.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
+import { RateLimitGuard } from './common/guards/rate-limit.guard';
 
 @Module({
   imports: [
@@ -36,8 +38,13 @@ import { RolesGuard } from './common/guards/roles.guard';
     CallsModule,
     CircleToolsModule,
     NotificationsModule,
+    HealthModule,
   ],
   providers: [
+    {
+      provide: APP_GUARD,
+      useClass: RateLimitGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,

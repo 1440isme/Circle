@@ -24,3 +24,7 @@ export function resolveLocale(circleLocale?: string | null, acceptLanguage?: str
 export { vi, en };
 export type { TranslationDictionary };
 
+
+export function getUiExt(locale?: string) {
+  return (locale === 'en' ? en : vi).uiExt;
+}

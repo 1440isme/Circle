@@ -11,10 +11,11 @@ import { Server, Socket } from 'socket.io';
 import { Injectable, Logger } from '@nestjs/common';
 import { CallsService } from './calls.service';
 import { CallType } from '@circle/types';
+import { corsOriginCallback } from '../../common/config/security.config';
 
 @WebSocketGateway({
   cors: {
-    origin: true,
+    origin: corsOriginCallback,
     credentials: true,
   },
   namespace: '/',

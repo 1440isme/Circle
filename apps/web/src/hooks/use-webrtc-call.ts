@@ -409,6 +409,9 @@ export function useWebRTCCall({
       };
     };
 
+    const timers = recoveryTimers.current;
+    const peers = peerConnections.current;
+
     initCall();
 
     return () => {
@@ -417,14 +420,14 @@ export function useWebRTCCall({
       if (activeStream) {
         activeStream.getTracks().forEach((track) => track.stop());
       }
-      recoveryTimers.current.forEach((timer) => clearInterval(timer));
-      recoveryTimers.current.clear();
+      timers.forEach((timer) => clearInterval(timer));
+      timers.clear();
       setReconnectingSince(null);
-      peerConnections.current.forEach((pc) => {
+      peers.forEach((pc) => {
         pc.onconnectionstatechange = null;
         pc.close();
       });
-      peerConnections.current.clear();
+      peers.clear();
       setRemoteStreams([]);
       setLocalStream(null);
       localStreamRef.current = null;

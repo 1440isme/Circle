@@ -49,20 +49,11 @@ interface MobileLiveWheelPickerModalProps {
   channelId?: string | null;
 }
 
-const PASTEL_WHEEL_COLORS = [
-  '#FFD6A5', // Pastel Warm Apricot
-  '#CAFFBF', // Pastel Mint Green
-  '#9BF6FF', // Pastel Sky Cyan
-  '#FFADAD', // Pastel Coral Pink
-  '#BDB2FF', // Pastel Soft Lavender
-  '#FDFFB6', // Pastel Cream Butter
-  '#A0C4FF', // Pastel Powder Blue
-  '#FFC6FF', // Pastel Light Orchid
-  '#B8E0D2', // Pastel Celadon Sage
-  '#FED1BA', // Pastel Peach
-  '#D7E3FC', // Pastel Periwinkle
-  '#FDE2E4', // Pastel Rose Blossom
-];
+import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
+
+import { locales, getUiExt } from '@circle/shared';
 
 export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProps> = ({
   visible,
@@ -115,10 +106,10 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       if (sorted.length === 0) {
         const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', '1');
         const sampleOptions = [
-          { optionLabel: 'Lựa chọn 1' },
-          { optionLabel: 'Lựa chọn 2' },
-          { optionLabel: 'Lựa chọn 3' },
-          { optionLabel: 'Lựa chọn 4' },
+          { optionLabel: getUiExt(locale).option12 },
+          { optionLabel: getUiExt(locale).option22 },
+          { optionLabel: getUiExt(locale).option32 },
+          { optionLabel: getUiExt(locale).option42 },
         ];
         try {
           const newWheel = await createWheelApi(circleId, {
@@ -164,7 +155,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
     finally {
       setIsLoadingWheels(false);
     }
-  }, [circleId, t.luckyWheel.wheelNumber]);
+  }, [circleId, t.luckyWheel.wheelNumber, locale]);
 
   useEffect(() => {
     if (visible) {
@@ -197,12 +188,20 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       setIsSubmitting(true);
       const nextNumber = wheels.length + 1;
       const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', String(nextNumber));
-      const sampleOptions = [
-        { optionLabel: 'Phở bò' },
-        { optionLabel: 'Bún chả' },
-        { optionLabel: 'Cơm tấm' },
-        { optionLabel: 'Bánh mì' },
-      ];
+      const sampleOptions =
+        locale === 'en'
+          ? [
+              { optionLabel: 'Pizza' },
+              { optionLabel: 'Burger' },
+              { optionLabel: 'Sushi' },
+              { optionLabel: 'Pasta' },
+            ]
+          : [
+              { optionLabel: 'Phở bò' },
+              { optionLabel: 'Bún chả' },
+              { optionLabel: 'Cơm tấm' },
+              { optionLabel: 'Bánh mì' },
+            ];
 
       const newWheel = await createWheelApi(circleId, {
         title: defaultTitle,
@@ -217,7 +216,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
         setActiveWheelId(newWheel.id);
       }
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể thêm vòng quay');
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotAddWheel));
     } finally {
       setIsSubmitting(false);
     }
@@ -347,7 +346,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       const liveSession = await createLiveWheelStageApi(circleId, channelId);
       if (liveSession?.creatorId && user?.id && liveSession.creatorId !== user.id) {
         Alert.alert(
-          locale === 'vi' ? 'Tham gia phòng quay' : 'Joined Live Wheel',
+          getUiExt(locale).joinedLiveWheel,
           locale === 'vi'
             ? `Đã tham gia phòng quay trực tiếp do ${liveSession.spunBy?.displayName || 'thành viên'} vừa mở.`
             : `Joined live wheel stage created by ${liveSession.spunBy?.displayName || 'member'}.`,
@@ -359,7 +358,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       } catch {}
       onClose();
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || 'Không thể tạo sân khấu vòng quay');
+      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotCreateWheelStage));
     } finally {
       setIsSubmitting(false);
     }
@@ -376,7 +375,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       <View
         style={{
           flex: 1,
-          backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
           paddingBottom: 12,
         }}
       >
@@ -384,16 +383,14 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
             <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
               <View style={styles.headerLeft}>
                 <View style={[styles.iconCircle, { backgroundColor: 'rgba(37, 99, 235, 0.12)' }]}>
-                  <Compass size={18} color="#2563EB" />
+                  <Compass size={18} color={MOBILE_PALETTE.token_2563EB} />
                 </View>
                 <View>
                   <Text style={[styles.headerTitle, { color: colors.text }]}>
-                    {t.luckyWheel.createRandomWheel || (locale === 'vi' ? 'Tạo vòng quay ngẫu nhiên' : 'Create Random Wheel')}
+                    {t.luckyWheel.createRandomWheel || (getUiExt(locale).createRandomWheel)}
                   </Text>
                   <Text style={[styles.headerSubtitle, { color: colors.subtle }]}>
-                    {locale === 'vi'
-                      ? 'Thiết lập danh sách lựa chọn cho vòng quay'
-                      : 'Configure options for random wheel'}
+                    {getUiExt(locale).configureOptionsForRandomWheel}
                   </Text>
                 </View>
               </View>
@@ -427,14 +424,14 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                           ? colors.primary
                           : isDark
                           ? colors.surface
-                          : '#F1F5F9',
+                          : MOBILE_PALETTE.surfaceSubtle,
                       },
                     ]}
                   >
                     <Text
                       style={[
                         styles.tabItemText,
-                        { color: isSelected ? '#FFFFFF' : colors.text },
+                        { color: isSelected ? MOBILE_PALETTE.white : colors.text },
                         isSelected && styles.tabItemTextBold,
                       ]}
                       numberOfLines={1}
@@ -458,7 +455,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                 <View style={styles.loadingBox}>
                   <ActivityIndicator size="small" color={colors.primary} />
                   <Text style={[styles.loadingText, { color: colors.subtle }]}>
-                    {locale === 'vi' ? 'Đang tải danh sách...' : 'Loading wheels...'}
+                    {getUiExt(locale).loadingWheels}
                   </Text>
                 </View>
               ) : (
@@ -476,14 +473,14 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                             style={[
                               styles.titleInput,
                               {
-                                backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                                backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                                 borderColor: colors.primary,
                                 color: colors.text,
                               },
                             ]}
                           />
                           <TouchableOpacity style={styles.titleConfirmBtn} onPress={saveEditTitle}>
-                            <Check size={16} color="#FFFFFF" />
+                            <Check size={16} color={MOBILE_PALETTE.white} />
                           </TouchableOpacity>
                         </View>
                       ) : (
@@ -511,7 +508,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                           style={styles.delWheelBtn}
                           onPress={handleDeleteCurrentWheel}
                         >
-                          <Trash2 size={16} color="#EF4444" />
+                          <Trash2 size={16} color={MOBILE_PALETTE.danger} />
                         </TouchableOpacity>
                       )}
                     </View>
@@ -545,11 +542,11 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                       multiline
                       numberOfLines={5}
                       placeholder={t.luckyWheel.optionsPlaceholder}
-                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      placeholderTextColor={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle}
                       style={[
                         styles.optionsTextarea,
                         {
-                          backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                          backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                           borderColor: colors.hairline,
                           color: colors.text,
                         },
@@ -566,20 +563,20 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                         style={[
                           styles.boardActionBtnIconOnly,
                           {
-                            backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                            backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                             borderColor: colors.hairline,
                           },
                         ]}
                         onPress={handleShuffle}
                       >
-                        <Shuffle size={16} color={isDark ? colors.primary : '#0D9488'} />
+                        <Shuffle size={16} color={isDark ? colors.primary : MOBILE_PALETTE.accent} />
                       </TouchableOpacity>
 
                       <TouchableOpacity
                         style={[
                           styles.boardActionBtnIconOnly,
                           {
-                            backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                            backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                             borderColor: colors.hairline,
                           },
                         ]}
@@ -596,7 +593,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                               ? `${colors.primary}20`
                               : isDark
                               ? colors.surface
-                              : '#F8FAFC',
+                              : MOBILE_PALETTE.surfaceLight,
                             borderColor: saveInitialFeedback ? colors.primary : colors.hairline,
                           },
                         ]}
@@ -604,7 +601,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                       >
                         <BookmarkCheck
                           size={16}
-                          color={saveInitialFeedback ? colors.primary : isDark ? colors.primary : '#0D9488'}
+                          color={saveInitialFeedback ? colors.primary : isDark ? colors.primary : MOBILE_PALETTE.accent}
                         />
                       </TouchableOpacity>
 
@@ -612,7 +609,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                         style={[
                           styles.boardActionBtnIconOnly,
                           {
-                            backgroundColor: isDark ? colors.surface : '#F8FAFC',
+                            backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceLight,
                             borderColor: colors.hairline,
                           },
                         ]}
@@ -633,8 +630,8 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                 onPress={handleDeleteAllWheels}
                 disabled={wheels.length === 0}
               >
-                <Trash2 size={15} color="#EF4444" />
-                <Text style={[styles.toggleItemText, { color: '#EF4444', fontWeight: 'bold' }]}>
+                <Trash2 size={15} color={MOBILE_PALETTE.danger} />
+                <Text style={[styles.toggleItemText, { color: MOBILE_PALETTE.danger, fontWeight: 'bold' }]}>
                   {t.luckyWheel.deleteAllWheels}
                 </Text>
               </TouchableOpacity>
@@ -650,7 +647,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                 style={[
                   styles.addWheelBtn,
                   {
-                    backgroundColor: isDark ? colors.surface : '#F1F5F9',
+                    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceSubtle,
                     borderColor: colors.hairline,
                   },
                   wheels.length >= 4 && { opacity: 0.4 },
@@ -674,14 +671,14 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                 ]}
               >
                 {isSubmitting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
                 ) : (
-                  <Sparkles size={16} color="#FFFFFF" />
+                  <Sparkles size={16} color={MOBILE_PALETTE.white} />
                 )}
                 <Text style={styles.spinAllBtnText}>
                   {isSubmitting
-                    ? (locale === 'vi' ? 'Đang tạo...' : 'Creating...')
-                    : (locale === 'vi' ? 'Tạo vòng quay' : 'Create Wheel')}
+                    ? (getUiExt(locale).creating)
+                    : (getUiExt(locale).createWheel)}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -840,7 +837,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: '#10B981',
+    backgroundColor: MOBILE_PALETTE.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -954,7 +951,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   spinAllBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 13.5,
     fontWeight: 'bold',
   },
@@ -1079,7 +1076,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   arenaSpinBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 14,
     fontWeight: 'bold',
   },

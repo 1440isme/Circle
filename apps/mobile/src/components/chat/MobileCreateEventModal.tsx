@@ -36,6 +36,8 @@ import { getGlassTheme } from '../../constants/glass-theme';
 import { createCalendarEventApi } from '../../services/circle-tools.service';
 import { CalendarEventEntity } from '@circle/types';
 import { MobileLocationSearchInput } from '../tools/MobileLocationSearchInput';
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 import {
   createDefaultRecurrenceConfig,
   serializeRecurrence,
@@ -44,8 +46,7 @@ import {
   getDefaultWeeklyDays,
   getWeekdayNumber,
   getNthOrderFromDate,
-  WEEKDAY_INFO,
-} from '@circle/shared';
+  WEEKDAY_INFO, locales, getUiExt } from '@circle/shared';
 
 interface MobileCreateEventModalProps {
   visible: boolean;
@@ -79,26 +80,23 @@ const END_YEAR = 2100;
 const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => START_YEAR + i);
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
-const REPEAT_OPTIONS = [
-  { label: 'Không lặp lại', value: 'none' },
-  { label: 'Hằng ngày', value: 'daily' },
-  { label: 'Hằng tuần', value: 'weekly' },
-  { label: 'Hằng tháng', value: 'monthly' },
-  { label: 'Hằng năm', value: 'yearly' },
-  { label: 'Tùy chỉnh...', value: 'custom' },
+const MONTH_NAMES_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
-const REMINDER_OPTIONS = [
-  { label: 'Không nhắc', value: 'none' },
-  { label: 'Khi sự kiện diễn ra', value: '0' },
-  { label: 'Trước 5 phút', value: '5' },
-  { label: 'Trước 15 phút', value: '15' },
-  { label: 'Trước 30 phút', value: '30' },
-  { label: 'Trước 1 giờ', value: '60' },
-  { label: 'Trước 2 giờ', value: '120' },
-  { label: 'Trước 1 ngày', value: '1440' },
-  { label: 'Trước 2 ngày', value: '2880' },
-];
+const WEEKDAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAY_SHORT_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   visible,
@@ -110,7 +108,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   const isDark = resolvedTheme === 'dark';
   const glassTheme = getGlassTheme(isDark, uiStyle);
   const insets = useSafeAreaInsets();
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
 
   // Form states
   const [title, setTitle] = useState('');
@@ -260,19 +258,46 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
     setPickerMonthDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
   };
 
+  const repeatOptions = useMemo(
+    () => [
+      { label: getUiExt(locale).doesNotRepeat, value: 'none' },
+      { label: getUiExt(locale).daily, value: 'daily' },
+      { label: getUiExt(locale).weekly, value: 'weekly' },
+      { label: getUiExt(locale).monthly, value: 'monthly' },
+      { label: getUiExt(locale).yearly, value: 'yearly' },
+      { label: getUiExt(locale).custom, value: 'custom' },
+    ],
+    [locale]
+  );
+
+  const reminderOptions = useMemo(
+    () => [
+      { label: getUiExt(locale).noReminder, value: 'none' },
+      { label: getUiExt(locale).atTimeOfEvent, value: '0' },
+      { label: getUiExt(locale).n5MinutesBefore, value: '5' },
+      { label: getUiExt(locale).n15MinutesBefore, value: '15' },
+      { label: getUiExt(locale).n30MinutesBefore, value: '30' },
+      { label: getUiExt(locale).n1HourBefore, value: '60' },
+      { label: getUiExt(locale).n2HoursBefore, value: '120' },
+      { label: getUiExt(locale).n1DayBefore, value: '1440' },
+      { label: getUiExt(locale).n2DaysBefore, value: '2880' },
+    ],
+    [locale]
+  );
+
   const currentRepeatLabel = useMemo(() => {
-    if (recurrenceConfig.isCustom) return 'Tùy chỉnh';
-    const opt = REPEAT_OPTIONS.find((o) => o.value === recurrenceConfig.frequency);
-    return opt ? opt.label : 'Không lặp lại';
-  }, [recurrenceConfig]);
+    if (recurrenceConfig.isCustom) return getUiExt(locale).custom2;
+    const opt = repeatOptions.find((o) => o.value === recurrenceConfig.frequency);
+    return opt ? opt.label : (getUiExt(locale).doesNotRepeat);
+  }, [recurrenceConfig, repeatOptions, locale]);
 
   const currentReminderLabel = useMemo(() => {
-    const opt = REMINDER_OPTIONS.find((o) => o.value === reminderMinutes);
-    return opt ? opt.label : 'Trước 15 phút';
-  }, [reminderMinutes]);
+    const opt = reminderOptions.find((o) => o.value === reminderMinutes);
+    return opt ? opt.label : (getUiExt(locale).n15MinutesBefore);
+  }, [reminderMinutes, reminderOptions, locale]);
 
   const validateForm = (): string | null => {
-    if (!title.trim()) return 'Vui lòng nhập tên sự kiện';
+    if (!title.trim()) return getUiExt(locale).pleaseEnterAnEventTitle;
 
     const start = new Date(startDate);
     start.setHours(startHour, startMinute, 0, 0);
@@ -281,7 +306,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
     end.setHours(endHour, endMinute, 0, 0);
 
     if (end.getTime() <= start.getTime()) {
-      return 'Thời gian kết thúc phải sau thời gian bắt đầu';
+      return getUiExt(locale).endTimeMustBeAfter;
     }
     return null;
   };
@@ -325,7 +350,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       onEventCreated?.(created);
       onClose();
     } catch (err: any) {
-      setFormError(err.message || 'Không thể tạo sự kiện');
+      setFormError(err.message || (getUiExt(locale).couldNotCreateEvent));
     } finally {
       setIsSubmitting(false);
     }
@@ -362,7 +387,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
             activeOpacity={0.7}
           >
             <Text style={[styles.pickerMonthText, { color: colors.text }]}>
-              Tháng {pickerMonth} {pickerYear}
+              {locale === 'en'
+                ? `${MONTH_NAMES_EN[pickerMonth - 1]} ${pickerYear}`
+                : `Tháng ${pickerMonth} ${pickerYear}`}
             </Text>
             {isPickerMonthYearOpen ? (
               <ChevronDown size={15} color={colors.primary} />
@@ -387,7 +414,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           {isPickerMonthYearOpen ? (
             <View style={styles.wheelStage}>
               <View
-                style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : '#E5E5EA' }]}
+                style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.borderIos }]}
                 pointerEvents="none"
               />
               <ScrollView
@@ -430,7 +457,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                           isSelected && [styles.wheelItemTextSelected, { color: colors.text }],
                         ]}
                       >
-                        Tháng {m}
+                        {locale === 'en' ? MONTH_NAMES_EN[m - 1] : `Tháng ${m}`}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -487,7 +514,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           ) : (
             <View style={styles.calendarGrid}>
               <View style={styles.weekdaysRow}>
-                {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((wd, i) => (
+                {(locale === 'en' ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_VI).map((wd, i) => (
                   <Text key={i} style={[styles.weekdayText, { color: colors.subtle }]}>
                     {wd}
                   </Text>
@@ -571,7 +598,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       >
         <View style={styles.wheelStage}>
           <View
-            style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : '#E5E5EA' }]}
+            style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.borderIos }]}
             pointerEvents="none"
           />
 
@@ -711,7 +738,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           </TouchableOpacity>
 
           <Text style={[styles.pickerMonthText, { color: colors.text }]}>
-            Tháng {endRepeatPickerMonth} {endRepeatPickerYear}
+            {locale === 'en'
+              ? `${MONTH_NAMES_EN[endRepeatPickerMonth - 1]} ${endRepeatPickerYear}`
+              : `Tháng ${endRepeatPickerMonth} ${endRepeatPickerYear}`}
           </Text>
 
           <TouchableOpacity
@@ -729,7 +758,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
         <View style={styles.calendarGrid}>
           <View style={styles.weekdaysRow}>
-            {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((wd, i) => (
+            {(locale === 'en' ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_VI).map((wd, i) => (
               <Text key={i} style={[styles.weekdayText, { color: colors.subtle }]}>
                 {wd}
               </Text>
@@ -793,7 +822,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
         <View style={styles.headerLeft}>
           <Calendar size={18} color={colors.sage} />
           <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {t.collab.createEventTitle || 'Tạo sự kiện mới'}
+            {t.collab.createEventTitle || (getUiExt(locale).createNewEvent)}
           </Text>
         </View>
         <TouchableOpacity
@@ -811,8 +840,8 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           style={[
             styles.errorBanner,
             {
-              backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
-              borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FCA5A5',
+              backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerBorder,
+              borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : MOBILE_PALETTE.token_FCA5A5,
             },
           ]}
         >
@@ -832,11 +861,13 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       >
         {/* 1. Tiêu đề sự kiện */}
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>Tên sự kiện *</Text>
+          <Text style={[styles.fieldLabel, { color: colors.text }]}>
+            {getUiExt(locale).eventTitle}
+          </Text>
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder="Nhập tên sự kiện / lịch hẹn..."
+            placeholder={getUiExt(locale).enterEventTitle}
             placeholderTextColor={colors.subtle}
             style={[
               styles.input,
@@ -851,17 +882,21 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
         {/* 2. Địa điểm / Online */}
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>Địa điểm</Text>
+          <Text style={[styles.fieldLabel, { color: colors.text }]}>
+            {getUiExt(locale).location}
+          </Text>
           <MobileLocationSearchInput
             value={location}
             onChange={setLocation}
-            placeholder="Thêm địa điểm..."
+            placeholder={getUiExt(locale).addLocation}
           />
         </View>
 
         {/* 3. Thời gian Bắt đầu & Kết thúc */}
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>Thời gian diễn ra *</Text>
+          <Text style={[styles.fieldLabel, { color: colors.text }]}>
+            {getUiExt(locale).dateTime}
+          </Text>
 
           {/* Hàng Bắt đầu */}
           <View
@@ -873,12 +908,14 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               },
             ]}
           >
-            <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>Bắt đầu</Text>
+            <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>
+              {getUiExt(locale).starts}
+            </Text>
             <View style={styles.timePillsRow}>
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   activePickerTarget === 'start_date' && [
                     styles.pillBtnActive,
                     { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -901,7 +938,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   activePickerTarget === 'start_time' && [
                     styles.pillBtnActive,
                     { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -937,12 +974,14 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               },
             ]}
           >
-            <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>Kết thúc</Text>
+            <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>
+              {getUiExt(locale).ends}
+            </Text>
             <View style={styles.timePillsRow}>
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   activePickerTarget === 'end_date' && [
                     styles.pillBtnActive,
                     { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -965,7 +1004,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   activePickerTarget === 'end_time' && [
                     styles.pillBtnActive,
                     { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -993,7 +1032,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
         {/* 4. Cấu hình Lặp lại (Repeat) */}
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>Lặp lại</Text>
+          <Text style={[styles.fieldLabel, { color: colors.text }]}>
+            {getUiExt(locale).repeat}
+          </Text>
           <TouchableOpacity
             style={[
               styles.selectorInput,
@@ -1027,12 +1068,14 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                   },
                 ]}
               >
-                <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>Kết thúc lặp</Text>
+                <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>
+                  {getUiExt(locale).endRepeat}
+                </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <TouchableOpacity
                     style={[
                       styles.pillBtn,
-                      { backgroundColor: isDark ? colors.elevated : '#FFFFFF', borderColor: colors.hairline },
+                      { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
                       isEndRepeatPickerOpen && [
                         styles.pillBtnActive,
                         { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -1057,7 +1100,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                     >
                       {recurrenceConfig.endDate
                         ? formatDateOnly(recurrenceConfig.endDate)
-                        : 'Không giới hạn'}
+                        : getUiExt(locale).never}
                     </Text>
                   </TouchableOpacity>
 
@@ -1087,7 +1130,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
         {/* 5. Nhắc nhở */}
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>Nhắc trước</Text>
+          <Text style={[styles.fieldLabel, { color: colors.text }]}>
+            {getUiExt(locale).reminder}
+          </Text>
           <TouchableOpacity
             style={[
               styles.selectorInput,
@@ -1112,11 +1157,13 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
         {/* 6. Ghi chú */}
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>Ghi chú thêm</Text>
+          <Text style={[styles.fieldLabel, { color: colors.text }]}>
+            {getUiExt(locale).notes}
+          </Text>
           <TextInput
             value={description}
             onChangeText={setDescription}
-            placeholder="Thêm ghi chú, tài liệu hoặc nội dung cần chuẩn bị..."
+            placeholder={getUiExt(locale).addNotesLinksOrPreparation}
             placeholderTextColor={colors.subtle}
             multiline
             numberOfLines={3}
@@ -1157,7 +1204,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
             <ActivityIndicator size="small" color={colors.onPrimary} />
           ) : (
             <Text style={[styles.submitBtnText, { color: colors.onPrimary }]}>
-              Tạo sự kiện
+              {getUiExt(locale).createEvent}
             </Text>
           )}
         </TouchableOpacity>
@@ -1176,7 +1223,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       <View
         style={{
           flex: 1,
-          backgroundColor: isDark ? colors.elevated : '#FFFFFF',
+          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
           paddingBottom: Math.max(insets.bottom, 20),
         }}
       >
@@ -1194,23 +1241,27 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               style={[
                 styles.popupCard,
                 {
-                  backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                  backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
                   borderColor: colors.hairline,
                 },
               ]}
             >
               <View style={[styles.popupHeader, { borderBottomColor: colors.hairline }]}>
-                <Text style={[styles.popupTitle, { color: colors.text }]}>Lặp lại</Text>
+                <Text style={[styles.popupTitle, { color: colors.text }]}>
+                  {getUiExt(locale).repeat}
+                </Text>
                 <TouchableOpacity
                   onPress={() => setIsRepeatModalOpen(false)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={[styles.popupCloseText, { color: colors.primary }]}>Đóng</Text>
+                  <Text style={[styles.popupCloseText, { color: colors.primary }]}>
+                    {getUiExt(locale).close}
+                  </Text>
                 </TouchableOpacity>
               </View>
 
               <ScrollView style={styles.popupList}>
-                {REPEAT_OPTIONS.map((item, idx) => {
+                {repeatOptions.map((item, idx) => {
                   const isSelected =
                     item.value === 'custom'
                       ? Boolean(recurrenceConfig.isCustom)
@@ -1222,7 +1273,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                       key={item.value}
                       style={[
                         styles.popupItem,
-                        idx < REPEAT_OPTIONS.length - 1 && [
+                        idx < repeatOptions.length - 1 && [
                           styles.popupItemBorder,
                           { borderBottomColor: colors.hairline },
                         ],
@@ -1306,23 +1357,27 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           <View
             style={[
               styles.customRepeatModalContainer,
-              { backgroundColor: isDark ? colors.canvas : '#F2F2F7' },
+              { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.groupedCanvas },
             ]}
           >
             <View
               style={[
                 styles.customRepeatHeader,
-                { backgroundColor: isDark ? colors.surface : '#FFFFFF', borderBottomColor: colors.hairline },
+                { backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white, borderBottomColor: colors.hairline },
               ]}
             >
               <TouchableOpacity
                 onPress={() => setIsCustomRepeatOpen(false)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text style={[styles.customRepeatCancelText, { color: colors.primary }]}>Hủy</Text>
+                <Text style={[styles.customRepeatCancelText, { color: colors.primary }]}>
+                  {getUiExt(locale).cancel}
+                </Text>
               </TouchableOpacity>
 
-              <Text style={[styles.customRepeatTitle, { color: colors.text }]}>Tùy chỉnh</Text>
+              <Text style={[styles.customRepeatTitle, { color: colors.text }]}>
+                {getUiExt(locale).custom2}
+              </Text>
 
               <TouchableOpacity
                 onPress={() => {
@@ -1335,7 +1390,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                 }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text style={[styles.customRepeatDoneText, { color: colors.primary }]}>Xong</Text>
+                <Text style={[styles.customRepeatDoneText, { color: colors.primary }]}>
+                  {getUiExt(locale).done}
+                </Text>
               </TouchableOpacity>
             </View>
 
@@ -1343,18 +1400,20 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               <View
                 style={[
                   styles.cardBlock,
-                  { backgroundColor: isDark ? colors.surface : '#FFFFFF', borderColor: colors.hairline },
+                  { backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white, borderColor: colors.hairline },
                 ]}
               >
                 <View style={styles.blockRow}>
-                  <Text style={[styles.blockRowLabel, { color: colors.text }]}>Chu kỳ</Text>
+                  <Text style={[styles.blockRowLabel, { color: colors.text }]}>
+                    {getUiExt(locale).frequency}
+                  </Text>
                   <View style={styles.pillsRow}>
                     {(['daily', 'weekly', 'monthly', 'yearly'] as const).map((f) => (
                       <TouchableOpacity
                         key={f}
                         style={[
                           styles.pillBtn,
-                          { backgroundColor: isDark ? colors.canvas : '#E5E5EA', borderColor: colors.hairline },
+                          { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                           customRecConfig.frequency === f && [
                             styles.pillBtnActive,
                             { backgroundColor: colors.wash, borderColor: colors.primary },
@@ -1372,7 +1431,13 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                             customRecConfig.frequency === f && { color: colors.primary, fontWeight: '700' },
                           ]}
                         >
-                          {f === 'daily' ? 'Ngày' : f === 'weekly' ? 'Tuần' : f === 'monthly' ? 'Tháng' : 'Năm'}
+                          {f === 'daily'
+                            ? getUiExt(locale).day
+                            : f === 'weekly'
+                            ? getUiExt(locale).week
+                            : f === 'monthly'
+                            ? getUiExt(locale).month
+                            : getUiExt(locale).year}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -1383,20 +1448,36 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
                 <View style={styles.blockRow}>
                   <Text style={[styles.blockRowLabel, { color: colors.text }]}>
-                    Mỗi {customRecConfig.interval}{' '}
+                    {getUiExt(locale).every} {customRecConfig.interval}{' '}
                     {customRecConfig.frequency === 'daily'
-                      ? 'ngày'
+                      ? locale === 'en'
+                        ? (customRecConfig.interval || 1) > 1
+                          ? 'days'
+                          : 'day'
+                        : 'ngày'
                       : customRecConfig.frequency === 'weekly'
-                      ? 'tuần'
+                      ? locale === 'en'
+                        ? (customRecConfig.interval || 1) > 1
+                          ? 'weeks'
+                          : 'week'
+                        : 'tuần'
                       : customRecConfig.frequency === 'monthly'
-                      ? 'tháng'
+                      ? locale === 'en'
+                        ? (customRecConfig.interval || 1) > 1
+                          ? 'months'
+                          : 'month'
+                        : 'tháng'
+                      : locale === 'en'
+                      ? (customRecConfig.interval || 1) > 1
+                        ? 'years'
+                        : 'year'
                       : 'năm'}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <TouchableOpacity
                       style={[
                         styles.counterBtn,
-                        { backgroundColor: isDark ? colors.canvas : '#E5E5EA', borderColor: colors.hairline },
+                        { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                       ]}
                       onPress={() => {
                         Haptics.selectionAsync();
@@ -1414,7 +1495,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                     <TouchableOpacity
                       style={[
                         styles.counterBtn,
-                        { backgroundColor: isDark ? colors.canvas : '#E5E5EA', borderColor: colors.hairline },
+                        { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                       ]}
                       onPress={() => {
                         Haptics.selectionAsync();
@@ -1434,7 +1515,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                 <View
                   style={[
                     styles.cardBlock,
-                    { backgroundColor: isDark ? colors.surface : '#FFFFFF', borderColor: colors.hairline },
+                    { backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white, borderColor: colors.hairline },
                   ]}
                 >
                   <View style={{ padding: 12 }}>
@@ -1446,18 +1527,21 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                         marginBottom: 10,
                       }}
                     >
-                      LẶP LẠI VÀO
+                      {getUiExt(locale).repeatOn}
                     </Text>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       {[1, 2, 3, 4, 5, 6, 7].map((num) => {
                         const isPicked = (customRecConfig.weeklyDays || []).includes(num);
-                        const label = WEEKDAY_INFO[num]?.short || `T${num}`;
+                        const label =
+                          locale === 'en'
+                            ? WEEKDAY_SHORT_EN[num - 1] || `D${num}`
+                            : WEEKDAY_INFO[num]?.short || `T${num}`;
                         return (
                           <TouchableOpacity
                             key={num}
                             style={[
                               styles.weekdayChip,
-                              { backgroundColor: isDark ? colors.canvas : '#E5E5EA', borderColor: colors.hairline },
+                              { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                               isPicked && { backgroundColor: colors.primary, borderColor: colors.primary },
                             ]}
                             onPress={() => {
@@ -1476,7 +1560,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                               style={[
                                 styles.weekdayChipText,
                                 { color: colors.text },
-                                isPicked && { color: '#FFFFFF', fontWeight: '700' },
+                                isPicked && { color: MOBILE_PALETTE.white, fontWeight: '700' },
                               ]}
                             >
                               {label}
@@ -1504,30 +1588,34 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               style={[
                 styles.popupCard,
                 {
-                  backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                  backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
                   borderColor: colors.hairline,
                 },
               ]}
             >
               <View style={[styles.popupHeader, { borderBottomColor: colors.hairline }]}>
-                <Text style={[styles.popupTitle, { color: colors.text }]}>Nhắc trước</Text>
+                <Text style={[styles.popupTitle, { color: colors.text }]}>
+                  {getUiExt(locale).reminder}
+                </Text>
                 <TouchableOpacity
                   onPress={() => setIsReminderModalOpen(false)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={[styles.popupCloseText, { color: colors.primary }]}>Đóng</Text>
+                  <Text style={[styles.popupCloseText, { color: colors.primary }]}>
+                    {getUiExt(locale).close}
+                  </Text>
                 </TouchableOpacity>
               </View>
 
               <ScrollView style={styles.popupList}>
-                {REMINDER_OPTIONS.map((item, idx) => {
+                {reminderOptions.map((item, idx) => {
                   const isSelected = item.value === reminderMinutes;
                   return (
                     <TouchableOpacity
                       key={item.value}
                       style={[
                         styles.popupItem,
-                        idx < REMINDER_OPTIONS.length - 1 && [
+                        idx < reminderOptions.length - 1 && [
                           styles.popupItemBorder,
                           { borderBottomColor: colors.hairline },
                         ],
@@ -1785,7 +1873,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   dayTextSelected: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontWeight: '700',
   },
 

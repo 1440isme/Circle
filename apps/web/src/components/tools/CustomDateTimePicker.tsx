@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronDown, X, Check } from 'lucide-react';
 import { MonthYearWheelPicker } from './MonthYearWheelPicker';
+import { useLanguageStore } from '../../stores/language.store';
+
+import { locales, getUiExt } from '@circle/shared';
 
 interface CustomDateTimePickerProps {
   value: string; // "YYYY-MM-DDTHH:mm" hoặc "YYYY-MM-DD" hoặc ""
@@ -33,6 +36,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
   className = '',
   dateOnly = false,
 }) => {
+  const locale = useLanguageStore((s) => s.locale);
   const [isOpen, setIsOpen] = useState(false);
   const [isMonthYearOpen, setIsMonthYearOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -152,16 +156,19 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
     return new Date(year, month - 1, 1).getDay(); // 0 = Chủ nhật
   }, [year, month]);
 
+  const activeTimeRef = useRef({ hour: activeHour, minute: activeMinute });
+  activeTimeRef.current = { hour: activeHour, minute: activeMinute };
+
   // Định vị bánh xe Giờ & Phút NGAY LẬP TỨC khi mở popover (KHÔNG scroll animation từ 0)
   useEffect(() => {
     if (isOpen && !dateOnly) {
       isProgrammaticScrollRef.current = true;
       const timer = setTimeout(() => {
         if (hoursScrollRef.current) {
-          hoursScrollRef.current.scrollTop = activeHour * ITEM_HEIGHT;
+          hoursScrollRef.current.scrollTop = activeTimeRef.current.hour * ITEM_HEIGHT;
         }
         if (minutesScrollRef.current) {
-          minutesScrollRef.current.scrollTop = activeMinute * ITEM_HEIGHT;
+          minutesScrollRef.current.scrollTop = activeTimeRef.current.minute * ITEM_HEIGHT;
         }
         setTimeout(() => {
           isProgrammaticScrollRef.current = false;
@@ -292,7 +299,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
                 e.stopPropagation();
                 onChange('');
               }}
-              title="Xóa thời gian"
+              title={getUiExt(locale).clearTime}
               className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-rose-500 transition-colors"
             >
               <X className="h-3.5 w-3.5" />

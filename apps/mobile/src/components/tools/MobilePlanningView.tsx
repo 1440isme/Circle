@@ -81,8 +81,7 @@ import {
   ColumnPreset,
   PlanningTemplateType,
   SheetColumnType,
-  resolveExpenseMemberId,
-} from '@circle/shared';
+  resolveExpenseMemberId, locales, getUiExt } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useThemeStore } from '../../stores/theme.store';
@@ -95,6 +94,8 @@ import {
 } from '../common/MobileUtilityHeader';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { useAuthStore } from '../../stores/auth.store';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
 
 interface MobilePlanningViewProps {
   circleId: string;
@@ -535,7 +536,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         title: renameDraft.trim(),
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showNotice(t.collab.autoSaved || 'Đã lưu', 'success');
+      showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
       setSelectedSheet(updated);
       setIsRenameSheetModalOpen(false);
       loadSheets();
@@ -730,7 +731,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       await updateSheetCellApi(circleId, selectedSheet.id, cellId, {
         cellValue,
       });
-      showNotice(t.collab.autoSaved || 'Đã lưu', 'success');
+      showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
       loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
       showNotice(err?.message || t.collab.updateCellError, 'error');
@@ -913,7 +914,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         cellValue: editingCell.value,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showNotice(t.collab.autoSaved || 'Đã lưu', 'success');
+      showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
       setEditingCell(null);
       loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
@@ -986,14 +987,14 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
             styles.noticeBanner,
             {
               backgroundColor: colors.surface,
-              borderColor: statusNotice.type === 'success' ? colors.sage : '#DC2626',
+              borderColor: statusNotice.type === 'success' ? colors.sage : MOBILE_PALETTE.dangerDark,
             },
           ]}
         >
           {statusNotice.type === 'success' ? (
             <Check size={14} color={colors.sage} />
           ) : (
-            <X size={14} color="#DC2626" />
+            <X size={14} color={MOBILE_PALETTE.dangerDark} />
           )}
           <Text style={[styles.noticeText, { color: colors.text }]} numberOfLines={2}>
             {statusNotice.message}
@@ -1248,7 +1249,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                             type: 'row',
                             id: row.id,
                             title: t.common.delete,
-                            description: t.collab.deleteRowConfirm || (locale === 'vi' ? 'Bạn có chắc chắn muốn xóa hàng này không?' : 'Are you sure you want to delete this row?'),
+                            description: t.collab.deleteRowConfirm || (getUiExt(locale).areYouSureYouWant10),
                           })
                         }
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -1891,7 +1892,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
             />
 
             {editCellError && (
-              <Text style={[styles.inlineErrorText, { color: '#DC2626' }]}>
+              <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
                 {editCellError}
               </Text>
             )}
@@ -2303,7 +2304,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         <MobileUtilitySheetModal
           visible={isRenameSheetModalOpen}
           heightPreset="half"
-          title={t.collab.renameSheet || 'Đổi tên bảng kế hoạch'}
+          title={t.collab.renameSheet || (getUiExt(locale).renamePlanningSheet)}
           submitLabel={t.common.save}
           onClose={() => setIsRenameSheetModalOpen(false)}
           onSubmit={handleSaveRenameSheet}
@@ -2358,7 +2359,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
           >
             {/* Preset Column Choices Grid */}
             <Text style={[styles.inputLabel, { color: colors.subtle, marginBottom: 8 }]}>
-              {t.collab.presetColumnsLabel || 'Mẫu cột có sẵn'}
+              {t.collab.presetColumnsLabel || (getUiExt(locale).presetColumns)}
             </Text>
             <View style={styles.presetGrid}>
               {PRESET_COLUMNS.map((preset) => {
@@ -2418,7 +2419,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
             />
 
             {addColError && (
-              <Text style={[styles.inlineErrorText, { color: '#DC2626' }]}>
+              <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
                 {addColError}
               </Text>
             )}
@@ -2734,7 +2735,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
           />
 
           {createError && (
-            <Text style={[styles.inlineErrorText, { color: '#DC2626' }]}>
+            <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
               {createError}
             </Text>
           )}
@@ -2987,13 +2988,13 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       gap: 8,
     },
     rowCardDeleteConfirmBtn: {
-      backgroundColor: '#DC2626',
+      backgroundColor: MOBILE_PALETTE.dangerDark,
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 6,
     },
     rowCardDeleteConfirmText: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
       fontSize: 10,
       fontWeight: '700',
     },

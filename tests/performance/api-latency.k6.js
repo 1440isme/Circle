@@ -13,13 +13,17 @@ export const options = {
 };
 
 const BASE_URL = __ENV.API_BASE_URL || 'http://127.0.0.1:4000/api/v1';
+const BEARER_TOKEN = __ENV.BENCH_BEARER_TOKEN || '';
 
 export default function () {
-  const res = http.get(`${BASE_URL}/auth/me`, {
-    headers: { Accept: 'application/json' },
-  });
+  const url = BEARER_TOKEN ? `${BASE_URL}/auth/me` : `${BASE_URL}/health`;
+  const headers = {
+    Accept: 'application/json',
+    ...(BEARER_TOKEN ? { Authorization: `Bearer ${BEARER_TOKEN}` } : {}),
+  };
+  const res = http.get(url, { headers });
   check(res, {
-    'status is 200 or 401': (r) => r.status === 200 || r.status === 401,
+    'status is 200': (r) => r.status === 200,
     'latency under 80ms': (r) => r.timings.duration < 80,
   });
   sleep(0.1);

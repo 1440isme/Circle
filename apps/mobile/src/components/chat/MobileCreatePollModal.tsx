@@ -20,8 +20,10 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { createPollApi } from '../../services/circle-tools.service';
-import { getDefaultPollDeadlineIso } from '@circle/shared';
+import { getDefaultPollDeadlineIso, locales, getUiExt } from '@circle/shared';
 import { GroupPollEntity } from '@circle/types';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
 
 interface MobileCreatePollModalProps {
   visible: boolean;
@@ -40,7 +42,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   const isDark = resolvedTheme === 'dark';
   const glassTheme = getGlassTheme(isDark, uiStyle);
   const insets = useSafeAreaInsets();
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
 
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
@@ -165,24 +167,30 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
         {/* Quick Template Chips */}
         <View style={{ marginBottom: 14 }}>
           <Text style={[styles.fieldLabel, { color: colors.subtle, marginBottom: 6 }]}>
-            {t.collab.pollQuickTemplates || 'Mẫu bình chọn nhanh'}
+            {t.collab.pollQuickTemplates || (getUiExt(locale).quickPollTemplates)}
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             {[
               {
-                label: t.collab.pollTemplateFood || '🍜 Trưa nay ăn gì?',
-                question: 'Trưa nay ăn gì cả nhà?',
-                options: ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
+                label: t.collab.pollTemplateFood || (getUiExt(locale).whatForLunch),
+                question: getUiExt(locale).whatShouldWeEatFor,
+                options: locale === 'en'
+                  ? ['Broken rice', 'Hue beef noodle soup', 'Beef pho', 'Milk tea']
+                  : ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
               },
               {
-                label: t.collab.pollTemplateOuting || '🏖️ Cuối tuần đi đâu?',
-                question: 'Cuối tuần này đi đâu chơi?',
-                options: ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
+                label: t.collab.pollTemplateOuting || (getUiExt(locale).weekendHangout),
+                question: getUiExt(locale).whereShouldWeGoThis,
+                options: locale === 'en'
+                  ? ['Chill cafe', 'Camping picnic', 'Watch a movie', 'Stay home and rest']
+                  : ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
               },
               {
-                label: t.collab.pollTemplateTime || '⏰ Giờ hẹn?',
-                question: 'Mấy giờ hẹn gặp nhau?',
-                options: ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],
+                label: t.collab.pollTemplateTime || (getUiExt(locale).meetingTime),
+                question: getUiExt(locale).whatTimeShouldWeMeet,
+                options: locale === 'en'
+                  ? ['08:00 AM', '10:30 AM', '02:00 PM', '06:30 PM']
+                  : ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],
               },
             ].map((tpl, i) => (
               <TouchableOpacity
@@ -284,7 +292,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
-                {t.collab.pollIsMultipleChoice || 'Cho phép chọn nhiều phương án'}
+                {t.collab.pollIsMultipleChoice || (getUiExt(locale).allowMultipleChoices)}
               </Text>
             </View>
             <Switch
@@ -294,20 +302,20 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
                 setIsMultipleChoice(val);
               }}
               trackColor={{ false: colors.wash, true: colors.primary }}
-              thumbColor="#FFFFFF"
+              thumbColor={MOBILE_PALETTE.white}
             />
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flex: 1, paddingRight: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Lock size={14} color="#10b981" />
+                <Lock size={14} color={MOBILE_PALETTE.primary} />
                 <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
-                  {t.collab.pollIsAnonymous || 'Bình chọn ẩn danh'}
+                  {t.collab.pollIsAnonymous || (getUiExt(locale).anonymousVoting)}
                 </Text>
               </View>
               <Text style={{ fontSize: 11, color: colors.subtle, marginTop: 2 }}>
-                {t.collab.pollAnonymousNotice || 'Danh tính người bỏ phiếu được giữ kín.'}
+                {t.collab.pollAnonymousNotice || (getUiExt(locale).voterIdentitiesAreKeptPrivate)}
               </Text>
             </View>
             <Switch
@@ -317,7 +325,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
                 setIsAnonymous(val);
               }}
               trackColor={{ false: colors.wash, true: colors.primary }}
-              thumbColor="#FFFFFF"
+              thumbColor={MOBILE_PALETTE.white}
             />
           </View>
         </View>

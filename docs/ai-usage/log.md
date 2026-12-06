@@ -9092,8 +9092,8 @@
   - **Error Description:** Initial implementation used React element types from a mismatched version and an unsupported React Native accessibility state.
   - **Root Cause:** The workspace uses different React type versions for the web and native packages.
   - **Resolution / Fix:** Use native component child types and supported accessibility props; rerun TypeScript.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** `07d93f6`
+- **PR:** #177
 
 ---
 
@@ -9118,8 +9118,8 @@
   - **Error Description:** The first regression-test draft contained implicit parameter types.
   - **Root Cause:** The existing Prisma test double is untyped.
   - **Resolution / Fix:** Type the mock inputs explicitly and rerun the suite.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** `8754694`
+- **PR:** #178
 
 ---
 
@@ -9149,8 +9149,8 @@
   - **Error Description:** Initial strict TypeScript assertions in `moderation.service.spec.ts` and `admin.service.spec.ts` failed under `noUncheckedIndexedAccess`; Playwright video recording required bundled ffmpeg when using an external Brave binary.
   - **Root Cause:** Strict array indexing types and unconditional `video: 'retain-on-failure'` in `playwright.config.ts`.
   - **Resolution / Fix:** Added safe optional chaining in test assertions and made Playwright video recording opt-in via `PLAYWRIGHT_VIDEO=on`.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** `e1fbfa0`
+- **PR:** #180
 
 ---
 
@@ -9175,6 +9175,38 @@
 - **Official Source Checked:** `PROJECT_GOD.md` §35 (TC2.4, TC2.6, KPI-03), Traefik v3 Docker provider docs, GitHub Actions workflow syntax.
 - **Security & License Check:** Zero hardcoded secrets in Dockerfiles, compose, or workflow; all production secrets injected via required env vars (`:?required`) or GitHub Secrets.
 - **AI Errors / Hallucinations Found:** None.
+- **Commit:** `f3d7d6d`
+- **PR:** #181
+
+---
+
+## AI-0274: Pre-defense full-stack security, Docker/Traefik, Web/Mobile, and Hard Gates hardening (#25)
+
+- **Date:** 2026-12-06 13:40:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE (Swarm)
+- **Model:** Gemini 4 Neon, Claude Sonnet 5.5
+- **Related Issue:** #25
+- **Purpose:** Remediate P0–P3 findings from the pre-defense full-project swarm audit across Backend security, Docker/Traefik production configs, Web/Mobile parity & build readiness, and Hard Gates G2/G4/G10 documentation alignment.
+- **Prompt Summary:** Run a full-project swarm audit across Backend, Web, Mobile, DevOps, and Hard Gates, then remediate all P0, P1, P2, and P3 findings.
+- **Files Affected:**
+  - `apps/backend/src/common/config/security.config.ts`, `security.config.spec.ts`, `apps/backend/src/common/guards/rate-limit.guard.ts`, `rate-limit.guard.spec.ts`
+  - `apps/backend/src/modules/health/health.controller.ts`, `health.controller.spec.ts`, `health.module.ts`
+  - `apps/backend/src/main.ts`, `app.module.ts`, `modules/auth/auth.service.ts`, `auth.module.ts`, `strategies/jwt.strategy.ts`, `modules/chat/chat.gateway.ts`, `chat.gateway.spec.ts`, `modules/calls/calls.gateway.ts`, `apps/backend/package.json`
+  - `apps/backend/Dockerfile`, `apps/web/Dockerfile`, `docker-compose.prod.yml`, `.dockerignore`, `.env.example`, `tests/performance/api-latency.k6.js`, `tests/performance/run-benchmark.mjs`
+  - `apps/web/src/middleware.ts`, `hooks/use-webrtc-call.ts`, `components/chat/wheel-palette.ts`, `LiveWheelOverlay.tsx`, `LiveWheelPickerModal.tsx`, `CreateEventChatModal.tsx`
+  - `apps/mobile/app.json`, `eas.json`, `package.json`, `src/services/api.ts`
+  - `docs/evidence/weekly-reports/W12.md`–`W16.md`, `docs/submission-hcmute/10,11,12`, `docs/ai-usage/log.md`, `agentic/memory/MEMORY.md`, `agentic/memory/2026-12-06.md`
+  - Removed unused `pnpm-workspace.yaml`
+- **AI-Generated Portion:** Full-project swarm audit, security/infra/Web/Mobile hardening edits, unit tests, and evidence documentation.
+- **Human Modifications:** Directed full P0–P3 remediation after reviewing the swarm audit report and confirmed local `.env` readiness.
+- **Verification Method:** Backend build + full Jest suite with enforced 70% coverage threshold, Web ESLint, Mobile `tsc --noEmit` + `npm test`, `check-agent-map.sh`, and `check-secrets.sh --all`.
+- **Official Source Checked:** `PROJECT_GOD.md` §7 & §35, `agentic/RULES.md`, `agentic/playbooks/cross-cutting-gate.md`, Expo SDK 58 app config docs.
+- **Security & License Check:** Removed all hardcoded JWT secret fallbacks; added security headers middleware, CORS allowlist, per-IP rate limiting, per-route body size limits, and `/api/v1/health`. Zero secret leaks.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** `chat.gateway.spec.ts` initially failed after removing the JWT fallback because its mock `ConfigService` returned `'mock-secret'` (< 32 chars).
+  - **Root Cause:** Strict 32-character minimum secret validation in `requireJwtSecret`.
+  - **Resolution / Fix:** Updated the test mock in `chat.gateway.spec.ts` to supply a 32-char test secret.
 - **Commit:** Pending
 - **PR:** Pending
 

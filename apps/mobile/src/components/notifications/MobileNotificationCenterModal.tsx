@@ -46,6 +46,8 @@ import {
 } from '../../services/notifications.service';
 import { getMobileSocket } from '../../services/socket';
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 interface MobileNotificationCenterModalProps {
   visible: boolean;
   onClose: () => void;
@@ -609,7 +611,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   unreadBadgeText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -673,7 +675,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#E07A5F',
+    backgroundColor: MOBILE_PALETTE.token_E07A5F,
   },
   scrollList: {
     flexGrow: 0,
@@ -745,7 +747,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#E07A5F',
+    backgroundColor: MOBILE_PALETTE.token_E07A5F,
   },
   notifBody: {
     fontSize: 12,

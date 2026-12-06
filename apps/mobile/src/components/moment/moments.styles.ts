@@ -1,3 +1,4 @@
+import { MOBILE_PALETTE } from '../../constants/theme';
 ﻿import { Platform, StyleSheet } from 'react-native';
 
 const SHUTTER_SIZE = 104;
@@ -103,7 +104,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
-    backgroundColor: '#18181B',
+    backgroundColor: MOBILE_PALETTE.token_18181B,
     gap: 10,
   },
   cameraPermissionTitle: {
@@ -146,7 +147,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   zoomBtnText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: -0.2,
@@ -198,7 +199,7 @@ export const styles = StyleSheet.create({
     gap: 4,
   },
   pipBadgeText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 9,
     fontWeight: '800',
   },
@@ -226,7 +227,7 @@ export const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   captionTextInput: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 14,
     fontWeight: '500',
     textAlign: 'center',
@@ -260,7 +261,7 @@ export const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 7,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
   },
   shutterControlsBar: {
     flexDirection: 'row',
@@ -295,7 +296,7 @@ export const styles = StyleSheet.create({
     width: SHUTTER_RING_SIZE,
     height: SHUTTER_RING_SIZE,
     borderRadius: SHUTTER_RING_SIZE / 2,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MOBILE_PALETTE.white,
   },
   momentMainShutterInner: {
     width: 82,
@@ -438,7 +439,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   photoCaptionText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,
@@ -466,7 +467,7 @@ export const styles = StyleSheet.create({
   },
   feedReplyTextInput: {
     flex: 1,
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 13,
     fontWeight: '500',
     paddingVertical: 4,
@@ -615,7 +616,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionConfirmDangerText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -678,7 +679,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   gridItemAuthorText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 9,
     fontWeight: '700',
   },
@@ -792,7 +793,7 @@ export const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-    backgroundColor: '#000000',
+    backgroundColor: MOBILE_PALETTE.black,
     overflow: 'hidden',
   },
   compositeMainImage: {
@@ -804,7 +805,7 @@ export const styles = StyleSheet.create({
     height: 92,
     borderRadius: 18,
     borderWidth: 2.5,
-    borderColor: '#FFFFFF',
+    borderColor: MOBILE_PALETTE.white,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
@@ -836,7 +837,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   compositeCaptionText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,

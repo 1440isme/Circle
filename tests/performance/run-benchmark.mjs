@@ -1,13 +1,20 @@
 #!/usr/bin/env node
 /**
- * Lightweight Node.js HTTP latency benchmark mirroring tests/performance/api-latency.k6.js
- * when k6 is not installed in the local environment.
+ * Lightweight Node.js HTTP latency benchmark mirroring tests/performance/api-latency.k6.js.
+ * Hits /api/v1/health (DB + Redis ping, HTTP 200) by default, or /api/v1/auth/me when BENCH_BEARER_TOKEN is set.
  */
 import { performance } from 'node:perf_hooks';
 
-const targetUrl = process.env.BENCH_URL || 'http://127.0.0.1:4000/api/v1/auth/me';
-const concurrency = Number(process.env.BENCH_CONCURRENCY || 20);
-const totalRequests = Number(process.env.BENCH_REQUESTS || 400);
+const baseUrl = process.env.API_BASE_URL || 'http://127.0.0.1:4000/api/v1';
+const bearer = process.env.BENCH_BEARER_TOKEN || '';
+const targetUrl = process.env.BENCH_URL || (bearer ? `${baseUrl}/auth/me` : `${baseUrl}/health`);
+const concurrency = Number(process.env.BENCH_CONCURRENCY || 10);
+const totalRequests = Number(process.env.BENCH_REQUESTS || 500);
+
+const headers = {
+  Accept: 'application/json',
+  ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+};
 
 const latencies = [];
 const statusCounts = new Map();
@@ -20,11 +27,12 @@ async function worker() {
     if (idx >= totalRequests) break;
     const t0 = performance.now();
     try {
-      const res = await fetch(targetUrl, { headers: { Accept: 'application/json' } });
+      const res = await fetch(targetUrl, { headers });
       await res.arrayBuffer();
       const dur = performance.now() - t0;
       latencies.push(dur);
       statusCounts.set(res.status, (statusCounts.get(res.status) || 0) + 1);
+      if (res.status !== 200) errors++;
     } catch {
       errors++;
     }
@@ -43,7 +51,7 @@ const summary = {
   targetUrl,
   concurrency,
   totalRequests,
-  succeeded: latencies.length,
+  succeeded: latencies.length - errors,
   errors,
   elapsedMs: Number(elapsedMs.toFixed(1)),
   rps: Number(((latencies.length / elapsedMs) * 1000).toFixed(1)),
@@ -56,8 +64,8 @@ const summary = {
     max: Number((latencies[latencies.length - 1] ?? 0).toFixed(2)),
   },
   statuses: Object.fromEntries(statusCounts),
-  kpi03Pass: pct(95) <= 80,
+  kpi03Pass: pct(95) <= 80 && errors === 0,
 };
 
 console.log(JSON.stringify(summary, null, 2));
-if (!summary.kpi03Pass || errors > 0) process.exit(1);
+if (!summary.kpi03Pass) process.exit(1);

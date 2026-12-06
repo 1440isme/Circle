@@ -9,7 +9,7 @@ import {
 import { Text, TextInput } from '../ui/UserTypography';
 import { MapPin, X, Search } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { searchLocationsUnified, sanitizeLocationQuery, UnifiedLocationItem } from '@circle/shared';
+import { searchLocationsUnified, sanitizeLocationQuery, UnifiedLocationItem, locales, getUiExt } from '@circle/shared';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 
@@ -31,7 +31,7 @@ export const MobileLocationSearchInput: React.FC<MobileLocationSearchInputProps>
   const isInline = variant === 'inline';
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
 
   const [suggestions, setSuggestions] = useState<UnifiedLocationItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -155,7 +155,7 @@ export const MobileLocationSearchInput: React.FC<MobileLocationSearchInputProps>
           ]}
         >
           <Text style={[styles.dropdownHeader, { color: colors.subtle }]}>
-            {t.collab.searchPlaceHint || 'GỢI Ý TỪ BẢN ĐỒ'}
+            {t.collab.searchPlaceHint || (getUiExt(locale).mapSuggestions)}
           </Text>
           {suggestions.map((item, idx) => (
             <TouchableOpacity

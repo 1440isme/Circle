@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
@@ -37,7 +38,7 @@ import { getSocket } from '../../lib/socket';
 import { useSendMessageMutation } from '../../hooks/use-chat-queries';
 import { useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MessageType } from '@circle/types';
-import { calculateDistanceMeters, formatDistance } from '@circle/shared';
+import { calculateDistanceMeters, formatDistance, locales, getUiExt } from '@circle/shared';
 import { LocationSearchInput } from './LocationSearchInput';
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
 
@@ -58,6 +59,7 @@ interface CircleLocationViewProps {
 export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId }) => {
   const { user } = useAuth();
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const isDark = resolvedTheme === 'dark';
   const queryClient = useQueryClient();
@@ -531,9 +533,9 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
   }, [meetingPoint, currentCoords]);
 
   return (
-    <div className="relative flex-1 flex flex-col h-full bg-white dark:bg-circle-dark-bg overflow-hidden">
-      {/* Floating Controls Bar */}
-      <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-[1000] flex flex-col items-center gap-2 px-4 md:px-6">
+    <div className="relative isolate z-0 flex-1 flex flex-col h-full bg-white dark:bg-circle-dark-bg overflow-hidden">
+      {/* Floating Controls Bar — trapped inside isolate z-0 above Leaflet (z-400) and strictly below page modals (z-50) */}
+      <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-[450] flex flex-col items-center gap-2 px-4 md:px-6">
         <div className="w-full flex items-center justify-between gap-2">
           {/* Left: Active broadcasting or Meeting Point Info */}
           <div className="flex items-center gap-2">
@@ -714,11 +716,11 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
         </div>
       </div>
 
-      {/* Modal: Set Meeting Point */}
-      {isMeetingPointModalOpen && (
+      {/* Modal: Set Meeting Point — portaled to body at z-50 so it sits cleanly above the isolated map stacking context */}
+      {isMeetingPointModalOpen && typeof document !== 'undefined' && createPortal(
         <div
           onClick={(e) => e.target === e.currentTarget && setIsMeetingPointModalOpen(false)}
-          className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
         >
           <div className="glass-sheet rounded-2xl w-full max-w-md p-6 shadow-xl">
             <div className="flex items-center justify-between mb-3">
@@ -746,7 +748,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                   type="text"
                   value={meetingPointTitle}
                   onChange={(e) => setMeetingPointTitle(e.target.value)}
-                  placeholder="Ví dụ: Cổng 1 Công viên Lê Văn Tám"
+                  placeholder={getUiExt(locale).eGMainGateCentral}
                   required
                   autoFocus
                   className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
@@ -795,7 +797,8 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

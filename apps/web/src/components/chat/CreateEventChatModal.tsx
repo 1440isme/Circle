@@ -30,8 +30,7 @@ import {
   getNthOrderFromDate,
   formatRecurrenceSummary,
   formatDateKey,
-  serializeRecurrence,
-} from '@circle/shared';
+  serializeRecurrence, locales, getUiExt } from '@circle/shared';
 
 interface CreateEventChatModalProps {
   isOpen: boolean;
@@ -58,6 +57,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
   onEventCreated,
 }) => {
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const [mounted, setMounted] = useState(false);
 
   // Form states matching CircleCalendarView
@@ -277,14 +277,14 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
           {/* 1. Tiêu đề sự kiện */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Tên sự kiện *
+              {getUiExt(locale).eventTitle}
             </label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Nhập tên sự kiện / lịch hẹn..."
+              placeholder={getUiExt(locale).enterEventTitle}
               autoFocus
               className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 transition-all"
             />
@@ -293,19 +293,19 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
           {/* 2. Địa điểm */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Địa điểm / Họp online
+              {getUiExt(locale).locationOnlineMeeting}
             </label>
             <LocationSearchInput
               value={location}
               onChange={(loc) => setLocation(loc)}
-              placeholder="Thêm địa điểm..."
+              placeholder={getUiExt(locale).addLocation}
             />
           </div>
 
           {/* 3. Thời gian Bắt đầu & Kết thúc */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Thời gian diễn ra *
+              {getUiExt(locale).eventSchedule}
             </label>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <div className="flex-1 min-w-0">
@@ -348,7 +348,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
                       }
                     }
                   }}
-                  placeholder="Bắt đầu: dd/mm/yyyy --:--"
+                  placeholder={getUiExt(locale).startDdMmYyyy}
                   align="left"
                 />
               </div>
@@ -363,7 +363,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
                   value={endTime}
                   onChange={(val) => setEndTime(val)}
                   min={startTime || undefined}
-                  placeholder="Kết thúc: dd/mm/yyyy --:--"
+                  placeholder={getUiExt(locale).endDdMmYyyy}
                   align="right"
                 />
               </div>
@@ -600,35 +600,35 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
           {/* 5. Nhắc nhở */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Nhắc trước
+              {getUiExt(locale).reminder}
             </label>
             <select
               value={reminderMinutes}
               onChange={(e) => setReminderMinutes(e.target.value)}
               className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 cursor-pointer transition-all"
             >
-              <option value="none">Không nhắc</option>
-              <option value="0">Khi sự kiện diễn ra</option>
-              <option value="5">Trước 5 phút</option>
-              <option value="15">Trước 15 phút</option>
-              <option value="30">Trước 30 phút</option>
-              <option value="60">Trước 1 giờ</option>
-              <option value="120">Trước 2 giờ</option>
-              <option value="1440">Trước 1 ngày</option>
-              <option value="2880">Trước 2 ngày</option>
+              <option value="none">{getUiExt(locale).noReminder}</option>
+              <option value="0">{getUiExt(locale).atTimeOfEvent}</option>
+              <option value="5">{getUiExt(locale).n5MinutesBefore}</option>
+              <option value="15">{getUiExt(locale).n15MinutesBefore}</option>
+              <option value="30">{getUiExt(locale).n30MinutesBefore}</option>
+              <option value="60">{getUiExt(locale).n1HourBefore}</option>
+              <option value="120">{getUiExt(locale).n2HoursBefore}</option>
+              <option value="1440">{getUiExt(locale).n1DayBefore}</option>
+              <option value="2880">{getUiExt(locale).n2DaysBefore}</option>
             </select>
           </div>
 
           {/* 6. Ghi chú / Mô tả */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Ghi chú thêm
+              {getUiExt(locale).additionalNotes}
             </label>
             <textarea
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Thêm ghi chú, tài liệu hoặc nội dung cần chuẩn bị..."
+              placeholder={getUiExt(locale).addNotesLinksOrPreparation}
               className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 resize-y min-h-[72px] transition-all"
             />
           </div>

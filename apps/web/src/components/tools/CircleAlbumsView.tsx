@@ -37,7 +37,7 @@ import {
   MessageSquare,
   EyeOff,
 } from 'lucide-react';
-import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, type MediaHubFileType } from '@circle/shared';
+import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, type MediaHubFileType, locales, getUiExt } from '@circle/shared';
 import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import { useRouter } from 'next/navigation';
 import { useLanguageStore } from '../../stores/language.store';
@@ -647,10 +647,10 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
       return `${formatShort(dateFrom)} - ${formatShort(dateTo)}`;
     }
     if (dateFrom) {
-      return `${locale === 'vi' ? 'Từ' : 'From'} ${formatShort(dateFrom)}`;
+      return `${getUiExt(locale).from} ${formatShort(dateFrom)}`;
     }
     if (dateTo) {
-      return `${locale === 'vi' ? 'Đến' : 'To'} ${formatShort(dateTo)}`;
+      return `${getUiExt(locale).to} ${formatShort(dateTo)}`;
     }
     return label;
   }, [dateFrom, dateTo, locale, label]);
@@ -802,14 +802,14 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
                 onClick={handleClearDraft}
                 className="text-xs font-semibold text-circle-slate hover:text-rose-500 cursor-pointer transition-colors"
               >
-                {locale === 'vi' ? 'Xóa' : 'Clear'}
+                {getUiExt(locale).clear2}
               </button>
               <button
                 type="button"
                 onClick={handleDone}
                 className="px-4 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
               >
-                {locale === 'vi' ? 'Xong' : 'Done'}
+                {getUiExt(locale).done}
               </button>
             </div>
           </div>
@@ -1494,7 +1494,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     } catch (err: any) {
       setAlbumError(
         err?.message ||
-          (locale === 'vi' ? 'Không thể đổi tên album' : 'Failed to rename album'),
+          (getUiExt(locale).failedToRenameAlbum),
       );
     } finally {
       setIsEditingAlbumTitle(false);
@@ -1791,7 +1791,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               }}
             >
               <ChevronLeft className="h-4 w-4 shrink-0 text-circle-primary" />
-              <span>{locale === 'vi' ? 'Album' : 'Albums'}</span>
+              <span>{getUiExt(locale).albums}</span>
             </Pill>
 
             <div className="pointer-events-auto flex items-center gap-2 shrink-0">
@@ -2123,12 +2123,12 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                   <ImageIcon className="h-10 w-10 text-circle-slate dark:text-circle-dark-muted opacity-40 mb-3" />
                   <h4 className="text-sm font-semibold text-circle-charcoal dark:text-circle-dark-text">
                     {albumDetail.photos && albumDetail.photos.length > 0
-                      ? (locale === 'vi' ? 'Không tìm thấy ảnh phù hợp bộ lọc' : 'No photos match the filter')
+                      ? (getUiExt(locale).noPhotosMatchTheFilter)
                       : t.collab.albumEmptyPhotosTitle}
                   </h4>
                   <p className="text-xs text-circle-slate dark:text-circle-dark-muted mt-1 mb-4">
                     {albumDetail.photos && albumDetail.photos.length > 0
-                      ? (locale === 'vi' ? 'Thử chọn người gửi khác hoặc khoảng ngày khác' : 'Try selecting another sender or date range')
+                      ? (getUiExt(locale).trySelectingAnotherSenderOr)
                       : t.collab.albumEmptyPhotosDesc}
                   </p>
                   {(!albumDetail.photos || albumDetail.photos.length === 0) && (
@@ -2467,7 +2467,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     <button
                       type="button"
                       onClick={() => handleScrollAlbums('left')}
-                      aria-label="Cuộn sang trái"
+                      aria-label={getUiExt(locale).scrollLeft}
                       className="absolute left-2 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline/90 dark:border-circle-dark-hairline shadow-lg flex items-center justify-center text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:scale-110 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -2567,7 +2567,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     <button
                       type="button"
                       onClick={() => handleScrollAlbums('right')}
-                      aria-label="Cuộn sang phải"
+                      aria-label={getUiExt(locale).scrollRight}
                       className="absolute right-2 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline/90 dark:border-circle-dark-hairline shadow-lg flex items-center justify-center text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:scale-110 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
                     >
                       <ChevronRight className="h-4 w-4" />

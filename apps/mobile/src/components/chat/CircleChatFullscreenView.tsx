@@ -144,7 +144,7 @@ import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, isMomentVideoUrl } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, isMomentVideoUrl, locales, getUiExt } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
@@ -164,6 +164,8 @@ import { MobileLiveWheelOverlay } from './MobileLiveWheelOverlay';
 import { MobileLiveWheelChatEmbed } from './MobileLiveWheelChatEmbed';
 import { MobileCreateEventModal } from './MobileCreateEventModal';
 import * as Location from 'expo-location';
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
@@ -858,7 +860,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
       msg.sender?.name ||
       msg.sender?.user?.email?.split('@')[0] ||
       calendarEventData.creatorName ||
-      'Thành viên';
+      (getUiExt(locale).member);
     const senderAvatar =
       msg.sender?.user?.profile?.avatarUrl ||
       msg.sender?.profile?.avatarUrl ||
@@ -1198,13 +1200,13 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                       style={{ width: 14, height: 14, borderRadius: 3, marginRight: 4 }}
                     />
                   ) : preview.kind === 'location' ? (
-                    <MapPin size={11} color="#EF4444" style={{ marginRight: 3 }} />
+                    <MapPin size={11} color={MOBILE_PALETTE.danger} style={{ marginRight: 3 }} />
                   ) : preview.kind === 'poll' ? (
                     <BarChart3 size={11} color={isSenderMe ? senderTextColor : otherAccentColor} style={{ marginRight: 3 }} />
                   ) : preview.kind === 'calendar' ? (
                     <Calendar size={11} color={isSenderMe ? senderTextColor : otherAccentColor} style={{ marginRight: 3 }} />
                   ) : preview.kind === 'planning' ? (
-                    <FileSpreadsheet size={11} color="#10B981" style={{ marginRight: 3 }} />
+                    <FileSpreadsheet size={11} color={MOBILE_PALETTE.primary} style={{ marginRight: 3 }} />
                   ) : preview.kind === 'moment' ? (
                     <Camera size={11} color={isSenderMe ? senderTextColor : otherAccentColor} style={{ marginRight: 3 }} />
                   ) : preview.kind === 'image' ? (
@@ -1371,7 +1373,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                         <MomentVideoPlayer uri={attachment.url} firstFrameOnly style={styles.bubbleImageContent} />
                         <View pointerEvents="none" style={styles.bubbleVideoPlayOverlay}>
                           <View style={styles.bubbleVideoPlayBadge}>
-                            <Play size={18} color="#FFFFFF" fill="#FFFFFF" />
+                            <Play size={18} color={MOBILE_PALETTE.white} fill={MOBILE_PALETTE.white} />
                           </View>
                         </View>
                       </View>
@@ -1434,7 +1436,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     msg.sender?.displayName ||
                     msg.sender?.name ||
                     msg.sender?.user?.email?.split('@')[0] ||
-                    'Thành viên'
+                    (getUiExt(locale).member)
                   }
                   senderAvatarUrl={
                     msg.sender?.user?.profile?.avatarUrl ||
@@ -1480,7 +1482,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                                 : colors.sage
                               : isSenderMe
                               ? senderTextColor
-                              : '#F59E0B'
+                              : MOBILE_PALETTE.warning
                           }
                         />
                       ) : (
@@ -1493,7 +1495,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                                 : colors.sage
                               : isSenderMe
                               ? senderTextColor
-                              : '#F59E0B'
+                              : MOBILE_PALETTE.warning
                           }
                         />
                       )}
@@ -2859,8 +2861,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               borderRadius: 20,
               backgroundColor:
                 chatNotice.variant === 'error'
-                  ? (isDark ? 'rgba(239, 68, 68, 0.2)' : '#FEE2E2')
-                  : (isDark ? 'rgba(84, 180, 166, 0.2)' : '#E6F4F1'),
+                  ? (isDark ? 'rgba(239, 68, 68, 0.2)' : MOBILE_PALETTE.dangerBorder)
+                  : (isDark ? 'rgba(84, 180, 166, 0.2)' : MOBILE_PALETTE.token_E6F4F1),
               borderWidth: 1,
               borderColor: chatNotice.variant === 'error' ? colors.danger : colors.sage,
               shadowColor: '#000',
@@ -3378,7 +3380,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   >
                     <Calendar size={18} color={colors.text} />
                     <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.text }}>
-                      {t.collab?.createEventTitle || 'Tạo sự kiện mới'}
+                      {t.collab?.createEventTitle || (getUiExt(locale).createNewEvent)}
                     </Text>
                   </TouchableOpacity>
 
@@ -3534,7 +3536,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     <View style={styles.attachmentThumb}>
                       <MomentVideoPlayer uri={selectedAttachment.uri} firstFrameOnly style={styles.attachmentThumb} />
                       <View pointerEvents="none" style={styles.bubbleVideoPlayOverlay}>
-                        <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                        <Play size={16} color={MOBILE_PALETTE.white} fill={MOBILE_PALETTE.white} />
                       </View>
                     </View>
                   )}
@@ -3550,7 +3552,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     style={styles.mediaPreviewRemoveBtn}
                     accessibilityLabel={t.chat.removeAttachment}
                   >
-                    <X size={13} color="#FFFFFF" />
+                    <X size={13} color={MOBILE_PALETTE.white} />
                   </TouchableOpacity>
                 </View>
               ) : (
@@ -3614,13 +3616,13 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         style={{ width: 24, height: 24, borderRadius: 5, marginRight: 5 }}
                       />
                     ) : preview.kind === 'location' ? (
-                      <MapPin size={14} color="#EF4444" style={{ marginRight: 4 }} />
+                      <MapPin size={14} color={MOBILE_PALETTE.danger} style={{ marginRight: 4 }} />
                     ) : preview.kind === 'poll' ? (
                       <BarChart3 size={14} color={colors.primary} style={{ marginRight: 4 }} />
                     ) : preview.kind === 'calendar' ? (
                       <Calendar size={14} color={colors.primary} style={{ marginRight: 4 }} />
                     ) : preview.kind === 'planning' ? (
-                      <FileSpreadsheet size={14} color="#10B981" style={{ marginRight: 4 }} />
+                      <FileSpreadsheet size={14} color={MOBILE_PALETTE.primary} style={{ marginRight: 4 }} />
                     ) : preview.kind === 'moment' ? (
                       <Camera size={14} color={colors.primary} style={{ marginRight: 4 }} />
                     ) : preview.kind === 'image' ? (
@@ -3668,9 +3670,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 ]}
               >
                 <View style={styles.replyPreviewLeft}>
-                  <Pencil size={15} color="#f59e0b" style={{ marginRight: 4 }} />
+                  <Pencil size={15} color={MOBILE_PALETTE.warning} style={{ marginRight: 4 }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.replyPreviewAuthor, { color: '#f59e0b' }]}>
+                    <Text style={[styles.replyPreviewAuthor, { color: MOBILE_PALETTE.warning }]}>
                       {t.chat.editingMessage}
                     </Text>
                     <Text numberOfLines={1} style={[styles.replyPreviewContent, { color: colors.subtle }]}>
@@ -3844,7 +3846,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 style={[
                   styles.standaloneActionBtn,
                   editingMessage
-                    ? { backgroundColor: '#f59e0b' }
+                    ? { backgroundColor: MOBILE_PALETTE.warning }
                     : (messageInput.trim() || selectedAttachment)
                     ? { backgroundColor: activeCircleBubbleTheme.sendBtnBg }
                     : {
@@ -3867,9 +3869,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               >
                 {editingMessage ? (
                   isEditingSubmitting ? (
-                    <ActivityIndicator size="small" color="#131316" />
+                    <ActivityIndicator size="small" color={MOBILE_PALETTE.token_131316} />
                   ) : (
-                    <Check size={18} color="#131316" />
+                    <Check size={18} color={MOBILE_PALETTE.token_131316} />
                   )
                 ) : (messageInput.trim() || selectedAttachment) ? (
                   sendMessageMutation.isPending || isUploadingMedia ? (
@@ -4277,7 +4279,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       setPreviewSwapped((swapped) => !swapped);
                     }}
                   >
-                    <RefreshCw size={18} color="#FFFFFF" />
+                    <RefreshCw size={18} color={MOBILE_PALETTE.white} />
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity
@@ -4286,7 +4288,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   style={mobilePreviewActionStyle}
                   onPress={() => isVideo ? openFile() : void handleDownloadImage(displayMain)}
                 >
-                  <Download size={19} color="#FFFFFF" />
+                  <Download size={19} color={MOBILE_PALETTE.white} />
                 </TouchableOpacity>
               </>
             )}
@@ -5453,12 +5455,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   momentCardAvatarText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 10,
     fontWeight: '800',
   },
   momentCardAuthorName: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -5471,7 +5473,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   momentBadgeText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 8.5,
     fontWeight: '800',
     letterSpacing: 0.2,
@@ -5524,7 +5526,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   momentCardOverlayAuthorName: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -5583,7 +5585,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   momentCardCaptionText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 11,
     fontWeight: '600',
     textAlign: 'center',
@@ -5888,7 +5890,7 @@ const styles = StyleSheet.create({
   incomingCallerName: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#ffffff',
+    color: MOBILE_PALETTE.white,
     marginBottom: 2,
   },
   incomingCallGroup: {

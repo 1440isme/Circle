@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
 
+import { getUiExt } from '@circle/shared';
+
 export async function downloadFileToDevice(url: string, fileName?: string | null) {
   const safeName = fileName || 'download';
   try {
@@ -402,7 +404,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-circle-dark-canvas/90 text-white z-10 pointer-events-none">
                 <Loader2 className="h-7 w-7 animate-spin text-circle-primary" />
                 <span className="text-xs text-white/75">
-                  {locale === 'vi' ? 'Đang tải bản xem trước...' : 'Loading preview...'}
+                  {getUiExt(locale).loadingPreview}
                 </span>
               </div>
             )}
@@ -429,9 +431,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
               <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-white text-center">
                 <FileText className="h-10 w-10 text-circle-primary opacity-80" />
                 <p className="text-sm font-semibold">
-                  {locale === 'vi'
-                    ? 'Không thể hiển thị trực tiếp tệp văn bản này.'
-                    : 'Unable to preview this text file inline.'}
+                  {getUiExt(locale).unableToPreviewThisText}
                 </p>
                 <button
                   type="button"
@@ -439,7 +439,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-circle-primary hover:bg-circle-sage text-white text-xs font-bold cursor-pointer"
                 >
                   <Download className="h-4 w-4" />
-                  <span>{locale === 'vi' ? 'Lưu về máy' : 'Download'}</span>
+                  <span>{getUiExt(locale).download}</span>
                 </button>
               </div>
             ) : (
@@ -461,9 +461,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
                 <p className="text-xs text-white/65">{formatBytes(fileSize)}</p>
               )}
               <p className="text-xs text-white/55 pt-1">
-                {locale === 'vi'
-                  ? 'Định dạng tệp này không hỗ trợ xem trước trực tiếp.'
-                  : 'Inline preview is not supported for this file type.'}
+                {getUiExt(locale).inlinePreviewIsNotSupported}
               </p>
             </div>
             <button
@@ -477,7 +475,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
               ) : (
                 <Download className="h-4 w-4" />
               )}
-              <span>{locale === 'vi' ? 'Lưu về máy' : 'Download'}</span>
+              <span>{getUiExt(locale).download}</span>
             </button>
           </div>
         )}

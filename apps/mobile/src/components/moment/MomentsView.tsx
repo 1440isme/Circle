@@ -102,6 +102,8 @@ import { useMomentGridTransition, type MomentArtworkFrame, type MomentViewMode }
 import { MomentVideoPlayer } from './MomentVideoPlayer';
 
 
+import { MOBILE_PALETTE } from '../../constants/theme';
+
 const isExpoGo =
   Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
   (Constants as any).appOwnership === 'expo';
@@ -471,7 +473,7 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
       >
         <RNImage source={{ uri: pipUrl }} style={styles.pipFloatingImage} resizeMode="cover" fadeDuration={0} onLoad={onImageLoad} />
         <View style={[styles.pipSwapOverlay, { backgroundColor: 'rgba(0,0,0,0.65)' }]} pointerEvents="none">
-          <RefreshCw size={9} color="#FFFFFF" />
+          <RefreshCw size={9} color={MOBILE_PALETTE.white} />
           <Text style={styles.pipBadgeText}>{useLanguageStore.getState().t?.moments?.tapToSwitchPip || ''}</Text>
         </View>
       </Animated.View>
@@ -2594,7 +2596,7 @@ export function MomentsView({
                 {
                   width: momentFrameSize,
                   height: momentFrameSize,
-                  backgroundColor: '#18181B',
+                  backgroundColor: MOBILE_PALETTE.token_18181B,
                   borderColor: colors.hairline,
                 },
               ]}
@@ -2623,7 +2625,7 @@ export function MomentsView({
                     >
                       <RNImage source={{ uri: dualPipPhotoUrl }} style={styles.momentWindowImage} resizeMode="cover" />
                       <View style={[styles.pipFlipBtn, { backgroundColor: 'rgba(0,0,0,0.6)' }]} pointerEvents="none">
-                        <RefreshCw size={10} color="#FFFFFF" />
+                        <RefreshCw size={10} color={MOBILE_PALETTE.white} />
                       </View>
                     </Animated.View>
                   )}
@@ -2633,7 +2635,7 @@ export function MomentsView({
                   style={[
                     StyleSheet.absoluteFill,
                     {
-                      backgroundColor: '#0f1713',
+                      backgroundColor: MOBILE_PALETTE.token_0F1713,
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: 12,
@@ -2775,7 +2777,7 @@ export function MomentsView({
                           style={[
                             StyleSheet.absoluteFill,
                             {
-                              backgroundColor: '#FFFFFF',
+                              backgroundColor: MOBILE_PALETTE.white,
                               zIndex: 99,
                             },
                           ]}
@@ -2812,7 +2814,7 @@ export function MomentsView({
               ) : (
                 <View style={styles.cameraPermissionBox}>
                   <Camera size={40} color={colors.primary} />
-                  <Text style={[styles.cameraPermissionTitle, { color: '#FFFFFF' }]}>
+                  <Text style={[styles.cameraPermissionTitle, { color: MOBILE_PALETTE.white }]}>
                     {t.moments.cameraPermissionTitle}
                   </Text>
                   <Text style={[styles.cameraPermissionSub, { color: 'rgba(255,255,255,0.7)' }]}>
@@ -2840,9 +2842,9 @@ export function MomentsView({
                       style={[styles.cameraMiniBtn, { backgroundColor: 'rgba(0,0,0,0.55)' }]}
                     >
                       {flashMode ? (
-                        <Zap size={16} color="#FBBF24" fill="#FBBF24" />
+                        <Zap size={16} color={MOBILE_PALETTE.warningSoft} fill={MOBILE_PALETTE.warningSoft} />
                       ) : (
-                        <ZapOff size={16} color="#FFFFFF" />
+                        <ZapOff size={16} color={MOBILE_PALETTE.white} />
                       )}
                     </TouchableOpacity>
 
@@ -2860,7 +2862,7 @@ export function MomentsView({
                       ]}
                     >
                       {cameraFacing === 'front' && cameraZoom < 0.04 ? (
-                        <Maximize2 size={16} color="#FFFFFF" strokeWidth={2.2} />
+                        <Maximize2 size={16} color={MOBILE_PALETTE.white} strokeWidth={2.2} />
                       ) : (
                         <Text style={styles.zoomBtnText}>{displayZoomText}</Text>
                       )}
@@ -4074,10 +4076,10 @@ export function MomentsView({
                     activeOpacity={0.85}
                     disabled={isActionProcessing}
                     onPress={handleConfirmDeleteMoment}
-                    style={[styles.actionConfirmDangerBtn, { backgroundColor: '#DC2626' }]}
+                    style={[styles.actionConfirmDangerBtn, { backgroundColor: MOBILE_PALETTE.dangerDark }]}
                   >
                     {isActionProcessing ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
                     ) : (
                       <Text style={styles.actionConfirmDangerText}>
                         {t.common.delete}
@@ -4150,10 +4152,10 @@ export function MomentsView({
           statusBarTranslucent={true}
           onRequestClose={() => {}}
         >
-          <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />
+          <View style={{ flex: 1, backgroundColor: MOBILE_PALETTE.white }} />
         </Modal>
       ) : isScreenFlashing ? (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', zIndex: 999 }]} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: MOBILE_PALETTE.white, zIndex: 999 }]} />
       ) : null}
 
       {/* MOMENT REACTORS MODAL (Reusing unified MobileReactionListModal) */}

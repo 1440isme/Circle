@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { MapPin, Search, Map, X, Loader2 } from 'lucide-react';
 import type { SelectedLocationData } from './MapLocationPickerModal';
-import { searchLocationsUnified, sanitizeLocationQuery } from '@circle/shared';
+import { searchLocationsUnified, sanitizeLocationQuery, locales, getUiExt } from '@circle/shared';
+import { useLanguageStore } from '../../stores/language.store';
 
 const MapLocationPickerModal = dynamic(
   () => import('./MapLocationPickerModal').then((m) => m.MapLocationPickerModal),
@@ -23,9 +24,13 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
   value,
   onChange,
   onSelectCoords,
-  placeholder = 'Thêm địa điểm trên bản đồ hoặc link họp online...',
+  placeholder,
   showMapButton = true,
 }) => {
+  const locale = useLanguageStore((s) => s.locale);
+  const resolvedPlaceholder =
+    placeholder ??
+    (getUiExt(locale).addMapLocationOrOnline);
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -145,7 +150,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
             onBlur={() => {
               setIsFocused(false);
             }}
-            placeholder={placeholder}
+            placeholder={resolvedPlaceholder}
             className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas pl-3.5 pr-8 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 transition-all"
           />
           <div className="absolute right-2.5 top-2.5 flex items-center gap-1">
@@ -161,7 +166,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
                   setShowSuggestions(false);
                 }}
                 className="text-circle-slate hover:text-circle-charcoal dark:hover:text-circle-dark-text transition-colors cursor-pointer"
-                title="Xóa địa điểm"
+                title={getUiExt(locale).clearLocation}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -181,7 +186,7 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
               setIsMapModalOpen(true);
             }}
             className="flex items-center gap-1.5 rounded-xl border border-circle-primary/30 bg-circle-primary/10 hover:bg-circle-primary/15 active:bg-circle-primary/20 px-3.5 py-2 text-xs font-bold text-circle-primary dark:text-circle-dark-primary transition-all shrink-0 active:scale-95 shadow-2xs cursor-pointer focus:outline-none"
-            title="Mở bản đồ tìm kiếm và ghim vị trí"
+            title={getUiExt(locale).openMapToSearchAnd}
           >
             <Map className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Bản đồ</span>

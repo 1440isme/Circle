@@ -13,10 +13,11 @@ import { ConfigService } from '@nestjs/config';
 import { Injectable, Logger } from '@nestjs/common';
 import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { corsOriginCallback, requireJwtSecret } from '../../common/config/security.config';
 
 @WebSocketGateway({
   cors: {
-    origin: true,
+    origin: corsOriginCallback,
     credentials: true,
   },
   namespace: '/',
@@ -54,9 +55,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         return;
       }
 
-      const secret =
-        this.configService.get<string>('JWT_ACCESS_SECRET') ||
-        'default-access-secret-32-chars-minimum-key';
+      const secret = requireJwtSecret(this.configService, 'JWT_ACCESS_SECRET');
       const payload = await this.jwtService.verifyAsync(token, { secret });
       const userId = payload.sub;
       const user = await this.prisma.user.findUnique({

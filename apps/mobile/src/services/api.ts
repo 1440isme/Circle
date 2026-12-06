@@ -44,7 +44,12 @@ export function getApiBaseUrl(): string {
     return 'http://10.0.2.2:4000/api/v1';
   }
 
-  // 6. Default fallback to localhost for simulator or LAN IP
+  // 6. Default fallback to localhost for simulator or LAN IP (dev only)
+  if (typeof __DEV__ !== 'undefined' && !__DEV__) {
+    console.error(
+      '[CIRCLE] EXPO_PUBLIC_API_URL is not configured with HTTPS for a production build.',
+    );
+  }
   return 'http://localhost:4000/api/v1';
 }
 
@@ -57,7 +62,10 @@ export function resolveMobileMediaUrl(url?: string | null): string {
   if (url.startsWith('/')) {
     return `${mobileBase}${url}`;
   }
-  if (url.includes('localhost:4000') || url.includes('127.0.0.1:4000')) {
+  if (
+    (typeof __DEV__ === 'undefined' || __DEV__) &&
+    (url.includes('localhost:4000') || url.includes('127.0.0.1:4000'))
+  ) {
     return url.replace(/http:\/\/(localhost|127\.0\.0\.1):4000/, mobileBase);
   }
   return url;

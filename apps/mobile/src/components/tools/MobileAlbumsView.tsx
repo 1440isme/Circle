@@ -2,7 +2,7 @@ import { MobileSearchInput } from '../common/MobileSearchInput';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useQueryClient } from '@tanstack/react-query';
-import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, loadVisibleMediaHubPages, mediaHubDateBounds, mediaHubExtension, mediaHubKind, type MediaHubFileType } from '@circle/shared';
+import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, loadVisibleMediaHubPages, mediaHubDateBounds, mediaHubExtension, mediaHubKind, type MediaHubFileType, locales, getUiExt } from '@circle/shared';
 import { MomentVideoPlayer } from '../moment/MomentVideoPlayer';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
 import { MobilePreviewSave, savePreviewFile, savePreviewPhotos } from '../ui/MobilePreviewAttachment';
@@ -76,9 +76,12 @@ import { SharedAlbumEntity, PhotoEntity, MediaHubPage, MediaHubLinkItem, MediaHu
 import { CircleColors } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobileActionChoiceModal } from '../ui/MobileActionChoiceModal';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { copyTextSafe } from '../../utils/clipboard';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
 
 function formatUploadDate(timestamp: string | null | undefined, locale: string) {
   if (!timestamp) return null;
@@ -987,7 +990,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       });
       setAlbumTitle('');
       setIsCreateModalOpen(false);
-      showNotice(t.collab.albumCreatedSuccess || 'Đã tạo album mới!', 'success');
+      showNotice(t.collab.albumCreatedSuccess || (getUiExt(locale).newAlbumCreated), 'success');
       loadAlbums();
     } catch (err: any) {
       setFormError(err?.message || t.collab.createAlbumError);
@@ -1011,10 +1014,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       });
       setSelectedAlbum((prev) => (prev ? { ...prev, albumTitle: trimmed } : null));
       setIsRenameModalOpen(false);
-      showNotice(t.collab.editAlbumSave || 'Đã lưu thay đổi!', 'success');
+      showNotice(t.collab.editAlbumSave || (getUiExt(locale).changesSaved), 'success');
       loadAlbums();
     } catch (err: any) {
-      showNotice(err?.message || (t.collab.renameAlbumError || 'Không thể đổi tên album'), 'error');
+      showNotice(err?.message || (t.collab.renameAlbumError || (getUiExt(locale).couldNotRenameAlbum)), 'error');
     }
   };
 
@@ -1026,7 +1029,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       await deleteAlbumApi(circleId, selectedAlbum.id);
       setSelectedAlbum(null);
       setIsConfirmingDeleteAlbum(false);
-      showNotice(t.common.deleteSuccess || 'Đã xóa album', 'success');
+      showNotice(t.common.deleteSuccess || (getUiExt(locale).albumDeleted), 'success');
       loadAlbums();
     } catch (err: any) {
       showNotice(err?.message || t.collab.deleteAlbumError, 'error');
@@ -1041,7 +1044,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        showNotice(t.collab.permissionDenied || 'Cần cấp quyền truy cập ảnh', 'error');
+        showNotice(t.collab.permissionDenied || (getUiExt(locale).photoLibraryPermissionRequired), 'error');
         return;
       }
 
@@ -1072,7 +1075,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
       await addPhotosApi(circleId, selectedAlbum.id, { photos: uploadedPhotos });
       await loadAlbumDetail(selectedAlbum.id);
-      showNotice(t.collab.albumUploadSuccess || 'Đã thêm ảnh vào album!', 'success');
+      showNotice(t.collab.albumUploadSuccess || (getUiExt(locale).photosAddedToAlbum), 'success');
       loadAlbums();
     } catch (err: any) {
       showNotice(err?.message || t.collab.uploadPhotoAlbumError, 'error');
@@ -1251,7 +1254,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   // Visual Image Search (ScanSearch icon) -> thông báo tính năng đang được hoàn thiện luôn
   const handleImageSearch = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    showNotice(t.collab.imageSearchComingSoon || 'Tính năng tìm kiếm bằng hình ảnh đang được hoàn thiện', 'success');
+    showNotice(t.collab.imageSearchComingSoon || (getUiExt(locale).imageSearchIsComingSoon), 'success');
   };
 
   const handleCopyLink = async (url: string) => {
@@ -1288,7 +1291,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             },
           ]}
         >
-          <Text style={[styles.noticeText, { color: '#FFFFFF' }]}>{statusNotice.message}</Text>
+          <Text style={[styles.noticeText, { color: MOBILE_PALETTE.white }]}>{statusNotice.message}</Text>
         </View>
       </View>
     ) : null;
@@ -1463,7 +1466,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             style={{ alignSelf: 'flex-end', marginBottom: 6 }}
           >
             <Text style={{ fontSize: 11, color: colors.danger, fontWeight: '600' }}>
-              {t.common.clear || 'Xóa ngày'}
+              {t.common.clear || (getUiExt(locale).clearDate)}
             </Text>
           </TouchableOpacity>
         ) : null}
@@ -1658,7 +1661,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             {/* 3 Chấm Dọc (Đổi tên, Chọn, Xóa) */}
             <MobileUtilityIconButton
               onPress={() => setIsMoreMenuOpen(true)}
-              accessibilityLabel={t.collab.moreOptions || 'Tùy chọn khác'}
+              accessibilityLabel={t.collab.moreOptions || (getUiExt(locale).moreOptions)}
             >
               <MoreVertical size={16} color={colors.text} />
             </MobileUtilityIconButton>
@@ -1673,7 +1676,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               {
                 top: topHeaderTop + 48,
                 backgroundColor: colors.surface,
-                borderColor: '#DC2626',
+                borderColor: MOBILE_PALETTE.dangerDark,
               },
             ]}
           >
@@ -1694,7 +1697,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 style={styles.inlineDangerBtn}
               >
                 {isDeletingAlbum ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
                 ) : (
                   <Text style={styles.inlineDangerText}>{t.common.delete}</Text>
                 )}
@@ -1767,10 +1770,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                         styles.selectCheckbox,
                         isSelected
                           ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                          : { backgroundColor: 'rgba(0,0,0,0.4)', borderColor: '#FFFFFF' },
+                          : { backgroundColor: 'rgba(0,0,0,0.4)', borderColor: MOBILE_PALETTE.white },
                       ]}
                     >
-                      {isSelected && <Check size={12} color="#FFFFFF" />}
+                      {isSelected && <Check size={12} color={MOBILE_PALETTE.white} />}
                     </View>
                   )}
                 </TouchableOpacity>
@@ -1815,92 +1818,52 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           />
         )}
 
-        {/* 3 Chấm Dọc Menu Sheet (Đổi tên, Chọn ảnh, Xóa album) */}
-        <Modal
+        {/* 3-dot Album Menu (unified via MobileActionChoiceModal) */}
+        <MobileActionChoiceModal
           visible={isMoreMenuOpen}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsMoreMenuOpen(false)}
-        >
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={() => setIsMoreMenuOpen(false)}
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
-          >
-            <View
-              style={{
-                backgroundColor: colors.surface,
-                borderTopLeftRadius: 24,
-                borderTopRightRadius: 24,
-                padding: 20,
-                paddingBottom: Math.max(insets.bottom + 16, 24),
-              }}
-            >
-              {/* Option 1: Đổi tên album */}
-              <TouchableOpacity
-                onPress={() => {
-                  setIsMoreMenuOpen(false);
-                  setRenameTitleDraft(selectedAlbum.albumTitle);
-                  setIsRenameModalOpen(true);
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingVertical: 14,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderBottomColor: colors.hairline,
-                }}
-              >
-                <Pencil size={18} color={colors.text} />
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>
-                  {t.collab.renameAlbumTitle || 'Đổi tên album'}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Option 2: Chọn ảnh */}
-              <TouchableOpacity
-                onPress={() => {
-                  setIsMoreMenuOpen(false);
-                  setIsSelectionMode(true);
-                  setSelectedPhotoIds(new Set());
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingVertical: 14,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderBottomColor: colors.hairline,
-                }}
-              >
-                <CheckSquare size={18} color={colors.primary} />
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>
-                  {t.collab.selectAction || 'Chọn ảnh'}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Option 3: Xóa album */}
-              <TouchableOpacity
-                onPress={() => {
-                  setIsMoreMenuOpen(false);
-                  setIsConfirmingDeleteAlbum(true);
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingVertical: 14,
-                }}
-              >
-                <Trash2 size={18} color={colors.danger} />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.danger }}>
-                  {t.collab.deleteAlbumTitle || 'Xóa album'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </Modal>
+          onClose={() => setIsMoreMenuOpen(false)}
+          title={selectedAlbum.albumTitle}
+          confirmVariant="default"
+          confirmLabel={t.common.confirm}
+          cancelLabel={t.common.cancel}
+          defaultSelectedId="rename"
+          colors={colors}
+          isDark={isDark}
+          t={t}
+          options={[
+            {
+              id: 'rename',
+              title: t.collab.renameAlbumTitle || (getUiExt(locale).renameAlbum),
+              description: getUiExt(locale).updateThisAlbumName,
+              icon: Pencil,
+            },
+            {
+              id: 'select',
+              title: t.collab.selectAction || (getUiExt(locale).selectPhotos),
+              description: getUiExt(locale).selectMultiplePhotosToManage,
+              icon: CheckSquare,
+            },
+            {
+              id: 'delete',
+              title: t.collab.deleteAlbumTitle || (getUiExt(locale).deleteAlbum),
+              description: getUiExt(locale).permanentlyRemoveThisAlbum,
+              icon: Trash2,
+              variant: 'danger',
+            },
+          ]}
+          onConfirm={(selectedId) => {
+            setIsMoreMenuOpen(false);
+            if (selectedId === 'rename') {
+              setRenameTitleDraft(selectedAlbum.albumTitle);
+              setIsRenameModalOpen(true);
+            } else if (selectedId === 'select') {
+              setIsSelectionMode(true);
+              setSelectedPhotoIds(new Set());
+            } else if (selectedId === 'delete') {
+              setIsConfirmingDeleteAlbum(true);
+            }
+          }}
+        />
 
         {/* Rename Album Modal */}
         <Modal
@@ -1925,7 +1888,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             >
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: colors.text }]}>
-                  {t.collab.renameAlbumTitle || 'Đổi tên album'}
+                  {t.collab.renameAlbumTitle || (getUiExt(locale).renameAlbum)}
                 </Text>
                 <TouchableOpacity
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -1942,7 +1905,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                     styles.input,
                     { backgroundColor: colors.canvas, borderColor: colors.hairline, color: colors.text },
                   ]}
-                  placeholder={t.collab.renameAlbumPlaceholder || 'Nhập tên album...'}
+                  placeholder={t.collab.renameAlbumPlaceholder || (getUiExt(locale).enterAlbumName)}
                   placeholderTextColor={colors.subtle}
                   value={renameTitleDraft}
                   onChangeText={setRenameTitleDraft}
@@ -2010,12 +1973,12 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 }}
               >
                 <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-                  {t.common.filter || 'Bộ lọc'}
+                  {t.common.filter || (getUiExt(locale).filter)}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
                   <TouchableOpacity onPress={handleResetAlbumFilters}>
                     <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>
-                      {t.collab.resetFilter || 'Đặt lại'}
+                      {t.collab.resetFilter || (getUiExt(locale).reset)}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -2042,13 +2005,13 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   {[
                     {
                       key: 'date' as const,
-                      label: t.collab.filterDateBtn || 'Ngày gửi',
+                      label: t.collab.filterDateBtn || (getUiExt(locale).dateSent),
                       icon: Calendar,
                       hasFilter: Boolean(albumDraftFrom || albumDraftTo),
                     },
                     {
                       key: 'sender' as const,
-                      label: t.collab.filterBySender || 'Người gửi',
+                      label: t.collab.filterBySender || (getUiExt(locale).sender),
                       icon: User,
                       hasFilter: draftAlbumSenderId !== 'ALL',
                     },
@@ -2243,7 +2206,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   onPress={handleApplyAlbumFilters}
                 >
                   <Text style={[styles.applyFilterText, { color: colors.onPrimary }]}>
-                    {t.collab.applyFilter || 'Áp dụng'}
+                    {t.collab.applyFilter || (getUiExt(locale).apply)}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -2565,7 +2528,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                                   borderRadius: 6,
                                 }}
                               >
-                                <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '700' }}>
+                                <Text style={{ color: MOBILE_PALETTE.white, fontSize: 9, fontWeight: '700' }}>
                                   {photoCount}
                                 </Text>
                               </View>
@@ -2856,12 +2819,12 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-                {t.common.filter || 'Bộ lọc'}
+                {t.common.filter || (getUiExt(locale).filter)}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
                 <TouchableOpacity onPress={handleResetUnifiedFilters}>
                   <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>
-                    {t.collab.resetFilter || 'Đặt lại'}
+                    {t.collab.resetFilter || (getUiExt(locale).reset)}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -2888,13 +2851,13 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 {[
                   {
                     key: 'date' as const,
-                    label: t.collab.filterDateBtn || 'Ngày gửi',
+                    label: t.collab.filterDateBtn || (getUiExt(locale).dateSent),
                     icon: Calendar,
                     hasFilter: Boolean(draftFrom || draftTo),
                   },
                   {
                     key: 'sender' as const,
-                    label: t.collab.filterBySender || 'Người gửi',
+                    label: t.collab.filterBySender || (getUiExt(locale).sender),
                     icon: User,
                     hasFilter: draftSenderId !== 'ALL',
                   },
@@ -2902,7 +2865,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                     ? [
                         {
                           key: 'fileType' as const,
-                          label: t.collab.filterFileType || 'Loại file',
+                          label: t.collab.filterFileType || (getUiExt(locale).fileType),
                           icon: FileText,
                           hasFilter: draftFileType !== 'ALL',
                         },
@@ -3150,7 +3113,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 onPress={handleApplyUnifiedFilters}
               >
                 <Text style={[styles.applyFilterText, { color: colors.onPrimary }]}>
-                  {t.collab.applyFilter || 'Áp dụng'}
+                  {t.collab.applyFilter || (getUiExt(locale).apply)}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -3488,7 +3451,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
     formErrorBox: {
       backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : 'rgba(220, 38, 38, 0.08)',
       borderWidth: 1,
-      borderColor: '#DC2626',
+      borderColor: MOBILE_PALETTE.dangerDark,
       borderRadius: webUserRadius.button,
       paddingHorizontal: 12,
       paddingVertical: 8,
@@ -3608,13 +3571,13 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       paddingHorizontal: 14,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: '#DC2626',
+      backgroundColor: MOBILE_PALETTE.dangerDark,
       minWidth: 72,
       alignItems: 'center',
       justifyContent: 'center',
     },
     inlineDangerText: {
-      color: '#FFFFFF',
+      color: MOBILE_PALETTE.white,
       fontSize: 12,
       fontWeight: '700',
     },
