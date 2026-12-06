@@ -280,6 +280,12 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
         {/* LEFT COLUMN: Sidebar Navigation                           */}
         {/* ========================================================= */}
         <aside className="w-full md:w-64 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 sm:p-4">
+          <div className="px-2 py-1 mb-3">
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-circle-charcoal dark:text-white">
+              {t.common.systemSettings}
+            </h2>
+          </div>
+
           {/* Navigation Pill List */}
           <nav className="space-y-1 flex-1 overflow-y-auto custom-scrollbar">
             {navItems.map((item) => {
@@ -325,18 +331,24 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
         {/* ========================================================= */}
         {/* RIGHT COLUMN: Active Content Panel                        */}
         {/* ========================================================= */}
-        <main className="relative flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-circle-dark-canvas">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.common.close}
-            className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-circle-canvas dark:bg-circle-dark-elevated text-circle-slate dark:text-white/70 hover:bg-circle-wash dark:hover:bg-circle-dark-elevated hover:text-circle-charcoal dark:hover:text-white transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-circle-dark-canvas">
+          {/* Panel Header */}
+          <header className="flex items-center justify-between px-6 py-4 border-b border-circle-hairline dark:border-circle-dark-hairline shrink-0">
+            <h3 className="text-base sm:text-lg font-bold text-circle-charcoal dark:text-white truncate">
+              {navItems.find((item) => item.id === activeTab)?.label}
+            </h3>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.common.close}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-circle-canvas dark:bg-circle-dark-elevated text-circle-slate dark:text-white/70 hover:bg-circle-wash dark:hover:bg-circle-dark-elevated hover:text-circle-charcoal dark:hover:text-white transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </header>
 
           {/* Content Body */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-5 pt-14 sm:px-6 sm:pb-6 sm:pt-16 space-y-5 custom-scrollbar">
+          <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5 custom-scrollbar">
 
             {/* TAB: APPEARANCE (Giao diện) */}
             {activeTab === 'appearance' && (
@@ -778,12 +790,9 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   </div>
 
                   {/* Version Info Card */}
-                  <div className="rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/30 dark:bg-circle-dark-surface p-4 text-center space-y-1">
+                  <div className="rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/30 dark:bg-circle-dark-surface p-4 text-center">
                     <p className="text-xs font-bold text-circle-charcoal dark:text-white">
-                      {t.common.appName} — {t.auth.trustBadgeTitle}
-                    </p>
-                    <p className="text-[11px] text-circle-slate dark:text-white/60">
-                      {t.common.slogan}
+                      {t.common.appName} — {t.common.appVersion}
                     </p>
                   </div>
                 </div>

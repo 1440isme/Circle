@@ -9284,6 +9284,8 @@
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/192
 
+---
+
 ## AI-0276: Unify canonical CIRCLE brand logo across Web, Favicon, Mobile UI, and native assets
 
 - **Date:** 2026-12-06
@@ -9306,7 +9308,7 @@
 - **Security & License Check:** Original geometric SVG path authored in-repo; zero external assets or secret leaks.
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
-- **PR:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/196
 
 ---
 
@@ -9331,3 +9333,36 @@
 - **PR:** Pending
 
 ---
+
+## AI-0278: Fix ImageKit voice/media delivery (`tr:orig-true`) and align System Settings modal header & version info
+
+- **Date:** 2026-12-06 17:02:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen
+- **Related Issue:** #198 (follow-up after #194 and #196)
+- **Purpose:** Fix Web voice message playback returning HTTP 403 from ImageKit and restore System Settings modal headers & clean version label across Web and Mobile:
+  1. Extended `ImageKitStorageService.signPath` to apply `tr:orig-true/` for audio/video attachments (`.webm`, `.mp4`, `.mov`, `.m4v`, `.m4a`, `.mp3`, `.ogg`, `.wav`, `.aac`) in addition to `.gif`, preventing ImageKit from invoking video transformations on voice recordings and returning HTTP 403.
+  2. Added left-sidebar title (`t.common.systemSettings`) and right-panel `<header>` (active tab title + close button) in Web `SystemSettingsModal.tsx` to match `CircleManagementModal.tsx`.
+  3. Added `common.appVersion` (`Version 1.0.0`) to `@circle/shared` locales (`vi.ts`, `en.ts`) and replaced the verbose tagline/slogan in Web and Mobile `SystemSettingsModal.tsx` with `CIRCLE — Version 1.0.0`.
+- **Prompt Summary:** Fix Web voice message playback failure, restore System Settings modal title matching Circle Settings, and simplify app info to `CIRCLE Version 1.0.0` on Web and Mobile.
+- **Files Affected:**
+  - `apps/backend/src/modules/storage/imagekit-storage.service.ts`, `apps/backend/src/modules/storage/imagekit-storage.service.spec.ts`
+  - `apps/web/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/mobile/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/mobile/src/components/chat/MobileVoiceMessagePlayer.tsx`, `CircleChatFullscreenView.tsx`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** 100% of the `signPath` extension check, unit test, modal header/version layout alignment, and locale key addition.
+- **Human Modifications:** Directed the exact header alignment with Circle Settings and the simplified `CIRCLE Version 1.0.0` copy.
+- **Verification Method:**
+  - `npm test -w @circle/backend -- imagekit-storage.service.spec.ts`: 14/14 passed.
+  - `npx tsc --noEmit -p apps/backend/tsconfig.json && npm run build -w @circle/backend`: passed (0 errors).
+  - `npm run build -w @circle/shared`: passed.
+  - `npx tsc --noEmit -p apps/web/tsconfig.json`: passed (0 errors).
+  - `npx tsc --noEmit -p apps/mobile/tsconfig.json`: passed (0 errors).
+- **Official Source Checked:** `apps/web/src/components/circle/CircleManagementModal.tsx`, `agentic/playbooks/cross-cutting-gate.md`.
+- **Security & License Check:** Preserved ImageKit HMAC-SHA1 signed URL expiration and Circle membership verification; zero secret leaks.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/197

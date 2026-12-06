@@ -1007,7 +1007,7 @@ export function SystemSettingsSubViewContent({
             <Text style={[styles.sectionTitle, { color: colors.subtle }]}>
               {t.nav.aboutAndSupport}
             </Text>
-            <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.hairline, padding: 16, gap: 12 }]}>
+            <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.hairline, padding: 16 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <MobileBrandLogo size={42} />
                 <View style={{ flex: 1 }}>
@@ -1015,13 +1015,10 @@ export function SystemSettingsSubViewContent({
                     {t.common.appName}
                   </Text>
                   <Text style={[styles.optionDesc, { color: colors.subtle }]}>
-                    {t.auth.trustBadgeTitle}
+                    {t.common.appVersion}
                   </Text>
                 </View>
               </View>
-              <Text style={[styles.aboutBodyText, { color: colors.subtle }]}>
-                {t.common.slogan}
-              </Text>
             </View>
           </View>
 
