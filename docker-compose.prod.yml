@@ -145,7 +145,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      NODE_OPTIONS: "--max-old-space-size=512"
+      NODE_OPTIONS: "--max-old-space-size=384"
       CIRCLE_API_INTERNAL_URL: http://backend:4000/api/v1
     mem_limit: 512m
     healthcheck:

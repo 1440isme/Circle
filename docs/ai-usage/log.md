@@ -9367,7 +9367,9 @@
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/197
 
-## AI-0278: Forward missing integration env vars and add Lightsail memory limits in docker-compose.prod.yml
+---
+
+## AI-0279: Forward missing integration env vars and add Lightsail memory limits in docker-compose.prod.yml
 
 - **Date:** 2026-12-06
 - **Engineer:** Trương Công Bình (23110184)
