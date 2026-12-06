@@ -20,6 +20,7 @@ import {
   useJoinCircleMutation,
 } from '@/hooks/use-circle-queries';
 import { useLanguageStore } from '@/stores/language.store';
+import { Avatar } from '@/components/ui/Avatar';
 
 function JoinCircleByLinkContent() {
   const params = useParams<{ code: string }>();
@@ -90,17 +91,13 @@ function JoinCircleByLinkContent() {
 
         {status === 'ready' && !isLoadingPreview && !resolvedError && (
           <>
-            {preview?.avatarUrl ? (
-              <img
-                src={preview.avatarUrl}
-                alt={preview.name}
-                className="mx-auto h-16 w-16 rounded-full object-cover border border-[var(--border-subtle)]"
-              />
-            ) : (
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--bg-wash)] text-[var(--accent-primary)]">
-                <Users className="h-7 w-7" />
-              </div>
-            )}
+            <Avatar
+              name={preview?.name}
+              src={preview?.avatarUrl}
+              size={64}
+              variant="circle"
+              className="mx-auto border border-[var(--border-subtle)]"
+            />
 
             <div className="space-y-1.5">
               <h1 className="text-lg font-bold text-[var(--text-primary)]">

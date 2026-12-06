@@ -38,6 +38,7 @@ import { getSocket } from '../../lib/socket';
 import { useSendMessageMutation } from '../../hooks/use-chat-queries';
 import { useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MessageType } from '@circle/types';
+import { getAvatarInitials, normalizeAvatarUrl } from '@circle/shared';
 import { calculateDistanceMeters, formatDistance, locales, getUiExt } from '@circle/shared';
 import { LocationSearchInput } from './LocationSearchInput';
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
@@ -288,10 +289,16 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
 
     // Render User marker
     if (currentCoords) {
+      const myAvatarUrl = normalizeAvatarUrl(user?.profile?.avatarUrl);
+      const myInitials = getAvatarInitials(user?.profile?.displayName || t.calls.youLabel);
       const userHtml = `
         <div class="relative flex items-center justify-center">
-          <div class="w-8 h-8 rounded-full bg-circle-primary text-white border-2 border-white dark:border-circle-dark-surface shadow-[0_0_15px_rgba(16,185,129,0.6)] flex items-center justify-center font-bold text-xs select-none">
-            ${user?.profile?.displayName?.substring(0, 2).toUpperCase() || 'ME'}
+          <div class="w-8 h-8 rounded-full bg-circle-primary text-circle-charcoal border-2 border-white dark:border-circle-dark-surface shadow-[0_0_15px_rgba(16,185,129,0.6)] flex items-center justify-center overflow-hidden font-bold text-xs select-none">
+            ${
+              myAvatarUrl
+                ? `<img src="${myAvatarUrl}" alt="" class="w-full h-full object-cover" />`
+                : myInitials
+            }
           </div>
           <span class="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"></span>
         </div>
@@ -349,15 +356,15 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
       if (isMe && currentCoords) return;
 
       const name = loc.member?.user?.profile?.displayName || t.collab.memberDefault;
-      const initials = name.substring(0, 2).toUpperCase();
-      const avatarUrl = loc.member?.user?.profile?.avatarUrl;
+      const initials = getAvatarInitials(name);
+      const avatarUrl = normalizeAvatarUrl(loc.member?.user?.profile?.avatarUrl);
 
       const memberHtml = `
         <div class="relative flex flex-col items-center group cursor-pointer">
-          <div class="w-9 h-9 rounded-full bg-circle-primary text-white border-2 border-white dark:border-circle-dark-surface shadow-[0_0_15px_rgba(16,185,129,0.7)] flex items-center justify-center overflow-hidden font-bold text-xs">
+          <div class="w-9 h-9 rounded-full bg-circle-primary text-circle-charcoal border-2 border-white dark:border-circle-dark-surface shadow-[0_0_15px_rgba(16,185,129,0.7)] flex items-center justify-center overflow-hidden font-bold text-xs">
             ${
               avatarUrl
-                ? `<img src="${avatarUrl}" class="w-full h-full object-cover" />`
+                ? `<img src="${avatarUrl}" alt="" class="w-full h-full object-cover" />`
                 : initials
             }
           </div>

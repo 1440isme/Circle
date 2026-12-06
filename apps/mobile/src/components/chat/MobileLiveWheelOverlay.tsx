@@ -11,11 +11,11 @@ import {
   Platform,
   ActivityIndicator,
   ScrollView,
-  Image,
   DeviceEventEmitter,
   Alert,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
+import { Avatar } from '../ui/Avatar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, G, Circle, Rect, Text as SvgText } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -1754,25 +1754,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                         },
                       ]}
                     >
-                      {p.avatarUrl ? (
-                        <Image source={{ uri: p.avatarUrl }} style={styles.participantAvatarImg} />
-                      ) : (
-                        <View
-                          style={[
-                            styles.participantAvatarPlaceholder,
-                            { backgroundColor: `${colors.primary}20` },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.participantAvatarPlaceholderText,
-                              { color: colors.primary },
-                            ]}
-                          >
-                            {p.displayName?.charAt(0) || 'U'}
-                          </Text>
-                        </View>
-                      )}
+                      <Avatar name={p.displayName} src={p.avatarUrl} size={22} />
                       <Text
                         style={[styles.participantDisplayName, { color: colors.text }]}
                         numberOfLines={1}
@@ -2723,22 +2705,6 @@ function createStyles(colors: any, isDark: boolean) {
       paddingVertical: 5,
       borderRadius: 12,
       borderWidth: 1,
-    },
-    participantAvatarImg: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-    },
-    participantAvatarPlaceholder: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    participantAvatarPlaceholderText: {
-      fontSize: 10,
-      fontWeight: 'bold',
     },
     participantDisplayName: {
       fontSize: 11,

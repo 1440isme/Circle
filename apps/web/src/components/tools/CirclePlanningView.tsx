@@ -2,6 +2,7 @@
 
 import { LoadingIndicator } from '../ui/LoadingIndicator';
 import { Pill } from '../ui/Pill';
+import { Avatar } from '../ui/Avatar';
 import { createPortal } from 'react-dom';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
@@ -1648,11 +1649,32 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                         }}
                                         className="flex w-full items-center gap-1.5 text-left"
                                       >
-                                        <div className="w-5 h-5 rounded-full bg-circle-primary/15 text-circle-primary flex items-center justify-center text-[10px] font-bold">
-                                          {memberCellLabel && memberCellLabel !== t.collab.unassignedMember
-                                            ? memberCellLabel[0]?.toUpperCase()
-                                            : <User className="w-3 h-3" />}
-                                        </div>
+                                        {memberCellLabel && memberCellLabel !== t.collab.unassignedMember ? (
+                                          (() => {
+                                            const matchedMember = members.find(
+                                              (m) =>
+                                                m.userId === cell?.cellValue ||
+                                                m.nickname === cell?.cellValue ||
+                                                m.user?.profile?.displayName === cell?.cellValue,
+                                            );
+                                            return (
+                                              <Avatar
+                                                name={
+                                                  matchedMember?.user?.profile?.displayName ||
+                                                  matchedMember?.nickname ||
+                                                  memberCellLabel
+                                                }
+                                                src={matchedMember?.user?.profile?.avatarUrl}
+                                                size={20}
+                                                variant="user"
+                                              />
+                                            );
+                                          })()
+                                        ) : (
+                                          <div className="w-5 h-5 rounded-full bg-circle-primary/15 text-circle-primary flex items-center justify-center text-[10px] font-bold">
+                                            <User className="w-3 h-3" />
+                                          </div>
+                                        )}
                                         <span
                                           className={`text-sm ${
                                             memberCellLabel !== t.collab.unassignedMember
@@ -2206,23 +2228,15 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                             const avatarUrl = member.user?.profile?.avatarUrl;
 
                             return (
-                              <span
+                              <Avatar
                                 key={member.userId}
+                                name={displayName}
+                                src={avatarUrl}
+                                size={28}
+                                variant="user"
                                 title={displayName}
-                                className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-circle-wash text-[10px] font-bold text-circle-sage dark:border-circle-dark-canvas dark:bg-circle-dark-hover dark:text-circle-dark-primary"
-                              >
-                                {avatarUrl ? (
-                                  <img
-                                    src={avatarUrl}
-                                    alt={displayName}
-                                    className="h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  <span aria-label={displayName}>
-                                    {displayName.trim().charAt(0).toUpperCase()}
-                                  </span>
-                                )}
-                              </span>
+                                className="border-2 border-white dark:border-circle-dark-canvas"
+                              />
                             );
                           })}
                         </div>

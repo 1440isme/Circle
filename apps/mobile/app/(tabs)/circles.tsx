@@ -26,12 +26,8 @@ import { useCircleStore } from '../../src/stores/circle.store';
 import { useMyCirclesQuery, CircleListItem } from '../../src/hooks/use-circle-queries';
 import { HeaderControls } from '../../src/components/common/HeaderControls';
 import { useRouter } from 'expo-router';
+import { Avatar } from '../../src/components/ui/Avatar';
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 export default function CirclesTab() {
   const router = useRouter();
@@ -217,11 +213,7 @@ export default function CirclesTab() {
                 ]}
               >
                 {/* Circle Avatar */}
-                <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-                  <Text style={[styles.avatarText, { color: colors.onPrimary }]}>
-                    {getInitials(item.name)}
-                  </Text>
-                </View>
+                <Avatar name={item.name} src={item.avatarUrl} size={50} variant="circle" />
 
                 {/* Info Block */}
                 <View style={styles.infoBlock}>
@@ -376,17 +368,6 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 22,
     gap: 14,
-  },
-  avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 18,
-    fontWeight: '800',
   },
   infoBlock: {
     flex: 1,

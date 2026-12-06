@@ -4,9 +4,9 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Image as RNImage,
 } from 'react-native';
 import { Text } from '../ui/UserTypography';
+import { Avatar } from '../ui/Avatar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Pin, Image as ImageIcon } from 'lucide-react-native';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
@@ -122,18 +122,7 @@ export const PinnedMessagesModal: React.FC<PinnedMessagesModalProps> = ({
                     {/* Item Header */}
                     <View style={styles.itemHeader}>
                       <View style={styles.senderInfo}>
-                        {senderProfile?.avatarUrl ? (
-                          <RNImage
-                            source={{ uri: senderProfile.avatarUrl }}
-                            style={styles.avatarImg}
-                          />
-                        ) : (
-                          <View style={[styles.avatarFallback, { backgroundColor: colors.surface }]}>
-                            <Text style={[styles.avatarInitial, { color: colors.sage }]}>
-                              {senderName.charAt(0).toUpperCase()}
-                            </Text>
-                          </View>
-                        )}
+                        <Avatar name={senderName} src={senderProfile?.avatarUrl} size={28} />
                         <View style={styles.senderTextWrap}>
                           <Text numberOfLines={1} style={[styles.senderName, { color: colors.text }]}>
                             {senderName}
@@ -268,22 +257,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     flex: 1,
-  },
-  avatarImg: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-  },
-  avatarFallback: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   senderTextWrap: {
     flex: 1,

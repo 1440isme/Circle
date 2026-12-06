@@ -6,9 +6,9 @@ import {
   ScrollView,
   Platform,
   Switch,
-  Image as RNImage,
 } from 'react-native';
 import { Text } from '../../src/components/ui/UserTypography';
+import { Avatar } from '../../src/components/ui/Avatar';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -39,12 +39,6 @@ import {
   authenticateWithBiometrics,
 } from '../../src/services/biometric.service';
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
 export default function ProfileTab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -58,7 +52,6 @@ export default function ProfileTab() {
   const avatarUrl = user?.profile?.avatarUrl;
   const bio = user?.profile?.bio;
   const dateOfBirth = user?.profile?.dateOfBirth;
-  const initials = getInitials(displayName);
   const [modalMode, setModalMode] = useState<'edit' | 'avatar'>('edit');
   const [hasBiometrics, setHasBiometrics] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
@@ -212,13 +205,13 @@ export default function ProfileTab() {
             onPress={handleOpenAvatar}
             style={styles.avatarWrapper}
           >
-            <View style={[styles.avatarBox, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
-              {avatarUrl ? (
-                <RNImage source={{ uri: avatarUrl }} style={styles.avatarImage} resizeMode="cover" />
-              ) : (
-                <Text style={[styles.avatarText, { color: colors.onPrimary }]}>{initials}</Text>
-              )}
-            </View>
+            <Avatar
+              name={displayName}
+              src={avatarUrl}
+              size={80}
+              variant="user"
+              style={{ borderWidth: 2, borderColor: colors.primary }}
+            />
             <View
               style={[
                 styles.avatarEditBadge,
@@ -520,19 +513,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     marginBottom: 12,
   },
-  avatarBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    overflow: 'hidden',
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-  },
   avatarEditBadge: {
     position: 'absolute',
     bottom: 0,
@@ -544,7 +524,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
   },
-  avatarText: { fontSize: 28, fontWeight: '800' },
   nameText: { fontSize: 20, fontWeight: '800', marginBottom: 2 },
   handleBadge: {
     paddingHorizontal: 10,

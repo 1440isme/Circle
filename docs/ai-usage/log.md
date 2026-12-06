@@ -9211,3 +9211,46 @@
 - **PR:** Pending
 
 ---
+
+
+## AI-0275: Unify user/circle circular avatars, Mapbox home location preview, Home button centering, and post-login entry flow (#191)
+
+- **Date:** 2026-12-06 16:25:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Claude Sonnet 5.5, Gemini 4 Hydrogen
+- **Related Issue:** #191
+- **Purpose:** Standardize user and circle avatar rendering, home layout alignment, and post-login navigation across Web and Mobile: (1) create one shared initials/URL normalizer in `@circle/shared` (`packages/shared/src/utils/avatar.ts`) and one circular `<Avatar>` component per platform (`apps/web/src/components/ui/Avatar.tsx`, `apps/mobile/src/components/ui/Avatar.tsx`) so uploaded avatars always win (with `onerror` fallback to uppercase initials) across all 60+ chat, call, calendar, moments, planning, location, header, sidebar, switcher, reaction, and profile surfaces; (2) switch Mobile `CircleActivityHubView` live-location preview from OpenStreetMap to Mapbox (`EXPO_PUBLIC_MAPBOX_TOKEN`) with unified circular `colors.primary` / `colors.onPrimary` avatar pins; (3) center the Create/Join Circle buttons on Web and Mobile Home (`WelcomeOnboardingHub`, `app/(tabs)/index.tsx`); and (4) route users with >=1 Circle straight to chat after login/session restore while keeping Home (`/`) reachable when clicking the CIRCLE logo or selecting a specific circle from the Home list.
+- **Prompt Summary:** Unify user and group avatars across every screen on Web and Mobile (always circular, always uppercase initials via one shared rule, uploaded avatar takes priority), switch Mobile Home location preview from OpenStreetMap to Mapbox with synced avatar pins, center the Create/Join Circle buttons on `/`, and route returning members with circles straight to `/chat` after login while keeping CIRCLE logo navigation to `/` and specific circle selection working cleanly.
+- **Files Affected:**
+  - `packages/shared/src/utils/avatar.ts`, `packages/shared/src/index.ts`
+  - `apps/web/src/components/ui/Avatar.tsx` and 27 Web components/pages/stores (`Header`, `Sidebar`, `WelcomeOnboardingHub`, `AuthGuard`, `LoginScreen`, `CreateCircleModal`, `JoinCircleModal`, `CircleManagementModal`, `CircleMemberPicker`, `PresenceRail`, `EditProfileModal`, `DailyMomentsFeed`, `CallStageModal`, `MediaPreviewModal`, `ReactionListModal`, chat & tool views, `auth.store.ts`, `circle.store.ts`)
+  - `apps/mobile/src/components/ui/Avatar.tsx` and 34 Mobile screens/components/hooks/stores (`app/(tabs)/*`, `app/_layout.tsx`, `app/index.tsx`, `app/(auth)/*`, `app/join/[code].tsx`, `CircleActivityHubView`, `CircleChatFullscreenView`, `MobileCalendarEventChatEmbed`, `MobileLiveWheel*`, `MobileCallStageModal`, `CircleManagementModal`, `CircleMemberPicker`, `CircleSwitcherModal`, `CreateCircleModal`, `EditProfileModal`, `MomentsView`, `MobileAlbumsView`, `MobileAnonymousView`, `MobileCalendarView`, `MobileLocationView`, `MobilePlanningView`, `MobileUpcomingEventsFeed`, `MobileReactionListModal`, `PinnedMessagesModal`, `SearchMessagesModal`, `use-circle-queries.ts`, `auth.store.ts`, `circle.store.ts`)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (shared `@circle/shared` avatar utility, Web/Mobile `<Avatar>` primitives, parallel migration of ~60 inline avatar sites, Mapbox live-location preview update, Home button grid/flex centering, and one-shot post-login entry redirect).
+- **Human Modifications:** Engineer requested unifying user/circle avatars across both platforms, enforced circular shape for all avatars, caught React StrictMode logo-bounce and Home circle-selection reset bugs during live Web testing, and caught the remaining OpenStreetMap tile & pin mismatch on Mobile Home live-location preview.
+- **Verification Method:** `npm --workspace=@circle/shared run build` (pass), `cd apps/web && npx tsc --noEmit` (0 errors), `cd apps/mobile && npx tsc --noEmit` (0 errors), `git grep` audit confirming zero leftover local `getInitials` helpers or manual `charAt(0)`/`slice(0,2)` avatar fallbacks, `git diff --check` (clean), plus live verification on Web browser and iOS Expo Go.
+- **Official Source Checked:** `@circle/shared` theme tokens, Mapbox Raster Tiles v1 (`streets-v12` / `dark-v11`), Next.js App Router navigation & React 18 StrictMode effect semantics, Expo Router layout redirects.
+- **Security & License Check:** Zero secrets, credentials, or tokens; Mapbox token read solely from `EXPO_PUBLIC_MAPBOX_TOKEN`; anonymous post cards in `CircleAnonymousView`, `MobileAnonymousView`, and `CircleActivityHubView` remain strictly anonymous.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial `WelcomeOnboardingHub` `useEffect` watched `activeCircle` and called `router.push('/chat')` / `setActiveCircle(null)`, causing React 18 StrictMode logo-clicks to bounce back to `/chat` and mid-navigation circle card clicks on `/` to reset to `circles[0]`; initial `<Avatar variant="circle">` also used rounded-square corners instead of circular.
+  - **Root Cause:** Depending on `activeCircle` inside a mount-cleanup effect and defaulting `variant="circle"` to `rounded-xl` / `size * 0.3`.
+  - **Resolution / Fix:** Separated mount-only `activeCircle` clearing from one-shot entry redirect, added direct `/chat` navigation on `CreateCircleModal` / `JoinCircleModal` success, and enforced `rounded-full` / `size / 2` across all `<Avatar>` renders.
+- **Commit:** 9b8b49e
+- **PR:** https://github.com/1440isme/Circle/pull/193
+
+## AI-0276: Record post-login entry flow decision for PR #193 (#191)
+
+- **Date:** 2026-12-06 16:31:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #191
+- **Purpose:** Record the product owner's confirmation (2026-12-06, PR #193) of the new post-login entry flow — users with at least one Circle land directly in their first Circle's chat (web /chat, mobile /circle/[id]?tab=chat), users with no Circle land on Home, and the logo always navigates Home — in the repository memory, superseding the "after login open the Overview" part of the 2026-11-29 navigation directive while leaving the rest of the in-Circle navigation model unchanged.
+- **Prompt Summary:** During the peer review of PR #193 the entry-flow change was flagged as reversing the settled navigation model; the product owner confirmed the change, so the decision was written into agentic/memory/MEMORY.md and the 2026-12-06 daily memory log on the PR branch before approval, following the PR #168 pattern for recording rule changes inside the PR that implements them.
+- **Files Affected:**
+  - `agentic/memory/MEMORY.md`
+  - `agentic/memory/2026-12-06.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~80% (decision wording and memory updates).
+- **Human Modifications:** The entry-flow decision itself was confirmed by the product owner in response to the review.

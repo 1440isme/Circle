@@ -14,7 +14,7 @@ import { TurnstileWidget } from '../../../components/auth/TurnstileWidget';
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const requested = searchParams.get('redirect') ?? '';
+  const requested = searchParams.get('redirect') ?? searchParams.get('next') ?? '';
   const adminReturn = /^\/admin(?:\/(?:dashboard|users(?:\/[a-z\d_-]{1,80})?|circles(?:\/[a-z\d_-]{1,80})?|support(?:\/[a-z\d_-]{1,80})?|moderation(?:\/[a-z\d_-]{1,80})?|growth))?$/.test(requested);
   const safeRedirect = requested.startsWith('/') && !requested.startsWith('//') &&
     !/[\\\u0000-\u001f\u007f]/.test(requested);
@@ -68,7 +68,7 @@ function LoginForm() {
         window.location.assign(adminReturn && requested !== '/admin' ? requested : '/admin/dashboard');
         return;
       }
-      router.push(redirectUrl);
+      router.replace(redirectUrl);
     } catch (err: any) {
       if (err?.details?.code === 'ACCOUNT_APPEAL_RECEIVED') {
         setAppealReceived(true);

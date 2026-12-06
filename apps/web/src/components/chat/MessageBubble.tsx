@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { Avatar } from '../ui/Avatar';
 import {
   Flag,
   Pin,
@@ -1234,23 +1235,14 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 title={message.readers.map((r) => r.displayName || (r as any).nickname || 'Member').join(', ')}
               >
                 {message.readers.slice(0, 5).map((reader) => (
-                  <span
+                  <Avatar
                     key={reader.userId}
-                    className="w-4 h-4 rounded-full overflow-hidden border border-white dark:border-circle-dark-surface bg-circle-wash dark:bg-circle-dark-wash inline-flex items-center justify-center shrink-0 shadow-xs"
-                    title={reader.displayName || (reader as any).nickname || 'Member'}
-                  >
-                    {reader.avatarUrl ? (
-                      <img
-                        src={reader.avatarUrl}
-                        alt={reader.displayName || 'Member'}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="w-full h-full flex items-center justify-center text-[8px] font-bold text-circle-charcoal dark:text-circle-dark-text bg-circle-primary/20">
-                        {((reader.displayName || (reader as any).nickname || 'U')).charAt(0).toUpperCase()}
-                      </span>
-                    )}
-                  </span>
+                    name={reader.displayName || (reader as any).nickname}
+                    src={reader.avatarUrl}
+                    size={16}
+                    variant="user"
+                    className="border border-white dark:border-circle-dark-surface shadow-xs"
+                  />
                 ))}
               </div>
             ) : (

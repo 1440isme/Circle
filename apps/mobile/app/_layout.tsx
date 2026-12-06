@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Text, UserTypographyContext } from '../src/components/ui/UserTypography';
 import { useFonts } from 'expo-font';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { BlurView } from 'expo-blur';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +21,7 @@ import { useAuthStore } from '../src/stores/auth.store';
 import { useThemeStore } from '../src/stores/theme.store';
 import { useLanguageStore } from '../src/stores/language.store';
 import { useCircleStore } from '../src/stores/circle.store';
-import { useCircleMembershipRealtime } from '../src/hooks/use-circle-queries';
+import { useCircleMembershipRealtime, useMyCirclesQuery } from '../src/hooks/use-circle-queries';
 import { getGlassTheme } from '../src/constants/glass-theme';
 import { getMobileSocket } from '../src/services/socket';
 import { isNativeCircleCallSupported } from '../src/hooks/use-native-circle-call';
@@ -60,15 +60,30 @@ interface GlobalIncomingCallPayload {
 function RootNavigator() {
   const router = useRouter();
   const segments = useSegments();
+  const globalParams = useGlobalSearchParams<{ code?: string }>();
   const insets = useSafeAreaInsets();
-  const { user, isAuthenticated, isLoading, initAuth, logout } = useAuthStore();
+  const { user, isAuthenticated, isLoading, pendingRedirect, setPendingRedirect, initAuth, logout } = useAuthStore();
   const { colors, resolvedTheme, uiStyle, initTheme } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
+  const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
   const setActiveCircleId = useCircleStore((s) => s.setActiveCircleId);
+  const entryRedirectConsumed = useCircleStore((s) => s.entryRedirectConsumed);
+  const consumeEntryRedirect = useCircleStore((s) => s.consumeEntryRedirect);
   const revokedCircleNotice = useCircleStore((s) => s.revokedCircleNotice);
   const setRevokedCircleNotice = useCircleStore((s) => s.setRevokedCircleNotice);
   const segmentsRef = useRef(segments);
   segmentsRef.current = segments;
+
+  const [isBiometricLocked, setIsBiometricLocked] = useState(false);
+
+  const { data: myCircles = [], isLoading: isLoadingCircles } = useMyCirclesQuery({
+    enabled:
+      isAuthenticated &&
+      !isLoading &&
+      !isBiometricLocked &&
+      !entryRedirectConsumed &&
+      !pendingRedirect,
+  });
 
   useCircleMembershipRealtime({
     isInCircleScreen: () =>
@@ -83,7 +98,6 @@ function RootNavigator() {
   const isDark = resolvedTheme === 'dark';
   const glassTheme = getGlassTheme(isDark, uiStyle);
 
-  const [isBiometricLocked, setIsBiometricLocked] = useState(false);
   const [hasCheckedBiometrics, setHasCheckedBiometrics] = useState(false);
   const [globalIncomingCall, setGlobalIncomingCall] =
     useState<GlobalIncomingCallPayload | null>(null);
@@ -182,19 +196,73 @@ function RootNavigator() {
   }, [isAuthenticated, isLoading, hasCheckedBiometrics, t.auth.biometricPrompt]);
 
   useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      queryClient.clear();
+    }
+  }, [isAuthenticated, isLoading]);
+
+  useEffect(() => {
     if (isLoading || isBiometricLocked) return;
 
     const inAuthGroup = segments[0] === '(auth)';
     const isRoot = !segments[0] || (segments[0] as string) === 'index';
 
     if (!isAuthenticated && !inAuthGroup) {
-      // Redirect to login if user is not authenticated and not in auth screens
+      // Preserve invite-link target when redirecting unauthenticated user to login
+      if (
+        (segments[0] as string) === 'join' &&
+        typeof globalParams.code === 'string' &&
+        globalParams.code.trim()
+      ) {
+        setPendingRedirect(`/join/${encodeURIComponent(globalParams.code.trim())}`);
+      }
       router.replace('/(auth)/login');
-    } else if (isAuthenticated && (inAuthGroup || isRoot)) {
-      // Redirect to main tabs if authenticated and currently in auth screens or at root
-      router.replace('/(tabs)');
+      return;
     }
-  }, [isAuthenticated, isLoading, isBiometricLocked, segments, router]);
+
+    if (isAuthenticated) {
+      if (pendingRedirect && (inAuthGroup || isRoot)) {
+        const target = pendingRedirect;
+        setPendingRedirect(null);
+        consumeEntryRedirect();
+        router.replace(target as any);
+        return;
+      }
+
+      if (!entryRedirectConsumed && (inAuthGroup || isRoot)) {
+        if (isLoadingCircles) return;
+        consumeEntryRedirect();
+        if (myCircles.length > 0) {
+          setActiveCircle(myCircles[0]);
+          router.replace({
+            pathname: '/circle/[id]' as any,
+            params: { id: myCircles[0].id, tab: 'chat' },
+          });
+        } else {
+          router.replace('/(tabs)' as any);
+        }
+        return;
+      }
+
+      if (entryRedirectConsumed && (inAuthGroup || isRoot)) {
+        router.replace('/(tabs)' as any);
+      }
+    }
+  }, [
+    isAuthenticated,
+    isLoading,
+    isBiometricLocked,
+    segments,
+    globalParams.code,
+    pendingRedirect,
+    setPendingRedirect,
+    entryRedirectConsumed,
+    consumeEntryRedirect,
+    isLoadingCircles,
+    myCircles,
+    setActiveCircle,
+    router,
+  ]);
 
   const handleRetryBiometrics = async () => {
     const success = await authenticateWithBiometrics(t.auth.biometricPrompt);

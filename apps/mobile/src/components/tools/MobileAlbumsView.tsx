@@ -6,6 +6,7 @@ import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessErr
 import { MomentVideoPlayer } from '../moment/MomentVideoPlayer';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
 import { MobilePreviewSave, savePreviewFile, savePreviewPhotos } from '../ui/MobilePreviewAttachment';
+import { Avatar } from '../ui/Avatar';
 import { SvgUri } from 'react-native-svg';
 import React, { useDeferredValue, useState, useEffect, useMemo, useRef } from 'react';
 import { webUserRadius } from '../ui/control-styles';
@@ -94,15 +95,17 @@ function formatUploadDate(timestamp: string | null | undefined, locale: string) 
 
 function MediaUploaderAvatar({ name, uri, inline = false }: { name: string; uri?: string | null; inline?: boolean }) {
   const colors = useThemeStore((state) => state.colors);
-  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const size = inline ? 26 : 18;
   return (
-    <View style={[previewStyles.avatar, !inline && previewStyles.gridAvatar, { backgroundColor: colors.surface, borderColor: colors.surface }]}>
-      {uri && uri !== failedUri ? (
-        <Image source={{ uri }} style={previewStyles.avatarImage} onError={() => setFailedUri(uri)} />
-      ) : (
-        <Text style={{ color: colors.text, fontWeight: '700', fontSize: inline ? undefined : 9 }}>{Array.from(name.trim())[0]?.toUpperCase()}</Text>
-      )}
-    </View>
+    <Avatar
+      name={name}
+      src={uri}
+      size={size}
+      style={[
+        !inline && previewStyles.gridAvatar,
+        { borderWidth: 1, borderColor: colors.surface },
+      ]}
+    />
   );
 }
 
@@ -156,9 +159,7 @@ function HubRowMenuButton({
 }
 
 const previewStyles = StyleSheet.create({
-  gridAvatar: { position: 'absolute', top: 5, left: 5, width: 18, height: 18, borderRadius: 9 },
-  avatar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarImage: { width: '100%', height: '100%' },
+  gridAvatar: { position: 'absolute', top: 5, left: 5 },
   photoViewport: { flex: 1, width: '100%' },
   senderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   senderText: { flex: 1, minWidth: 0, gap: 3 },
@@ -777,12 +778,13 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
   // Extract unique senders
   const uniqueSenders = useMemo(() => {
-    const map = new Map<string, { id: string; name: string }>();
+    const map = new Map<string, { id: string; name: string; avatarUrl: string | null }>();
     circleMembers?.forEach((member) => {
       const user = member.user;
       if (user?.id) map.set(user.id, {
         id: user.id,
         name: user.profile?.displayName || member.nickname || t.collab.memberDefault,
+        avatarUrl: user.profile?.avatarUrl ?? null,
       });
     });
     albums.forEach((alb) => {
@@ -791,6 +793,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         map.set(u.id, {
           id: u.id,
           name: u.profile?.displayName || t.collab.memberDefault,
+          avatarUrl: map.get(u.id)?.avatarUrl ?? u.profile?.avatarUrl ?? null,
         });
       }
     });
@@ -800,6 +803,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         map.set(u.id, {
           id: u.id,
           name: u.profile?.displayName || t.collab.memberDefault,
+          avatarUrl: map.get(u.id)?.avatarUrl ?? u.profile?.avatarUrl ?? null,
         });
       }
     });
@@ -809,6 +813,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         map.set(u.id, {
           id: u.id,
           name: u.profile?.displayName || t.collab.memberDefault,
+          avatarUrl: map.get(u.id)?.avatarUrl ?? u.profile?.avatarUrl ?? null,
         });
       }
     });
@@ -818,6 +823,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         map.set(u.id, {
           id: u.id,
           name: u.profile?.displayName || t.collab.memberDefault,
+          avatarUrl: map.get(u.id)?.avatarUrl ?? u.profile?.avatarUrl ?? null,
         });
       }
     });
@@ -826,18 +832,23 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
   // Extract senders in current Album
   const albumSenders = useMemo(() => {
-    const map = new Map<string, { id: string; name: string }>();
+    const map = new Map<string, { id: string; name: string; avatarUrl: string | null }>();
+    const memberAvatars = new Map<string, string | null>();
+    circleMembers?.forEach((m) => {
+      if (m.user?.id) memberAvatars.set(m.user.id, m.user.profile?.avatarUrl ?? null);
+    });
     (selectedAlbum?.photos || []).forEach((p) => {
       const u = p.uploader?.user;
       if (u?.id) {
         map.set(u.id, {
           id: u.id,
           name: u.profile?.displayName || t.collab.memberDefault,
+          avatarUrl: memberAvatars.get(u.id) ?? u.profile?.avatarUrl ?? null,
         });
       }
     });
     return Array.from(map.values());
-  }, [selectedAlbum, t]);
+  }, [selectedAlbum, circleMembers, t]);
 
   // Filtered Albums in Hub
   const filteredAlbums = useMemo(() => {
@@ -2157,20 +2168,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                               }}
                             >
                               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                                <View
-                                  style={{
-                                    width: 26,
-                                    height: 26,
-                                    borderRadius: 13,
-                                    backgroundColor: isDark ? 'rgba(13,148,136,0.2)' : 'rgba(13,148,136,0.1)',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                  }}
-                                >
-                                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
-                                    {sender.name.charAt(0).toUpperCase()}
-                                  </Text>
-                                </View>
+                                <Avatar name={sender.name} src={sender.avatarUrl} size={26} />
                                 <Text
                                   style={{
                                     fontSize: 13,
@@ -3013,20 +3011,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                             }}
                           >
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                              <View
-                                style={{
-                                  width: 26,
-                                  height: 26,
-                                  borderRadius: 13,
-                                  backgroundColor: isDark ? 'rgba(13,148,136,0.2)' : 'rgba(13,148,136,0.1)',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                }}
-                              >
-                                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
-                                  {sender.name.charAt(0).toUpperCase()}
-                                </Text>
-                              </View>
+                              <Avatar name={sender.name} src={sender.avatarUrl} size={26} />
                               <Text
                                 style={{
                                   fontSize: 13,

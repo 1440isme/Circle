@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { AuthResponseData, AuthTokens, AuthUserData } from '@circle/types';
 import { clearAuthStorage, getStoredTokens, getStoredUser, saveTokens, saveUser } from '../lib/auth-storage';
 import { getCurrentUserApi, logoutApi } from '../lib/auth';
+import { useCircleStore } from './circle.store';
 
 interface AuthState {
   user: AuthUserData | null;
@@ -22,6 +23,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setAuth: (user: AuthUserData, tokens: AuthTokens) => {
     saveTokens(tokens);
     saveUser(user);
+    useCircleStore.getState().resetEntryRedirect();
     set({
       user,
       isAuthenticated: true,
@@ -35,6 +37,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ user, isAuthenticated: true, isLoading: false });
     } else {
       clearAuthStorage();
+      useCircleStore.getState().setActiveCircle(null);
+      useCircleStore.getState().resetEntryRedirect();
       set({ user: null, isAuthenticated: false, isLoading: false });
     }
   },
@@ -47,6 +51,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await logoutApi();
     } finally {
       clearAuthStorage();
+      useCircleStore.getState().setActiveCircle(null);
+      useCircleStore.getState().resetEntryRedirect();
       set({
         user: null,
         isAuthenticated: false,

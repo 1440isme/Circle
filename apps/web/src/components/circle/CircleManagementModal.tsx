@@ -85,12 +85,7 @@ import {
 import { ConfirmModal } from '../ui/ConfirmModal';
 import { ClearChatModal } from '../chat/ClearChatModal';
 import { CircleMemberPicker } from './CircleMemberPicker';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+import { Avatar } from '../ui/Avatar';
 
 type TabType = 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports';
 type MembersSubTab = 'roster' | 'requests';
@@ -801,13 +796,7 @@ export const CircleManagementModal: React.FC = () => {
               {t.nav.circleSettings}
             </h2>
             <div className="flex items-center gap-3 mt-3 p-2 rounded-xl bg-white/60 dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-circle-primary/10 text-circle-sage dark:text-circle-dark-primary font-bold text-xs uppercase overflow-hidden">
-                {formAvatar ? (
-                  <img src={formAvatar} alt={activeCircle.name} className="h-full w-full object-cover" />
-                ) : (
-                  activeCircle.name.slice(0, 2).toUpperCase()
-                )}
-              </div>
+              <Avatar name={activeCircle.name} src={formAvatar || activeCircle.avatarUrl} size={36} variant="circle" />
               <div className="min-w-0 flex-1">
                 <h3 className="text-xs font-bold text-circle-charcoal dark:text-white truncate">
                   {activeCircle.name}
@@ -910,13 +899,7 @@ export const CircleManagementModal: React.FC = () => {
                       /* VIEW MODE: Clean Profile Header */
                       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
                         {/* Avatar Display */}
-                        <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal font-bold text-xl uppercase overflow-hidden shadow-sm">
-                          {formAvatar ? (
-                            <img src={formAvatar} alt={activeCircle.name} className="h-full w-full object-cover" />
-                          ) : (
-                            activeCircle.name.slice(0, 2).toUpperCase()
-                          )}
-                        </div>
+                        <Avatar name={activeCircle.name} src={formAvatar || activeCircle.avatarUrl} size={80} variant="circle" className="shadow-sm" />
 
                         {/* Info & Pencil Action */}
                         <div className="min-w-0 flex-1 text-center sm:text-left space-y-1">
@@ -949,19 +932,8 @@ export const CircleManagementModal: React.FC = () => {
                         {/* Visual Avatar Editor */}
                         <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-white/60 dark:bg-circle-dark-canvas/60 border border-circle-hairline dark:border-circle-dark-hairline">
                           <div className="relative group">
-                            <div className="relative flex h-20 w-20 items-center justify-center rounded-full border-2 border-circle-primary/40 bg-circle-wash dark:bg-circle-dark-elevated shadow-md overflow-hidden">
-                              {formAvatar ? (
-                                <img
-                                  src={formAvatar}
-                                  alt={formName || activeCircle.name}
-                                  className="h-full w-full object-cover"
-                                  onError={() => setFormAvatar('')}
-                                />
-                              ) : (
-                                <span className="text-xl font-bold text-circle-charcoal dark:text-circle-dark-text">
-                                  {getInitials(formName || activeCircle.name)}
-                                </span>
-                              )}
+                            <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-circle-primary/40 bg-circle-wash dark:bg-circle-dark-elevated shadow-md overflow-hidden">
+                              <Avatar name={formName || activeCircle.name} src={formAvatar} size={76} variant="circle" />
 
                               {isUploadingMedia && (
                                 <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -1237,20 +1209,13 @@ export const CircleManagementModal: React.FC = () => {
                         const realDisplayName = m.user?.profile?.displayName || m.user?.email?.split('@')[0] || t.auth.member;
                         const hasNickname = Boolean(m.nickname && m.nickname.trim().length > 0);
                         const displayTitle = hasNickname ? m.nickname : realDisplayName;
-                        const initials = getInitials(displayTitle || realDisplayName);
                         const isEditingThis = editingMemberId === m.id;
 
                         return (
                           <div key={m.id} className="py-3.5 flex flex-col gap-2">
                             <div className="flex items-center justify-between gap-3">
                               <div className="flex items-center gap-3 min-w-0">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal text-xs font-bold shadow-sm flex-shrink-0 overflow-hidden">
-                                  {m.user?.profile?.avatarUrl ? (
-                                    <img src={m.user.profile.avatarUrl} alt={displayTitle || 'Member'} className="h-full w-full object-cover" />
-                                  ) : (
-                                    initials
-                                  )}
-                                </div>
+                                <Avatar name={realDisplayName} src={m.user?.profile?.avatarUrl} size={40} />
                                 <div className="min-w-0 flex-1">
                                   {isEditingThis ? (
                                     <div className="flex items-center gap-1.5 flex-wrap py-0.5">
@@ -1366,18 +1331,11 @@ export const CircleManagementModal: React.FC = () => {
                         {joinRequests.map((req) => {
                           const requesterName =
                             req.user?.profile?.displayName || req.user?.email?.split('@')[0] || t.auth.member;
-                          const reqInitials = getInitials(requesterName);
 
                           return (
                             <div key={req.id} className="py-3 flex items-center justify-between gap-3">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-circle-charcoal dark:bg-circle-dark-elevated text-white text-xs font-bold overflow-hidden">
-                                  {req.user?.profile?.avatarUrl ? (
-                                    <img src={req.user.profile.avatarUrl} alt={requesterName || 'Requester'} className="h-full w-full object-cover" />
-                                  ) : (
-                                    reqInitials
-                                  )}
-                                </div>
+                                <Avatar name={requesterName} src={req.user?.profile?.avatarUrl} size={36} />
                                 <div className="min-w-0">
                                   <h5 className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
                                     {requesterName}
@@ -1631,18 +1589,11 @@ export const CircleManagementModal: React.FC = () => {
                               filteredMuteMembers.map((m) => {
                                 const isMuted = mutedMemberIds.includes(m.userId);
                                 const memberName = m.nickname || m.user?.profile?.displayName || m.user?.email?.split('@')[0] || t.auth.member;
-                                const initials = getInitials(memberName);
 
                                 return (
                                   <div key={m.id} className="pt-2 pb-1.5 flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-2.5 min-w-0">
-                                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-circle-charcoal text-white text-[11px] font-bold overflow-hidden">
-                                        {m.user?.profile?.avatarUrl ? (
-                                          <img src={m.user.profile.avatarUrl} alt={memberName} className="h-full w-full object-cover" />
-                                        ) : (
-                                          initials
-                                        )}
-                                      </div>
+                                      <Avatar name={memberName} src={m.user?.profile?.avatarUrl} size={28} />
                                       <span className="text-xs font-semibold text-circle-charcoal dark:text-white truncate">
                                         {memberName}
                                       </span>

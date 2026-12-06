@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Compass, Users, ArrowRight, Trophy } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChatActivityCard } from './ChatActivityCard';
+import { Avatar } from '../ui/Avatar';
 import { LiveWheelMessagePayload, LiveWheelSession } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useJoinLiveWheelMutation } from '../../hooks/use-circle-tools';
@@ -89,17 +90,12 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
   );
   const activityLog = (
     <div className="flex items-center justify-center gap-2 text-[11px] leading-snug text-circle-slate dark:text-circle-dark-muted">
-      {payload.creatorAvatar ? (
-        <img
-          src={payload.creatorAvatar}
-          alt={payload.creatorName}
-          className="h-6 w-6 shrink-0 rounded-full object-cover"
-        />
-      ) : (
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-circle-primary/15 text-[10px] font-semibold text-circle-sage dark:text-circle-primary">
-          {payload.creatorName?.charAt(0) || 'U'}
-        </span>
-      )}
+      <Avatar
+        name={payload.creatorName}
+        src={payload.creatorAvatar}
+        size={24}
+        variant="user"
+      />
       <span>
         <strong className="font-semibold text-circle-charcoal dark:text-circle-dark-text">
           {payload.creatorName}
@@ -151,17 +147,14 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
             <div className="flex items-center gap-1.5">
               <div className="flex -space-x-2 overflow-hidden py-1">
                 {participants.slice(0, 5).map((p, idx) => (
-                  <div
+                  <Avatar
                     key={p.userId || idx}
-                    className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-circle-primary/15 text-[10px] font-semibold text-circle-sage dark:border-circle-dark-surface dark:text-circle-primary"
-                    title={p.displayName}
-                  >
-                    {p.avatarUrl ? (
-                      <img src={p.avatarUrl} alt={p.displayName} className="w-full h-full object-cover" />
-                    ) : (
-                      p.displayName?.charAt(0) || 'U'
-                    )}
-                  </div>
+                    name={p.displayName}
+                    src={p.avatarUrl}
+                    size={28}
+                    variant="user"
+                    className="border-2 border-white dark:border-circle-dark-surface"
+                  />
                 ))}
               </div>
               {participantsCount > 5 && (

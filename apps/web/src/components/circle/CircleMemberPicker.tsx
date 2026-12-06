@@ -6,6 +6,7 @@ import { PublicUserEntity } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuth } from '../../context/AuthContext';
 import { searchPublicUsersApi } from '../../lib/auth';
+import { Avatar } from '../ui/Avatar';
 
 const getRecentSearchesKey = (userId?: string) =>
   userId ? `circle_recent_user_searches_${userId}` : 'circle_recent_user_searches';
@@ -238,17 +239,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-circle-primary/20 text-circle-sage dark:text-circle-primary text-xs font-bold overflow-hidden">
-                      {candidate.avatarUrl ? (
-                        <img
-                          src={candidate.avatarUrl}
-                          alt={candidate.displayName}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        candidate.displayName.slice(0, 2).toUpperCase()
-                      )}
-                    </div>
+                    <Avatar name={candidate.displayName} src={candidate.avatarUrl} size={32} variant="user" />
                     <div className="truncate">
                       <p className="text-xs font-semibold truncate">
                         {candidate.displayName}
@@ -300,17 +291,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-circle-primary/20 text-circle-sage dark:text-circle-primary text-xs font-bold overflow-hidden">
-                      {candidate.avatarUrl ? (
-                        <img
-                          src={candidate.avatarUrl}
-                          alt={candidate.displayName}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        candidate.displayName.slice(0, 2).toUpperCase()
-                      )}
-                    </div>
+                    <Avatar name={candidate.displayName} src={candidate.avatarUrl} size={32} variant="user" />
                     <div className="truncate">
                       <p className="text-xs font-semibold truncate">
                         {candidate.displayName}

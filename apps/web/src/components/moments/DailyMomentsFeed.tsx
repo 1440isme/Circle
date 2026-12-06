@@ -43,6 +43,7 @@ import { FullEmojiPickerModal } from '@/components/ui/FullEmojiPickerModal';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { NoticeBanner } from '@/components/ui/NoticeBanner';
+import { Avatar } from '@/components/ui/Avatar';
 import { IconButton } from '@/components/ui/IconButton';
 import { TextInput } from '@/components/ui/TextInput';
 
@@ -421,17 +422,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                               : 'hover:bg-circle-wash dark:hover:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text'
                           }`}
                         >
-                          {member.avatarUrl ? (
-                            <img
-                              src={member.avatarUrl}
-                              alt={member.name}
-                              className="h-7 w-7 rounded-full object-cover shrink-0"
-                            />
-                          ) : (
-                            <div className="h-7 w-7 rounded-full bg-circle-primary/15 text-circle-primary flex items-center justify-center text-[11px] font-bold shrink-0">
-                              {member.name.slice(0, 2).toUpperCase()}
-                            </div>
-                          )}
+                          <Avatar name={member.name} src={member.avatarUrl} size={28} variant="user" />
                           <div className="flex-1 min-w-0">
                             <div className="truncate font-semibold">{member.name}</div>
                           </div>
@@ -453,7 +444,6 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
               {filteredMoments.map((moment) => {
                 const authorName = moment.author?.profile?.displayName || t.moments.defaultFriendName;
                 const authorAvatar = moment.author?.profile?.avatarUrl;
-                const authorInitial = authorName.slice(0, 2).toUpperCase();
                 const isAuthor = moment.authorId === user?.id;
                 const momentCircleId = getVisibleCircleId(moment);
                 const reportCircleId = !isAuthor && user ? momentCircleId : undefined;
@@ -480,17 +470,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                       {/* Author Info Bar (Padded) */}
                       <div className="flex items-center justify-between gap-2 px-2">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="h-10 w-10 rounded-full bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas font-bold text-xs flex items-center justify-center overflow-hidden shadow-sm shrink-0">
-                            {authorAvatar ? (
-                              <img
-                                src={authorAvatar}
-                                alt={authorName}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              authorInitial
-                            )}
-                          </div>
+                          <Avatar name={authorName} src={authorAvatar} size={40} variant="user" className="shadow-sm" />
                           <div className="min-w-0">
                             <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
                               {authorName}
@@ -665,17 +645,13 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                                       className="relative inline-block"
                                       style={{ zIndex: 10 - idx }}
                                     >
-                                      <div className="h-6 w-6 rounded-full border-2 border-white dark:border-circle-dark-surface bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas text-[9px] font-bold flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
-                                        {r.user?.avatarUrl ? (
-                                          <img
-                                            src={r.user.avatarUrl}
-                                            alt={r.user.displayName}
-                                            className="h-full w-full object-cover"
-                                          />
-                                        ) : (
-                                          <span>{r.user?.displayName?.slice(0, 2).toUpperCase() || t.moments.defaultFriendName.slice(0, 1).toUpperCase()}</span>
-                                        )}
-                                      </div>
+                                      <Avatar
+                                        name={r.user?.displayName || t.moments.defaultFriendName}
+                                        src={r.user?.avatarUrl}
+                                        size={24}
+                                        variant="user"
+                                        className="border-2 border-white dark:border-circle-dark-surface shadow-sm"
+                                      />
                                       <div className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline flex items-center justify-center shadow-xs overflow-hidden">
                                         <Emoji emoji={r.emoji} size={10} />
                                       </div>

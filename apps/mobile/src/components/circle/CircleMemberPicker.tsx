@@ -7,6 +7,7 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
 import { Search, Check, X, UserPlus, History } from 'lucide-react-native';
 import { PublicUserEntity } from '@circle/types';
@@ -18,12 +19,6 @@ import { searchPublicUsersApi } from '../../services/api';
 
 const getRecentSearchesKey = (userId?: string) =>
   userId ? `circle_recent_user_searches_${userId}` : 'circle_recent_user_searches';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 export interface CircleMemberPickerProps {
   selectedUsers: PublicUserEntity[];
@@ -245,11 +240,12 @@ export function CircleMemberPicker({
                   ]}
                 >
                   <View style={styles.friendLeft}>
-                    <View style={[styles.avatarPlaceholder, { backgroundColor: colors.wash }]}>
-                      <Text style={[styles.avatarText, { color: colors.sage }]}>
-                        {getInitials(candidate.displayName)}
-                      </Text>
-                    </View>
+                    <Avatar
+                      name={candidate.displayName}
+                      src={candidate.avatarUrl}
+                      size={36}
+                      variant="user"
+                    />
                     <View style={styles.friendInfo}>
                       <Text numberOfLines={1} style={[styles.friendName, { color: colors.text }]}>
                         {candidate.displayName}
@@ -309,11 +305,12 @@ export function CircleMemberPicker({
                   ]}
                 >
                   <View style={styles.friendLeft}>
-                    <View style={[styles.avatarPlaceholder, { backgroundColor: colors.wash }]}>
-                      <Text style={[styles.avatarText, { color: colors.sage }]}>
-                        {getInitials(candidate.displayName)}
-                      </Text>
-                    </View>
+                    <Avatar
+                      name={candidate.displayName}
+                      src={candidate.avatarUrl}
+                      size={36}
+                      variant="user"
+                    />
                     <View style={styles.friendInfo}>
                       <Text numberOfLines={1} style={[styles.friendName, { color: colors.text }]}>
                         {candidate.displayName}
@@ -429,17 +426,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
-  },
-  avatarPlaceholder: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 13,
-    fontWeight: '700',
   },
   friendInfo: {
     flex: 1,

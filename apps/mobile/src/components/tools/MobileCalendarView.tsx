@@ -23,9 +23,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
-  Image,
   Animated,
 } from 'react-native';
+import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -4459,26 +4459,17 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     <View style={styles.detailRsvpAvatarsRowClean}>
                       {(detailEvent.rsvps || []).slice(0, 7).map((r, rIdx) => {
                         const isMe = r.userId === user?.id;
-                        const dName = isMe
-                          ? getUiExt(locale).you
-                          : r.user?.profile?.displayName || (getUiExt(locale).m);
-                        const avUrl = r.user?.profile?.avatarUrl;
+                        const avName = r.user?.profile?.displayName || (isMe ? user?.profile?.displayName : undefined);
+                        const avUrl = r.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : undefined);
 
                         return (
-                          <View
+                          <Avatar
                             key={r.id || r.userId || rIdx}
+                            name={avName}
+                            src={avUrl}
+                            size={22}
                             style={[styles.detailRsvpAvatarWrap, { marginLeft: rIdx === 0 ? 0 : -6 }]}
-                          >
-                            {avUrl ? (
-                              <Image source={{ uri: avUrl }} style={styles.detailRsvpAvatarImg} />
-                            ) : (
-                              <View style={styles.detailRsvpAvatarFallback}>
-                                <Text style={styles.detailRsvpAvatarInitial}>
-                                  {dName.charAt(0).toUpperCase()}
-                                </Text>
-                              </View>
-                            )}
-                          </View>
+                          />
                         );
                       })}
                       {(detailEvent.rsvps || []).length > 7 && (
@@ -4884,21 +4875,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         : isMe
                           ? getUiExt(locale).me2
                           : getUiExt(locale).member2);
-                    const avUrl = r.user?.profile?.avatarUrl;
+                    const avUrl = r.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : undefined);
+                    const avName = r.user?.profile?.displayName || (isMe ? user?.profile?.displayName : undefined);
 
                     return (
                       <View key={r.id || r.userId || idx} style={[styles.detailAttendeeRow, isDark && { borderBottomColor: colors.hairline }]}>
-                        <View style={styles.detailAttendeeAvatarWrap}>
-                          {avUrl ? (
-                            <Image source={{ uri: avUrl }} style={styles.detailAttendeeAvatarImg} />
-                          ) : (
-                            <View style={styles.detailAttendeeAvatarFallback}>
-                              <Text style={styles.detailAttendeeAvatarInitial}>
-                                {dName.charAt(0).toUpperCase()}
-                              </Text>
-                            </View>
-                          )}
-                        </View>
+                        <Avatar name={avName} src={avUrl} size={34} />
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.detailAttendeeName, isDark && { color: colors.text }]}>
                             {dName} {isMe && (getUiExt(locale).me3)}
@@ -7126,29 +7108,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: MOBILE_PALETTE.surfaceSubtle,
   },
-  detailAttendeeAvatarWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    overflow: 'hidden',
-    backgroundColor: MOBILE_PALETTE.borderLight,
-  },
-  detailAttendeeAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  detailAttendeeAvatarFallback: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: CircleColors.light.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailAttendeeAvatarInitial: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: MOBILE_PALETTE.white,
-  },
   detailAttendeeName: {
     fontSize: 14,
     fontWeight: '600',
@@ -7668,25 +7627,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: MOBILE_PALETTE.white,
     overflow: 'hidden',
-    backgroundColor: MOBILE_PALETTE.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  detailRsvpAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  detailRsvpAvatarFallback: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: CircleColors.light.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailRsvpAvatarInitial: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: MOBILE_PALETTE.white,
   },
   detailRsvpAvatarMoreWrap: {
     backgroundColor: MOBILE_PALETTE.surfaceSubtle,

@@ -48,6 +48,9 @@ interface CircleState {
   closeSystemSettings: () => void;
   revokedCircleNotice: { circleId: string; circleName?: string } | null;
   setRevokedCircleNotice: (notice: { circleId: string; circleName?: string } | null) => void;
+  entryRedirectConsumed: boolean;
+  consumeEntryRedirect: () => void;
+  resetEntryRedirect: () => void;
 }
 
 export const useCircleStore = create<CircleState>((set) => ({
@@ -78,6 +81,9 @@ export const useCircleStore = create<CircleState>((set) => ({
   setActivePlanningSheetId: (sheetId) => set({ activePlanningSheetId: sheetId }),
   revokedCircleNotice: null,
   setRevokedCircleNotice: (notice) => set({ revokedCircleNotice: notice }),
+  entryRedirectConsumed: false,
+  consumeEntryRedirect: () => set({ entryRedirectConsumed: true }),
+  resetEntryRedirect: () => set({ entryRedirectConsumed: false }),
   setActiveCircle: (circle) => {
     set((state) => {
       if (!circle) {

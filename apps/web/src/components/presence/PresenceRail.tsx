@@ -40,12 +40,7 @@ import {
 import { MemberRole, CallType, CallStatus } from '@circle/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSocket } from '../../lib/socket';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+import { Avatar } from '../ui/Avatar';
 
 export const PresenceRail: React.FC = () => {
   const router = useRouter();
@@ -204,7 +199,6 @@ export const PresenceRail: React.FC = () => {
   );
 
   const displayName = user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;
-  const initials = getInitials(displayName);
   const roleLabel = user?.globalRole === 'ADMIN' ? t.auth.admin : t.auth.member;
 
   if (!activeCircle) {
@@ -247,7 +241,6 @@ export const PresenceRail: React.FC = () => {
               const rawName =
                 m.user?.profile?.displayName || m.user?.email?.split('@')[0] || t.auth.member;
               const cleanName = rawName.replace(/\s*\(\(?[^)]*\)?\)\s*$/, '').trim() || rawName;
-              const memberInitials = getInitials(cleanName);
               const isOnline = isUserOnline(m.userId) || m.userId === user?.id;
               const isMe = m.userId === user?.id;
 
@@ -258,9 +251,12 @@ export const PresenceRail: React.FC = () => {
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="relative shrink-0">
-                      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal text-[10px] font-bold">
-                        {memberInitials}
-                      </div>
+                      <Avatar
+                        name={cleanName}
+                        src={m.user?.profile?.avatarUrl}
+                        size={28}
+                        variant="user"
+                      />
                       <span
                         className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-white dark:ring-circle-dark-surface ${
                           isOnline ? 'bg-emerald-500' : 'bg-circle-slate/40 dark:bg-circle-dark-muted/40'
@@ -389,14 +385,19 @@ export const PresenceRail: React.FC = () => {
                     matchedMember?.user?.email?.split('@')[0] ||
                     p.member?.user?.email?.split('@')[0] ||
                     t.calls.memberDefault;
+                  const pAvatar =
+                    matchedMember?.user?.profile?.avatarUrl ||
+                    p.member?.user?.profile?.avatarUrl;
                   return (
-                    <div
+                    <Avatar
                       key={p.id}
+                      name={pName}
+                      src={pAvatar}
+                      size={24}
+                      variant="user"
                       title={pName}
-                      className="flex h-6 w-6 items-center justify-center rounded-full bg-circle-primary text-circle-charcoal text-[9px] font-bold ring-2 ring-white dark:ring-circle-dark-surface shadow-xs"
-                    >
-                      {getInitials(pName)}
-                    </div>
+                      className="ring-2 ring-white dark:ring-circle-dark-surface shadow-xs"
+                    />
                   );
                 })}
                 {activeParticipants.length > 4 && (
@@ -549,7 +550,6 @@ export const PresenceRail: React.FC = () => {
               const isMe = loc.member?.userId === user?.id;
               const name = loc.member?.user?.profile?.displayName || t.collab.memberDefault;
               const avatar = loc.member?.user?.profile?.avatarUrl;
-              const initials = name.substring(0, 2).toUpperCase();
 
               return (
                 <div
@@ -562,12 +562,8 @@ export const PresenceRail: React.FC = () => {
                   className="rounded-xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 p-2 hover:border-circle-primary/50 transition-all cursor-pointer group flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <div className="relative w-7 h-7 rounded-full overflow-hidden bg-circle-primary/20 text-circle-sage dark:text-circle-primary font-bold text-[9px] flex items-center justify-center shrink-0">
-                      {avatar ? (
-                        <img src={avatar} alt="avatar" className="w-full h-full object-cover" />
-                      ) : (
-                        <span>{initials}</span>
-                      )}
+                    <div className="relative shrink-0">
+                      <Avatar name={name} src={avatar} size={28} variant="user" />
                       <span className="absolute bottom-0 right-0 w-1.5 h-1.5 rounded-full bg-circle-primary ring-1 ring-white dark:ring-circle-dark-surface" />
                     </div>
                     <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-sage dark:group-hover:text-circle-primary truncate">

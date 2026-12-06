@@ -20,6 +20,7 @@ interface CircleState {
   manageActiveTab: CircleManageTab;
   clearChatRequested: boolean;
   revokedCircleNotice: { circleId: string; circleName?: string } | null;
+  entryRedirectConsumed: boolean;
   setActiveCircleId: (id: string | null) => void;
   setActiveCircle: (circle: CircleEntity | null) => void;
   setAddCircleModalVisible: (open: boolean) => void;
@@ -34,6 +35,8 @@ interface CircleState {
   openSystemSettings: (tab?: 'appearance' | 'security' | 'sessions' | 'language' | 'help', moderationCaseId?: string | null) => void;
   closeSystemSettings: () => void;
   setRevokedCircleNotice: (notice: { circleId: string; circleName?: string } | null) => void;
+  consumeEntryRedirect: () => void;
+  resetEntryRedirect: () => void;
 }
 
 export const useCircleStore = create<CircleState>((set) => ({
@@ -47,6 +50,7 @@ export const useCircleStore = create<CircleState>((set) => ({
   manageActiveTab: 'menu',
   clearChatRequested: false,
   revokedCircleNotice: null,
+  entryRedirectConsumed: false,
   setActiveCircleId: (id) => set({ activeCircleId: id }),
   setActiveCircle: (circle) =>
     set({
@@ -67,4 +71,6 @@ export const useCircleStore = create<CircleState>((set) => ({
     set({ systemSettingsSubView: tab, focusedModerationCaseId: moderationCaseId }),
   closeSystemSettings: () => set({ systemSettingsSubView: null, focusedModerationCaseId: null }),
   setRevokedCircleNotice: (notice) => set({ revokedCircleNotice: notice }),
+  consumeEntryRedirect: () => set({ entryRedirectConsumed: true }),
+  resetEntryRedirect: () => set({ entryRedirectConsumed: false }),
 }));

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Image, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Users, Lock, Globe, CheckCircle2, Clock, AlertCircle, X } from 'lucide-react-native';
 import { extractInviteCode } from '@circle/shared';
 import { Text } from '../../src/components/ui/UserTypography';
+import { Avatar } from '../../src/components/ui/Avatar';
 import { useThemeStore } from '../../src/stores/theme.store';
 import { useLanguageStore } from '../../src/stores/language.store';
 import {
@@ -91,16 +92,13 @@ export default function JoinCircleByLinkScreen() {
 
         {status === 'ready' && !isLoadingPreview && !resolvedError && (
           <>
-            {preview?.avatarUrl ? (
-              <Image
-                source={{ uri: preview.avatarUrl }}
-                style={[styles.avatarImg, { borderColor: colors.hairline }]}
-              />
-            ) : (
-              <View style={[styles.iconCircle, { backgroundColor: `${colors.primary}18` }]}>
-                <Users size={26} color={colors.primary} />
-              </View>
-            )}
+            <Avatar
+              name={preview?.name}
+              src={preview?.avatarUrl}
+              size={64}
+              variant="circle"
+              style={{ borderWidth: 1, borderColor: colors.hairline }}
+            />
 
             <Text style={[styles.title, { color: colors.text }]}>
               {preview?.name || t.circle.joinCircleBtn}
@@ -234,12 +232,6 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  avatarImg: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 1,
   },
   title: {
     fontSize: 18,

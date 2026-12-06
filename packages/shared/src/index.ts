@@ -48,3 +48,4 @@ export * from './utils/circle-capacity';
 export * from './utils/circle-invite';
 
 export * from './utils/moment-api';
+export * from './utils/avatar';

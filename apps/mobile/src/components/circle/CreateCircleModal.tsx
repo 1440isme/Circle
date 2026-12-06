@@ -480,17 +480,6 @@ const styles = StyleSheet.create({
     gap: 10,
     flex: 1,
   },
-  avatarPlaceholder: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
   friendInfo: {
     flex: 1,
   },

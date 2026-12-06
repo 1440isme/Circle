@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Link2, ChevronRight } from 'lucide-react';
 import { useCircleStore } from '@/stores/circle.store';
@@ -9,42 +9,70 @@ import { useLanguageStore } from '@/stores/language.store';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { LoadingIndicator } from '@/components/ui/LoadingIndicator';
+import { Avatar } from '@/components/ui/Avatar';
 
 export function WelcomeOnboardingHub() {
   const router = useRouter();
   const { user } = useAuth();
-  const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
   const setCreateModalOpen = useCircleStore((s) => s.setCreateModalOpen);
   const setJoinModalOpen = useCircleStore((s) => s.setJoinModalOpen);
+  const entryRedirectConsumed = useCircleStore((s) => s.entryRedirectConsumed);
+  const consumeEntryRedirect = useCircleStore((s) => s.consumeEntryRedirect);
   const { data: circles = [], isLoading } = useMyCirclesQuery();
   const t = useLanguageStore((s) => s.t);
-  const hasClearedOnMount = useRef(false);
+  const [isRedirectingToChat, setIsRedirectingToChat] = useState(false);
+
+  // When returning to Home after initial entry (e.g. logo click or browser back),
+  // clear activeCircle once on mount without watching activeCircle (so clicking a circle card isn't wiped mid-navigation).
+  useEffect(() => {
+    if (useCircleStore.getState().entryRedirectConsumed && useCircleStore.getState().activeCircle) {
+      setActiveCircle(null);
+    }
+  }, [setActiveCircle]);
 
   useEffect(() => {
-    if (!hasClearedOnMount.current) {
-      hasClearedOnMount.current = true;
-      if (activeCircle) {
+    if (isLoading) return;
+
+    // One-shot post-auth / session-restore entry decision:
+    // Users with at least one Circle go straight to /chat; users with 0 stay on Home.
+    if (!entryRedirectConsumed) {
+      consumeEntryRedirect();
+      if (circles.length > 0) {
+        setIsRedirectingToChat(true);
+        const currentActive = useCircleStore.getState().activeCircle;
+        const nextCircle =
+          currentActive && circles.some((c) => c.id === currentActive.id)
+            ? currentActive
+            : circles[0];
+        setActiveCircle(nextCircle);
+        router.replace('/chat');
+        return;
+      }
+      if (useCircleStore.getState().activeCircle) {
         setActiveCircle(null);
       }
-      return;
     }
-    if (activeCircle) {
-      router.push('/chat');
-    }
-  }, [activeCircle, setActiveCircle, router]);
+  }, [
+    isLoading,
+    entryRedirectConsumed,
+    consumeEntryRedirect,
+    circles,
+    setActiveCircle,
+    router,
+  ]);
 
   const displayName =
     user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;
 
-  if (isLoading) {
+  if (isLoading || !entryRedirectConsumed || isRedirectingToChat) {
     return (
       <LoadingIndicator label={t.common.loading} size="lg" className="flex-1" />
     );
   }
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center animate-fadeIn select-none overflow-y-auto">
+    <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:p-8 text-center animate-fadeIn select-none overflow-y-auto">
       <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-circle-primary text-circle-charcoal shadow-md mb-6">
         <span className="text-2xl font-black">C</span>
       </div>
@@ -54,24 +82,24 @@ export function WelcomeOnboardingHub() {
       <p className="text-sm sm:text-base text-circle-slate dark:text-circle-dark-muted mb-8 leading-relaxed max-w-md">
         {t.home.emptyCirclesDesc || t.home.welcomeSubtitle}
       </p>
-      <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-md mx-auto">
         <Button
           type="button"
           variant="primary"
           onClick={() => setCreateModalOpen(true)}
-          className="w-full"
+          className="w-full min-w-0"
         >
-          <Plus className="h-4 w-4" />
-          <span>{t.home.createCircleBtn}</span>
+          <Plus className="h-4 w-4 shrink-0" />
+          <span className="truncate">{t.home.createCircleBtn}</span>
         </Button>
         <Button
           type="button"
           variant="secondary"
           onClick={() => setJoinModalOpen(true)}
-          className="w-full"
+          className="w-full min-w-0"
         >
-          <Link2 className="h-4 w-4 text-circle-slate dark:text-circle-dark-muted" />
-          <span>{t.home.joinWithCodeBtn}</span>
+          <Link2 className="h-4 w-4 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
+          <span className="truncate">{t.home.joinWithCodeBtn}</span>
         </Button>
       </div>
 
@@ -93,9 +121,7 @@ export function WelcomeOnboardingHub() {
                 className="w-full flex items-center justify-between p-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash/70 dark:hover:bg-circle-dark-wash/70 hover:border-circle-primary/50 transition-all text-left shadow-2xs group"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-circle-primary/10 text-circle-sage dark:text-circle-primary font-bold text-xs uppercase">
-                    {c.name.slice(0, 2)}
-                  </div>
+                  <Avatar name={c.name} src={c.avatarUrl} size={32} variant="circle" />
                   <div className="truncate">
                     <div className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-sage dark:group-hover:text-circle-primary truncate">
                       {c.name}
