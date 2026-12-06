@@ -14,6 +14,7 @@ import { NotificationCenterPopover } from '../notifications/NotificationCenterPo
 import { apiRequest } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import { Avatar } from '../ui/Avatar';
+import { BrandLogo } from '../ui/BrandLogo';
 
 export const Header: React.FC = () => {
   const router = useRouter();
@@ -128,9 +129,7 @@ export const Header: React.FC = () => {
             className="inline-flex h-9 sm:h-10 items-center gap-2 pl-1 sm:pl-1.5 pr-3.5 sm:pr-4 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 shadow-xs hover:border-circle-slate dark:hover:border-circle-dark-muted transition-all select-none group active:scale-95"
             title={t.common.appName}
           >
-            <div className="flex h-7 w-7 sm:h-7.5 sm:w-7.5 min-w-[28px] sm:min-w-[30px] aspect-square shrink-0 items-center justify-center rounded-full bg-circle-primary text-circle-charcoal shadow-xs transition-transform group-hover:scale-105">
-              <span className="text-xs sm:text-sm font-black leading-none select-none">C</span>
-            </div>
+            <BrandLogo className="h-7 w-7 sm:h-7.5 sm:w-7.5 min-w-[28px] sm:min-w-[30px] shadow-xs rounded-full transition-transform group-hover:scale-105" />
             <span className="text-sm sm:text-[15px] font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text">
               {t.common.appName}
             </span>

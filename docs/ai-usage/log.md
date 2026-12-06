@@ -9286,6 +9286,32 @@
 
 ---
 
+## AI-0276: Unify canonical CIRCLE brand logo across Web, Favicon, Mobile UI, and native assets
+
+- **Date:** 2026-12-06
+- **Engineer:** Trương Công Bình (23110184)
+- **Tool & Model:** Antigravity IDE (Gemini)
+- **Related Issue:** Brand Identity Standardization
+- **Purpose:** Standardize the CIRCLE brand logo (bold geometric "C" in `#17171A` centered inside a circular `#10B981` emerald badge) across `@circle/shared`, Web UI, Web tab favicon / Apple icon, Mobile UI (`react-native-svg`), and Mobile native app/adaptive/splash PNG assets.
+- **Prompt Summary:** Unify CIRCLE's logo (circular green badge with centered "C") across Web, Mobile, and browser tab favicon before deployment.
+- **Files Affected:**
+  - `packages/shared/src/constants/brand.ts`, `packages/shared/src/index.ts`
+  - `apps/web/src/app/icon.svg`, `apps/web/src/app/apple-icon.png`, `apps/web/src/components/ui/BrandLogo.tsx`
+  - `apps/web/src/components/header/Header.tsx`, `apps/web/src/app/(auth)/layout.tsx`, `apps/web/src/components/auth/AuthGuard.tsx`, `apps/web/src/components/admin/AdminShell.tsx`, `apps/web/src/components/home/WelcomeOnboardingHub.tsx`
+  - `apps/mobile/src/components/ui/MobileBrandLogo.tsx`, `apps/mobile/app/(auth)/login.tsx`, `apps/mobile/app/_layout.tsx`, `apps/mobile/app/(tabs)/index.tsx`, `apps/mobile/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/mobile/app.json`, `apps/mobile/assets/icon.png`, `apps/mobile/assets/adaptive-icon.png`, `apps/mobile/assets/splash.png`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Canonical brand geometry in `@circle/shared`, shared Web/Mobile SVG logo components, Web favicon + Apple touch icon, and high-resolution rasterized Mobile app/adaptive/splash icons.
+- **Human Modifications:** Directed the canonical circular emerald "C" mark and browser tab favicon unification.
+- **Verification Method:** `@circle/shared` test (22/22), `@circle/mobile` `tsc --noEmit` + test (11/11), `@circle/web` production `next build` + `next lint`, live Next.js HTML/asset check verifying `/icon.svg` & `/apple-icon.png` HTTP 200, `check-agent-map.sh`, and `check-secrets.sh --all`.
+- **Official Source Checked:** Next.js App Router Metadata Icons convention, Expo `app.json` icon/adaptiveIcon/splash specification.
+- **Security & License Check:** Original geometric SVG path authored in-repo; zero external assets or secret leaks.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/196
+
+---
+
 ## AI-0278: Fix ImageKit voice/media delivery (`tr:orig-true`) and align System Settings modal header & version info
 
 - **Date:** 2026-12-06 17:02:00
@@ -9317,4 +9343,4 @@
 - **Security & License Check:** Preserved ImageKit HMAC-SHA1 signed URL expiration and Circle membership verification; zero secret leaks.
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
-- **PR:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/197
