@@ -9211,3 +9211,31 @@
 - **PR:** Pending
 
 ---
+
+## AI-0275: Implement Voice Message recording, preview, upload, and playback on Web & Mobile (CHT-07)
+
+- **Date:** 2026-12-06
+- **Engineer:** Trương Công Bình (23110184)
+- **Tool & Model:** Antigravity IDE (Gemini)
+- **Related Issue:** CHT-07 (`agentic/playbooks/05-chat.md`)
+- **Purpose:** Implement full Voice Message recording, preview playback, upload, and inline player bubbles with waveform scrubbing and played-state tracking across Backend, Web, and Mobile.
+- **Prompt Summary:** Implement voice message recording and sending for both Mobile and Web (`CHT-07`).
+- **Files Affected:**
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `apps/backend/src/modules/storage/storage.controller.ts`, `storage.controller.spec.ts`, `imagekit-storage.service.ts`
+  - `apps/web/src/components/chat/VoiceMessagePlayer.tsx`, `ChatComposer.tsx`, `MessageBubble.tsx`, `apps/web/src/hooks/use-chat-queries.ts`
+  - `apps/mobile/package.json`, `package-lock.json`, `apps/mobile/app.json`, `apps/mobile/src/hooks/use-circle-queries.ts`, `apps/mobile/src/services/storage-upload.service.ts`, `apps/mobile/src/components/chat/MobileVoiceMessagePlayer.tsx`, `CircleChatFullscreenView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Backend audio MIME/routing fixes & unit test, VI/EN voice i18n keys, Web `MediaRecorder` + `AnalyserNode` recording/preview + `VoiceMessagePlayer`, and Mobile `expo-audio` recording/preview + `MobileVoiceMessagePlayer`.
+- **Human Modifications:** Requested end-to-end voice message feature across Web and Mobile.
+- **Verification Method:** `@circle/shared` build + 22 tests, `@circle/backend` build + 42/42 Jest suites (417 tests, ≥70% coverage), `@circle/mobile` `tsc --noEmit` + 11 tests, `@circle/web` production `next build` + `next lint`, live Brave CDP E2E test (record → `<1s` auto-cancel → 2.2s record → preview → upload → send → voice bubble render), `check-agent-map.sh`, and `check-secrets.sh --all`.
+- **Official Source Checked:** `agentic/playbooks/05-chat.md` (`CHT-07`), `agentic/playbooks/cross-cutting-gate.md`, `expo-audio@58.0.12` TypeScript definitions.
+- **Security & License Check:** Preserved Circle membership & attachment authorization on audio uploads and delivery; prevented `.webm`/`.mp4` audio uploads from routing into video transcoders; zero secret leaks.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial `MobileVoiceMessagePlayer.tsx` imported a non-existent `../../utils/haptics` path and read `useThemeStore().mode` instead of `resolvedTheme`.
+  - **Root Cause:** Assumed haptic/theme helper names without checking the exact exports first.
+  - **Resolution / Fix:** Switched to `triggerSendHaptic` from `../../services/sound.service` and `resolvedTheme === 'dark'` from `useThemeStore`, then verified `tsc --noEmit` passed with 0 errors.
+- **Commit:** Pending
+- **PR:** Pending
+
+---

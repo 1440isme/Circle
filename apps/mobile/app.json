@@ -59,7 +59,8 @@
       "expo-location",
       "expo-media-library",
       "expo-local-authentication",
-      "expo-video"
+      "expo-video",
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true

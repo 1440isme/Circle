@@ -879,6 +879,7 @@ export type SendMobileMessageInput =
       fileUrl?: string;
       fileName?: string;
       fileSize?: number;
+      audioDuration?: number;
       replyToId?: string;
       tempId?: string;
     };
@@ -915,6 +916,7 @@ export function useSendMessageMutation(channelId: string | null) {
         fileUrl: typeof input === 'object' ? input.fileUrl : null,
         fileName: typeof input === 'object' ? input.fileName : null,
         fileSize: typeof input === 'object' ? input.fileSize : null,
+        audioDuration: typeof input === 'object' ? (input.audioDuration ?? null) : null,
         replyToId: typeof input === 'object' ? input.replyToId : null,
         sentAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),

@@ -52,15 +52,25 @@ export async function uploadMobileMedia({
   contentType = 'image/jpeg',
 }: MobileUploadOptions): Promise<{ publicUrl: string; key: string }> {
   const { storage: t } = useLanguageStore.getState().t;
-  const ext = contentType.includes('mp4')
-    ? 'mp4'
-    : contentType.includes('webm')
-      ? 'webm'
-      : contentType.includes('gif')
-        ? 'gif'
-        : contentType.includes('png')
-          ? 'png'
-          : 'jpg';
+  const ext = contentType.includes('m4a') || (contentType.startsWith('audio/') && contentType.includes('mp4'))
+    ? 'm4a'
+    : contentType.includes('aac')
+      ? 'aac'
+      : contentType.includes('ogg')
+        ? 'ogg'
+        : contentType.includes('mpeg')
+          ? 'mp3'
+          : contentType.includes('wav')
+            ? 'wav'
+            : contentType.includes('mp4')
+              ? 'mp4'
+              : contentType.includes('webm')
+                ? 'webm'
+                : contentType.includes('gif')
+                  ? 'gif'
+                  : contentType.includes('png')
+                    ? 'png'
+                    : 'jpg';
   const resolvedFileName =
     fileName || `mobile_${folder}_${Date.now()}.${ext}`;
 
@@ -78,15 +88,18 @@ export async function uploadMobileMedia({
       : uri.replace(/^data:[^;]+;base64,/, '');
   }
 
-  // ViewShot on iOS can return a bare absolute path for its temporary JPEG.
-  // Resolve it as a device file so fetch cannot resolve it against Metro.
-  const momentFileUri = folder === 'moments' && uri
-    ? uri.startsWith('/') && !uri.startsWith('//') ? `file://${uri}` : uri
+  // Resolve bare absolute paths (e.g., ViewShot or audio recorder) as file:// URIs
+  const localFileUri = uri
+    ? uri.startsWith('/') && !uri.startsWith('//')
+      ? `file://${uri}`
+      : uri.startsWith('file://')
+        ? uri
+        : undefined
     : undefined;
   if (!base64Payload && uri) {
     try {
-      if (momentFileUri?.startsWith('file://')) {
-        const file = new File(momentFileUri);
+      if (localFileUri?.startsWith('file://')) {
+        const file = new File(localFileUri);
         if (file.size > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
         base64Payload = await file.base64();
       } else {
