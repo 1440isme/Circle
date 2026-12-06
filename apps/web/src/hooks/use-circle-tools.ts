@@ -65,6 +65,8 @@ export const TOOLS_KEYS = {
     [...TOOLS_KEYS.all, circleId, 'calendar', month, year] as const,
   upcomingCalendar: (circleId: string) =>
     [...TOOLS_KEYS.all, circleId, 'calendar', 'upcoming'] as const,
+  calendarEventDetail: (circleId: string, eventId: string) =>
+    [...TOOLS_KEYS.all, circleId, 'calendar', eventId] as const,
   planningSheets: (circleId: string) => [...TOOLS_KEYS.all, circleId, 'planning-sheets'] as const,
   planningSheetDetail: (circleId: string, sheetId: string) =>
     [...TOOLS_KEYS.all, circleId, 'planning-sheets', sheetId] as const,
@@ -833,6 +835,48 @@ export function useUpcomingCalendarEventsQuery(circleId: string | null) {
   });
 }
 
+export function useCalendarEventDetailQuery(
+  circleId: string | null,
+  eventId: string | null,
+  enabled = true,
+) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!circleId || !eventId || !enabled) return;
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleRsvpUpdated = (payload: { circleId?: string; eventId?: string }) => {
+      if (
+        (!payload.circleId || payload.circleId === circleId) &&
+        (!payload.eventId || payload.eventId === eventId)
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: TOOLS_KEYS.calendarEventDetail(circleId, eventId),
+        });
+      }
+    };
+
+    socket.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+    return () => {
+      socket.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+    };
+  }, [circleId, eventId, enabled, queryClient]);
+
+  return useQuery({
+    queryKey: TOOLS_KEYS.calendarEventDetail(circleId || '', eventId || ''),
+    queryFn: async () => {
+      if (!circleId || !eventId) return null;
+      const res = await apiRequest<CalendarEventEntity>(
+        `/circles/${circleId}/calendar-events/${eventId}`,
+      );
+      return res.data;
+    },
+    enabled: Boolean(circleId && eventId && enabled),
+  });
+}
+
 export function useShareCalendarEventToChatMutation(circleId: string) {
   return useMutation({
     mutationFn: async (eventId: string) => {
@@ -893,6 +937,32 @@ export function usePlanningSheetDetailQuery(
   circleId: string | null,
   sheetId: string | null,
 ) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!circleId || !sheetId) return;
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleSheetUpdated = (payload: { circleId?: string; sheetId?: string }) => {
+      if (
+        (!payload.circleId || payload.circleId === circleId) &&
+        (!payload.sheetId || payload.sheetId === sheetId)
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId),
+        });
+      }
+    };
+
+    socket.on('circle:sheet-cell-updated', handleSheetUpdated);
+    socket.on('circle:sheet-structure-updated', handleSheetUpdated);
+    return () => {
+      socket.off('circle:sheet-cell-updated', handleSheetUpdated);
+      socket.off('circle:sheet-structure-updated', handleSheetUpdated);
+    };
+  }, [circleId, sheetId, queryClient]);
+
   return useQuery({
     queryKey: TOOLS_KEYS.planningSheetDetail(circleId || '', sheetId || ''),
     queryFn: async () => {

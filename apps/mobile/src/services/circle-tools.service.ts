@@ -468,6 +468,16 @@ export async function createCalendarEventApi(
 }
 
 
+export async function getCalendarEventDetailApi(
+  circleId: string,
+  eventId: string,
+): Promise<CalendarEventEntity> {
+  const res = await mobileApiRequest<CalendarEventEntity>(
+    `/circles/${circleId}/calendar-events/${eventId}`,
+  );
+  return res.data;
+}
+
 export async function updateCalendarEventApi(
   circleId: string,
   eventId: string,

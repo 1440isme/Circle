@@ -9068,3 +9068,31 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~90% (shared-helper swap and the two contract tests).
 - **Human Modifications:** Reviewer identified both Minors during the PR #176 peer review and directed the fixes.
+
+## AI-0270: Complete collaboration card history, pinned controls, and shared UI adoption (#148–#150)
+
+- **Date:** 2026-12-06 11:29:37
+- **Developer:** Trương Công Bình
+- **Tool:** Codex, Antigravity IDE, GitHub Copilot (Paseo)
+- **Model:** GPT-6.2 Sol, Gemini 4 Hydrogen, Copilot default provider model
+- **Related Issue:** #148, #149, #150, #151
+- **Purpose:** Finish chat collaboration history, pinned controls and shared cross-platform UI primitives on the current develop baseline.
+- **Prompt Summary:** Use a development team to complete unresolved acceptance criteria. The engineer accepted mobile gestures after hands-on testing.
+- **Files Affected:**
+  - `apps/backend/prisma/schema.prisma`, the CollabActivityLog migration, and Circle Tools service, controller and tests.
+  - `apps/web/src/components/` and `apps/mobile/src/components/` chat, tools, Moments, hub and UI components.
+  - `packages/shared/src/` activity formatting, localization and pinned preview; `packages/types/src/index.ts` activity contracts.
+  - `apps/web/src/app/join/page.tsx` and Calendar event details for pre-existing build and Hooks gate blockers.
+- **AI-Generated Portion:** Implementation, local verification and review of the workspace diff.
+- **Human Modifications:** The engineer confirmed gesture acceptance for #151. No human code edits were identified during this implementation.
+- **Verification Method:** Backend build and Jest (369 pass, including PostgreSQL integration), shared tests (22 pass), Web and Mobile TypeScript, clean PostgreSQL migration, Web production build, repository link and secret scans. Brave with a disposable local API and database verified planning history, pinned messages, media pills and search, Moments, and invitation redirects across representative viewports, themes and locales.
+- **Official Source Checked:** CIRCLE chat and collaboration playbooks, GitHub issue acceptance criteria, and installed Expo Glass Effect API declarations.
+- **Security & License Check:** Anonymous poll vote entries omit actor identity and remain absent from poll activity responses. Expo Glass Effect uses the workspace-compatible version already resolved in the lockfile.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial implementation used React element types from a mismatched version and an unsupported React Native accessibility state.
+  - **Root Cause:** The workspace uses different React type versions for the web and native packages.
+  - **Resolution / Fix:** Use native component child types and supported accessibility props; rerun TypeScript.
+- **Commit:** Pending
+- **PR:** Pending
+
+---

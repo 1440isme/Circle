@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingIndicator } from '../ui/LoadingIndicator';
+import { Pill } from '../ui/Pill';
 import Image from 'next/image';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
@@ -291,21 +293,17 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
         <div className="max-w-6xl mx-auto w-full flex items-center justify-between gap-3">
           <div className="pointer-events-auto flex items-center gap-2">
             {posts.length > 0 && !hasNextPage && (
-              <div className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-xs font-semibold text-circle-slate dark:text-circle-dark-muted select-none">
+              <Pill>
                 <Heart className="h-3.5 w-3.5 text-rose-500 shrink-0" />
                 <span>{t.collab.anonymousCountLabel.replace('{count}', String(posts.length))}</span>
-              </div>
+              </Pill>
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsComposeModalOpen(true)}
-            className="pointer-events-auto inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm border border-circle-hairline/60 dark:border-white/12 transition-all active:scale-95 cursor-pointer shrink-0"
-          >
+          <Pill variant="primary" className="pointer-events-auto" onClick={() => setIsComposeModalOpen(true)}>
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span>{t.collab.createAnonymousNote}</span>
-          </button>
+          </Pill>
         </div>
       </div>
 
@@ -315,7 +313,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
 
       {isLoading ? (
         <div className="flex-1 flex items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
+          <LoadingIndicator label={t.common.loading} size="md" />
         </div>
       ) : isError && posts.length === 0 ? (
         <button type="button" onClick={() => void refetch()} className="mx-auto block py-4 text-sm text-circle-slate dark:text-circle-dark-muted">

@@ -4,7 +4,6 @@ import {
   View,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
   type ViewProps,
 } from 'react-native';
 import { Text } from './UserTypography';
@@ -14,7 +13,9 @@ import * as Haptics from 'expo-haptics';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 
-import { mobileIconButtonStyle, mobileIconHitSlop, mobileControlStyles, webUserRadius } from './control-styles';
+import { Button } from '../common/Button';
+import { MobileIconButton } from '../common/MobileIconButton';
+import { webUserRadius } from './control-styles';
 
 export interface MobileConfirmModalProps {
   visible: boolean;
@@ -46,8 +47,7 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
   children,
 }) => {
   const insets = useSafeAreaInsets();
-  const { colors, resolvedTheme } = useThemeStore();
-  const isDark = resolvedTheme === 'dark';
+  const { colors } = useThemeStore();
   const { t } = useLanguageStore();
 
   if (!visible) return null;
@@ -63,7 +63,6 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
   };
 
   const confirmColor = variant === 'danger' ? colors.danger : variant === 'warning' ? colors.warning : colors.primary;
-  const confirmTextColor = variant === 'danger' ? (isDark ? colors.onPrimary : colors.elevated) : colors.onPrimary;
   const Icon = variant === 'danger' ? Trash2 : variant === 'warning' ? AlertTriangle : Info;
 
   return (
@@ -105,17 +104,12 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
                 </Text>
               </View>
             </View>
-            <TouchableOpacity
-              activeOpacity={0.7}
+            <MobileIconButton
               onPress={onClose}
               disabled={isLoading}
-              accessibilityRole="button"
               accessibilityLabel={t.common.close}
-              style={mobileIconButtonStyle(colors)}
-              hitSlop={mobileIconHitSlop}
-            >
-              <X size={16} color={colors.subtle} />
-            </TouchableOpacity>
+              icon={(color) => <X size={16} color={color} />}
+            />
           </View>
 
           {/* Description */}
@@ -131,37 +125,21 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
 
           {/* Actions */}
           <View style={styles.footer}>
-            <TouchableOpacity
-              activeOpacity={0.7}
+            <Button
+              variant="ghost"
+              size="sm"
+              title={cancelLabel || t.common.cancel}
               disabled={isLoading}
               onPress={onClose}
-              accessibilityRole="button"
-              style={mobileControlStyles.actionButton}
-            >
-              <Text style={[styles.cancelBtnText, { color: colors.subtle }]}>
-                {cancelLabel || t.common.cancel}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={isLoading || confirmDisabled}
+            />
+            <Button
+              variant={variant}
+              size="sm"
+              title={confirmLabel || t.common.confirm}
+              disabled={confirmDisabled}
+              loading={isLoading}
               onPress={handleConfirmPress}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isLoading || confirmDisabled }}
-              style={[
-                mobileControlStyles.actionButton,
-                { backgroundColor: confirmColor, opacity: isLoading || confirmDisabled ? 0.55 : 1 },
-              ]}
-            >
-              {isLoading ? (
-                <ActivityIndicator size="small" color={confirmTextColor} />
-              ) : (
-                <Text style={[styles.confirmBtnText, { color: confirmTextColor }]}>
-                  {confirmLabel || t.common.confirm}
-                </Text>
-              )}
-            </TouchableOpacity>
+            />
           </View>
         </View>
       </View>
@@ -236,13 +214,5 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: 10,
     paddingTop: 8,
-  },
-  cancelBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  confirmBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
   },
 });

@@ -7,6 +7,8 @@ import { useCircleStore } from '@/stores/circle.store';
 import { useMyCirclesQuery } from '@/hooks/use-circle-queries';
 import { useLanguageStore } from '@/stores/language.store';
 import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/Button';
+import { LoadingIndicator } from '@/components/ui/LoadingIndicator';
 
 export function WelcomeOnboardingHub() {
   const router = useRouter();
@@ -37,9 +39,7 @@ export function WelcomeOnboardingHub() {
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-circle-primary border-t-transparent" />
-      </div>
+      <LoadingIndicator label={t.common.loading} size="lg" className="flex-1" />
     );
   }
 
@@ -55,22 +55,24 @@ export function WelcomeOnboardingHub() {
         {t.home.emptyCirclesDesc || t.home.welcomeSubtitle}
       </p>
       <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-sm">
-        <button
+        <Button
           type="button"
+          variant="primary"
           onClick={() => setCreateModalOpen(true)}
-          className="w-full flex items-center justify-center gap-2 rounded-xl bg-circle-primary py-3 px-4 text-sm font-bold text-circle-charcoal shadow-sm hover:brightness-105 active:scale-98 transition-all"
+          className="w-full"
         >
           <Plus className="h-4 w-4" />
           <span>{t.home.createCircleBtn}</span>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="secondary"
           onClick={() => setJoinModalOpen(true)}
-          className="w-full flex items-center justify-center gap-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface py-3 px-4 text-sm font-semibold text-circle-charcoal dark:text-circle-dark-text shadow-xs hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas active:scale-98 transition-all"
+          className="w-full"
         >
           <Link2 className="h-4 w-4 text-circle-slate dark:text-circle-dark-muted" />
           <span>{t.home.joinWithCodeBtn}</span>
-        </button>
+        </Button>
       </div>
 
       {/* If user already belongs to circles, show clean circle cards list so they can easily enter one */}

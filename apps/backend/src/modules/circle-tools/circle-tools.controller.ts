@@ -690,6 +690,21 @@ export class CircleToolsController {
     };
   }
 
+  @Get('calendar-events/:eventId')
+  async getCalendarEventById(
+    @Param('circleId') circleId: string,
+    @Param('eventId') eventId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ApiResponse<any>> {
+    const data = await this.toolsService.getCalendarEventById(circleId, eventId, userId);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
   @Post('calendar-events')
   @HttpCode(HttpStatus.CREATED)
   async createCalendarEvent(

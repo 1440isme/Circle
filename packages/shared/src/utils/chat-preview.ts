@@ -136,3 +136,22 @@ export function getRichReplyPreviewData(
     title: content || t.calls?.messageFallback || '',
   };
 }
+
+export function getPinnedMessagePreview(
+  message: NonNullable<Parameters<typeof getRichReplyPreviewData>[0]>,
+  t: Parameters<typeof getRichReplyPreviewData>[1] & {
+    chat: {
+      messageNotFound: string;
+      pinnedBadge: string;
+      voiceMessage: string;
+    };
+  },
+  isHidden: boolean,
+): string {
+  if (isHidden) return t.chat.messageNotFound;
+  if (message.type === 'VOICE') return t.chat.voiceMessage;
+  if (isSpecialSystemMessage(message)) return t.calls?.messageFallback || t.chat.pinnedBadge;
+
+  const { title } = getRichReplyPreviewData(message, t);
+  return (typeof title === 'string' && title.trim()) || t.chat.pinnedBadge;
+}

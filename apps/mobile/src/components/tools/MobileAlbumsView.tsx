@@ -1,3 +1,6 @@
+import { MobileSearchInput } from '../common/MobileSearchInput';
+import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
+import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useQueryClient } from '@tanstack/react-query';
 import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, loadVisibleMediaHubPages, mediaHubDateBounds, mediaHubExtension, mediaHubKind, type MediaHubFileType } from '@circle/shared';
 import { MomentVideoPlayer } from '../moment/MomentVideoPlayer';
@@ -1702,7 +1705,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
         {/* Photos Grid */}
         {isLoading ? (
-          <ActivityIndicator size="large" color={colors.sage} style={{ marginTop: topHeaderTop + 80 }} />
+          <MobileLoadingIndicator label={t.common.loading} size="large" style={{ marginTop: topHeaderTop + 80 }} />
         ) : (
           <FlatList
             ref={albumPhotosRef}
@@ -2400,43 +2403,14 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
         {/* Row 2: Expandable Search Bar in Media Hub (khi nào ấn vào icon tìm kiếm mới mở rộng ra) */}
         {(activeTab === 'links' || activeTab === 'files') && isHubSearchOpen && (
-          <View
-            style={{
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: isDark ? 'rgba(29, 29, 33, 0.92)' : 'rgba(255, 255, 255, 0.94)',
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : colors.hairline,
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: 10,
-              gap: 6,
-            }}
-          >
-            <Search size={13} color={colors.subtle} />
-            <TextInput
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder={
-                activeTab === 'links'
-                  ? t.collab.searchLinksPlaceholder
-                  : t.collab.searchFilesPlaceholder
-              }
-              placeholderTextColor={colors.subtle}
-              autoFocus
-              style={{
-                flex: 1,
-                fontSize: 12,
-                color: colors.text,
-                paddingVertical: 0,
-              }}
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <X size={13} color={colors.subtle} />
-              </TouchableOpacity>
-            )}
-          </View>
+          <MobileSearchInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            label={activeTab === 'links' ? t.collab.searchLinksPlaceholder : t.collab.searchFilesPlaceholder}
+            placeholder={activeTab === 'links' ? t.collab.searchLinksPlaceholder : t.collab.searchFilesPlaceholder}
+            clearLabel={t.common.clear}
+            autoFocus
+          />
         )}
       </View>
 
@@ -2802,80 +2776,43 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           zIndex: 40,
         }}
       >
-        <View
+        <MobilePillGroup
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 4,
-            padding: 4,
-            borderRadius: 999,
-            backgroundColor: isDark ? 'rgba(29, 29, 33, 0.94)' : 'rgba(255, 255, 255, 0.95)',
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : colors.hairline,
-            shadowColor: '#000',
+            alignSelf: 'center',
+            shadowColor: colors.scrim,
             shadowOffset: { width: 0, height: 4 },
             shadowOpacity: isDark ? 0.35 : 0.12,
             shadowRadius: 10,
             elevation: 6,
           }}
         >
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <MobilePillSegment
+            active={activeTab === 'media'}
             onPress={() => setActiveTab('media')}
-            style={[
-              styles.bottomTabBtn,
-              activeTab === 'media' && { backgroundColor: colors.primary },
-            ]}
+            accessibilityLabel={t.collab.tabMedia}
           >
             <ImageIcon size={14} color={activeTab === 'media' ? colors.onPrimary : colors.subtle} />
-            <Text
-              style={[
-                styles.bottomTabText,
-                { color: activeTab === 'media' ? colors.onPrimary : colors.text },
-              ]}
-            >
-              {t.collab.tabMedia}
-            </Text>
-          </TouchableOpacity>
+            {t.collab.tabMedia}
+          </MobilePillSegment>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <MobilePillSegment
+            active={activeTab === 'links'}
             onPress={() => setActiveTab('links')}
-            style={[
-              styles.bottomTabBtn,
-              activeTab === 'links' && { backgroundColor: colors.primary },
-            ]}
+            accessibilityLabel={t.collab.tabLinks}
           >
             <Link2 size={14} color={activeTab === 'links' ? colors.onPrimary : colors.subtle} />
-            <Text
-              style={[
-                styles.bottomTabText,
-                { color: activeTab === 'links' ? colors.onPrimary : colors.text },
-              ]}
-            >
-              {t.collab.tabLinks}
-            </Text>
-          </TouchableOpacity>
+            {t.collab.tabLinks}
+          </MobilePillSegment>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <MobilePillSegment
+            active={activeTab === 'files'}
             onPress={() => setActiveTab('files')}
-            style={[
-              styles.bottomTabBtn,
-              activeTab === 'files' && { backgroundColor: colors.primary },
-            ]}
+            accessibilityLabel={t.collab.tabFiles}
           >
             <FileText size={14} color={activeTab === 'files' ? colors.onPrimary : colors.subtle} />
-            <Text
-              style={[
-                styles.bottomTabText,
-                { color: activeTab === 'files' ? colors.onPrimary : colors.text },
-              ]}
-            >
-              {t.collab.tabFiles}
-            </Text>
-          </TouchableOpacity>
-        </View>
+            {t.collab.tabFiles}
+          </MobilePillSegment>
+        </MobilePillGroup>
       </View>
 
       {/* ======================================================================= */}
@@ -3399,18 +3336,6 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       shadowOpacity: isDark ? 0.25 : 0.06,
       shadowRadius: 4,
       elevation: 2,
-    },
-    bottomTabBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 999,
-    },
-    bottomTabText: {
-      fontSize: 12,
-      fontWeight: '700',
     },
     chipBtn: {
       paddingHorizontal: 10,

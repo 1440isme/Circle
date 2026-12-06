@@ -1,3 +1,5 @@
+import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
+import { MobilePill, MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useAuthStore } from '../../stores/auth.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
@@ -4589,71 +4591,26 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 </TouchableOpacity>
               </View>
 
-              {/* 3 Tabs: Tham gia | Chưa chắc | Bận */}
-              <View style={[styles.detailAttendeesTabBar, isDark && { backgroundColor: colors.canvas }]}>
-                <TouchableOpacity
-                  style={[
-                    styles.detailAttendeesTabItem,
-                    selectedAttendeeTab === 'yes' && [styles.detailAttendeesTabItemActive, isDark && { backgroundColor: colors.surface }],
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setSelectedAttendeeTab('yes');
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.detailAttendeesTabLabel,
-                      isDark && { color: colors.subtle },
-                      selectedAttendeeTab === 'yes' && styles.detailAttendeesTabLabelActive,
-                    ]}
-                  >
-                    Tham gia ({yesRsvps.length})
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.detailAttendeesTabItem,
-                    selectedAttendeeTab === 'maybe' && [styles.detailAttendeesTabItemActive, isDark && { backgroundColor: colors.surface }],
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setSelectedAttendeeTab('maybe');
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.detailAttendeesTabLabel,
-                      isDark && { color: colors.subtle },
-                      selectedAttendeeTab === 'maybe' && styles.detailAttendeesTabLabelActive,
-                    ]}
-                  >
-                    Chưa chắc ({maybeRsvps.length})
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.detailAttendeesTabItem,
-                    selectedAttendeeTab === 'no' && [styles.detailAttendeesTabItemActive, isDark && { backgroundColor: colors.surface }],
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setSelectedAttendeeTab('no');
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.detailAttendeesTabLabel,
-                      isDark && { color: colors.subtle },
-                      selectedAttendeeTab === 'no' && styles.detailAttendeesTabLabelActive,
-                    ]}
-                  >
-                    Bận ({noRsvps.length})
-                  </Text>
-                </TouchableOpacity>
-              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attendeeTabs}>
+                <MobilePillGroup>
+                  {([
+                    ['yes', t.collab.rsvpGoingCount, yesRsvps.length],
+                    ['maybe', t.collab.rsvpMaybeCount, maybeRsvps.length],
+                    ['no', t.collab.rsvpDeclinedCount, noRsvps.length],
+                  ] as const).map(([status, label, count]) => (
+                    <MobilePillSegment
+                      key={status}
+                      active={selectedAttendeeTab === status}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedAttendeeTab(status);
+                      }}
+                    >
+                      {label.replace('{count}', String(count))}
+                    </MobilePillSegment>
+                  ))}
+                </MobilePillGroup>
+              </ScrollView>
 
               {/* Danh sách người dùng của Tab đang chọn */}
               <ScrollView style={styles.detailAttendeesListScroll}>
@@ -5265,8 +5222,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         >
           {/* KHI ẤN VÀO NĂM: NÚT DẠNG XEM MẤT ĐI, THAY BẰNG NÚT HÔM NAY ĐẨY LÊN TRÊN ĐÓ */}
           {isYearView ? (
-            <MobileUtilityIconButton
-              pill
+            <MobilePill
               onPress={() => {
                 const now = new Date();
                 setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1));
@@ -5279,7 +5235,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <Text style={[styles.headerTodayPillText, { color: colors.text }]}>
                 {t.collab.today}
               </Text>
-            </MobileUtilityIconButton>
+            </MobilePill>
           ) : (
             /* NÚT DẠNG XEM: ĐỂ MỖI ICON THÔI (THEO THÁNG / THEO LỊCH TRÌNH) */
             <MobileUtilityIconButton
@@ -5314,8 +5270,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
           {/* NÚT HÔM NAY KHI Ở TAB LỊCH TRÌNH */}
           {calendarTab === 'upcoming' && !isYearView && (
-            <MobileUtilityIconButton
-              pill
+            <MobilePill
               onPress={() => {
                 if (currentTargetDateKey && groupLayoutsRef.current[currentTargetDateKey] !== undefined) {
                   scheduleScrollRef.current?.scrollTo({
@@ -5328,7 +5283,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               accessibilityLabel={t.collab.today}
             >
               <Text style={[styles.headerTodayPillText, { color: colors.primary }]}>{t.collab.today}</Text>
-            </MobileUtilityIconButton>
+            </MobilePill>
           )}
 
           {/* NÚT TẠO LỊCH */}
@@ -5988,7 +5943,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             showsVerticalScrollIndicator={false}
           >
             {isLoading ? (
-              <ActivityIndicator size="small" color="#64748B" style={{ marginTop: 20 }} />
+              <MobileLoadingIndicator label={t.common.loading} style={{ marginTop: 20 }} />
             ) : selectedDayEvents.length > 0 ? (
               <View style={{ gap: 10, marginTop: 4 }}>
                 {selectedDayEvents.map((ev, idx) => {
@@ -6902,32 +6857,7 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 10,
   },
-  detailAttendeesTabBar: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    backgroundColor: '#F8FAFC',
-  },
-  detailAttendeesTabItem: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  detailAttendeesTabItemActive: {
-    borderBottomColor: CircleColors.light.primary,
-    backgroundColor: '#FFFFFF',
-  },
-  detailAttendeesTabLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: CircleColors.light.subtle,
-  },
-  detailAttendeesTabLabelActive: {
-    color: CircleColors.light.primary,
-    fontWeight: '700',
-  },
+  attendeeTabs: { flexGrow: 0, marginBottom: 10 },
   detailAttendeesListScroll: {
     maxHeight: 350,
     padding: 14,

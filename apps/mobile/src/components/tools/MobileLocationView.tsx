@@ -1,3 +1,4 @@
+import { MobilePill } from '../common/MobilePill';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { webUserRadius } from '../ui/control-styles';
 import {
@@ -772,31 +773,28 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
         {/* Cycle Duration Button when not sharing */}
         {!isSharing ? (
-          <MobileUtilityIconButton
-            pill
+          <MobilePill
             onPress={handleCycleDuration}
-            accessibilityLabel={t.collab.startLiveShare}
+            accessibilityLabel={t.collab.shareDurationLabel}
           >
             <Clock size={13} color={colors.primary} />
             <Text style={[styles.durationCycleText, { color: colors.text }]}>
-              {selectedDuration}m
+              {t.calls.durationMinutes.replace('{min}', String(selectedDuration))}
             </Text>
-          </MobileUtilityIconButton>
+          </MobilePill>
         ) : null}
 
         {isSharing ? (
-          <MobileUtilityIconButton
-            pill
-            danger
+          <MobilePill
+            variant="danger"
             onPress={handleStopSharing}
             accessibilityLabel={t.collab.stopLiveShare}
           >
-            <Text style={styles.stopBtnText}>{t.collab.stopLiveShare}</Text>
-          </MobileUtilityIconButton>
+            {t.collab.stopLiveShare}
+          </MobilePill>
         ) : (
-          <MobileUtilityIconButton
-            pill
-            primary
+          <MobilePill
+            variant="primary"
             onPress={handleStartSharing}
             disabled={isLoading}
             accessibilityLabel={t.collab.startLiveShare}
@@ -811,7 +809,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
                 </Text>
               </>
             )}
-          </MobileUtilityIconButton>
+          </MobilePill>
         )}
 
         <MobileUtilityIconButton

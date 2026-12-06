@@ -60,6 +60,11 @@ function updateRecallCache(
       })),
     }),
   );
+  queryClient.setQueryData<MessageEntity[]>(
+    CHAT_KEYS.pins(channelId),
+    (previous) => previous?.filter((message) => message.id !== messageId),
+  );
+  void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
   void queryClient.invalidateQueries({ queryKey: ['chat', 'message-context', channelId] });
   if (circleId) {
     queryClient.setQueriesData<InfiniteData<MediaHubPage>>(
@@ -267,6 +272,9 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
 
     const handleMessageUpdated = (updatedMessage: MessageEntity) => {
       if (updatedMessage.channelId !== channelId) return;
+      if (updatedMessage.isPinned) {
+        void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
+      }
 
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
         CHAT_KEYS.messages(channelId),
@@ -705,6 +713,9 @@ export function useEditMessageMutation(channelId: string) {
       return res.data;
     },
     onSuccess: (updatedMessage) => {
+      if (updatedMessage.isPinned) {
+        void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
+      }
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
         CHAT_KEYS.messages(channelId),
         (oldData) => {

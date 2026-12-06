@@ -149,6 +149,11 @@ describe('CircleToolsService', () => {
         createMany: jest.fn(),
         deleteMany: jest.fn(),
       },
+      collabActivityLog: {
+        create: jest.fn(),
+        createMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       $transaction: jest.fn((callback: any) => callback(mockPrisma)),
     };
 
@@ -1992,6 +1997,202 @@ it('should throw BadRequestException if event has already started when respondin
       const res = await service.closePoll('circle-1', 'poll-1', 'user-1');
       expect(res.isClosed).toBe(true);
       expect(mockChatGateway.broadcastPollClosed).toHaveBeenCalledWith('circle-1', expect.any(Object));
+    });
+  });
+
+  describe('Collab Activity Log (#148)', () => {
+    it('scopes activity reads by circleId with stable ordering', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        role: 'MEMBER',
+        status: 'ACTIVE',
+      });
+      mockPrisma.planningSheet.findFirst.mockResolvedValue({
+        id: 'sheet-1',
+        circleId: 'circle-1',
+        title: 'Quỹ nhóm',
+        columns: [],
+        rows: [],
+      });
+      mockPrisma.collabActivityLog.findMany.mockResolvedValue([
+        {
+          id: 'log-2',
+          circleId: 'circle-1',
+          entityType: 'PLANNING_SHEET',
+          entityId: 'sheet-1',
+          actorUserId: 'user-1',
+          actorName: 'An',
+          action: 'SHEET_ROW_ADDED',
+          detail: { rowIndex: 1 },
+          createdAt: new Date('2026-12-06T10:01:00.000Z'),
+        },
+        {
+          id: 'log-1',
+          circleId: 'circle-1',
+          entityType: 'PLANNING_SHEET',
+          entityId: 'sheet-1',
+          actorUserId: 'user-1',
+          actorName: 'An',
+          action: 'SHEET_SHARED',
+          detail: { title: 'Quỹ nhóm' },
+          createdAt: new Date('2026-12-06T10:00:00.000Z'),
+        },
+      ]);
+
+      const sheet = await service.getPlanningSheetById('circle-1', 'sheet-1', 'user-1');
+
+      expect(mockPrisma.collabActivityLog.findMany).toHaveBeenCalledWith({
+        where: { circleId: 'circle-1', entityType: 'PLANNING_SHEET', entityId: 'sheet-1' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 50,
+      });
+      expect(sheet.activity.map((entry: any) => entry.id)).toEqual(['log-1', 'log-2']);
+    });
+
+    it('bulk-inserts anonymous poll activity without actor identity and masks POLL_VOTED on read', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        role: 'MEMBER',
+        status: 'ACTIVE',
+        user: { profile: { displayName: 'An' } },
+      });
+      mockPrisma.groupPoll.findFirst
+        .mockResolvedValueOnce({
+          id: 'poll-anon',
+          circleId: 'circle-1',
+          isClosed: false,
+          isMultipleChoice: false,
+          isAnonymous: true,
+          deadline: null,
+          options: [{ id: 'opt-1', optionText: 'Cà phê' }],
+        })
+        .mockResolvedValueOnce({
+          id: 'poll-anon',
+          circleId: 'circle-1',
+          isClosed: false,
+          isMultipleChoice: false,
+          isAnonymous: true,
+          deadline: null,
+          deadlineChanges: [{ changedAt: '2026-12-06T10:05:00.000Z', deadline: '2026-12-08T10:00:00.000Z' }],
+          options: [{ id: 'opt-1', optionText: 'Cà phê', votes: [{ id: 'v-1', votedAt: new Date() }] }],
+          votes: [{ id: 'v-1', memberId: 'mem-1', optionId: 'opt-1' }],
+        });
+      mockPrisma.pollVote.findMany.mockResolvedValue([]);
+      mockPrisma.pollVote.createMany.mockResolvedValue({ count: 1 });
+      mockPrisma.collabActivityLog.createMany.mockResolvedValue({ count: 1 });
+      mockPrisma.collabActivityLog.findMany.mockResolvedValue([
+        {
+          id: 'log-vote',
+          circleId: 'circle-1',
+          entityType: 'POLL',
+          entityId: 'poll-anon',
+          actorUserId: null,
+          actorName: null,
+          action: 'POLL_VOTED',
+          detail: { optionId: 'opt-1', optionText: 'Cà phê' },
+          createdAt: new Date('2026-12-06T10:00:00.000Z'),
+        },
+      ]);
+
+      const updated = await service.votePoll('circle-1', 'poll-anon', 'user-1', { optionIds: ['opt-1'] });
+
+      expect(mockPrisma.collabActivityLog.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            circleId: 'circle-1',
+            entityType: 'POLL',
+            entityId: 'poll-anon',
+            actorUserId: null,
+            actorName: null,
+            action: 'POLL_VOTED',
+            detail: { optionId: 'opt-1', optionText: 'Cà phê' },
+          },
+        ],
+      });
+      expect(updated.activity).toEqual([
+        {
+          id: 'deadline-0-2026-12-06T10:05:00.000Z',
+          entityType: 'POLL',
+          entityId: 'poll-anon',
+          actorUserId: null,
+          actorName: null,
+          action: 'POLL_DEADLINE_CHANGED',
+          detail: { deadline: '2026-12-08T10:00:00.000Z' },
+          createdAt: '2026-12-06T10:05:00.000Z',
+        },
+      ]);
+    });
+
+    it('fails the RSVP transaction when activity logging fails and keeps stored RSVP message lean', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        role: 'MEMBER',
+        status: 'ACTIVE',
+      });
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'event-1',
+        circleId: 'circle-1',
+        eventTitle: 'Họp nhóm',
+        startTime: new Date(Date.now() + 86400000),
+        endTime: null,
+        description: '[RECURRENCE:weekly]',
+      });
+      mockPrisma.calendarEventRsvp.upsert.mockResolvedValue({
+        id: 'rsvp-1',
+        eventId: 'event-1',
+        userId: 'user-1',
+        status: 'YES',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        user: { id: 'user-1', email: 'an@circle.app', profile: { displayName: 'An', avatarUrl: null } },
+      });
+      mockPrisma.collabActivityLog.create.mockRejectedValueOnce(new Error('db write failed'));
+
+      await expect(
+        service.respondEventRsvp('circle-1', 'event-1', 'user-1', { status: 'YES' as any }),
+      ).rejects.toThrow('db write failed');
+      expect(mockChatGateway.broadcastCalendarEventRsvp).not.toHaveBeenCalled();
+    });
+
+    it('returns calendar event detail with circle-scoped activity', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        role: 'MEMBER',
+        status: 'ACTIVE',
+      });
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'event-1',
+        circleId: 'circle-1',
+        eventTitle: 'Họp nhóm',
+        rsvps: [],
+      });
+      mockPrisma.collabActivityLog.findMany.mockResolvedValue([
+        {
+          id: 'rsvp-log-1',
+          circleId: 'circle-1',
+          entityType: 'CALENDAR_EVENT',
+          entityId: 'event-1',
+          actorUserId: 'user-1',
+          actorName: 'An',
+          action: 'EVENT_RSVP',
+          detail: { status: 'YES' },
+          createdAt: new Date('2026-12-06T10:00:00.000Z'),
+        },
+      ]);
+
+      const detail = await service.getCalendarEventById('circle-1', 'event-1', 'user-1');
+
+      expect(mockPrisma.collabActivityLog.findMany).toHaveBeenCalledWith({
+        where: { circleId: 'circle-1', entityType: 'CALENDAR_EVENT', entityId: 'event-1' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 50,
+      });
+      expect(detail.activity).toHaveLength(1);
+      expect(detail.activity[0]!.action).toBe('EVENT_RSVP');
     });
   });
 });

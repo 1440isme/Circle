@@ -9,6 +9,7 @@ import { MessageBubble } from './MessageBubble';
 
 interface MessageListProps {
   messages: MessageEntity[];
+  hasPinnedBar?: boolean;
   targetMessageId?: string | null;
   isHistoryContext?: boolean;
   currentUserId?: string;
@@ -41,6 +42,7 @@ interface MessageCluster {
 
 export const MessageList: React.FC<MessageListProps> = ({
   messages,
+  hasPinnedBar,
   targetMessageId,
   isHistoryContext,
   currentUserId,
@@ -325,7 +327,9 @@ export const MessageList: React.FC<MessageListProps> = ({
   return (
     <div
       ref={containerRef}
-      className="flex-1 min-h-0 overflow-y-auto px-4 pt-28 md:pt-16 pb-28 space-y-4"
+      className={`flex-1 min-h-0 overflow-y-auto px-4 pb-28 space-y-4 ${
+        hasPinnedBar ? 'pt-40 lg:pt-28' : 'pt-28 lg:pt-16'
+      }`}
     >
       {/* Load earlier messages button */}
       {hasMore && (

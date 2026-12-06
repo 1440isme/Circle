@@ -555,18 +555,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyHistoryBox: {
-    padding: 32,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    gap: 10,
-  },
-  emptyHistoryTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
   firstSnapBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -587,27 +575,6 @@ export const styles = StyleSheet.create({
     right: 14,
     zIndex: 60,
     alignItems: 'center',
-  },
-  statusNoticeBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  statusNoticeText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
   },
   actionConfirmCard: {
     borderRadius: 18,
@@ -722,11 +689,6 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 10,
   },
-  gridEmptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
   gridEmptySnapBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -735,10 +697,6 @@ export const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 20,
     marginTop: 8,
-  },
-  gridEmptySnapBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
   },
   actionModalOverlay: {
     flex: 1,

@@ -1,5 +1,8 @@
 'use client';
 
+import { SearchInput } from '../ui/TextInput';
+import { LoadingIndicator } from '../ui/LoadingIndicator';
+import { Pill, PillGroup, PillSegment } from '../ui/Pill';
 import { useQueryClient } from '@tanstack/react-query';
 
 import React, { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
@@ -267,10 +270,11 @@ const FileTypeFilterPopover: React.FC<FileTypeFilterPopoverProps> = ({
 
   return (
     <div className="relative" ref={containerRef}>
-      <button
-        type="button"
+      <Pill
+        align="between"
+        dense
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`h-9 w-[100px] px-2.5 rounded-full inline-flex items-center justify-between gap-1 text-xs font-semibold backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-circle-charcoal dark:text-circle-dark-text hover:text-circle-primary dark:hover:text-circle-primary transition-all active:scale-95 cursor-pointer shrink-0 ${
+        className={`w-[100px] ${
           selectedFileType !== 'ALL'
             ? 'ring-1.5 ring-circle-primary text-circle-primary'
             : ''
@@ -300,7 +304,7 @@ const FileTypeFilterPopover: React.FC<FileTypeFilterPopoverProps> = ({
             }`}
           />
         )}
-      </button>
+      </Pill>
 
       {isOpen && (
         <div className="pointer-events-auto absolute right-0 mt-2 w-44 rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline shadow-xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 select-none">
@@ -380,10 +384,11 @@ const SenderFilterPopover: React.FC<SenderFilterPopoverProps> = ({
 
   return (
     <div className="relative" ref={containerRef}>
-      <button
-        type="button"
+      <Pill
+        align="between"
+        dense
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`h-9 w-[110px] px-2.5 rounded-full inline-flex items-center justify-between gap-1 text-xs font-semibold backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-circle-charcoal dark:text-circle-dark-text hover:text-circle-primary dark:hover:text-circle-primary transition-all active:scale-95 cursor-pointer shrink-0 ${
+        className={`w-[110px] ${
           selectedSenderId !== 'ALL'
             ? 'ring-1.5 ring-circle-primary text-circle-primary'
             : ''
@@ -413,7 +418,7 @@ const SenderFilterPopover: React.FC<SenderFilterPopoverProps> = ({
             }`}
           />
         )}
-      </button>
+      </Pill>
 
       {isOpen && (
         <div className="pointer-events-auto absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150 select-none">
@@ -652,10 +657,11 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
 
   return (
     <div className="relative" ref={containerRef}>
-      <button
-        type="button"
+      <Pill
+        align="between"
+        dense
         onClick={handleOpenToggle}
-        className={`h-9 w-[118px] px-2.5 rounded-full inline-flex items-center justify-between gap-1 text-xs font-semibold backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-circle-charcoal dark:text-circle-dark-text hover:text-circle-primary dark:hover:text-circle-primary transition-all active:scale-95 cursor-pointer shrink-0 ${
+        className={`w-[118px] ${
           hasRange || isOpen
             ? 'ring-1.5 ring-circle-primary text-circle-primary'
             : ''
@@ -686,7 +692,7 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
             }`}
           />
         )}
-      </button>
+      </Pill>
 
       {isOpen && (
         <div className="pointer-events-auto absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline shadow-xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150 select-none">
@@ -1774,8 +1780,8 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         {/* Floating Pill Controls */}
         <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
           <div className="w-full flex items-center justify-between gap-2">
-            <button
-              type="button"
+            <Pill
+              className="pointer-events-auto"
               onClick={() => {
                 setSelectedAlbumId(null);
                 setConfirmDeleteAlbumId(null);
@@ -1783,11 +1789,10 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 setIsAlbumSelectMode(false);
                 setSelectedAlbumPhotoIds(new Set());
               }}
-              className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer shrink-0"
             >
               <ChevronLeft className="h-4 w-4 shrink-0 text-circle-primary" />
               <span>{locale === 'vi' ? 'Album' : 'Albums'}</span>
-            </button>
+            </Pill>
 
             <div className="pointer-events-auto flex items-center gap-2 shrink-0">
               <input
@@ -1800,18 +1805,16 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               />
 
               {/* 1. Nút Tìm kiếm theo ảnh trong album */}
-              <button
-                type="button"
+              <Pill
                 onClick={() => {
                   setImageSearchNotice(t.collab.imageSearchComingSoon);
                   setTimeout(() => setImageSearchNotice(null), 3000);
                 }}
-                className="h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-circle-charcoal dark:text-circle-dark-text hover:text-circle-primary dark:hover:text-circle-primary transition-all active:scale-95 cursor-pointer"
                 title={t.collab.imageSearchBtn}
               >
                 <Camera className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t.collab.imageSearchBtn}</span>
-              </button>
+              </Pill>
 
               {/* 2. Bộ lọc Người gửi trong album (luôn hiển thị) */}
               <SenderFilterPopover
@@ -1976,7 +1979,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-16">
           {isLoadingDetail ? (
             <div className="flex-1 flex items-center justify-center py-16">
-              <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
+              <LoadingIndicator label={t.common.loading} size="md" />
             </div>
           ) : albumDetail ? (
             <div className="space-y-6 w-full">
@@ -2276,98 +2279,65 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
         <div className="w-full flex items-center justify-between gap-2">
           {/* Left: 3 Tab Buttons (File phương tiện, File liên kết, File) */}
-          <div className="pointer-events-auto inline-flex items-center p-1 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm shrink-0">
-            <button
-              type="button"
+          <PillGroup>
+            <PillSegment
+              active={activeTab === 'media'}
               onClick={() => {
                 setActiveTab('media');
                 setSearchQuery('');
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'media'
-                  ? 'bg-circle-primary text-white shadow-xs'
-                  : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text'
-              }`}
             >
               <ImageIcon className="h-3.5 w-3.5" />
               <span>{t.collab.tabMedia}</span>
-            </button>
-            <button
-              type="button"
+            </PillSegment>
+            <PillSegment
+              active={activeTab === 'links'}
               onClick={() => {
                 setActiveTab('links');
                 setSearchQuery('');
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'links'
-                  ? 'bg-circle-primary text-white shadow-xs'
-                  : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text'
-              }`}
             >
               <Link2 className="h-3.5 w-3.5" />
               <span>{t.collab.tabLinks}</span>
-            </button>
-            <button
-              type="button"
+            </PillSegment>
+            <PillSegment
+              active={activeTab === 'files'}
               onClick={() => {
                 setActiveTab('files');
                 setSearchQuery('');
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'files'
-                  ? 'bg-circle-primary text-white shadow-xs'
-                  : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text'
-              }`}
             >
               <FileText className="h-3.5 w-3.5" />
               <span>{t.collab.tabFiles}</span>
-            </button>
-          </div>
+            </PillSegment>
+          </PillGroup>
 
           {/* Right: Contextual Controls per active tab */}
           <div className="pointer-events-auto flex items-center gap-2 shrink-0">
             {/* Search Input (Hidden on media tab per requirement) */}
             {activeTab !== 'media' && (
-              <div className="relative flex items-center">
-                <Search className="absolute left-2.5 h-3.5 w-3.5 text-circle-slate dark:text-circle-dark-muted pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={
-                    activeTab === 'links'
-                      ? t.collab.searchLinksPlaceholder
-                      : t.collab.searchFilesPlaceholder
-                  }
-                  className="h-9 w-48 sm:w-64 md:w-72 lg:w-80 pl-7 pr-7 rounded-full text-xs backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate dark:placeholder:text-circle-dark-muted focus:outline-none focus:ring-1.5 focus:ring-circle-primary transition-all"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate"
-                    title={t.common.close}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
+              <SearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                label={activeTab === 'links' ? t.collab.searchLinksPlaceholder : t.collab.searchFilesPlaceholder}
+                placeholder={activeTab === 'links' ? t.collab.searchLinksPlaceholder : t.collab.searchFilesPlaceholder}
+                clearLabel={t.common.clear}
+                className="w-48 sm:w-64 md:w-72 lg:w-80"
+              />
             )}
 
             {/* TAB MEDIA: Button Tìm kiếm theo ảnh */}
             {activeTab === 'media' && (
-              <button
-                type="button"
+              <Pill
                 onClick={() => {
                   setImageSearchNotice(t.collab.imageSearchComingSoon);
                   setTimeout(() => setImageSearchNotice(null), 3000);
                 }}
-                className="h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm text-circle-charcoal dark:text-circle-dark-text hover:text-circle-primary dark:hover:text-circle-primary transition-all active:scale-95 cursor-pointer"
                 title={t.collab.imageSearchBtn}
               >
                 <Camera className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t.collab.imageSearchBtn}</span>
-              </button>
+              </Pill>
             )}
 
             {/* TAB FILES: Lọc loại file (Custom Popover không có dòng 'Loại file', có nút X trên nút để reset) */}
@@ -2488,7 +2458,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               {/* Album Horizontal Scroll Container */}
               {isLoadingAlbums ? (
                 <div className="h-36 flex items-center justify-center">
-                  <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
+                  <LoadingIndicator label={t.common.loading} size="md" />
                 </div>
               ) : (
                 <div className="relative w-full group/albumCarousel">
@@ -2646,7 +2616,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
               {isLoadingHub ? (
                 <div className="flex-1 flex items-center justify-center py-16">
-                  <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
+                  <LoadingIndicator label={t.common.loading} size="md" />
                 </div>
               ) : hubUnavailable ? hubLoadError : filteredMediaItems.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 w-full">
@@ -2785,7 +2755,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           <div className="w-full">
             {isLoadingHub ? (
               <div className="flex-1 flex items-center justify-center py-16">
-                <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
+                <LoadingIndicator label={t.common.loading} size="md" />
               </div>
             ) : hubUnavailable ? hubLoadError : filteredLinkItems.length > 0 ? (
               <div className="w-full divide-y divide-circle-hairline/70 dark:divide-circle-dark-hairline/70">
@@ -2878,7 +2848,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           <div className="w-full">
             {isLoadingHub ? (
               <div className="flex-1 flex items-center justify-center py-16">
-                <Loader2 className="h-6 w-6 animate-spin text-circle-slate dark:text-circle-dark-muted" />
+                <LoadingIndicator label={t.common.loading} size="md" />
               </div>
             ) : hubUnavailable ? hubLoadError : filteredFileItems.length > 0 ? (
               <div className="w-full divide-y divide-circle-hairline/70 dark:divide-circle-dark-hairline/70">
