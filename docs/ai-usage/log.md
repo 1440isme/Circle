@@ -9366,3 +9366,27 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/197
+
+---
+
+## AI-0279: Forward missing integration env vars and add Lightsail memory limits in docker-compose.prod.yml
+
+- **Date:** 2026-12-06
+- **Engineer:** Trương Công Bình (23110184)
+- **Tool & Model:** Antigravity IDE (Gemini)
+- **Related Issue:** Production Deployment Configuration
+- **Purpose:** Ensure all Backend and Web integration environment variables (`IMAGEKIT_CIRCLE_ATTACHMENTS_ENABLED`, Google OAuth redirect/origin URIs, Turnstile enabled/hostnames, static TURN credentials, `STORAGE_LOCAL_CAPACITY_BYTES`, `CIRCLE_API_INTERNAL_URL`, flexible `CORS_ORIGIN`) and safe `mem_limit`/`NODE_OPTIONS` caps for a 4 GiB Lightsail VPS are wired in `docker-compose.prod.yml`.
+- **Prompt Summary:** Supplement all missing production integration environment variables in `docker-compose.prod.yml` and evaluate hosting capacity on the $24/month Lightsail VPS.
+- **Files Affected:**
+  - `docker-compose.prod.yml`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Updated `docker-compose.prod.yml` environment mappings and memory limits for `backend` and `web`.
+- **Human Modifications:** Requested completing missing production environment variables and evaluating Lightsail $24/mo capacity.
+- **Verification Method:** Cross-checked all `configService.get` / `process.env` keys across `apps/backend/src` and `apps/web/src`, verified `check-agent-map.sh` and `check-secrets.sh --all`.
+- **Official Source Checked:** `docker-compose.prod.yml`, `.env.example`, `apps/web/src/lib/admin-server.ts`.
+- **Security & License Check:** No secrets committed; required secrets remain parameterized via `${VAR:?required}`.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
