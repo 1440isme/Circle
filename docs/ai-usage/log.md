@@ -9096,3 +9096,29 @@
 - **PR:** Pending
 
 ---
+
+## AI-0271: Preserve calendar chat notices on repeated RSVP changes (#145)
+
+- **Date:** 2026-12-06 11:56:44
+- **Developer:** Trương Công Bình
+- **Tool:** Codex
+- **Model:** GPT-6.2 Sol
+- **Related Issue:** #145
+- **Purpose:** Keep the original event card and each subsequent text-only RSVP notice.
+- **Prompt Summary:** Audit and complete the remaining GitHub backlog, starting with the confirmed RSVP chat regression.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+- **AI-Generated Portion:** Bug fix, regression test, and local verification.
+- **Human Modifications:** None observed.
+- **Verification Method:** Backend build and 370 Jest tests, including PostgreSQL integration. A separate PostgreSQL smoke test verified YES → MAYBE → NO produces one original event card and three text notices.
+- **Official Source Checked:** Issue #145 and Circle collaboration and chat playbooks.
+- **Security & License Check:** Reuses existing circle membership and message scope. No dependency changes.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** The first regression-test draft contained implicit parameter types.
+  - **Root Cause:** The existing Prisma test double is untyped.
+  - **Resolution / Fix:** Type the mock inputs explicitly and rerun the suite.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
