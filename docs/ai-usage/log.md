@@ -9052,3 +9052,19 @@
   - **Resolution / Fix:** Audited all RSVP call sites via `git grep`, created shared `MobileRsvpScopeModal` + `executeScopedEventRsvp`, and wired recurring scope confirmation into every surface across Mobile and Web.
 - **Commit:** 7a30ef6
 - **PR:** https://github.com/1440isme/Circle/pull/176
+
+## AI-0269: Review fixes for Circle Tools — shared poll deadline default in backend and contract tests (#175)
+
+- **Date:** 2026-12-06 10:33:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #175
+- **Purpose:** Address the two Minors from the peer review of PR #176: (1) `CircleToolsService.createPoll` now calls `getDefaultPollDeadlineIso()` from `@circle/shared` instead of an inline `7 * 24 * 60 * 60 * 1000` literal, so the backend and the four Create Poll modals share one definition of the 7-day default; (2) two service-spec cases pin the contract — an omitted deadline resolves to creation + 7 days, and an explicit null deadline still creates an open-ended poll.
+- **Prompt Summary:** Fix both review Minors on PR #176 directly on the branch: swap the duplicated duration literal for the shared helper, and add the two createPoll deadline tests in the existing spec style.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (shared-helper swap and the two contract tests).
+- **Human Modifications:** Reviewer identified both Minors during the PR #176 peer review and directed the fixes.
