@@ -9238,3 +9238,19 @@
   - **Resolution / Fix:** Separated mount-only `activeCircle` clearing from one-shot entry redirect, added direct `/chat` navigation on `CreateCircleModal` / `JoinCircleModal` success, and enforced `rounded-full` / `size / 2` across all `<Avatar>` renders.
 - **Commit:** 9b8b49e
 - **PR:** https://github.com/1440isme/Circle/pull/193
+
+## AI-0276: Record post-login entry flow decision for PR #193 (#191)
+
+- **Date:** 2026-12-06 16:31:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #191
+- **Purpose:** Record the product owner's confirmation (2026-12-06, PR #193) of the new post-login entry flow — users with at least one Circle land directly in their first Circle's chat (web /chat, mobile /circle/[id]?tab=chat), users with no Circle land on Home, and the logo always navigates Home — in the repository memory, superseding the "after login open the Overview" part of the 2026-11-29 navigation directive while leaving the rest of the in-Circle navigation model unchanged.
+- **Prompt Summary:** During the peer review of PR #193 the entry-flow change was flagged as reversing the settled navigation model; the product owner confirmed the change, so the decision was written into agentic/memory/MEMORY.md and the 2026-12-06 daily memory log on the PR branch before approval, following the PR #168 pattern for recording rule changes inside the PR that implements them.
+- **Files Affected:**
+  - `agentic/memory/MEMORY.md`
+  - `agentic/memory/2026-12-06.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~80% (decision wording and memory updates).
+- **Human Modifications:** The entry-flow decision itself was confirmed by the product owner in response to the review.
