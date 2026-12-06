@@ -9390,3 +9390,25 @@
 - **PR:** Pending
 
 ---
+
+## AI-0280: Update Mobile EAS production/preview URLs to joincircle.live
+
+- **Date:** 2026-12-06
+- **Engineer:** Trương Công Bình (23110184)
+- **Tool & Model:** Antigravity IDE (Gemini)
+- **Related Issue:** Production Domain Configuration (`joincircle.live`)
+- **Purpose:** Point Mobile `preview` and `production` EAS build profiles to `https://api.joincircle.live/api/v1` and `https://joincircle.live`.
+- **Prompt Summary:** Update `apps/mobile/eas.json` production and preview environment URLs to the registered `joincircle.live` domain.
+- **Files Affected:**
+  - `apps/mobile/eas.json`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Updated `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_WEB_URL` in `apps/mobile/eas.json`.
+- **Human Modifications:** Registered `joincircle.live` and requested updating the Mobile build URLs.
+- **Verification Method:** Verified `npx expo config --type public` and `check-secrets.sh --all`.
+- **Official Source Checked:** `apps/mobile/eas.json`.
+- **Security & License Check:** Public URLs only; zero secrets.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
