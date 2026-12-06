@@ -6,6 +6,7 @@ import { Shield } from 'lucide-react';
 import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
 import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { useLanguageStore } from '../../stores/language.store';
+import { BrandLogo } from '../../components/ui/BrandLogo';
 
 export default function AuthLayout({
   children,
@@ -24,9 +25,7 @@ export default function AuthLayout({
       {/* Top Header / Brand */}
       <header className="relative z-40 flex h-20 w-full items-center justify-between px-6 sm:px-12">
         <Link href="/" className="flex items-center gap-3 group transition-transform active:scale-95">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-circle-primary text-circle-charcoal shadow-sm shadow-circle-primary/30 transition-transform group-hover:scale-105">
-            <span className="text-xl font-bold">C</span>
-          </div>
+          <BrandLogo className="h-10 w-10 rounded-full shadow-sm shadow-circle-primary/30 transition-transform group-hover:scale-105" />
           <div className="flex flex-col">
             <span className="text-xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text">CIRCLE</span>
             <span className="text-[10px] uppercase font-semibold tracking-wider text-circle-slate dark:text-circle-dark-muted">

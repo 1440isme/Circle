@@ -33,6 +33,7 @@ import { initPushNotifications, markNotificationAsReadApi } from '../src/service
 import { JoinCircleModal } from '../src/components/circle/JoinCircleModal';
 import { CreateCircleModal } from '../src/components/circle/CreateCircleModal';
 import { CircleManagementModal } from '../src/components/circle/CircleManagementModal';
+import { MobileBrandLogo } from '../src/components/ui/MobileBrandLogo';
 import { CircleSwitcherModal } from '../src/components/circle/CircleSwitcherModal';
 import { openMobileNotification } from '../src/services/notification-navigation';
 
@@ -281,9 +282,7 @@ function RootNavigator() {
   if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.canvas }]}>
-        <View style={[styles.logoBadge, { backgroundColor: colors.primary }]}>
-          <Text style={[styles.logoBadgeText, { color: colors.onPrimary }]}>C</Text>
-        </View>
+        <MobileBrandLogo size={52} />
         <View style={styles.loadingInfo}>
           <ActivityIndicator size="small" color={colors.sage} />
           <Text style={[styles.loadingText, { color: colors.subtle }]}>

@@ -1,5 +1,6 @@
 import { MobileMyReports } from '../moderation/MobileMyReports';
 import { webUserRadius } from '../ui/control-styles';
+import { MobileBrandLogo } from '../ui/MobileBrandLogo';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -1008,9 +1009,7 @@ export function SystemSettingsSubViewContent({
             </Text>
             <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.hairline, padding: 16, gap: 12 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={[styles.aboutLogoBox, { backgroundColor: colors.primary }]}>
-                  <Text style={[styles.aboutLogoText, { color: colors.onPrimary }]}>C</Text>
-                </View>
+                <MobileBrandLogo size={42} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.optionTitle, { color: colors.text, fontSize: 16, fontWeight: '700' }]}>
                     {t.common.appName}

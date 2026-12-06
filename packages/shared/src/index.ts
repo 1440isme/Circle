@@ -17,6 +17,7 @@ export * from "./validators/circle.validator";
 export * from "./validators/moment.validator";
 export * from "./validators/chat.validator";
 export * from "./constants/storage";
+export * from "./constants/brand";
 export * from "./validators/storage.validator";
 export * from "./validators/calls.validator";
 export * from "./validators/circle-tools.validator";

@@ -27,6 +27,7 @@ import { HeaderControls } from '../../src/components/common/HeaderControls';
 import { Input } from '../../src/components/common/Input';
 import { AuthCard, authCardContentStyle } from '../../src/components/auth/AuthCard';
 import { webUserRadius } from '../../src/components/ui/control-styles';
+import { MobileBrandLogo } from '../../src/components/ui/MobileBrandLogo';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -156,9 +157,7 @@ export default function LoginScreen() {
     >
       <View style={[styles.topBar, { paddingTop: insets.top + 12 }]}>
         <View style={styles.brandRow}>
-          <View style={[styles.brandBadge, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.brandBadgeText, { color: colors.charcoal }]}>C</Text>
-          </View>
+          <MobileBrandLogo size={38} />
           <View style={styles.brandCopy}>
             <Text style={[styles.brandTitle, { color: colors.text }]}>{t.common.appName}</Text>
             <Text numberOfLines={2} style={[styles.brandTagline, { color: colors.subtle }]}>
