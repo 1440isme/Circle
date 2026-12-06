@@ -709,7 +709,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
   );
 
   const hasText = Boolean(msg.content && msg.content.trim());
-  const hasImage = Boolean(msg.fileUrl);
+  const hasImage = Boolean(msg.fileUrl) && msg.type !== MessageType.VOICE;
   const isMediaOnly = hasImage && !hasText && !hasValidReply;
 
   let calendarEventData: any = null;
@@ -1143,7 +1143,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 shadowOpacity: 0,
                 elevation: 0,
               },
-              isMediaOnly && {
+              isMediaOnly && !isVoiceMessage && {
                 backgroundColor: 'transparent',
                 borderColor: 'transparent',
                 borderWidth: 0,

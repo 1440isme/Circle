@@ -53,6 +53,13 @@ describe(ImageKitStorageService.name, () => {
     expect(url.searchParams.get('ik-s')).toMatch(/^[a-f0-9]{40}$/);
   });
 
+  it('issues an expiring tr:orig-true link for .webm voice attachments so ImageKit skips video transforms', async () => {
+    findFirst.mockResolvedValue({ id: 'membership' });
+    const voiceObject = '33333333-3333-4333-8333-333333333333.webm';
+    const url = new URL(await service.getDeliveryUrl('member', 'circle123', voiceObject, 'en'));
+    expect(url.pathname).toBe('/example/tr:orig-true/circle/attachments/circle123/' + voiceObject);
+  });
+
   it('rejects malformed attachment paths before checking membership', async () => {
     expect(parseCircleAttachment('/api/v1/storage/circle-attachments/circle123/' + objectName + '?foo')).toBeNull();
     await expect(service.getDeliveryUrl('member', 'circle123', '../' + objectName, 'en'))
