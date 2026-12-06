@@ -33,7 +33,7 @@ import {
 } from '../../services/circle-tools.service';
 import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity, MessageType, UpdatePollInput } from '@circle/types';
-import { formatPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
+import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
@@ -186,7 +186,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
 
   const handleOpenCreateModal = () => {
     setEditingPoll(null);
-    setDeadline('');
+    setDeadline(getDefaultPollDeadlineInput().replace('T', ' '));
     setIsMultipleChoice(false);
     setIsAnonymous(false);
     setFormError(null);

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Vote, Plus, Trash2, Clock, Loader2, Lock } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
+import { getDefaultPollDeadlineInput } from '@circle/shared';
 import { useCreatePollMutation } from '../../hooks/use-circle-tools';
 import { playMessageSentSound } from '../../utils/sound-effects';
 
@@ -24,7 +25,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
   const [mounted, setMounted] = useState(false);
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
-  const [deadline, setDeadline] = useState('');
+  const [deadline, setDeadline] = useState(() => getDefaultPollDeadlineInput());
   const [isMultipleChoice, setIsMultipleChoice] = useState(false);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -38,7 +39,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
     if (isOpen) {
       setQuestion('');
       setOptions(['', '']);
-      setDeadline('');
+      setDeadline(getDefaultPollDeadlineInput());
       setIsMultipleChoice(false);
       setIsAnonymous(false);
       setErrorMsg(null);

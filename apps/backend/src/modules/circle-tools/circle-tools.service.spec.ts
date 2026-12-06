@@ -1582,6 +1582,61 @@ it('should throw BadRequestException if event has already started when respondin
       expect(mockChatGateway.broadcastPollCreated).toHaveBeenCalledWith('circle-1', expect.any(Object));
     });
 
+    it('defaults the poll deadline to 7 days when the deadline is omitted', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.create.mockResolvedValue({ id: 'poll-1' });
+      mockPrisma.pollOption.create.mockResolvedValue({ id: 'opt-1' });
+      mockPrisma.groupPoll.findFirst.mockResolvedValue({
+        id: 'poll-1',
+        question: 'Đi ăn ở đâu tối nay?',
+        isClosed: false,
+        options: [],
+        votes: [],
+      });
+
+      const before = Date.now();
+      await service.createPoll('circle-1', 'user-1', {
+        question: 'Đi ăn ở đâu tối nay?',
+        options: ['Lẩu Haidilao', 'Nướng Gogi'],
+      });
+      const after = Date.now();
+
+      const createArg = mockPrisma.groupPoll.create.mock.calls[0]?.[0] as {
+        data: { deadline: Date | null };
+      };
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      expect(createArg.data.deadline).toBeInstanceOf(Date);
+      const deadlineMs = (createArg.data.deadline as Date).getTime();
+      expect(deadlineMs).toBeGreaterThanOrEqual(before + sevenDaysMs - 1000);
+      expect(deadlineMs).toBeLessThanOrEqual(after + sevenDaysMs + 1000);
+    });
+
+    it('keeps the poll open-ended when the deadline is explicitly null', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.create.mockResolvedValue({ id: 'poll-1' });
+      mockPrisma.pollOption.create.mockResolvedValue({ id: 'opt-1' });
+      mockPrisma.groupPoll.findFirst.mockResolvedValue({
+        id: 'poll-1',
+        question: 'Đi ăn ở đâu tối nay?',
+        isClosed: false,
+        options: [],
+        votes: [],
+      });
+
+      await service.createPoll('circle-1', 'user-1', {
+        question: 'Đi ăn ở đâu tối nay?',
+        options: ['Lẩu Haidilao', 'Nướng Gogi'],
+        // CreatePollDto types deadline as string, but a JSON null still reaches
+        // the service at runtime and must stay an open-ended poll.
+        deadline: null as unknown as string,
+      });
+
+      const createArg = mockPrisma.groupPoll.create.mock.calls[0]?.[0] as {
+        data: { deadline: Date | null };
+      };
+      expect(createArg.data.deadline).toBeNull();
+    });
+
     it('should vote in poll and calculate percentages', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
       mockPrisma.groupPoll.findFirst

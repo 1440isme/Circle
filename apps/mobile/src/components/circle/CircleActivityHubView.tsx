@@ -75,6 +75,12 @@ import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
 import { Button } from '../common/Button';
+import {
+  MobileRsvpScopeModal,
+  RsvpRecurrenceScope,
+  isRecurringCalendarEvent,
+  executeScopedEventRsvp,
+} from '../tools/MobileRsvpScopeModal';
 
 export type ToolKey =
   | 'album'
@@ -441,6 +447,10 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   // Inline RSVP, Poll voting & Anonymous reactions state
   const [rsvpMap, setRsvpMap] = useState<Record<string, EventRsvpStatus | null>>({});
   const [rsvpingEventId, setRsvpingEventId] = useState<string | null>(null);
+  const [pendingRsvp, setPendingRsvp] = useState<{
+    event: CalendarEventEntity;
+    status: EventRsvpStatus;
+  } | null>(null);
   const [votingPollId, setVotingPollId] = useState<string | null>(null);
   const [activeQuickReactionPostId, setActiveQuickReactionPostId] = useState<string | null>(null);
   const [fullEmojiPostId, setFullEmojiPostId] = useState<string | null>(null);
@@ -543,21 +553,53 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     refetchPinned,
   ]);
 
-  // Inline RSVP handler (realtime optimistic update, no pull-to-refresh flash)
-  const handleInlineRsvp = async (eventId: string, status: EventRsvpStatus) => {
+  const executeInlineRsvp = async (
+    eventId: string,
+    status: EventRsvpStatus,
+    scope?: RsvpRecurrenceScope,
+    targetEvent?: CalendarEventEntity,
+  ) => {
     if (rsvpingEventId) return;
-    Haptics.selectionAsync();
     const prev = rsvpMap[eventId] ?? null;
     setRsvpMap((curr) => ({ ...curr, [eventId]: status }));
     setRsvpingEventId(eventId);
     try {
-      await respondCalendarEventRsvpApi(circleId, eventId, { status });
+      if (scope && targetEvent) {
+        await executeScopedEventRsvp({
+          circleId,
+          event: targetEvent,
+          status,
+          scope,
+          occDate: new Date(targetEvent.startTime),
+        });
+      } else {
+        await respondCalendarEventRsvpApi(circleId, eventId, { status });
+      }
       void queryClient.invalidateQueries({ queryKey: hubKey('events') });
     } catch {
       setRsvpMap((curr) => ({ ...curr, [eventId]: prev }));
     } finally {
       setRsvpingEventId(null);
     }
+  };
+
+  // Inline RSVP handler (realtime optimistic update, no pull-to-refresh flash)
+  const handleInlineRsvp = async (eventId: string, status: EventRsvpStatus) => {
+    if (rsvpingEventId) return;
+    Haptics.selectionAsync();
+    const targetEvent = upcomingEvents.find((ev) => ev.id === eventId);
+    if (targetEvent && isRecurringCalendarEvent(targetEvent.description)) {
+      setPendingRsvp({ event: targetEvent, status });
+      return;
+    }
+    await executeInlineRsvp(eventId, status);
+  };
+
+  const handleSelectRsvpScope = async (scope: RsvpRecurrenceScope) => {
+    const pending = pendingRsvp;
+    setPendingRsvp(null);
+    if (!pending) return;
+    await executeInlineRsvp(pending.event.id, pending.status, scope, pending.event);
   };
 
   // Inline Poll vote handler (realtime update without pull-to-refresh flash)
@@ -1608,6 +1650,12 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             },
           },
         }))}
+      />
+      {/* Recurring Event RSVP Scope Modal */}
+      <MobileRsvpScopeModal
+        visible={pendingRsvp !== null}
+        onClose={() => setPendingRsvp(null)}
+        onSelectScope={handleSelectRsvpScope}
       />
     </>
   );

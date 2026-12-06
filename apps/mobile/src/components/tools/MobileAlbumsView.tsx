@@ -74,6 +74,7 @@ import { CircleColors } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { copyTextSafe } from '../../utils/clipboard';
 
 function formatUploadDate(timestamp: string | null | undefined, locale: string) {
@@ -3220,83 +3221,79 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         </TouchableOpacity>
       </Modal>
 
-      {/* Create Album Modal (Name only) */}
-      <Modal
+      {/* Create Album Modal (reuses MobileUtilitySheetModal for Create Event fade+slide animation) */}
+      <MobileUtilitySheetModal
         visible={isCreateModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setIsCreateModalOpen(false)}
+        onClose={() => setIsCreateModalOpen(false)}
+        heightPreset="auto"
+        hideNavBar
+        scrollable={false}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalBackdrop}
+        <View
+          style={[
+            styles.modalContent,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+              paddingBottom: Math.max(insets.bottom + 16, 20),
+            },
+          ]}
         >
-          <View
-            style={[
-              styles.modalContent,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.hairline,
-                paddingBottom: Math.max(insets.bottom + 16, 20),
-              },
-            ]}
-          >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>{t.collab.albumCreateModalTitle}</Text>
-              <TouchableOpacity
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                onPress={() => setIsCreateModalOpen(false)}
-                accessibilityLabel={t.common.close}
-              >
-                <X size={20} color={colors.subtle} />
-              </TouchableOpacity>
-            </View>
-
-            {formError && (
-              <View style={styles.formErrorBox}>
-                <Text style={styles.formErrorText}>{formError}</Text>
-              </View>
-            )}
-
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>{t.collab.albumNameRequiredLabel}</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.canvas, borderColor: colors.hairline, color: colors.text }]}
-                placeholder={t.collab.albumNameExample}
-                placeholderTextColor={colors.subtle}
-                value={albumTitle}
-                onChangeText={(txt) => {
-                  setAlbumTitle(txt);
-                  if (formError) setFormError(null);
-                }}
-              />
-            </View>
-
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                disabled={isCreating}
-                onPress={() => setIsCreateModalOpen(false)}
-              >
-                <Text style={styles.cancelText}>{t.common.cancel}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.submitBtn, { backgroundColor: colors.primary }]}
-                disabled={isCreating}
-                onPress={handleCreateAlbum}
-              >
-                {isCreating ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <Text style={[styles.submitText, { color: colors.onPrimary }]}>
-                    {t.collab.albumCreateSubmit}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
+          <View style={styles.modalHeader}>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>{t.collab.albumCreateModalTitle}</Text>
+            <TouchableOpacity
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              onPress={() => setIsCreateModalOpen(false)}
+              accessibilityLabel={t.common.close}
+            >
+              <X size={20} color={colors.subtle} />
+            </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+
+          {formError && (
+            <View style={styles.formErrorBox}>
+              <Text style={styles.formErrorText}>{formError}</Text>
+            </View>
+          )}
+
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>{t.collab.albumNameRequiredLabel}</Text>
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.canvas, borderColor: colors.hairline, color: colors.text }]}
+              placeholder={t.collab.albumNameExample}
+              placeholderTextColor={colors.subtle}
+              value={albumTitle}
+              onChangeText={(txt) => {
+                setAlbumTitle(txt);
+                if (formError) setFormError(null);
+              }}
+            />
+          </View>
+
+          <View style={styles.modalButtons}>
+            <TouchableOpacity
+              style={styles.cancelBtn}
+              disabled={isCreating}
+              onPress={() => setIsCreateModalOpen(false)}
+            >
+              <Text style={styles.cancelText}>{t.common.cancel}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.submitBtn, { backgroundColor: colors.primary }]}
+              disabled={isCreating}
+              onPress={handleCreateAlbum}
+            >
+              {isCreating ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Text style={[styles.submitText, { color: colors.onPrimary }]}>
+                  {t.collab.albumCreateSubmit}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </MobileUtilitySheetModal>
 
       {hubMenu && !hubUnavailable && (() => {
         const { anchor } = hubMenu;

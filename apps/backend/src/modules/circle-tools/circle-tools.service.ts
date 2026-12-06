@@ -52,7 +52,7 @@ import {
   MediaHubQuery,
   NotificationType,
 } from '@circle/types';
-import { computePlanningSheetSummary, getPlanningTemplate, mediaHubExtension, matchesMediaHubFileType, mediaHubKind } from '@circle/shared';
+import { computePlanningSheetSummary, getPlanningTemplate, getDefaultPollDeadlineIso, mediaHubExtension, matchesMediaHubFileType, mediaHubKind } from '@circle/shared';
 import { ChatGateway } from '../chat/chat.gateway';
 
 const PUBLIC_TOOL_USER_SELECT = {
@@ -4151,7 +4151,9 @@ export class CircleToolsService {
 
     const validOptions = this.validatePollOptions(dto.options);
     const question = this.validatePollQuestion(dto.question);
-    const deadline = this.parsePollDeadline(dto.deadline ?? null);
+    const deadline = this.parsePollDeadline(
+      dto.deadline === undefined ? getDefaultPollDeadlineIso() : dto.deadline,
+    );
 
     const poll = await this.prisma.$transaction(async (tx) => {
       const createdPoll = await tx.groupPoll.create({

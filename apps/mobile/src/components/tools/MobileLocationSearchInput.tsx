@@ -18,6 +18,7 @@ interface MobileLocationSearchInputProps {
   onChange: (value: string) => void;
   onSelectCoords?: (coords: { lat: number; lng: number; title: string; address?: string }) => void;
   placeholder?: string;
+  variant?: 'boxed' | 'inline';
 }
 
 export const MobileLocationSearchInput: React.FC<MobileLocationSearchInputProps> = ({
@@ -25,7 +26,9 @@ export const MobileLocationSearchInput: React.FC<MobileLocationSearchInputProps>
   onChange,
   onSelectCoords,
   placeholder,
+  variant = 'boxed',
 }) => {
+  const isInline = variant === 'inline';
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const { t } = useLanguageStore();
@@ -100,16 +103,16 @@ export const MobileLocationSearchInput: React.FC<MobileLocationSearchInputProps>
     <View style={styles.container}>
       <View
         style={[
-          styles.inputContainer,
-          {
+          isInline ? styles.inlineInputContainer : styles.inputContainer,
+          !isInline && {
             backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)',
             borderColor: colors.hairline,
           },
         ]}
       >
-        <Search size={14} color={colors.subtle} style={styles.searchIcon} />
+        {!isInline && <Search size={14} color={colors.subtle} style={styles.searchIcon} />}
         <TextInput
-          style={[styles.input, { color: colors.text }]}
+          style={[isInline ? styles.inlineInput : styles.input, { color: colors.text }]}
           placeholder={placeholder || t.collab.locationSearchPlaceholder}
           placeholderTextColor={colors.subtle}
           value={value}
@@ -139,11 +142,11 @@ export const MobileLocationSearchInput: React.FC<MobileLocationSearchInputProps>
         )}
       </View>
 
-      {/* Autocomplete Suggestions Dropdown */}
+      {/* Autocomplete Suggestions Dropdown (in-flow when inline so it never overlaps below rows) */}
       {showSuggestions && suggestions.length > 0 && (
         <View
           style={[
-            styles.dropdown,
+            isInline ? styles.inlineDropdown : styles.dropdown,
             {
               backgroundColor: colors.surface,
               borderColor: colors.hairline,
@@ -195,6 +198,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     height: 40,
   },
+  inlineInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    minHeight: 44,
+  },
   searchIcon: {
     marginRight: 6,
   },
@@ -202,6 +211,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     paddingVertical: 0,
+  },
+  inlineInput: {
+    flex: 1,
+    fontSize: 15,
+    paddingVertical: 10,
   },
   loader: {
     marginLeft: 6,
@@ -224,6 +238,12 @@ const styles = StyleSheet.create({
     maxHeight: 220,
     overflow: 'hidden',
     zIndex: 100,
+  },
+  inlineDropdown: {
+    width: '100%',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    maxHeight: 220,
+    overflow: 'hidden',
   },
   dropdownHeader: {
     fontSize: 10,

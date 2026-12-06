@@ -9010,3 +9010,61 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~90% (token plumbing in the map HTML builder and the React Query section-cache refactor with per-event invalidation mapping).
 - **Human Modifications:** Reviewer identified the two issues during the PR #174 peer review and directed the fixes; behavior parity (filters, RSVP seeding, optimistic patches, section visibility) was specified to remain identical to the reviewed implementation.
+
+
+---
+
+## AI-0268: Refine and optimize Circle Tools — recurring RSVP scope confirmation everywhere, 7-day default poll deadline, inline Create Event location input, and Create Album sheet animation (#175)
+
+- **Date:** 2026-12-06 10:25:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #175
+- **Purpose:** Refine Circle Tools UX and consistency across Shared, Backend, Web, and Mobile: (1) enforce recurring event RSVP scope confirmation (`this` / `future` / `all`) across every RSVP surface on Mobile and Web (Group Home dashboard, Group Calendar schedule cards & detail modals, Upcoming Events feed, and Chat embeds) via a shared `MobileRsvpScopeModal` + `executeScopedEventRsvp` helper, while removing outdated parenthetical copy `(sẽ tách làm 2 sự kiện có chu kỳ lặp khác nhau)`; (2) default new Poll closing deadlines to 7 days from creation across Shared (`poll-deadline.ts`), Backend (`createPoll`), Web (`CirclePollView`, `CreatePollChatModal`), and Mobile (`MobilePollView`, `MobileCreatePollModal`); (3) fix the Mobile Create Event address input overlapping/clipping by introducing an inline in-flow variant in `MobileLocationSearchInput`; and (4) unify Mobile Create Album modal animation with Create Event via `MobileUtilitySheetModal`.
+- **Prompt Summary:** Optimize Circle Tools on branch `feat/175-optimize-circle-tools`: (1) Require recurring event RSVP scope confirmation (`this` / `from now on` / `all`) everywhere an RSVP button exists (Calendar, Chat embeds, Group Home, Upcoming Events) and remove the outdated parenthetical note about splitting into 2 separate series; (2) Default Poll end dates to 7 days from creation across Web, Mobile, and Backend instead of open forever; (3) Fix Create Event address input on Mobile being overlapped by the search bar/dropdown while keeping autocomplete and online meeting links working; (4) Match Create Album modal animation on Mobile to Create Event; (5) Sync latest `origin/develop` (including PR #174's new 3-card Group Home dashboard) and verify full system coverage before pushing.
+- **Files Affected:**
+  - `packages/shared/src/utils/poll-deadline.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/src/components/chat/CreatePollChatModal.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileRsvpScopeModal.tsx`
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `apps/mobile/src/components/tools/MobileUpcomingEventsFeed.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/tools/MobileLocationSearchInput.tsx`
+  - `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (shared `MobileRsvpScopeModal` + `executeScopedEventRsvp`, `poll-deadline.ts` 7-day default wiring across backend/web/mobile, inline variant for `MobileLocationSearchInput`, `MobileUtilitySheetModal` migration for Create Album, i18n keys, and removal of outdated split-series copy).
+- **Human Modifications:** Engineer specified all four tool optimization requirements, clarified that recurring RSVP scope confirmation applies to attendance voting across every surface (Home, Chat, Calendar, Upcoming), caught the outdated split-series parenthetical copy, and requested syncing with `origin/develop` after PR #174 merged to verify 100% coverage on the new Group Home dashboard.
+- **Verification Method:** `npm --workspace=@circle/shared run build` (pass), `cd apps/backend && npx tsc --noEmit` (0 errors), `cd apps/web && npx tsc --noEmit` (0 errors), `cd apps/mobile && npx tsc --noEmit` (0 errors), `cd apps/backend && npx jest src/modules/circle-tools/circle-tools.service.spec.ts --no-coverage` (88/88 pass), `git diff --check` (clean), and `git grep` audit across all 7 RSVP call sites and 4 Create Poll modals.
+- **Official Source Checked:** NestJS/Prisma service conventions, React Native `Animated`/`Modal` sheet patterns in `MobileUtilitySheetModal`, and `@circle/shared` recurrence serializer (`parseEventRecurrence` / `serializeRecurrence`).
+- **Security & License Check:** Zero secrets, credentials, or tokens; no new dependencies or GPL-licensed code; all UI copy uses `@circle/shared` i18n keys and all colors use `CircleColors` theme tokens.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initially misunderstood "bình chọn tham gia" as Poll voting instead of Calendar Event RSVP scope confirmation, and missed `CircleActivityHubView` / `MobileUpcomingEventsFeed` on the first pass.
+  - **Root Cause:** Misread shorthand phrasing before auditing every `respondCalendarEventRsvp` call site across the monorepo.
+  - **Resolution / Fix:** Audited all RSVP call sites via `git grep`, created shared `MobileRsvpScopeModal` + `executeScopedEventRsvp`, and wired recurring scope confirmation into every surface across Mobile and Web.
+- **Commit:** 7a30ef6
+- **PR:** https://github.com/1440isme/Circle/pull/176
+
+## AI-0269: Review fixes for Circle Tools — shared poll deadline default in backend and contract tests (#175)
+
+- **Date:** 2026-12-06 10:33:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #175
+- **Purpose:** Address the two Minors from the peer review of PR #176: (1) `CircleToolsService.createPoll` now calls `getDefaultPollDeadlineIso()` from `@circle/shared` instead of an inline `7 * 24 * 60 * 60 * 1000` literal, so the backend and the four Create Poll modals share one definition of the 7-day default; (2) two service-spec cases pin the contract — an omitted deadline resolves to creation + 7 days, and an explicit null deadline still creates an open-ended poll.
+- **Prompt Summary:** Fix both review Minors on PR #176 directly on the branch: swap the duplicated duration literal for the shared helper, and add the two createPoll deadline tests in the existing spec style.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (shared-helper swap and the two contract tests).
+- **Human Modifications:** Reviewer identified both Minors during the PR #176 peer review and directed the fixes.
