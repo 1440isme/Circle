@@ -254,6 +254,7 @@ export const en: TranslationDictionary = {
   },
   common: {
     appName: 'CIRCLE',
+    appVersion: 'Version 1.0.0',
     slogan: 'Intimate Group Social & Collaboration Platform',
     searchPlaceholder: 'Search messages, memories, events...',
     loading: 'Loading...',

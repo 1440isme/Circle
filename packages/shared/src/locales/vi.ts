@@ -252,6 +252,7 @@ export const vi = {
   },
   common: {
     appName: 'CIRCLE',
+    appVersion: 'Version 1.0.0',
     slogan: 'Nền tảng Kết nối & Tương tác Nhóm Thân mật',
     searchPlaceholder: 'Tìm kiếm tin nhắn, ảnh kỷ niệm, lịch hẹn...',
     loading: 'Đang tải...',

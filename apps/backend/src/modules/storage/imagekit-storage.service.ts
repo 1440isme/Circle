@@ -63,6 +63,10 @@ const storedExtensions = new Set([
   '.mp3', '.m4a', '.aac', '.ogg', '.wav', '.mp4', '.mov', '.webm',
 ]);
 
+const originalDeliveryExtensions = new Set([
+  '.gif', '.webm', '.mp4', '.mov', '.m4v', '.m4a', '.mp3', '.ogg', '.wav', '.aac',
+]);
+
 @Injectable()
 export class ImageKitStorageService {
   private readonly logger = new Logger(ImageKitStorageService.name);
@@ -413,7 +417,8 @@ export class ImageKitStorageService {
   }
 
   private signPath(objectPath: string): string {
-    const path = objectPath.endsWith('.gif') ? 'tr:orig-true/' + objectPath : objectPath;
+    const ext = extname(objectPath).toLowerCase();
+    const path = originalDeliveryExtensions.has(ext) ? 'tr:orig-true/' + objectPath : objectPath;
     const expiry = Math.ceil(Date.now() / 60000) * 60 + 240;
     const signature = createHmac('sha1', this.privateKey).update(path + expiry).digest('hex');
     return `${this.endpoint}/${path}?ik-t=${expiry}&ik-s=${signature}`;
