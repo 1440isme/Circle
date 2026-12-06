@@ -20,7 +20,7 @@ COPY packages/types/package.json packages/types/
 COPY packages/shared/package.json packages/shared/
 COPY apps/web/package.json apps/web/
 
-RUN npm ci
+RUN npm ci --legacy-peer-deps
 
 COPY packages/config packages/config
 COPY packages/types packages/types
