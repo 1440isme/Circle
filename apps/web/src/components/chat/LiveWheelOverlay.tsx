@@ -127,6 +127,7 @@ const WheelCanvas: React.FC<{
   size?: number;
   onClick?: () => void;
 }> = ({ options, rotation, size = 260, onClick }) => {
+  const locale = useLanguageStore((s) => s.locale);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -167,7 +168,7 @@ const WheelCanvas: React.FC<{
       ctx.fillStyle = '#94A3B8';
       const emptyFontSize = size > 420 ? 14 : size > 300 ? 12 : 11;
       ctx.font = `600 ${emptyFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillText('Hết phương án', 0, 0);
+      ctx.fillText(locale === 'en' ? 'No options left' : 'Hết phương án', 0, 0);
     } else {
       options.forEach((opt, idx) => {
         const startAngle = idx * sliceAngle;

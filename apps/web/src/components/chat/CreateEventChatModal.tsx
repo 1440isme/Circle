@@ -58,6 +58,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
   onEventCreated,
 }) => {
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const [mounted, setMounted] = useState(false);
 
   // Form states matching CircleCalendarView

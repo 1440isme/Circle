@@ -521,7 +521,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   const user = useAuthStore((s) => s.user);
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
   const [currentDate, setCurrentDate] = useState(() => {
     const date = notificationEventStart ? new Date(notificationEventStart) : new Date();
     return Number.isNaN(date.getTime()) ? new Date() : date;
@@ -5320,7 +5320,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 styles.searchInputFloating,
                 { color: colors.text },
               ]}
-              placeholder="Tìm kiếm sự kiện theo tên, địa điểm..."
+              placeholder={locale === 'en' ? 'Search events by title or location...' : 'Tìm kiếm sự kiện theo tên, địa điểm...'}
               placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
               value={searchQuery}
               onChangeText={(text) => {
@@ -6083,7 +6083,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
                 <TextInput
                   style={[styles.appleTitleInput, isDark && { color: colors.text }]}
-                  placeholder="Tiêu đề"
+                  placeholder={locale === 'en' ? 'Title' : 'Tiêu đề'}
                   placeholderTextColor="#8E8E93"
                   value={title}
                   onChangeText={setTitle}
@@ -6342,7 +6342,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View style={styles.appleNotesRow}>
                   <TextInput
                     style={[styles.appleNotesInput, isDark && { color: colors.text }]}
-                    placeholder="Ghi chú"
+                    placeholder={locale === 'en' ? 'Notes' : 'Ghi chú'}
                     placeholderTextColor="#8E8E93"
                     multiline
                     numberOfLines={3}

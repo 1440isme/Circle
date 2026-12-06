@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Search, MapPin, X, LocateFixed, Check, Loader2 } from 'lucide-react';
+import { useLanguageStore } from '../../stores/language.store';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
@@ -53,6 +54,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
   onSelect,
   initialQuery = '',
 }) => {
+  const locale = useLanguageStore((s) => s.locale);
   const [mounted, setMounted] = useState(false);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -492,7 +494,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
                   }
                 }
               }}
-              placeholder="Tìm địa điểm trên bản đồ: Landmark 81, Hồ Con Rùa, SPKT..."
+              placeholder={locale === 'en' ? 'Search a place on the map...' : 'Tìm địa điểm trên bản đồ: Landmark 81, Hồ Con Rùa, SPKT...'}
               className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface pl-3.5 pr-8 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/60 focus:outline-none focus:border-circle-primary transition-all"
             />
             <div className="absolute right-2.5 top-2.5 flex items-center gap-1">
@@ -569,7 +571,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
             type="button"
             onClick={handleLocateMe}
             className="absolute bottom-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline text-circle-sage dark:text-circle-dark-primary shadow-md hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all active:scale-95 cursor-pointer"
-            title="Định vị vị trí của tôi"
+            title={locale === 'en' ? 'Locate my position' : 'Định vị vị trí của tôi'}
           >
             <LocateFixed className="h-4 w-4" />
           </button>

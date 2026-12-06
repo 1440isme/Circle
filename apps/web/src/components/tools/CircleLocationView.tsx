@@ -58,6 +58,7 @@ interface CircleLocationViewProps {
 export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId }) => {
   const { user } = useAuth();
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const isDark = resolvedTheme === 'dark';
   const queryClient = useQueryClient();
@@ -746,7 +747,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                   type="text"
                   value={meetingPointTitle}
                   onChange={(e) => setMeetingPointTitle(e.target.value)}
-                  placeholder="Ví dụ: Cổng 1 Công viên Lê Văn Tám"
+                  placeholder={locale === 'en' ? 'e.g. Main Gate, Central Park' : 'Ví dụ: Cổng 1 Công viên Lê Văn Tám'}
                   required
                   autoFocus
                   className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"

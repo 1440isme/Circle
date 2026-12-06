@@ -82,6 +82,7 @@ interface CircleCalendarViewProps {
 export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId }) => {
   const { user } = useAuth();
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const setActiveCircleView = useCircleStore((s) => s.setActiveCircleView);
   const targetCalendarDate = useCircleStore((s) => s.targetCalendarDate);
   const targetCalendarEventId = useCircleStore((s) => s.targetCalendarEventId);
@@ -1637,7 +1638,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Thêm tiêu đề sự kiện *"
+                placeholder={locale === 'en' ? 'Add event title *' : 'Thêm tiêu đề sự kiện *'}
                 className="w-full text-xl sm:text-2xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/40 border-b border-circle-hairline dark:border-circle-dark-hairline pb-3 focus:outline-none focus:border-circle-primary bg-transparent transition-colors"
               />
             </div>
@@ -1651,7 +1652,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 <LocationSearchInput
                   value={location}
                   onChange={(loc) => setLocation(loc)}
-                  placeholder="Thêm địa điểm..."
+                  placeholder={locale === 'en' ? 'Add location...' : 'Thêm địa điểm...'}
                 />
               </div>
             </div>
@@ -1999,7 +2000,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   rows={4}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Thêm ghi chú, tài liệu hoặc nội dung cần chuẩn bị cho cuộc họp / sự kiện..."
+                  placeholder={locale === 'en' ? 'Add notes, links, or preparation details...' : 'Thêm ghi chú, tài liệu hoặc nội dung cần chuẩn bị cho cuộc họp / sự kiện...'}
                   className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/40 dark:bg-circle-dark-canvas/40 px-3.5 py-2.5 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate dark:placeholder:text-circle-dark-muted focus:outline-none focus:ring-1 focus:ring-circle-primary focus:border-circle-primary resize-y min-h-[96px]"
                 />
               </div>
@@ -2102,7 +2103,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         }
                         hasInitialScrolledRef.current = false;
                       }}
-                      placeholder="Tìm kiếm sự kiện..."
+                      placeholder={locale === 'en' ? 'Search events...' : 'Tìm kiếm sự kiện...'}
                       className="h-9 w-52 sm:w-72 md:w-80 lg:w-96 pl-8 pr-7 rounded-full backdrop-blur-xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-primary ring-2 ring-circle-primary/20 shadow-xs text-xs sm:text-sm text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 focus:outline-none transition-all"
                       autoFocus
                     />
@@ -2114,7 +2115,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                           hasInitialScrolledRef.current = false;
                         }}
                         className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-charcoal dark:hover:text-circle-dark-text cursor-pointer transition-colors"
-                        title="Xóa từ khóa"
+                        title={locale === 'en' ? 'Clear search' : 'Xóa từ khóa'}
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -2123,7 +2124,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         type="button"
                         onClick={handleCloseSearch}
                         className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-charcoal dark:hover:text-circle-dark-text cursor-pointer transition-colors"
-                        title="Đóng tìm kiếm"
+                        title={locale === 'en' ? 'Close search' : 'Đóng tìm kiếm'}
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -2134,8 +2135,8 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                     type="button"
                     onClick={handleOpenSearch}
                     className="inline-flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text transition-all active:scale-95 cursor-pointer"
-                    title="Tìm kiếm sự kiện"
-                    aria-label="Tìm kiếm sự kiện"
+                    title={locale === 'en' ? 'Search events' : 'Tìm kiếm sự kiện'}
+                    aria-label={locale === 'en' ? 'Search events' : 'Tìm kiếm sự kiện'}
                   >
                     <Search className="h-4 w-4" />
                   </button>
@@ -2206,7 +2207,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                     disabled={isLoadingMorePast}
                     onClick={handleLoadMorePast}
                     className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary bg-circle-wash/60 dark:bg-circle-dark-surface/60 hover:bg-circle-wash dark:hover:bg-circle-dark-surface border border-circle-hairline dark:border-white/10 transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
-                    title="Tải thêm các sự kiện trước đó"
+                    title={locale === 'en' ? 'Load earlier events' : 'Tải thêm các sự kiện trước đó'}
                   >
                     {isLoadingMorePast ? (
                       <>
@@ -2266,7 +2267,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                     disabled={isLoadingMoreFuture}
                     onClick={handleLoadMoreFuture}
                     className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary bg-circle-wash/60 dark:bg-circle-dark-surface/60 hover:bg-circle-wash dark:hover:bg-circle-dark-surface border border-circle-hairline dark:border-white/10 transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
-                    title="Tải thêm các sự kiện tiếp theo"
+                    title={locale === 'en' ? 'Load later events' : 'Tải thêm các sự kiện tiếp theo'}
                   >
                     {isLoadingMoreFuture ? (
                       <>
@@ -2294,7 +2295,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   type="button"
                   onClick={prevMonth}
                   className="p-1.5 rounded-lg text-circle-slate hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors cursor-pointer"
-                  title="Tháng trước"
+                  title={locale === 'en' ? 'Previous month' : 'Tháng trước'}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -2305,7 +2306,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                     type="button"
                     onClick={() => setIsMonthPickerOpen((prev) => !prev)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash border border-transparent hover:border-circle-hairline dark:hover:border-white/10 transition-all cursor-pointer"
-                    title="Chọn tháng và năm"
+                    title={locale === 'en' ? 'Select month and year' : 'Chọn tháng và năm'}
                   >
                     <span>Tháng {month} / {year}</span>
                     <ChevronDown className={`h-3.5 w-3.5 text-circle-slate transition-transform duration-200 ${isMonthPickerOpen ? 'rotate-180' : ''}`} />
@@ -2347,7 +2348,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   type="button"
                   onClick={nextMonth}
                   className="p-1.5 rounded-lg text-circle-slate hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors cursor-pointer"
-                  title="Tháng sau"
+                  title={locale === 'en' ? 'Next month' : 'Tháng sau'}
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>

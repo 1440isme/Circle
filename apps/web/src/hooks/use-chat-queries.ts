@@ -663,12 +663,13 @@ export function useChannelTyping(channelId: string | null) {
       }
     };
 
+    const timeoutsMap = typingTimeoutsRef.current;
     socket.on('chat:user-typing', handleUserTyping);
 
     return () => {
       socket.off('chat:user-typing', handleUserTyping);
-      typingTimeoutsRef.current.forEach((t) => clearTimeout(t));
-      typingTimeoutsRef.current.clear();
+      timeoutsMap.forEach((t) => clearTimeout(t));
+      timeoutsMap.clear();
     };
   }, [channelId]);
 

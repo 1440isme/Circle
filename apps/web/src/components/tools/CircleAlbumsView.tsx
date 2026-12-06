@@ -2467,7 +2467,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     <button
                       type="button"
                       onClick={() => handleScrollAlbums('left')}
-                      aria-label="Cuộn sang trái"
+                      aria-label={locale === 'en' ? 'Scroll left' : 'Cuộn sang trái'}
                       className="absolute left-2 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline/90 dark:border-circle-dark-hairline shadow-lg flex items-center justify-center text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:scale-110 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -2567,7 +2567,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     <button
                       type="button"
                       onClick={() => handleScrollAlbums('right')}
-                      aria-label="Cuộn sang phải"
+                      aria-label={locale === 'en' ? 'Scroll right' : 'Cuộn sang phải'}
                       className="absolute right-2 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline/90 dark:border-circle-dark-hairline shadow-lg flex items-center justify-center text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:scale-110 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
                     >
                       <ChevronRight className="h-4 w-4" />

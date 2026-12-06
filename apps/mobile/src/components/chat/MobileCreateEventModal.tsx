@@ -110,7 +110,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   const isDark = resolvedTheme === 'dark';
   const glassTheme = getGlassTheme(isDark, uiStyle);
   const insets = useSafeAreaInsets();
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
 
   // Form states
   const [title, setTitle] = useState('');
@@ -836,7 +836,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder="Nhập tên sự kiện / lịch hẹn..."
+            placeholder={locale === 'en' ? 'Enter event title...' : 'Nhập tên sự kiện / lịch hẹn...'}
             placeholderTextColor={colors.subtle}
             style={[
               styles.input,
@@ -855,7 +855,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           <MobileLocationSearchInput
             value={location}
             onChange={setLocation}
-            placeholder="Thêm địa điểm..."
+            placeholder={locale === 'en' ? 'Add location...' : 'Thêm địa điểm...'}
           />
         </View>
 
@@ -1116,7 +1116,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           <TextInput
             value={description}
             onChangeText={setDescription}
-            placeholder="Thêm ghi chú, tài liệu hoặc nội dung cần chuẩn bị..."
+            placeholder={locale === 'en' ? 'Add notes, links, or preparation details...' : 'Thêm ghi chú, tài liệu hoặc nội dung cần chuẩn bị...'}
             placeholderTextColor={colors.subtle}
             multiline
             numberOfLines={3}

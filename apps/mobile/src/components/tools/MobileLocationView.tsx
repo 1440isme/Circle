@@ -73,7 +73,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   const isDark = resolvedTheme === 'dark';
   const isGlass = uiStyle === 'glass';
   const glassTheme = useMemo(() => getGlassTheme(isDark, uiStyle), [isDark, uiStyle]);
-  const { t } = useLanguageStore();
+  const { t, locale } = useLanguageStore();
   const user = useAuthStore((s) => s.user);
   const insets = useSafeAreaInsets();
   const topClearance = Math.max(insets.top + 8, 16);
@@ -985,7 +985,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
             <TextInput
               value={meetingTitle}
               onChangeText={setMeetingTitle}
-              placeholder="Ví dụ: Cổng 1 Công viên Lê Văn Tám"
+              placeholder={locale === 'en' ? 'e.g. Main Gate, Central Park' : 'Ví dụ: Cổng 1 Công viên Lê Văn Tám'}
               placeholderTextColor={colors.subtle}
               autoFocus
               style={[styles.input, { color: colors.text, borderColor: colors.hairline, backgroundColor: colors.canvas }]}
