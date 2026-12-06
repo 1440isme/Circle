@@ -1,17 +1,15 @@
 import { NestFactory } from '@nestjs/core';
 import { json, urlencoded, type NextFunction, type Request, type Response } from 'express';
 import { AppModule } from './app.module';
+import { corsOriginCallback, securityHeadersMiddleware } from './common/config/security.config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  app.use((request: Request, response: Response, next: NextFunction) => {
-    if (request.method === 'POST' && request.path === '/api/v1/storage/upload') {
-      response.locals.uploadBodyStartedAt = performance.now();
-    }
-    next();
-  });
-  app.use(json({
+  app.getHttpAdapter().getInstance().disable('x-powered-by');
+  app.use(securityHeadersMiddleware);
+
+  const uploadJsonParser = json({
     limit: '50mb',
     verify: (_request, response) => {
       const locals = (response as Response).locals;
@@ -19,13 +17,22 @@ async function bootstrap() {
         locals.uploadBodyMs = performance.now() - locals.uploadBodyStartedAt;
       }
     },
-  }));
-  app.use(urlencoded({ extended: true, limit: '50mb' }));
+  });
+  const defaultJsonParser = json({ limit: '2mb' });
+
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    if (request.method === 'POST' && request.path === '/api/v1/storage/upload') {
+      response.locals.uploadBodyStartedAt = performance.now();
+      return uploadJsonParser(request, response, next);
+    }
+    return defaultJsonParser(request, response, next);
+  });
+  app.use(urlencoded({ extended: true, limit: '2mb' }));
 
   app.setGlobalPrefix('api/v1');
 
   app.enableCors({
-    origin: true,
+    origin: corsOriginCallback,
     credentials: true,
     exposedHeaders: ['Server-Timing'],
   });

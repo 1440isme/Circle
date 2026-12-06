@@ -1,3 +1,7 @@
+> [!WARNING]
+> **TRẠNG THÁI: DRAFT / ĐANG CẬP NHẬT SỐ LIỆU THỰC TẾ (`#24` / Hard Gate G6 & G10).**
+> Cấu hình CI/CD 6 tầng thật nằm tại `.github/workflows/ci-cd.yml`, `docker-compose.prod.yml` và `GET /api/v1/health`. Các số liệu lịch sử chạy CI/deploy và link production bên dưới cần được thay bằng log thực tế sau khi hoàn tất triển khai VPS.
+
 # HỒ SƠ NỘP TIỂU LUẬN CHUYÊN NGÀNH — HẠNG MỤC 10
 # TỆP CẤU HÌNH PIPELINE CI/CD, LỊCH SỬ CÁC LẦN CHẠY VÀ LINK MÔI TRƯỜNG ĐÃ TRIỂN KHAI
 

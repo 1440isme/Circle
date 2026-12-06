@@ -1,3 +1,7 @@
+> [!WARNING]
+> **TRẠNG THÁI: DRAFT / PENDING TURNITIN PDF (`#25` / Hard Gate G10).**
+> Cần chạy quét Turnitin/kiểm tra trùng lặp bản báo cáo cuối cùng và đính kèm tệp PDF xuất trực tiếp từ hệ thống trước khi nộp Hội đồng.
+
 # HỒ SƠ NỘP TIỂU LUẬN CHUYÊN NGÀNH — HẠNG MỤC 12
 # BÁO CÁO KIỂM TRA TRÙNG LẶP CỦA LUẬN VĂN VÀ DANH MỤC TÀI LIỆU THAM KHẢO CÓ ĐÁNH DẤU TÀI LIỆU NGOẠI NGỮ
 

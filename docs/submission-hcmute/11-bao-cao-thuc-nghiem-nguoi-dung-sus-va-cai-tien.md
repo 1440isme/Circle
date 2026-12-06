@@ -1,3 +1,7 @@
+> [!WARNING]
+> **TRẠNG THÁI: DRAFT / PENDING EXECUTION (`#25` / Hard Gate G7 & G10).**
+> Các bảng số liệu bên dưới là khung mẫu báo cáo; cần thay thế hoàn toàn bằng số liệu thu thập thực tế từ đợt thực nghiệm $\ge 10$ người dùng thật và biên bản có chữ ký trước khi nộp Hội đồng.
+
 # HỒ SƠ NỘP TIỂU LUẬN CHUYÊN NGÀNH — HẠNG MỤC 11
 # BÁO CÁO THỰC NGHIỆM NGƯỜI DÙNG: KỊCH BẢN TÁC VỤ, DANH SÁCH NGƯỜI THAM GIA, CHỈ SỐ ĐO LƯỜNG VÀ CẢI TIẾN SAU PHẢN HỒI
 

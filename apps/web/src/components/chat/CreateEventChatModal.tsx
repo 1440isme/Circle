@@ -277,14 +277,14 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
           {/* 1. Tiêu đề sự kiện */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Tên sự kiện *
+              {locale === 'en' ? 'Event title *' : 'Tên sự kiện *'}
             </label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Nhập tên sự kiện / lịch hẹn..."
+              placeholder={locale === 'en' ? 'Enter event title...' : 'Nhập tên sự kiện / lịch hẹn...'}
               autoFocus
               className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 transition-all"
             />
@@ -293,19 +293,19 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
           {/* 2. Địa điểm */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Địa điểm / Họp online
+              {locale === 'en' ? 'Location / Online meeting' : 'Địa điểm / Họp online'}
             </label>
             <LocationSearchInput
               value={location}
               onChange={(loc) => setLocation(loc)}
-              placeholder="Thêm địa điểm..."
+              placeholder={locale === 'en' ? 'Add location...' : 'Thêm địa điểm...'}
             />
           </div>
 
           {/* 3. Thời gian Bắt đầu & Kết thúc */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Thời gian diễn ra *
+              {locale === 'en' ? 'Event schedule *' : 'Thời gian diễn ra *'}
             </label>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <div className="flex-1 min-w-0">
@@ -348,7 +348,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
                       }
                     }
                   }}
-                  placeholder="Bắt đầu: dd/mm/yyyy --:--"
+                  placeholder={locale === 'en' ? 'Start: dd/mm/yyyy --:--' : 'Bắt đầu: dd/mm/yyyy --:--'}
                   align="left"
                 />
               </div>
@@ -363,7 +363,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
                   value={endTime}
                   onChange={(val) => setEndTime(val)}
                   min={startTime || undefined}
-                  placeholder="Kết thúc: dd/mm/yyyy --:--"
+                  placeholder={locale === 'en' ? 'End: dd/mm/yyyy --:--' : 'Kết thúc: dd/mm/yyyy --:--'}
                   align="right"
                 />
               </div>
@@ -600,35 +600,35 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
           {/* 5. Nhắc nhở */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Nhắc trước
+              {locale === 'en' ? 'Reminder' : 'Nhắc trước'}
             </label>
             <select
               value={reminderMinutes}
               onChange={(e) => setReminderMinutes(e.target.value)}
               className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 cursor-pointer transition-all"
             >
-              <option value="none">Không nhắc</option>
-              <option value="0">Khi sự kiện diễn ra</option>
-              <option value="5">Trước 5 phút</option>
-              <option value="15">Trước 15 phút</option>
-              <option value="30">Trước 30 phút</option>
-              <option value="60">Trước 1 giờ</option>
-              <option value="120">Trước 2 giờ</option>
-              <option value="1440">Trước 1 ngày</option>
-              <option value="2880">Trước 2 ngày</option>
+              <option value="none">{locale === 'en' ? 'No reminder' : 'Không nhắc'}</option>
+              <option value="0">{locale === 'en' ? 'At time of event' : 'Khi sự kiện diễn ra'}</option>
+              <option value="5">{locale === 'en' ? '5 minutes before' : 'Trước 5 phút'}</option>
+              <option value="15">{locale === 'en' ? '15 minutes before' : 'Trước 15 phút'}</option>
+              <option value="30">{locale === 'en' ? '30 minutes before' : 'Trước 30 phút'}</option>
+              <option value="60">{locale === 'en' ? '1 hour before' : 'Trước 1 giờ'}</option>
+              <option value="120">{locale === 'en' ? '2 hours before' : 'Trước 2 giờ'}</option>
+              <option value="1440">{locale === 'en' ? '1 day before' : 'Trước 1 ngày'}</option>
+              <option value="2880">{locale === 'en' ? '2 days before' : 'Trước 2 ngày'}</option>
             </select>
           </div>
 
           {/* 6. Ghi chú / Mô tả */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              Ghi chú thêm
+              {locale === 'en' ? 'Additional notes' : 'Ghi chú thêm'}
             </label>
             <textarea
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Thêm ghi chú, tài liệu hoặc nội dung cần chuẩn bị..."
+              placeholder={locale === 'en' ? 'Add notes, links, or preparation details...' : 'Thêm ghi chú, tài liệu hoặc nội dung cần chuẩn bị...'}
               className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 resize-y min-h-[72px] transition-all"
             />
           </div>

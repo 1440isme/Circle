@@ -9,6 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { requireJwtSecret } from '../../common/config/security.config';
 import { JwtService } from '@nestjs/jwt';
 import type { User, UserProfile } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
@@ -101,8 +102,8 @@ export class AuthService {
    * Issues Dual-Token pair (Access Token 15m + Refresh Token 7d).
    */
   async generateTokens(payload: { sub: string; email: string; globalRole: string; sessionRevision?: number }): Promise<AuthTokens> {
-    const accessSecret = this.configService.get<string>('JWT_ACCESS_SECRET') || 'default-access-secret-32-chars-minimum-key';
-    const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') || 'default-refresh-secret-32-chars-minimum-key';
+    const accessSecret = requireJwtSecret(this.configService, 'JWT_ACCESS_SECRET');
+    const refreshSecret = requireJwtSecret(this.configService, 'JWT_REFRESH_SECRET');
     const accessExpiresIn = this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m';
     const refreshExpiresIn = this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d';
 
@@ -670,7 +671,7 @@ export class AuthService {
     locale: Locale = 'vi',
   ): Promise<AuthResponseData> {
     const t = locales[locale] || locales.vi;
-    const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') || 'default-refresh-secret-32-chars-minimum-key';
+    const refreshSecret = requireJwtSecret(this.configService, 'JWT_REFRESH_SECRET');
 
     let payload: { sub: string; email: string; globalRole: string; sessionRevision?: number };
     try {

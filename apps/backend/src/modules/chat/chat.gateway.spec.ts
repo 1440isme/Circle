@@ -22,7 +22,7 @@ describe('ChatGateway', () => {
   };
 
   const mockConfigService = {
-    get: jest.fn((_key: string, defaultVal?: string) => defaultVal || 'mock-secret'),
+    get: jest.fn((_key: string, defaultVal?: string) => defaultVal || 'test-jwt-access-secret-32-chars-key'),
   };
 
   beforeEach(async () => {
