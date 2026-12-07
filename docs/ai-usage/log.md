@@ -9494,3 +9494,55 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~90% (reference sweep, edits, changelog and memory entries).
 - **Human Modifications:** The unification decision by the product owner.
+
+---
+
+## AI-0284: Upgrade group calendar with 3 event types, occurrence RSVP, and 7-day schedule parity (#214)
+
+- **Date:** 2026-12-07 15:47:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Implement 3 calendar event types (`EVENT`, `REMINDER`, `ANNIVERSARY`), per-occurrence RSVP (`eventId + userId + occurrenceDate`), automatic RSVP reset on schedule edits, `Asia/Ho_Chi_Minh` reminder scheduling, Web & Mobile 7-day `Lịch trình sắp tới` parity (including multi-day spanning and deep-link to occurrence detail), and open Circle member permissions for editing, cancelling, and deleting calendar items.
+- **Prompt Summary:** User requested 3-type calendar rules, per-occurrence RSVP reset behavior, VI/EN i18n cleanup without hardcoded strings, 7-day upcoming schedule fixes on Mobile Home & Group Hub, multi-day recurring/non-recurring display, deep-link opening of exact event details, and allowing any Circle member to edit/cancel/delete calendar items.
+- **Files Affected:**
+  - `apps/backend/prisma/schema.prisma`
+  - `apps/backend/prisma/migrations/20261207062500_calendar_event_types_and_occurrence_rsvp/migration.sql`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/backend/src/modules/circle-tools/recurrence-eventkit.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.spec.ts`
+  - `packages/types/src/index.ts`
+  - `packages/shared/src/utils/calendar-recurrence.ts`
+  - `packages/shared/src/validators/circle-tools.validator.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/web/src/components/chat/ChatActivityCard.tsx`
+  - `apps/web/src/components/chat/CreateEventChatModal.tsx`
+  - `apps/web/src/components/presence/PresenceRail.tsx`
+  - `apps/web/src/hooks/use-circle-tools.ts`
+  - `apps/mobile/app/(tabs)/index.tsx`
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/tools/MobileUpcomingEventsFeed.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileChatActivityCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (schema migration, recurrence & RSVP logic, Web/Mobile UI parity, unit tests).
+- **Human Modifications:** Product requirements, 3-type UX rules, member permission scope, and real-device verification.
+- **Verification Method:** `npm run build` (`packages/types`, `packages/shared`), `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`), and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 136/136 passed).
+- **Official Source Checked:** Prisma schema/migration docs, NestJS, Next.js, React Native / Expo Router.
+- **Security & License Check:** No secrets or credentials; Circle membership (`getMemberOrThrow`) enforced on all calendar operations.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial `CircleActivityHubView.tsx` had a React infinite update loop (`EMPTY_EVENTS` fallback), Home `dedupeKey` dropped overlapping multi-day recurring cards, and Home `handleOpenEventContext` passed `eventId` instead of `toolTargetId`.
+  - **Root Cause:** Unstable default array ref, occurrence-unaware dedupe key, and route param name mismatch.
+  - **Resolution / Fix:** Memoized empty fallback + shallow guard, included `occurrenceInstanceId` in `dedupeKey`, and updated route params + `resolveEventOccurrence` in `MobileCalendarView.tsx`.
+- **Commit:** `525e9e9`
+- **PR:** https://github.com/1440isme/Circle/pull/213
