@@ -29,6 +29,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthResponseData, AuthTokens, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
 import { Locale, locales } from '@circle/shared';
 import { TurnstileService } from './turnstile.service';
+import { markUserRevoked } from './strategies/jwt.strategy';
 
 @Injectable()
 export class AuthService {
@@ -404,9 +405,10 @@ export class AuthService {
       throw new BadRequestException(t.auth.otpIncorrect);
     }
 
-    // Clean up Redis keys
+    // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
+    await markUserRevoked(this.redis, user.id, Date.now());
 
     // Activate user in DB
     const updatedUser = await this.prisma.user.update({
@@ -590,9 +592,10 @@ export class AuthService {
       });
     });
 
-    // Clean up Redis keys
+    // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
+    await markUserRevoked(this.redis, user.id, Date.now());
 
     return {
       message: t.auth.passwordResetSuccess,
@@ -655,6 +658,8 @@ export class AuthService {
         data: { isRevoked: true },
       });
     });
+
+    await markUserRevoked(this.redis, userId, Date.now());
 
     return {
       message: t.auth.changePasswordSuccess,

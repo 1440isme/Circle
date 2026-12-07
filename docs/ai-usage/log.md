@@ -9671,3 +9671,35 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0289: Production performance & scale overhaul across Infra, Backend, Web, and Mobile (#215–#232)
+
+- **Date:** 2026-12-07 17:42:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen / Neon
+- **Related Issue:** #215, #216, #217, #218, #219, #220, #221, #222, #223, #224, #225, #226, #227, #228, #229, #230, #231, #232
+- **Purpose:** Resolve all findings from the 3-round production performance audit (`BAO-CAO-TONG-HOP-HIEU-NANG-PRODUCTION.md`, Groups A–L) across infrastructure, backend hot paths, database indexing, realtime transport, Web, and Mobile:
+  - **Infra & Security (#215, #216, #217, #218, #225, #226):** Enabled `trust proxy` + native mobile UA parsing; fixed spoofable `X-Forwarded-For` rate-limit key with Redis-backed buckets; enabled Turnstile default; raised Prisma pool to 25 + `pool_timeout=20`; enabled Traefik + Express compression & graceful shutdown hooks; added profiled `coturn` service, Socket.IO Redis adapter (`@socket.io/redis-adapter`), Docker log rotation + Postgres/Redis memory limits; enforced mesh call participant cap (`MAX_MESH_PARTICIPANTS=6`).
+  - **Backend Hot-Path, DB, Realtime & Media (#227, #228, #231, #232, #219, #220, #230):** Replaced per-request JWT DB lookup with claim validation + Redis revocation cache (`user:revocation:<id>`); wired `getCachedMemberRole` with jitter + negative caching in chat/tools; decoupled notification fan-out with batched `createMany`; compacted message DTOs (stripped email/DOB/bio, deduplicated `readers[]`); cached socket `client.data` & O(1) `chat:read`; fixed `call:ended` global broadcast leak; added feature-scoped rooms & weak `EtagInterceptor`; added Moments partial index and `pg_trgm` GIN search migrations; paginated Media Hub with batch moment resolve; added cursor-paginated search API, `POST /storage/resolve-batch`, ImageKit `thumb`/`grid`/`full` transforms, `GET /circles/home-summary` BFF, and Redis-coalesced live location updates.
+  - **Web Performance (#221, #222, #229, #232, #219, #220, #226):** Virtualized `MessageList` with O(n) `useMemo` grouping & `React.memo` `MessageBubble` (removed `allMessages`); targeted socket cache patching; ImageKit transforms + `next/image` `remotePatterns`; presigned upload default; unlimited socket reconnect + backfill + typing throttle; batched attachment resolution; workspace `loading.tsx`/`error.tsx` & hover prefetch; `next/dynamic` lazy-loading for heavy modals & `LiveWheelOverlay`; removed Material Symbols CSS; migrated `NotificationCenterPopover` to React Query; gated `PresenceRail` & removed 10s global location poll; replaced 21 root invalidations with targeted keys; added optimistic UI with rollback; added `AbortSignal` + debounced highlighted search + `scrollToIndex` jump; persisted `circle.store` & raised `gcTime`.
+  - **Mobile Performance (#223, #224, #230, #232, #219, #220, #226):** Converted `CircleChatFullscreenView` to inverted `FlatList` + extracted memoized `MobileMessageRow` & `MobileVoiceRecorderBar` + singleton lazy `MobileVoiceMessagePlayer`; lazy-mounted workspace pager with Android scroll lock; fixed dual-camera PiP `PanResponder` + `useNativeDriver: true`; lazy-loaded global modals + splash gating; in-memory token manager removing per-request SecureStore reads; Mobile Home BFF query; `AppState` `focusManager` + stopped background 3s Hub poll; parallel boot hydration + bootstrap snapshot + timeout/abort + persistent `offline-outbox`; virtualized Notification/Messages/Circles/Poll/Management lists + narrow Zustand selectors; presigned upload default + ImageKit thumbnails; GPS 20s throttle + AppState pause + memoized map WebView; latest-wins highlighted search & `scrollToIndex` jump.
+- **Prompt Summary:** Plan and execute all issues from the production performance report across backend, infra, web, and mobile using coordinated swarm workers.
+- **Files Affected:**
+  - `docker-compose.prod.yml`, `package-lock.json`, `apps/backend/package.json`
+  - `packages/types/src/index.ts`, `packages/shared/src/constants/storage.ts`, `packages/shared/src/utils/chat-preview.ts`
+  - `apps/backend/prisma/migrations/20261207180000_add_moments_feed_ready_index/migration.sql`, `20261207180500_add_pg_trgm_search_indexes/migration.sql`
+  - `apps/backend/src/` (adapters, guards, interceptors, auth, admin, calls, chat, circles, circle-tools, moments, notifications, storage + specs)
+  - `apps/web/` (`next.config.mjs`, `src/app/`, `src/components/`, `src/hooks/`, `src/lib/`, `src/providers/`, `src/stores/`)
+  - `apps/mobile/` (`app/`, `src/components/`, `src/hooks/`, `src/services/`, `src/stores/`)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (multi-agent implementation across 6 isolated worktrees integrated and verified end-to-end).
+- **Human Modifications:** Task scope, priority ordering, architecture guardrails, and review direction by Trương Công Bình.
+- **Verification Method:** `npm run build` (`@circle/types`, `@circle/shared`, `@circle/backend`, `@circle/web`), `tsc --noEmit` (backend, web, mobile), Jest suites (backend, shared, mobile), `docker compose config`, `./scripts/check-agent-map.sh`, `./scripts/check-secrets.sh`.
+- **Official Source Checked:** NestJS, Prisma, PostgreSQL (`pg_trgm`), Socket.IO Redis Adapter, Next.js, TanStack Query, React Native / Expo documentation.
+- **Security & License Check:** Eliminated spoofable `X-Forwarded-For` rate-limit bypass, removed global `call:ended` leak, stripped email/DOB/bio from chat message wire DTOs, zero secret leaks (`check-secrets.sh` passed).
+- **AI Errors / Hallucinations Found:** None after full cross-workspace typecheck, build, and test verification.
+- **Commit:** Pending
+- **PR:** Pending
