@@ -65,6 +65,11 @@ import { useAuthStore } from '../../stores/auth.store';
 import { resolveMobileMediaUrl } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect } from 'expo-router';
+import {
+  enqueueOfflineMutation,
+  isNetworkOrOfflineError,
+} from '../../services/offline-outbox';
 import {
   getAnonymousPostsApi,
   getLiveLocationsApi,
@@ -329,20 +334,28 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   topPadding,
   bottomPadding,
 }) => {
-  const { colors, resolvedTheme } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const isDark = resolvedTheme === 'dark';
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setIsScreenFocused(true);
+      return () => setIsScreenFocused(false);
+    }, []),
+  );
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const currentUserId = useAuthStore((s) => s.user?.id);
   const { width: screenWidth } = useWindowDimensions();
   const isWideLayout = screenWidth >= 900;
 
-  // Shared React Query caches
+  // Shared React Query caches — J3: only enable 30s fallback polling when Hub screen is actively focused
   const {
     data: moments = [],
     isLoading: isLoadingMoments,
     refetch: refetchMoments,
-  } = useCircleMomentsQuery(circleId, true);
+  } = useCircleMomentsQuery(circleId, isScreenFocused);
 
   const {
     data: pinnedMessages = [],
@@ -651,8 +664,17 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         await respondCalendarEventRsvpApi(circleId, eventId, { status });
       }
       void queryClient.invalidateQueries({ queryKey: hubKey('events') });
-    } catch {
-      setRsvpMap((curr) => ({ ...curr, [eventId]: prev }));
+    } catch (err) {
+      if (isNetworkOrOfflineError(err) && !scope) {
+        void enqueueOfflineMutation({
+          kind: 'event_rsvp',
+          circleId,
+          eventId,
+          payload: { status },
+        }).catch(() => {});
+      } else {
+        setRsvpMap((curr) => ({ ...curr, [eventId]: prev }));
+      }
     } finally {
       setRsvpingEventId(null);
     }
@@ -689,8 +711,17 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           (prev ?? []).map((p) => (p.id === pollId ? updated : p)),
         );
       }
-    } catch {
-      void queryClient.invalidateQueries({ queryKey: hubKey('polls') });
+    } catch (err) {
+      if (isNetworkOrOfflineError(err)) {
+        void enqueueOfflineMutation({
+          kind: 'poll_vote',
+          circleId,
+          pollId,
+          payload: { optionId },
+        }).catch(() => {});
+      } else {
+        void queryClient.invalidateQueries({ queryKey: hubKey('polls') });
+      }
     } finally {
       setVotingPollId(null);
     }

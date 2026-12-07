@@ -22,6 +22,9 @@ interface ThemeState {
 const THEME_KEY = 'circle_mobile_theme';
 const MSG_THEME_KEY = 'circle_mobile_msg_theme';
 
+let themeInitialized = false;
+let initThemePromise: Promise<void> | null = null;
+
 function getSystemTheme(): 'light' | 'dark' {
   return Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
 }
@@ -37,25 +40,38 @@ export const useThemeStore = create<ThemeState>((set) => {
     messageTheme: 'sage',
 
     initTheme: async () => {
-      try {
-        const storedTheme = (await getItem(THEME_KEY)) as AppTheme | null;
-        const storedMsgTheme = (await getItem(MSG_THEME_KEY)) as MessageTheme | null;
+      if (themeInitialized) return;
+      if (initThemePromise) return initThemePromise;
 
-        const theme = storedTheme || 'system';
-        const resolved = theme === 'system' ? getSystemTheme() : theme;
-        const messageTheme = storedMsgTheme || 'sage';
+      initThemePromise = (async () => {
+        try {
+          const [storedTheme, storedMsgTheme] = await Promise.all([
+            getItem(THEME_KEY) as Promise<AppTheme | null>,
+            getItem(MSG_THEME_KEY) as Promise<MessageTheme | null>,
+          ]);
 
-        set({
-          theme,
-          resolvedTheme: resolved,
-          colors: CircleColors[resolved],
-          messageTheme,
-        });
-      } catch {}
+          const theme = storedTheme || 'system';
+          const resolved = theme === 'system' ? getSystemTheme() : theme;
+          const messageTheme = storedMsgTheme || 'sage';
+
+          themeInitialized = true;
+          set({
+            theme,
+            resolvedTheme: resolved,
+            colors: CircleColors[resolved],
+            messageTheme,
+          });
+        } catch {}
+      })().finally(() => {
+        initThemePromise = null;
+      });
+
+      return initThemePromise;
     },
 
     setTheme: (theme: AppTheme) => {
       const resolved = theme === 'system' ? getSystemTheme() : theme;
+      themeInitialized = true;
       setItem(THEME_KEY, theme).catch(() => {});
       set({
         theme,
@@ -65,13 +81,14 @@ export const useThemeStore = create<ThemeState>((set) => {
     },
 
     setMessageTheme: (messageTheme: MessageTheme) => {
+      themeInitialized = true;
       setItem(MSG_THEME_KEY, messageTheme).catch(() => {});
       set({ messageTheme });
     },
   };
 });
 
-// Auto-hydrate theme & UI style from storage on load
+// Auto-hydrate theme & UI style from storage once on load (deduplicated against root layout initTheme)
 useThemeStore.getState().initTheme().catch(() => {});
 
 // Listen for dynamic system color scheme changes

@@ -128,7 +128,7 @@ function CustomLiquidTabBar({
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const { colors } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
   const t = useLanguageStore((s) => s.t);
   const [createModalVisible, setCreateModalVisible] = useState(false);
   const [quickMomentVisible, setQuickMomentVisible] = useState(false);
@@ -136,6 +136,10 @@ export default function TabsLayout() {
   const pendingCircleAction = useRef<(() => void) | null>(null);
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
+  const addCircleModalVisible = useCircleStore((s) => s.addCircleModalVisible);
+  const circleCreateModalVisible = useCircleStore((s) => s.createModalVisible);
+  const joinModalVisible = useCircleStore((s) => s.joinModalVisible);
+  const manageModalVisible = useCircleStore((s) => s.manageModalVisible);
   const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
   const setCircleCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
   const setManageModalVisible = useCircleStore((s) => s.setManageModalVisible);
@@ -363,11 +367,11 @@ export default function TabsLayout() {
         </View>
       </Modal>
 
-      {/* Circle Core & Governance Modals */}
-      <AddCircleModal />
-      <CreateCircleModal />
-      <JoinCircleModal />
-      <CircleManagementModal />
+      {/* Circle Core & Governance Modals — lazy-mounted only when open */}
+      {addCircleModalVisible ? <AddCircleModal /> : null}
+      {circleCreateModalVisible ? <CreateCircleModal /> : null}
+      {joinModalVisible ? <JoinCircleModal /> : null}
+      {manageModalVisible ? <CircleManagementModal /> : null}
     </>
   );
 }

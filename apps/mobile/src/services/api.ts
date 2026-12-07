@@ -1,8 +1,16 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
-import { ApiResponse, AuthResponseData, AuthTokens, SessionEntity, PublicUserEntity } from '@circle/types';
-import { getAuthTokens, saveAuthTokens, clearAuthTokens } from './storage';
+import { ApiResponse, AuthResponseData, SessionEntity, PublicUserEntity } from '@circle/types';
+import {
+  getAuthTokens,
+  getAuthTokensSync,
+  isAuthTokensHydrated,
+  saveAuthTokens,
+  clearAuthTokens,
+} from './storage';
 import { useLanguageStore } from '../stores/language.store';
+
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 
 export function getApiBaseUrl(): string {
   // 1. Explicit production / remote HTTPS environment variable
@@ -71,6 +79,40 @@ export function resolveMobileMediaUrl(url?: string | null): string {
   return url;
 }
 
+export type ImageKitTransformPreset = 'avatar' | 'thumb' | 'grid';
+
+const IMAGEKIT_TRANSFORM_MAP: Record<ImageKitTransformPreset, string> = {
+  avatar: 'w-200,q-75',
+  thumb: 'w-200,q-75',
+  grid: 'w-500,q-80',
+};
+
+/**
+ * Appends ImageKit on-the-fly thumbnail transform parameters (`tr=w-200,q-75` or `tr=w-500,q-80`)
+ * for ImageKit CDN URLs, leaving non-ImageKit/local/data URIs untouched.
+ */
+export function buildImageKitThumbnailUrl(
+  url: string | null | undefined,
+  preset: ImageKitTransformPreset = 'thumb',
+): string {
+  if (!url) return '';
+  const resolved = resolveMobileMediaUrl(url);
+  if (
+    !resolved ||
+    resolved.startsWith('data:') ||
+    resolved.startsWith('file://') ||
+    !resolved.includes('ik.imagekit.io')
+  ) {
+    return resolved;
+  }
+  // Avoid duplicating transform query param if already transformed
+  if (/[?&]tr=/.test(resolved)) {
+    return resolved;
+  }
+  const transform = IMAGEKIT_TRANSFORM_MAP[preset];
+  const separator = resolved.includes('?') ? '&' : '?';
+  return `${resolved}${separator}tr=${transform}`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -83,9 +125,10 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions extends RequestInit {
+export interface RequestOptions extends RequestInit {
   skipAuth?: boolean;
   retryCount?: number;
+  timeoutMs?: number;
   onResponse?: (response: Response) => void;
 }
 
@@ -101,18 +144,68 @@ function addRefreshSubscriber(cb: (token: string | null) => void) {
   refreshSubscribers.push(cb);
 }
 
+async function resolveCurrentTokens() {
+  return isAuthTokensHydrated() ? getAuthTokensSync() : await getAuthTokens();
+}
+
+function createTimedFetchSignal(
+  timeoutMs: number,
+  externalSignal?: AbortSignal | null,
+): { signal: AbortSignal; cleanup: () => void; didTimeout: () => boolean } {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason);
+  };
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason);
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timer =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
+  return {
+    signal: controller.signal,
+    didTimeout: () => timedOut,
+    cleanup: () => {
+      if (timer) clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    },
+  };
+}
+
 async function silentRefreshToken(): Promise<string> {
-  const { refreshToken } = await getAuthTokens();
+  const { refreshToken } = await resolveCurrentTokens();
   if (!refreshToken) {
     throw new ApiError('No refresh token available', 401);
   }
 
   const baseUrl = getApiBaseUrl();
-  const response = await fetch(`${baseUrl}/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  });
+  const { signal, cleanup } = createTimedFetchSignal(DEFAULT_REQUEST_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+      signal,
+    });
+  } finally {
+    cleanup();
+  }
 
   const t = useLanguageStore.getState().t;
 
@@ -130,7 +223,15 @@ export async function mobileApiRequest<T>(
   endpoint: string,
   options: RequestOptions = {},
 ): Promise<ApiResponse<T>> {
-  const { skipAuth = false, retryCount = 0, headers = {}, onResponse, ...customConfig } = options;
+  const {
+    skipAuth = false,
+    retryCount = 0,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    headers = {},
+    onResponse,
+    signal: externalSignal,
+    ...customConfig
+  } = options;
   const t = useLanguageStore.getState().t;
 
   const currentLocale = useLanguageStore.getState().locale;
@@ -141,7 +242,7 @@ export async function mobileApiRequest<T>(
   };
 
   if (!skipAuth) {
-    const { accessToken } = await getAuthTokens();
+    const { accessToken } = await resolveCurrentTokens();
     if (accessToken) {
       defaultHeaders['Authorization'] = `Bearer ${accessToken}`;
     }
@@ -153,21 +254,24 @@ export async function mobileApiRequest<T>(
       ? resolveMobileMediaUrl(endpoint)
       : `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
+  const { signal, cleanup, didTimeout } = createTimedFetchSignal(timeoutMs, externalSignal);
   let response: Response;
   try {
     response = await fetch(url, {
       ...customConfig,
+      signal,
       headers: {
         ...defaultHeaders,
         ...(headers as Record<string, string>),
       },
     });
   } catch (err: any) {
-    throw new ApiError(
-      t.common.networkError,
-      0,
-      err,
-    );
+    if (didTimeout()) {
+      throw new ApiError(t.common.networkError, 408, err);
+    }
+    throw new ApiError(t.common.networkError, 0, err);
+  } finally {
+    cleanup();
   }
 
   // Handle 401 Silent Refresh
@@ -246,7 +350,7 @@ export async function mobileApiRequest<T>(
  * Fetch all active sessions for current user on mobile
  */
 export async function getUserSessionsApi(): Promise<SessionEntity[]> {
-  const { refreshToken } = await getAuthTokens();
+  const { refreshToken } = await resolveCurrentTokens();
   const headers: Record<string, string> = {};
   if (refreshToken) {
     headers['x-refresh-token'] = refreshToken;
@@ -275,7 +379,7 @@ export async function revokeSessionApi(sessionId: string): Promise<{ message: st
  * Revoke all other sessions on mobile
  */
 export async function revokeOtherSessionsApi(): Promise<{ count: number; message: string }> {
-  const { refreshToken } = await getAuthTokens();
+  const { refreshToken } = await resolveCurrentTokens();
   const headers: Record<string, string> = {};
   if (refreshToken) {
     headers['x-refresh-token'] = refreshToken;
@@ -301,7 +405,7 @@ export interface ChangePasswordPayload {
 export async function changePasswordApi(
   payload: ChangePasswordPayload,
 ): Promise<{ message: string }> {
-  const { refreshToken } = await getAuthTokens();
+  const { refreshToken } = await resolveCurrentTokens();
   const headers: Record<string, string> = {};
   if (refreshToken) {
     headers['x-refresh-token'] = refreshToken;
@@ -326,4 +430,3 @@ export async function searchPublicUsersApi(query?: string): Promise<PublicUserEn
   });
   return res.data;
 }
-
