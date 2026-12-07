@@ -129,7 +129,11 @@ export function MobilePillGroup({
   const GlassView = NativeGlassView;
   const useNativeGlass = GlassView !== null;
 
-  const childArray = React.Children.toArray(children);
+  // Children.toArray is typed by the app's React types, while View children
+  // use react-native's bundled React types — the two ReactNode universes
+  // differ (bigint/Promise members), so keep the array in the View universe
+  // for the JSX rendering below to type-check.
+  const childArray = React.Children.toArray(children) as unknown as ViewProps['children'][];
   const activeIndex = childArray.findIndex(
     (child) => React.isValidElement(child) && (child.props as { active?: boolean }).active,
   );
