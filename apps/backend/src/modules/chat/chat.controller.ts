@@ -186,7 +186,7 @@ export class ChatController {
     @CurrentUser() user: AuthUserData,
     @Param('channelId') channelId: string,
     @Query(new ZodValidationPipe((locale) => createChatSchemas(locale).searchMessagesSchema))
-    dto: SearchMessagesInput,
+    dto: SearchMessagesInput & { cursor?: string },
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
   ) {

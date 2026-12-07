@@ -1,5 +1,6 @@
 import type { Locale } from '@circle/shared';
 import { BadRequestException, Injectable, NotFoundException, ForbiddenException, Inject, forwardRef, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { MemberStatus, Notification, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ChatGateway } from '../chat/chat.gateway';
@@ -50,6 +51,75 @@ export class NotificationsService {
     return notification;
   }
 
+  async createNotificationsBatch(inputs: CreateNotificationInput[]): Promise<Notification[]> {
+    if (inputs.length === 0) return [];
+
+    if (!this.prisma.notification.createMany) {
+      const settled = await Promise.allSettled(inputs.map((input) => this.createNotification(input)));
+      return settled
+        .filter((r): r is PromiseFulfilledResult<Notification> => r.status === 'fulfilled')
+        .map((r) => r.value);
+    }
+
+    const now = new Date();
+    const rows: Array<Prisma.NotificationUncheckedCreateInput & { id: string; createdAt: Date }> = inputs.map((input) => ({
+      ...this.buildNotificationData(input),
+      id: randomUUID(),
+      createdAt: now,
+    }));
+
+    await this.prisma.notification.createMany({
+      data: rows,
+      skipDuplicates: true,
+    });
+
+    const distinctUserIds = [...new Set(rows.map((r) => r.userId))];
+    const unreadMap = new Map<string, number>();
+
+    if (this.prisma.notification.groupBy && distinctUserIds.length > 0) {
+      try {
+        const grouped = await this.prisma.notification.groupBy({
+          by: ['userId'],
+          where: { userId: { in: distinctUserIds }, isRead: false },
+          _count: { _all: true },
+        });
+        for (const item of grouped) {
+          unreadMap.set(item.userId, item._count._all);
+        }
+      } catch {
+        // Fallback to single-notification default if groupBy fails
+      }
+    }
+
+    const notifications = rows.map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      title: row.title,
+      content: row.content,
+      type: row.type ?? 'SYSTEM',
+      targetType: row.targetType ?? null,
+      targetId: row.targetId ?? null,
+      dedupeKey: row.dedupeKey ?? null,
+      deepLink: row.deepLink ?? null,
+      metadata: (row.metadata ?? null) as Prisma.JsonValue,
+      isRead: false,
+      readAt: null,
+      createdAt: row.createdAt,
+    })) as Notification[];
+
+    await Promise.allSettled(
+      notifications.map((notification, idx) =>
+        this.publishNotification(
+          notification,
+          inputs[idx]?.sendPush ?? true,
+          unreadMap.get(notification.userId) ?? 1,
+        ),
+      ),
+    );
+
+    return notifications;
+  }
+
   buildNotificationData(input: CreateNotificationInput): Prisma.NotificationUncheckedCreateInput {
     return {
       userId: input.userId,
@@ -65,10 +135,16 @@ export class NotificationsService {
     };
   }
 
-  async publishNotification(notification: Notification, sendPush = true): Promise<void> {
+  async publishNotification(
+    notification: Notification,
+    sendPush = true,
+    precomputedUnreadCount?: number,
+  ): Promise<void> {
     try {
       const { id, userId, title, content, type, targetType, targetId, deepLink } = notification;
-      const unreadCount = await this.prisma.notification.count({ where: { userId, isRead: false } });
+      const unreadCount = precomputedUnreadCount !== undefined
+        ? precomputedUnreadCount
+        : await this.prisma.notification.count({ where: { userId, isRead: false } });
       this.chatGateway?.sendNotificationToUser(userId, { notification, unreadCount });
       if (sendPush) {
         void this.pushService.sendToUser(userId, {

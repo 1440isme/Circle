@@ -10,9 +10,10 @@ import {
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { RedisService } from '../../database/redis.service';
 import { corsOriginCallback, requireJwtSecret } from '../../common/config/security.config';
 
 @WebSocketGateway({
@@ -31,12 +32,38 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   // In-memory presence map: userId -> Set of active socket IDs
   private readonly userSockets = new Map<string, Set<string>>();
+  private featureSubscribersActive = false;
 
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
+
+  private getPresenceSetKey(circleId: string): string {
+    return `presence:circle:${circleId}`;
+  }
+
+  private async addUserToRedisPresence(circleIds: string[], userId: string): Promise<void> {
+    const client = this.redis?.getClient?.();
+    if (!client || circleIds.length === 0) return;
+    try {
+      await Promise.all(circleIds.map((cid) => client.sadd(this.getPresenceSetKey(cid), userId)));
+    } catch {
+      // Non-blocking Redis fallback
+    }
+  }
+
+  private async removeUserFromRedisPresence(circleIds: string[], userId: string): Promise<void> {
+    const client = this.redis?.getClient?.();
+    if (!client || circleIds.length === 0) return;
+    try {
+      await Promise.all(circleIds.map((cid) => client.srem(this.getPresenceSetKey(cid), userId)));
+    } catch {
+      // Non-blocking Redis fallback
+    }
+  }
 
   /**
    * Handle user socket connection & presence activation
@@ -65,7 +92,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           deletedAt: true,
           suspendedAt: true,
           sessionsValidAfter: true,
-          profile: { select: { displayName: true } },
+          profile: { select: { displayName: true, avatarUrl: true } },
         },
       });
       if (!user || !user.isActivated || user.deletedAt || user.suspendedAt ||
@@ -78,34 +105,43 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       client.data.user = payload;
       client.data.userId = userId;
       client.data.displayName = user.profile?.displayName || payload.email?.split('@')[0] || 'Thành viên';
+      client.data.avatarUrl = user.profile?.avatarUrl || null;
 
       // Join personal room
       client.join(`user:${userId}`);
 
-      // Track active socket in presence map
+      // Track active socket in presence map and detect offline -> online transition
+      const wasOffline = !this.userSockets.has(userId) || this.userSockets.get(userId)!.size === 0;
       if (!this.userSockets.has(userId)) {
         this.userSockets.set(userId, new Set());
       }
       this.userSockets.get(userId)!.add(client.id);
 
-      // Join all circle rooms user is an ACTIVE member of & notify circles
+      // Join all circle rooms user is an ACTIVE member of and cache circleIds on client.data
       const memberships = await this.prisma.circleMember.findMany({
         where: { userId, status: MemberStatus.ACTIVE },
         select: { circleId: true },
       });
+      const circleIds = memberships.map((m) => m.circleId);
+      client.data.circleIds = circleIds;
 
-      for (const m of memberships) {
-        client.join(`circle:${m.circleId}`);
-        // Broadcast presence change to circle room
-        client.to(`circle:${m.circleId}`).emit('presence:user-status', {
-          userId,
-          status: 'ONLINE',
-          timestamp: new Date().toISOString(),
-        });
+      for (const circleId of circleIds) {
+        client.join(`circle:${circleId}`);
+        if (wasOffline) {
+          client.to(`circle:${circleId}`).emit('presence:user-status', {
+            userId,
+            status: 'ONLINE',
+            timestamp: new Date().toISOString(),
+          });
+        }
+      }
+
+      if (wasOffline) {
+        await this.addUserToRedisPresence(circleIds, userId);
       }
 
       this.logger.debug(
-        `Socket connected: ${client.id} (user: ${userId}, circles: ${memberships.length})`,
+        `Socket connected: ${client.id} (user: ${userId}, circles: ${circleIds.length})`,
       );
     } catch (err: any) {
       this.logger.debug(`Socket authentication failed for ${client.id}: ${err.message}`);
@@ -114,7 +150,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   /**
-   * Handle socket disconnect & presence deactivation
+   * Handle socket disconnect & presence deactivation (0 DB queries using cached client.data.circleIds)
    */
   async handleDisconnect(client: Socket) {
     const userId = client.data.userId;
@@ -124,23 +160,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
       if (socketSet.size === 0) {
         this.userSockets.delete(userId);
+        const circleIds: string[] = Array.isArray(client.data.circleIds)
+          ? client.data.circleIds
+          : [];
 
-        // Fetch user circles to broadcast offline status
-        try {
-          const memberships = await this.prisma.circleMember.findMany({
-            where: { userId, status: MemberStatus.ACTIVE },
-            select: { circleId: true },
+        await this.removeUserFromRedisPresence(circleIds, userId);
+
+        const timestamp = new Date().toISOString();
+        for (const circleId of circleIds) {
+          this.server?.to(`circle:${circleId}`).emit('presence:user-status', {
+            userId,
+            status: 'OFFLINE',
+            timestamp,
           });
-
-          for (const m of memberships) {
-            this.server?.to(`circle:${m.circleId}`).emit('presence:user-status', {
-              userId,
-              status: 'OFFLINE',
-              timestamp: new Date().toISOString(),
-            });
-          }
-        } catch (err: any) {
-          this.logger.error(`Presence broadcast error on disconnect: ${err.message}`);
         }
       }
     }
@@ -159,13 +191,59 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.userId;
     if (!userId) return { success: false, error: 'Unauthorized' };
 
-    // Find all ACTIVE members of circle
+    const circleRoom = `circle:${data.circleId}`;
+    const hasRoomInfo = client.rooms instanceof Set || Array.isArray(client.data?.circleIds);
+    const inCircle = Boolean(
+      client.rooms?.has(circleRoom) ||
+      (Array.isArray(client.data?.circleIds) && client.data.circleIds.includes(data.circleId)),
+    );
+
+    if (hasRoomInfo && !inCircle) {
+      return { success: false, error: 'Forbidden: You are not a member of this circle' };
+    }
+
+    if (inCircle) {
+      const onlineSet = new Set<string>([userId]);
+
+      const redisClient = this.redis?.getClient?.();
+      if (redisClient?.smembers) {
+        try {
+          const redisMembers = await redisClient.smembers(this.getPresenceSetKey(data.circleId));
+          for (const uid of redisMembers) {
+            if (uid) onlineSet.add(uid);
+          }
+        } catch {
+          // Non-blocking fallback
+        }
+      }
+
+      if (this.server?.in) {
+        try {
+          const roomSockets = await this.server.in(circleRoom).fetchSockets();
+          for (const s of roomSockets) {
+            const uid = s.data?.userId;
+            if (typeof uid === 'string' && uid) {
+              onlineSet.add(uid);
+            }
+          }
+        } catch {
+          // Fallback to local map
+        }
+      }
+
+      return {
+        success: true,
+        circleId: data.circleId,
+        onlineUserIds: Array.from(onlineSet),
+      };
+    }
+
+    // Legacy fallback when socket room/data cache was not populated
     const members = await this.prisma.circleMember.findMany({
       where: { circleId: data.circleId, status: MemberStatus.ACTIVE },
       select: { userId: true },
     });
 
-    // Verify requester is a member of this circle
     const isMember = members.some((m) => m.userId === userId);
     if (!isMember) {
       return { success: false, error: 'Forbidden: You are not a member of this circle' };
@@ -263,22 +341,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.userId;
     if (!userId || !data?.channelId || !data?.messageId) return;
 
+    // O(1) membership verification via joined channel room
+    if (!client.rooms?.has(`channel:${data.channelId}`)) {
+      return;
+    }
+
     try {
-      const channel = await this.prisma.channel.findUnique({
-        where: { id: data.channelId },
-        include: {
-          circle: {
-            include: {
-              members: {
-                where: { userId },
-              },
-            },
-          },
-        },
-      });
-
-      if (!channel || channel.circle.members.length === 0) return;
-
       const receipt = await this.prisma.messageReceipt.upsert({
         where: {
           messageId_userId: { messageId: data.messageId, userId },
@@ -291,17 +359,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           userId,
           readAt: new Date(),
         },
-        include: {
-          user: {
-            include: { profile: true },
-          },
-        },
       });
 
       const reader = {
         userId,
-        displayName: receipt.user?.profile?.displayName || client.data.displayName || 'Member',
-        avatarUrl: receipt.user?.profile?.avatarUrl || null,
+        displayName: client.data.displayName || client.data.user?.email?.split('@')[0] || 'Member',
+        avatarUrl: client.data.avatarUrl || null,
         readAt: receipt.readAt.toISOString(),
       };
 
@@ -379,10 +442,14 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const sockets = await this.server.in(`user:${userId}`).fetchSockets();
       for (const socket of sockets) {
         socket.leave(`circle:${circleId}`);
+        if (Array.isArray(socket.data?.circleIds)) {
+          socket.data.circleIds = socket.data.circleIds.filter((id: string) => id !== circleId);
+        }
         for (const ch of channels) {
           socket.leave(`channel:${ch.id}`);
         }
       }
+      await this.removeUserFromRedisPresence([circleId], userId);
       this.server.to(`user:${userId}`).emit('circle:membership-revoked', {
         circleId,
         reason,
@@ -402,6 +469,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const sockets = await this.server.in(`user:${userId}`).fetchSockets();
       for (const socket of sockets) {
         socket.join(`circle:${circleId}`);
+        if (Array.isArray(socket.data?.circleIds) && !socket.data.circleIds.includes(circleId)) {
+          socket.data.circleIds.push(circleId);
+        }
+      }
+      if (this.isUserOnline(userId)) {
+        await this.addUserToRedisPresence([circleId], userId);
       }
       this.server.to(`user:${userId}`).emit('circle:membership-granted', { circleId });
     } catch (err: any) {
@@ -477,43 +550,116 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   // ===========================================================================
+  // FEATURE-SCOPED ROOMS (H2: location & sheet:<id>)
+  // ===========================================================================
+
+  private isValidFeatureName(feature: unknown): feature is string {
+    return typeof feature === 'string' && (feature === 'location' || /^sheet:[\w-]{1,64}$/.test(feature));
+  }
+
+  private getFeatureRoom(circleId: string, feature: string): string {
+    return `circle:${circleId}:feature:${feature}`;
+  }
+
+  @SubscribeMessage('circle:join-feature')
+  async handleJoinFeature(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { circleId: string; feature: string },
+  ) {
+    const userId = client.data?.userId;
+    if (!userId || !data?.circleId || !this.isValidFeatureName(data.feature)) {
+      return { success: false, error: 'Invalid circleId or feature' };
+    }
+
+    const circleRoom = `circle:${data.circleId}`;
+    let isMember = Boolean(
+      client.rooms?.has(circleRoom) ||
+      (Array.isArray(client.data?.circleIds) && client.data.circleIds.includes(data.circleId)),
+    );
+
+    if (!isMember) {
+      const membership = await this.prisma.circleMember.findFirst?.({
+        where: { circleId: data.circleId, userId, status: MemberStatus.ACTIVE },
+        select: { id: true },
+      });
+      isMember = Boolean(membership);
+    }
+
+    if (!isMember) {
+      return { success: false, error: 'Forbidden' };
+    }
+
+    const room = this.getFeatureRoom(data.circleId, data.feature);
+    client.join(room);
+    this.featureSubscribersActive = true;
+    return { success: true, room };
+  }
+
+  @SubscribeMessage('circle:leave-feature')
+  handleLeaveFeature(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { circleId: string; feature: string },
+  ) {
+    if (!data?.circleId || !this.isValidFeatureName(data.feature)) {
+      return { success: false, error: 'Invalid circleId or feature' };
+    }
+    const room = this.getFeatureRoom(data.circleId, data.feature);
+    client.leave(room);
+    return { success: true, room };
+  }
+
+  private emitToFeatureRoom(circleId: string, feature: string, event: string, payload: any) {
+    if (!this.server) return;
+    const featureRoom = this.getFeatureRoom(circleId, feature);
+    if (this.featureSubscribersActive) {
+      this.server.to(featureRoom).emit(event, payload);
+      return;
+    }
+    // Fallback compatibility when no client has opted into feature-scoped rooms yet
+    this.server.to([featureRoom, `circle:${circleId}`]).emit(event, payload);
+  }
+
+  // ===========================================================================
   // CIRCLE TOOLS REALTIME BROADCASTS (MODULE 7.2)
   // ===========================================================================
 
   broadcastSheetCellUpdated(circleId: string, payload: any) {
-    if (this.server) {
-      this.server.to(`circle:${circleId}`).emit('circle:sheet-cell-updated', payload);
+    const sheetId = payload?.sheetId || payload?.id;
+    if (sheetId) {
+      this.emitToFeatureRoom(circleId, `sheet:${sheetId}`, 'circle:sheet-cell-updated', payload);
+      return;
     }
+    this.server?.to(`circle:${circleId}`).emit('circle:sheet-cell-updated', payload);
   }
 
   broadcastSheetStructureUpdated(circleId: string, payload: any) {
-    if (this.server) {
-      this.server.to(`circle:${circleId}`).emit('circle:sheet-structure-updated', payload);
+    const sheetId = payload?.sheetId || payload?.id;
+    if (sheetId) {
+      this.emitToFeatureRoom(circleId, `sheet:${sheetId}`, 'circle:sheet-structure-updated', payload);
+      return;
     }
+    this.server?.to(`circle:${circleId}`).emit('circle:sheet-structure-updated', payload);
   }
 
   broadcastSheetDeleted(circleId: string, payload: any) {
-    if (this.server) {
-      this.server.to(`circle:${circleId}`).emit('circle:sheet-deleted', payload);
+    const sheetId = payload?.sheetId || payload?.id;
+    if (sheetId) {
+      this.emitToFeatureRoom(circleId, `sheet:${sheetId}`, 'circle:sheet-deleted', payload);
+      return;
     }
+    this.server?.to(`circle:${circleId}`).emit('circle:sheet-deleted', payload);
   }
 
   broadcastLiveLocationUpdated(circleId: string, payload: any) {
-    if (this.server) {
-      this.server.to(`circle:${circleId}`).emit('circle:location-updated', payload);
-    }
+    this.emitToFeatureRoom(circleId, 'location', 'circle:location-updated', payload);
   }
 
   broadcastLiveLocationStopped(circleId: string, payload: any) {
-    if (this.server) {
-      this.server.to(`circle:${circleId}`).emit('circle:location-stopped', payload);
-    }
+    this.emitToFeatureRoom(circleId, 'location', 'circle:location-stopped', payload);
   }
 
   broadcastMeetingPointUpdated(circleId: string, payload: any) {
-    if (this.server) {
-      this.server.to(`circle:${circleId}`).emit('circle:meeting-point-updated', payload);
-    }
+    this.emitToFeatureRoom(circleId, 'location', 'circle:meeting-point-updated', payload);
   }
 
   broadcastPollCreated(circleId: string, payload: any) {

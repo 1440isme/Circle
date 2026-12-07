@@ -14,6 +14,8 @@ describe('NotificationsService', () => {
   const mockPrisma = {
     notification: {
       create: jest.fn(),
+      createMany: jest.fn(),
+      groupBy: jest.fn(),
       count: jest.fn(),
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -90,6 +92,40 @@ describe('NotificationsService', () => {
         badge: 1,
       }));
       expect(result).toEqual(mockCreated);
+    });
+  });
+
+  describe('createNotificationsBatch (G3)', () => {
+    it('batches inserts with createMany and fetches unread counts with a single groupBy query', async () => {
+      prisma.notification.createMany.mockResolvedValue({ count: 2 });
+      prisma.notification.groupBy.mockResolvedValue([
+        { userId: 'user-1', _count: { _all: 4 } },
+        { userId: 'user-2', _count: { _all: 2 } },
+      ]);
+
+      const res = await service.createNotificationsBatch([
+        {
+          userId: 'user-1',
+          title: 'Tin nhắn mới',
+          content: 'Có tin nhắn mới',
+          type: NotificationType.CHAT_MESSAGE,
+          targetId: 'msg-1',
+        },
+        {
+          userId: 'user-2',
+          title: 'Tin nhắn mới',
+          content: 'Có tin nhắn mới',
+          type: NotificationType.CHAT_MESSAGE,
+          targetId: 'msg-1',
+        },
+      ]);
+
+      expect(res).toHaveLength(2);
+      expect(prisma.notification.createMany).toHaveBeenCalledTimes(1);
+      expect(prisma.notification.groupBy).toHaveBeenCalledTimes(1);
+      expect(prisma.notification.count).not.toHaveBeenCalled();
+      expect(chatGateway.sendNotificationToUser).toHaveBeenCalledWith('user-1', expect.objectContaining({ unreadCount: 4 }));
+      expect(chatGateway.sendNotificationToUser).toHaveBeenCalledWith('user-2', expect.objectContaining({ unreadCount: 2 }));
     });
   });
 

@@ -3,7 +3,7 @@ import { MemberRole, MemberStatus } from '@prisma/client';
 import { NotificationType } from '@circle/types';
 import { getNotificationText } from '@circle/shared';
 import { PrismaService } from '../../database/prisma.service';
-import { NotificationsService } from './notifications.service';
+import { CreateNotificationInput, NotificationsService } from './notifications.service';
 
 interface CircleNotification {
   circleId: string;
@@ -66,25 +66,30 @@ export class NotificationEventsService {
       const title = text?.title || 'Lời mời tham gia Vòng tròn';
       const content = text?.content || `Bạn nhận được lời mời tham gia ${circle.name}.`;
 
+      const inputs: CreateNotificationInput[] = targetUserIds.map((targetUserId) => ({
+        userId: targetUserId,
+        type: NotificationType.CIRCLE_INVITE,
+        title,
+        content,
+        targetType: 'circle',
+        targetId: circleId,
+        metadata,
+        ...(inviteCode
+          ? { deepLink: `/circles?joinCode=${inviteCode}` }
+          : {
+              deepLink: '/notifications',
+              dedupeKey: `circle-member-invitation:${circleId}:${targetUserId}`,
+            }),
+        sendPush: true,
+      }));
+
+      if (inviteCode && typeof this.notifications.createNotificationsBatch === 'function') {
+        await this.notifications.createNotificationsBatch(inputs);
+        return;
+      }
+
       const deliveries = await Promise.allSettled(
-        targetUserIds.map((targetUserId) =>
-          this.notifications.createNotification({
-            userId: targetUserId,
-            type: NotificationType.CIRCLE_INVITE,
-            title,
-            content,
-            targetType: 'circle',
-            targetId: circleId,
-            metadata,
-            ...(inviteCode
-              ? { deepLink: `/circles?joinCode=${inviteCode}` }
-              : {
-                  deepLink: '/notifications',
-                  dedupeKey: `circle-member-invitation:${circleId}:${targetUserId}`,
-                }),
-            sendPush: true,
-          }),
-        ),
+        inputs.map((input) => this.notifications.createNotification(input)),
       );
       if (!inviteCode) {
         const failure = deliveries.find((delivery) => delivery.status === 'rejected');
@@ -172,10 +177,11 @@ export class NotificationEventsService {
         ? extractMentions(event.message, [...everybody, ...recipients.flatMap(({ names }) => names)])
         : new Set<string>();
       const mentionsEveryone = everybody.some((name) => mentions.has(name));
-      const results = await Promise.allSettled(recipients.map(({ member, names }) => {
-        if (notified?.has(member.userId) || (isChat && member.notificationLevel === 'NONE')) return;
+      const batchInputs: CreateNotificationInput[] = [];
+      for (const { member, names } of recipients) {
+        if (notified?.has(member.userId) || (isChat && member.notificationLevel === 'NONE')) continue;
         const mention = mentionsEveryone || names.some((name) => mentions.has(name));
-        if (isChat && member.notificationLevel === 'MENTIONS' && !mention) return;
+        if (isChat && member.notificationLevel === 'MENTIONS' && !mention) continue;
         const metadata = {
           circleId: event.circleId,
           circleName: circle.name,
@@ -186,7 +192,7 @@ export class NotificationEventsService {
         };
         const { title, content } = getNotificationText(event.type, metadata, 'vi')!;
         notified?.add(member.userId);
-        return this.notifications.createNotification({
+        batchInputs.push({
           userId: member.userId,
           type: event.type,
           title,
@@ -199,7 +205,18 @@ export class NotificationEventsService {
           ...(durable && { dedupeKey: 'moment:' + event.targetId + ':' + member.userId }),
           sendPush: !member.mutedUntil || member.mutedUntil <= now,
         });
-      }));
+      }
+
+      if (batchInputs.length === 0) return;
+
+      if (typeof this.notifications.createNotificationsBatch === 'function') {
+        await this.notifications.createNotificationsBatch(batchInputs);
+        return;
+      }
+
+      const results = await Promise.allSettled(
+        batchInputs.map((input) => this.notifications.createNotification(input)),
+      );
       const failed = results.filter((result) => result.status === 'rejected').length;
       if (failed && durable) throw new Error("Moment inbox delivery incomplete");
       if (failed) this.logger.warn(`${event.type} ${event.targetId}: ${failed} in-app notifications failed`);

@@ -9,6 +9,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import {
+  CallStatus,
   MemberRole,
   MemberStatus,
   CircleMembershipAction,
@@ -19,6 +20,7 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
 import { ChatGateway } from '../chat/chat.gateway';
+import { CircleToolsService } from '../circle-tools/circle-tools.service';
 import {
   CIRCLE_MAX_MEMBERS,
   CreateCircleInput,
@@ -33,13 +35,22 @@ import {
   extractInviteCode,
   getEffectiveCircleCapacity,
 } from '@circle/shared';
-import { CircleInvitePreview, NotificationType, SelectableFriendItem } from '@circle/types';
+import {
+  CallType,
+  CircleInvitePreview,
+  HomeSummaryCircleItem,
+  HomeSummaryResponse,
+  NotificationType,
+  SelectableFriendItem,
+} from '@circle/types';
 
 import { ModerationService, reportSchema } from '../moderation/moderation.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
 
 @Injectable()
 export class CirclesService {
+  private static readonly NEGATIVE_CACHE_SENTINEL = '__NONE__';
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
@@ -48,6 +59,9 @@ export class CirclesService {
     @Inject(forwardRef(() => ChatGateway))
     private readonly chatGateway?: ChatGateway,
     @Optional() private readonly notificationEvents?: NotificationEventsService,
+    @Optional()
+    @Inject(forwardRef(() => CircleToolsService))
+    private readonly circleTools?: CircleToolsService,
   ) {}
 
   /**
@@ -87,8 +101,16 @@ export class CirclesService {
     return `circle:${circleId}:member:${userId}:role`;
   }
 
+  private getMemberMetaCacheKey(circleId: string, userId: string): string {
+    return `circle:${circleId}:member:${userId}:meta`;
+  }
+
   private getUserCirclesCacheKey(userId: string): string {
     return `user:${userId}:circles`;
+  }
+
+  private withJitter(baseSeconds: number, maxJitterSeconds: number): number {
+    return baseSeconds + Math.floor(Math.random() * maxJitterSeconds);
   }
 
   /**
@@ -99,6 +121,7 @@ export class CirclesService {
       const keysToDelete: string[] = [];
       for (const uid of userIds) {
         keysToDelete.push(this.getMemberRoleCacheKey(circleId, uid));
+        keysToDelete.push(this.getMemberMetaCacheKey(circleId, uid));
         keysToDelete.push(this.getUserCirclesCacheKey(uid));
       }
       for (const key of keysToDelete) {
@@ -109,13 +132,33 @@ export class CirclesService {
     }
   }
 
+  private async invalidateCircleUserLists(circleId: string, fallbackUserIds: string[] = []): Promise<void> {
+    try {
+      const members = await this.prisma.circleMember.findMany?.({
+        where: { circleId, status: MemberStatus.ACTIVE },
+        select: { userId: true },
+      });
+      const userIds = Array.isArray(members) && members.length > 0
+        ? members.map((m) => m.userId)
+        : fallbackUserIds;
+      for (const uid of new Set(userIds)) {
+        await this.redis.del(this.getUserCirclesCacheKey(uid));
+      }
+    } catch {
+      // Non-blocking
+    }
+  }
+
   /**
-   * Fast member role lookup with Redis cache fallback to Prisma
+   * Fast member role lookup with Redis cache (jittered TTL + negative caching) and Prisma fallback
    */
   async getCachedMemberRole(circleId: string, userId: string): Promise<MemberRole | null> {
     const cacheKey = this.getMemberRoleCacheKey(circleId, userId);
     try {
       const cached = await this.redis.get(cacheKey);
+      if (cached === CirclesService.NEGATIVE_CACHE_SENTINEL) {
+        return null;
+      }
       if (cached) {
         return cached as MemberRole;
       }
@@ -125,18 +168,23 @@ export class CirclesService {
 
     const membership = await this.prisma.circleMember.findUnique({
       where: { circleId_userId: { circleId, userId } },
-      select: { role: true },
+      select: { role: true, status: true },
     });
 
-    if (membership) {
+    if (membership && this.isActiveMember(membership)) {
       try {
-        await this.redis.set(cacheKey, membership.role, 600); // 10 minutes TTL
+        await this.redis.set(cacheKey, membership.role, this.withJitter(600, 120));
       } catch {
         // Non-blocking
       }
       return membership.role;
     }
 
+    try {
+      await this.redis.set(cacheKey, CirclesService.NEGATIVE_CACHE_SENTINEL, this.withJitter(30, 31));
+    } catch {
+      // Non-blocking
+    }
     return null;
   }
 
@@ -347,9 +395,23 @@ export class CirclesService {
   }
 
   /**
-   * Retrieves all Circles that the current user belongs to
+   * Retrieves all Circles that the current user belongs to (lean select + Redis cache)
    */
   async findUserCircles(userId: string, _locale: Locale = 'vi') {
+    const cacheKey = this.getUserCirclesCacheKey(userId);
+    try {
+      const cached = await this.redis.get(cacheKey);
+      if (cached) {
+        return {
+          success: true,
+          statusCode: 200,
+          data: JSON.parse(cached),
+        };
+      }
+    } catch {
+      // Fall through to database
+    }
+
     const circles = await this.prisma.circle.findMany({
       where: {
         deletedAt: null,
@@ -360,7 +422,16 @@ export class CirclesService {
           },
         },
       },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        handle: true,
+        avatarUrl: true,
+        inviteCode: true,
+        isPrivate: true,
+        themeColor: true,
+        createdAt: true,
+        updatedAt: true,
         members: {
           where: { userId, status: MemberStatus.ACTIVE },
           select: {
@@ -405,10 +476,243 @@ export class CirclesService {
       themeColor: circle.themeColor || 'sage',
     }));
 
+    try {
+      await this.redis.set(cacheKey, JSON.stringify(data), this.withJitter(120, 30));
+    } catch {
+      // Non-blocking
+    }
+
     return {
       success: true,
       statusCode: 200,
       data,
+    };
+  }
+
+  /**
+   * GET /api/v1/circles/home-summary — Aggregated Home BFF endpoint (J2)
+   * Returns upcoming events (7 days), active polls, active call, active wheel, and unread count per Circle.
+   */
+  async getHomeSummary(userId: string, locale: Locale = 'vi'): Promise<{
+    success: boolean;
+    statusCode: number;
+    data: HomeSummaryResponse;
+    timestamp: string;
+  }> {
+    const circlesRes = await this.findUserCircles(userId, locale);
+    const circles = Array.isArray(circlesRes.data) ? circlesRes.data : [];
+    const circleIds = circles.map((c: any) => c.id as string);
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const sevenDaysEnd = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 6,
+      23,
+      59,
+      59,
+      999,
+    );
+
+    if (circleIds.length === 0) {
+      const totalUnreadCount = (await this.prisma.notification?.count?.({
+        where: { userId, isRead: false },
+      })) ?? 0;
+      return {
+        success: true,
+        statusCode: 200,
+        data: { circles: [], totalUnreadCount },
+        timestamp: now.toISOString(),
+      };
+    }
+
+    const [events, polls, activeCalls, unreadNotifications, totalUnreadExact] = await Promise.all([
+      this.prisma.calendarEvent?.findMany?.({
+        where: {
+          circleId: { in: circleIds },
+          isCancelled: false,
+          OR: [
+            { startTime: { gte: startOfToday, lte: sevenDaysEnd } },
+            { startTime: { lte: sevenDaysEnd }, endTime: { gte: now } },
+            { startTime: { lte: sevenDaysEnd }, description: { contains: '[RECURRENCE:' } },
+          ],
+        },
+        take: 200,
+        orderBy: { startTime: 'asc' },
+        select: {
+          id: true,
+          circleId: true,
+          createdById: true,
+          eventType: true,
+          eventTitle: true,
+          description: true,
+          location: true,
+          startTime: true,
+          endTime: true,
+          reminderTime: true,
+          isAllDay: true,
+          isCancelled: true,
+          createdAt: true,
+          creator: {
+            select: {
+              id: true,
+              userId: true,
+              nickname: true,
+              user: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } },
+            },
+          },
+          rsvps: {
+            select: {
+              id: true,
+              eventId: true,
+              userId: true,
+              occurrenceDate: true,
+              status: true,
+              createdAt: true,
+              updatedAt: true,
+              user: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } },
+            },
+          },
+        },
+      }) ?? Promise.resolve([]),
+      this.prisma.groupPoll?.findMany?.({
+        where: {
+          circleId: { in: circleIds },
+          isClosed: false,
+          OR: [{ deadline: null }, { deadline: { gt: now } }],
+        },
+        take: 50,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          circleId: true,
+          createdById: true,
+          question: true,
+          isMultipleChoice: true,
+          isAnonymous: true,
+          deadline: true,
+          isClosed: true,
+          createdAt: true,
+          options: {
+            orderBy: { orderIndex: 'asc' },
+            select: { id: true, pollId: true, optionText: true, orderIndex: true },
+          },
+          votes: {
+            select: { id: true, pollId: true, optionId: true, memberId: true, votedAt: true },
+          },
+        },
+      }) ?? Promise.resolve([]),
+      this.prisma.callSession?.findMany?.({
+        where: { circleId: { in: circleIds }, status: CallStatus.ACTIVE },
+        take: 50,
+        orderBy: { startedAt: 'desc' },
+        select: { id: true, circleId: true, callType: true, status: true, startedAt: true, endedAt: true },
+      }) ?? Promise.resolve([]),
+      this.prisma.notification?.findMany?.({
+        where: { userId, isRead: false },
+        select: { id: true, metadata: true },
+        take: 500,
+      }) ?? Promise.resolve([]),
+      this.prisma.notification?.count?.({
+        where: { userId, isRead: false },
+      }) ?? Promise.resolve(0),
+    ]);
+
+    const eventsByCircle = new Map<string, any[]>();
+    for (const ev of events) {
+      const list = eventsByCircle.get(ev.circleId) ?? [];
+      list.push({
+        ...ev,
+        startTime: ev.startTime instanceof Date ? ev.startTime.toISOString() : ev.startTime,
+        endTime: ev.endTime instanceof Date ? ev.endTime.toISOString() : ev.endTime ?? null,
+        reminderTime: ev.reminderTime instanceof Date ? ev.reminderTime.toISOString() : ev.reminderTime ?? null,
+        createdAt: ev.createdAt instanceof Date ? ev.createdAt.toISOString() : ev.createdAt,
+        rsvps: Array.isArray(ev.rsvps)
+          ? ev.rsvps.map((r: any) => ({
+              ...r,
+              createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
+              updatedAt: r.updatedAt instanceof Date ? r.updatedAt.toISOString() : r.updatedAt,
+            }))
+          : [],
+      });
+      eventsByCircle.set(ev.circleId, list);
+    }
+
+    const pollsByCircle = new Map<string, any[]>();
+    for (const poll of polls) {
+      const votes = Array.isArray(poll.votes) ? poll.votes : [];
+      const totalVotes = votes.length;
+      const formattedOptions = (poll.options || []).map((opt: any) => {
+        const voteCount = votes.filter((v: any) => v.optionId === opt.id).length;
+        return {
+          ...opt,
+          voteCount,
+          percentage: totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0,
+        };
+      });
+      const list = pollsByCircle.get(poll.circleId) ?? [];
+      list.push({
+        id: poll.id,
+        circleId: poll.circleId,
+        createdById: poll.createdById ?? null,
+        question: poll.question,
+        isMultipleChoice: poll.isMultipleChoice,
+        isAnonymous: poll.isAnonymous,
+        deadline: poll.deadline instanceof Date ? poll.deadline.toISOString() : poll.deadline ?? null,
+        isClosed: poll.isClosed,
+        createdAt: poll.createdAt instanceof Date ? poll.createdAt.toISOString() : poll.createdAt,
+        options: formattedOptions,
+        totalVotes,
+      });
+      pollsByCircle.set(poll.circleId, list);
+    }
+
+    const activeCallByCircle = new Map<string, any>();
+    for (const call of activeCalls) {
+      if (!activeCallByCircle.has(call.circleId)) {
+        activeCallByCircle.set(call.circleId, {
+          id: call.id,
+          circleId: call.circleId,
+          callType: call.callType as CallType,
+          status: call.status,
+          startedAt: call.startedAt instanceof Date ? call.startedAt.toISOString() : call.startedAt,
+          endedAt: call.endedAt instanceof Date ? call.endedAt.toISOString() : call.endedAt ?? null,
+        });
+      }
+    }
+
+    const unreadByCircle = new Map<string, number>();
+    for (const notif of unreadNotifications) {
+      const cid = (notif?.metadata as Record<string, unknown> | null)?.circleId;
+      if (typeof cid === 'string') {
+        unreadByCircle.set(cid, (unreadByCircle.get(cid) ?? 0) + 1);
+      }
+    }
+
+    const summaryCircles: HomeSummaryCircleItem[] = circles.map((circle: any) => ({
+      circleId: circle.id,
+      name: circle.name,
+      handle: circle.handle,
+      avatarUrl: circle.avatarUrl ?? null,
+      themeColor: circle.themeColor ?? 'sage',
+      role: circle.role,
+      memberCount: circle.memberCount ?? 0,
+      unreadCount: unreadByCircle.get(circle.id) ?? 0,
+      upcomingEvents: eventsByCircle.get(circle.id) ?? [],
+      activePolls: pollsByCircle.get(circle.id) ?? [],
+      activeCall: activeCallByCircle.get(circle.id) ?? null,
+      activeWheel: this.circleTools?.getActiveLiveWheelSnapshot?.(circle.id) ?? null,
+    }));
+
+    return {
+      success: true,
+      statusCode: 200,
+      data: {
+        circles: summaryCircles,
+        totalUnreadCount: totalUnreadExact || unreadNotifications.length,
+      },
+      timestamp: now.toISOString(),
     };
   }
 
@@ -545,6 +849,7 @@ export class CirclesService {
     });
 
     await this.invalidateMembershipCache(circleId, [userId]);
+    await this.invalidateCircleUserLists(circleId, [userId]);
 
     if (input.themeColor !== undefined && this.chatGateway) {
       this.chatGateway.broadcastCircleTheme(circleId, {
@@ -1728,6 +2033,7 @@ export class CirclesService {
     });
 
     await this.invalidateMembershipCache(circleId, [userId]);
+    await this.invalidateCircleUserLists(circleId, [userId]);
 
     return {
       success: true,
