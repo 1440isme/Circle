@@ -1,6 +1,6 @@
 # Backend Architecture Deep-Dive
 
-Comprehensive technical architecture for the CIRCLE backend service (`apps/backend/` or `apps/api/`).
+Comprehensive technical architecture for the CIRCLE backend service (`apps/backend/`).
 
 ---
 

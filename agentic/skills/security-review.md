@@ -5,7 +5,7 @@ Security audit checklist for sensitive changes in authentication, authorization,
 ---
 
 ## When to Use
-- Whenever altering authentication flows (`apps/api/src/modules/auth`).
+- Whenever altering authentication flows (`apps/backend/src/modules/auth`).
 - When adding or modifying RBAC guards or permissions (`ADMIN`, `MODERATOR`, `MEMBER`).
 - When accepting user file uploads to Cloudflare R2.
 - When creating raw database queries or complex Prisma aggregations.

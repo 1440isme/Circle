@@ -6,7 +6,7 @@ Summary of key Architectural Decision Records (ADRs) recorded in `docs/architect
 
 - **ADR-001: Modular Monolith over Microservices**
   - *Context:* Need fast iteration, shared transactions, and low deployment complexity for a 2-person team within 19 weeks.
-  - *Decision:* Build `apps/api` as a Modular Monolith in NestJS with strict module boundaries rather than distributed microservices.
+  - *Decision:* Build `apps/backend` as a Modular Monolith in NestJS with strict module boundaries rather than distributed microservices. (Recorded originally as `apps/api`; the alias was retired on 2026-12-07.)
 - **ADR-002: Prisma ORM over TypeORM**
   - *Context:* Type-safe queries, migration predictability, and schema-as-code.
   - *Decision:* Adopt Prisma ORM for PostgreSQL.

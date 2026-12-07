@@ -9459,3 +9459,38 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~85% (audit, edits, and changelog copy).
 - **Human Modifications:** Scope and cleanup decisions by the product owner.
+
+---
+
+## AI-0283: Retire the apps/api alias — the backend is only apps/backend (#211)
+
+- **Date:** 2026-12-07 10:37:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #211
+- **Purpose:** Execute the product owner's decision to retire the `apps/api` alias: the backend is only `apps/backend`. Renamed the backend references in PROJECT_GOD.md (§17 repository structure now shows `apps/backend`, the chat traceability path is corrected, and a §47 change-log entry records the retirement), agentic/RULES.md, agentic/CONVENTIONS.md, agentic/learning/best-practices.md, six agentic skills, agentic/memory current-state files (with the rename noted on ADR-001), apps/backend/README.md, packages/types/README.md, and docs/architecture (SDD, backend). Removed the placeholder `apps/api/` directory. Historical records (this log, dated memory logs, submission documents) intentionally keep the old name.
+- **Prompt Summary:** The product owner confirmed there is only one backend app (`apps/backend`) and asked for the alias to be removed everywhere it governs current work.
+- **Files Affected:**
+  - `PROJECT_GOD.md`
+  - `agentic/RULES.md`
+  - `agentic/CONVENTIONS.md`
+  - `agentic/learning/best-practices.md`
+  - `agentic/skills/add-endpoint.md`
+  - `agentic/skills/db-schema-change.md`
+  - `agentic/skills/realtime-event.md`
+  - `agentic/skills/security-review.md`
+  - `agentic/skills/run-tests.md`
+  - `agentic/skills/implement-feature.md`
+  - `agentic/memory/MEMORY.md`
+  - `agentic/memory/architecture.md`
+  - `agentic/memory/decisions.md`
+  - `agentic/memory/2026-12-07.md`
+  - `apps/backend/README.md`
+  - `packages/types/README.md`
+  - `docs/architecture/SDD.md`
+  - `docs/architecture/backend.md`
+  - `apps/api/README.md` (deleted)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (reference sweep, edits, changelog and memory entries).
+- **Human Modifications:** The unification decision by the product owner.

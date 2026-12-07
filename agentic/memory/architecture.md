@@ -4,7 +4,7 @@ Durable structural realities that govern the CIRCLE codebase.
 
 ---
 
-## 1. Modular Monolith Backend (`apps/api`)
+## 1. Modular Monolith Backend (`apps/backend`)
 
 - **Domain Boundaries:** The backend is organized as a Modular Monolith with clear domain boundaries (`auth`, `users`, `circles`, `chat`, `realtime`, `posts`, `media`, `admin`).
 - **Dependency Inversion:** Modules interact through exported NestJS services or event emitters, never by reaching into another module's database tables directly.
