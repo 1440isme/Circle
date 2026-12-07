@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Send,
   Paperclip,
@@ -35,10 +36,20 @@ import { useAuthStore } from '../../stores/auth.store';
 import { createPreviewUrl, revokePreviewUrl } from '../../lib/image-optimizer';
 import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
-import { CreatePollChatModal } from './CreatePollChatModal';
-import { CreateEventChatModal } from './CreateEventChatModal';
-import { LiveWheelPickerModal } from './LiveWheelPickerModal';
 import { VoiceMessagePlayer, formatVoiceDuration } from './VoiceMessagePlayer';
+
+const CreatePollChatModal = dynamic(
+  () => import('./CreatePollChatModal').then((m) => m.CreatePollChatModal),
+  { ssr: false, loading: () => null },
+);
+const CreateEventChatModal = dynamic(
+  () => import('./CreateEventChatModal').then((m) => m.CreateEventChatModal),
+  { ssr: false, loading: () => null },
+);
+const LiveWheelPickerModal = dynamic(
+  () => import('./LiveWheelPickerModal').then((m) => m.LiveWheelPickerModal),
+  { ssr: false, loading: () => null },
+);
 
 interface ChatComposerProps {
   circleId?: string;
@@ -1293,23 +1304,29 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
       {circleId && (
         <>
-          <CreateEventChatModal
-            isOpen={isCreateEventOpen}
-            onClose={() => setIsCreateEventOpen(false)}
-            circleId={circleId}
-          />
-          <CreatePollChatModal
-            isOpen={isCreatePollOpen}
-            onClose={() => setIsCreatePollOpen(false)}
-            circleId={circleId}
-            onPollCreated={handlePollCreated}
-          />
-          <LiveWheelPickerModal
-            isOpen={isLiveWheelSetupOpen}
-            onClose={() => setIsLiveWheelSetupOpen(false)}
-            circleId={circleId}
-            channelId={channelId}
-          />
+          {isCreateEventOpen && (
+            <CreateEventChatModal
+              isOpen={isCreateEventOpen}
+              onClose={() => setIsCreateEventOpen(false)}
+              circleId={circleId}
+            />
+          )}
+          {isCreatePollOpen && (
+            <CreatePollChatModal
+              isOpen={isCreatePollOpen}
+              onClose={() => setIsCreatePollOpen(false)}
+              circleId={circleId}
+              onPollCreated={handlePollCreated}
+            />
+          )}
+          {isLiveWheelSetupOpen && (
+            <LiveWheelPickerModal
+              isOpen={isLiveWheelSetupOpen}
+              onClose={() => setIsLiveWheelSetupOpen(false)}
+              circleId={circleId}
+              channelId={channelId}
+            />
+          )}
         </>
       )}
       </div>

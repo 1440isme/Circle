@@ -59,10 +59,11 @@ import { ReportDialog } from '../moderation/ReportDialog';
 import { DeleteMessageModal } from './DeleteMessageModal';
 import { ReactionListModal } from './ReactionListModal';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
+import { getOptimizedMediaUrl } from './media-url';
 
 interface MessageBubbleProps {
   message: MessageEntity;
-  allMessages?: MessageEntity[];
+  resolvedReplyTarget?: MessageEntity | null;
   currentUserId?: string;
   isFirstInCluster?: boolean;
   isLastInCluster?: boolean;
@@ -83,9 +84,9 @@ interface MessageBubbleProps {
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '🎉'];
 
-export const MessageBubble: React.FC<MessageBubbleProps> = ({
+const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   message,
-  allMessages,
+  resolvedReplyTarget,
   currentUserId,
   isFirstInCluster = true,
   isLastInCluster = true,
@@ -161,7 +162,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     (message.replyTo.content || (message.replyTo as any).text || (message.replyTo as any).fileUrl)
       ? message.replyTo
       : null) ||
-    (allMessages && replyTargetId ? allMessages.find((m) => m.id === replyTargetId) : null);
+    resolvedReplyTarget ||
+    null;
 
   const replyAttachment = useCircleAttachment(getRichReplyPreviewData(replyTarget, t).thumbnailUrl, currentUserId, activeCircleId ?? undefined);
   const hasValidReply = Boolean(
@@ -648,8 +650,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 <Reply className="h-3 w-3 shrink-0 scale-x-[-1] opacity-75" />
                 {preview.thumbnailUrl && replyAttachment.url ? (
                   <img
-                    src={replyAttachment.url}
+                    src={getOptimizedMediaUrl(replyAttachment.url, { width: 96, quality: 75 }) || replyAttachment.url}
                     alt="preview"
+                    loading="lazy"
+                    decoding="async"
                     className="w-4 h-4 rounded object-cover shrink-0"
                   />
                 ) : preview.kind === 'location' ? (
@@ -858,8 +862,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 className={`group/img relative max-w-sm overflow-hidden rounded-2xl border border-white/20 dark:border-black/20 shadow-sm hover:opacity-95 transition-opacity block cursor-pointer ${highlightClass}`}
               >
                 <img
-                  src={attachment.url}
+                  src={getOptimizedMediaUrl(attachment.url, { width: 400, quality: 80 }) || attachment.url}
                   loading="lazy"
+                  decoding="async"
                   alt={message.fileName || 'Attachment'}
                   className="max-h-72 w-auto object-cover rounded-2xl block"
                 />
@@ -1338,3 +1343,31 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     </div>
   );
 };
+
+function areMessageBubblePropsEqual(
+  prev: MessageBubbleProps,
+  next: MessageBubbleProps,
+): boolean {
+  return (
+    prev.message === next.message &&
+    prev.resolvedReplyTarget === next.resolvedReplyTarget &&
+    prev.currentUserId === next.currentUserId &&
+    prev.isFirstInCluster === next.isFirstInCluster &&
+    prev.isLastInCluster === next.isLastInCluster &&
+    prev.isSingleInCluster === next.isSingleInCluster &&
+    prev.isLatestSentByMe === next.isLatestSentByMe &&
+    prev.isLatestMessage === next.isLatestMessage &&
+    prev.isHighlighted === next.isHighlighted &&
+    prev.onReply === next.onReply &&
+    prev.onReact === next.onReact &&
+    prev.onTogglePin === next.onTogglePin &&
+    prev.onEdit === next.onEdit &&
+    prev.onRecall === next.onRecall &&
+    prev.onDeleteForMe === next.onDeleteForMe &&
+    prev.onRetry === next.onRetry &&
+    prev.onJumpToMessage === next.onJumpToMessage &&
+    prev.onStartCall === next.onStartCall
+  );
+}
+
+export const MessageBubble = React.memo(MessageBubbleInner, areMessageBubblePropsEqual);
