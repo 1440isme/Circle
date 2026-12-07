@@ -9643,3 +9643,31 @@
   - **Resolution / Fix:** Removed extra calls, added null-guard, and re-verified 138/138 Jest tests and 0 `tsc` errors across all apps.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0288: Fix recurring RSVP scope 403, reminder editor guard, and Mobile optimistic RSVP occurrenceDate (#214)
+
+- **Date:** 2026-12-07 16:42:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Resolve follow-up peer review findings on PR #213:
+  1. Removed `updateCalendarEvent` calls from the `scope === 'this'` RSVP branch in Web `CircleEventDetailModal.tsx` (`handleApplyPollScope`) and Mobile `MobileCalendarView.tsx` (`executeVote`) so non-creator/non-owner members can RSVP to single occurrences of recurring events without hitting `403 Forbidden`.
+  2. Disabled and guarded the quick reminder controls (`<select>` on Web, `TouchableOpacity` + chevron on Mobile) when `!canManageEvent` / `!canManageDetailEvent`.
+  3. Updated Mobile `buildNextRsvps` optimistic RSVP state to filter only the user's RSVP for the current `occKey` (or legacy `''`) and set `occurrenceDate: occKey`.
+  4. Added defensive `activeCircle?.id === event.circleId` check in `canManageEvent` / `canManageDetailEvent`.
+- **Prompt Summary:** Fix all blocking and minor findings from Bình's follow-up review on PR #213.
+- **Files Affected:**
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (targeted fixes in Web and Mobile event detail components).
+- **Human Modifications:** Directed review fix execution.
+- **Verification Method:** `npx tsc --noEmit -p apps/web/tsconfig.json`, `npx tsc --noEmit -p apps/mobile/tsconfig.json`.
+- **Official Source Checked:** React / React Native / `@circle/shared` types.
+- **Security & License Check:** Preserves `assertCalendarEventEditor` (`403`) on mutations while unblocking per-occurrence RSVP for all Circle members; zero secret leaks.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213

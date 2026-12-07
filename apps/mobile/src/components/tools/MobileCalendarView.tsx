@@ -3748,45 +3748,28 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     }
   };
 
-  const executeVote = async (status: EventRsvpStatus, scope: 'this' | 'future' | 'all') => {
+  const executeVote = async (status: EventRsvpStatus, _scope: 'this' | 'future' | 'all') => {
     const targetEvent = detailEvent || pendingPollTarget?.event;
     if (!targetEvent) return;
     const currentOccDate = detailEvent
       ? detailOccurrenceDate || selectedDate || new Date(detailEvent.startTime)
       : pendingPollTarget?.occDate || new Date(targetEvent.startTime);
-    const { recurrenceConfig, cleanDesc } = parseEventRecurrence(targetEvent.description);
-    const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
 
     try {
       Haptics.selectionAsync();
 
       const occKey = formatDateKey(currentOccDate);
-      if (isRecurring && scope === 'this') {
-        const exceptions = { ...(recurrenceConfig?.exceptions || {}) };
-        exceptions[occKey] = {
-          ...(exceptions[occKey] || { originalDate: occKey }),
-        };
-        const updatedParentRecurrence: RecurrenceConfig = {
-          ...(recurrenceConfig!),
-          exceptions,
-        };
-        const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
-
-        await updateCalendarEventApi(circleId, targetEvent.id, {
-          description: updatedParentDesc,
-        });
-
-        await respondCalendarEventRsvpApi(circleId, targetEvent.id, { status, occurrenceDate: occKey });
-      } else {
-        await respondCalendarEventRsvpApi(circleId, targetEvent.id, { status, occurrenceDate: occKey });
-      }
+      await respondCalendarEventRsvpApi(circleId, targetEvent.id, { status, occurrenceDate: occKey });
 
       const buildNextRsvps = (existing: CalendarEventRsvpEntity[] = []) => {
-        const filtered = existing.filter((r) => r.userId !== user?.id);
+        const filtered = existing.filter(
+          (r) => !(r.userId === user?.id && (!r.occurrenceDate || r.occurrenceDate === occKey)),
+        );
         const newRsvp: CalendarEventRsvpEntity = {
           id: `rsvp-${Date.now()}`,
           eventId: targetEvent.id,
           userId: user?.id || '',
+          occurrenceDate: occKey,
           status,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -4318,7 +4301,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const canManageDetailEvent = Boolean(
       detailEvent.creator?.userId === user?.id ||
         detailEvent.createdById === user?.id ||
-        activeCircle?.role === 'OWNER',
+        (activeCircle?.id === detailEvent.circleId && activeCircle?.role === 'OWNER'),
     );
 
     const activeReminderOptionValue = (() => {
@@ -4640,8 +4623,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             <TouchableOpacity
               style={styles.detailAppleReminderRow}
               activeOpacity={0.7}
-              disabled={isThisOccurrenceCancelled || isUpdatingReminder}
+              disabled={!canManageDetailEvent || isThisOccurrenceCancelled || isUpdatingReminder}
               onPress={() => {
+                if (!canManageDetailEvent || isThisOccurrenceCancelled || isUpdatingReminder) return;
                 Haptics.selectionAsync();
                 setIsQuickReminderModalOpen(true);
               }}
@@ -4657,7 +4641,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={styles.detailAppleReminderValue}>{reminderLabel}</Text>
-                {!isThisOccurrenceCancelled && (
+                {canManageDetailEvent && !isThisOccurrenceCancelled && (
                   <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
                 )}
               </View>

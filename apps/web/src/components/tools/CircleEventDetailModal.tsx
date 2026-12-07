@@ -74,7 +74,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
     event &&
       (event.creator?.userId === user?.id ||
         event.createdById === user?.id ||
-        activeCircle?.role === 'OWNER'),
+        (activeCircle?.id === event.circleId && activeCircle?.role === 'OWNER')),
   );
   const locale = useLanguageStore((s) => s.locale);
   const [currentOccDate, setCurrentOccDate] = useState<Date>(() => occurrenceDate || new Date());
@@ -205,7 +205,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
 
   // When user picks an option in the Reminder dropdown: ask confirmation/scope first
   const handleReminderSelectChange = (newVal: string) => {
-    if (isThisOccurrenceCancelled || isUpdatingReminder) return;
+    if (!canManageEvent || isThisOccurrenceCancelled || isUpdatingReminder) return;
     if (newVal === currentReminderValue) return;
 
     setPendingReminderValue(newVal);
@@ -316,36 +316,14 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
     }
   };
 
-  const handleApplyPollScope = async (scope: 'this' | 'future' | 'all') => {
+  const handleApplyPollScope = async (_scope: 'this' | 'future' | 'all') => {
     const status = pendingPollStatus;
     if (!status) return;
 
     setShowPollScopeModal(false);
 
     try {
-      if (isRecurring && scope === 'this') {
-        const occKey = formatDateKey(currentOccDate);
-        const exceptions = { ...(recurrenceConfig?.exceptions || {}) };
-        exceptions[occKey] = {
-          ...(exceptions[occKey] || { originalDate: occKey }),
-        };
-        const updatedParentRecurrence: RecurrenceConfig = {
-          ...(recurrenceConfig!),
-          exceptions,
-        };
-        const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
-
-        await updateMutation.mutateAsync({
-          eventId: event.id,
-          input: {
-            description: updatedParentDesc,
-          },
-        });
-
-        await rsvpMutation.mutateAsync({ eventId: event.id, status, occurrenceDate: currentOccKey });
-      } else {
-        await rsvpMutation.mutateAsync({ eventId: event.id, status, occurrenceDate: currentOccKey });
-      }
+      await rsvpMutation.mutateAsync({ eventId: event.id, status, occurrenceDate: currentOccKey });
     } catch (err: any) {
       console.warn('Failed to apply poll vote scope:', err);
     } finally {
@@ -779,7 +757,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             )}
             <select
               value={currentReminderValue}
-              disabled={isThisOccurrenceCancelled || isUpdatingReminder}
+              disabled={!canManageEvent || isThisOccurrenceCancelled || isUpdatingReminder}
               onChange={(e) => handleReminderSelectChange(e.target.value)}
               className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-surface px-3 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text focus:outline-none focus:ring-1 focus:ring-circle-primary cursor-pointer disabled:opacity-50"
             >
