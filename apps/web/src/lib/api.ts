@@ -25,9 +25,10 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions extends RequestInit {
+export interface RequestOptions extends RequestInit {
   skipAuth?: boolean;
   retryCount?: number;
+  signal?: AbortSignal | null;
 }
 
 let isRefreshing = false;
@@ -117,9 +118,13 @@ export async function apiRequest<T>(
   try {
     response = await fetch(url, {
       ...fetchOptions,
+      signal: options.signal,
       headers: requestHeaders,
     });
   } catch (err: any) {
+    if (err?.name === 'AbortError' || options.signal?.aborted) {
+      throw err;
+    }
     const dict = getClientDict();
     throw new ApiError(err?.message || dict.common.networkError, 503);
   }

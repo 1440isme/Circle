@@ -10,6 +10,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         defaultOptions: {
           queries: {
             staleTime: 60 * 1000, // 1 minute
+            gcTime: 15 * 60 * 1000, // 15 minutes
             refetchOnWindowFocus: false,
             retry: (failureCount, error: any) => {
               if (error?.statusCode === 401 || error?.statusCode === 403 || error?.statusCode === 404) {

@@ -57,12 +57,32 @@ export const PresenceRail: React.FC = () => {
   const setTargetCalendarEvent = useCircleStore((s) => s.setTargetCalendarEvent);
   const setTargetLocationCoords = useCircleStore((s) => s.setTargetLocationCoords);
   const setTargetPollId = useCircleStore((s) => s.setTargetPollId);
-  const { data: activeCall } = useActiveCallQuery(activeCircle?.id || null);
+  const [isRailVisible, setIsRailVisible] = React.useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsRailVisible(mql.matches);
+    sync();
+    mql.addEventListener('change', sync);
+    return () => mql.removeEventListener('change', sync);
+  }, []);
+
+  const gatedCircleId = isRailVisible ? activeCircle?.id || null : null;
+
+  const { data: activeCall } = useActiveCallQuery(gatedCircleId, { enabled: isRailVisible });
   const initiateCallMutation = useInitiateCallMutation();
   const joinCallMutation = useJoinCallMutation();
-  const { data: calendarEvents = [] } = useCalendarEventsQuery(activeCircle?.id || null);
-  const { data: activeLocations = [] } = useLiveLocationsQuery(activeCircle?.id || null);
-  const { data: polls = [] } = usePollsQuery(activeCircle?.id || null);
+  const { data: calendarEvents = [] } = useCalendarEventsQuery(
+    gatedCircleId,
+    undefined,
+    undefined,
+    { enabled: isRailVisible },
+  );
+  const { data: activeLocations = [] } = useLiveLocationsQuery(gatedCircleId, {
+    enabled: isRailVisible,
+  });
+  const { data: polls = [] } = usePollsQuery(gatedCircleId, { enabled: isRailVisible });
   const queryClient = useQueryClient();
 
   const activePolls = React.useMemo(() => {
@@ -122,7 +142,7 @@ export const PresenceRail: React.FC = () => {
 
   const handleJoinActiveCall = () => {
     if (!activeCall) return;
-    joinCallMutation.mutate({ callSessionId: activeCall.id });
+    joinCallMutation.mutate({ callSessionId: activeCall.id, circleId: activeCircle?.id });
     setActiveCallStageSession(activeCall);
   };
 
@@ -157,8 +177,8 @@ export const PresenceRail: React.FC = () => {
   const activeParticipants = (activeCall?.participants || []).filter((p: any) => !p.leftAt);
 
   const [isMembersExpanded, setIsMembersExpanded] = React.useState(false);
-  const { data: members = [] } = useCircleMembersQuery(activeCircle?.id || null);
-  const { isUserOnline, onlineCount } = useCirclePresence(activeCircle?.id || null);
+  const { data: members = [] } = useCircleMembersQuery(gatedCircleId, { enabled: isRailVisible });
+  const { isUserOnline, onlineCount } = useCirclePresence(gatedCircleId);
 
   const effectiveOnlineCount = React.useMemo(() => {
     const activeMembersOnline = members.filter(
@@ -196,8 +216,8 @@ export const PresenceRail: React.FC = () => {
   const isOwner = currentMember?.role === MemberRole.OWNER;
 
   const { data: joinRequests = [] } = useCircleJoinRequestsQuery(
-    activeCircle?.id || null,
-    isOwner,
+    gatedCircleId,
+    isRailVisible && isOwner,
   );
 
   const displayName = user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;

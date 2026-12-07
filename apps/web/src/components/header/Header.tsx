@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, LogOut, User as UserIcon, Sliders, AtSign, Menu, Users, CheckCircle2 } from 'lucide-react';
@@ -9,8 +10,19 @@ import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { EditProfileModal } from '../profile/EditProfileModal';
-import { SystemSettingsModal } from '../settings/SystemSettingsModal';
 import { NotificationCenterPopover } from '../notifications/NotificationCenterPopover';
+
+const SystemSettingsModal = dynamic(
+  () => import('../settings/SystemSettingsModal').then((m) => m.SystemSettingsModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs">
+        <div className="h-10 w-10 animate-spin rounded-full border-2 border-circle-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
 import { apiRequest } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import { Avatar } from '../ui/Avatar';
@@ -287,12 +299,14 @@ export const Header: React.FC = () => {
       />
 
       {/* System Settings Modal (Theme, Language, Active Sessions) */}
-      <SystemSettingsModal
-        isOpen={isSystemSettingsModalOpen}
-        onClose={closeSystemSettings}
-        defaultTab={systemSettingsTab}
-        focusedModerationCaseId={focusedModerationCaseId}
-      />
+      {isSystemSettingsModalOpen && (
+        <SystemSettingsModal
+          isOpen={isSystemSettingsModalOpen}
+          onClose={closeSystemSettings}
+          defaultTab={systemSettingsTab}
+          focusedModerationCaseId={focusedModerationCaseId}
+        />
+      )}
     </>
   );
 };

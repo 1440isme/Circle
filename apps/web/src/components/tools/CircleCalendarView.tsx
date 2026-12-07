@@ -28,6 +28,7 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSocket } from '../../lib/socket';
 import { EventLocationDisplay } from './EventLocationDisplay';
@@ -35,13 +36,25 @@ import { LocationSearchInput } from './LocationSearchInput';
 import { CustomDateTimePicker } from './CustomDateTimePicker';
 import { MonthYearWheelPicker } from './MonthYearWheelPicker';
 import { CustomRecurrenceModal } from './CustomRecurrenceModal';
-import { CircleEventDetailModal } from './CircleEventDetailModal';
 import { useAuth } from '../../context/AuthContext';
+
+const CircleEventDetailModal = dynamic(
+  () => import('./CircleEventDetailModal').then((m) => m.CircleEventDetailModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex-1 flex items-center justify-center p-8">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-circle-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import {
   useCalendarEventsQuery,
+  useUpcomingCalendarEventsQuery,
   useCreateCalendarEventMutation,
   useCancelCalendarEventMutation,
   useDeleteCalendarEventMutation,
@@ -273,12 +286,25 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     }
   };
 
-  const { data: allCalendarEvents = [], isLoading: isAllEventsLoading } = useCalendarEventsQuery(
-    circleId,
-    undefined,
-    undefined,
-    { enabled: !!circleId && (viewMode === 'upcoming' || isSearchActive) },
-  );
+  const isSearchQueryActive = isSearchActive && debouncedSearchQuery.trim().length > 0;
+  const { data: upcomingCalendarEvents = [], isLoading: isUpcomingEventsLoading } =
+    useUpcomingCalendarEventsQuery(circleId, {
+      enabled: !!circleId && viewMode === 'upcoming' && !isSearchQueryActive,
+    });
+  const { data: searchedCalendarEvents = [], isLoading: isSearchEventsLoading } =
+    useCalendarEventsQuery(circleId, undefined, undefined, {
+      enabled: !!circleId && isSearchQueryActive,
+    });
+  const allCalendarEvents = isSearchQueryActive
+    ? searchedCalendarEvents
+    : viewMode === 'upcoming'
+      ? upcomingCalendarEvents
+      : events;
+  const isAllEventsLoading = isSearchQueryActive
+    ? isSearchEventsLoading
+    : viewMode === 'upcoming'
+      ? isUpcomingEventsLoading
+      : isLoading;
   const shareToChatMutation = useShareCalendarEventToChatMutation(circleId);
   const [shareSuccessId, setShareSuccessId] = useState<string | null>(null);
 
