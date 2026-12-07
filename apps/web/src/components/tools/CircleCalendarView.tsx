@@ -26,6 +26,7 @@ import {
   Check,
   HelpCircle,
   Search,
+  Sparkles,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSocket } from '../../lib/socket';
@@ -49,7 +50,7 @@ import {
   useShareCalendarEventToChatMutation,
   TOOLS_KEYS,
 } from '../../hooks/use-circle-tools';
-import { CalendarEventEntity, EventRsvpStatus } from '@circle/types';
+import { CalendarEventEntity, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import {
   RecurrenceFrequency,
   RecurrenceConfig,
@@ -89,6 +90,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [showTypePickerModal, setShowTypePickerModal] = useState(false);
+  const [calendarType, setCalendarType] = useState<CalendarEventType>(CalendarEventType.EVENT);
+  const [isAllDay, setIsAllDay] = useState(false);
 
   const now = new Date();
   const formatToLocalDateTimeInput = (date: Date, hours = 0, minutes = 0) => {
@@ -308,8 +312,43 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   }, [isMonthPickerOpen]);
 
   // Xử lý RSVP từ thẻ ngoài (Nếu là sự kiện lặp lại thì hỏi phạm vi áp dụng)
+  const renderCalendarTypeIcon = (
+    type: CalendarEventType,
+    className = 'h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0',
+  ) => {
+    if (type === CalendarEventType.REMINDER) return <Bell className={className} />;
+    if (type === CalendarEventType.ANNIVERSARY) return <Sparkles className={className} />;
+    return <CalendarDays className={className} />;
+  };
+
+  const getCalendarFormTitle = (type: CalendarEventType, isEditing: boolean) => {
+    if (isEditing) {
+      if (type === CalendarEventType.REMINDER) return t.collab.editReminderTitle;
+      if (type === CalendarEventType.ANNIVERSARY) return t.collab.editAnniversaryTitle;
+      return t.collab.editEventTitle;
+    }
+    if (type === CalendarEventType.REMINDER) return t.collab.createReminderTitle;
+    if (type === CalendarEventType.ANNIVERSARY) return t.collab.createAnniversaryTitle;
+    return t.collab.createEventTitle;
+  };
+
+  const isOccurrenceEnded = useCallback((ev: CalendarEventEntity, occDate: Date) => {
+    const rawMasterStart = (ev as any).masterStartTime || ev.startTime;
+    const rawMasterEnd = (ev as any).masterEndTime !== undefined ? (ev as any).masterEndTime : ev.endTime;
+    const s = new Date(rawMasterStart);
+    const e = rawMasterEnd ? new Date(rawMasterEnd) : null;
+    const occStart = new Date(occDate);
+    occStart.setHours(s.getHours(), s.getMinutes(), s.getSeconds(), 0);
+    const durationMs = e ? Math.max(0, e.getTime() - s.getTime()) : 0;
+    const occEnd = new Date(occStart.getTime() + durationMs);
+    return occEnd.getTime() <= Date.now();
+  }, []);
+
   const handleCardRsvpClick = (ev: CalendarEventEntity, status: EventRsvpStatus, occDate: Date) => {
-    if (ev.isCancelled || rsvpMutation.isPending || isApplyingPollScope) return;
+    const evType = ev.eventType || CalendarEventType.EVENT;
+    if (evType !== CalendarEventType.EVENT) return;
+    if (ev.isCancelled || isOccurrenceEnded(ev, occDate) || rsvpMutation.isPending || isApplyingPollScope) return;
+    const occKey = formatDateKey(occDate);
     const { recurrenceConfig } = parseEventRecurrence(ev.description);
     const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
     if (isRecurring) {
@@ -320,7 +359,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         occDate,
       });
     } else {
-      rsvpMutation.mutate({ eventId: ev.id, status });
+      rsvpMutation.mutate({ eventId: ev.id, status, occurrenceDate: occKey });
     }
   };
 
@@ -624,21 +663,50 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     return null;
   }, [viewMode, groupedScheduleByDate]);
 
-  const handleOpenCreateModal = () => {
+  const openCreateFormWithType = (type: CalendarEventType) => {
+    setShowTypePickerModal(false);
+    setCalendarType(type);
     setEditingEvent(null);
     setEditingOccurrenceDate(null);
     setSubmitError(null);
     setTitle('');
     setLocation('');
     setDescription('');
-    setReminderMinutes('15');
 
+    const nowDate = new Date();
     const baseDate = new Date(selectedDate);
-    // Mặc định ngày đó từ 06:00 đến 23:59 (cả 2 đều bắt buộc)
-    const initialStart = formatToLocalDateTimeInput(baseDate, 6, 0);
-    const initialEnd = formatToLocalDateTimeInput(baseDate, 23, 59);
-    const initialRec = createDefaultRecurrenceConfig(baseDate);
+    const isTodayOrPast = formatDateKey(baseDate) <= formatDateKey(nowDate);
+    let defaultHour = 9;
+    if (isTodayOrPast && formatDateKey(baseDate) === formatDateKey(nowDate)) {
+      defaultHour = Math.min(23, nowDate.getHours() + 1);
+    }
 
+    let initialStart = formatToLocalDateTimeInput(baseDate, defaultHour, 0);
+    let initialEnd = formatToLocalDateTimeInput(baseDate, Math.min(23, defaultHour + 1), 59);
+    let initialRec = createDefaultRecurrenceConfig(baseDate);
+    let defaultReminder = '1440';
+    let defaultAllDay = false;
+
+    if (type === CalendarEventType.REMINDER) {
+      defaultReminder = '15';
+      defaultAllDay = false;
+      initialEnd = initialStart;
+    } else if (type === CalendarEventType.ANNIVERSARY) {
+      defaultAllDay = true;
+      defaultReminder = '1440';
+      initialStart = formatToLocalDateTimeInput(baseDate, 0, 0);
+      initialEnd = formatToLocalDateTimeInput(baseDate, 23, 59);
+      initialRec = {
+        ...initialRec,
+        frequency: 'yearly',
+        yearlyType: 'specific_date',
+        yearlyDay: baseDate.getDate(),
+        yearlyMonth: baseDate.getMonth() + 1,
+      };
+    }
+
+    setIsAllDay(defaultAllDay);
+    setReminderMinutes(defaultReminder);
     setStartTime(initialStart);
     setEndTime(initialEnd);
     setRecurrenceConfig(initialRec);
@@ -651,11 +719,15 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
       description: '',
       startTime: initialStart,
       endTime: initialEnd,
-      reminderMinutes: '15',
+      reminderMinutes: defaultReminder,
       recurrenceConfigStr: JSON.stringify(initialRec),
     };
 
     setIsAddModalOpen(true);
+  };
+
+  const handleOpenCreateModal = () => {
+    setShowTypePickerModal(true);
   };
 
   const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
@@ -674,6 +746,8 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
       masterEndTime,
     };
     setEditingEvent(eventWithMaster);
+    setCalendarType((rawMaster.eventType as CalendarEventType) || CalendarEventType.EVENT);
+    setIsAllDay(Boolean(rawMaster.isAllDay));
     const targetOcc = (ev as any).originalOccurrenceDate || occDate || (selectedDate ? new Date(selectedDate) : new Date(ev.startTime));
     setEditingOccurrenceDate(targetOcc);
     setSubmitError(null);
@@ -997,32 +1071,44 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     setSubmitError(null);
 
     if (!title.trim()) {
-      setSubmitError('Vui lòng nhập tên sự kiện');
+      setSubmitError(t.collab.calendarTitleRequiredError);
       return;
     }
     if (!startTime) {
-      setSubmitError('Vui lòng chọn thời gian bắt đầu');
-      return;
-    }
-    if (!endTime) {
-      setSubmitError('Vui lòng chọn thời gian kết thúc');
+      setSubmitError(t.collab.calendarTimeRequiredError);
       return;
     }
 
-    const start = new Date(startTime);
+    let start = new Date(startTime);
     if (isNaN(start.getTime())) {
-      setSubmitError('Thời gian bắt đầu không hợp lệ');
+      setSubmitError(t.collab.calendarStartInvalidError);
       return;
     }
 
-    const end = new Date(endTime);
-    if (isNaN(end.getTime())) {
-      setSubmitError('Thời gian kết thúc không hợp lệ');
-      return;
-    }
-    if (end.getTime() <= start.getTime()) {
-      setSubmitError('Thời gian kết thúc phải lớn hơn thời gian bắt đầu');
-      return;
+    let end = endTime ? new Date(endTime) : new Date(start.getTime() + 60 * 60 * 1000);
+    if (calendarType === CalendarEventType.REMINDER) {
+      if (start.getTime() <= Date.now()) {
+        setSubmitError(t.collab.reminderMustBeFutureError);
+        return;
+      }
+      end = start;
+    } else {
+      if (isAllDay) {
+        start = new Date(start.getFullYear(), start.getMonth(), start.getDate(), 0, 0, 0, 0);
+        end = new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59, 0);
+      }
+      if (calendarType === CalendarEventType.EVENT && !editingEvent && start.getTime() <= Date.now()) {
+        setSubmitError(t.collab.eventMustBeFutureError);
+        return;
+      }
+      if (!endTime || isNaN(end.getTime())) {
+        setSubmitError(t.collab.calendarEndInvalidError);
+        return;
+      }
+      if (end.getTime() <= start.getTime()) {
+        setSubmitError(t.collab.calendarEndAfterStartError);
+        return;
+      }
     }
 
     const finalDesc = serializeRecurrence(recurrenceConfig, description);
@@ -1209,8 +1295,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               description: updatedDesc,
               location: location.trim() || undefined,
               startTime: start.toISOString(),
-              endTime: end.toISOString(),
+              endTime: calendarType === CalendarEventType.REMINDER ? undefined : end.toISOString(),
               reminderTime: reminderIso,
+              isAllDay,
             },
           });
 
@@ -1224,12 +1311,14 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         }
       } else {
         await createMutation.mutateAsync({
+          eventType: calendarType,
           eventTitle: title.trim(),
           description: finalDesc,
           location: location.trim() || undefined,
           startTime: start.toISOString(),
-          endTime: end.toISOString(),
+          endTime: calendarType === CalendarEventType.REMINDER ? undefined : end.toISOString(),
           reminderTime: reminderIso,
+          isAllDay,
         });
         setActiveCircleView('chat');
       }
@@ -1479,8 +1568,11 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     isPast: boolean,
     evIdx: number,
   ) => {
+    const evType = (ev.eventType || CalendarEventType.EVENT) as CalendarEventType;
     const isCancelled = ev.isCancelled;
-    const myRsvp = ev.rsvps?.find((r) => r.userId === user?.id)?.status;
+    const isOccEnded = isOccurrenceEnded(ev, dateObj);
+    const occKey = formatDateKey(dateObj);
+    const myRsvp = ev.rsvps?.find((r) => r.userId === user?.id && (r.occurrenceDate === occKey || !r.occurrenceDate))?.status;
 
     return (
       <div
@@ -1499,6 +1591,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         {/* Row 1: Tiêu đề & Tag Đã Hủy (bên trái), 3 Nút phản hồi nhanh (bên phải) */}
         <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
           <div className="flex items-center gap-2 min-w-0">
+            {renderCalendarTypeIcon(evType)}
             <span
               className={`text-sm sm:text-base font-bold truncate ${
                 isPast
@@ -1508,6 +1601,11 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
             >
               {ev.eventTitle}
             </span>
+            {evType !== CalendarEventType.EVENT && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-circle-primary/10 text-circle-sage dark:text-circle-dark-primary border border-circle-primary/20 shrink-0">
+                {evType === CalendarEventType.REMINDER ? t.collab.calendarTypeReminder : t.collab.calendarTypeAnniversary}
+              </span>
+            )}
             {isCancelled && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20 shrink-0">
                 ĐÃ HỦY
@@ -1515,7 +1613,8 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
             )}
           </div>
 
-          {/* 3 Nút phản hồi nhanh */}
+          {/* 3 Nút phản hồi nhanh (Chỉ cho Sự kiện) */}
+          {evType === CalendarEventType.EVENT && (
           <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
             {[
               {
@@ -1549,13 +1648,13 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 <button
                   key={btn.status}
                   type="button"
-                  disabled={ev.isCancelled || rsvpMutation.isPending || isApplyingPollScope}
+                  disabled={ev.isCancelled || isOccEnded || rsvpMutation.isPending || isApplyingPollScope}
                   onClick={() => handleCardRsvpClick(ev, btn.status, dateObj)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs border transition-all cursor-pointer shadow-2xs ${
                     isSelected
                       ? btn.active
                       : `bg-white dark:bg-circle-dark-surface text-circle-slate dark:text-circle-dark-muted border-circle-hairline dark:border-white/10 ${btn.hover}`
-                  } disabled:opacity-50`}
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                   {isSelected && <Icon className="h-3 w-3 shrink-0" />}
                   <span>{btn.label}</span>
@@ -1563,6 +1662,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               );
             })}
           </div>
+          )}
         </div>
 
         {/* Row 2: Thời gian diễn ra (dòng riêng) */}
@@ -1594,14 +1694,19 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
             <div className="w-full flex items-center justify-between gap-3">
               {/* Left: Nút Quay lại - Floating Pill Button: "< Lịch" khi Tạo mới, "< Chi tiết" khi Chỉnh sửa */}
-              <Pill
-                className="pointer-events-auto"
-                onClick={handleRequestCloseForm}
-                title={editingEvent ? 'Quay lại Chi tiết lịch hẹn' : 'Quay lại Lịch'}
-              >
-                <ChevronLeft className="w-4 h-4 text-circle-sage dark:text-circle-dark-primary" />
-                <span>{editingEvent ? 'Chi tiết' : 'Lịch'}</span>
-              </Pill>
+                <Pill
+                  className="pointer-events-auto"
+                  onClick={handleRequestCloseForm}
+                  title={getCalendarFormTitle(calendarType, Boolean(editingEvent))}
+                >
+                  <ChevronLeft className="w-4 h-4 text-circle-sage dark:text-circle-dark-primary" />
+                  <span>{editingEvent ? t.collab.backToDetailLabel : t.collab.backToCalendarLabel}</span>
+                </Pill>
+
+                <span className="pointer-events-none hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 dark:bg-circle-dark-surface/85 border border-circle-hairline/70 dark:border-white/10 text-xs font-bold text-circle-charcoal dark:text-circle-dark-text shadow-2xs">
+                  {renderCalendarTypeIcon(calendarType, 'w-3.5 h-3.5 text-circle-sage dark:text-circle-dark-primary')}
+                  <span>{getCalendarFormTitle(calendarType, Boolean(editingEvent))}</span>
+                </span>
 
               {/* Right: Floating Pill Buttons: Đóng và Lưu (Cân bằng kích thước chuẩn xác) */}
               <div className="pointer-events-auto flex items-center gap-2 shrink-0">
@@ -1630,19 +1735,25 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
           {/* Form Fields: Xếp hàng dọc theo thứ tự, bỏ khung thẻ mượt mà trực tiếp */}
           <div className="space-y-6 pt-1">
-            {/* 1. Tiêu đề sự kiện */}
+            {/* 1. Tiêu đề theo loại lịch */}
             <div>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={getUiExt(locale).addEventTitle}
+                placeholder={
+                  calendarType === CalendarEventType.REMINDER
+                    ? t.collab.reminderTitlePlaceholder
+                    : calendarType === CalendarEventType.ANNIVERSARY
+                    ? t.collab.anniversaryTitlePlaceholder
+                    : getUiExt(locale).addEventTitle
+                }
                 className="w-full text-xl sm:text-2xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/40 border-b border-circle-hairline dark:border-circle-dark-hairline pb-3 focus:outline-none focus:border-circle-primary bg-transparent transition-colors"
               />
             </div>
 
-            {/* 2. Địa chỉ / Vị trí / Họp online (Icon MapPin - đồng bộ màu xanh hệ thống) ngay dưới tiêu đề */}
+            {/* 2. Địa chỉ / Vị trí / Họp online */}
             <div className="flex items-center gap-4 pt-2">
               <div className="h-9 w-9 rounded-xl bg-circle-primary/10 flex items-center justify-center text-circle-sage dark:text-circle-dark-primary shrink-0">
                 <MapPin className="h-5 w-5" />
@@ -1656,78 +1767,133 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               </div>
             </div>
 
-            {/* 3. Hàng Thời gian (Icon Clock): Bỏ label, giữa 2 picker có mũi tên ArrowRight */}
-            <div className="flex items-center gap-4 pt-4 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60">
-              <div className="h-9 w-9 rounded-xl bg-circle-primary/10 flex items-center justify-center text-circle-sage dark:text-circle-dark-primary shrink-0">
+            {/* 3. Hàng Thời gian (Icon Clock) — tách riêng theo loại lịch */}
+            <div className="flex items-start gap-4 pt-4 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60">
+              <div className="h-9 w-9 rounded-xl bg-circle-primary/10 flex items-center justify-center text-circle-sage dark:text-circle-dark-primary shrink-0 mt-0.5">
                 <Clock className="h-5 w-5" />
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
-                  <div className="flex-1 min-w-0">
+              <div className="flex-1 min-w-0 space-y-3">
+                {calendarType === CalendarEventType.REMINDER ? (
+                  <div className="max-w-sm">
                     <CustomDateTimePicker
                       required
                       value={startTime}
+                      min={formatToLocalDateTimeInput(new Date(), new Date().getHours(), new Date().getMinutes())}
                       onChange={(val) => {
-                        const prevStartDate = startTime ? startTime.split('T')[0] : '';
                         setStartTime(val);
-                        if (val) {
-                          const s = new Date(val);
-                          setEditingOccurrenceDate(s);
-                          const newStartDate = val.split('T')[0];
-                          const newStartTimePart = val.includes('T') ? val.split('T')[1] : '06:00';
-
-                          if (!endTime) {
-                            setEndTime(`${newStartDate}T23:59`);
-                          } else {
-                            const [endD, endT] = endTime.includes('T') ? endTime.split('T') : [endTime, '23:59'];
-                            const timePart = endT || '23:59';
-
-                            // Khi người dùng chọn/đổi ngày bắt đầu (hoặc ngày kết thúc nhỏ hơn ngày bắt đầu):
-                            // Ngày kết thúc tự động nhảy theo ngày bắt đầu, giữ nguyên phần giờ:phút hiện có của endTime (ngày chứ ko nhảy giờ)
-                            if (newStartDate !== prevStartDate || endD < newStartDate) {
-                              if (timePart > newStartTimePart) {
-                                setEndTime(`${newStartDate}T${timePart}`);
-                              } else if (newStartTimePart === '23:59') {
-                                const nextDay = new Date(s);
-                                nextDay.setDate(nextDay.getDate() + 1);
-                                setEndTime(`${formatDateKey(nextDay)}T23:59`);
-                              } else {
-                                setEndTime(`${newStartDate}T23:59`);
-                              }
-                            } else if (endD === newStartDate && timePart <= newStartTimePart) {
-                              // Cùng ngày nhưng giờ kết thúc <= giờ bắt đầu
-                              if (newStartTimePart === '23:59') {
-                                const nextDay = new Date(s);
-                                nextDay.setDate(nextDay.getDate() + 1);
-                                setEndTime(`${formatDateKey(nextDay)}T23:59`);
-                              } else {
-                                setEndTime(`${newStartDate}T23:59`);
-                              }
-                            }
-                          }
-                        }
+                        setEndTime(val);
                       }}
-                      min={undefined}
                       placeholder="dd/mm/yyyy --:--"
                       align="left"
                     />
                   </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-circle-slate dark:text-circle-dark-muted">
+                        {t.collab.allDay}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsAllDay((prev) => !prev)}
+                        className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+                          isAllDay ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-white/20'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                            isAllDay ? 'translate-x-4.5' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
+                      <div className="flex-1 min-w-0">
+                        <CustomDateTimePicker
+                          dateOnly={isAllDay}
+                          required
+                          value={isAllDay ? (startTime ? startTime.split('T')[0] : '') : startTime}
+                          onChange={(val) => {
+                            if (isAllDay) {
+                              if (val) {
+                                setStartTime(`${val}T00:00`);
+                                const endD = endTime ? endTime.split('T')[0] : val;
+                                setEndTime(`${endD < val ? val : endD}T23:59`);
+                              }
+                              return;
+                            }
+                            const prevStartDate = startTime ? startTime.split('T')[0] : '';
+                            setStartTime(val);
+                            if (val) {
+                              const s = new Date(val);
+                              setEditingOccurrenceDate(s);
+                              const newStartDate = val.split('T')[0];
+                              const newStartTimePart = val.includes('T') ? val.split('T')[1] : '06:00';
 
-                  <div className="flex items-center justify-center px-1 text-circle-slate shrink-0">
-                    <ArrowRight className="h-4 w-4" />
-                  </div>
+                              if (!endTime) {
+                                setEndTime(`${newStartDate}T23:59`);
+                              } else {
+                                const [endD, endT] = endTime.includes('T') ? endTime.split('T') : [endTime, '23:59'];
+                                const timePart = endT || '23:59';
 
-                  <div className="flex-1 min-w-0">
-                    <CustomDateTimePicker
-                      required
-                      value={endTime}
-                      onChange={(val) => setEndTime(val)}
-                      min={startTime || undefined}
-                      placeholder="dd/mm/yyyy --:--"
-                      align="right"
-                    />
-                  </div>
-                </div>
+                                if (newStartDate !== prevStartDate || endD < newStartDate) {
+                                  if (timePart > newStartTimePart) {
+                                    setEndTime(`${newStartDate}T${timePart}`);
+                                  } else if (newStartTimePart === '23:59') {
+                                    const nextDay = new Date(s);
+                                    nextDay.setDate(nextDay.getDate() + 1);
+                                    setEndTime(`${formatDateKey(nextDay)}T23:59`);
+                                  } else {
+                                    setEndTime(`${newStartDate}T23:59`);
+                                  }
+                                } else if (endD === newStartDate && timePart <= newStartTimePart) {
+                                  if (newStartTimePart === '23:59') {
+                                    const nextDay = new Date(s);
+                                    nextDay.setDate(nextDay.getDate() + 1);
+                                    setEndTime(`${formatDateKey(nextDay)}T23:59`);
+                                  } else {
+                                    setEndTime(`${newStartDate}T23:59`);
+                                  }
+                                }
+                              }
+                            }
+                          }}
+                          min={
+                            calendarType === CalendarEventType.EVENT
+                              ? isAllDay
+                                ? formatDateKey(new Date())
+                                : formatToLocalDateTimeInput(new Date(), new Date().getHours(), new Date().getMinutes())
+                              : undefined
+                          }
+                          placeholder={isAllDay ? 'dd/mm/yyyy' : 'dd/mm/yyyy --:--'}
+                          align="left"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-center px-1 text-circle-slate shrink-0">
+                        <ArrowRight className="h-4 w-4" />
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <CustomDateTimePicker
+                          dateOnly={isAllDay}
+                          required
+                          value={isAllDay ? (endTime ? endTime.split('T')[0] : '') : endTime}
+                          onChange={(val) => {
+                            if (isAllDay) {
+                              if (val) setEndTime(`${val}T23:59`);
+                            } else {
+                              setEndTime(val);
+                            }
+                          }}
+                          min={isAllDay ? (startTime ? startTime.split('T')[0] : undefined) : (startTime || undefined)}
+                          placeholder={isAllDay ? 'dd/mm/yyyy' : 'dd/mm/yyyy --:--'}
+                          align="right"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1965,7 +2131,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               </div>
             </div>
 
-            {/* 5. Hàng Nhắc nhở (Icon Bell) */}
+            {/* 5. Hàng Nhắc nhở */}
             <div className="flex items-start gap-4 pt-4 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60">
               <div className="h-9 w-9 rounded-xl bg-circle-primary/10 flex items-center justify-center text-circle-sage dark:text-circle-dark-primary shrink-0 mt-0.5">
                 <Bell className="h-5 w-5" />
@@ -2061,7 +2227,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           {/* Floating Pill Controls (Full gần sát lề như lịch hẹn sự kiện) */}
           <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
             <div className="w-full flex items-center justify-between gap-3">
-              {/* Left: View mode toggle pill (Theo tháng / Sắp tới) */}
+              {/* Left: View mode toggle pill (Theo tháng / Lịch trình sắp tới) */}
               <PillGroup>
                 <PillSegment
                   active={viewMode === 'month' && !isSearchActive}
@@ -2481,8 +2647,10 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 </div>
               ) : (
                 selectedDayEvents.map((ev, evIdx) => {
+                  const evType = (ev.eventType || CalendarEventType.EVENT) as CalendarEventType;
                   const isOccCancelled = Boolean(ev.isCancelled);
-                  const { recurrenceConfig: rec } = parseEventRecurrence(ev.description);
+                  const isOccEnded = isOccurrenceEnded(ev, selectedDate);
+                  const occKey = formatDateKey(selectedDate);
 
                   return (
                     <div
@@ -2503,6 +2671,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                     >
                       {/* Row 1: Tiêu đề & Tag Đã Hủy */}
                       <div className="flex items-center gap-1.5 flex-wrap">
+                        {renderCalendarTypeIcon(evType, 'h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary shrink-0')}
                         <span
                           className={`text-xs sm:text-sm font-bold ${
                             isOccCancelled
@@ -2512,6 +2681,11 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         >
                           {ev.eventTitle}
                         </span>
+                        {evType !== CalendarEventType.EVENT && (
+                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-circle-primary/10 text-circle-sage dark:text-circle-dark-primary border border-circle-primary/20">
+                            {evType === CalendarEventType.REMINDER ? t.collab.calendarTypeReminder : t.collab.calendarTypeAnniversary}
+                          </span>
+                        )}
                         {isOccCancelled && (
                           <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
                             Đã hủy
@@ -2532,10 +2706,10 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         </div>
                       )}
 
-                      {/* Row 4: 3 Nút phản hồi nhanh RSVP */}
-                      {(() => {
+                      {/* Row 4: 3 Nút phản hồi nhanh RSVP (Chỉ cho Sự kiện) */}
+                      {evType === CalendarEventType.EVENT && (() => {
                         const rsvps = ev.rsvps || [];
-                        const myVote = rsvps.find((r) => r.userId === user?.id)?.status;
+                        const myVote = rsvps.find((r) => r.userId === user?.id && (r.occurrenceDate === occKey || !r.occurrenceDate))?.status;
 
                         return (
                           <div
@@ -2553,13 +2727,13 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                                 <button
                                   key={btn.status}
                                   type="button"
-                                  disabled={isOccCancelled || rsvpMutation.isPending || isApplyingPollScope}
+                                  disabled={isOccCancelled || isOccEnded || rsvpMutation.isPending || isApplyingPollScope}
                                   onClick={() => handleCardRsvpClick(ev, btn.status, new Date(selectedDate))}
                                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border transition-all cursor-pointer ${
                                     isSelected
                                       ? btn.active
                                       : `bg-white dark:bg-circle-dark-surface text-circle-slate dark:text-circle-dark-muted border-circle-hairline dark:border-white/10 ${btn.hover}`
-                                  } disabled:opacity-50`}
+                                  } disabled:opacity-50 disabled:cursor-not-allowed`}
                                 >
                                   {isSelected && <Icon className="h-3 w-3 shrink-0" />}
                                   <span>{btn.label}</span>
@@ -2649,6 +2823,71 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               >
                 Đóng
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* MODAL CHỌN LOẠI LỊCH (EVENT / REMINDER / ANNIVERSARY) */}
+      {/* ============================================================== */}
+      {showTypePickerModal && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
+                {t.collab.calendarTypePickerTitle}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setShowTypePickerModal(false)}
+                className="p-1 rounded-full text-circle-slate hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {[
+                {
+                  type: CalendarEventType.EVENT,
+                  title: t.collab.calendarTypeEvent,
+                  desc: t.collab.calendarTypeEventDesc,
+                  icon: CalendarDays,
+                },
+                {
+                  type: CalendarEventType.REMINDER,
+                  title: t.collab.calendarTypeReminder,
+                  desc: t.collab.calendarTypeReminderDesc,
+                  icon: Bell,
+                },
+                {
+                  type: CalendarEventType.ANNIVERSARY,
+                  title: t.collab.calendarTypeAnniversary,
+                  desc: t.collab.calendarTypeAnniversaryDesc,
+                  icon: Sparkles,
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.type}
+                    type="button"
+                    onClick={() => openCreateFormWithType(item.type)}
+                    className="w-full flex items-start gap-3 text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all cursor-pointer"
+                  >
+                    <Icon className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

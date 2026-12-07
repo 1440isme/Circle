@@ -23,9 +23,11 @@ import {
   Settings,
   Crown,
   Sparkles,
+  Bell,
   Vote,
   CheckCircle2,
 } from 'lucide-react';
+import { CalendarEventType } from '@circle/types';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -472,8 +474,11 @@ export const PresenceRail: React.FC = () => {
 
           <div className="space-y-1.5">
             {upcomingEvents.map((ev: any) => {
+              const evType = (ev.eventType || CalendarEventType.EVENT) as CalendarEventType;
               const start = new Date(ev.startTime);
-              const yesCount = ev.rsvps?.filter((r: any) => r.status === 'YES').length || 0;
+              const yesCount = evType === CalendarEventType.EVENT
+                ? ev.rsvps?.filter((r: any) => r.status === 'YES').length || 0
+                : 0;
               return (
                 <div
                   key={ev.id}
@@ -484,7 +489,13 @@ export const PresenceRail: React.FC = () => {
                   }}
                   className="rounded-xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 p-2.5 hover:border-circle-primary/50 transition-all cursor-pointer group flex items-start gap-2.5"
                 >
-                  <CalendarDays className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
+                  {evType === CalendarEventType.REMINDER ? (
+                    <Bell className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
+                  ) : evType === CalendarEventType.ANNIVERSARY ? (
+                    <Sparkles className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
+                  ) : (
+                    <CalendarDays className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
+                  )}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-sage dark:group-hover:text-circle-primary truncate">

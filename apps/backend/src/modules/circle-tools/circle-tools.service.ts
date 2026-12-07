@@ -52,7 +52,7 @@ import {
   MediaHubQuery,
   NotificationType,
 } from '@circle/types';
-import { computePlanningSheetSummary, getPlanningTemplate, getDefaultPollDeadlineIso, mediaHubExtension, matchesMediaHubFileType, mediaHubKind } from '@circle/shared';
+import { computePlanningSheetSummary, getPlanningTemplate, getDefaultPollDeadlineIso, mediaHubExtension, matchesMediaHubFileType, mediaHubKind, parseEventRecurrence, isEventCancelledOnDate, parseDateKey, toVnDateKey } from '@circle/shared';
 import { ChatGateway } from '../chat/chat.gateway';
 
 const PUBLIC_TOOL_USER_SELECT = {
@@ -2639,50 +2639,130 @@ export class CircleToolsService {
     });
   }
 
+  private getOccurrenceStartMs(
+    event: { startTime: Date; description?: string | null },
+    occurrenceDate: string,
+  ): number {
+    const { recurrenceConfig } = parseEventRecurrence(event.description);
+    const ex = recurrenceConfig?.exceptions?.[occurrenceDate];
+    if (ex?.startTime) {
+      const exTime = new Date(ex.startTime).getTime();
+      if (!isNaN(exTime)) return exTime;
+    }
+    const baseVn = new Date(event.startTime.getTime() + 7 * 60 * 60 * 1000);
+    const [y = 1970, m = 1, d = 1] = occurrenceDate.split('-').map(Number);
+    return (
+      Date.UTC(
+        y,
+        m - 1,
+        d,
+        baseVn.getUTCHours(),
+        baseVn.getUTCMinutes(),
+        baseVn.getUTCSeconds(),
+        baseVn.getUTCMilliseconds(),
+      ) -
+      7 * 60 * 60 * 1000
+    );
+  }
+
+  private getOccurrenceEndMs(
+    event: { startTime: Date; endTime?: Date | null; description?: string | null },
+    occurrenceDate: string,
+  ): number {
+    const { recurrenceConfig } = parseEventRecurrence(event.description);
+    const ex = recurrenceConfig?.exceptions?.[occurrenceDate];
+    if (ex?.endTime) {
+      const exEnd = new Date(ex.endTime).getTime();
+      if (!isNaN(exEnd)) return exEnd;
+    }
+    const occStartMs = this.getOccurrenceStartMs(event, occurrenceDate);
+    if (!event.endTime) {
+      return occStartMs;
+    }
+    const durationMs = Math.max(0, new Date(event.endTime).getTime() - new Date(event.startTime).getTime());
+    return occStartMs + durationMs;
+  }
+
   async createCalendarEvent(circleId: string, userId: string, dto: CreateCalendarEventDto) {
     const member = await this.getMemberOrThrow(circleId, userId);
+    const eventType = (dto.eventType || 'EVENT') as 'EVENT' | 'REMINDER' | 'ANNIVERSARY';
 
     const start = new Date(dto.startTime);
     if (isNaN(start.getTime())) {
       throw new BadRequestException('Thời gian bắt đầu không hợp lệ');
     }
 
+    let finalStart = start;
     let end: Date | null = null;
-    if (dto.endTime) {
-      end = new Date(dto.endTime);
-      if (isNaN(end.getTime())) {
-        throw new BadRequestException('Thời gian kết thúc không hợp lệ');
+    let finalReminder: Date | null = dto.reminderTime ? new Date(dto.reminderTime) : null;
+    let finalLocation: string | null = dto.location?.trim() || null;
+    let finalIsAllDay = Boolean(dto.isAllDay);
+
+    if (eventType === 'REMINDER') {
+      if (finalStart.getTime() <= Date.now()) {
+        throw new BadRequestException('Lịch nhắc chỉ được tạo với thời điểm trong tương lai');
       }
-      if (end.getTime() <= start.getTime()) {
-        throw new BadRequestException('Thời gian kết thúc phải lớn hơn thời gian bắt đầu');
+      end = null;
+      finalIsAllDay = false;
+    } else if (eventType === 'ANNIVERSARY') {
+      finalIsAllDay = dto.isAllDay !== undefined ? Boolean(dto.isAllDay) : true;
+      if (dto.endTime) {
+        end = new Date(dto.endTime);
+        if (isNaN(end.getTime())) {
+          throw new BadRequestException('Thời gian kết thúc không hợp lệ');
+        }
+        if (end.getTime() <= finalStart.getTime()) {
+          throw new BadRequestException('Thời gian kết thúc phải lớn hơn thời gian bắt đầu');
+        }
+      }
+    } else {
+      if (finalStart.getTime() <= Date.now()) {
+        throw new BadRequestException('Sự kiện chỉ được tạo với thời gian trong tương lai');
+      }
+      if (dto.endTime) {
+        end = new Date(dto.endTime);
+        if (isNaN(end.getTime())) {
+          throw new BadRequestException('Thời gian kết thúc không hợp lệ');
+        }
+        if (end.getTime() <= finalStart.getTime()) {
+          throw new BadRequestException('Thời gian kết thúc phải lớn hơn thời gian bắt đầu');
+        }
       }
     }
+
+    const startOccKey = toVnDateKey(finalStart);
 
     const createdEvent = await this.prisma.calendarEvent.create({
       data: {
         circleId,
         createdById: member.id,
+        eventType: eventType as any,
         eventTitle: dto.eventTitle.trim(),
         description: dto.description?.trim(),
-        location: dto.location?.trim(),
-        startTime: start,
+        location: finalLocation,
+        startTime: finalStart,
         endTime: end,
-        reminderTime: dto.reminderTime ? new Date(dto.reminderTime) : null,
-        rsvps: {
-          create: {
-            userId,
-            status: 'YES',
-          },
-        },
+        reminderTime: finalReminder,
+        isAllDay: finalIsAllDay,
+        ...(eventType === 'EVENT'
+          ? {
+              rsvps: {
+                create: {
+                  userId,
+                  occurrenceDate: startOccKey,
+                  status: 'YES',
+                },
+              },
+            }
+          : {}),
       },
       include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
 
-    const broadcastAction = (dto as any)?.isRecurrenceSplit ? 'UPDATED' : 'CREATED';
-    await this.broadcastCalendarEventMessage(circleId, member, createdEvent, broadcastAction);
+    await this.broadcastCalendarEventMessage(circleId, member, createdEvent, 'CREATED');
     await this.notificationEvents?.notifyCircle({
       circleId, actorId: userId, targetId: createdEvent.id, eventStart: createdEvent.startTime?.toISOString(),
-      type: broadcastAction === 'CREATED' ? NotificationType.CALENDAR_EVENT : NotificationType.CALENDAR_CHANGED,
+      type: NotificationType.CALENDAR_EVENT,
     });
 
     return createdEvent;
@@ -2710,6 +2790,12 @@ export class CircleToolsService {
       'Chỉ người tạo hoặc chủ vòng tròn mới có quyền sửa sự kiện',
     );
 
+    const eventType = event.eventType || 'EVENT';
+
+    if (eventType !== 'EVENT' && dto.isCancelled === true) {
+      throw new BadRequestException('Loại lịch này không hỗ trợ thao tác hủy');
+    }
+
     if (dto.startTime) {
       const start = new Date(dto.startTime);
       if (isNaN(start.getTime())) {
@@ -2717,20 +2803,62 @@ export class CircleToolsService {
       }
     }
 
-    const effectiveStart = dto.startTime ? new Date(dto.startTime) : event.startTime;
-    const effectiveEnd =
+    let effectiveStart = dto.startTime ? new Date(dto.startTime) : event.startTime;
+    let effectiveEnd =
       dto.endTime !== undefined
         ? dto.endTime
           ? new Date(dto.endTime)
           : null
         : event.endTime;
+    let effectiveReminder =
+      dto.reminderTime !== undefined
+        ? dto.reminderTime
+          ? new Date(dto.reminderTime)
+          : null
+        : event.reminderTime;
+    let effectiveLocation = dto.location !== undefined ? dto.location.trim() : event.location;
+    let effectiveIsAllDay =
+      dto.isAllDay !== undefined ? Boolean(dto.isAllDay) : Boolean((event as any).isAllDay);
 
-    if (effectiveEnd) {
-      if (isNaN(effectiveEnd.getTime())) {
-        throw new BadRequestException('Thời gian kết thúc không hợp lệ');
+    if (eventType === 'REMINDER') {
+      if (dto.startTime !== undefined && effectiveStart.getTime() !== event.startTime.getTime() && effectiveStart.getTime() <= Date.now()) {
+        throw new BadRequestException('Thời điểm nhắc phải ở trong tương lai');
       }
-      if (effectiveEnd.getTime() <= effectiveStart.getTime()) {
-        throw new BadRequestException('Thời gian kết thúc phải lớn hơn thời gian bắt đầu');
+      effectiveEnd = null;
+      effectiveIsAllDay = false;
+    } else if (eventType === 'ANNIVERSARY') {
+      effectiveIsAllDay = dto.isAllDay !== undefined ? Boolean(dto.isAllDay) : Boolean((event as any).isAllDay);
+      if (effectiveEnd) {
+        if (isNaN(effectiveEnd.getTime())) {
+          throw new BadRequestException('Thời gian kết thúc không hợp lệ');
+        }
+        if (effectiveEnd.getTime() <= effectiveStart.getTime()) {
+          throw new BadRequestException('Thời gian kết thúc phải lớn hơn thời gian bắt đầu');
+        }
+      }
+    } else {
+      const oldRecurrence = parseEventRecurrence(event.description).recurrenceConfig;
+      const isRecurring = Boolean(oldRecurrence && oldRecurrence.frequency !== 'none');
+      const isTimeChanging =
+        (dto.startTime !== undefined && effectiveStart.getTime() !== event.startTime.getTime()) ||
+        (dto.endTime !== undefined &&
+          (effectiveEnd?.getTime() || null) !== (event.endTime?.getTime() || null));
+
+      const eventEndMs = event.endTime ? event.endTime.getTime() : event.startTime.getTime();
+      if (!isRecurring && event.startTime.getTime() <= Date.now() && isTimeChanging) {
+        throw new BadRequestException('Sự kiện đã bắt đầu hoặc kết thúc, không thể thay đổi thời gian');
+      }
+      if (!isRecurring && eventEndMs <= Date.now() && dto.isCancelled !== undefined) {
+        throw new BadRequestException('Sự kiện đã kết thúc, không thể hủy');
+      }
+
+      if (effectiveEnd) {
+        if (isNaN(effectiveEnd.getTime())) {
+          throw new BadRequestException('Thời gian kết thúc không hợp lệ');
+        }
+        if (effectiveEnd.getTime() <= effectiveStart.getTime()) {
+          throw new BadRequestException('Thời gian kết thúc phải lớn hơn thời gian bắt đầu');
+        }
       }
     }
 
@@ -2739,27 +2867,102 @@ export class CircleToolsService {
       data: {
         eventTitle: dto.eventTitle ? dto.eventTitle.trim() : undefined,
         description: dto.description !== undefined ? dto.description.trim() : undefined,
-        location: dto.location !== undefined ? dto.location.trim() : undefined,
-        startTime: dto.startTime ? new Date(dto.startTime) : undefined,
-        endTime: dto.endTime !== undefined ? (dto.endTime ? new Date(dto.endTime) : null) : undefined,
-        reminderTime:
-          dto.reminderTime !== undefined
-            ? dto.reminderTime
-              ? new Date(dto.reminderTime)
-              : null
-            : undefined,
+        location: effectiveLocation,
+        startTime: effectiveStart,
+        endTime: effectiveEnd,
+        reminderTime: effectiveReminder,
+        isAllDay: effectiveIsAllDay,
         isCancelled: dto.isCancelled !== undefined ? dto.isCancelled : undefined,
       },
       include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
 
-    await this.broadcastCalendarEventMessage(circleId, member, updatedEvent, 'UPDATED');
+    // Reset RSVPs for affected upcoming occurrences when an upcoming Event's date/time or recurrence changes
+    if (eventType === 'EVENT' && this.prisma.calendarEventRsvp?.deleteMany) {
+      const todayKey = toVnDateKey(new Date());
+      const startChanged = effectiveStart.getTime() !== event.startTime.getTime();
+      const endChanged = (effectiveEnd?.getTime() || null) !== (event.endTime?.getTime() || null);
+      const oldRec = parseEventRecurrence(event.description).recurrenceConfig;
+      const newRec = parseEventRecurrence(updatedEvent.description).recurrenceConfig;
+
+      const coreRuleChanged =
+        (oldRec?.frequency || 'none') !== (newRec?.frequency || 'none') ||
+        (oldRec?.interval || 1) !== (newRec?.interval || 1) ||
+        JSON.stringify(oldRec?.weeklyDays || []) !== JSON.stringify(newRec?.weeklyDays || []) ||
+        (oldRec?.monthlyType || '') !== (newRec?.monthlyType || '') ||
+        (oldRec?.monthlyDay || 0) !== (newRec?.monthlyDay || 0) ||
+        (oldRec?.monthlyNthOrder || '') !== (newRec?.monthlyNthOrder || '') ||
+        (oldRec?.monthlyNthWeekday || 0) !== (newRec?.monthlyNthWeekday || 0) ||
+        (oldRec?.yearlyType || '') !== (newRec?.yearlyType || '') ||
+        (oldRec?.yearlyDay || 0) !== (newRec?.yearlyDay || 0) ||
+        (oldRec?.yearlyMonth || 0) !== (newRec?.yearlyMonth || 0) ||
+        (oldRec?.endType || '') !== (newRec?.endType || '') ||
+        (oldRec?.endDate ? new Date(oldRec.endDate).toISOString() : '') !==
+          (newRec?.endDate ? new Date(newRec.endDate).toISOString() : '');
+
+      if (startChanged || endChanged || coreRuleChanged) {
+        await this.prisma.calendarEventRsvp.deleteMany({
+          where: {
+            eventId,
+            OR: [{ occurrenceDate: { gte: todayKey } }, { occurrenceDate: '' }],
+          },
+        });
+      } else {
+        // Check if a stage was added/changed (this and following)
+        const oldStages = oldRec?.stages || [];
+        const newStages = newRec?.stages || [];
+        if (JSON.stringify(oldStages) !== JSON.stringify(newStages) && newStages.length > 0) {
+          const latestStage = newStages[newStages.length - 1];
+          const splitKey = latestStage?.startDate || todayKey;
+          const resetFromKey = splitKey >= todayKey ? splitKey : todayKey;
+          await this.prisma.calendarEventRsvp.deleteMany({
+            where: {
+              eventId,
+              occurrenceDate: { gte: resetFromKey },
+            },
+          });
+        } else {
+          // Check individual occurrence exceptions whose date/time changed
+          const oldExceptions = oldRec?.exceptions || {};
+          const newExceptions = newRec?.exceptions || {};
+          const changedOccKeys: string[] = [];
+          for (const [k, ex] of Object.entries(newExceptions)) {
+            const prevEx = oldExceptions[k];
+            if (
+              k >= todayKey &&
+              (!prevEx ||
+                prevEx.date !== ex.date ||
+                prevEx.startTime !== ex.startTime ||
+                prevEx.endTime !== ex.endTime)
+            ) {
+              changedOccKeys.push(k);
+            }
+          }
+          if (changedOccKeys.length > 0) {
+            await this.prisma.calendarEventRsvp.deleteMany({
+              where: {
+                eventId,
+                occurrenceDate: { in: changedOccKeys },
+              },
+            });
+          }
+        }
+      }
+    }
+
+    const refreshedEvent =
+      (await this.prisma.calendarEvent.findUnique({
+        where: { id: eventId },
+        include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
+      })) || updatedEvent;
+
+    await this.broadcastCalendarEventMessage(circleId, member, refreshedEvent, 'UPDATED');
     await this.notificationEvents?.notifyCircle({
-      circleId, actorId: userId, targetId: updatedEvent.id, eventStart: updatedEvent.startTime?.toISOString(),
-      type: updatedEvent.isCancelled ? NotificationType.CALENDAR_CANCELLED : NotificationType.CALENDAR_CHANGED,
+      circleId, actorId: userId, targetId: refreshedEvent.id, eventStart: refreshedEvent.startTime?.toISOString(),
+      type: refreshedEvent.isCancelled ? NotificationType.CALENDAR_CANCELLED : NotificationType.CALENDAR_CHANGED,
     });
 
-    return updatedEvent;
+    return refreshedEvent;
   }
 
   async cancelCalendarEvent(circleId: string, eventId: string, userId: string) {
@@ -2774,6 +2977,11 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
 
+    const eventType = event.eventType || 'EVENT';
+    if (eventType !== 'EVENT') {
+      throw new BadRequestException('Chỉ áp dụng thao tác hủy cho Sự kiện');
+    }
+
     this.assertCalendarEventEditor(
       event,
       member,
@@ -2782,6 +2990,15 @@ export class CircleToolsService {
 
     if (event.isCancelled) {
       return event;
+    }
+
+    const { recurrenceConfig } = parseEventRecurrence(event.description);
+    const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
+    const eventEndMs = event.endTime
+      ? new Date(event.endTime).getTime()
+      : new Date(event.startTime).getTime();
+    if (!isRecurring && event.startTime && eventEndMs <= Date.now()) {
+      throw new BadRequestException('Sự kiện đã kết thúc, không thể hủy');
     }
 
     const updatedEvent = await this.prisma.calendarEvent.update({
@@ -2859,27 +3076,41 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
 
-    const isRecurring = Boolean(
-      event.description &&
-        (event.description.includes('[RECURRENCE:') ||
-          event.description.includes('[Lặp lại:')),
-    );
-    const effectiveEnd = event.endTime
-      ? new Date(event.endTime)
-      : new Date(new Date(event.startTime).getTime() + 60 * 60 * 1000);
+    const eventType = event.eventType || 'EVENT';
+    if (eventType !== 'EVENT') {
+      throw new BadRequestException('Loại lịch này không hỗ trợ xác nhận tham gia');
+    }
 
-    if (!isRecurring && effectiveEnd <= new Date()) {
-      throw new BadRequestException(
-        'Sự kiện đã kết thúc, không thể bình chọn tham gia nữa',
-      );
+    if (event.isCancelled) {
+      throw new BadRequestException('Sự kiện đã bị hủy, không thể xác nhận tham gia');
+    }
+
+    const { recurrenceConfig } = parseEventRecurrence(event.description);
+    const isRecurring = Boolean(
+      (recurrenceConfig && recurrenceConfig.frequency !== 'none') ||
+      (recurrenceConfig?.stages && recurrenceConfig.stages.length > 0),
+    );
+    const occurrenceDate =
+      isRecurring && dto.occurrenceDate && /^\d{4}-\d{2}-\d{2}$/.test(dto.occurrenceDate)
+        ? dto.occurrenceDate
+        : toVnDateKey(new Date(event.startTime));
+
+    if (isEventCancelledOnDate(event as any, parseDateKey(occurrenceDate))) {
+      throw new BadRequestException('Lần diễn ra này đã bị hủy, không thể xác nhận tham gia');
+    }
+
+    const occEndMs = this.getOccurrenceEndMs(event, occurrenceDate);
+    if (occEndMs <= Date.now()) {
+      throw new BadRequestException('Sự kiện đã kết thúc, không thể xác nhận tham gia');
     }
 
     const rsvp = await this.prisma.$transaction(async (tx) => {
       const existingRsvp = await tx.calendarEventRsvp.findUnique?.({
         where: {
-          eventId_userId: {
+          eventId_userId_occurrenceDate: {
             eventId,
             userId,
+            occurrenceDate,
           },
         },
         select: { status: true },
@@ -2887,9 +3118,10 @@ export class CircleToolsService {
 
       const upserted = await tx.calendarEventRsvp.upsert({
         where: {
-          eventId_userId: {
+          eventId_userId_occurrenceDate: {
             eventId,
             userId,
+            occurrenceDate,
           },
         },
         update: {
@@ -2898,6 +3130,7 @@ export class CircleToolsService {
         create: {
           eventId,
           userId,
+          occurrenceDate,
           status: dto.status,
         },
         include: {
@@ -3097,6 +3330,7 @@ export class CircleToolsService {
         OR: [
           { startTime: { gte: now } },
           { endTime: { gte: now } },
+          { description: { contains: '[RECURRENCE:' } },
         ],
       },
       orderBy: { startTime: 'asc' },
@@ -3267,25 +3501,18 @@ export class CircleToolsService {
         member.nickname ||
         'Thành viên';
 
+      const eventType = event.eventType || 'EVENT';
       let rsvpsData =
-        event.rsvps && event.rsvps.length > 0
+        eventType === 'EVENT' && event.rsvps && event.rsvps.length > 0
           ? this.computeRsvpBreakdown(event.rsvps)
           : undefined;
 
-      // Always guarantee creator RSVP is included from the very beginning
-      if (!rsvpsData || rsvpsData.userRsvps.length === 0) {
+      if (eventType === 'EVENT' && !rsvpsData) {
         rsvpsData = {
-          yesCount: 1,
+          yesCount: 0,
           noCount: 0,
           maybeCount: 0,
-          userRsvps: [
-            {
-              userId: member.userId,
-              status: 'YES' as any,
-              displayName: creatorName,
-              avatarUrl: member.user?.profile?.avatarUrl || null,
-            },
-          ],
+          userRsvps: [],
         };
       }
 
@@ -3294,6 +3521,8 @@ export class CircleToolsService {
         action,
         latestAction: action,
         eventId: event.id,
+        eventType: eventType as any,
+        isAllDay: Boolean((event as any).isAllDay),
         eventTitle: event.eventTitle || event.title,
         description: event.description || null,
         location: event.location || null,
@@ -3356,6 +3585,8 @@ export class CircleToolsService {
 
           const updatedCardPayload: CalendarEventMessagePayload = {
             ...parsedExisting,
+            eventType: event.eventType || parsedExisting.eventType || 'EVENT',
+            isAllDay: Boolean((event as any).isAllDay),
             eventTitle: event.eventTitle || event.title,
             startTime: event.startTime instanceof Date ? event.startTime.toISOString() : String(event.startTime),
             endTime: event.endTime ? (event.endTime instanceof Date ? event.endTime.toISOString() : String(event.endTime)) : null,

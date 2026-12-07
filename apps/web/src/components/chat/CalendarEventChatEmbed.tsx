@@ -17,8 +17,9 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  Sparkles,
 } from 'lucide-react';
-import { CalendarEventMessagePayload, EventRsvpStatus } from '@circle/types';
+import { CalendarEventMessagePayload, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';
 import {
@@ -273,9 +274,9 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
 
   const isCancelled = Boolean(eventData.isCancelled || eventData.action === 'CANCELLED' || eventData.action === 'DELETED');
   const isStarted = new Date(eventData.startTime) <= new Date();
-  const isEnded = Boolean(eventData.endTime && new Date(eventData.endTime).getTime() < Date.now());
+  const isEnded = (eventData.endTime ? new Date(eventData.endTime).getTime() : new Date(eventData.startTime).getTime()) <= Date.now();
   const isHappeningNow = !isCancelled && !isEnded && isStarted;
-  const isLocked = isStarted || isCancelled;
+  const isLocked = isEnded || isCancelled;
 
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
 
@@ -367,7 +368,11 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
         rsvpStatus: status,
       });
 
-      await rsvpMutation.mutateAsync({ eventId: eventData.eventId, status });
+      await rsvpMutation.mutateAsync({
+        eventId: eventData.eventId,
+        status,
+        occurrenceDate: formatDateKey(startDate),
+      });
     } catch (err) {
       console.error('Failed to update RSVP:', err);
     }
@@ -569,6 +574,15 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
   return (
     <div className="w-full max-w-sm mx-auto transition-all select-text">
       <ChatActivityCard
+        icon={
+          (eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.REMINDER ? (
+            <Bell className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+          ) : (eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.ANNIVERSARY ? (
+            <Sparkles className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+          ) : (
+            <CalendarDays className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+          )
+        }
         title={eventData.eventTitle || t.collab.calendarEventFallback}
         status={eventStatus}
         footer={activityLogs}
@@ -619,8 +633,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           )}
         </div>
 
-        {/* Stack of Participants Avatars */}
-        {yesUsers.length > 0 && (
+        {/* Stack of Participants Avatars (Only for EVENT) */}
+        {(eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && yesUsers.length > 0 && (
           <div className="flex items-center gap-1.5 pb-3">
             <div className="flex -space-x-2 overflow-hidden py-1">
               {yesUsers.slice(0, 5).map((p, idx) => (
@@ -642,8 +656,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           </div>
         )}
 
-        {/* Quick RSVP 3-Option Buttons */}
-        {!isCancelled && !isStarted && (
+        {/* Quick RSVP 3-Option Buttons (Only for EVENT) */}
+        {(eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && !isCancelled && !isEnded && (
           <div className="grid grid-cols-3 gap-1.5 pb-3">
             <button
               type="button"

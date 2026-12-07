@@ -896,15 +896,17 @@ export function useRespondEventRsvpMutation(circleId: string) {
     mutationFn: async ({
       eventId,
       status,
+      occurrenceDate,
     }: {
       eventId: string;
       status: EventRsvpStatus;
+      occurrenceDate?: string;
     }) => {
       const res = await apiRequest<CalendarEventRsvpEntity>(
         `/circles/${circleId}/calendar-events/${eventId}/rsvp`,
         {
           method: 'PUT',
-          body: JSON.stringify({ status }),
+          body: JSON.stringify({ status, occurrenceDate }),
         },
       );
       return res.data;

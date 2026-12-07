@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Keyboard,
   Alert,
+  Switch,
 } from 'react-native';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import * as Haptics from 'expo-haptics';
@@ -34,7 +35,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { createCalendarEventApi } from '../../services/circle-tools.service';
-import { CalendarEventEntity } from '@circle/types';
+import { CalendarEventEntity, CalendarEventType } from '@circle/types';
 import { MobileLocationSearchInput } from '../tools/MobileLocationSearchInput';
 import { MOBILE_PALETTE } from '../../constants/theme';
 
@@ -111,6 +112,8 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   const { t, locale } = useLanguageStore();
 
   // Form states
+  const [calendarType, setCalendarType] = useState<CalendarEventType>(CalendarEventType.EVENT);
+  const [isAllDay, setIsAllDay] = useState(false);
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
@@ -302,10 +305,32 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
     const start = new Date(startDate);
     start.setHours(startHour, startMinute, 0, 0);
 
-    const end = new Date(endDate);
-    end.setHours(endHour, endMinute, 0, 0);
+    if (calendarType === CalendarEventType.REMINDER) {
+      if (start.getTime() <= Date.now()) {
+        return t.collab.reminderMustBeFutureError;
+      }
+      return null;
+    }
 
-    if (end.getTime() <= start.getTime()) {
+    const effectiveStart = new Date(startDate);
+    if (isAllDay) {
+      effectiveStart.setHours(0, 0, 0, 0);
+    } else {
+      effectiveStart.setHours(startHour, startMinute, 0, 0);
+    }
+
+    if (calendarType === CalendarEventType.EVENT && effectiveStart.getTime() <= Date.now()) {
+      return t.collab.eventMustBeFutureError;
+    }
+
+    const end = new Date(endDate);
+    if (isAllDay) {
+      end.setHours(23, 59, 0, 0);
+    } else {
+      end.setHours(endHour, endMinute, 0, 0);
+    }
+
+    if (end.getTime() <= effectiveStart.getTime()) {
       return getUiExt(locale).endTimeMustBeAfter;
     }
     return null;
@@ -324,10 +349,18 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
     try {
       setIsSubmitting(true);
       const start = new Date(startDate);
-      start.setHours(startHour, startMinute, 0, 0);
+      if (isAllDay && calendarType !== CalendarEventType.REMINDER) {
+        start.setHours(0, 0, 0, 0);
+      } else {
+        start.setHours(startHour, startMinute, 0, 0);
+      }
 
       const end = new Date(endDate);
-      end.setHours(endHour, endMinute, 0, 0);
+      if (isAllDay && calendarType !== CalendarEventType.REMINDER) {
+        end.setHours(23, 59, 0, 0);
+      } else {
+        end.setHours(endHour, endMinute, 0, 0);
+      }
 
       const finalDescription = serializeRecurrence(recurrenceConfig, description);
 
@@ -338,12 +371,14 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       }
 
       const created = await createCalendarEventApi(circleId, {
+        eventType: calendarType,
         eventTitle: title.trim(),
         startTime: start.toISOString(),
-        endTime: end.toISOString(),
+        endTime: calendarType === CalendarEventType.REMINDER ? undefined : end.toISOString(),
         location: location.trim() || undefined,
         description: finalDescription || undefined,
         reminderTime: reminderIso,
+        isAllDay,
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -528,6 +563,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
                 {Array.from({ length: daysInMonth }).map((_, i) => {
                   const dayNum = i + 1;
+                  const cellMidnight = new Date(pickerYear, pickerMonth - 1, dayNum).getTime();
+                  const todayMidnight = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate()).getTime();
+                  const isPastDay = calendarType !== CalendarEventType.ANNIVERSARY && cellMidnight < todayMidnight;
                   const isSelected =
                     targetDate.getDate() === dayNum &&
                     targetDate.getMonth() + 1 === pickerMonth &&
@@ -543,7 +581,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                       style={[
                         styles.dayCell,
                         isSelected && [styles.daySelected, { backgroundColor: colors.primary }],
+                        isPastDay && { opacity: 0.3 },
                       ]}
+                      disabled={isPastDay}
                       onPress={() => {
                         Haptics.selectionAsync();
                         const newD = new Date(pickerYear, pickerMonth - 1, dayNum);
@@ -859,7 +899,74 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
         keyboardDismissMode="on-drag"
         onScrollBeginDrag={dismissKeyboardAndPickers}
       >
-        {/* 1. Tiêu đề sự kiện */}
+        {/* Type Selector (Event / Reminder / Anniversary) */}
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 6,
+            padding: 4,
+            borderRadius: 12,
+            backgroundColor: isDark ? colors.canvas : colors.wash,
+            borderWidth: 1,
+            borderColor: colors.hairline,
+            marginBottom: 14,
+          }}
+        >
+          {[
+            { type: CalendarEventType.EVENT, label: t.collab.calendarTypeEvent },
+            { type: CalendarEventType.REMINDER, label: t.collab.calendarTypeReminder },
+            { type: CalendarEventType.ANNIVERSARY, label: t.collab.calendarTypeAnniversary },
+          ].map((opt) => {
+            const active = calendarType === opt.type;
+            return (
+              <TouchableOpacity
+                key={opt.type}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setCalendarType(opt.type);
+                  setFormError(null);
+                  if (opt.type === CalendarEventType.ANNIVERSARY) {
+                    setIsAllDay(true);
+                    setReminderMinutes('1440');
+                    setRecurrenceConfig((prev) => ({
+                      ...prev,
+                      frequency: 'yearly',
+                      yearlyType: 'specific_date',
+                      yearlyDay: startDate.getDate(),
+                      yearlyMonth: startDate.getMonth() + 1,
+                    }));
+                  } else if (opt.type === CalendarEventType.REMINDER) {
+                    setIsAllDay(false);
+                    setReminderMinutes('15');
+                  } else {
+                    setIsAllDay(false);
+                    setReminderMinutes('1440');
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 7,
+                  borderRadius: 9,
+                  alignItems: 'center',
+                  backgroundColor: active ? (isDark ? colors.surface : MOBILE_PALETTE.white) : 'transparent',
+                }}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: active ? '700' : '500',
+                    color: active ? colors.primary : colors.subtle,
+                  }}
+                >
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* 1. Tiêu đề */}
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: colors.text }]}>
             {getUiExt(locale).eventTitle}
@@ -867,7 +974,13 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder={getUiExt(locale).enterEventTitle}
+            placeholder={
+              calendarType === CalendarEventType.REMINDER
+                ? t.collab.reminderTitlePlaceholder
+                : calendarType === CalendarEventType.ANNIVERSARY
+                ? t.collab.anniversaryTitlePlaceholder
+                : getUiExt(locale).enterEventTitle
+            }
             placeholderTextColor={colors.subtle}
             style={[
               styles.input,
@@ -892,11 +1005,26 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           />
         </View>
 
-        {/* 3. Thời gian Bắt đầu & Kết thúc */}
+        {/* 3. Thời gian */}
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            {getUiExt(locale).dateTime}
-          </Text>
+          {(calendarType === CalendarEventType.EVENT || calendarType === CalendarEventType.ANNIVERSARY) && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+            <Text style={[styles.fieldLabel, { color: colors.text, marginBottom: 0 }]}>
+              {getUiExt(locale).dateTime}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={{ fontSize: 12, color: colors.subtle }}>{t.collab.allDay}</Text>
+              <Switch
+                value={isAllDay}
+                onValueChange={(val) => {
+                  setIsAllDay(val);
+                  dismissKeyboardAndPickers();
+                }}
+                trackColor={{ false: colors.hairline, true: colors.primary }}
+              />
+            </View>
+          </View>
+          )}
 
           {/* Hàng Bắt đầu */}
           <View
@@ -909,7 +1037,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
             ]}
           >
             <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>
-              {getUiExt(locale).starts}
+              {calendarType === CalendarEventType.REMINDER ? getUiExt(locale).day : getUiExt(locale).starts}
             </Text>
             <View style={styles.timePillsRow}>
               <TouchableOpacity
@@ -935,6 +1063,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                 </Text>
               </TouchableOpacity>
 
+              {!(calendarType !== CalendarEventType.REMINDER && isAllDay) && (
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
@@ -957,13 +1086,16 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                   {formatTimeOnly(startHour, startMinute)}
                 </Text>
               </TouchableOpacity>
+              )}
             </View>
           </View>
 
           {activePickerTarget === 'start_date' && renderDatePicker('start')}
           {activePickerTarget === 'start_time' && renderTimePicker('start')}
 
-          {/* Hàng Kết thúc */}
+          {/* Hàng Kết thúc (Sự kiện & Kỷ niệm) */}
+          {(calendarType === CalendarEventType.EVENT || calendarType === CalendarEventType.ANNIVERSARY) && (
+            <>
           <View
             style={[
               styles.timeRowContainer,
@@ -1001,6 +1133,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                 </Text>
               </TouchableOpacity>
 
+              {!isAllDay && (
               <TouchableOpacity
                 style={[
                   styles.pillBtn,
@@ -1023,11 +1156,14 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                   {formatTimeOnly(endHour, endMinute)}
                 </Text>
               </TouchableOpacity>
+              )}
             </View>
           </View>
 
           {activePickerTarget === 'end_date' && renderDatePicker('end')}
           {activePickerTarget === 'end_time' && renderTimePicker('end')}
+            </>
+          )}
         </View>
 
         {/* 4. Cấu hình Lặp lại (Repeat) */}

@@ -73,6 +73,7 @@ export function createCircleToolsSchemas(locale: Locale = 'vi') {
 
   // Group Calendar & Reminders (UC17)
   const createCalendarEventSchema = z.object({
+    eventType: z.enum(['EVENT', 'REMINDER', 'ANNIVERSARY']).optional().default('EVENT'),
     eventTitle: z
       .string()
       .trim()
@@ -93,9 +94,10 @@ export function createCircleToolsSchemas(locale: Locale = 'vi') {
       .datetime({ message: locale === 'vi' ? 'Thời gian nhắc hẹn không hợp lệ' : 'Invalid reminder time' })
       .optional()
       .nullable(),
+    isAllDay: z.boolean().optional().default(false),
   });
 
-  const updateCalendarEventSchema = createCalendarEventSchema.partial();
+  const updateCalendarEventSchema = createCalendarEventSchema.omit({ eventType: true }).partial();
 
   return {
     createAlbumSchema,

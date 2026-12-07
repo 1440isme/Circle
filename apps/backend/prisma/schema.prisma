@@ -779,18 +779,26 @@ model AnonymousPostReaction {
   @@index([userId])
 }
 
+enum CalendarEventType {
+  EVENT
+  REMINDER
+  ANNIVERSARY
+}
+
 model CalendarEvent {
-  id           String    @id @default(cuid())
+  id           String            @id @default(cuid())
   circleId     String
   createdById  String
+  eventType    CalendarEventType @default(EVENT)
   eventTitle   String
   description  String?
   location     String?
   startTime    DateTime
   endTime      DateTime?
   reminderTime DateTime?
-  isCancelled  Boolean   @default(false)
-  createdAt    DateTime  @default(now())
+  isAllDay     Boolean           @default(false)
+  isCancelled  Boolean           @default(false)
+  createdAt    DateTime          @default(now())
 
   circle  Circle              @relation(fields: [circleId], references: [id], onDelete: Cascade)
   creator CircleMember        @relation(fields: [createdById], references: [id], onDelete: Cascade)
@@ -803,17 +811,19 @@ model CalendarEvent {
 }
 
 model CalendarEventRsvp {
-  id        String          @id @default(cuid())
-  eventId   String
-  userId    String
-  status    EventRsvpStatus @default(YES)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  id             String          @id @default(cuid())
+  eventId        String
+  userId         String
+  occurrenceDate String          @default("")
+  status         EventRsvpStatus @default(YES)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
   user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([eventId, userId])
+  @@unique([eventId, userId, occurrenceDate])
+  @@index([eventId, occurrenceDate])
   @@index([eventId, status])
   @@index([userId])
 }

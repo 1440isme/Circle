@@ -9494,3 +9494,180 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~90% (reference sweep, edits, changelog and memory entries).
 - **Human Modifications:** The unification decision by the product owner.
+
+---
+
+## AI-0284: Upgrade group calendar with 3 event types, occurrence RSVP, and 7-day schedule parity (#214)
+
+- **Date:** 2026-12-07 15:47:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Implement 3 calendar event types (`EVENT`, `REMINDER`, `ANNIVERSARY`), per-occurrence RSVP (`eventId + userId + occurrenceDate`), automatic RSVP reset on schedule edits, `Asia/Ho_Chi_Minh` reminder scheduling, Web & Mobile 7-day `Lịch trình sắp tới` parity (including multi-day spanning and deep-link to occurrence detail), and open Circle member permissions for editing, cancelling, and deleting calendar items.
+- **Prompt Summary:** User requested 3-type calendar rules, per-occurrence RSVP reset behavior, VI/EN i18n cleanup without hardcoded strings, 7-day upcoming schedule fixes on Mobile Home & Group Hub, multi-day recurring/non-recurring display, deep-link opening of exact event details, and allowing any Circle member to edit/cancel/delete calendar items.
+- **Files Affected:**
+  - `apps/backend/prisma/schema.prisma`
+  - `apps/backend/prisma/migrations/20261207062500_calendar_event_types_and_occurrence_rsvp/migration.sql`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/backend/src/modules/circle-tools/recurrence-eventkit.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.spec.ts`
+  - `packages/types/src/index.ts`
+  - `packages/shared/src/utils/calendar-recurrence.ts`
+  - `packages/shared/src/validators/circle-tools.validator.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/web/src/components/chat/ChatActivityCard.tsx`
+  - `apps/web/src/components/chat/CreateEventChatModal.tsx`
+  - `apps/web/src/components/presence/PresenceRail.tsx`
+  - `apps/web/src/hooks/use-circle-tools.ts`
+  - `apps/mobile/app/(tabs)/index.tsx`
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/tools/MobileUpcomingEventsFeed.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileChatActivityCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (schema migration, recurrence & RSVP logic, Web/Mobile UI parity, unit tests).
+- **Human Modifications:** Product requirements, 3-type UX rules, member permission scope, and real-device verification.
+- **Verification Method:** `npm run build` (`packages/types`, `packages/shared`), `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`), and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 136/136 passed).
+- **Official Source Checked:** Prisma schema/migration docs, NestJS, Next.js, React Native / Expo Router.
+- **Security & License Check:** No secrets or credentials; Circle membership (`getMemberOrThrow`) enforced on all calendar operations.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial `CircleActivityHubView.tsx` had a React infinite update loop (`EMPTY_EVENTS` fallback), Home `dedupeKey` dropped overlapping multi-day recurring cards, and Home `handleOpenEventContext` passed `eventId` instead of `toolTargetId`.
+  - **Root Cause:** Unstable default array ref, occurrence-unaware dedupe key, and route param name mismatch.
+  - **Resolution / Fix:** Memoized empty fallback + shallow guard, included `occurrenceInstanceId` in `dedupeKey`, and updated route params + `resolveEventOccurrence` in `MobileCalendarView.tsx`.
+- **Commit:** `525e9e9`
+- **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0285: Allow RSVP and cancellation for ongoing calendar events (#214)
+
+- **Date:** 2026-12-07 15:55:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Allow Circle members to vote (RSVP) and cancel events that are currently ongoing (`startTime <= now <= endTime`), locking only after `endTime <= now`.
+- **Prompt Summary:** User requested that ongoing (`Đang diễn ra`) events can also be cancelled or voted on, then update PR #213.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (backend end-time boundary helper `getOccurrenceEndMs`, Web/Mobile lock updates, and unit test).
+- **Human Modifications:** Product rule clarification for ongoing events.
+- **Verification Method:** `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`) and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 137/137 passed).
+- **Official Source Checked:** NestJS / Prisma / React Native docs.
+- **Security & License Check:** No secrets; Circle membership enforced on all endpoints.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial unit test mock for `calendarEventRsvp.upsert` omitted `createdAt`/`updatedAt`.
+  - **Root Cause:** Missing timestamp fields in mocked Prisma return object.
+  - **Resolution / Fix:** Added `createdAt` and `updatedAt` `Date` fields to the mock and re-ran full test suite (`137/137` passed).
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0286: Address PR #213 peer review feedback and show creator in calendar detail (#214)
+
+- **Date:** 2026-12-07 16:21:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Address 1 Major and 5 Minor findings from peer review on PR #213 and add creator display (`calendarCreatorLabel`) in Web and Mobile calendar detail views.
+- **Prompt Summary:** User requested applying all peer review fixes from Bình (`1440isme`) and showing who created the calendar item in the detail view.
+- **Files Affected:**
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `packages/types/src/index.ts`
+  - `packages/shared/src/utils/calendar-recurrence.ts`
+  - `packages/shared/src/validators/circle-tools.validator.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (playbook COL-10 amendment, shared `toVnDateKey`, backend DTO/RSVP normalization cleanup, Web/Mobile creator UI, and unit test).
+- **Human Modifications:** Peer review direction (`1440isme`) and creator visibility requirement.
+- **Verification Method:** `npm run build` (`packages/types`, `packages/shared`), `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`), and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 138/138 passed).
+- **Official Source Checked:** Prisma, NestJS, React Native, Next.js docs.
+- **Security & License Check:** No secrets; removed undocumented `isRecurrenceSplit` bypass and normalized non-recurring `occurrenceDate` server-side.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial Web/Mobile creator row used non-existent `memberFallback` / wrong `Avatar` `size`/`uri` props.
+  - **Root Cause:** Unchecked prop/locale key names before running `tsc`.
+  - **Resolution / Fix:** Replaced with `getUiExt(locale).member`, `Avatar` `src` + numeric `size={20}`, and `colors.subtle`; verified 0 TypeScript errors across all workspaces.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0287: Restrict calendar edit, cancel, and delete to creator or Circle OWNER (#214)
+
+- **Date:** 2026-12-07 16:31:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Enforce that only the calendar item's creator or the Circle `OWNER` can edit, cancel, or delete calendar items across Backend, Web, Mobile, unit tests, and `COL-10` in the collaboration playbook.
+- **Prompt Summary:** User clarified that only the creator or the Circle owner should be allowed to delete, cancel, and edit calendar items.
+- **Files Affected:**
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (restored `assertCalendarEventEditor`, Web/Mobile `canManageEvent` guards, `COL-10` update, and unit tests).
+- **Human Modifications:** Product rule clarification (creator or Circle `OWNER` only).
+- **Verification Method:** `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`) and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 138/138 passed).
+- **Official Source Checked:** NestJS / React / React Native docs.
+- **Security & License Check:** No secrets; strict `ForbiddenException` (`403`) enforced for non-creator non-owner members.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Multi-edit match briefly added `assertCalendarEventEditor` into `respondEventRsvp` and duplicated it in `cancelCalendarEvent`, plus missing null-guard on `event` in `CircleEventDetailModal.tsx`.
+  - **Root Cause:** Matching two identical lines in `circle-tools.service.ts`.
+  - **Resolution / Fix:** Removed extra calls, added null-guard, and re-verified 138/138 Jest tests and 0 `tsc` errors across all apps.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0288: Fix recurring RSVP scope 403, reminder editor guard, and Mobile optimistic RSVP occurrenceDate (#214)
+
+- **Date:** 2026-12-07 16:42:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Resolve follow-up peer review findings on PR #213:
+  1. Removed `updateCalendarEvent` calls from the `scope === 'this'` RSVP branch in Web `CircleEventDetailModal.tsx` (`handleApplyPollScope`) and Mobile `MobileCalendarView.tsx` (`executeVote`) so non-creator/non-owner members can RSVP to single occurrences of recurring events without hitting `403 Forbidden`.
+  2. Disabled and guarded the quick reminder controls (`<select>` on Web, `TouchableOpacity` + chevron on Mobile) when `!canManageEvent` / `!canManageDetailEvent`.
+  3. Updated Mobile `buildNextRsvps` optimistic RSVP state to filter only the user's RSVP for the current `occKey` (or legacy `''`) and set `occurrenceDate: occKey`.
+  4. Added defensive `activeCircle?.id === event.circleId` check in `canManageEvent` / `canManageDetailEvent`.
+- **Prompt Summary:** Fix all blocking and minor findings from Bình's follow-up review on PR #213.
+- **Files Affected:**
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (targeted fixes in Web and Mobile event detail components).
+- **Human Modifications:** Directed review fix execution.
+- **Verification Method:** `npx tsc --noEmit -p apps/web/tsconfig.json`, `npx tsc --noEmit -p apps/mobile/tsconfig.json`.
+- **Official Source Checked:** React / React Native / `@circle/shared` types.
+- **Security & License Check:** Preserves `assertCalendarEventEditor` (`403`) on mutations while unblocking per-occurrence RSVP for all Circle members; zero secret leaks.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213

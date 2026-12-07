@@ -3,6 +3,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { Text } from '../ui/UserTypography';
 
 interface MobileChatActivityCardProps {
+  icon?: ViewProps['children'];
   title: string;
   status?: ViewProps['children'];
   children: ViewProps['children'];
@@ -10,6 +11,7 @@ interface MobileChatActivityCardProps {
 }
 
 export function MobileChatActivityCard({
+  icon,
   title,
   status,
   children,
@@ -25,9 +27,12 @@ export function MobileChatActivityCard({
       ]}
     >
       <View style={styles.header}>
-        <Text numberOfLines={2} style={[styles.title, { color: colors.text }]}>
-          {title}
-        </Text>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {icon}
+          <Text numberOfLines={2} style={[styles.title, { color: colors.text, flex: 1 }]}>
+            {title}
+          </Text>
+        </View>
         {status ? <View style={styles.status}>{status}</View> : null}
       </View>
       <View style={styles.content}>{children}</View>

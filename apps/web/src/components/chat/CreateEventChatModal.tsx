@@ -15,6 +15,7 @@ import {
   ChevronDown,
   Loader2,
 } from 'lucide-react';
+import { CalendarEventType } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCreateCalendarEventMutation } from '../../hooks/use-circle-tools';
 import { playMessageSentSound } from '../../utils/sound-effects';
@@ -61,12 +62,14 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
   const [mounted, setMounted] = useState(false);
 
   // Form states matching CircleCalendarView
+  const [calendarType, setCalendarType] = useState<CalendarEventType>(CalendarEventType.EVENT);
+  const [isAllDay, setIsAllDay] = useState(false);
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [startTime, setStartTime] = useState(() => formatToLocalDateTimeInput(new Date(), 6, 0));
   const [endTime, setEndTime] = useState(() => formatToLocalDateTimeInput(new Date(), 23, 59));
-  const [reminderMinutes, setReminderMinutes] = useState('15');
+  const [reminderMinutes, setReminderMinutes] = useState('1440');
 
   const [recurrenceConfig, setRecurrenceConfig] = useState<RecurrenceConfig>(() =>
     createDefaultRecurrenceConfig(new Date())
@@ -87,12 +90,15 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       const now = new Date();
+      const nextHour = Math.min(23, now.getHours() + 1);
+      setCalendarType(CalendarEventType.EVENT);
+      setIsAllDay(false);
       setTitle('');
       setLocation('');
       setDescription('');
-      setStartTime(formatToLocalDateTimeInput(now, 6, 0));
+      setStartTime(formatToLocalDateTimeInput(now, nextHour, 0));
       setEndTime(formatToLocalDateTimeInput(now, 23, 59));
-      setReminderMinutes('15');
+      setReminderMinutes('1440');
       setRecurrenceConfig(createDefaultRecurrenceConfig(now));
       setIsRepeatDropdownOpen(false);
       setIsCustomRecurrenceOpen(false);
@@ -168,33 +174,44 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
 
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setSubmitError('Vui lòng nhập tên sự kiện');
+      setSubmitError(t.collab.calendarTitleRequiredError);
       return;
     }
     if (!startTime) {
-      setSubmitError('Vui lòng chọn thời gian bắt đầu');
-      return;
-    }
-    if (!endTime) {
-      setSubmitError('Vui lòng chọn thời gian kết thúc');
+      setSubmitError(t.collab.calendarTimeRequiredError);
       return;
     }
 
-    const start = new Date(startTime);
+    let start = new Date(startTime);
     if (isNaN(start.getTime())) {
-      setSubmitError('Thời gian bắt đầu không hợp lệ');
+      setSubmitError(t.collab.calendarStartInvalidError);
       return;
     }
 
-    const end = new Date(endTime);
-    if (isNaN(end.getTime())) {
-      setSubmitError('Thời gian kết thúc không hợp lệ');
-      return;
-    }
-
-    if (end.getTime() <= start.getTime()) {
-      setSubmitError('Thời gian kết thúc phải lớn hơn thời gian bắt đầu');
-      return;
+    let end = endTime ? new Date(endTime) : new Date(start.getTime() + 60 * 60 * 1000);
+    if (calendarType === CalendarEventType.REMINDER) {
+      if (start.getTime() <= Date.now()) {
+        setSubmitError(t.collab.reminderMustBeFutureError);
+        return;
+      }
+      end = start;
+    } else {
+      if (isAllDay) {
+        start = new Date(start.getFullYear(), start.getMonth(), start.getDate(), 0, 0, 0, 0);
+        end = new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59, 0);
+      }
+      if (calendarType === CalendarEventType.EVENT && start.getTime() <= Date.now()) {
+        setSubmitError(t.collab.eventMustBeFutureError);
+        return;
+      }
+      if (!endTime || isNaN(end.getTime())) {
+        setSubmitError(t.collab.calendarEndInvalidError);
+        return;
+      }
+      if (end.getTime() <= start.getTime()) {
+        setSubmitError(t.collab.calendarEndAfterStartError);
+        return;
+      }
     }
 
     const finalDesc = serializeRecurrence(recurrenceConfig, description);
@@ -208,12 +225,14 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
     try {
       setIsSubmitting(true);
       const created = await createEventMutation.mutateAsync({
+        eventType: calendarType,
         eventTitle: trimmedTitle,
         startTime: start.toISOString(),
-        endTime: end.toISOString(),
+        endTime: calendarType === CalendarEventType.REMINDER ? undefined : end.toISOString(),
         location: location.trim() || undefined,
         description: finalDesc || undefined,
         reminderTime: reminderIso,
+        isAllDay,
       });
 
       playMessageSentSound();
@@ -274,7 +293,50 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
           onSubmit={handleSubmit}
           className="flex flex-col flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-4 pr-1 pb-2"
         >
-          {/* 1. Tiêu đề sự kiện */}
+          {/* Type Selector (Event / Reminder / Anniversary) */}
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-circle-canvas dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-hairline">
+            {[
+              { type: CalendarEventType.EVENT, label: t.collab.calendarTypeEvent },
+              { type: CalendarEventType.REMINDER, label: t.collab.calendarTypeReminder },
+              { type: CalendarEventType.ANNIVERSARY, label: t.collab.calendarTypeAnniversary },
+            ].map((opt) => (
+              <button
+                key={opt.type}
+                type="button"
+                onClick={() => {
+                  setCalendarType(opt.type);
+                  setSubmitError(null);
+                  if (opt.type === CalendarEventType.ANNIVERSARY) {
+                    setIsAllDay(true);
+                    setReminderMinutes('1440');
+                    const s = startTime ? new Date(startTime) : new Date();
+                    setRecurrenceConfig((prev) => ({
+                      ...prev,
+                      frequency: 'yearly',
+                      yearlyType: 'specific_date',
+                      yearlyDay: s.getDate(),
+                      yearlyMonth: s.getMonth() + 1,
+                    }));
+                  } else if (opt.type === CalendarEventType.REMINDER) {
+                    setIsAllDay(false);
+                    setReminderMinutes('15');
+                  } else {
+                    setIsAllDay(false);
+                    setReminderMinutes('1440');
+                  }
+                }}
+                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  calendarType === opt.type
+                    ? 'bg-white dark:bg-circle-dark-surface text-circle-sage dark:text-circle-dark-primary shadow-2xs border border-circle-hairline/60 dark:border-white/10'
+                    : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* 1. Tiêu đề */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
               {getUiExt(locale).eventTitle}
@@ -284,7 +346,13 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={getUiExt(locale).enterEventTitle}
+              placeholder={
+                calendarType === CalendarEventType.REMINDER
+                  ? t.collab.reminderTitlePlaceholder
+                  : calendarType === CalendarEventType.ANNIVERSARY
+                  ? t.collab.anniversaryTitlePlaceholder
+                  : getUiExt(locale).enterEventTitle
+              }
               autoFocus
               className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 transition-all"
             />
@@ -302,17 +370,68 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
             />
           </div>
 
-          {/* 3. Thời gian Bắt đầu & Kết thúc */}
+          {/* 3. Thời gian theo loại lịch */}
+          {calendarType === CalendarEventType.REMINDER ? (
           <div>
-            <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
-              {getUiExt(locale).eventSchedule}
-            </label>
+            <CustomDateTimePicker
+              required
+              value={startTime}
+              min={formatToLocalDateTimeInput(new Date(), new Date().getHours(), new Date().getMinutes())}
+              onChange={(val) => {
+                setStartTime(val);
+                setEndTime(val);
+              }}
+              placeholder={getUiExt(locale).startDdMmYyyy}
+              align="left"
+            />
+          </div>
+          ) : (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
+                {getUiExt(locale).eventSchedule}
+              </label>
+              <button
+                type="button"
+                onClick={() => setIsAllDay((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted cursor-pointer"
+              >
+                <span>{t.collab.allDay}</span>
+                <span
+                  className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                    isAllDay ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-white/20'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                      isAllDay ? 'translate-x-3.5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <div className="flex-1 min-w-0">
                 <CustomDateTimePicker
+                  dateOnly={isAllDay}
                   required
-                  value={startTime}
+                  value={isAllDay ? (startTime ? startTime.split('T')[0] : '') : startTime}
+                  min={
+                    calendarType === CalendarEventType.EVENT
+                      ? isAllDay
+                        ? formatDateKey(new Date())
+                        : formatToLocalDateTimeInput(new Date(), new Date().getHours(), new Date().getMinutes())
+                      : undefined
+                  }
                   onChange={(val) => {
+                    if (isAllDay) {
+                      if (val) {
+                        setStartTime(`${val}T00:00`);
+                        const endD = endTime ? endTime.split('T')[0] : val;
+                        setEndTime(`${endD < val ? val : endD}T23:59`);
+                      }
+                      return;
+                    }
                     const prevStartDate = startTime ? startTime.split('T')[0] : '';
                     setStartTime(val);
                     if (val) {
@@ -348,7 +467,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
                       }
                     }
                   }}
-                  placeholder={getUiExt(locale).startDdMmYyyy}
+                  placeholder={isAllDay ? 'dd/mm/yyyy' : getUiExt(locale).startDdMmYyyy}
                   align="left"
                 />
               </div>
@@ -359,16 +478,24 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
 
               <div className="flex-1 min-w-0">
                 <CustomDateTimePicker
+                  dateOnly={isAllDay}
                   required
-                  value={endTime}
-                  onChange={(val) => setEndTime(val)}
-                  min={startTime || undefined}
-                  placeholder={getUiExt(locale).endDdMmYyyy}
+                  value={isAllDay ? (endTime ? endTime.split('T')[0] : '') : endTime}
+                  onChange={(val) => {
+                    if (isAllDay) {
+                      if (val) setEndTime(`${val}T23:59`);
+                    } else {
+                      setEndTime(val);
+                    }
+                  }}
+                  min={isAllDay ? (startTime ? startTime.split('T')[0] : undefined) : (startTime || undefined)}
+                  placeholder={isAllDay ? 'dd/mm/yyyy' : getUiExt(locale).endDdMmYyyy}
                   align="right"
                 />
               </div>
             </div>
           </div>
+          )}
 
           {/* 4. Cấu hình Lặp lại (Repeat) */}
           <div>

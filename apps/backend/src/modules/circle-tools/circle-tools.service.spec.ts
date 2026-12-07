@@ -1145,22 +1145,90 @@ describe('CircleToolsService', () => {
       );
     });
 
-    it('should allow creating event in the past when user wants to log past events', async () => {
+    it('should reject creating EVENT in the past', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
       const pastStart = new Date(Date.now() - 3600000).toISOString();
+
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', {
+          eventType: 'EVENT' as any,
+          eventTitle: 'Họp quá khứ',
+          startTime: pastStart,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should create REMINDER in future without location/endTime/RSVP and reject past REMINDER', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      const futureRemind = new Date(Date.now() + 7200000).toISOString();
       mockPrisma.calendarEvent.create.mockResolvedValue({
-        id: 'ev-past',
+        id: 'rem-1',
         circleId: 'circle-1',
-        eventTitle: 'Họp quá khứ',
-        startTime: new Date(pastStart),
-        createdById: 'mem-1',
+        eventType: 'REMINDER',
+        eventTitle: 'Đóng quỹ nhóm',
+        startTime: new Date(futureRemind),
+        endTime: null,
+        reminderTime: new Date(futureRemind),
+        isAllDay: false,
       });
 
       const res = await service.createCalendarEvent('circle-1', 'user-1', {
-        eventTitle: 'Họp quá khứ',
-        startTime: pastStart,
+        eventType: 'REMINDER' as any,
+        eventTitle: 'Đóng quỹ nhóm',
+        startTime: futureRemind,
+        location: 'Phòng B204',
       });
-      expect(res).toBeDefined();
+      expect(res.id).toBe('rem-1');
+      expect(mockPrisma.calendarEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            eventType: 'REMINDER',
+            location: 'Phòng B204',
+            endTime: null,
+            isAllDay: false,
+          }),
+        }),
+      );
+
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', {
+          eventType: 'REMINDER' as any,
+          eventTitle: 'Quá hạn',
+          startTime: new Date(Date.now() - 60000).toISOString(),
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should create ANNIVERSARY as all-day without reminder/location/RSVP and block cancel', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      const annDate = '2025-05-15T00:00:00.000Z';
+      mockPrisma.calendarEvent.create.mockResolvedValue({
+        id: 'ann-1',
+        circleId: 'circle-1',
+        eventType: 'ANNIVERSARY',
+        eventTitle: 'Ngày thành lập nhóm',
+        startTime: new Date(annDate),
+        endTime: null,
+        reminderTime: null,
+        isAllDay: true,
+      });
+
+      const res = await service.createCalendarEvent('circle-1', 'user-1', {
+        eventType: 'ANNIVERSARY' as any,
+        eventTitle: 'Ngày thành lập nhóm',
+        startTime: annDate,
+      });
+      expect(res.id).toBe('ann-1');
+
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'ann-1',
+        circleId: 'circle-1',
+        eventType: 'ANNIVERSARY',
+        createdById: 'mem-1',
+      });
+      await expect(service.cancelCalendarEvent('circle-1', 'ann-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should throw BadRequestException when endTime <= startTime on create', async () => {
@@ -1235,6 +1303,50 @@ describe('CircleToolsService', () => {
       const res = await service.deleteCalendarEvent('circle-1', 'event-1', 'user-1');
       expect(res).toEqual({ success: true });
     });
+
+    it('should forbid non-creator non-owner member and allow circle OWNER to update, cancel, and delete an event', async () => {
+      const otherMember = { id: 'mem-2', circleId: 'circle-1', userId: 'user-2', role: 'MEMBER' };
+      const ownerMember = { id: 'mem-owner', circleId: 'circle-1', userId: 'user-owner', role: 'OWNER' };
+      const futureStart = new Date(Date.now() + 86400000);
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'event-1',
+        circleId: 'circle-1',
+        createdById: 'mem-1',
+        eventType: 'EVENT',
+        startTime: futureStart,
+        isCancelled: false,
+      });
+
+      mockPrisma.circleMember.findUnique.mockResolvedValue(otherMember);
+      await expect(
+        service.updateCalendarEvent('circle-1', 'event-1', 'user-2', { eventTitle: 'Nope' }),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.cancelCalendarEvent('circle-1', 'event-1', 'user-2'),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.deleteCalendarEvent('circle-1', 'event-1', 'user-2'),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.circleMember.findUnique.mockResolvedValue(ownerMember);
+      mockPrisma.calendarEvent.update.mockResolvedValue({
+        id: 'event-1',
+        eventTitle: 'Updated by owner',
+        isCancelled: true,
+      });
+      mockPrisma.calendarEvent.delete.mockResolvedValue({ id: 'event-1' });
+
+      const updated = await service.updateCalendarEvent('circle-1', 'event-1', 'user-owner', {
+        eventTitle: 'Updated by owner',
+      });
+      expect(updated.eventTitle).toBe('Updated by owner');
+
+      const cancelled = await service.cancelCalendarEvent('circle-1', 'event-1', 'user-owner');
+      expect(cancelled.isCancelled).toBe(true);
+
+      const deleted = await service.deleteCalendarEvent('circle-1', 'event-1', 'user-owner');
+      expect(deleted).toEqual({ success: true });
+    });
     it('should respond to event RSVP and broadcast socket event', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
       mockPrisma.calendarEvent.findFirst.mockResolvedValue({
@@ -1283,13 +1395,19 @@ describe('CircleToolsService', () => {
       expect(mockPrisma.calendarEventRsvp.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            eventId_userId: {
+            eventId_userId_occurrenceDate: {
               eventId: 'event-1',
               userId: 'user-1',
+              occurrenceDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
             },
           },
           update: { status: 'YES' },
-          create: { eventId: 'event-1', userId: 'user-1', status: 'YES' },
+          create: {
+            eventId: 'event-1',
+            userId: 'user-1',
+            occurrenceDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+            status: 'YES',
+          },
           include: {
             user: {
               select: {
@@ -1381,6 +1499,129 @@ it('should throw BadRequestException if event has already started when respondin
         service.respondEventRsvp('circle-1', 'event-1', 'user-1', {
           status: 'YES' as any,
         }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should allow RSVP and cancel when event is ongoing (started but not yet ended)', async () => {
+      const startTime = new Date(Date.now() - 3600000);
+      const endTime = new Date(Date.now() + 7200000);
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'event-ongoing',
+        circleId: 'circle-1',
+        createdById: 'mem-1',
+        eventType: 'EVENT',
+        startTime,
+        endTime,
+        isCancelled: false,
+      });
+      const now = new Date();
+      mockPrisma.calendarEventRsvp.upsert.mockResolvedValue({
+        id: 'rsvp-ongoing',
+        eventId: 'event-ongoing',
+        userId: 'user-1',
+        status: 'YES',
+        createdAt: now,
+        updatedAt: now,
+        user: { id: 'user-1', email: 'u1@c.local', profile: { displayName: 'U1', avatarUrl: null } },
+      });
+      mockPrisma.calendarEvent.findUnique.mockResolvedValue({
+        id: 'event-ongoing',
+        circleId: 'circle-1',
+        eventTitle: 'Ongoing Event',
+        startTime,
+        endTime,
+        rsvps: [{ id: 'rsvp-ongoing', userId: 'user-1', status: 'YES', user: { profile: { displayName: 'U1' } } }],
+      });
+      mockPrisma.calendarEvent.update.mockResolvedValue({
+        id: 'event-ongoing',
+        isCancelled: true,
+      });
+
+      const rsvpRes = await service.respondEventRsvp('circle-1', 'event-ongoing', 'user-1', {
+        status: 'YES' as any,
+      });
+      expect(rsvpRes.id).toBe('rsvp-ongoing');
+
+      const cancelRes = await service.cancelCalendarEvent('circle-1', 'event-ongoing', 'user-1');
+      expect(cancelRes.isCancelled).toBe(true);
+    });
+
+    it('should normalize occurrenceDate to event start VN date key for non-recurring events', async () => {
+      const startTime = new Date('2027-03-15T10:00:00.000Z');
+      const endTime = new Date('2027-03-15T12:00:00.000Z');
+      const now = new Date();
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'event-single',
+        circleId: 'circle-1',
+        eventType: 'EVENT',
+        startTime,
+        endTime,
+        description: 'No recurrence',
+        isCancelled: false,
+      });
+      mockPrisma.calendarEventRsvp.upsert.mockResolvedValue({
+        id: 'rsvp-single',
+        eventId: 'event-single',
+        userId: 'user-1',
+        status: 'YES',
+        createdAt: now,
+        updatedAt: now,
+        user: { id: 'user-1', email: 'u1@c.local', profile: { displayName: 'U1', avatarUrl: null } },
+      });
+      mockPrisma.calendarEvent.findUnique.mockResolvedValue({
+        id: 'event-single',
+        circleId: 'circle-1',
+        eventTitle: 'Single Event',
+        startTime,
+        endTime,
+        rsvps: [],
+      });
+
+      await service.respondEventRsvp('circle-1', 'event-single', 'user-1', {
+        status: 'YES' as any,
+        occurrenceDate: '2027-03-20',
+      });
+
+      expect(mockPrisma.calendarEventRsvp.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            eventId_userId_occurrenceDate: {
+              eventId: 'event-single',
+              userId: 'user-1',
+              occurrenceDate: '2027-03-15',
+            },
+          },
+          create: expect.objectContaining({
+            occurrenceDate: '2027-03-15',
+          }),
+        }),
+      );
+    });
+
+    it('should throw BadRequestException if event is cancelled or not EVENT type when responding RSVP', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.calendarEvent.findFirst.mockResolvedValueOnce({
+        id: 'event-cancelled',
+        circleId: 'circle-1',
+        eventType: 'EVENT',
+        isCancelled: true,
+        startTime: new Date(Date.now() + 86400000),
+      });
+      await expect(
+        service.respondEventRsvp('circle-1', 'event-cancelled', 'user-1', { status: 'YES' as any }),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.calendarEvent.findFirst.mockResolvedValueOnce({
+        id: 'rem-1',
+        circleId: 'circle-1',
+        eventType: 'REMINDER',
+        isCancelled: false,
+        startTime: new Date(Date.now() + 86400000),
+      });
+      await expect(
+        service.respondEventRsvp('circle-1', 'rem-1', 'user-1', { status: 'YES' as any }),
       ).rejects.toThrow(BadRequestException);
     });
 

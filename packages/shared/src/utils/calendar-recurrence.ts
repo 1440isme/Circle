@@ -1,11 +1,13 @@
 export interface CalendarEventLike {
   id: string;
+  eventType?: string;
   eventTitle: string;
   description?: string | null;
   location?: string | null;
   startTime: string;
   endTime?: string | null;
   reminderTime?: string | null;
+  isAllDay?: boolean;
   isCancelled?: boolean;
   [key: string]: any;
 }
@@ -115,6 +117,11 @@ export const formatDateKey = (d: Date): string => {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 };
 
+export const toVnDateKey = (d: Date): string => {
+  const vn = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+  return `${vn.getUTCFullYear()}-${pad2(vn.getUTCMonth() + 1)}-${pad2(vn.getUTCDate())}`;
+};
+
 export const parseDateKey = (key: string): Date => {
   const parts = key.split('-').map(Number);
   const y = parts[0] ?? 1970;
@@ -133,12 +140,17 @@ export const getDefaultWeeklyDays = (start: Date, _end?: Date): number[] => {
 };
 
 export const getNthOrderFromDate = (d: Date): NthWeekdayOrder => {
+  const nextWeek = new Date(d);
+  nextWeek.setDate(d.getDate() + 7);
+  if (nextWeek.getMonth() !== d.getMonth() || nextWeek.getFullYear() !== d.getFullYear()) {
+    return 'last';
+  }
+
   const day = d.getDate();
   if (day <= 7) return 'first';
   if (day <= 14) return 'second';
   if (day <= 21) return 'third';
-  if (day <= 28) return 'fourth';
-  return 'last';
+  return 'fourth';
 };
 
 export const formatRecurrenceSummary = (
@@ -886,6 +898,10 @@ export function doesRuleMatchDate(
   }
 
   if (frequency === 'weekly') {
+    if (dayStartTime < baseStartDayTime) {
+      return false;
+    }
+
     const targetWeekday = targetDate.getDay() === 0 ? 7 : targetDate.getDay();
     const baseWk = baseStartDate.getDay() === 0 ? 7 : baseStartDate.getDay();
     const allowedDays = rule.weeklyDays && rule.weeklyDays.length > 0 ? rule.weeklyDays : [baseWk];
@@ -921,7 +937,9 @@ export function doesRuleMatchDate(
 
     if (rule.monthlyType === 'day_of_month') {
       const neededDay = rule.monthlyDay || baseStartDate.getDate();
-      return targetD === neededDay;
+      const daysInTargetMonth = new Date(targetY, targetM + 1, 0).getDate();
+      const effectiveDay = Math.min(neededDay, daysInTargetMonth);
+      return targetD === effectiveDay;
     }
 
     const neededWk = rule.monthlyNthWeekday || (baseStartDate.getDay() === 0 ? 7 : baseStartDate.getDay());

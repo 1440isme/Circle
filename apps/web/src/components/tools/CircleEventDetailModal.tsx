@@ -18,8 +18,9 @@ import {
   Check,
     AlignLeft,
   Loader2,
+  Sparkles,
 } from 'lucide-react';
-import { CalendarEventEntity, EventRsvpStatus } from '@circle/types';
+import { CalendarEventEntity, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import {
   parseEventRecurrence,
@@ -34,6 +35,7 @@ import {
   getActiveStageForDate,
   getNthOrderFromDate, locales, getUiExt } from '@circle/shared';
 import { useAuth } from '../../context/AuthContext';
+import { useCircleStore } from '../../stores/circle.store';
 import { Avatar } from '../ui/Avatar';
 import {
   useRespondEventRsvpMutation,
@@ -67,6 +69,13 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   onShareToChat,
 }) => {
   const { user } = useAuth();
+  const activeCircle = useCircleStore((s) => s.activeCircle);
+  const canManageEvent = Boolean(
+    event &&
+      (event.creator?.userId === user?.id ||
+        event.createdById === user?.id ||
+        (activeCircle?.id === event.circleId && activeCircle?.role === 'OWNER')),
+  );
   const locale = useLanguageStore((s) => s.locale);
   const [currentOccDate, setCurrentOccDate] = useState<Date>(() => occurrenceDate || new Date());
   
@@ -114,6 +123,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
 
   if (!isOpen || !event) return null;
 
+  const eventType = ((event as any).eventType || CalendarEventType.EVENT) as CalendarEventType;
   const { cleanDesc, recurrenceConfig } = parseEventRecurrence(event.description);
   const isThisOccurrenceCancelled = isEventCancelledOnDate(event, currentOccDate);
   const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
@@ -127,8 +137,9 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   const occStartDate = new Date(currentOccDate);
   occStartDate.setHours(evStart.getHours(), evStart.getMinutes(), 0, 0);
 
-  const diffMs = evEnd ? evEnd.getTime() - evStart.getTime() : 3600000;
+  const diffMs = evEnd ? evEnd.getTime() - evStart.getTime() : 0;
   const occEndDate = new Date(occStartDate.getTime() + Math.max(0, diffMs));
+  const isOccEnded = occEndDate.getTime() <= Date.now();
 
   const isSameDay =
     occStartDate.getFullYear() === occEndDate.getFullYear() &&
@@ -194,7 +205,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
 
   // When user picks an option in the Reminder dropdown: ask confirmation/scope first
   const handleReminderSelectChange = (newVal: string) => {
-    if (isThisOccurrenceCancelled || isUpdatingReminder) return;
+    if (!canManageEvent || isThisOccurrenceCancelled || isUpdatingReminder) return;
     if (newVal === currentReminderValue) return;
 
     setPendingReminderValue(newVal);
@@ -278,8 +289,10 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   // Location parsing
   const parsedLocation = currentLocation ? parseEventLocation(currentLocation) : null;
 
-  // RSVP statistics
-  const rsvps = event.rsvps || [];
+  // RSVP statistics (per occurrence)
+  const rsvps = (event.rsvps || []).filter(
+    (r) => !r.occurrenceDate || r.occurrenceDate === currentOccKey,
+  );
   const myRsvp = rsvps.find((r) => r.userId === user?.id)?.status;
   const yesRsvps = rsvps.filter((r) => r.status === EventRsvpStatus.YES);
   const maybeRsvps = rsvps.filter((r) => r.status === EventRsvpStatus.MAYBE);
@@ -287,13 +300,13 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   const totalRsvps = rsvps.length;
 
   const handleVote = (status: EventRsvpStatus) => {
-    if (isThisOccurrenceCancelled || rsvpMutation.isPending) return;
-    rsvpMutation.mutate({ eventId: event.id, status });
+    if (eventType !== CalendarEventType.EVENT || isThisOccurrenceCancelled || isOccEnded || rsvpMutation.isPending) return;
+    rsvpMutation.mutate({ eventId: event.id, status, occurrenceDate: currentOccKey });
   };
 
   // Click chọn phương án bình chọn: Nếu là sự kiện lặp lại thì hỏi scope trước
   const handleVoteOptionClick = (status: EventRsvpStatus) => {
-    if (isThisOccurrenceCancelled || rsvpMutation.isPending) return;
+    if (eventType !== CalendarEventType.EVENT || isThisOccurrenceCancelled || isOccEnded || rsvpMutation.isPending) return;
     setShowPollModal(false);
     if (isRecurring) {
       setPendingPollStatus(status);
@@ -303,36 +316,14 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
     }
   };
 
-  const handleApplyPollScope = async (scope: 'this' | 'future' | 'all') => {
+  const handleApplyPollScope = async (_scope: 'this' | 'future' | 'all') => {
     const status = pendingPollStatus;
     if (!status) return;
 
     setShowPollScopeModal(false);
 
     try {
-      if (isRecurring && scope === 'this') {
-        const occKey = formatDateKey(currentOccDate);
-        const exceptions = { ...(recurrenceConfig?.exceptions || {}) };
-        exceptions[occKey] = {
-          ...(exceptions[occKey] || { originalDate: occKey }),
-        };
-        const updatedParentRecurrence: RecurrenceConfig = {
-          ...(recurrenceConfig!),
-          exceptions,
-        };
-        const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
-
-        await updateMutation.mutateAsync({
-          eventId: event.id,
-          input: {
-            description: updatedParentDesc,
-          },
-        });
-
-        await rsvpMutation.mutateAsync({ eventId: event.id, status });
-      } else {
-        await rsvpMutation.mutateAsync({ eventId: event.id, status });
-      }
+      await rsvpMutation.mutateAsync({ eventId: event.id, status, occurrenceDate: currentOccKey });
     } catch (err: any) {
       console.warn('Failed to apply poll vote scope:', err);
     } finally {
@@ -429,45 +420,57 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             </button>
           )}
 
-          {(event.createdById === user?.id || event.creator?.userId === user?.id) && (
-            <button
-              type="button"
-              onClick={() => onEdit(event, currentOccDate)}
-              title={getUiExt(locale).editEvent}
-              className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary transition-all active:scale-95 cursor-pointer"
-            >
-              <Pencil className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted" />
-            </button>
-          )}
+          {canManageEvent && (
+            <>
+              {(eventType !== CalendarEventType.EVENT || isRecurring || !isOccEnded) && (
+                <button
+                  type="button"
+                  onClick={() => onEdit(event, currentOccDate)}
+                  title={
+                    eventType === CalendarEventType.REMINDER
+                      ? locales[locale].collab.editReminderTitle
+                      : eventType === CalendarEventType.ANNIVERSARY
+                      ? locales[locale].collab.editAnniversaryTitle
+                      : locales[locale].collab.editEventTitle
+                  }
+                  className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary transition-all active:scale-95 cursor-pointer"
+                >
+                  <Pencil className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted" />
+                </button>
+              )}
 
-          {isThisOccurrenceCancelled ? (
-            <button
-              type="button"
-              onClick={() => onRestore(event, currentOccDate)}
-              title={getUiExt(locale).restoreEvent}
-              className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-emerald-600 transition-all active:scale-95 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onCancel(event, currentOccDate)}
-              title={getUiExt(locale).cancelThisOccurrence}
-              className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-amber-600 transition-all active:scale-95 cursor-pointer"
-            >
-              <Ban className="w-4 h-4" />
-            </button>
-          )}
+              {eventType === CalendarEventType.EVENT && !isOccEnded && (
+                isThisOccurrenceCancelled ? (
+                  <button
+                    type="button"
+                    onClick={() => onRestore(event, currentOccDate)}
+                    title={getUiExt(locale).restoreEvent}
+                    className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-emerald-600 transition-all active:scale-95 cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onCancel(event, currentOccDate)}
+                    title={getUiExt(locale).cancelThisOccurrence}
+                    className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-amber-600 transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Ban className="w-4 h-4" />
+                  </button>
+                )
+              )}
 
-          <button
-            type="button"
-            onClick={() => onDelete(event, currentOccDate)}
-            title={getUiExt(locale).deleteEvent}
-            className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-rose-50 dark:hover:bg-rose-950/40 text-circle-slate hover:text-rose-600 transition-all active:scale-95 cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+              <button
+                type="button"
+                onClick={() => onDelete(event, currentOccDate)}
+                title={getUiExt(locale).deleteEvent}
+                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-rose-50 dark:hover:bg-rose-950/40 text-circle-slate hover:text-rose-600 transition-all active:scale-95 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -487,13 +490,22 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
         {/* Tiêu đề & Trạng thái */}
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-3">
-            <h2
-              className={`text-xl sm:text-2xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text leading-snug ${
-                isThisOccurrenceCancelled ? 'line-through opacity-70 text-rose-700 dark:text-rose-400' : ''
-              }`}
-            >
-              {currentTitle}
-            </h2>
+            <div className="flex items-center gap-2 min-w-0">
+              {eventType === CalendarEventType.REMINDER ? (
+                <Bell className="h-5 w-5 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+              ) : eventType === CalendarEventType.ANNIVERSARY ? (
+                <Sparkles className="h-5 w-5 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+              ) : (
+                <CalendarIcon className="h-5 w-5 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+              )}
+              <h2
+                className={`text-xl sm:text-2xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text leading-snug ${
+                  isThisOccurrenceCancelled ? 'line-through opacity-70 text-rose-700 dark:text-rose-400' : ''
+                }`}
+              >
+                {currentTitle}
+              </h2>
+            </div>
             {isThisOccurrenceCancelled && (
               <span className="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                 Đã hủy
@@ -507,13 +519,31 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 <Ban className="h-4 w-4 shrink-0" />
                 <span>Lịch hẹn này đã bị hủy trên lịch nhóm.</span>
               </div>
-              <button
-                type="button"
-                onClick={() => onRestore(event, currentOccDate)}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
-              >
-                Khôi phục
-              </button>
+              {canManageEvent && (
+                <button
+                  type="button"
+                  onClick={() => onRestore(event, currentOccDate)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
+                >
+                  Khôi phục
+                </button>
+              )}
+            </div>
+          )}
+
+          {event.creator?.user && (
+            <div className="flex items-center gap-2 text-xs text-circle-slate dark:text-circle-dark-muted">
+              <Avatar
+                src={event.creator.user.profile?.avatarUrl}
+                name={event.creator.user.profile?.displayName || getUiExt(locale).member}
+                size={20}
+              />
+              <span>
+                {locales[locale].collab.calendarCreatorLabel.replace(
+                  '{name}',
+                  event.creator.user.profile?.displayName || getUiExt(locale).member,
+                )}
+              </span>
             </div>
           )}
         </div>
@@ -617,7 +647,8 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           </div>
         )}
 
-        {/* 4. Hàng Người tham gia (Tách biệt: Nhấn vào xem danh sách phản hồi, nhấn nút bên phải để mở bình chọn) */}
+        {/* 4. Hàng Người tham gia (Chỉ dành cho Sự kiện) */}
+        {eventType === CalendarEventType.EVENT && (
         <div className="flex items-center justify-between gap-4 pt-4 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60">
           {/* Cụm thông tin & Avatar: Nhấn vào để mở Popup Danh sách người tham gia (3 Tabs) */}
           <div
@@ -680,7 +711,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           {/* Nút bấm mở Modal Bình chọn tham gia riêng biệt */}
           <button
             type="button"
-            disabled={isThisOccurrenceCancelled}
+            disabled={isThisOccurrenceCancelled || isOccEnded}
             onClick={() => setShowPollModal(true)}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer shrink-0 active:scale-95 disabled:opacity-50 ${
               myRsvp
@@ -704,8 +735,9 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             <ChevronRight className="h-3.5 w-3.5 opacity-80" />
           </button>
         </div>
+        )}
 
-        {/* 5. Hàng Nhắc nhở (Icon Bell - Select nằm bên phải luôn, hỏi xác nhận cập nhật như lưu chỉnh sửa) */}
+        {/* 5. Hàng Nhắc nhở */}
         <div className="flex items-center justify-between gap-4 pt-4 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60">
           <div className="flex items-center gap-3 min-w-0">
             <div className="h-9 w-9 rounded-xl bg-circle-primary/10 flex items-center justify-center text-circle-sage dark:text-circle-dark-primary shrink-0">
@@ -725,7 +757,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             )}
             <select
               value={currentReminderValue}
-              disabled={isThisOccurrenceCancelled || isUpdatingReminder}
+              disabled={!canManageEvent || isThisOccurrenceCancelled || isUpdatingReminder}
               onChange={(e) => handleReminderSelectChange(e.target.value)}
               className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-surface px-3 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text focus:outline-none focus:ring-1 focus:ring-circle-primary cursor-pointer disabled:opacity-50"
             >
@@ -829,7 +861,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   <button
                     key={opt.status}
                     type="button"
-                    disabled={isThisOccurrenceCancelled || rsvpMutation.isPending}
+                    disabled={isThisOccurrenceCancelled || isOccEnded || rsvpMutation.isPending}
                     onClick={() => handleVoteOptionClick(opt.status)}
                     className={`relative overflow-hidden w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer active:scale-98 ${
                       isSelected ? opt.activeBg : opt.inactiveBg

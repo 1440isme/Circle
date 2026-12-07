@@ -24,6 +24,7 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  Sparkles,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { getSocket } from '../../services/socket';
@@ -35,7 +36,7 @@ import {
   updateCalendarEventApi,
 } from '../../services/circle-tools.service';
 import { useCalendarEventDetailQuery } from '../../hooks/use-circle-queries';
-import { EventRsvpStatus, CollabActivityEntry } from '@circle/types';
+import { CalendarEventType, EventRsvpStatus, CollabActivityEntry } from '@circle/types';
 import { MOBILE_PALETTE } from '../../constants/theme';
 
 import {
@@ -63,6 +64,8 @@ interface CalendarEmbedData {
   lastActorUserId?: string;
   lastRsvpStatus?: EventRsvpStatus;
   isCancelled?: boolean;
+  eventType?: CalendarEventType;
+  isAllDay?: boolean;
   activity?: CollabActivityEntry[];
   rsvps?:
     | {
@@ -412,9 +415,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     data?.isCancelled || data?.action === 'CANCELLED' || data?.action === 'DELETED'
   );
   const isStarted = startDate.getTime() <= Date.now();
-  const isEnded = Boolean(endDate && endDate.getTime() < Date.now());
+  const isEnded = (endDate ? endDate.getTime() : startDate.getTime()) <= Date.now();
   const isHappeningNow = !isCancelled && !isEnded && isStarted;
-  const isLocked = isStarted || isCancelled;
+  const isLocked = isEnded || isCancelled;
 
   const myRsvp = useMemo(() => {
     const found = rsvps?.userRsvps?.find(
@@ -455,7 +458,10 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     });
 
     try {
-      await respondCalendarEventRsvpApi(circleId, eventId, { status });
+      await respondCalendarEventRsvpApi(circleId, eventId, {
+        status,
+        occurrenceDate: formatDateKey(startDate),
+      });
     } catch (err) {
       console.warn('Failed to update RSVP on mobile:', err);
     } finally {
@@ -874,6 +880,15 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   return (
     <View style={styles.outerContainer}>
       <MobileChatActivityCard
+        icon={
+          (data?.eventType || CalendarEventType.EVENT) === CalendarEventType.REMINDER ? (
+            <Bell size={15} color={effectiveColors.primary || MOBILE_PALETTE.primary} />
+          ) : (data?.eventType || CalendarEventType.EVENT) === CalendarEventType.ANNIVERSARY ? (
+            <Sparkles size={15} color={effectiveColors.primary || MOBILE_PALETTE.primary} />
+          ) : (
+            <CalendarDays size={15} color={effectiveColors.primary || MOBILE_PALETTE.primary} />
+          )
+        }
         title={eventTitle}
         status={eventStatus}
         footer={activityLogs}
@@ -921,8 +936,8 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           ) : null}
         </View>
 
-        {/* Participants Avatars Stack */}
-        {yesUsers.length > 0 && (
+        {/* Participants Avatars Stack (Chỉ cho Sự kiện) */}
+        {(data?.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && yesUsers.length > 0 && (
           <View style={styles.avatarStackRow}>
             {yesUsers.slice(0, 5).map((p, idx) => (
               <Avatar
@@ -945,8 +960,8 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           </View>
         )}
 
-        {/* Quick 3 RSVP Options Buttons */}
-        {!isCancelled && !isEnded && (
+        {/* Quick 3 RSVP Options Buttons (Only for EVENT) */}
+        {(data?.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && !isCancelled && !isEnded && (
           <View style={styles.quickRsvpRow}>
             <TouchableOpacity
               activeOpacity={0.7}

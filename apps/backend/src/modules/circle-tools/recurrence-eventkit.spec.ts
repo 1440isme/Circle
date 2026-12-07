@@ -16,6 +16,8 @@ import {
   buildMonthEventsMap,
   getNextOrPrevOccurrence,
   formatRecurrenceSummary,
+  getNthOrderFromDate,
+  doesRuleMatchDate,
 } from '@circle/shared';
 import { CalendarEventEntity } from '@circle/types';
 
@@ -1767,5 +1769,151 @@ describe('Apple EventKit Recurring Events Architecture (10 Mandatory Scenarios)'
     const stageAt23 = getActiveStageForDate(activeConfig.stages, '2026-11-23', parseDateKey('2026-11-23'));
     expect(stageAt23?.frequency).toBe('monthly');
     expect(formatRecurrenceSummary(stageAt23 as any)).toBe('Hằng tháng');
+  });
+});
+
+describe('getNthOrderFromDate — nth_weekday ordering', () => {
+  it('detects last occurrence of a weekday even when day <= 28 (month & year transitions)', () => {
+    // Monday 25/01/2027 -> +7 days is 01/02/2027 (month transition) -> last
+    expect(getNthOrderFromDate(parseDateKey('2027-01-25'))).toBe('last');
+    // Monday 22/03/2027 -> +7 days is 29/03/2027 (same month) -> fourth
+    expect(getNthOrderFromDate(parseDateKey('2027-03-22'))).toBe('fourth');
+    // Monday 29/03/2027 -> +7 days is 05/04/2027 (month transition) -> last
+    expect(getNthOrderFromDate(parseDateKey('2027-03-29'))).toBe('last');
+    // Sunday 28/02/2027 -> +7 days is 07/03/2027 (month transition) -> last
+    expect(getNthOrderFromDate(parseDateKey('2027-02-28'))).toBe('last');
+    // Monday 01/03/2027 -> +7 days is 08/03/2027 (same month) -> first
+    expect(getNthOrderFromDate(parseDateKey('2027-03-01'))).toBe('first');
+  });
+
+  it('handles year boundary transitions and preserves first-fourth ordering without mutating input', () => {
+    const dec25 = parseDateKey('2026-12-25'); // +7 days -> 01/01/2027 (year transition)
+    const beforeTime = dec25.getTime();
+    expect(getNthOrderFromDate(dec25)).toBe('last');
+    expect(dec25.getTime()).toBe(beforeTime);
+
+    expect(getNthOrderFromDate(parseDateKey('2026-12-31'))).toBe('last');
+    expect(getNthOrderFromDate(parseDateKey('2026-12-24'))).toBe('fourth');
+    expect(getNthOrderFromDate(parseDateKey('2026-12-17'))).toBe('third');
+    expect(getNthOrderFromDate(parseDateKey('2026-12-10'))).toBe('second');
+    expect(getNthOrderFromDate(parseDateKey('2026-12-03'))).toBe('first');
+  });
+});
+
+describe('doesRuleMatchDate — weekly start date & weekday matching', () => {
+  // Base start: Wednesday 2027-03-10 at 23:30:00 local time
+  const baseStart = new Date(2027, 2, 10, 23, 30, 0, 0);
+  const weeklyRule = {
+    frequency: 'weekly' as const,
+    interval: 1,
+    weeklyDays: [3, 5], // Wednesday (3) and Friday (5)
+    isCustom: false,
+  };
+  const customWeeklyRule = {
+    ...weeklyRule,
+    isCustom: true,
+  };
+
+  it('returns false when targetDate is before baseStartDate even if weekday matches', () => {
+    // Wednesday 2027-03-03 (same weekday 3, one week before baseStart)
+    const beforeSameWeekday = new Date(2027, 2, 3, 12, 0, 0, 0);
+    expect(doesRuleMatchDate(weeklyRule, baseStart, beforeSameWeekday)).toBe(false);
+    expect(doesRuleMatchDate(customWeeklyRule, baseStart, beforeSameWeekday)).toBe(false);
+  });
+
+  it('returns true on baseStartDate when its weekday is selected regardless of time-of-day', () => {
+    // Same calendar day 2027-03-10 at 00:15:00 (earlier time than baseStart 23:30:00)
+    const sameDayEarlierTime = new Date(2027, 2, 10, 0, 15, 0, 0);
+    expect(doesRuleMatchDate(weeklyRule, baseStart, sameDayEarlierTime)).toBe(true);
+    expect(doesRuleMatchDate(customWeeklyRule, baseStart, sameDayEarlierTime)).toBe(true);
+  });
+
+  it('returns true after baseStartDate when weekday matches, and false when weekday does not match', () => {
+    // Friday 2027-03-12 (after baseStart, weekday 5 is in weeklyDays)
+    const afterMatching = new Date(2027, 2, 12, 9, 0, 0, 0);
+    expect(doesRuleMatchDate(weeklyRule, baseStart, afterMatching)).toBe(true);
+    expect(doesRuleMatchDate(customWeeklyRule, baseStart, afterMatching)).toBe(true);
+
+    // Thursday 2027-03-11 (after baseStart, weekday 4 is NOT in weeklyDays)
+    const afterNonMatching = new Date(2027, 2, 11, 9, 0, 0, 0);
+    expect(doesRuleMatchDate(weeklyRule, baseStart, afterNonMatching)).toBe(false);
+    expect(doesRuleMatchDate(customWeeklyRule, baseStart, afterNonMatching)).toBe(false);
+  });
+
+  it('preserves weekly interval > 1 behavior', () => {
+    const biweeklyRule = {
+      frequency: 'weekly' as const,
+      interval: 2,
+      weeklyDays: [3], // Wednesday every 2 weeks from 2027-03-10
+      isCustom: true,
+    };
+
+    expect(doesRuleMatchDate(biweeklyRule, baseStart, new Date(2027, 2, 10, 8, 0, 0, 0))).toBe(true);
+    expect(doesRuleMatchDate(biweeklyRule, baseStart, new Date(2027, 2, 17, 8, 0, 0, 0))).toBe(false);
+    expect(doesRuleMatchDate(biweeklyRule, baseStart, new Date(2027, 2, 24, 8, 0, 0, 0))).toBe(true);
+    expect(doesRuleMatchDate(biweeklyRule, baseStart, new Date(2027, 1, 24, 8, 0, 0, 0))).toBe(false);
+  });
+});
+
+describe('doesRuleMatchDate — monthly day_of_month end-of-month clamping', () => {
+  it('clamps monthlyDay = 31 without drifting across 31/01 -> 28/02 -> 31/03 -> 30/04 -> 31/05', () => {
+    const baseStart = parseDateKey('2027-01-31');
+    const rule = {
+      frequency: 'monthly' as const,
+      interval: 1,
+      monthlyType: 'day_of_month' as const,
+      monthlyDay: 31,
+    };
+
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2027-01-31'))).toBe(true);
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2027-02-28'))).toBe(true);
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2027-03-28'))).toBe(false);
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2027-03-31'))).toBe(true);
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2027-04-30'))).toBe(true);
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2027-05-30'))).toBe(false);
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2027-05-31'))).toBe(true);
+
+    // Leap year 2028: February clamps to 29, then March returns to 31
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2028-02-28'))).toBe(false);
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2028-02-29'))).toBe(true);
+    expect(doesRuleMatchDate(rule, baseStart, parseDateKey('2028-03-31'))).toBe(true);
+  });
+
+  it('clamps monthlyDay = 30 and 29 properly in non-leap and leap years', () => {
+    const baseStart30 = parseDateKey('2027-01-30');
+    const rule30 = {
+      frequency: 'monthly' as const,
+      interval: 1,
+      monthlyType: 'day_of_month' as const,
+      monthlyDay: 30,
+    };
+    expect(doesRuleMatchDate(rule30, baseStart30, parseDateKey('2027-02-28'))).toBe(true);
+    expect(doesRuleMatchDate(rule30, baseStart30, parseDateKey('2028-02-29'))).toBe(true);
+    expect(doesRuleMatchDate(rule30, baseStart30, parseDateKey('2027-04-30'))).toBe(true);
+
+    const baseStart29 = parseDateKey('2027-01-29');
+    const rule29 = {
+      frequency: 'monthly' as const,
+      interval: 1,
+      monthlyType: 'day_of_month' as const,
+      monthlyDay: 29,
+    };
+    expect(doesRuleMatchDate(rule29, baseStart29, parseDateKey('2027-02-28'))).toBe(true);
+    expect(doesRuleMatchDate(rule29, baseStart29, parseDateKey('2028-02-28'))).toBe(false);
+    expect(doesRuleMatchDate(rule29, baseStart29, parseDateKey('2028-02-29'))).toBe(true);
+  });
+
+  it('preserves interval > 1 for monthly day_of_month', () => {
+    const baseStart = parseDateKey('2027-01-31');
+    const biMonthlyRule = {
+      frequency: 'monthly' as const,
+      interval: 2,
+      monthlyType: 'day_of_month' as const,
+      monthlyDay: 31,
+    };
+    expect(doesRuleMatchDate(biMonthlyRule, baseStart, parseDateKey('2027-02-28'))).toBe(false);
+    expect(doesRuleMatchDate(biMonthlyRule, baseStart, parseDateKey('2027-03-31'))).toBe(true);
+    expect(doesRuleMatchDate(biMonthlyRule, baseStart, parseDateKey('2027-04-30'))).toBe(false);
+    expect(doesRuleMatchDate(biMonthlyRule, baseStart, parseDateKey('2027-05-31'))).toBe(true);
   });
 });
