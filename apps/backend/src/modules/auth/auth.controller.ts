@@ -8,13 +8,16 @@ import {
   HttpCode,
   HttpStatus,
   Ip,
+  Optional,
   Param,
   Patch,
   Post,
   Query,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { PrismaService } from '../../database/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -28,12 +31,15 @@ import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { ApiResponse, AuthResponseData, AuthUserData, PublicUserEntity, SessionEntity } from '@circle/types';
+import { ApiResponse, AuthResponseData, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
 import { createAuthSchemas, resolveLocale } from '@circle/shared';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    @Optional() private readonly prisma?: PrismaService,
+  ) {}
 
   @Public()
   @Post('register')
@@ -216,10 +222,33 @@ export class AuthController {
   async getCurrentUser(
     @CurrentUser() user: AuthUserData,
   ): Promise<ApiResponse<AuthUserData>> {
+    let data = user;
+    if (this.prisma?.user?.findUnique) {
+      const dbUser = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        include: { profile: true },
+      });
+      if (!dbUser || !dbUser.isActivated || dbUser.deletedAt || dbUser.suspendedAt) {
+        throw new UnauthorizedException('User account is inactive or not found');
+      }
+      data = {
+        id: dbUser.id,
+        email: dbUser.email,
+        globalRole: dbUser.globalRole as GlobalRole,
+        profile: dbUser.profile
+          ? {
+              ...dbUser.profile,
+              dateOfBirth: dbUser.profile.dateOfBirth?.toISOString() || null,
+              updatedAt: dbUser.profile.updatedAt.toISOString(),
+            }
+          : null,
+      };
+    }
+
     return {
       success: true,
       statusCode: HttpStatus.OK,
-      data: user,
+      data,
       timestamp: new Date().toISOString(),
     };
   }

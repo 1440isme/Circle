@@ -37,4 +37,36 @@ describe('AuthController', () => {
     expect((await ctrl.revokeOtherSessions('u1', 'rt', 'en')).message).toBe('revoked');
     expect((await ctrl.revokeSession('u1', 's1', 'en')).message).toBe('revoked one');
   });
+
+  it('loads user profile from Prisma in GET /auth/me when PrismaService is provided', async () => {
+    const prisma: any = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'u1',
+          email: 'u1@circle.app',
+          globalRole: 'USER',
+          isActivated: true,
+          deletedAt: null,
+          suspendedAt: null,
+          profile: {
+            id: 'p1',
+            userId: 'u1',
+            displayName: 'Binh',
+            handle: 'binh',
+            avatarUrl: null,
+            bio: null,
+            dateOfBirth: null,
+            updatedAt: new Date('2026-10-01T00:00:00.000Z'),
+          },
+        }),
+      },
+    };
+    const ctrl = new AuthController({} as any, prisma);
+    const res = await ctrl.getCurrentUser({ id: 'u1', email: 'u1@circle.app', globalRole: 'USER' } as any);
+    expect(res.data.profile?.displayName).toBe('Binh');
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'u1' },
+      include: { profile: true },
+    });
+  });
 });

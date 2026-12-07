@@ -31,6 +31,7 @@ describe('ChatService — Module 4 Realtime Group Messaging', () => {
       findMany: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
+      count: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
@@ -562,8 +563,8 @@ describe('ChatService — Module 4 Realtime Group Messaging', () => {
     });
   });
 
-  describe('searchMessages (CHT-17)', () => {
-    it('TC-CHAT-019: should search messages containing query in channel', async () => {
+  describe('searchMessages (CHT-17, L1)', () => {
+    it('TC-CHAT-019: should search messages containing query in channel with DB-level exclusions and pagination', async () => {
       mockPrisma.channel.findUnique.mockResolvedValue(mockChannel);
       mockPrisma.circleMember.findUnique.mockResolvedValue(mockMember);
 
@@ -579,20 +580,122 @@ describe('ChatService — Module 4 Realtime Group Messaging', () => {
           deletedAt: null,
           sender: mockMember,
         },
+        {
+          id: 'msg-search-2',
+          channelId: 'channel-1',
+          memberId: 'member-1',
+          type: MessageType.TEXT,
+          content: 'Báo cáo đồ án',
+          sentAt: new Date(),
+          updatedAt: new Date(),
+          deletedAt: null,
+          sender: mockMember,
+        },
       ]);
+      mockPrisma.message.count.mockResolvedValue(5);
 
-      const res = await service.searchMessages('user-1', 'channel-1', { q: 'đồ án' }, 'vi');
+      const res = await service.searchMessages('user-1', 'channel-1', { q: 'đồ án', limit: 1, cursor: 'cursor-0' }, 'vi');
 
       expect(res.success).toBe(true);
       expect(res.data.messages).toHaveLength(1);
+      expect(res.data.items).toHaveLength(1);
+      expect(res.data.hasMore).toBe(true);
+      expect(res.data.nextCursor).toBe('msg-search-1');
+      expect(res.data.total).toBe(5);
       expect(res.data.messages[0]!.content).toContain('đồ án');
+      expect(res.data.messages[0]!.sender?.user?.email).toBeUndefined();
+      expect(res.data.messages[0]!.sender?.user?.profile?.bio).toBeUndefined();
+      expect(res.data.messages[0]!.sender?.user?.profile?.dateOfBirth).toBeUndefined();
+      expect(res.data.messages[0]!.receipts).toBeUndefined();
       expect(mockPrisma.message.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          take: 2,
+          skip: 1,
+          cursor: { id: 'cursor-0' },
           where: expect.objectContaining({
-            NOT: { content: { startsWith: '[CALL_SUMMARY]:' } },
+            NOT: expect.arrayContaining([
+              { content: { startsWith: '[CALL_SUMMARY]:' } },
+              { content: { startsWith: '[GROUP_POLL]:' } },
+            ]),
           }),
         }),
       );
+    });
+  });
+
+  describe('G2/G3/G4 optimizations', () => {
+    it('G2: uses CirclesService.getCachedMemberRole negative cache and Redis member meta without DB queries', async () => {
+      const mockRedis = { get: jest.fn(), set: jest.fn(), del: jest.fn() };
+      const mockCircles = { getCachedMemberRole: jest.fn() };
+      const cachedService = new ChatService(
+        mockPrisma as any,
+        mockGateway as any,
+        undefined,
+        mockRedis as any,
+        mockCircles as any,
+      );
+
+      mockCircles.getCachedMemberRole.mockResolvedValueOnce(null);
+      await expect(cachedService.ensureCircleMembership('outsider', 'circle-1', 'vi')).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.circleMember.findUnique).not.toHaveBeenCalled();
+
+      mockCircles.getCachedMemberRole.mockResolvedValueOnce(MemberRole.MEMBER);
+      mockRedis.get.mockResolvedValueOnce(JSON.stringify({
+        id: 'member-1',
+        circleId: 'circle-1',
+        userId: 'user-1',
+        role: MemberRole.MEMBER,
+        status: 'ACTIVE',
+        clearedChatAt: null,
+      }));
+
+      const member = await cachedService.ensureCircleMembership('user-1', 'circle-1', 'vi');
+      expect(member.id).toBe('member-1');
+      expect(mockPrisma.circleMember.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('G3/G4: decouples notifyCircle from sendMessage and strips sensitive sender fields + duplicate receipts', async () => {
+      let resolveNotify!: () => void;
+      const pendingNotify = new Promise<void>((resolve) => {
+        resolveNotify = resolve;
+      });
+      const mockNotify = { notifyCircle: jest.fn().mockReturnValue(pendingNotify) };
+      const asyncService = new ChatService(mockPrisma as any, mockGateway as any, mockNotify as any);
+      mockPrisma.channel.findUnique.mockResolvedValue(mockChannel);
+      mockPrisma.circleMember.findUnique.mockResolvedValue(mockMember);
+      mockPrisma.message.create.mockResolvedValue({
+        id: 'msg-g3',
+        channelId: 'channel-1',
+        memberId: 'member-1',
+        type: MessageType.TEXT,
+        content: 'Hello world',
+        sentAt: new Date(),
+        updatedAt: new Date(),
+        sender: mockMember,
+        reactions: [],
+        receipts: [
+          {
+            id: 'rc-1',
+            messageId: 'msg-g3',
+            userId: 'user-2',
+            readAt: new Date(),
+            user: { id: 'user-2', profile: { displayName: 'Reader', avatarUrl: null } },
+          },
+        ],
+      });
+
+      // sendMessage must resolve immediately even while notifyCircle is still pending
+      const res = await asyncService.sendMessage('user-1', 'channel-1', { content: 'Hello world' }, 'vi');
+      expect(res.data.sender?.user?.email).toBeUndefined();
+      expect(res.data.sender?.user?.profile).toEqual({
+        displayName: 'Trương Công Bình',
+        avatarUrl: 'https://avatar.com/1.png',
+      });
+      expect(res.data.readers).toHaveLength(1);
+      expect(res.data.receipts).toBeUndefined();
+      await Promise.resolve();
+      expect(mockNotify.notifyCircle).toHaveBeenCalledTimes(1);
+      resolveNotify();
     });
   });
 

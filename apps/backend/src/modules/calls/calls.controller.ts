@@ -52,6 +52,10 @@ export class CallsController {
     );
 
     // Broadcast to circle room so other online users receive the incoming call event
+    const callerParticipant = result.callSession.participants?.find(
+      (p: any) => p.member?.userId === user.id,
+    );
+    const callerProfile = callerParticipant?.member?.user?.profile || user.profile;
     this.callsGateway.broadcastIncomingCall(circleId, {
       callSessionId: result.callSession.id,
       circleId,
@@ -59,8 +63,8 @@ export class CallsController {
       callType: result.callSession.callType,
       caller: {
         userId: user.id,
-        displayName: user.profile?.displayName || user.email?.split('@')[0] || 'Thành viên',
-        avatarUrl: user.profile?.avatarUrl || null,
+        displayName: callerProfile?.displayName || user.email?.split('@')[0] || 'Thành viên',
+        avatarUrl: callerProfile?.avatarUrl || null,
       },
       startedAt: result.callSession.startedAt,
     });

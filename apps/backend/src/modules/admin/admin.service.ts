@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { MemberStatus, Prisma } from '@prisma/client';
 import { getNotificationText } from '@circle/shared';
@@ -12,9 +13,11 @@ import * as bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
+import { RedisService } from '../../database/redis.service';
 import { accountStatusSchema, updateAccountStatus } from './admin-account-status';
 import { getAdminGrowth } from './admin-growth';
 import { ChatGateway } from '../chat/chat.gateway';
+import { clearUserRevocation, markUserRevoked } from '../auth/strategies/jwt.strategy';
 
 const directoryQuery = z.object({
   search: z.string().trim().max(120).default(''),
@@ -55,6 +58,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly chat: ChatGateway,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   growth(query: unknown) {
@@ -256,6 +260,9 @@ export class AdminService {
         });
         return { id: targetId, globalRole: input.role };
       }, { isolationLevel: 'Serializable' });
+      if (input.role === 'USER') {
+        await markUserRevoked(this.redis, targetId, Date.now());
+      }
       return result;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
@@ -305,6 +312,7 @@ export class AdminService {
         },
       });
     });
+    await markUserRevoked(this.redis, targetId, now.getTime());
     this.chat.server.in(`user:${targetId}`).disconnectSockets(true);
     return { revoked: true };
   }
@@ -314,7 +322,12 @@ export class AdminService {
       const result = await this.prisma.$transaction(async (tx) => {
         return updateAccountStatus(tx, actorId, targetId, input);
       }, { isolationLevel: 'Serializable' });
-      if (result.suspended) this.chat.server.in(`user:${targetId}`).disconnectSockets(true);
+      if (result.suspended) {
+        await markUserRevoked(this.redis, targetId, Date.now());
+        this.chat.server.in(`user:${targetId}`).disconnectSockets(true);
+      } else {
+        await clearUserRevocation(this.redis, targetId);
+      }
       return result;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {

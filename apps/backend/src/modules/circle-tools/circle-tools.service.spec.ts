@@ -2491,5 +2491,117 @@ it('should throw BadRequestException if event has already started when respondin
       expect(detail.activity[0]!.action).toBe('EVENT_RSVP');
     });
   });
+
+  describe('K1/K5/E6 performance optimizations', () => {
+    it('K1: batch-resolves moment media in MediaHub without N+1 calls', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({ id: 'mem-1', userId: 'user-1', status: 'ACTIVE' });
+      const mockImageKit = {
+        resolveMomentMediaBatch: jest.fn().mockResolvedValue(
+          new Map([
+            ['/api/v1/storage/private-media/moments/u1/11111111-1111-4111-8111-111111111111.jpg', 'https://ik.example/signed-1.jpg'],
+          ]),
+        ),
+        resolveMomentMedia: jest.fn(),
+        signCircleAttachment: jest.fn((u: string) => u),
+        signPrivateMedia: jest.fn((u: string) => u),
+      };
+      const svc = new CircleToolsService(mockPrisma, mockChatGateway, undefined, mockImageKit as any);
+      mockPrisma.message.findMany.mockResolvedValueOnce([
+        {
+          id: 'msg-mom-1',
+          type: 'FILE',
+          channelId: 'ch-1',
+          fileUrl: '/api/v1/storage/private-media/moments/u1/11111111-1111-4111-8111-111111111111.jpg',
+          fileName: '[MOMENT_REPLY]:{}',
+          fileSize: 0,
+          content: 'Nice',
+          sentAt: new Date('2026-12-07T00:00:00.000Z'),
+          sender: { id: 'mem-1', userId: 'user-1', nickname: null, user: { id: 'user-1', profile: { displayName: 'Binh', avatarUrl: null } } },
+        },
+      ]);
+
+      const page = await svc.getMediaHub('circle-1', 'user-1', { tab: 'media' });
+      expect(mockImageKit.resolveMomentMediaBatch).toHaveBeenCalledTimes(1);
+      expect(mockImageKit.resolveMomentMedia).not.toHaveBeenCalled();
+      expect(page.media[0]!.fileUrl).toBe('https://ik.example/signed-1.jpg');
+    });
+
+    it('K5: uses lean scalar cell select + optional row pagination on planning sheets and bounds getCalendarEvents to 500', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({ id: 'mem-1', userId: 'user-1', status: 'ACTIVE' });
+      mockPrisma.planningSheet.findFirst.mockResolvedValueOnce({ id: 'sheet-1', columns: [], rows: [] });
+
+      await service.getPlanningSheetById('circle-1', 'sheet-1', 'user-1', { limit: 25, offset: 50 });
+      expect(mockPrisma.planningSheet.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            rows: expect.objectContaining({
+              take: 25,
+              skip: 50,
+              include: {
+                cells: {
+                  select: {
+                    id: true,
+                    rowId: true,
+                    columnId: true,
+                    cellValue: true,
+                    lastEditedById: true,
+                    updatedAt: true,
+                  },
+                },
+              },
+            }),
+          }),
+        }),
+      );
+
+      mockPrisma.calendarEvent.findMany.mockResolvedValueOnce([]);
+      await service.getCalendarEvents('circle-1', 'user-1');
+      expect(mockPrisma.calendarEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ take: 500 }),
+      );
+    });
+
+    it('E6: coalesces live location DB writes within 30s via Redis while broadcasting immediately', async () => {
+      const store = new Map<string, string>();
+      const mockRedis = {
+        get: jest.fn(async (k: string) => store.get(k) ?? null),
+        set: jest.fn(async (k: string, v: string) => { store.set(k, v); }),
+        del: jest.fn(async (k: string) => { store.delete(k); }),
+      };
+      const svc = new CircleToolsService(mockPrisma, mockChatGateway, undefined, undefined, mockRedis as any);
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        status: 'ACTIVE',
+        user: { id: 'user-1', profile: { displayName: 'Binh', avatarUrl: null } },
+      });
+      mockPrisma.liveLocationShare.findFirst.mockResolvedValue({
+        id: 'loc-1',
+        circleId: 'circle-1',
+        memberId: 'mem-1',
+        isActive: true,
+        expiresAt: new Date(Date.now() + 600_000),
+      });
+      mockPrisma.liveLocationShare.update.mockResolvedValue({
+        id: 'loc-1',
+        circleId: 'circle-1',
+        memberId: 'mem-1',
+        latitude: 10.1,
+        longitude: 106.1,
+        isActive: true,
+        expiresAt: new Date(Date.now() + 600_000),
+      });
+
+      await svc.updateLiveLocation('circle-1', 'user-1', { latitude: 10.1, longitude: 106.1 });
+      await svc.updateLiveLocation('circle-1', 'user-1', { latitude: 10.2, longitude: 106.2 });
+
+      expect(mockPrisma.liveLocationShare.update).toHaveBeenCalledTimes(1);
+      expect(mockChatGateway.broadcastLiveLocationUpdated).toHaveBeenCalledTimes(2);
+      expect(mockChatGateway.broadcastLiveLocationUpdated).toHaveBeenLastCalledWith(
+        'circle-1',
+        expect.objectContaining({ latitude: 10.2, longitude: 106.2 }),
+      );
+    });
+  });
 });
 

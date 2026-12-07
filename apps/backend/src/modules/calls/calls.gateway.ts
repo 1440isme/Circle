@@ -243,7 +243,6 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const payload = { callSessionId, circleId, endedAt };
     this.server.to(`call:${callSessionId}`).emit('call:ended', payload);
     this.server.to(`circle:${circleId}`).emit('call:ended', payload);
-    this.server.emit('call:ended', payload);
 
     if (summaryMessage && summaryMessage.channelId) {
       this.server
