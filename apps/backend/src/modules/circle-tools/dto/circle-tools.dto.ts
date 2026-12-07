@@ -15,6 +15,7 @@ import {
   UpdateCalendarEventInput,
   RespondEventRsvpInput,
   EventRsvpStatus,
+  CalendarEventType,
   CreatePlanningSheetInput,
   UpdatePlanningSheetInput,
   AddSheetColumnInput,
@@ -108,26 +109,31 @@ export class ReactAnonymousPostDto implements ReactAnonymousPostInput {
 }
 
 export class CreateCalendarEventDto implements CreateCalendarEventInput {
+  eventType?: CalendarEventType;
   eventTitle: string;
   description?: string;
   location?: string;
   startTime: string;
   endTime?: string;
   reminderTime?: string;
+  isAllDay?: boolean;
 }
 
 export class UpdateCalendarEventDto implements UpdateCalendarEventInput {
+  eventType?: CalendarEventType;
   eventTitle?: string;
   description?: string;
   location?: string;
   startTime?: string;
   endTime?: string;
   reminderTime?: string;
+  isAllDay?: boolean;
   isCancelled?: boolean;
 }
 
 export class RespondEventRsvpDto implements RespondEventRsvpInput {
   status: EventRsvpStatus;
+  occurrenceDate?: string;
 }
 
 // =============================================================================

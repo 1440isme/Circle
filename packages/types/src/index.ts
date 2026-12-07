@@ -1015,16 +1015,24 @@ export interface CreateAnonymousPostInput {
   cardTheme?: string;
 }
 
+export enum CalendarEventType {
+  EVENT = 'EVENT',
+  REMINDER = 'REMINDER',
+  ANNIVERSARY = 'ANNIVERSARY',
+}
+
 export interface CalendarEventEntity {
   id: string;
   circleId: string;
   createdById: string;
+  eventType?: CalendarEventType;
   eventTitle: string;
   description?: string | null;
   location?: string | null;
   startTime: string;
   endTime?: string | null;
   reminderTime?: string | null;
+  isAllDay?: boolean;
   isCancelled?: boolean;
   createdAt: string;
   creator?: {
@@ -1045,21 +1053,25 @@ export interface CalendarEventEntity {
 }
 
 export interface CreateCalendarEventInput {
+  eventType?: CalendarEventType;
   eventTitle: string;
   description?: string;
   location?: string;
   startTime: string;
   endTime?: string;
   reminderTime?: string;
+  isAllDay?: boolean;
 }
 
 export interface UpdateCalendarEventInput {
+  eventType?: CalendarEventType;
   eventTitle?: string;
   description?: string;
   location?: string;
   startTime?: string;
   endTime?: string;
   reminderTime?: string | null;
+  isAllDay?: boolean;
   isCancelled?: boolean;
 }
 
@@ -1096,12 +1108,14 @@ export interface CalendarEventMessagePayload {
   action: 'CREATED' | 'UPDATED' | 'CANCELLED' | 'DELETED' | 'RSVP_UPDATED' | 'REMINDER';
   latestAction?: 'CREATED' | 'UPDATED' | 'CANCELLED' | 'DELETED' | 'RSVP_UPDATED' | 'REMINDER';
   eventId: string;
+  eventType?: CalendarEventType;
   eventTitle: string;
   description?: string | null;
   location?: string | null;
   startTime: string;
   endTime?: string | null;
   reminderTime?: string | null;
+  isAllDay?: boolean;
   isCancelled?: boolean;
   creatorName: string;
   lastActorName?: string;
@@ -1131,6 +1145,7 @@ export interface CalendarEventRsvpEntity {
   id: string;
   eventId: string;
   userId: string;
+  occurrenceDate?: string;
   status: EventRsvpStatus;
   createdAt: string;
   updatedAt: string;
@@ -1148,6 +1163,7 @@ export interface CalendarEventRsvpEntity {
 
 export interface RespondEventRsvpInput {
   status: EventRsvpStatus;
+  occurrenceDate?: string;
 }
 
 // ======================================================================// 7. COLLABORATIVE PLANNING SHEET CONTRACTS (UC18)

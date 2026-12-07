@@ -24,7 +24,14 @@ import {
   Clock,
   MapPin,
   PhoneCall,
+  Repeat,
 } from 'lucide-react-native';
+import {
+  formatRecurrenceSummary,
+  isEventCancelledOnDate,
+  parseEventRecurrence,
+  resolveEventOccurrencesForDate,
+} from '@circle/shared';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../src/stores/theme.store';
 import { getGlassTheme } from '../../src/constants/glass-theme';
@@ -43,6 +50,7 @@ import {
   getUpcomingCalendarEventsApi,
 } from '../../src/services/circle-tools.service';
 import { getActiveCallApi } from '../../src/hooks/use-call-queries';
+import { CalendarEventType } from '@circle/types';
 import {
   CalendarEventEntity,
   CallSessionDetailEntity,
@@ -184,14 +192,84 @@ export default function HomeScreen() {
           const c = myCircles[idx];
           res.value.forEach((ev) => {
             if (ev.isCancelled) return;
-            const startMs = new Date(ev.startTime).getTime();
-            if (Number.isNaN(startMs) || startMs < nowMs || startMs > maxWindowMs) return;
-            collected.push({
-              ...ev,
-              circleId: ev.circleId || c.id,
-              circleName: c.name,
-              circleAvatarUrl: c.avatarUrl,
-            });
+            const { recurrenceConfig } = parseEventRecurrence(ev.description);
+            const isRecurring = Boolean(
+              (recurrenceConfig && recurrenceConfig.frequency !== 'none') ||
+              (recurrenceConfig?.stages && recurrenceConfig.stages.length > 0),
+            );
+
+            if (!isRecurring) {
+              const startMs = new Date(ev.startTime).getTime();
+              const endMs = ev.endTime ? new Date(ev.endTime).getTime() : startMs;
+              if (Number.isNaN(startMs) || endMs < nowMs || startMs > maxWindowMs) return;
+
+              const startDaySource = new Date(startMs);
+              const startDayMs = new Date(
+                startDaySource.getFullYear(),
+                startDaySource.getMonth(),
+                startDaySource.getDate(),
+              ).getTime();
+              const endDaySource = new Date(endMs);
+              const endDayMs = new Date(
+                endDaySource.getFullYear(),
+                endDaySource.getMonth(),
+                endDaySource.getDate(),
+              ).getTime();
+
+              let addedAny = false;
+              for (let offset = 0; offset < 7; offset++) {
+                const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+                const dayMs = day.getTime();
+                if (dayMs >= startDayMs && dayMs <= endDayMs) {
+                  const dayKey = toLocalDateKey(day);
+                  collected.push({
+                    ...ev,
+                    occurrenceInstanceId: `${ev.id}-${dayKey}`,
+                    displayDateKey: dayKey,
+                    circleId: ev.circleId || c.id,
+                    circleName: c.name,
+                    circleAvatarUrl: c.avatarUrl,
+                  } as any);
+                  addedAny = true;
+                }
+              }
+              if (!addedAny) {
+                collected.push({
+                  ...ev,
+                  circleId: ev.circleId || c.id,
+                  circleName: c.name,
+                  circleAvatarUrl: c.avatarUrl,
+                });
+              }
+              return;
+            }
+
+            const seenKeys = new Set<string>();
+            for (let offset = 0; offset < 7; offset++) {
+              const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+              const occs = resolveEventOccurrencesForDate(ev, day, recurrenceConfig);
+              for (const occ of occs) {
+                if (occ.isCancelled || isEventCancelledOnDate(ev, day, recurrenceConfig)) continue;
+                const occStartMs = new Date(occ.startTime).getTime();
+                const occEndMs = occ.endTime ? new Date(occ.endTime).getTime() : occStartMs;
+                if (Number.isNaN(occStartMs) || occEndMs < nowMs || occStartMs > maxWindowMs) continue;
+                const dayKey = toLocalDateKey(day);
+                const occUniqueId =
+                  (occ as any).occurrenceInstanceId || `${occ.id}-${occ.startTime}`;
+                const dedupeKey = `${occUniqueId}-${dayKey}`;
+                if (seenKeys.has(dedupeKey)) continue;
+                seenKeys.add(dedupeKey);
+                collected.push({
+                  ...occ,
+                  id: ev.id,
+                  occurrenceInstanceId: dedupeKey,
+                  displayDateKey: dayKey,
+                  circleId: ev.circleId || c.id,
+                  circleName: c.name,
+                  circleAvatarUrl: c.avatarUrl,
+                } as any);
+              }
+            }
           });
         }
       });
@@ -207,9 +285,10 @@ export default function HomeScreen() {
   const eventsByDateKey = useMemo(() => {
     const map = new Map<string, typeof upcomingEvents>();
     upcomingEvents.forEach((ev) => {
+      const explicitKey = (ev as any).displayDateKey as string | undefined;
       const d = new Date(ev.startTime);
-      if (Number.isNaN(d.getTime())) return;
-      const key = toLocalDateKey(d);
+      if (!explicitKey && Number.isNaN(d.getTime())) return;
+      const key = explicitKey || toLocalDateKey(d);
       const existing = map.get(key);
       if (existing) {
         existing.push(ev);
@@ -419,7 +498,7 @@ export default function HomeScreen() {
   };
 
   // Open Event context directly in circle calendar
-  const handleOpenEventContext = (circleId: string, eventId: string) => {
+  const handleOpenEventContext = (circleId: string, eventId: string, eventStart?: string) => {
     Haptics.selectionAsync();
     const target = myCircles.find((c) => c.id === circleId);
     if (target) {
@@ -427,7 +506,13 @@ export default function HomeScreen() {
     }
     router.push({
       pathname: '/circle/[id]' as any,
-      params: { id: circleId, tab: 'tools', tool: 'calendar', eventId },
+      params: {
+        id: circleId,
+        tab: 'tools',
+        tool: 'calendar',
+        toolTargetId: eventId,
+        ...(eventStart ? { eventStart } : {}),
+      },
     });
   };
 
@@ -741,9 +826,9 @@ export default function HomeScreen() {
                   >
                     {selectedDayEvents.map((ev, index) => (
                       <TouchableOpacity
-                        key={ev.id}
+                        key={(ev as any).occurrenceInstanceId || ev.id}
                         activeOpacity={0.78}
-                        onPress={() => handleOpenEventContext(ev.circleId, ev.id)}
+                        onPress={() => handleOpenEventContext(ev.circleId, ev.id, ev.startTime)}
                         accessibilityRole="button"
                         style={[
                           styles.miniEventRow,
@@ -762,12 +847,21 @@ export default function HomeScreen() {
                         </View>
 
                         <View style={styles.miniEventInfo}>
-                          <Text
-                            style={[styles.miniEventTitle, { color: colors.text }]}
-                            numberOfLines={1}
-                          >
-                            {(ev as any).title || ev.eventTitle}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                            {((ev as any).eventType || CalendarEventType.EVENT) === CalendarEventType.REMINDER ? (
+                              <Bell size={13} color={colors.primary} />
+                            ) : ((ev as any).eventType || CalendarEventType.EVENT) === CalendarEventType.ANNIVERSARY ? (
+                              <Sparkles size={13} color={colors.primary} />
+                            ) : (
+                              <Calendar size={13} color={colors.primary} />
+                            )}
+                            <Text
+                              style={[styles.miniEventTitle, { color: colors.text, flex: 1 }]}
+                              numberOfLines={1}
+                            >
+                              {(ev as any).title || ev.eventTitle}
+                            </Text>
+                          </View>
                           {ev.location ? (
                             <View style={styles.upcomingMetaRow}>
                               <MapPin size={11} color={colors.subtle} />
@@ -779,6 +873,21 @@ export default function HomeScreen() {
                               </Text>
                             </View>
                           ) : null}
+                          {(() => {
+                            const { recurrenceConfig } = parseEventRecurrence(ev.description);
+                            if (!recurrenceConfig || recurrenceConfig.frequency === 'none') return null;
+                            return (
+                              <View style={styles.upcomingMetaRow}>
+                                <Repeat size={11} color={colors.subtle} />
+                                <Text
+                                  style={[styles.upcomingMetaText, { color: colors.subtle }]}
+                                  numberOfLines={1}
+                                >
+                                  {formatRecurrenceSummary(recurrenceConfig)}
+                                </Text>
+                              </View>
+                            );
+                          })()}
                         </View>
 
                         <View style={styles.upcomingAgendaRight}>
