@@ -65,11 +65,41 @@ describe('JwtStrategy (G1)', () => {
     ).resolves.toMatchObject({ id: 'user-1' });
   });
 
-  it('falls back gracefully when Redis is unavailable', async () => {
+  it('falls back to a DB account-state check when Redis is unavailable', async () => {
+    mockRedis.get.mockRejectedValueOnce(new Error('Redis down'));
+    const mockPrisma: any = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ suspendedAt: null, deletedAt: null }),
+      },
+    };
+    const strategyWithDb = new JwtStrategy(configService, mockRedis as any, mockPrisma);
+    await expect(
+      strategyWithDb.validate({ sub: 'user-1', email: 'u1@circle.app', globalRole: 'USER' }),
+    ).resolves.toMatchObject({ id: 'user-1' });
+    expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      select: { suspendedAt: true, deletedAt: true },
+    });
+  });
+
+  it('rejects a suspended account via the DB backstop when Redis is unavailable', async () => {
+    mockRedis.get.mockRejectedValueOnce(new Error('Redis down'));
+    const mockPrisma: any = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ suspendedAt: new Date(), deletedAt: null }),
+      },
+    };
+    const strategyWithDb = new JwtStrategy(configService, mockRedis as any, mockPrisma);
+    await expect(
+      strategyWithDb.validate({ sub: 'user-1', email: 'u1@circle.app', globalRole: 'USER' }),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('fails closed when Redis is unavailable and no DB backstop exists', async () => {
     mockRedis.get.mockRejectedValueOnce(new Error('Redis down'));
     await expect(
       strategy.validate({ sub: 'user-1', email: 'u1@circle.app', globalRole: 'USER' }),
-    ).resolves.toMatchObject({ id: 'user-1' });
+    ).rejects.toThrow(UnauthorizedException);
   });
 
   it('exports revocation helpers that set and clear user:revocation:<userId>', async () => {

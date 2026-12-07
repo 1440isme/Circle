@@ -91,22 +91,17 @@ export class AuthController {
     @Body(new ZodValidationPipe((locale) => createAuthSchemas(locale).loginSchema)) dto: LoginDto,
     @Headers('user-agent') userAgent?: string,
     @Headers('x-circle-locale') circleLocale?: string,
-    @Headers('x-forwarded-for') forwardedFor?: string,
     @Ip() ipAddress?: string,
   ) {
-    // This endpoint is the server-side proxy target of the web tier
-    // (apps/web /api/auth/login), so the TCP peer is the web server, not the
-    // user. The web route forwards the original X-Forwarded-For chain; its
-    // first entry is the real client IP recorded on the session. Direct
-    // browser/mobile logins use /auth/login with req.ip and never this path.
-    const forwardedClientIp = forwardedFor
-      ?.split(',')
-      .map((part) => part.trim())
-      .find((part) => part.length > 0);
+    // Deliberately uses req.ip (@Ip) only. The X-Forwarded-For chain is
+    // client-controlled at its head (Traefik appends, never strips), so
+    // parsing it here would let any caller spoof the session IP. With
+    // `trust proxy` set, req.ip is the address observed at the trusted
+    // proxy hop — the only value that cannot be forged by the client.
     const data = await this.authService.login(
       dto,
       userAgent,
-      forwardedClientIp || ipAddress,
+      ipAddress,
       resolveLocale(circleLocale),
       'web',
     );

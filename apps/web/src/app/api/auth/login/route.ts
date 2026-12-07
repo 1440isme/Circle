@@ -4,8 +4,6 @@ import { ADMIN_COOKIE, BACKEND_URL, adminBackend, isSameOrigin } from '@/lib/adm
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return new NextResponse(null, { status: 403 });
   const headers = { 'Cache-Control': 'no-store' };
-  const forwardedFor = request.headers.get('x-forwarded-for');
-  const realIp = request.headers.get('x-real-ip');
   try {
     const upstream = await fetch(`${BACKEND_URL}/auth/web-login`, {
       method: 'POST',
@@ -14,10 +12,6 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'application/json',
         'x-circle-locale': request.headers.get('x-circle-locale') ?? 'vi',
         'user-agent': request.headers.get('user-agent') ?? '',
-        // Forward the real client IP chain so the backend (trust proxy)
-        // records the user's IP on the session instead of this server's.
-        ...(forwardedFor ? { 'x-forwarded-for': forwardedFor } : {}),
-        ...(realIp ? { 'x-real-ip': realIp } : {}),
       },
       body: await request.text(),
     });

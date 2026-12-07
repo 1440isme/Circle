@@ -9757,3 +9757,30 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0292: Address the four PR #233 review blockers — JWT fail-open, spoofable web-login IP, Redis eviction of security keys, ghost presence (#215, #216, #225)
+
+- **Date:** 2026-12-07 20:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #215, #216, #225
+- **Purpose:** Follow-up fixes on the PR #233 branch addressing the four blockers raised in peer review by Ninh Thị Mỹ Hạnh: (1) `JwtStrategy.validate()` failed open when Redis was unreachable — it now falls back to a minimal DB account-state check (`suspendedAt`/`deletedAt` via Prisma) and fails closed when no backstop is available; the Redis-up fast path still performs zero DB queries. (2) The web-login endpoint no longer trusts the client-sent `X-Forwarded-For` head (spoofable — Traefik appends, never strips): it uses `req.ip` under `trust proxy` only, reverting the forwarding added in AI-0291; the web login route no longer forwards the headers, and the `::ffff:` session-IP normalization from AI-0291 is kept. (3) Production Redis now runs `--maxmemory-policy noeviction` so token-revocation and rate-limit keys can never be evicted under memory pressure. (4) Chat presence sets (`presence:circle:*`) now carry a 1-hour TTL refreshed on every join, and the gateway clears all persisted presence sets at startup so a crashed process cannot leave ghost "online" members.
+- **Prompt Summary:** Fix all four review blockers on PR #233 and push to the same branch.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/strategies/jwt.strategy.ts`, `apps/backend/src/modules/auth/strategies/jwt.strategy.spec.ts`
+  - `apps/backend/src/modules/auth/auth.controller.ts`
+  - `apps/web/src/app/api/auth/login/route.ts`
+  - `apps/backend/src/modules/chat/chat.gateway.ts`
+  - `docker-compose.prod.yml`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (implementation and verification on the existing PR branch).
+- **Human Modifications:** Review blockers by Ninh Thị Mỹ Hạnh; fix approval by Trương Công Bình.
+- **Verification Method:** Backend Jest suite (full run), `tsc --noEmit` (backend, web), `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree.
+- **Official Source Checked:** Express `trust proxy` documentation; Redis `maxmemory-policy` documentation; NestJS `OnModuleInit` lifecycle.
+- **Security & License Check:** No secrets. The changes close a fail-open auth path and an IP-spoofing vector; no new trust in client-supplied headers is introduced.
+- **AI Errors / Hallucinations Found:** The AI-0291 web-login fix trusted the head of the client-sent `X-Forwarded-For` chain, which is spoofable; corrected here per peer review.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233

@@ -55,12 +55,15 @@ services:
     image: redis:7-alpine
     container_name: circle-prod-redis
     restart: unless-stopped
+    # noeviction is deliberate: this instance holds security keys (token
+    # revocation, auth rate limits) that must never be evicted under memory
+    # pressure. Monitor memory usage and raise --maxmemory instead.
     command:
       - "redis-server"
       - "--maxmemory"
       - "256mb"
       - "--maxmemory-policy"
-      - "allkeys-lru"
+      - "noeviction"
     mem_limit: 320m
     logging: *default-logging
     volumes:

@@ -10,7 +10,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional, type OnModuleInit } from '@nestjs/common';
 import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
@@ -24,11 +24,16 @@ import { corsOriginCallback, requireJwtSecret } from '../../common/config/securi
   namespace: '/',
 })
 @Injectable()
-export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit {
   @WebSocketServer()
   server!: Server;
 
   private readonly logger = new Logger(ChatGateway.name);
+
+  // Presence sets are a cache of live sockets: they expire so a crashed
+  // process cannot leave ghost "online" members behind forever.
+  private static readonly PRESENCE_KEY_PREFIX = 'presence:circle:';
+  private static readonly PRESENCE_TTL_SECONDS = 3600;
 
   // In-memory presence map: userId -> Set of active socket IDs
   private readonly userSockets = new Map<string, Set<string>>();
@@ -42,14 +47,40 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {}
 
   private getPresenceSetKey(circleId: string): string {
-    return `presence:circle:${circleId}`;
+    return `${ChatGateway.PRESENCE_KEY_PREFIX}${circleId}`;
+  }
+
+  /**
+   * Drop every persisted presence set at boot: this process starts with no
+   * live sockets, so any member still recorded can only be a ghost left by
+   * a previous process that died without running its disconnect handlers.
+   * Sets are rebuilt as clients connect.
+   */
+  async onModuleInit(): Promise<void> {
+    const client = this.redis?.getClient?.();
+    if (!client) return;
+    try {
+      const keys = await client.keys(`${ChatGateway.PRESENCE_KEY_PREFIX}*`);
+      if (keys.length > 0) {
+        await client.del(...keys);
+        this.logger.log(`Cleared ${keys.length} stale presence set(s) at startup`);
+      }
+    } catch {
+      // Non-blocking: presence also self-heals via the per-key TTL.
+    }
   }
 
   private async addUserToRedisPresence(circleIds: string[], userId: string): Promise<void> {
     const client = this.redis?.getClient?.();
     if (!client || circleIds.length === 0) return;
     try {
-      await Promise.all(circleIds.map((cid) => client.sadd(this.getPresenceSetKey(cid), userId)));
+      await Promise.all(
+        circleIds.map(async (cid) => {
+          const key = this.getPresenceSetKey(cid);
+          await client.sadd(key, userId);
+          await client.expire(key, ChatGateway.PRESENCE_TTL_SECONDS);
+        }),
+      );
     } catch {
       // Non-blocking Redis fallback
     }

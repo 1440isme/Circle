@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { requireJwtSecret } from '../../../common/config/security.config';
+import { PrismaService } from '../../../database/prisma.service';
 import { RedisService } from '../../../database/redis.service';
 
 export const USER_REVOCATION_KEY_PREFIX = 'user:revocation:';
@@ -54,6 +55,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor(
     configService: ConfigService,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -69,14 +71,19 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
     if (this.redis) {
       let revokedValue: string | null = null;
+      let redisFailed = false;
       try {
         revokedValue = await this.redis.get(getUserRevocationKey(payload.sub));
       } catch {
-        // Graceful fallback if Redis is down
-        revokedValue = null;
+        redisFailed = true;
       }
 
-      if (revokedValue) {
+      if (redisFailed) {
+        // Never fail open: when the revocation store is unreachable, fall
+        // back to a minimal DB account-state check, and fail closed if
+        // that check cannot run either.
+        await this.assertAccountActiveViaDb(payload.sub);
+      } else if (revokedValue) {
         if (revokedValue === 'suspended' || revokedValue === 'deleted' || revokedValue === 'revoked') {
           throw new UnauthorizedException('User account is inactive or not found');
         }
@@ -103,5 +110,28 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       adminPortal: payload.adminPortal === true,
       adminSessionId: payload.jti,
     };
+  }
+
+  /**
+   * DB backstop used only when Redis is configured but unreachable:
+   * rejects tokens of missing, suspended, or deleted accounts. Fails
+   * closed when no DB is available to verify the account state.
+   */
+  private async assertAccountActiveViaDb(userId: string): Promise<void> {
+    if (!this.prisma) {
+      throw new UnauthorizedException('User account is inactive or not found');
+    }
+    let user: { suspendedAt: Date | null; deletedAt: Date | null } | null;
+    try {
+      user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { suspendedAt: true, deletedAt: true },
+      });
+    } catch {
+      throw new UnauthorizedException('User account is inactive or not found');
+    }
+    if (!user || user.suspendedAt || user.deletedAt) {
+      throw new UnauthorizedException('User account is inactive or not found');
+    }
   }
 }
