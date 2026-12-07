@@ -120,7 +120,6 @@ export class CreateCalendarEventDto implements CreateCalendarEventInput {
 }
 
 export class UpdateCalendarEventDto implements UpdateCalendarEventInput {
-  eventType?: CalendarEventType;
   eventTitle?: string;
   description?: string;
   location?: string;

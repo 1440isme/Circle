@@ -97,7 +97,7 @@ export function createCircleToolsSchemas(locale: Locale = 'vi') {
     isAllDay: z.boolean().optional().default(false),
   });
 
-  const updateCalendarEventSchema = createCalendarEventSchema.partial();
+  const updateCalendarEventSchema = createCalendarEventSchema.omit({ eventType: true }).partial();
 
   return {
     createAlbumSchema,

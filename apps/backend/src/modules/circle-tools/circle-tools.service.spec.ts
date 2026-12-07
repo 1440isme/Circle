@@ -1533,6 +1533,59 @@ it('should throw BadRequestException if event has already started when respondin
       expect(cancelRes.isCancelled).toBe(true);
     });
 
+    it('should normalize occurrenceDate to event start VN date key for non-recurring events', async () => {
+      const startTime = new Date('2027-03-15T10:00:00.000Z');
+      const endTime = new Date('2027-03-15T12:00:00.000Z');
+      const now = new Date();
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'event-single',
+        circleId: 'circle-1',
+        eventType: 'EVENT',
+        startTime,
+        endTime,
+        description: 'No recurrence',
+        isCancelled: false,
+      });
+      mockPrisma.calendarEventRsvp.upsert.mockResolvedValue({
+        id: 'rsvp-single',
+        eventId: 'event-single',
+        userId: 'user-1',
+        status: 'YES',
+        createdAt: now,
+        updatedAt: now,
+        user: { id: 'user-1', email: 'u1@c.local', profile: { displayName: 'U1', avatarUrl: null } },
+      });
+      mockPrisma.calendarEvent.findUnique.mockResolvedValue({
+        id: 'event-single',
+        circleId: 'circle-1',
+        eventTitle: 'Single Event',
+        startTime,
+        endTime,
+        rsvps: [],
+      });
+
+      await service.respondEventRsvp('circle-1', 'event-single', 'user-1', {
+        status: 'YES' as any,
+        occurrenceDate: '2027-03-20',
+      });
+
+      expect(mockPrisma.calendarEventRsvp.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            eventId_userId_occurrenceDate: {
+              eventId: 'event-single',
+              userId: 'user-1',
+              occurrenceDate: '2027-03-15',
+            },
+          },
+          create: expect.objectContaining({
+            occurrenceDate: '2027-03-15',
+          }),
+        }),
+      );
+    });
+
     it('should throw BadRequestException if event is cancelled or not EVENT type when responding RSVP', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
       mockPrisma.calendarEvent.findFirst.mockResolvedValueOnce({

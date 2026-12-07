@@ -117,6 +117,11 @@ export const formatDateKey = (d: Date): string => {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 };
 
+export const toVnDateKey = (d: Date): string => {
+  const vn = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+  return `${vn.getUTCFullYear()}-${pad2(vn.getUTCMonth() + 1)}-${pad2(vn.getUTCDate())}`;
+};
+
 export const parseDateKey = (key: string): Date => {
   const parts = key.split('-').map(Number);
   const y = parts[0] ?? 1970;

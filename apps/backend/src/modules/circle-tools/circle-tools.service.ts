@@ -52,7 +52,7 @@ import {
   MediaHubQuery,
   NotificationType,
 } from '@circle/types';
-import { computePlanningSheetSummary, getPlanningTemplate, getDefaultPollDeadlineIso, mediaHubExtension, matchesMediaHubFileType, mediaHubKind, parseEventRecurrence, isEventCancelledOnDate, parseDateKey } from '@circle/shared';
+import { computePlanningSheetSummary, getPlanningTemplate, getDefaultPollDeadlineIso, mediaHubExtension, matchesMediaHubFileType, mediaHubKind, parseEventRecurrence, isEventCancelledOnDate, parseDateKey, toVnDateKey } from '@circle/shared';
 import { ChatGateway } from '../chat/chat.gateway';
 
 const PUBLIC_TOOL_USER_SELECT = {
@@ -2629,11 +2629,6 @@ export class CircleToolsService {
     });
   }
 
-  private toVnDateKey(date: Date): string {
-    const vn = new Date(date.getTime() + 7 * 60 * 60 * 1000);
-    return `${vn.getUTCFullYear()}-${String(vn.getUTCMonth() + 1).padStart(2, '0')}-${String(vn.getUTCDate()).padStart(2, '0')}`;
-  }
-
   private getOccurrenceStartMs(
     event: { startTime: Date; description?: string | null },
     occurrenceDate: string,
@@ -2711,7 +2706,7 @@ export class CircleToolsService {
         }
       }
     } else {
-      if (!(dto as any)?.isRecurrenceSplit && finalStart.getTime() <= Date.now()) {
+      if (finalStart.getTime() <= Date.now()) {
         throw new BadRequestException('Sự kiện chỉ được tạo với thời gian trong tương lai');
       }
       if (dto.endTime) {
@@ -2725,7 +2720,7 @@ export class CircleToolsService {
       }
     }
 
-    const startOccKey = this.toVnDateKey(finalStart);
+    const startOccKey = toVnDateKey(finalStart);
 
     const createdEvent = await this.prisma.calendarEvent.create({
       data: {
@@ -2754,11 +2749,10 @@ export class CircleToolsService {
       include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
     });
 
-    const broadcastAction = (dto as any)?.isRecurrenceSplit ? 'UPDATED' : 'CREATED';
-    await this.broadcastCalendarEventMessage(circleId, member, createdEvent, broadcastAction);
+    await this.broadcastCalendarEventMessage(circleId, member, createdEvent, 'CREATED');
     await this.notificationEvents?.notifyCircle({
       circleId, actorId: userId, targetId: createdEvent.id, eventStart: createdEvent.startTime?.toISOString(),
-      type: broadcastAction === 'CREATED' ? NotificationType.CALENDAR_EVENT : NotificationType.CALENDAR_CHANGED,
+      type: NotificationType.CALENDAR_EVENT,
     });
 
     return createdEvent;
@@ -2780,7 +2774,7 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
 
-    const eventType = ((event as any).eventType || 'EVENT') as 'EVENT' | 'REMINDER' | 'ANNIVERSARY';
+    const eventType = event.eventType || 'EVENT';
 
     if (eventType !== 'EVENT' && dto.isCancelled === true) {
       throw new BadRequestException('Loại lịch này không hỗ trợ thao tác hủy');
@@ -2869,7 +2863,7 @@ export class CircleToolsService {
 
     // Reset RSVPs for affected upcoming occurrences when an upcoming Event's date/time or recurrence changes
     if (eventType === 'EVENT' && this.prisma.calendarEventRsvp?.deleteMany) {
-      const todayKey = this.toVnDateKey(new Date());
+      const todayKey = toVnDateKey(new Date());
       const startChanged = effectiveStart.getTime() !== event.startTime.getTime();
       const endChanged = (effectiveEnd?.getTime() || null) !== (event.endTime?.getTime() || null);
       const oldRec = parseEventRecurrence(event.description).recurrenceConfig;
@@ -2967,7 +2961,7 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
 
-    const eventType = ((event as any).eventType || 'EVENT') as 'EVENT' | 'REMINDER' | 'ANNIVERSARY';
+    const eventType = event.eventType || 'EVENT';
     if (eventType !== 'EVENT') {
       throw new BadRequestException('Chỉ áp dụng thao tác hủy cho Sự kiện');
     }
@@ -3054,7 +3048,7 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
 
-    const eventType = ((event as any).eventType || 'EVENT') as 'EVENT' | 'REMINDER' | 'ANNIVERSARY';
+    const eventType = event.eventType || 'EVENT';
     if (eventType !== 'EVENT') {
       throw new BadRequestException('Loại lịch này không hỗ trợ xác nhận tham gia');
     }
@@ -3063,10 +3057,15 @@ export class CircleToolsService {
       throw new BadRequestException('Sự kiện đã bị hủy, không thể xác nhận tham gia');
     }
 
+    const { recurrenceConfig } = parseEventRecurrence(event.description);
+    const isRecurring = Boolean(
+      (recurrenceConfig && recurrenceConfig.frequency !== 'none') ||
+      (recurrenceConfig?.stages && recurrenceConfig.stages.length > 0),
+    );
     const occurrenceDate =
-      dto.occurrenceDate && /^\d{4}-\d{2}-\d{2}$/.test(dto.occurrenceDate)
+      isRecurring && dto.occurrenceDate && /^\d{4}-\d{2}-\d{2}$/.test(dto.occurrenceDate)
         ? dto.occurrenceDate
-        : this.toVnDateKey(new Date(event.startTime));
+        : toVnDateKey(new Date(event.startTime));
 
     if (isEventCancelledOnDate(event as any, parseDateKey(occurrenceDate))) {
       throw new BadRequestException('Lần diễn ra này đã bị hủy, không thể xác nhận tham gia');
@@ -3474,7 +3473,7 @@ export class CircleToolsService {
         member.nickname ||
         'Thành viên';
 
-      const eventType = ((event as any).eventType || 'EVENT') as 'EVENT' | 'REMINDER' | 'ANNIVERSARY';
+      const eventType = event.eventType || 'EVENT';
       let rsvpsData =
         eventType === 'EVENT' && event.rsvps && event.rsvps.length > 0
           ? this.computeRsvpBreakdown(event.rsvps)
@@ -3558,7 +3557,7 @@ export class CircleToolsService {
 
           const updatedCardPayload: CalendarEventMessagePayload = {
             ...parsedExisting,
-            eventType: (event as any).eventType || parsedExisting.eventType || 'EVENT',
+            eventType: event.eventType || parsedExisting.eventType || 'EVENT',
             isAllDay: Boolean((event as any).isAllDay),
             eventTitle: event.eventTitle || event.title,
             startTime: event.startTime instanceof Date ? event.startTime.toISOString() : String(event.startTime),

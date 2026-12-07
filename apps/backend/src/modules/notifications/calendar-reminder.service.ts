@@ -5,6 +5,7 @@ import {
   isEventOccurringOnDate,
   parseDateKey,
   parseEventRecurrence,
+  toVnDateKey,
 } from '@circle/shared';
 import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -38,11 +39,6 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
   async onModuleDestroy() {
     clearInterval(this.timer);
     await this.inFlight;
-  }
-
-  private toVnDateKey(date: Date): string {
-    const vn = new Date(date.getTime() + VN_OFFSET_MS);
-    return `${vn.getUTCFullYear()}-${String(vn.getUTCMonth() + 1).padStart(2, '0')}-${String(vn.getUTCDate()).padStart(2, '0')}`;
   }
 
   private vnMidnightUtc(dateKey: string): Date {
@@ -111,9 +107,9 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
     }
 
     // 3. ANNIVERSARY notifications (at 00:00 Asia/Ho_Chi_Minh the day before AND on the day, to all ACTIVE members)
-    const todayVnKey = this.toVnDateKey(now);
+    const todayVnKey = toVnDateKey(now);
     const todayVnMidnight = this.vnMidnightUtc(todayVnKey);
-    const tomorrowVnKey = this.toVnDateKey(new Date(todayVnMidnight.getTime() + 25 * 60 * 60 * 1000));
+    const tomorrowVnKey = toVnDateKey(new Date(todayVnMidnight.getTime() + 25 * 60 * 60 * 1000));
     const todayDateObj = parseDateKey(todayVnKey);
     const tomorrowDateObj = parseDateKey(tomorrowVnKey);
 
@@ -137,7 +133,7 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
     for (const ann of anniversaries) {
       const { recurrenceConfig } = parseEventRecurrence(ann.description);
       const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
-      const annStartKey = this.toVnDateKey(ann.startTime);
+      const annStartKey = toVnDateKey(ann.startTime);
 
       const matchesDay = (targetKey: string, targetDate: Date): boolean => {
         if (!isRecurring) {

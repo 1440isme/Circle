@@ -136,16 +136,17 @@
 - **Platform:** Giống nhau.
 - **Scope:** Đã đăng ký §2.2
 
-### COL-10 — Sửa / huỷ sự kiện và thông báo cho người đã RSVP
+### COL-10 — Sửa / huỷ / xoá lịch và thông báo cho người đã RSVP
 
-- **Hành vi:** người tạo sự kiện (hoặc Circle Admin) sửa thông tin hoặc huỷ sự kiện; mọi thay đổi quan trọng đều được thông báo cho những người đã RSVP, đặc biệt là người đang ở trạng thái Tham gia/Chưa chắc.
-- **Luồng chính:** Mở sự kiện → "Sửa" → chỉnh sửa → lưu → hệ thống ghi nhận trường nào thay đổi (giờ, địa điểm) → gửi thông báo thay đổi cho người đã RSVP. Huỷ: "Huỷ sự kiện" → confirm → sự kiện chuyển trạng thái Đã huỷ (không xoá cứng) → thông báo huỷ cho toàn bộ người đã RSVP.
-- **Trạng thái UI:** sự kiện đã huỷ hiển thị badge "Đã huỷ" và bị làm mờ trong lịch/danh sách, không biến mất không dấu vết cho người đã RSVP; form sửa hiển thị tóm tắt thay đổi trước khi lưu nếu đổi giờ/địa điểm.
-- **Edge cases:** sửa sự kiện đã bắt đầu/đã kết thúc → chặn sửa giờ, chỉ cho sửa mô tả hoặc chặn hoàn toàn (chọn một rule và ghi rõ); huỷ sự kiện đã huỷ → idempotent, không gửi thông báo trùng; người tạo rời Circle → quyền sửa/huỷ chuyển cho Circle Admin.
+- **Hành vi:** mọi thành viên hiện tại của Circle đều có quyền sửa, huỷ hoặc xoá mục lịch (`EVENT`, `REMINDER`, `ANNIVERSARY`); mọi thay đổi quan trọng ở `EVENT` đều được thông báo cho những người đã RSVP (đặc biệt là người đang ở trạng thái Tham gia/Chưa chắc) và tự động reset RSVP trong phạm vi bị ảnh hưởng khi đổi thời gian hoặc quy tắc lặp.
+- **Luồng chính:** Mở chi tiết lịch → "Sửa" → chỉnh sửa (hỗ trợ 1 lần, từ lần này trở đi, hoặc cả chuỗi với lịch lặp) → lưu → hệ thống gửi thông báo thay đổi cho thành viên/người đã RSVP. Huỷ (chỉ áp dụng cho `EVENT`): "Huỷ sự kiện" → confirm → sự kiện (hoặc lần diễn ra) chuyển trạng thái Đã huỷ (soft-cancel, có thể khôi phục) → thông báo huỷ cho toàn bộ người đã RSVP. Xoá: bất kỳ thành viên nào đều có thể xoá cứng mục lịch khỏi Circle.
+- **Trạng thái UI:** sự kiện đã huỷ hiển thị badge "Đã huỷ" và bị làm mờ trong lịch/danh sách, không biến mất không dấu vết cho người đã RSVP; chi tiết lịch hiển thị rõ người tạo (`calendarCreatorLabel`).
+- **Edge cases:** sự kiện đang diễn ra (`startTime <= now <= endTime`) vẫn cho phép RSVP và huỷ cho tới khi kết thúc (`endTime <= now`); sự kiện đã kết thúc → chặn sửa giờ, huỷ và khoá RSVP; huỷ sự kiện đã huỷ → idempotent, không gửi thông báo trùng; quyền sửa/huỷ/xoá áp dụng đồng đều cho mọi thành viên Circle (không phụ thuộc người tạo còn hay rời nhóm).
 - **Acceptance criteria:**
-  - [ ] Thay đổi giờ bắt đầu hoặc địa điểm luôn kích hoạt thông báo tới người đã RSVP Tham gia/Chưa chắc
+  - [ ] Mọi thành viên trong Circle đều sửa/huỷ/xoá được mục lịch; người ngoài Circle bị chặn (`403`)
+  - [ ] Thay đổi giờ bắt đầu hoặc quy tắc lặp luôn reset RSVP bị ảnh hưởng và thông báo tới người đã RSVP Tham gia/Chưa chắc
   - [ ] Huỷ sự kiện gửi đúng một thông báo huỷ cho mỗi người đã RSVP, không spam trùng
-  - [ ] Sự kiện đã huỷ không còn phát nhắc trước sự kiện (liên kết COL-12) và khoá RSVP
+  - [ ] Sự kiện đã huỷ hoặc đã kết thúc không còn phát nhắc trước sự kiện (liên kết COL-12) và khoá RSVP; sự kiện đang diễn ra vẫn cho phép RSVP và huỷ
 - **Platform:** Giống nhau.
 - **Scope:** Đã đăng ký §2.2
 

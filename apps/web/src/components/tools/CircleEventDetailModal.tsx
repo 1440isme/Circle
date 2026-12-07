@@ -538,6 +538,22 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
               </button>
             </div>
           )}
+
+          {event.creator?.user && (
+            <div className="flex items-center gap-2 text-xs text-circle-slate dark:text-circle-dark-muted">
+              <Avatar
+                src={event.creator.user.profile?.avatarUrl}
+                name={event.creator.user.profile?.displayName || getUiExt(locale).member}
+                size={20}
+              />
+              <span>
+                {locales[locale].collab.calendarCreatorLabel.replace(
+                  '{name}',
+                  event.creator.user.profile?.displayName || getUiExt(locale).member,
+                )}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* 1. Hàng Thời gian (Icon Clock - màu xanh hệ thống) */}

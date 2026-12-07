@@ -4409,6 +4409,22 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   </TouchableOpacity>
                 </View>
               )}
+
+              {detailEvent.creator?.user && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                  <Avatar
+                    src={detailEvent.creator.user.profile?.avatarUrl}
+                    name={detailEvent.creator.user.profile?.displayName || getUiExt(locale).member}
+                    size={20}
+                  />
+                  <Text style={{ fontSize: 12.5, color: colors.subtle, fontWeight: '500' }}>
+                    {t.collab.calendarCreatorLabel.replace(
+                      '{name}',
+                      detailEvent.creator.user.profile?.displayName || getUiExt(locale).member,
+                    )}
+                  </Text>
+                </View>
+              )}
             </View>
 
             {/* 2. Địa điểm (chỉ icon MapPin cố định, text dạng link) */}

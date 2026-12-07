@@ -1064,7 +1064,6 @@ export interface CreateCalendarEventInput {
 }
 
 export interface UpdateCalendarEventInput {
-  eventType?: CalendarEventType;
   eventTitle?: string;
   description?: string;
   location?: string;

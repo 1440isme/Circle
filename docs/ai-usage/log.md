@@ -9578,3 +9578,38 @@
   - **Resolution / Fix:** Added `createdAt` and `updatedAt` `Date` fields to the mock and re-ran full test suite (`137/137` passed).
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0286: Address PR #213 peer review feedback and show creator in calendar detail (#214)
+
+- **Date:** 2026-12-07 16:21:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Address 1 Major and 5 Minor findings from peer review on PR #213 and add creator display (`calendarCreatorLabel`) in Web and Mobile calendar detail views.
+- **Prompt Summary:** User requested applying all peer review fixes from Bình (`1440isme`) and showing who created the calendar item in the detail view.
+- **Files Affected:**
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `packages/types/src/index.ts`
+  - `packages/shared/src/utils/calendar-recurrence.ts`
+  - `packages/shared/src/validators/circle-tools.validator.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (playbook COL-10 amendment, shared `toVnDateKey`, backend DTO/RSVP normalization cleanup, Web/Mobile creator UI, and unit test).
+- **Human Modifications:** Peer review direction (`1440isme`) and creator visibility requirement.
+- **Verification Method:** `npm run build` (`packages/types`, `packages/shared`), `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`), and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 138/138 passed).
+- **Official Source Checked:** Prisma, NestJS, React Native, Next.js docs.
+- **Security & License Check:** No secrets; removed undocumented `isRecurrenceSplit` bypass and normalized non-recurring `occurrenceDate` server-side.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial Web/Mobile creator row used non-existent `memberFallback` / wrong `Avatar` `size`/`uri` props.
+  - **Root Cause:** Unchecked prop/locale key names before running `tsc`.
+  - **Resolution / Fix:** Replaced with `getUiExt(locale).member`, `Avatar` `src` + numeric `size={20}`, and `colors.subtle`; verified 0 TypeScript errors across all workspaces.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213
