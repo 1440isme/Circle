@@ -1570,7 +1570,7 @@ ARCH-SEQ-CHAT-001
 → US-CHAT-001
 → AC-CHAT-001-01
 → ADR-007
-→ apps/api/src/modules/chat
+→ apps/backend/src/modules/chat
 → PR #128
 ```
 
@@ -1690,7 +1690,7 @@ Recommended structure:
 ``` text
 circle/
 ├── apps/
-│   ├── api/
+│   ├── backend/
 │   ├── web/
 │   ├── mobile/
 │   └── admin/
@@ -3015,6 +3015,11 @@ official documents.
                           Section K — Module      conformance, cross-cutting gate,
                           conformance &           responsive tokens, i18n VI+EN,
                           cross-cutting UI/UX     UI states, a11y, and parity.
+
+  2026-12-07              Retired the apps/api    One canonical backend
+                          alias (§17); backend    location; the alias kept
+                          is only apps/backend    producing wrong paths in
+                                                  docs and commands
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------

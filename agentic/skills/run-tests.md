@@ -12,7 +12,7 @@ Multi-tier automated test execution in CIRCLE across backend, web, and mobile.
 
 ## Commands
 
-### 1. Backend Tests (`apps/backend` or `apps/api`)
+### 1. Backend Tests (`apps/backend` or `apps/backend`)
 ```bash
 # Unit tests
 npm run test --prefix apps/backend

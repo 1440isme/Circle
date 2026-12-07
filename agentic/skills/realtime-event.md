@@ -13,8 +13,8 @@ Procedure for adding Socket.IO realtime events for chat, presence, notifications
 
 1. **Define Event Types:**
    - Define payload interface in `packages/types/socket-events/`.
-2. **Server Gateway Implementation (`apps/api`):**
-   - Register event handler in `apps/api/src/modules/realtime/realtime.gateway.ts`.
+2. **Server Gateway Implementation (`apps/backend`):**
+   - Register event handler in `apps/backend/src/modules/realtime/realtime.gateway.ts`.
    - Validate client JWT authentication on handshake.
    - Use room scoping: `client.to(`channel:${channelId}`).emit(event, data)`.
 3. **Web Client Listener (`apps/web`):**

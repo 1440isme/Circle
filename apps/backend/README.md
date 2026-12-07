@@ -2,7 +2,7 @@
 
 Modular Monolith backend service for CIRCLE built with **NestJS**, **TypeScript**, **Prisma ORM**, **PostgreSQL**, and **Redis**.
 
-> **Note:** In codebase documents and `PROJECT_GOD.md`, `apps/backend` is also referred to interchangeably as `apps/api`. Both refer to this exact same service.
+> **Note:** `apps/backend` is the single canonical location of the backend service. The former `apps/api` alias was retired on 2026-12-07.
 
 ## Core Architecture
 - **Framework:** NestJS (Modular Monolith architecture)

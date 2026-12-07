@@ -8,7 +8,7 @@
 ## Facts & Context
 
 - Trương Công Bình (23110184) & Ninh Thị Mỹ Hạnh (23110210) — đồ án tốt nghiệp CIRCLE, HCMUTE.
-- Tech stack: NestJS + Prisma + PostgreSQL + Redis (apps/api), Next.js (apps/web), Expo (apps/mobile).
+- Tech stack: NestJS + Prisma + PostgreSQL + Redis (apps/backend), Next.js (apps/web), Expo (apps/mobile).
 - 10 Hard Gates là bất khả xâm phạm (sản phẩm thực, zero secret leaks, testing tự động, báo cáo tuần...).
 - Peer review bắt buộc giữa Bình và Hạnh; không bao giờ tự merge PR.
 

@@ -1,6 +1,6 @@
 # packages/types — CIRCLE Shared Type Contracts
 
-Single Source of Truth for TypeScript interfaces, DTO schemas, Enum definitions, Socket event payloads, and API response models shared across `apps/api`, `apps/web`, and `apps/mobile`.
+Single Source of Truth for TypeScript interfaces, DTO schemas, Enum definitions, Socket event payloads, and API response models shared across `apps/backend`, `apps/web`, and `apps/mobile`.
 
 ## Package Contents
 - `dtos/`: Request and response validation contracts
