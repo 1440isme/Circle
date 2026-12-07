@@ -9809,3 +9809,28 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/233
+
+
+---
+
+## AI-0294: Self-host Inter font via next/font/local to fix CI build failure
+
+- **Date:** 2026-12-07 21:22:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Claude / Gemini
+- **Related Issue:** CI Stage 4 Production Build failure on `develop` (run 47837654915)
+- **Purpose:** Fix Next.js 14.2.35 `next/font/google` build crash (`TypeError: Cannot read properties of null (reading '1')` in `google/loader.js:112`) by bundling `@fontsource/inter` `.woff2` files (Latin + Vietnamese, weights 400/500/600/700) locally and loading them via `next/font/local` with `--font-inter`.
+- **Prompt Summary:** Check why GitHub CI on `develop` failed and switch `apps/web/src/app/layout.tsx` to self-hosted Inter font without changing UI.
+- **Files Affected:**
+  - `apps/web/src/app/layout.tsx`
+  - `apps/web/src/app/fonts/inter-{latin,vietnamese}-{400,500,600,700}-normal.woff2`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (root cause diagnosis from CI logs, font bundling, and build verification).
+- **Human Modifications:** Approved self-hosted font approach.
+- **Verification Method:** `NEXT_PUBLIC_API_URL=https://api.circle.local/api/v1 npm run build -w @circle/web` (compiled and generated all 32 static pages cleanly), plus pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** Next.js `next/font/local` documentation and `@fontsource/inter` package assets.
+- **Security & License Check:** SIL Open Font License 1.1 (`Inter`); zero secrets or external runtime dependencies added.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
