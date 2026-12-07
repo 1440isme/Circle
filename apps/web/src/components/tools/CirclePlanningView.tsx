@@ -741,6 +741,24 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
     };
   }, [circleId, selectedSheetId, queryClient]);
 
+  // Join the feature room of every sheet in this circle: sheet broadcasts
+  // are feature-scoped, so viewers must opt in per sheet to keep receiving
+  // cell/structure/delete updates in realtime.
+  const sheetIdsKey = sheets.map((sheet) => sheet.id).join(',');
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !circleId || !sheetIdsKey) return;
+    const ids = sheetIdsKey.split(',');
+    ids.forEach((id) =>
+      socket.emit('circle:join-feature', { circleId, feature: `sheet:${id}` }),
+    );
+    return () => {
+      ids.forEach((id) =>
+        socket.emit('circle:leave-feature', { circleId, feature: `sheet:${id}` }),
+      );
+    };
+  }, [circleId, sheetIdsKey]);
+
   // Keyboard escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

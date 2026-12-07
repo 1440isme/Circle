@@ -11,6 +11,8 @@ import {
 } from '@nestjs/common';
 import { MemberStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { RedisService } from '../../database/redis.service';
+import { CirclesService } from '../circles/circles.service';
 import {
   CreateSharedAlbumDto,
   UpdateSharedAlbumDto,
@@ -128,12 +130,47 @@ export class CircleToolsService {
     private readonly chatGateway?: ChatGateway,
     @Optional() private readonly notificationEvents?: NotificationEventsService,
     @Optional() private readonly imageKit?: ImageKitStorageService,
+    @Optional() private readonly redis?: RedisService,
+    @Optional()
+    @Inject(forwardRef(() => CirclesService))
+    private readonly circlesService?: CirclesService,
   ) {}
 
+  private getMemberMetaCacheKey(circleId: string, userId: string): string {
+    return `circle:${circleId}:member:${userId}:meta`;
+  }
+
+  getActiveLiveWheelSnapshot(circleId: string): LiveWheelSession | null {
+    const session = this.activeLiveWheelSessions.get(circleId);
+    if (!session) return null;
+    if (session.stageStatus === 'finished') return null;
+    if (Date.now() > session.startedAt + session.durationMs) return null;
+    return session;
+  }
+
   /**
-   * Helper: verify that the user is an active member of the specified circle.
+   * Helper: verify that the user is an active member of the specified circle (G2: Redis role + meta cache).
    */
   async getMemberOrThrow(circleId: string, userId: string) {
+    if (this.circlesService) {
+      const role = await this.circlesService.getCachedMemberRole(circleId, userId);
+      if (!role) {
+        throw new ForbiddenException('Bạn không phải là thành viên của vòng tròn này');
+      }
+    }
+
+    const metaKey = this.getMemberMetaCacheKey(circleId, userId);
+    if (this.redis) {
+      try {
+        const cached = await this.redis.get(metaKey);
+        if (cached) {
+          return JSON.parse(cached);
+        }
+      } catch {
+        // Fall through to database
+      }
+    }
+
     const member = await this.prisma.circleMember.findUnique({
       where: {
         circleId_userId: { circleId, userId },
@@ -149,6 +186,33 @@ export class CircleToolsService {
       member.status === MemberStatus.REMOVED
     ) {
       throw new ForbiddenException('Bạn không phải là thành viên của vòng tròn này');
+    }
+
+    if (this.redis) {
+      try {
+        const ttl = 300 + Math.floor(Math.random() * 60);
+        await this.redis.set(
+          metaKey,
+          JSON.stringify({
+            id: member.id,
+            circleId: member.circleId,
+            userId: member.userId,
+            role: member.role,
+            status: member.status,
+            nickname: member.nickname ?? null,
+            user: member.user
+              ? {
+                  id: member.user.id,
+                  email: member.user.email,
+                  profile: member.user.profile ?? null,
+                }
+              : undefined,
+          }),
+          ttl,
+        );
+      } catch {
+        // Non-blocking
+      }
     }
 
     return member;
@@ -482,7 +546,7 @@ export class CircleToolsService {
   ): Promise<MediaHubResponse | MediaHubPage> {
     await this.getMemberOrThrow(circleId, userId);
     if (!query) {
-      const { media, files, links } = await this.readMediaHubPage(circleId, userId, undefined, Infinity);
+      const { media, files, links } = await this.readMediaHubPage(circleId, userId, undefined, 600);
       return { media, files, links };
     }
 
@@ -501,6 +565,7 @@ export class CircleToolsService {
     limit: number,
     cursor?: { sentAt: number; id: string; linkIndex: number },
   ): Promise<MediaHubPage> {
+    const boundedLimit = Math.min(Math.max(Math.trunc(limit) || 30, 1), 600);
     const page: MediaHubPage = { media: [], files: [], links: [], nextCursor: null, hasAny: false };
     const where: Prisma.MessageWhereInput = {
       channel: { circleId },
@@ -525,10 +590,12 @@ export class CircleToolsService {
 
     const search = query?.q?.toLowerCase();
     const batchSize = query ? 64 : 300;
+    const maxBatches = query ? 10 : 1;
+    let batches = 0;
     let seek = cursor;
     let last: typeof cursor;
     const hasRoom = (position: NonNullable<typeof cursor>) => {
-      if (page.media.length + page.files.length + page.links.length >= limit && last) {
+      if (page.media.length + page.files.length + page.links.length >= boundedLimit && last) {
         page.nextCursor = Buffer.from(JSON.stringify(last)).toString('base64url');
         return false;
       }
@@ -537,7 +604,8 @@ export class CircleToolsService {
       return true;
     };
 
-    while (true) {
+    while (batches < maxBatches) {
+      batches += 1;
       const continuation = seek && {
         OR: [
           { sentAt: { lt: new Date(seek.sentAt) } },
@@ -553,6 +621,18 @@ export class CircleToolsService {
           sender: { select: { id: true, userId: true, nickname: true, user: { select: PUBLIC_TOOL_USER_SELECT } } },
         },
       });
+
+      // Batch-resolve private moment media URLs in a single DB query per batch (K1)
+      let resolvedMomentUrls: Map<string, string> | undefined;
+      if (this.imageKit && query?.tab !== 'links') {
+        const momentUrls = rows
+          .map((r) => r.fileUrl)
+          .filter((u): u is string => Boolean(u && parsePrivateMedia(u.split('#')[0]!)?.folder === 'moments'));
+        if (momentUrls.length > 0 && typeof this.imageKit.resolveMomentMediaBatch === 'function') {
+          resolvedMomentUrls = await this.imageKit.resolveMomentMediaBatch(circleId, momentUrls);
+        }
+      }
+
       for (const message of rows) {
         const position = { id: message.id, sentAt: message.sentAt.getTime(), linkIndex: -1 };
         const sentAt = message.sentAt.toISOString();
@@ -582,11 +662,17 @@ export class CircleToolsService {
           let fileUrl = this.albumPhotoUrl(message.fileUrl, circleId);
           const mainUrl = message.fileUrl.split('#')[0]!;
           if (this.imageKit && parsePrivateMedia(mainUrl)?.folder === 'moments') {
-            try {
-              fileUrl = await this.imageKit.resolveMomentMedia(userId, circleId, message.fileUrl, 'vi');
-            } catch (error) {
-              if (error instanceof NotFoundException || error instanceof ForbiddenException) continue;
-              throw error;
+            if (resolvedMomentUrls) {
+              const signed = resolvedMomentUrls.get(message.fileUrl);
+              if (!signed) continue;
+              fileUrl = signed;
+            } else {
+              try {
+                fileUrl = await this.imageKit.resolveMomentMedia(userId, circleId, message.fileUrl, 'vi');
+              } catch (error) {
+                if (error instanceof NotFoundException || error instanceof ForbiddenException) continue;
+                throw error;
+              }
             }
           }
           if (!hasRoom(position)) return page;
@@ -622,6 +708,7 @@ export class CircleToolsService {
       const tail = rows[rows.length - 1]!;
       seek = { sentAt: tail.sentAt.getTime(), id: tail.id, linkIndex: -1 };
     }
+    return page;
   }
 
   // ===========================================================================
@@ -2636,6 +2723,7 @@ export class CircleToolsService {
       },
       include: CircleToolsService.CALENDAR_EVENT_INCLUDE,
       orderBy: { startTime: 'asc' },
+      take: 500,
     });
   }
 
@@ -3694,14 +3782,16 @@ export class CircleToolsService {
         },
         rows: {
           orderBy: { rowIndex: 'asc' },
+          take: 200,
           include: {
             cells: {
-              include: {
-                lastEditedBy: {
-                  include: {
-                    user: { select: PUBLIC_TOOL_USER_SELECT },
-                  },
-                },
+              select: {
+                id: true,
+                rowId: true,
+                columnId: true,
+                cellValue: true,
+                lastEditedById: true,
+                updatedAt: true,
               },
             },
           },
@@ -3716,8 +3806,18 @@ export class CircleToolsService {
     });
   }
 
-  async getPlanningSheetById(circleId: string, sheetId: string, userId: string) {
+  async getPlanningSheetById(
+    circleId: string,
+    sheetId: string,
+    userId: string,
+    pagination?: { limit?: number; offset?: number },
+  ) {
     await this.getMemberOrThrow(circleId, userId);
+
+    const rowTake = pagination?.limit
+      ? Math.min(Math.max(Math.trunc(pagination.limit), 1), 200)
+      : 500;
+    const rowSkip = pagination?.offset ? Math.max(Math.trunc(pagination.offset), 0) : undefined;
 
     const sheet = await this.prisma.planningSheet.findFirst({
       where: { id: sheetId, circleId },
@@ -3727,14 +3827,17 @@ export class CircleToolsService {
         },
         rows: {
           orderBy: { rowIndex: 'asc' },
+          take: rowTake,
+          ...(rowSkip ? { skip: rowSkip } : {}),
           include: {
             cells: {
-              include: {
-                lastEditedBy: {
-                  include: {
-                    user: { select: PUBLIC_TOOL_USER_SELECT },
-                  },
-                },
+              select: {
+                id: true,
+                rowId: true,
+                columnId: true,
+                cellValue: true,
+                lastEditedById: true,
+                updatedAt: true,
               },
             },
           },
@@ -4307,7 +4410,7 @@ export class CircleToolsService {
       },
     });
 
-    return this.prisma.liveLocationShare.findMany({
+    const shares = await this.prisma.liveLocationShare.findMany({
       where: {
         circleId,
         isActive: true,
@@ -4322,6 +4425,36 @@ export class CircleToolsService {
       },
       orderBy: { updatedAt: 'desc' },
     });
+
+    if (!this.redis || shares.length === 0) {
+      return shares;
+    }
+
+    return Promise.all(
+      shares.map(async (share) => {
+        try {
+          const cached = await this.redis!.get(this.getLiveLocationCacheKey(circleId, share.memberId));
+          if (!cached) return share;
+          const parsed = JSON.parse(cached);
+          return {
+            ...share,
+            latitude: typeof parsed.latitude === 'number' ? parsed.latitude : share.latitude,
+            longitude: typeof parsed.longitude === 'number' ? parsed.longitude : share.longitude,
+            updatedAt: parsed.updatedAt ? new Date(parsed.updatedAt) : share.updatedAt,
+          };
+        } catch {
+          return share;
+        }
+      }),
+    );
+  }
+
+  private getLiveLocationCacheKey(circleId: string, memberId: string): string {
+    return `live_location:${circleId}:${memberId}`;
+  }
+
+  private getLiveLocationDbWriteKey(circleId: string, memberId: string): string {
+    return `live_location_db_write:${circleId}:${memberId}`;
   }
 
   async startLiveLocation(circleId: string, userId: string, dto: StartLiveLocationDto) {
@@ -4378,6 +4511,19 @@ export class CircleToolsService {
       });
     }
 
+    if (this.redis) {
+      try {
+        await this.redis.set(
+          this.getLiveLocationCacheKey(circleId, member.id),
+          JSON.stringify(record),
+          duration * 60,
+        );
+        await this.redis.set(this.getLiveLocationDbWriteKey(circleId, member.id), '1', 30);
+      } catch {
+        // Non-blocking
+      }
+    }
+
     this.chatGateway?.broadcastLiveLocationUpdated(circleId, record);
     return record;
   }
@@ -4386,24 +4532,30 @@ export class CircleToolsService {
     const member = await this.getMemberOrThrow(circleId, userId);
 
     const now = new Date();
-    const activeShare = await this.prisma.liveLocationShare.findFirst({
+    const cacheKey = this.getLiveLocationCacheKey(circleId, member.id);
+    const dbWriteKey = this.getLiveLocationDbWriteKey(circleId, member.id);
+
+    let cachedShare: any = null;
+    if (this.redis) {
+      try {
+        const raw = await this.redis.get(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.expiresAt && new Date(parsed.expiresAt) > now && parsed.isActive) {
+            cachedShare = parsed;
+          }
+        }
+      } catch {
+        cachedShare = null;
+      }
+    }
+
+    const activeShare = cachedShare ?? (await this.prisma.liveLocationShare.findFirst({
       where: {
         circleId,
         memberId: member.id,
         isActive: true,
         expiresAt: { gt: now },
-      },
-    });
-
-    if (!activeShare) {
-      throw new BadRequestException('Phiên chia sẻ vị trí không tồn tại hoặc đã hết hạn');
-    }
-
-    const updated = await this.prisma.liveLocationShare.update({
-      where: { id: activeShare.id },
-      data: {
-        latitude: dto.latitude,
-        longitude: dto.longitude,
       },
       include: {
         member: {
@@ -4412,10 +4564,73 @@ export class CircleToolsService {
           },
         },
       },
-    });
+    }));
 
-    this.chatGateway?.broadcastLiveLocationUpdated(circleId, updated);
-    return updated;
+    if (!activeShare) {
+      throw new BadRequestException('Phiên chia sẻ vị trí không tồn tại hoặc đã hết hạn');
+    }
+
+    const ttlRemaining = Math.max(
+      1,
+      Math.ceil((new Date(activeShare.expiresAt).getTime() - now.getTime()) / 1000),
+    );
+
+    const nextPayload = {
+      ...activeShare,
+      latitude: dto.latitude,
+      longitude: dto.longitude,
+      updatedAt: now.toISOString(),
+      member: activeShare.member ?? {
+        id: member.id,
+        userId: member.userId,
+        nickname: member.nickname ?? null,
+        user: member.user ? { id: member.user.id, profile: member.user.profile ?? null } : undefined,
+      },
+    };
+
+    let shouldWriteDb = true;
+    if (this.redis) {
+      try {
+        await this.redis.set(cacheKey, JSON.stringify(nextPayload), ttlRemaining);
+        const recentWrite = await this.redis.get(dbWriteKey);
+        if (recentWrite) {
+          shouldWriteDb = false;
+        }
+      } catch {
+        shouldWriteDb = true;
+      }
+    }
+
+    let resultPayload = nextPayload;
+    if (shouldWriteDb) {
+      const updated = await this.prisma.liveLocationShare.update({
+        where: { id: activeShare.id },
+        data: {
+          latitude: dto.latitude,
+          longitude: dto.longitude,
+        },
+        include: {
+          member: {
+            include: {
+              user: { select: PUBLIC_TOOL_USER_SELECT },
+            },
+          },
+        },
+      });
+      resultPayload = updated;
+      if (this.redis) {
+        try {
+          await this.redis.set(dbWriteKey, '1', 30);
+          await this.redis.set(cacheKey, JSON.stringify(updated), ttlRemaining);
+        } catch {
+          // Non-blocking
+        }
+      }
+    }
+
+    // Broadcast delta immediately regardless of DB write coalescing (E6)
+    this.chatGateway?.broadcastLiveLocationUpdated(circleId, resultPayload);
+    return resultPayload;
   }
 
   async stopLiveLocation(circleId: string, userId: string) {
@@ -4431,6 +4646,15 @@ export class CircleToolsService {
         isActive: false,
       },
     });
+
+    if (this.redis) {
+      try {
+        await this.redis.del(this.getLiveLocationCacheKey(circleId, member.id));
+        await this.redis.del(this.getLiveLocationDbWriteKey(circleId, member.id));
+      } catch {
+        // Non-blocking
+      }
+    }
 
     this.chatGateway?.broadcastLiveLocationStopped(circleId, {
       circleId,

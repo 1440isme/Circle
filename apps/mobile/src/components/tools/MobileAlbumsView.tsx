@@ -73,6 +73,7 @@ import {
   deletePhotoApi,
 } from '../../services/circle-tools.service';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
+import { buildImageKitThumbnailUrl } from '../../services/api';
 import { SharedAlbumEntity, PhotoEntity, MediaHubPage, MediaHubLinkItem, MediaHubMediaItem, MediaHubFileItem } from '@circle/types';
 import { CircleColors } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
@@ -516,7 +517,8 @@ type HubTab = 'media' | 'links' | 'files';
 type FileTypeFilter = MediaHubFileType;
 
 export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, onBack, onRegisterBack, onViewSource, channelIds = [] }) => {
-  const { colors, resolvedTheme } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const isDark = resolvedTheme === 'dark';
   const { t, locale } = useLanguageStore();
   const { width } = useWindowDimensions();
@@ -1730,6 +1732,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             }}
             keyExtractor={(item) => item.id}
             numColumns={3}
+            windowSize={5}
+            initialNumToRender={9}
+            maxToRenderPerBatch={6}
+            removeClippedSubviews={Platform.OS !== 'web'}
             contentContainerStyle={[
               styles.photosGrid,
               {
@@ -1773,7 +1779,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   }}
                   style={[styles.photoThumbWrapper, isSelected && { borderWidth: 2, borderColor: colors.primary }]}
                 >
-                  <Image source={{ uri: item.fileUrl }} style={styles.photoThumb} />
+                  <Image
+                    source={{ uri: buildImageKitThumbnailUrl(item.fileUrl, 'grid'), cache: 'force-cache' }}
+                    style={styles.photoThumb}
+                  />
                   <MediaUploaderAvatar name={uploaderName} uri={uploader?.avatarUrl} />
                   {isSelectionMode && (
                     <View
@@ -2387,9 +2396,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             keyExtractor={(item) => item.id}
             extraData={hubSelection}
             numColumns={3}
-            initialNumToRender={4}
-            maxToRenderPerBatch={4}
+            initialNumToRender={9}
+            maxToRenderPerBatch={6}
             windowSize={5}
+            removeClippedSubviews={Platform.OS !== 'web'}
             showsVerticalScrollIndicator={false}
             columnWrapperStyle={styles.hubMediaRow}
             contentContainerStyle={[
@@ -2509,7 +2519,11 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                           >
                             <View style={{ flex: 1, backgroundColor: colors.wash }}>
                               {coverUrl ? (
-                                <Image source={{ uri: coverUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                                <Image
+                                  source={{ uri: buildImageKitThumbnailUrl(coverUrl, 'grid'), cache: 'force-cache' }}
+                                  style={{ width: '100%', height: '100%' }}
+                                  resizeMode="cover"
+                                />
                               ) : (
                                 <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
                                   <FolderOpen size={28} color={colors.subtle} />
@@ -2626,7 +2640,11 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                       preserveAspectRatio="xMidYMid slice"
                     />
                   ) : (
-                    <Image source={{ uri: item.fileUrl }} style={previewStyles.photoImage} resizeMode="cover" />
+                    <Image
+                      source={{ uri: buildImageKitThumbnailUrl(item.fileUrl, 'grid'), cache: 'force-cache' }}
+                      style={previewStyles.photoImage}
+                      resizeMode="cover"
+                    />
                   )}
                   <MediaUploaderAvatar name={uploaderName} uri={uploader?.avatarUrl} />
                   {hubSelection && (

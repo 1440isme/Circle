@@ -87,7 +87,9 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
   const markersGroupRef = useRef<L.FeatureGroup | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
-  const { data: activeLocations = [], refetch } = useLiveLocationsQuery(circleId);
+  const { data: activeLocations = [], refetch } = useLiveLocationsQuery(circleId, {
+    refetchInterval: 60_000,
+  });
   const { data: meetingPoint } = useMeetingPointQuery(circleId);
 
   const { data: circle } = useCircleDetailQuery(circleId);
@@ -120,8 +122,12 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     socket.on('circle:location-updated', handleLocationUpdate);
     socket.on('circle:location-stopped', handleLocationUpdate);
     socket.on('circle:meeting-point-updated', handleMeetingPointUpdate);
+    // Opt into the feature-scoped room so location events keep arriving even
+    // if circle-room broadcasts are narrowed later.
+    socket.emit('circle:join-feature', { circleId, feature: 'location' });
 
     return () => {
+      socket.emit('circle:leave-feature', { circleId, feature: 'location' });
       socket.off('circle:location-updated', handleLocationUpdate);
       socket.off('circle:location-stopped', handleLocationUpdate);
       socket.off('circle:meeting-point-updated', handleMeetingPointUpdate);

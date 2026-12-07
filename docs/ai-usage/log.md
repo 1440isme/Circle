@@ -9671,3 +9671,141 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0289: Production performance & scale overhaul across Infra, Backend, Web, and Mobile (#215–#232)
+
+- **Date:** 2026-12-07 17:42:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen / Neon
+- **Related Issue:** #215, #216, #217, #218, #219, #220, #221, #222, #223, #224, #225, #226, #227, #228, #229, #230, #231, #232
+- **Purpose:** Resolve all findings from the 3-round production performance audit (`BAO-CAO-TONG-HOP-HIEU-NANG-PRODUCTION.md`, Groups A–L) across infrastructure, backend hot paths, database indexing, realtime transport, Web, and Mobile:
+  - **Infra & Security (#215, #216, #217, #218, #225, #226):** Enabled `trust proxy` + native mobile UA parsing; fixed spoofable `X-Forwarded-For` rate-limit key with Redis-backed buckets; enabled Turnstile default; raised Prisma pool to 25 + `pool_timeout=20`; enabled Traefik + Express compression & graceful shutdown hooks; added profiled `coturn` service, Socket.IO Redis adapter (`@socket.io/redis-adapter`), Docker log rotation + Postgres/Redis memory limits; enforced mesh call participant cap (`MAX_MESH_PARTICIPANTS=6`).
+  - **Backend Hot-Path, DB, Realtime & Media (#227, #228, #231, #232, #219, #220, #230):** Replaced per-request JWT DB lookup with claim validation + Redis revocation cache (`user:revocation:<id>`); wired `getCachedMemberRole` with jitter + negative caching in chat/tools; decoupled notification fan-out with batched `createMany`; compacted message DTOs (stripped email/DOB/bio, deduplicated `readers[]`); cached socket `client.data` & O(1) `chat:read`; fixed `call:ended` global broadcast leak; added feature-scoped rooms & weak `EtagInterceptor`; added Moments partial index and `pg_trgm` GIN search migrations; paginated Media Hub with batch moment resolve; added cursor-paginated search API, `POST /storage/resolve-batch`, ImageKit `thumb`/`grid`/`full` transforms, `GET /circles/home-summary` BFF, and Redis-coalesced live location updates.
+  - **Web Performance (#221, #222, #229, #232, #219, #220, #226):** Virtualized `MessageList` with O(n) `useMemo` grouping & `React.memo` `MessageBubble` (removed `allMessages`); targeted socket cache patching; ImageKit transforms + `next/image` `remotePatterns`; presigned upload default; unlimited socket reconnect + backfill + typing throttle; batched attachment resolution; workspace `loading.tsx`/`error.tsx` & hover prefetch; `next/dynamic` lazy-loading for heavy modals & `LiveWheelOverlay`; removed Material Symbols CSS; migrated `NotificationCenterPopover` to React Query; gated `PresenceRail` & removed 10s global location poll; replaced 21 root invalidations with targeted keys; added optimistic UI with rollback; added `AbortSignal` + debounced highlighted search + `scrollToIndex` jump; persisted `circle.store` & raised `gcTime`.
+  - **Mobile Performance (#223, #224, #230, #232, #219, #220, #226):** Converted `CircleChatFullscreenView` to inverted `FlatList` + extracted memoized `MobileMessageRow` & `MobileVoiceRecorderBar` + singleton lazy `MobileVoiceMessagePlayer`; lazy-mounted workspace pager with Android scroll lock; fixed dual-camera PiP `PanResponder` + `useNativeDriver: true`; lazy-loaded global modals + splash gating; in-memory token manager removing per-request SecureStore reads; Mobile Home BFF query; `AppState` `focusManager` + stopped background 3s Hub poll; parallel boot hydration + bootstrap snapshot + timeout/abort + persistent `offline-outbox`; virtualized Notification/Messages/Circles/Poll/Management lists + narrow Zustand selectors; presigned upload default + ImageKit thumbnails; GPS 20s throttle + AppState pause + memoized map WebView; latest-wins highlighted search & `scrollToIndex` jump.
+- **Prompt Summary:** Plan and execute all issues from the production performance report across backend, infra, web, and mobile using coordinated swarm workers.
+- **Files Affected:**
+  - `docker-compose.prod.yml`, `package-lock.json`, `apps/backend/package.json`
+  - `packages/types/src/index.ts`, `packages/shared/src/constants/storage.ts`, `packages/shared/src/utils/chat-preview.ts`
+  - `apps/backend/prisma/migrations/20261207180000_add_moments_feed_ready_index/migration.sql`, `20261207180500_add_pg_trgm_search_indexes/migration.sql`
+  - `apps/backend/src/` (adapters, guards, interceptors, auth, admin, calls, chat, circles, circle-tools, moments, notifications, storage + specs)
+  - `apps/web/` (`next.config.mjs`, `src/app/`, `src/components/`, `src/hooks/`, `src/lib/`, `src/providers/`, `src/stores/`)
+  - `apps/mobile/` (`app/`, `src/components/`, `src/hooks/`, `src/services/`, `src/stores/`)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (multi-agent implementation across 6 isolated worktrees integrated and verified end-to-end).
+- **Human Modifications:** Task scope, priority ordering, architecture guardrails, and review direction by Trương Công Bình.
+- **Verification Method:** `npm run build` (`@circle/types`, `@circle/shared`, `@circle/backend`, `@circle/web`), `tsc --noEmit` (backend, web, mobile), Jest suites (backend, shared, mobile), `docker compose config`, `./scripts/check-agent-map.sh`, `./scripts/check-secrets.sh`.
+- **Official Source Checked:** NestJS, Prisma, PostgreSQL (`pg_trgm`), Socket.IO Redis Adapter, Next.js, TanStack Query, React Native / Expo documentation.
+- **Security & License Check:** Eliminated spoofable `X-Forwarded-For` rate-limit bypass, removed global `call:ended` leak, stripped email/DOB/bio from chat message wire DTOs, zero secret leaks (`check-secrets.sh` passed).
+- **AI Errors / Hallucinations Found:** None after full cross-workspace typecheck, build, and test verification.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0290: Integrate native RNGH, Reanimated, and PagerView for Mobile workspace pager and Dual-Cam PiP (#224)
+
+- **Date:** 2026-12-07 18:03:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Neon
+- **Related Issue:** #224
+- **Purpose:** Upgrade Mobile workspace pager and Dual-Cam PiP gestures from JS `ScrollView`/`PanResponder` to native UI-thread modules (`react-native-gesture-handler`, `react-native-reanimated`, `react-native-pager-view`) with centralized `PagerLockContext`.
+- **Prompt Summary:** Install native gesture/pager libraries on the same PR #233 branch so workspace swiping and PiP drag run natively on the UI thread.
+- **Files Affected:**
+  - `apps/mobile/package.json`, `package-lock.json`
+  - `apps/mobile/app/_layout.tsx`
+  - `apps/mobile/app/circle/[id].tsx`
+  - `apps/mobile/src/contexts/PagerLockContext.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (SDK-compatible Expo install, `GestureHandlerRootView`, `PagerLockContext`, native `PagerView` migration, and RNGH + Reanimated PiP worklet gesture).
+- **Human Modifications:** Directed adding native gesture stack into PR #233.
+- **Verification Method:** `cd apps/mobile && npx tsc --noEmit && npm test` (0 errors, 11/11 tests passed), pre-commit `check-agent-map.sh` & `check-secrets.sh`.
+- **Official Source Checked:** Expo SDK 58, `react-native-gesture-handler` v3, `react-native-reanimated` v4, `react-native-pager-view` v9 documentation.
+- **Security & License Check:** No secrets; MIT-licensed Expo-compatible packages.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0291: Close the #215 web-login IP gap, fix mobile location avatars, and make mobile pills native Liquid Glass (#215, #225)
+
+- **Date:** 2026-12-07 18:40:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #215, #225
+- **Purpose:** Follow-up fixes on the PR #233 branch from a post-implementation review: (1) #215 — the web login route did not forward the client IP, so sessions created through `POST /auth/web-login` still recorded the web server's address; the Next.js route now forwards `X-Forwarded-For`/`X-Real-IP`, the backend web-login endpoint records the first forwarded entry, and stored session IPs are normalized by stripping the `::ffff:` IPv4-mapped prefix. (2) Mobile live location showed only the map with no avatar pins: the map now always renders the device's own avatar pin from live GPS even before an explicit share session starts, marker sync is driven by a `MAP_READY` handshake from the Leaflet page in addition to `onLoadEnd`, and the location views (mobile + web) and planning views (mobile + web) now join their feature rooms (`location`, `sheet:<id>`) — previously no client ever emitted `circle:join-feature`, so the first join anywhere would have flipped the gateway's process-global scoping switch and silently cut off every non-joining viewer. The location WebView now uses a callback ref, removing a React 18/19 ref-typing error. (3) Mobile pills were only glass-tinted surfaces: `MobilePillNavigation` and `MobilePillGroup` segments now use real native Liquid Glass (`expo-glass-effect`) with a spring-animated sliding glass selection indicator on iOS 26+, while Android and older iOS keep the same layout and motion with flat surfaces and no glass/blur effect.
+- **Prompt Summary:** Fix the remaining #215 gap completely, resolve the minor review notes, diagnose and fix the missing avatars in mobile live location, and make the mobile pills pure native sliding glass on iOS with a flat equivalent on Android; push everything onto PR #233.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/auth.controller.ts`, `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/web/src/app/api/auth/login/route.ts`
+  - `apps/web/src/components/tools/CircleLocationView.tsx`, `apps/web/src/components/tools/CirclePlanningView.tsx`
+  - `apps/mobile/src/components/tools/MobileLocationView.tsx`, `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `apps/mobile/src/components/common/MobilePillNavigation.tsx`, `apps/mobile/src/components/common/MobilePill.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (diagnosis, implementation, and verification on the existing PR branch).
+- **Human Modifications:** Fix scope and approval to push directly onto PR #233 by Trương Công Bình.
+- **Verification Method:** Backend Jest suite, `tsc --noEmit` (web, mobile), mobile Jest, `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree; native glass rendering itself requires a device build (Expo Go cannot exercise the compiled glass module).
+- **Official Source Checked:** Expo `expo-glass-effect` (SDK 58), `react-native-reanimated` v4, Express `trust proxy` / Socket.IO rooms documentation.
+- **Security & License Check:** No secrets; the forwarded-IP trust is scoped to the web-login proxy endpoint only — direct logins keep using the unspoofable `req.ip` path, and rate limiting is unchanged.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0292: Address the four PR #233 review blockers — JWT fail-open, spoofable web-login IP, Redis eviction of security keys, ghost presence (#215, #216, #225)
+
+- **Date:** 2026-12-07 20:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #215, #216, #225
+- **Purpose:** Follow-up fixes on the PR #233 branch addressing the four blockers raised in peer review by Ninh Thị Mỹ Hạnh: (1) `JwtStrategy.validate()` failed open when Redis was unreachable — it now falls back to a minimal DB account-state check (`suspendedAt`/`deletedAt` via Prisma) and fails closed when no backstop is available; the Redis-up fast path still performs zero DB queries. (2) The web-login endpoint no longer trusts the client-sent `X-Forwarded-For` head (spoofable — Traefik appends, never strips): it uses `req.ip` under `trust proxy` only, reverting the forwarding added in AI-0291; the web login route no longer forwards the headers, and the `::ffff:` session-IP normalization from AI-0291 is kept. (3) Production Redis now runs `--maxmemory-policy noeviction` so token-revocation and rate-limit keys can never be evicted under memory pressure. (4) Chat presence sets (`presence:circle:*`) now carry a 1-hour TTL refreshed on every join, and the gateway clears all persisted presence sets at startup so a crashed process cannot leave ghost "online" members.
+- **Prompt Summary:** Fix all four review blockers on PR #233 and push to the same branch.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/strategies/jwt.strategy.ts`, `apps/backend/src/modules/auth/strategies/jwt.strategy.spec.ts`
+  - `apps/backend/src/modules/auth/auth.controller.ts`
+  - `apps/web/src/app/api/auth/login/route.ts`
+  - `apps/backend/src/modules/chat/chat.gateway.ts`
+  - `docker-compose.prod.yml`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (implementation and verification on the existing PR branch).
+- **Human Modifications:** Review blockers by Ninh Thị Mỹ Hạnh; fix approval by Trương Công Bình.
+- **Verification Method:** Backend Jest suite (full run), `tsc --noEmit` (backend, web), `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree.
+- **Official Source Checked:** Express `trust proxy` documentation; Redis `maxmemory-policy` documentation; NestJS `OnModuleInit` lifecycle.
+- **Security & License Check:** No secrets. The changes close a fail-open auth path and an IP-spoofing vector; no new trust in client-supplied headers is introduced.
+- **AI Errors / Hallucinations Found:** The AI-0291 web-login fix trusted the head of the client-sent `X-Forwarded-For` chain, which is spoofable; corrected here per peer review.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0293: Trusted web-login client IP via a shared web↔backend proxy secret (#215)
+
+- **Date:** 2026-12-07 20:55:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #215
+- **Purpose:** Follow-up to AI-0292 on the PR #233 branch. Recording `req.ip` for web logins is unspoofable but yields the web tier's egress address, so web sessions lose the distinguishing value of the session IP. The web login route now asserts the client IP it observed at the platform edge (Vercel sets `X-Forwarded-For` and strips client-supplied values) in a dedicated `x-circle-client-ip` header, proven by a shared `WEB_LOGIN_PROXY_SECRET` sent in `x-circle-proxy-secret`. The backend accepts the asserted IP only when the secret is configured and matches (constant-time digest comparison) and the value is a syntactically valid IP; in every other case it falls back to `req.ip`. The secret is wired through `docker-compose.prod.yml` (backend + web services) and documented in `.env.example`; until it is set in production the behavior stays on the safe `req.ip` fallback.
+- **Prompt Summary:** Add the shared-secret mechanism between the web tier and the backend so web logins record the real client IP without a spoofing vector; push to PR #233.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/auth.controller.ts`, `apps/backend/src/modules/auth/auth.controller.spec.ts`
+  - `apps/web/src/app/api/auth/login/route.ts`
+  - `docker-compose.prod.yml`, `.env.example`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (implementation and verification on the existing PR branch).
+- **Human Modifications:** Mechanism proposed in review discussion and approved by Trương Công Bình.
+- **Verification Method:** Backend Jest suite (full run, including three new controller specs for the trust logic), `tsc --noEmit` (backend, web), `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree.
+- **Official Source Checked:** Express `trust proxy` documentation; Node.js `crypto.timingSafeEqual` and `net.isIP`; Vercel request-header behavior.
+- **Security & License Check:** The secret is a server-side environment value only (never `NEXT_PUBLIC_*`, never committed); check-secrets gate passes. No client-supplied header is trusted without the proof.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233

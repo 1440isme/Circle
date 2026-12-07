@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getAvatarInitials, normalizeAvatarUrl } from '@circle/shared';
+import { getOptimizedMediaUrl } from '../chat/media-url';
 
 interface AvatarProps {
   /** Display name (user) or circle name — used to draw the default initials avatar. */
@@ -21,15 +22,25 @@ interface AvatarProps {
  * uploaded image -> else default initials (UPPERCASE, first+last word) on brand primary.
  * Falls back to initials if the image fails to load.
  */
-export function Avatar({ name, src, size = 32, variant = 'user', className = '', title }: AvatarProps) {
+export const Avatar = React.memo(function Avatar({
+  name,
+  src,
+  size = 32,
+  className = '',
+  title,
+}: AvatarProps) {
   const url = normalizeAvatarUrl(src);
+  const optimizedUrl = getOptimizedMediaUrl(url, {
+    width: Math.max(96, size * 2),
+    quality: 75,
+  });
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setFailedUrl(null);
-  }, [url]);
+  }, [optimizedUrl]);
 
-  const showImage = Boolean(url) && failedUrl !== url;
+  const showImage = Boolean(optimizedUrl) && failedUrl !== optimizedUrl;
   const fontSize = Math.max(9, Math.round(size * 0.38));
 
   return (
@@ -41,14 +52,18 @@ export function Avatar({ name, src, size = 32, variant = 'user', className = '',
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={url as string}
+          src={optimizedUrl as string}
           alt={name ?? ''}
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover"
-          onError={() => setFailedUrl(url)}
+          onError={() => setFailedUrl(optimizedUrl)}
         />
       ) : (
         <span aria-hidden="true">{getAvatarInitials(name)}</span>
       )}
     </span>
   );
-}
+});

@@ -3,7 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { CallsService } from './calls.service';
 import { PrismaService } from '../../database/prisma.service';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CallType, CallStatus } from '@circle/types';
 
 describe('CallsService', () => {
@@ -78,6 +78,24 @@ describe('CallsService', () => {
       expect(result.iceServers[1]!.urls).toBe('turn:turn.circle.local:3478');
       expect(result.iceServers[1]!.username).toBe('circle-user');
     });
+
+    it('logs a warning in production when TURN credentials are not configured', () => {
+      mockConfigService.get.mockImplementation((key: string): string | null => {
+        if (key === 'STUN_SERVER_URL') return 'stun:stun.l.google.com:19302';
+        if (key === 'NODE_ENV') return 'production';
+        return null;
+      });
+      const warnSpy = jest.spyOn((service as any).logger, 'warn').mockImplementation(() => {});
+
+      const result = service.getIceServers();
+      expect(result.iceServers).toHaveLength(1);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('TURN server is not configured'));
+
+      // Warning is emitted once rather than spamming every call
+      service.onModuleInit();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      warnSpy.mockRestore();
+    });
   });
 
   describe('initiateCall', () => {
@@ -151,6 +169,7 @@ describe('CallsService', () => {
         circleId: 'circle_1',
       });
       mockPrisma.callParticipant.findFirst.mockResolvedValue(null);
+      mockPrisma.callParticipant.count.mockResolvedValue(1);
       mockPrisma.callParticipant.create.mockResolvedValue({
         id: 'part_2',
         callSessionId: 'call_1',
@@ -163,6 +182,59 @@ describe('CallsService', () => {
       const participant = await service.joinCall('user_2', 'call_1');
       expect(participant.id).toBe('part_2');
       expect(mockPrisma.callParticipant.create).toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when mesh call reaches default participant cap (6)', async () => {
+      mockPrisma.callSession.findUnique.mockResolvedValue({
+        id: 'call_1',
+        circleId: 'circle_1',
+        status: CallStatus.ACTIVE,
+      });
+      mockPrisma.circleMember.findFirst.mockResolvedValue({
+        id: 'mem_7',
+        userId: 'user_7',
+        circleId: 'circle_1',
+      });
+      mockPrisma.callParticipant.findFirst.mockResolvedValue(null);
+      mockPrisma.callParticipant.count.mockResolvedValue(6);
+
+      await expect(service.joinCall('user_7', 'call_1')).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.callParticipant.create).not.toHaveBeenCalled();
+    });
+
+    it('should respect custom MAX_MESH_PARTICIPANTS config and allow already-active participants', async () => {
+      mockConfigService.get.mockImplementation((key: string): string | null => {
+        if (key === 'MAX_MESH_PARTICIPANTS') return '4';
+        return null;
+      });
+      mockPrisma.callSession.findUnique.mockResolvedValue({
+        id: 'call_1',
+        circleId: 'circle_1',
+        status: CallStatus.ACTIVE,
+      });
+      mockPrisma.circleMember.findFirst.mockResolvedValue({
+        id: 'mem_5',
+        userId: 'user_5',
+        circleId: 'circle_1',
+      });
+      mockPrisma.callParticipant.findFirst.mockResolvedValue(null);
+      mockPrisma.callParticipant.count.mockResolvedValue(4);
+
+      await expect(service.joinCall('user_5', 'call_1')).rejects.toThrow(
+        'Call is full. Maximum 4 participants allowed in a mesh call.',
+      );
+
+      // Rejoining as an already-active participant succeeds even when call is full
+      mockPrisma.callParticipant.findFirst.mockResolvedValue({
+        id: 'part_1',
+        callSessionId: 'call_1',
+        memberId: 'mem_5',
+        joinedAt: new Date(),
+        leftAt: null,
+        member: { id: 'mem_5', userId: 'user_5', role: 'MEMBER' },
+      });
+      const existing = await service.joinCall('user_5', 'call_1');
+      expect(existing.id).toBe('part_1');
     });
   });
 

@@ -1273,4 +1273,135 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       await expect(service.getInvitePreview('FULL5555')).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('G2/K4/J2 caching and home-summary', () => {
+    it('G2: caches active role with jittered TTL and negative-caches non-members for 30-60s', async () => {
+      mockRedis.get.mockResolvedValueOnce(null);
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce(null);
+
+      const nonMember = await service.getCachedMemberRole('c1', 'outsider');
+      expect(nonMember).toBeNull();
+      expect(mockRedis.set).toHaveBeenCalledWith(
+        'circle:c1:member:outsider:role',
+        '__NONE__',
+        expect.any(Number),
+      );
+      const negTtl = mockRedis.set.mock.calls[0][2];
+      expect(negTtl).toBeGreaterThanOrEqual(30);
+      expect(negTtl).toBeLessThanOrEqual(60);
+
+      mockRedis.get.mockResolvedValueOnce('__NONE__');
+      const cachedNeg = await service.getCachedMemberRole('c1', 'outsider');
+      expect(cachedNeg).toBeNull();
+      expect(mockPrisma.circleMember.findUnique).toHaveBeenCalledTimes(1);
+
+      mockRedis.get.mockResolvedValueOnce(null);
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce({ role: MemberRole.ADMIN, status: MemberStatus.ACTIVE });
+      const role = await service.getCachedMemberRole('c1', 'admin-1');
+      expect(role).toBe(MemberRole.ADMIN);
+    });
+
+    it('K4: serves findUserCircles from Redis cache when warm', async () => {
+      const cachedCircles = [{ id: 'c1', name: 'Cached Circle', role: MemberRole.OWNER, memberCount: 3, channels: [] }];
+      mockRedis.get.mockResolvedValueOnce(JSON.stringify(cachedCircles));
+
+      const res = await service.findUserCircles('user-1');
+      expect(res.data).toEqual(cachedCircles);
+      expect(mockPrisma.circle.findMany).not.toHaveBeenCalled();
+    });
+
+    it('J2: aggregates upcoming events, active polls, active calls, active wheels, and unread counts in getHomeSummary', async () => {
+      const mockTools = {
+        getActiveLiveWheelSnapshot: jest.fn().mockReturnValue({
+          id: 'wheel-1',
+          circleId: 'c1',
+          wheelTitle: 'Lunch?',
+          startedAt: Date.now(),
+          durationMs: 60000,
+          stageStatus: 'spinning',
+        }),
+      };
+      const bffPrisma: any = {
+        ...mockPrisma,
+        calendarEvent: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'ev-1',
+              circleId: 'c1',
+              createdById: 'm1',
+              eventType: 'EVENT',
+              eventTitle: 'Dinner',
+              description: null,
+              location: null,
+              startTime: new Date('2026-12-08T12:00:00.000Z'),
+              endTime: null,
+              reminderTime: null,
+              isAllDay: false,
+              isCancelled: false,
+              createdAt: new Date('2026-12-07T00:00:00.000Z'),
+              creator: null,
+              rsvps: [],
+            },
+          ]),
+        },
+        groupPoll: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'poll-1',
+              circleId: 'c1',
+              createdById: 'm1',
+              question: 'Where?',
+              isMultipleChoice: false,
+              isAnonymous: false,
+              deadline: null,
+              isClosed: false,
+              createdAt: new Date('2026-12-07T00:00:00.000Z'),
+              options: [{ id: 'opt-1', pollId: 'poll-1', optionText: 'Cafe', orderIndex: 0 }],
+              votes: [{ id: 'v1', pollId: 'poll-1', optionId: 'opt-1', memberId: 'm1', votedAt: new Date() }],
+            },
+          ]),
+        },
+        callSession: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'call-1',
+              circleId: 'c1',
+              callType: 'AUDIO',
+              status: 'ACTIVE',
+              startedAt: new Date('2026-12-07T10:00:00.000Z'),
+              endedAt: null,
+            },
+          ]),
+        },
+        notification: {
+          findMany: jest.fn().mockResolvedValue([{ id: 'n1', metadata: { circleId: 'c1' } }]),
+          count: jest.fn().mockResolvedValue(2),
+        },
+      };
+      const bffService = new CirclesService(
+        bffPrisma,
+        mockRedis as any,
+        mockModeration as any,
+        undefined,
+        mockNotificationEvents as any,
+        mockTools as any,
+      );
+      mockRedis.get.mockResolvedValueOnce(JSON.stringify([
+        { id: 'c1', name: 'Alpha', handle: 'alpha', avatarUrl: null, themeColor: 'sage', role: MemberRole.OWNER, memberCount: 4, channels: [] },
+      ]));
+
+      const summary = await bffService.getHomeSummary('user-1');
+      expect(summary.success).toBe(true);
+      expect(summary.data.totalUnreadCount).toBe(2);
+      expect(summary.data.circles).toHaveLength(1);
+      expect(summary.data.circles[0]).toMatchObject({
+        circleId: 'c1',
+        unreadCount: 1,
+        activeCall: { id: 'call-1', callType: 'AUDIO' },
+        activeWheel: { id: 'wheel-1' },
+      });
+      expect(summary.data.circles[0]!.upcomingEvents).toHaveLength(1);
+      expect(summary.data.circles[0]!.activePolls).toHaveLength(1);
+    });
+  });
 });

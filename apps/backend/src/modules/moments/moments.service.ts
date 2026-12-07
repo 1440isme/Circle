@@ -47,6 +47,7 @@ const MOMENT_INCLUDE = {
     },
   },
   reactions: {
+    take: 100,
     orderBy: { createdAt: 'desc' as const },
     include: {
       user: {
@@ -617,19 +618,33 @@ export class MomentsService {
         sender: {
           include: {
             user: {
-              include: {
-                profile: true,
+              select: {
+                id: true,
+                profile: {
+                  select: {
+                    displayName: true,
+                    avatarUrl: true,
+                  },
+                },
               },
             },
           },
         },
         reactions: {
+          take: 100,
+          orderBy: { createdAt: 'desc' },
           include: {
             member: {
               include: {
                 user: {
-                  include: {
-                    profile: true,
+                  select: {
+                    id: true,
+                    profile: {
+                      select: {
+                        displayName: true,
+                        avatarUrl: true,
+                      },
+                    },
                   },
                 },
               },
@@ -640,7 +655,7 @@ export class MomentsService {
       },
     });
 
-    // 7. Format message entity
+    // 7. Format message entity (compact sender without email/bio/dateOfBirth)
     const formattedMessage: MessageEntity = {
       id: rawMessage.id,
       channelId: rawMessage.channelId,
@@ -666,20 +681,10 @@ export class MomentsService {
             user: rawMessage.sender.user
               ? {
                   id: rawMessage.sender.user.id,
-                  email: rawMessage.sender.user.email,
-                  isActivated: rawMessage.sender.user.isActivated,
-                  globalRole: rawMessage.sender.user.globalRole as any,
-                  createdAt: rawMessage.sender.user.createdAt.toISOString(),
-                  updatedAt: rawMessage.sender.user.updatedAt.toISOString(),
                   profile: rawMessage.sender.user.profile
                     ? {
-                        id: rawMessage.sender.user.profile.id,
-                        userId: rawMessage.sender.user.profile.userId,
                         displayName: rawMessage.sender.user.profile.displayName,
                         avatarUrl: rawMessage.sender.user.profile.avatarUrl,
-                        bio: rawMessage.sender.user.profile.bio,
-                        dateOfBirth: rawMessage.sender.user.profile.dateOfBirth?.toISOString() || null,
-                        updatedAt: rawMessage.sender.user.profile.updatedAt.toISOString(),
                       }
                     : null,
                 }

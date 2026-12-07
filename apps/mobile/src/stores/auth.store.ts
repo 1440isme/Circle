@@ -1,12 +1,14 @@
 import { create } from 'zustand';
-import { AuthTokens, AuthUserData, AuthResponseData } from '@circle/types';
+import { AuthTokens, AuthUserData } from '@circle/types';
 import { UpdateProfileInput } from '@circle/shared';
 import {
-  getAuthTokens,
+  hydrateAuthTokens,
   saveAuthTokens,
   clearAuthTokens,
   getUserData,
   saveUserData,
+  getBootstrapSnapshot,
+  saveBootstrapSnapshot,
 } from '../services/storage';
 import { mobileApiRequest } from '../services/api';
 import { getDeviceId, revokePushTokenApi } from '../services/notifications.service';
@@ -27,6 +29,8 @@ interface AuthState {
   updateProfile: (dto: UpdateProfileInput) => Promise<AuthUserData>;
 }
 
+let initAuthPromise: Promise<void> | null = null;
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   tokens: null,
@@ -37,35 +41,54 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setPendingRedirect: (path: string | null) => set({ pendingRedirect: path }),
 
   initAuth: async () => {
-    try {
-      const storedTokens = await getAuthTokens();
-      const storedUser = await getUserData();
+    if (initAuthPromise) {
+      return initAuthPromise;
+    }
 
-      if (storedTokens.accessToken && storedTokens.refreshToken && storedUser) {
-        set({
-          tokens: {
-            accessToken: storedTokens.accessToken,
-            refreshToken: storedTokens.refreshToken,
-            expiresIn: 900,
-          },
-          user: storedUser,
-          isAuthenticated: true,
-          isLoading: false,
-        });
+    initAuthPromise = (async () => {
+      try {
+        // J1 + J4: Parallelize SecureStore token hydration, user data, and bootstrap snapshot reads
+        const [storedTokens, storedUser, snapshot] = await Promise.all([
+          hydrateAuthTokens(),
+          getUserData().catch(() => null),
+          getBootstrapSnapshot().catch(() => null),
+        ]);
 
-        // Optionally fetch fresh profile in background
-        get().refreshProfile().catch(() => {});
-      } else {
+        const effectiveUser = storedUser ?? snapshot?.user ?? null;
+
+        if (storedTokens.accessToken && storedTokens.refreshToken && effectiveUser) {
+          set({
+            tokens: {
+              accessToken: storedTokens.accessToken,
+              refreshToken: storedTokens.refreshToken,
+              expiresIn: 900,
+            },
+            user: effectiveUser,
+            isAuthenticated: true,
+            isLoading: false,
+          });
+
+          // Revalidate fresh profile in background without blocking cold start
+          get().refreshProfile().catch(() => {});
+        } else {
+          set({ isAuthenticated: false, isLoading: false });
+        }
+      } catch {
         set({ isAuthenticated: false, isLoading: false });
       }
-    } catch {
-      set({ isAuthenticated: false, isLoading: false });
-    }
+    })().finally(() => {
+      initAuthPromise = null;
+    });
+
+    return initAuthPromise;
   },
 
   setAuth: async (user: AuthUserData, tokens: AuthTokens) => {
-    await saveAuthTokens(tokens);
-    await saveUserData(user);
+    await Promise.all([
+      saveAuthTokens(tokens),
+      saveUserData(user),
+      saveBootstrapSnapshot({ user }).catch(() => {}),
+    ]);
     useCircleStore.getState().resetEntryRedirect();
     set({
       user,
@@ -105,13 +128,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-    refreshProfile: async () => {
+  refreshProfile: async () => {
     try {
       const res = await mobileApiRequest<AuthUserData>('/auth/me', {
         method: 'GET',
       });
       if (res.data) {
-        await saveUserData(res.data);
+        await Promise.all([
+          saveUserData(res.data),
+          saveBootstrapSnapshot({ user: res.data }).catch(() => {}),
+        ]);
         set({ user: res.data });
       }
     } catch (err: any) {
@@ -127,7 +153,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       body: JSON.stringify(dto),
     });
     if (res.data) {
-      await saveUserData(res.data);
+      await Promise.all([
+        saveUserData(res.data),
+        saveBootstrapSnapshot({ user: res.data }).catch(() => {}),
+      ]);
       set({ user: res.data });
     }
     return res.data;

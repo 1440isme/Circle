@@ -1,9 +1,11 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   ForbiddenException,
   Logger,
+  OnModuleInit,
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -21,15 +23,65 @@ import {
   CallParticipantEntity,
 } from '@circle/types';
 
+export const DEFAULT_MAX_MESH_PARTICIPANTS = 6;
+
 @Injectable()
-export class CallsService {
+export class CallsService implements OnModuleInit {
   private readonly logger = new Logger(CallsService.name);
+  private warnedMissingTurn = false;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
     @Optional() private readonly notificationEvents?: NotificationEventsService,
   ) {}
+
+  onModuleInit() {
+    const turnUrl = this.configService.get<string>('TURN_SERVER_URL')?.trim();
+    const turnSecret = this.configService.get<string>('TURN_AUTH_SECRET')?.trim();
+    const turnUsername = this.configService.get<string>('TURN_USERNAME')?.trim();
+    const turnCredential = this.configService.get<string>('TURN_CREDENTIAL')?.trim();
+    const hasTurn = Boolean(turnUrl && (turnSecret || (turnUsername && turnCredential)));
+    if (!hasTurn) {
+      this.warnIfTurnMissingInProd();
+    }
+  }
+
+  private warnIfTurnMissingInProd(): void {
+    if (this.warnedMissingTurn) return;
+    const nodeEnv = this.configService.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    if (nodeEnv === 'production') {
+      this.warnedMissingTurn = true;
+      this.logger.warn(
+        'TURN server is not configured in production (set TURN_SERVER_URL and TURN_AUTH_SECRET or TURN_USERNAME/TURN_CREDENTIAL). WebRTC calls behind strict NAT or firewalls may fail.',
+      );
+    }
+  }
+
+  private getMaxMeshParticipants(): number {
+    const raw = this.configService.get<string | number>('MAX_MESH_PARTICIPANTS');
+    const parsed = typeof raw === 'number' ? raw : Number(raw);
+    if (Number.isInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+    return DEFAULT_MAX_MESH_PARTICIPANTS;
+  }
+
+  private async assertMeshParticipantCapacity(callSessionId: string): Promise<void> {
+    const maxParticipants = this.getMaxMeshParticipants();
+    const activeCount = await this.prisma.callParticipant.count({
+      where: {
+        callSessionId,
+        leftAt: null,
+      },
+    });
+
+    if (activeCount >= maxParticipants) {
+      throw new BadRequestException(
+        `Call is full. Maximum ${maxParticipants} participants allowed in a mesh call.`,
+      );
+    }
+  }
 
   /**
    * Retrieves STUN/TURN ICE server configurations from environment.
@@ -38,10 +90,10 @@ export class CallsService {
     const stunUrl =
       this.configService.get<string>('STUN_SERVER_URL') ||
       'stun:stun.l.google.com:19302';
-    const turnUrl = this.configService.get<string>('TURN_SERVER_URL');
-    const turnSecret = this.configService.get<string>('TURN_AUTH_SECRET');
-    const turnUsername = this.configService.get<string>('TURN_USERNAME');
-    const turnCredential = this.configService.get<string>('TURN_CREDENTIAL');
+    const turnUrl = this.configService.get<string>('TURN_SERVER_URL')?.trim();
+    const turnSecret = this.configService.get<string>('TURN_AUTH_SECRET')?.trim();
+    const turnUsername = this.configService.get<string>('TURN_USERNAME')?.trim();
+    const turnCredential = this.configService.get<string>('TURN_CREDENTIAL')?.trim();
 
     const iceServers: IceServerConfig[] = [{ urls: stunUrl }];
 
@@ -59,6 +111,8 @@ export class CallsService {
         username: turnUsername,
         credential: turnCredential,
       });
+    } else {
+      this.warnIfTurnMissingInProd();
     }
 
     return { iceServers };
@@ -124,6 +178,7 @@ export class CallsService {
     });
 
     // If no active call, create a new one
+    const isJoiningExistingCall = Boolean(callSession);
     if (!callSession) {
       callSession = await this.prisma.callSession.create({
         data: {
@@ -176,6 +231,9 @@ export class CallsService {
     });
 
     if (!existingParticipant) {
+      if (isJoiningExistingCall) {
+        await this.assertMeshParticipantCapacity(callSession.id);
+      }
       await this.prisma.callParticipant.create({
         data: {
           callSessionId: callSession.id,
@@ -245,6 +303,8 @@ export class CallsService {
     if (activeParticipant) {
       return this.mapParticipantToEntity(activeParticipant);
     }
+
+    await this.assertMeshParticipantCapacity(callSessionId);
 
     // Create participant record
     const participant = await this.prisma.callParticipant.create({

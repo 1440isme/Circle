@@ -12,6 +12,8 @@ import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from './notifications.service';
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+export const REMINDER_SCAN_BATCH_SIZE = 200;
+const MAX_BATCHES_PER_SWEEP = 25;
 
 @Injectable()
 export class CalendarReminderService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -48,62 +50,82 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
 
   async sendDueReminders(now = new Date()): Promise<void> {
     // 1. EVENT reminders (to YES RSVPs when reminderTime <= now and startTime > now)
-    const events = await this.prisma.calendarEvent.findMany({
-      where: {
-        eventType: 'EVENT',
-        reminderTime: { lte: now },
-        startTime: { gt: now },
-        isCancelled: false,
-        circle: { deletedAt: null },
-      },
-      select: { id: true, reminderTime: true, rsvps: { where: { status: 'YES' }, select: { userId: true } } },
-    });
+    let eventCursorId: string | undefined;
+    for (let batch = 0; batch < MAX_BATCHES_PER_SWEEP; batch++) {
+      const events = await this.prisma.calendarEvent.findMany({
+        where: {
+          eventType: 'EVENT',
+          reminderTime: { lte: now },
+          startTime: { gt: now },
+          isCancelled: false,
+          circle: { deletedAt: null },
+        },
+        select: { id: true, reminderTime: true, rsvps: { where: { status: 'YES' }, select: { userId: true } } },
+        orderBy: { id: 'asc' },
+        take: REMINDER_SCAN_BATCH_SIZE,
+        ...(eventCursorId ? { cursor: { id: eventCursorId }, skip: 1 } : {}),
+      });
 
-    for (const event of events) {
-      if (!event.reminderTime) continue;
-      const reminderAt = event.reminderTime;
-      const outcome = await Promise.allSettled(event.rsvps.map(({ userId }) => this.deliver(event.id, userId, reminderAt)));
-      if (outcome.some((entry) => entry.status === 'rejected')) {
-        this.logger.warn(`Some reminders for calendar event ${event.id} were not saved`);
+      for (const event of events) {
+        if (!event.reminderTime) continue;
+        const reminderAt = event.reminderTime;
+        const outcome = await Promise.allSettled(event.rsvps.map(({ userId }) => this.deliver(event.id, userId, reminderAt)));
+        if (outcome.some((entry) => entry.status === 'rejected')) {
+          this.logger.warn(`Some reminders for calendar event ${event.id} were not saved`);
+        }
       }
+
+      if (events.length < REMINDER_SCAN_BATCH_SIZE) break;
+      eventCursorId = events[events.length - 1]?.id;
+      if (!eventCursorId) break;
     }
 
     // 2. REMINDER notifications (15m before + at remindAt, to all ACTIVE circle members)
     const fifteenMinsLater = new Date(now.getTime() + 15 * 60 * 1000);
     const lookbackCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const reminders = await this.prisma.calendarEvent.findMany({
-      where: {
-        eventType: 'REMINDER',
-        isCancelled: false,
-        circle: { deletedAt: null },
-        startTime: { gte: lookbackCutoff, lte: fifteenMinsLater },
-      },
-      select: {
-        id: true,
-        startTime: true,
-        reminderTime: true,
-        circle: { select: { members: { where: { status: MemberStatus.ACTIVE }, select: { userId: true } } } },
-      },
-    });
+    let reminderCursorId: string | undefined;
+    for (let batch = 0; batch < MAX_BATCHES_PER_SWEEP; batch++) {
+      const reminders = await this.prisma.calendarEvent.findMany({
+        where: {
+          eventType: 'REMINDER',
+          isCancelled: false,
+          circle: { deletedAt: null },
+          startTime: { gte: lookbackCutoff, lte: fifteenMinsLater },
+        },
+        select: {
+          id: true,
+          startTime: true,
+          reminderTime: true,
+          circle: { select: { members: { where: { status: MemberStatus.ACTIVE }, select: { userId: true } } } },
+        },
+        orderBy: { id: 'asc' },
+        take: REMINDER_SCAN_BATCH_SIZE,
+        ...(reminderCursorId ? { cursor: { id: reminderCursorId }, skip: 1 } : {}),
+      });
 
-    for (const rem of reminders) {
-      const remindAt = rem.reminderTime || rem.startTime;
-      const preRemindAt = new Date(remindAt.getTime() - 15 * 60 * 1000);
-      const dueMilestones: Date[] = [];
-      if (preRemindAt <= now && remindAt > now) {
-        dueMilestones.push(preRemindAt);
-      }
-      if (remindAt <= now) {
-        dueMilestones.push(remindAt);
-      }
-      for (const milestone of dueMilestones) {
-        const outcome = await Promise.allSettled(
-          rem.circle.members.map(({ userId }) => this.deliverGeneric(rem.id, userId, milestone)),
-        );
-        if (outcome.some((entry) => entry.status === 'rejected')) {
-          this.logger.warn(`Some reminders for calendar reminder ${rem.id} were not saved`);
+      for (const rem of reminders) {
+        const remindAt = rem.reminderTime || rem.startTime;
+        const preRemindAt = new Date(remindAt.getTime() - 15 * 60 * 1000);
+        const dueMilestones: Date[] = [];
+        if (preRemindAt <= now && remindAt > now) {
+          dueMilestones.push(preRemindAt);
+        }
+        if (remindAt <= now) {
+          dueMilestones.push(remindAt);
+        }
+        for (const milestone of dueMilestones) {
+          const outcome = await Promise.allSettled(
+            rem.circle.members.map(({ userId }) => this.deliverGeneric(rem.id, userId, milestone)),
+          );
+          if (outcome.some((entry) => entry.status === 'rejected')) {
+            this.logger.warn(`Some reminders for calendar reminder ${rem.id} were not saved`);
+          }
         }
       }
+
+      if (reminders.length < REMINDER_SCAN_BATCH_SIZE) break;
+      reminderCursorId = reminders[reminders.length - 1]?.id;
+      if (!reminderCursorId) break;
     }
 
     // 3. ANNIVERSARY notifications (at 00:00 Asia/Ho_Chi_Minh the day before AND on the day, to all ACTIVE members)
@@ -113,60 +135,70 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
     const todayDateObj = parseDateKey(todayVnKey);
     const tomorrowDateObj = parseDateKey(tomorrowVnKey);
 
-    const anniversaries = await this.prisma.calendarEvent.findMany({
-      where: {
-        eventType: 'ANNIVERSARY',
-        isCancelled: false,
-        circle: { deletedAt: null },
-      },
-      select: {
-        id: true,
-        eventTitle: true,
-        description: true,
-        startTime: true,
-        endTime: true,
-        isCancelled: true,
-        circle: { select: { members: { where: { status: MemberStatus.ACTIVE }, select: { userId: true } } } },
-      },
-    });
+    let anniversaryCursorId: string | undefined;
+    for (let batch = 0; batch < MAX_BATCHES_PER_SWEEP; batch++) {
+      const anniversaries = await this.prisma.calendarEvent.findMany({
+        where: {
+          eventType: 'ANNIVERSARY',
+          isCancelled: false,
+          circle: { deletedAt: null },
+        },
+        select: {
+          id: true,
+          eventTitle: true,
+          description: true,
+          startTime: true,
+          endTime: true,
+          isCancelled: true,
+          circle: { select: { members: { where: { status: MemberStatus.ACTIVE }, select: { userId: true } } } },
+        },
+        orderBy: { id: 'asc' },
+        take: REMINDER_SCAN_BATCH_SIZE,
+        ...(anniversaryCursorId ? { cursor: { id: anniversaryCursorId }, skip: 1 } : {}),
+      });
 
-    for (const ann of anniversaries) {
-      const { recurrenceConfig } = parseEventRecurrence(ann.description);
-      const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
-      const annStartKey = toVnDateKey(ann.startTime);
+      for (const ann of anniversaries) {
+        const { recurrenceConfig } = parseEventRecurrence(ann.description);
+        const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
+        const annStartKey = toVnDateKey(ann.startTime);
 
-      const matchesDay = (targetKey: string, targetDate: Date): boolean => {
-        if (!isRecurring) {
-          return annStartKey === targetKey;
-        }
-        return isEventOccurringOnDate(
-          {
-            id: ann.id,
-            eventTitle: ann.eventTitle,
-            description: ann.description,
-            startTime: ann.startTime.toISOString(),
-            endTime: ann.endTime ? ann.endTime.toISOString() : null,
-            isCancelled: ann.isCancelled,
-          },
-          targetDate,
-        );
-      };
+        const matchesDay = (targetKey: string, targetDate: Date): boolean => {
+          if (!isRecurring) {
+            return annStartKey === targetKey;
+          }
+          return isEventOccurringOnDate(
+            {
+              id: ann.id,
+              eventTitle: ann.eventTitle,
+              description: ann.description,
+              startTime: ann.startTime.toISOString(),
+              endTime: ann.endTime ? ann.endTime.toISOString() : null,
+              isCancelled: ann.isCancelled,
+            },
+            targetDate,
+          );
+        };
 
-      const isTodayAnniversary = matchesDay(todayVnKey, todayDateObj);
-      const isTomorrowAnniversary = matchesDay(tomorrowVnKey, tomorrowDateObj);
+        const isTodayAnniversary = matchesDay(todayVnKey, todayDateObj);
+        const isTomorrowAnniversary = matchesDay(tomorrowVnKey, tomorrowDateObj);
 
-      if (isTodayAnniversary || isTomorrowAnniversary) {
-        // Use distinct milestone timestamp for on-day vs day-before so both deliver cleanly if recurring daily/consecutive
-        const milestoneAt = isTodayAnniversary
-          ? todayVnMidnight
-          : new Date(todayVnMidnight.getTime() + 1);
-        const outcome = await Promise.allSettled(
-          ann.circle.members.map(({ userId }) => this.deliverGeneric(ann.id, userId, milestoneAt)),
-        );
-        if (outcome.some((entry) => entry.status === 'rejected')) {
-          this.logger.warn(`Some reminders for anniversary ${ann.id} were not saved`);
+        if (isTodayAnniversary || isTomorrowAnniversary) {
+          // Use distinct milestone timestamp for on-day vs day-before so both deliver cleanly if recurring daily/consecutive
+          const milestoneAt = isTodayAnniversary
+            ? todayVnMidnight
+            : new Date(todayVnMidnight.getTime() + 1);
+          const outcome = await Promise.allSettled(
+            ann.circle.members.map(({ userId }) => this.deliverGeneric(ann.id, userId, milestoneAt)),
+          );
+          if (outcome.some((entry) => entry.status === 'rejected')) {
+            this.logger.warn(`Some reminders for anniversary ${ann.id} were not saved`);
+          }
         }
       }
+
+      if (anniversaries.length < REMINDER_SCAN_BATCH_SIZE) break;
+      anniversaryCursorId = anniversaries[anniversaries.length - 1]?.id;
+      if (!anniversaryCursorId) break;
     }
   }
 

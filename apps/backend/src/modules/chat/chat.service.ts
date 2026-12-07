@@ -1,13 +1,18 @@
 import {
   Injectable,
+  Inject,
+  Logger,
   Optional,
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  forwardRef,
 } from '@nestjs/common';
 import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { RedisService } from '../../database/redis.service';
 import { ChatGateway } from './chat.gateway';
+import { CirclesService } from '../circles/circles.service';
 import {
   SendMessageInput,
   EditMessageInput,
@@ -32,19 +37,107 @@ import {
 
 import { NotificationEventsService } from '../notifications/notification-events.service';
 
+const COMPACT_USER_SELECT = {
+  id: true,
+  profile: {
+    select: {
+      displayName: true,
+      avatarUrl: true,
+    },
+  },
+} as const;
+
+const MESSAGE_INCLUDE = {
+  sender: {
+    include: {
+      user: {
+        select: COMPACT_USER_SELECT,
+      },
+    },
+  },
+  replyTo: {
+    include: {
+      sender: {
+        include: {
+          user: {
+            select: COMPACT_USER_SELECT,
+          },
+        },
+      },
+    },
+  },
+  reactions: {
+    take: 100,
+    orderBy: { createdAt: 'desc' as const },
+    include: {
+      member: {
+        include: {
+          user: {
+            select: COMPACT_USER_SELECT,
+          },
+        },
+      },
+    },
+  },
+  pinnedRecord: true,
+  receipts: {
+    take: 50,
+    orderBy: { readAt: 'desc' as const },
+    include: {
+      user: {
+        select: COMPACT_USER_SELECT,
+      },
+    },
+  },
+} as const;
+
 @Injectable()
 export class ChatService {
+  private readonly logger = new Logger(ChatService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly chatGateway: ChatGateway,
     @Optional() private readonly notificationEvents?: NotificationEventsService,
+    @Optional() private readonly redis?: RedisService,
+    @Optional()
+    @Inject(forwardRef(() => CirclesService))
+    private readonly circlesService?: CirclesService,
   ) {}
 
+  private getMemberMetaCacheKey(circleId: string, userId: string): string {
+    return `circle:${circleId}:member:${userId}:meta`;
+  }
+
   /**
-   * Helper to ensure user is an active member of the Circle
+   * Helper to ensure user is an active member of the Circle (backed by Redis role + meta cache)
    */
   async ensureCircleMembership(userId: string, circleId: string, locale: Locale) {
     const t = locales[locale] || locales.vi;
+
+    if (this.circlesService) {
+      const role = await this.circlesService.getCachedMemberRole(circleId, userId);
+      if (!role) {
+        throw new ForbiddenException(t.chat.notCircleMember);
+      }
+    }
+
+    const metaKey = this.getMemberMetaCacheKey(circleId, userId);
+    if (this.redis) {
+      try {
+        const cached = await this.redis.get(metaKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          return {
+            ...parsed,
+            clearedChatAt: parsed.clearedChatAt ? new Date(parsed.clearedChatAt) : null,
+          };
+        }
+      } catch {
+        // Fall through to database
+      }
+    }
+
     const member = await this.prisma.circleMember.findUnique({
       where: {
         circleId_userId: {
@@ -67,6 +160,27 @@ export class ChatService {
       member.status === MemberStatus.REMOVED
     ) {
       throw new ForbiddenException(t.chat.notCircleMember);
+    }
+
+    if (this.redis) {
+      try {
+        const ttl = 300 + Math.floor(Math.random() * 60);
+        await this.redis.set(
+          metaKey,
+          JSON.stringify({
+            id: member.id,
+            circleId: member.circleId,
+            userId: member.userId,
+            role: member.role,
+            status: member.status,
+            nickname: member.nickname ?? null,
+            clearedChatAt: member.clearedChatAt ? member.clearedChatAt.toISOString() : null,
+          }),
+          ttl,
+        );
+      } catch {
+        // Non-blocking
+      }
     }
 
     return member;
@@ -118,25 +232,15 @@ export class ChatService {
             userId: msg.sender.userId,
             role: msg.sender.role,
             nickname: msg.sender.nickname,
-            joinedAt: msg.sender.joinedAt.toISOString(),
-            updatedAt: msg.sender.updatedAt.toISOString(),
+            joinedAt: msg.sender.joinedAt instanceof Date ? msg.sender.joinedAt.toISOString() : msg.sender.joinedAt,
+            updatedAt: msg.sender.updatedAt instanceof Date ? msg.sender.updatedAt.toISOString() : msg.sender.updatedAt,
             user: msg.sender.user
               ? {
                   id: msg.sender.user.id,
-                  email: msg.sender.user.email,
-                  isActivated: msg.sender.user.isActivated,
-                  globalRole: msg.sender.user.globalRole,
-                  createdAt: msg.sender.user.createdAt.toISOString(),
-                  updatedAt: msg.sender.user.updatedAt.toISOString(),
                   profile: msg.sender.user.profile
                     ? {
-                        id: msg.sender.user.profile.id,
-                        userId: msg.sender.user.profile.userId,
                         displayName: msg.sender.user.profile.displayName,
-                        avatarUrl: msg.sender.user.profile.avatarUrl,
-                        bio: msg.sender.user.profile.bio,
-                        dateOfBirth: msg.sender.user.profile.dateOfBirth?.toISOString() || null,
-                        updatedAt: msg.sender.user.profile.updatedAt.toISOString(),
+                        avatarUrl: msg.sender.user.profile.avatarUrl ?? null,
                       }
                     : null,
                 }
@@ -200,12 +304,6 @@ export class ChatService {
         avatarUrl: r.user?.profile?.avatarUrl || null,
         readAt: r.readAt instanceof Date ? r.readAt.toISOString() : new Date(r.readAt).toISOString(),
       })) || [],
-      receipts: msg.receipts?.map((r: any) => ({
-        id: r.id,
-        messageId: r.messageId,
-        userId: r.userId,
-        readAt: r.readAt instanceof Date ? r.readAt.toISOString() : new Date(r.readAt).toISOString(),
-      })) || [],
     };
   }
 
@@ -238,13 +336,7 @@ export class ChatService {
       baseWhere.sentAt = { gt: member.clearedChatAt };
     }
 
-    const include = {
-      sender: { include: { user: { include: { profile: true } } } },
-      replyTo: { include: { sender: { include: { user: { include: { profile: true } } } } } },
-      reactions: { include: { member: { include: { user: { include: { profile: true } } } } } },
-      pinnedRecord: true,
-      receipts: { include: { user: { include: { profile: true } } } },
-    } as const;
+    const include = MESSAGE_INCLUDE;
 
     if (pagination.around) {
       const anchor = await this.prisma.message.findFirst({
@@ -363,13 +455,7 @@ export class ChatService {
         audioDuration: dto.audioDuration || null,
         replyToId: dto.replyToId?.trim() || null,
       },
-      include: {
-        sender: { include: { user: { include: { profile: true } } } },
-        replyTo: { include: { sender: { include: { user: { include: { profile: true } } } } } },
-        reactions: { include: { member: { include: { user: { include: { profile: true } } } } } },
-        pinnedRecord: true,
-        receipts: { include: { user: { include: { profile: true } } } },
-      },
+      include: MESSAGE_INCLUDE,
     });
 
     const formatted = this.formatMessage(rawMessage, member.id);
@@ -377,10 +463,26 @@ export class ChatService {
     // Broadcast realtime event to all clients in the channel
     this.chatGateway.broadcastNewMessage(channelId, formatted);
 
-    if (!/^\[(?:GROUP_POLL|PLANNING_SHEET|CALENDAR_EVENT|LIVE_WHEEL|CALL_SUMMARY)\]:/.test(rawMessage.content ?? '')) {
-      await this.notificationEvents?.notifyCircle({
-        circleId: channel.circleId, actorId: userId, type: NotificationType.CHAT_MESSAGE,
-        targetId: rawMessage.id, channelId, message: rawMessage.content ?? undefined,
+    // G3: Decouple circle notification fan-out from synchronous sendMessage response
+    if (
+      this.notificationEvents &&
+      !/^\[(?:GROUP_POLL|PLANNING_SHEET|CALENDAR_EVENT|LIVE_WHEEL|CALL_SUMMARY)\]:/.test(rawMessage.content ?? '')
+    ) {
+      const notifyPayload = {
+        circleId: channel.circleId,
+        actorId: userId,
+        type: NotificationType.CHAT_MESSAGE,
+        targetId: rawMessage.id,
+        channelId,
+        message: rawMessage.content ?? undefined,
+      };
+      queueMicrotask(() => {
+        void this.notificationEvents!.notifyCircle(notifyPayload).catch((err) => {
+          this.logger.error(
+            `Failed to dispatch chat notifications for message ${rawMessage.id}`,
+            err instanceof Error ? err.stack : undefined,
+          );
+        });
       });
     }
 
@@ -449,13 +551,13 @@ export class ChatService {
 
     const allReactions = await this.prisma.reaction.findMany({
       where: { messageId },
+      take: 200,
+      orderBy: { createdAt: 'desc' },
       include: {
         member: {
           include: {
             user: {
-              include: {
-                profile: true,
-              },
+              select: COMPACT_USER_SELECT,
             },
           },
         },
@@ -643,9 +745,13 @@ export class ChatService {
       include: {
         message: {
           include: {
-            sender: { include: { user: { include: { profile: true } } } },
-            replyTo: { include: { sender: { include: { user: { include: { profile: true } } } } } },
-            reactions: { include: { member: { include: { user: { include: { profile: true } } } } } },
+            sender: { include: { user: { select: COMPACT_USER_SELECT } } },
+            replyTo: { include: { sender: { include: { user: { select: COMPACT_USER_SELECT } } } } },
+            reactions: {
+              take: 100,
+              orderBy: { createdAt: 'desc' },
+              include: { member: { include: { user: { select: COMPACT_USER_SELECT } } } },
+            },
             pinnedRecord: true,
           },
         },
@@ -764,13 +870,7 @@ export class ChatService {
         ...(hasContentChanged ? { previousContent: message.content } : {}),
         updatedAt: new Date(),
       },
-      include: {
-        sender: { include: { user: { include: { profile: true } } } },
-        replyTo: { include: { sender: { include: { user: { include: { profile: true } } } } } },
-        reactions: { include: { member: { include: { user: { include: { profile: true } } } } } },
-        pinnedRecord: true,
-        receipts: { include: { user: { include: { profile: true } } } },
-      },
+      include: MESSAGE_INCLUDE,
     });
 
     const formatted = this.formatMessage(updated, member.id);
@@ -841,13 +941,7 @@ export class ChatService {
         fileSize: null,
         audioDuration: null,
       },
-      include: {
-        sender: { include: { user: { include: { profile: true } } } },
-        replyTo: { include: { sender: { include: { user: { include: { profile: true } } } } } },
-        reactions: { include: { member: { include: { user: { include: { profile: true } } } } } },
-        pinnedRecord: true,
-        receipts: { include: { user: { include: { profile: true } } } },
-      },
+      include: MESSAGE_INCLUDE,
     });
 
     const formatted = this.formatMessage(recalled, member.id);
@@ -864,12 +958,12 @@ export class ChatService {
   }
 
   /**
-   * GET /api/v1/channels/:channelId/messages/search — Search messages in channel (CHT-17)
+   * GET /api/v1/channels/:channelId/messages/search — Search messages in channel (CHT-17, L1)
    */
   async searchMessages(
     userId: string,
     channelId: string,
-    dto: SearchMessagesInput,
+    dto: SearchMessagesInput & { cursor?: string },
     locale: Locale = 'vi',
   ): Promise<ApiResponse<SearchMessagesResult>> {
     const t = locales[locale] || locales.vi;
@@ -883,8 +977,24 @@ export class ChatService {
 
     const member = await this.ensureCircleMembership(userId, channel.circleId, locale);
 
-    const limit = Math.min(Number(dto.limit) || 20, 50);
-    const query = dto.q.trim();
+    const limit = Math.min(Math.max(Number(dto.limit) || 20, 1), 50);
+    const query = (dto.q || '').trim();
+    const cursor = dto.cursor?.trim() || undefined;
+
+    if (!query) {
+      return {
+        success: true,
+        statusCode: 200,
+        data: {
+          messages: [],
+          items: [],
+          nextCursor: null,
+          hasMore: false,
+          total: 0,
+        },
+        timestamp: new Date().toISOString(),
+      };
+    }
 
     const searchWhere: Prisma.MessageWhereInput = {
       channelId,
@@ -893,43 +1003,73 @@ export class ChatService {
         contains: query,
         mode: 'insensitive',
       },
-      NOT: { content: { startsWith: '[CALL_SUMMARY]:' } },
+      NOT: [
+        { content: { startsWith: '[CALL_SUMMARY]:' } },
+        { content: { startsWith: '[GROUP_POLL]:' } },
+        { content: { startsWith: '[PLANNING_SHEET]:' } },
+        { content: { startsWith: '[CALENDAR_EVENT]:' } },
+        { content: { startsWith: '[LIVE_WHEEL]:' } },
+        { AND: [{ content: { startsWith: '{' } }, { content: { contains: '"callType"' } }] },
+        { AND: [{ content: { startsWith: '{' } }, { content: { contains: '"system"' } }] },
+      ],
     };
     if (member.clearedChatAt) {
       searchWhere.sentAt = { gt: member.clearedChatAt };
     }
 
-    const rawMessages = await this.prisma.message.findMany({
-      where: searchWhere,
-      take: limit,
-      orderBy: { sentAt: 'desc' },
-      include: {
-        sender: { include: { user: { include: { profile: true } } } },
-        replyTo: { include: { sender: { include: { user: { include: { profile: true } } } } } },
-        reactions: { include: { member: { include: { user: { include: { profile: true } } } } } },
-        pinnedRecord: true,
-        receipts: { include: { user: { include: { profile: true } } } },
-      },
-    });
+    const [rawMessages, totalCount] = await Promise.all([
+      this.prisma.message.findMany({
+        where: searchWhere,
+        take: limit + 1,
+        ...(cursor && { skip: 1, cursor: { id: cursor } }),
+        orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          channelId: true,
+          memberId: true,
+          type: true,
+          content: true,
+          fileUrl: true,
+          fileName: true,
+          fileSize: true,
+          audioDuration: true,
+          replyToId: true,
+          sentAt: true,
+          updatedAt: true,
+          deletedAt: true,
+          sender: {
+            select: {
+              id: true,
+              circleId: true,
+              userId: true,
+              role: true,
+              nickname: true,
+              joinedAt: true,
+              updatedAt: true,
+              user: {
+                select: COMPACT_USER_SELECT,
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.message.count?.({ where: searchWhere }) ?? Promise.resolve(undefined),
+    ]);
 
-    const messages = rawMessages
-      .map((m) => this.formatMessage(m, member.id))
-      .filter((m) => {
-        if (!m.content) return true;
-        if (m.content.startsWith('[CALL_SUMMARY]:')) return false;
-        if ((m.type as string) === 'CALL_SUMMARY') return false;
-        if (m.content.startsWith('{') && (m.content.includes('"callType"') || m.content.includes('"system"'))) {
-          return false;
-        }
-        return true;
-      });
+    const hasMore = rawMessages.length > limit;
+    const pageRows = hasMore ? rawMessages.slice(0, limit) : rawMessages;
+    const nextCursor = hasMore ? pageRows.at(-1)?.id ?? null : null;
+    const messages = pageRows.map((m) => this.formatMessage(m, member.id));
 
     return {
       success: true,
       statusCode: 200,
       data: {
         messages,
-        total: messages.length,
+        items: messages,
+        nextCursor,
+        hasMore,
+        total: typeof totalCount === 'number' ? totalCount : messages.length,
       },
       timestamp: new Date().toISOString(),
     };
@@ -993,6 +1133,9 @@ export class ChatService {
         where: { id: member.id },
         data: { clearedChatAt: now },
       });
+      if (this.redis) {
+        await this.redis.del(this.getMemberMetaCacheKey(channel.circleId, userId));
+      }
     }
 
     return {

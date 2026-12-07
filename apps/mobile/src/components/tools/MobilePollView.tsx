@@ -1,11 +1,12 @@
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobilePill } from '../common/MobilePill';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { webUserRadius } from '../ui/control-styles';
 import {
   View,
   StyleSheet,
   TouchableOpacity,
+  FlatList,
   ScrollView,
   ActivityIndicator,
   Modal,
@@ -34,6 +35,10 @@ import {
   deletePollApi,
 } from '../../services/circle-tools.service';
 import { getMobileSocket } from '../../services/socket';
+import {
+  enqueueOfflineMutation,
+  isNetworkOrOfflineError,
+} from '../../services/offline-outbox';
 import { GroupPollEntity, MessageType, UpdatePollInput } from '@circle/types';
 import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput, locales, getUiExt } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
@@ -53,6 +58,343 @@ interface MobilePollViewProps {
   onRegisterBack?: (handler: (() => boolean) | null) => void;
 }
 
+interface PollCardRowProps {
+  poll: GroupPollEntity;
+  ballotSelection?: string[];
+  pollClock: number;
+  isVoting: boolean;
+  confirmActionType: 'close' | 'delete' | null;
+  isMutating: boolean;
+  isDeadlineExpanded: boolean;
+  dateLocale: string;
+  colors: ColorTheme;
+  isDark: boolean;
+  styles: ReturnType<typeof createStyles>;
+  onToggleOption: (poll: GroupPollEntity, optionId: string) => void;
+  onVote: (pollId: string, optionIds: string[]) => void;
+  onEdit: (poll: GroupPollEntity) => void;
+  onToggleConfirm: (pollId: string, type: 'close' | 'delete') => void;
+  onCancelConfirm: () => void;
+  onConfirmAction: () => void;
+  onToggleDeadlineHistory: (pollId: string) => void;
+}
+
+const PollCardRow = React.memo(function PollCardRow({
+  poll,
+  ballotSelection,
+  pollClock,
+  isVoting,
+  confirmActionType,
+  isMutating,
+  isDeadlineExpanded,
+  dateLocale,
+  colors,
+  isDark,
+  styles,
+  onToggleOption,
+  onVote,
+  onEdit,
+  onToggleConfirm,
+  onCancelConfirm,
+  onConfirmAction,
+  onToggleDeadlineHistory,
+}: PollCardRowProps) {
+  const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
+
+  const isClosed = hasPollEnded(poll, Math.max(Date.now(), pollClock));
+  const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
+  const hasDraft = ballotSelection !== undefined;
+  const ballot = (ballotSelection ?? []).filter((id) => poll.options.some((option) => option.id === id));
+  const activeSelection = hasDraft ? ballot : recordedVotes;
+  const hasBallotChange =
+    ballot.length > 0 &&
+    (recordedVotes.length === 0 ||
+      ballot.length !== recordedVotes.length ||
+      ballot.some((id) => !recordedVotes.includes(id)));
+  const canVote = !isClosed;
+  const totalVotesLabel =
+    poll.totalVotes === 0
+      ? t.collab.pollEmptyVotes
+      : poll.totalVotes === 1
+      ? t.collab.pollSingleVote
+      : t.collab.pollTotalVotes.replace('{count}', String(poll.totalVotes));
+
+  return (
+    <View
+      style={[
+        styles.pollCard,
+        { backgroundColor: colors.surface, borderColor: colors.hairline },
+      ]}
+    >
+      {/* Header row */}
+      <View style={styles.pollCardHeader}>
+        <View style={styles.statusBadgeRow}>
+          {isClosed ? (
+            <MobilePill size="sm" variant="muted">
+              <Lock size={10} color={colors.subtle} />
+              {t.collab.pollClosedBadge}
+            </MobilePill>
+          ) : (
+            <MobilePill size="sm" variant="success">
+              {t.collab.pollOpenBadge}
+            </MobilePill>
+          )}
+          <Text style={[styles.voteCountText, { color: colors.subtle }]}>
+            {totalVotesLabel}
+          </Text>
+        </View>
+
+        {poll.canManage && (
+          <View style={styles.cardActions}>
+            {!isClosed && (
+              <TouchableOpacity
+                onPress={() => onEdit(poll)}
+                style={styles.iconBtn}
+                accessibilityLabel={t.collab.pollEditTitle}
+              >
+                <Pencil size={14} color={colors.subtle} />
+              </TouchableOpacity>
+            )}
+            {!isClosed && (
+              <TouchableOpacity
+                onPress={() => onToggleConfirm(poll.id, 'close')}
+                style={styles.iconBtn}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityLabel={t.collab.pollCloseTitle}
+              >
+                <Lock size={14} color={colors.subtle} />
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              onPress={() => onToggleConfirm(poll.id, 'delete')}
+              style={styles.iconBtn}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityLabel={t.collab.pollDeleteTitle}
+            >
+              <Trash2 size={14} color={colors.danger} />
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+
+      {/* Inline 2-step Close / Delete confirmation */}
+      {confirmActionType && (
+        <View
+          style={[
+            styles.inlineConfirmBar,
+            {
+              backgroundColor: colors.canvas,
+              borderColor: confirmActionType === 'delete' ? MOBILE_PALETTE.dangerDark : colors.hairline,
+            },
+          ]}
+        >
+          <Text style={[styles.inlineConfirmTitle, { color: colors.text }]}>
+            {confirmActionType === 'close'
+              ? t.collab.pollCloseConfirm
+              : t.collab.pollDeleteConfirm}
+          </Text>
+          <View style={styles.inlineConfirmBtns}>
+            <TouchableOpacity
+              onPress={onCancelConfirm}
+              disabled={isMutating}
+              style={[styles.inlineCancelBtn, { borderColor: colors.hairline }]}
+            >
+              <Text style={[styles.inlineCancelText, { color: colors.text }]}>
+                {t.common.cancel}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={onConfirmAction}
+              disabled={isMutating}
+              style={
+                confirmActionType === 'delete'
+                  ? styles.inlineDeleteConfirmBtn
+                  : [styles.inlineCloseConfirmBtn, { backgroundColor: colors.primary }]
+              }
+            >
+              {isMutating ? (
+                <ActivityIndicator
+                  size="small"
+                  color={confirmActionType === 'delete' ? MOBILE_PALETTE.white : colors.onPrimary}
+                />
+              ) : (
+                <Text
+                  style={[
+                    styles.inlineConfirmActionText,
+                    {
+                      color:
+                        confirmActionType === 'delete' ? MOBILE_PALETTE.white : colors.onPrimary,
+                    },
+                  ]}
+                >
+                  {confirmActionType === 'close' ? t.common.confirm : t.common.delete}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* Badges */}
+      {((poll as any).isMultipleChoice || (poll as any).isAnonymous) && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+          {(poll as any).isMultipleChoice && (
+            <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#6366f120' }}>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: MOBILE_PALETTE.token_6366F1 }}>
+                {t.collab.pollIsMultipleChoice || (getUiExt(locale).multipleChoice)}
+              </Text>
+            </View>
+          )}
+          {(poll as any).isAnonymous && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#10b98120' }}>
+              <Lock size={10} color={MOBILE_PALETTE.primary} />
+              <Text style={{ fontSize: 10, fontWeight: '700', color: MOBILE_PALETTE.primary }}>
+                {t.collab.pollIsAnonymous || (getUiExt(locale).anonymous)}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* Question */}
+      <Text style={[styles.pollQuestion, { color: colors.text }]}>{poll.question}</Text>
+
+      {canVote && <Text style={{ color: colors.subtle, fontSize: 12 }}>{t.collab.pollBallotFinal}</Text>}
+      {/* Options */}
+      <View style={styles.optionsList}>
+        {poll.options.map((opt) => {
+          const isSelected = activeSelection.includes(opt.id);
+
+          return (
+            <TouchableOpacity
+              key={opt.id}
+              activeOpacity={0.8}
+              disabled={!canVote || isVoting}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected, disabled: !canVote || isVoting }}
+              onPress={() => onToggleOption(poll, opt.id)}
+              style={[
+                styles.optionCard,
+                {
+                  backgroundColor: isSelected
+                    ? colors.wash
+                    : isDark
+                    ? colors.elevated
+                    : colors.canvas,
+                  borderColor: isSelected ? colors.sage : colors.hairline,
+                },
+              ]}
+            >
+              {/* Progress bar background */}
+              <View
+                style={[
+                  styles.optionProgressFill,
+                  {
+                    width: `${Math.min(100, Math.max(0, opt.percentage || 0))}%`,
+                    backgroundColor: isSelected
+                      ? colors.sage
+                      : isDark
+                      ? 'rgba(255,255,255,0.20)'
+                      : MOBILE_PALETTE.token_CBD5E1,
+                    opacity: isSelected ? (isDark ? 0.25 : 0.16) : isDark ? 0.22 : 0.32,
+                  },
+                ]}
+              />
+
+              <View style={styles.optionContent}>
+                <View style={styles.optionLeft}>
+                  <View
+                    style={[
+                      styles.optionCheck,
+                      { borderColor: isSelected ? colors.primary : colors.hairline },
+                      isSelected && { backgroundColor: colors.primary },
+                    ]}
+                  >
+                    {isSelected && (
+                      <Check size={10} color={colors.onPrimary} strokeWidth={3} />
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.optionText,
+                      { color: colors.text },
+                      isSelected && { fontWeight: '700' },
+                    ]}
+                  >
+                    {opt.optionText}
+                  </Text>
+                </View>
+
+                <Text
+                  style={[
+                    styles.optionPercent,
+                    { color: isSelected ? colors.sage : colors.subtle },
+                  ]}
+                >
+                  {opt.voteCount} ({opt.percentage}%)
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+        {canVote && hasBallotChange && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={isVoting}
+            onPress={() => onVote(poll.id, ballot)}
+            style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: !isVoting ? 1 : 0.5 }}
+          >
+            <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{recordedVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Footer info */}
+      <View style={[styles.pollFooter, { borderTopColor: colors.hairline }]}>
+        <Text style={[styles.pollCreator, { color: colors.subtle }]}>
+          {t.collab.pollCreatedBy.replace(
+            '{name}',
+            poll.creator?.user?.profile?.displayName ||
+              poll.creator?.nickname ||
+              t.collab.memberDefault,
+          )}
+        </Text>
+        <Text style={[styles.pollDate, { color: colors.subtle }]}>
+          {poll.deadline
+            ? t.collab.pollDeadlinePrefix.replace(
+                '{date}',
+                new Date(poll.deadline).toLocaleString(dateLocale, { dateStyle: 'short', timeStyle: 'short' }),
+              )
+            : new Date(poll.createdAt).toLocaleDateString(dateLocale)}
+        </Text>
+      </View>
+      {!!poll.deadlineChanges?.length && (
+        <View style={{ gap: 4, marginTop: 8 }}>
+          <TouchableOpacity
+            onPress={() => onToggleDeadlineHistory(poll.id)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isDeadlineExpanded }}
+          >
+            <Text style={[styles.pollDate, { color: colors.subtle }]}>{t.collab.pollDeadlineHistory}</Text>
+          </TouchableOpacity>
+          {isDeadlineExpanded && poll.deadlineChanges.map((change, index) => {
+            const changedAt = new Date(change.changedAt).toLocaleString(dateLocale);
+            const label = change.deadline
+              ? t.collab.pollDeadlineChanged.replace('{deadline}', new Date(change.deadline).toLocaleString(dateLocale))
+              : t.collab.pollDeadlineRemoved;
+            return (
+              <Text key={index} style={[styles.pollDate, { color: colors.subtle }]}>
+                {label.replace('{changedAt}', changedAt)}
+              </Text>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+});
+
 export const MobilePollView: React.FC<MobilePollViewProps> = ({
   circleId,
   channelId,
@@ -60,9 +402,11 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
   onRegisterBack,
   notificationPollId,
 }) => {
-  const { colors, resolvedTheme } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const isDark = resolvedTheme === 'dark';
-  const { t, locale } = useLanguageStore();
+  const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const sendMessageMutation = useSendMessageMutation(channelId ?? null);
   const insets = useSafeAreaInsets();
   const dateLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
@@ -73,7 +417,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
   const [polls, setPolls] = useState<GroupPollEntity[]>([]);
   const [ballots, setBallots] = useState<Record<string, string[]>>({});
   const [isVoting, setIsVoting] = useState(false);
-  const pollListRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const pollListRef = useRef<FlatList<GroupPollEntity>>(null);
   const scrolledNotificationId = useRef<string | null>(null);
   const [expandedDeadlinePollId, setExpandedDeadlinePollId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -322,7 +666,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     }
   };
 
-  const handleVote = async (pollId: string, optionIds: string[]) => {
+  const handleVote = useCallback(async (pollId: string, optionIds: string[]) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       setIsVoting(true);
@@ -336,11 +680,59 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
       showNotice(t.collab.pollVoteSubmitted, 'success');
       loadPolls(true);
     } catch (err: any) {
+      if (isNetworkOrOfflineError(err)) {
+        void enqueueOfflineMutation({
+          kind: 'poll_vote',
+          circleId,
+          pollId,
+          payload: { optionIds },
+        }).catch(() => {});
+      }
       showNotice(err?.message || t.collab.votePollError, 'error');
     } finally {
       setIsVoting(false);
     }
-  };
+  }, [circleId, t.collab.pollVoteSubmitted, t.collab.votePollError]);
+
+  const handleToggleOption = useCallback((poll: GroupPollEntity, id: string) => {
+    setBallots((current) => {
+      const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
+      const hasDraft = current[poll.id] !== undefined;
+      const existing = (current[poll.id] ?? []).filter((optId) => poll.options.some((option) => option.id === optId));
+      const base = hasDraft ? existing : recordedVotes;
+      return {
+        ...current,
+        [poll.id]: poll.isMultipleChoice
+          ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
+          : [id],
+      };
+    });
+  }, []);
+
+  const handleToggleConfirm = useCallback((pollId: string, type: 'close' | 'delete') => {
+    setConfirmAction((prev) =>
+      prev?.pollId === pollId && prev.type === type ? null : { pollId, type },
+    );
+  }, []);
+
+  const handleCancelConfirm = useCallback(() => {
+    setConfirmAction(null);
+  }, []);
+
+  const handleToggleDeadlineHistory = useCallback((pollId: string) => {
+    setExpandedDeadlinePollId((prev) => (prev === pollId ? null : pollId));
+  }, []);
+
+  useEffect(() => {
+    if (!notificationPollId || scrolledNotificationId.current === notificationPollId || polls.length === 0) {
+      return;
+    }
+    const targetIndex = polls.findIndex((p) => p.id === notificationPollId);
+    if (targetIndex >= 0) {
+      scrolledNotificationId.current = notificationPollId;
+      pollListRef.current?.scrollToIndex({ index: targetIndex, animated: true, viewPosition: 0 });
+    }
+  }, [notificationPollId, polls]);
 
   const handleConfirmPollAction = async () => {
     if (!confirmAction || isMutatingId) return;
@@ -366,6 +758,50 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
       setIsMutatingId(null);
     }
   };
+
+  const renderPollItem = useCallback(
+    ({ item: poll }: { item: GroupPollEntity }) => (
+      <PollCardRow
+        poll={poll}
+        ballotSelection={ballots[poll.id]}
+        pollClock={pollClock}
+        isVoting={isVoting}
+        confirmActionType={confirmAction?.pollId === poll.id ? confirmAction.type : null}
+        isMutating={isMutatingId === poll.id}
+        isDeadlineExpanded={expandedDeadlinePollId === poll.id}
+        dateLocale={dateLocale}
+        colors={colors}
+        isDark={isDark}
+        styles={styles}
+        onToggleOption={handleToggleOption}
+        onVote={handleVote}
+        onEdit={handleOpenEditModal}
+        onToggleConfirm={handleToggleConfirm}
+        onCancelConfirm={handleCancelConfirm}
+        onConfirmAction={handleConfirmPollAction}
+        onToggleDeadlineHistory={handleToggleDeadlineHistory}
+      />
+    ),
+    [
+      ballots,
+      pollClock,
+      isVoting,
+      confirmAction,
+      isMutatingId,
+      expandedDeadlinePollId,
+      dateLocale,
+      colors,
+      isDark,
+      styles,
+      handleToggleOption,
+      handleVote,
+      handleToggleConfirm,
+      handleCancelConfirm,
+      handleToggleDeadlineHistory,
+    ],
+  );
+
+  const keyExtractor = useCallback((item: GroupPollEntity) => item.id, []);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
@@ -428,337 +864,27 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView
+        <FlatList
           ref={pollListRef}
+          data={polls}
+          keyExtractor={keyExtractor}
+          renderItem={renderPollItem}
           style={styles.scrollList}
           contentContainerStyle={[
             styles.listContent,
             { paddingTop: topClearance + 8, paddingBottom: bottomClearance + 76 },
           ]}
-        >
-          {polls.map((poll) => {
-            const isClosed = hasPollEnded(poll, Math.max(Date.now(), pollClock));
-              const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
-              const hasDraft = ballots[poll.id] !== undefined;
-              const ballot = (ballots[poll.id] ?? []).filter((id) => poll.options.some((option) => option.id === id));
-              const activeSelection = hasDraft ? ballot : recordedVotes;
-              const hasBallotChange =
-                ballot.length > 0 &&
-                (recordedVotes.length === 0 ||
-                  ballot.length !== recordedVotes.length ||
-                  ballot.some((id) => !recordedVotes.includes(id)));
-              const canVote = !isClosed;
-              const toggleOption = (id: string) => {
-                const base = hasDraft ? ballot : recordedVotes;
-                setBallots((current) => ({
-                  ...current,
-                  [poll.id]: poll.isMultipleChoice
-                    ? base.includes(id) ? base.filter((selected) => selected !== id) : [...base, id]
-                    : [id],
-                }));
-              };
-            const isConfirmingThis = confirmAction?.pollId === poll.id;
-            const totalVotesLabel =
-              poll.totalVotes === 0
-                ? t.collab.pollEmptyVotes
-                : poll.totalVotes === 1
-                ? t.collab.pollSingleVote
-                : t.collab.pollTotalVotes.replace('{count}', String(poll.totalVotes));
-
-            return (
-              <View
-                key={poll.id}
-                onLayout={(event) => {
-                  if (poll.id === notificationPollId && scrolledNotificationId.current !== poll.id) {
-                    scrolledNotificationId.current = poll.id;
-                    pollListRef.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - topClearance), animated: true });
-                  }
-                }}
-                style={[
-                  styles.pollCard,
-                  { backgroundColor: colors.surface, borderColor: colors.hairline },
-                ]}
-              >
-                {/* Header row */}
-                <View style={styles.pollCardHeader}>
-                  <View style={styles.statusBadgeRow}>
-                    {isClosed ? (
-                      <MobilePill size="sm" variant="muted">
-                        <Lock size={10} color={colors.subtle} />
-                        {t.collab.pollClosedBadge}
-                      </MobilePill>
-                    ) : (
-                      <MobilePill size="sm" variant="success">
-                        {t.collab.pollOpenBadge}
-                      </MobilePill>
-                    )}
-                    <Text style={[styles.voteCountText, { color: colors.subtle }]}>
-                      {totalVotesLabel}
-                    </Text>
-                  </View>
-
-                  {poll.canManage && (
-                  <View style={styles.cardActions}>
-                    {!isClosed && (
-                      <TouchableOpacity
-                        onPress={() => handleOpenEditModal(poll)}
-                        style={styles.iconBtn}
-                        accessibilityLabel={t.collab.pollEditTitle}
-                      >
-                        <Pencil size={14} color={colors.subtle} />
-                      </TouchableOpacity>
-                    )}
-                    {!isClosed && (
-                      <TouchableOpacity
-                        onPress={() =>
-                          setConfirmAction((prev) =>
-                            prev?.pollId === poll.id && prev.type === 'close'
-                              ? null
-                              : { pollId: poll.id, type: 'close' },
-                          )
-                        }
-                        style={styles.iconBtn}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        accessibilityLabel={t.collab.pollCloseTitle}
-                      >
-                        <Lock size={14} color={colors.subtle} />
-                      </TouchableOpacity>
-                    )}
-                    <TouchableOpacity
-                      onPress={() =>
-                        setConfirmAction((prev) =>
-                          prev?.pollId === poll.id && prev.type === 'delete'
-                            ? null
-                            : { pollId: poll.id, type: 'delete' },
-                        )
-                      }
-                      style={styles.iconBtn}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      accessibilityLabel={t.collab.pollDeleteTitle}
-                    >
-                      <Trash2 size={14} color={colors.danger} />
-                    </TouchableOpacity>
-                  </View>
-                  )}
-                </View>
-
-                {/* Inline 2-step Close / Delete confirmation */}
-                {isConfirmingThis && (
-                  <View
-                    style={[
-                      styles.inlineConfirmBar,
-                      {
-                        backgroundColor: colors.canvas,
-                        borderColor: confirmAction.type === 'delete' ? MOBILE_PALETTE.dangerDark : colors.hairline,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.inlineConfirmTitle, { color: colors.text }]}>
-                      {confirmAction.type === 'close'
-                        ? t.collab.pollCloseConfirm
-                        : t.collab.pollDeleteConfirm}
-                    </Text>
-                    <View style={styles.inlineConfirmBtns}>
-                      <TouchableOpacity
-                        onPress={() => setConfirmAction(null)}
-                        disabled={isMutatingId === poll.id}
-                        style={[styles.inlineCancelBtn, { borderColor: colors.hairline }]}
-                      >
-                        <Text style={[styles.inlineCancelText, { color: colors.text }]}>
-                          {t.common.cancel}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={handleConfirmPollAction}
-                        disabled={isMutatingId === poll.id}
-                        style={
-                          confirmAction.type === 'delete'
-                            ? styles.inlineDeleteConfirmBtn
-                            : [styles.inlineCloseConfirmBtn, { backgroundColor: colors.primary }]
-                        }
-                      >
-                        {isMutatingId === poll.id ? (
-                          <ActivityIndicator
-                            size="small"
-                            color={confirmAction.type === 'delete' ? MOBILE_PALETTE.white : colors.onPrimary}
-                          />
-                        ) : (
-                          <Text
-                            style={[
-                              styles.inlineConfirmActionText,
-                              {
-                                color:
-                                  confirmAction.type === 'delete' ? MOBILE_PALETTE.white : colors.onPrimary,
-                              },
-                            ]}
-                          >
-                            {confirmAction.type === 'close' ? t.common.confirm : t.common.delete}
-                          </Text>
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                )}
-
-                {/* Badges */}
-                {((poll as any).isMultipleChoice || (poll as any).isAnonymous) && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                    {(poll as any).isMultipleChoice && (
-                      <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#6366f120' }}>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: MOBILE_PALETTE.token_6366F1 }}>
-                          {t.collab.pollIsMultipleChoice || (getUiExt(locale).multipleChoice)}
-                        </Text>
-                      </View>
-                    )}
-                    {(poll as any).isAnonymous && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#10b98120' }}>
-                        <Lock size={10} color={MOBILE_PALETTE.primary} />
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: MOBILE_PALETTE.primary }}>
-                          {t.collab.pollIsAnonymous || (getUiExt(locale).anonymous)}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
-
-                {/* Question */}
-                <Text style={[styles.pollQuestion, { color: colors.text }]}>{poll.question}</Text>
-
-                {canVote && <Text style={{ color: colors.subtle, fontSize: 12 }}>{t.collab.pollBallotFinal}</Text>}
-                {/* Options */}
-                <View style={styles.optionsList}>
-                  {poll.options.map((opt) => {
-                    const isSelected = activeSelection.includes(opt.id);
-
-                    return (
-                      <TouchableOpacity
-                        key={opt.id}
-                        activeOpacity={0.8}
-                        disabled={!canVote || isVoting}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected, disabled: !canVote || isVoting }}
-                        onPress={() => toggleOption(opt.id)}
-                        style={[
-                          styles.optionCard,
-                          {
-                            backgroundColor: isSelected
-                              ? colors.wash
-                              : isDark
-                              ? colors.elevated
-                              : colors.canvas,
-                            borderColor: isSelected ? colors.sage : colors.hairline,
-                          },
-                        ]}
-                      >
-                        {/* Progress bar background */}
-                        <View
-                          style={[
-                            styles.optionProgressFill,
-                            {
-                              width: `${Math.min(100, Math.max(0, opt.percentage || 0))}%`,
-                              backgroundColor: isSelected
-                                ? colors.sage
-                                : isDark
-                                ? 'rgba(255,255,255,0.20)'
-                                : MOBILE_PALETTE.token_CBD5E1,
-                              opacity: isSelected ? (isDark ? 0.25 : 0.16) : isDark ? 0.22 : 0.32,
-                            },
-                          ]}
-                        />
-
-                        <View style={styles.optionContent}>
-                          <View style={styles.optionLeft}>
-                            <View
-                              style={[
-                                styles.optionCheck,
-                                { borderColor: isSelected ? colors.primary : colors.hairline },
-                                isSelected && { backgroundColor: colors.primary },
-                              ]}
-                            >
-                              {isSelected && (
-                                <Check size={10} color={colors.onPrimary} strokeWidth={3} />
-                              )}
-                            </View>
-                            <Text
-                              style={[
-                                styles.optionText,
-                                { color: colors.text },
-                                isSelected && { fontWeight: '700' },
-                              ]}
-                            >
-                              {opt.optionText}
-                            </Text>
-                          </View>
-
-                          <Text
-                            style={[
-                              styles.optionPercent,
-                              { color: isSelected ? colors.sage : colors.subtle },
-                            ]}
-                          >
-                            {opt.voteCount} ({opt.percentage}%)
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  {canVote && hasBallotChange && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      disabled={isVoting}
-                      onPress={() => handleVote(poll.id, ballot)}
-                      style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.primary, opacity: !isVoting ? 1 : 0.5 }}
-                    >
-                      <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>{recordedVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {/* Footer info */}
-                <View style={[styles.pollFooter, { borderTopColor: colors.hairline }]}>
-                  <Text style={[styles.pollCreator, { color: colors.subtle }]}>
-                    {t.collab.pollCreatedBy.replace(
-                      '{name}',
-                      poll.creator?.user?.profile?.displayName ||
-                        poll.creator?.nickname ||
-                        t.collab.memberDefault,
-                    )}
-                  </Text>
-                  <Text style={[styles.pollDate, { color: colors.subtle }]}>
-                    {poll.deadline
-                      ? t.collab.pollDeadlinePrefix.replace(
-                          '{date}',
-                          new Date(poll.deadline).toLocaleString(dateLocale, { dateStyle: 'short', timeStyle: 'short' }),
-                        )
-                      : new Date(poll.createdAt).toLocaleDateString(dateLocale)}
-                  </Text>
-                </View>
-                {!!poll.deadlineChanges?.length && (
-                  <View style={{ gap: 4, marginTop: 8 }}>
-                    <TouchableOpacity
-                      onPress={() => setExpandedDeadlinePollId(expandedDeadlinePollId === poll.id ? null : poll.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: expandedDeadlinePollId === poll.id }}
-                    >
-                      <Text style={[styles.pollDate, { color: colors.subtle }]}>{t.collab.pollDeadlineHistory}</Text>
-                    </TouchableOpacity>
-                    {expandedDeadlinePollId === poll.id && poll.deadlineChanges.map((change, index) => {
-                      const changedAt = new Date(change.changedAt).toLocaleString(dateLocale);
-                      const label = change.deadline
-                        ? t.collab.pollDeadlineChanged.replace('{deadline}', new Date(change.deadline).toLocaleString(dateLocale))
-                        : t.collab.pollDeadlineRemoved;
-                      return (
-                        <Text key={index} style={[styles.pollDate, { color: colors.subtle }]}>
-                          {label.replace('{changedAt}', changedAt)}
-                        </Text>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </ScrollView>
+          onScrollToIndexFailed={({ index, averageItemLength }) => {
+            pollListRef.current?.scrollToOffset({
+              offset: Math.max(0, index * (averageItemLength || 260)),
+              animated: true,
+            });
+          }}
+          initialNumToRender={6}
+          maxToRenderPerBatch={6}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS !== 'web'}
+        />
       )}
 
       <MobileUtilityFab

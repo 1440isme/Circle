@@ -361,6 +361,31 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     };
   }, [circleId]);
 
+  // Join the feature room of every sheet in this circle: sheet broadcasts
+  // are feature-scoped, so viewers must opt in per sheet to keep receiving
+  // cell/structure/delete updates in realtime.
+  const sheetIdsKey = sheets.map((sheet) => sheet.id).join(',');
+  useEffect(() => {
+    if (!sheetIdsKey) return;
+    let isSubscribed = true;
+    let activeSocket: Awaited<ReturnType<typeof getSocket>> | null = null;
+    const ids = sheetIdsKey.split(',');
+    getSocket().then((socket) => {
+      if (!socket || !isSubscribed) return;
+      activeSocket = socket;
+      ids.forEach((id) =>
+        socket.emit('circle:join-feature', { circleId, feature: `sheet:${id}` }),
+      );
+    });
+
+    return () => {
+      isSubscribed = false;
+      ids.forEach((id) =>
+        activeSocket?.emit('circle:leave-feature', { circleId, feature: `sheet:${id}` }),
+      );
+    };
+  }, [circleId, sheetIdsKey]);
+
   const activeExpenseParticipantIds = useMemo(
     () =>
       selectedSheet

@@ -1,5 +1,7 @@
 export const MAX_STORAGE_FILE_MB = 8;
 export const MAX_STORAGE_FILE_BYTES = MAX_STORAGE_FILE_MB * 1_000_000;
+export const MAX_VIDEO_STORAGE_FILE_MB = 50;
+export const MAX_VIDEO_STORAGE_FILE_BYTES = MAX_VIDEO_STORAGE_FILE_MB * 1_000_000;
 
 export const CIRCLE_ATTACHMENT_ROUTE = '/storage/circle-attachments';
 export const AS_FILE_FRAGMENT = '#asFile=1';

@@ -12,6 +12,20 @@ import {
   getPlanningSheetDetailApi,
 } from '../services/circle-tools.service';
 import {
+  getNotificationsApi,
+  getUnreadCountApi,
+} from '../services/notifications.service';
+import {
+  getBootstrapSnapshotSync,
+  saveBootstrapSnapshot,
+} from '../services/storage';
+import {
+  enqueueOfflineMutation,
+  initOfflineOutboxAutoFlush,
+  isNetworkOrOfflineError,
+} from '../services/offline-outbox';
+import { ensureReactQueryFocusManager } from './use-app-state-focus';
+import {
   flattenMomentPages,
   getNextMomentCursor,
   updateMomentReaction,
@@ -26,12 +40,17 @@ import {
   MOMENT_KEYS,
 } from '@circle/shared';
 import {
+  CalendarEventEntity,
+  CallSessionDetailEntity,
   CircleDetailResponse,
   CircleEntity,
   CircleInvitePreview,
   CircleMemberEntity,
   CircleJoinRequestEntity,
+  GroupPollEntity,
+  LiveWheelSession,
   MemberRole,
+  NotificationEntity,
   SelectableFriendItem,
   MessageEntity,
   MediaHubChange,
@@ -50,15 +69,26 @@ import {
   sendMobileTypingStatus,
 } from '../services/socket';
 
+// J3 + J4: Wire React Query focusManager to React Native AppState and enable offline outbox auto-flush once on boot
+ensureReactQueryFocusManager();
+initOfflineOutboxAutoFlush();
+
 export const CIRCLE_KEYS = {
   all: ['circles'] as const,
   lists: () => [...CIRCLE_KEYS.all, 'list'] as const,
+  homeSummary: () => [...CIRCLE_KEYS.all, 'home-summary'] as const,
   detail: (idOrHandle: string) => [...CIRCLE_KEYS.all, 'detail', idOrHandle] as const,
   friends: () => [...CIRCLE_KEYS.all, 'friends', 'selectable'] as const,
   members: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'members'] as const,
   invites: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'invites'] as const,
   mediaHub: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'media-hub'] as const,
   joinRequests: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'join-requests'] as const,
+};
+
+export const NOTIFICATION_KEYS = {
+  all: ['notifications'] as const,
+  unreadCount: () => [...NOTIFICATION_KEYS.all, 'unread-count'] as const,
+  list: (unreadOnly: boolean) => [...NOTIFICATION_KEYS.all, 'list', unreadOnly ? 'unread' : 'all'] as const,
 };
 
 function updateRecallCache(
@@ -182,14 +212,221 @@ export function useSelectableFriendsQuery() {
 }
 
 export function useMyCirclesQuery(options?: { enabled?: boolean }) {
+  const snapshot = getBootstrapSnapshotSync();
+  const initialCircles = Array.isArray(snapshot?.circles)
+    ? (snapshot.circles as CircleListItem[])
+    : undefined;
+
   return useQuery({
     queryKey: CIRCLE_KEYS.lists(),
     queryFn: async () => {
       const res = await mobileApiRequest<CircleListItem[]>('/circles');
-      return res.data || [];
+      const list = res.data || [];
+      void saveBootstrapSnapshot({ circles: list }).catch(() => {});
+      return list;
     },
+    placeholderData: initialCircles,
     enabled: options?.enabled ?? true,
     staleTime: 1000 * 60 * 2, // 2 minutes
+  });
+}
+
+export interface MobileHomeSummaryData {
+  upcomingEvents: Array<
+    CalendarEventEntity & {
+      circleId: string;
+      circleName?: string;
+      circleAvatarUrl?: string | null;
+    }
+  >;
+  openPolls: Array<
+    GroupPollEntity & {
+      circleId: string;
+      circleName?: string;
+      circleAvatarUrl?: string | null;
+    }
+  >;
+  activeCalls: Array<
+    CallSessionDetailEntity & {
+      circleId: string;
+      circleName?: string;
+      circleAvatarUrl?: string | null;
+    }
+  >;
+  activeWheels: Array<
+    LiveWheelSession & {
+      circleId: string;
+      circleName?: string;
+      circleAvatarUrl?: string | null;
+    }
+  >;
+  unreadNotificationCount?: number;
+}
+
+const EMPTY_HOME_SUMMARY: MobileHomeSummaryData = {
+  upcomingEvents: [],
+  openPolls: [],
+  activeCalls: [],
+  activeWheels: [],
+};
+
+/**
+ * J2 — Mobile Home BFF: replaces the 4 x N per-circle fan-out with a single
+ * React Query call to GET /circles/home-summary, falling back gracefully to
+ * cached/empty data if the endpoint is unavailable.
+ */
+export function useHomeSummaryQuery(options?: { enabled?: boolean }) {
+  const queryClient = useQueryClient();
+
+  return useQuery<MobileHomeSummaryData>({
+    queryKey: CIRCLE_KEYS.homeSummary(),
+    queryFn: async () => {
+      try {
+        const res = await mobileApiRequest<any>('/circles/home-summary', {
+          method: 'GET',
+        });
+        const payload = res.data ?? {};
+        const upcomingEvents = Array.isArray(payload.upcomingEvents)
+          ? payload.upcomingEvents
+          : Array.isArray(payload.events)
+            ? payload.events
+            : [];
+        const openPolls = Array.isArray(payload.openPolls)
+          ? payload.openPolls
+          : Array.isArray(payload.polls)
+            ? payload.polls
+            : [];
+        const activeCalls = Array.isArray(payload.activeCalls)
+          ? payload.activeCalls
+          : Array.isArray(payload.calls)
+            ? payload.calls
+            : [];
+        const activeWheels = Array.isArray(payload.activeWheels)
+          ? payload.activeWheels
+          : Array.isArray(payload.wheels)
+            ? payload.wheels
+            : [];
+        const unreadNotificationCount =
+          typeof payload.unreadNotificationCount === 'number'
+            ? payload.unreadNotificationCount
+            : typeof payload.unreadCount === 'number'
+              ? payload.unreadCount
+              : undefined;
+
+        if (typeof unreadNotificationCount === 'number') {
+          queryClient.setQueryData<number>(
+            NOTIFICATION_KEYS.unreadCount(),
+            unreadNotificationCount,
+          );
+        }
+
+        return {
+          upcomingEvents,
+          openPolls,
+          activeCalls,
+          activeWheels,
+          unreadNotificationCount,
+        };
+      } catch {
+        const cached = queryClient.getQueryData<MobileHomeSummaryData>(
+          CIRCLE_KEYS.homeSummary(),
+        );
+        return cached ?? EMPTY_HOME_SUMMARY;
+      }
+    },
+    enabled: options?.enabled ?? true,
+    staleTime: 30_000,
+  });
+}
+
+/**
+ * J2 — Deduplicated unread notification count query synced with Socket.IO events.
+ */
+export function useUnreadNotificationsCountQuery(options?: { enabled?: boolean }) {
+  const queryClient = useQueryClient();
+  const enabled = options?.enabled ?? true;
+
+  useEffect(() => {
+    if (!enabled) return;
+    let isMounted = true;
+    let detach: (() => void) | undefined;
+
+    void getMobileSocket().then((socket) => {
+      if (!isMounted || !socket) return;
+
+      const handleUnread = (payload: { unreadCount?: number }) => {
+        if (isMounted && typeof payload?.unreadCount === 'number') {
+          queryClient.setQueryData<number>(
+            NOTIFICATION_KEYS.unreadCount(),
+            payload.unreadCount,
+          );
+        }
+      };
+
+      const handleReconnect = () => {
+        if (isMounted) {
+          void queryClient.invalidateQueries({ queryKey: NOTIFICATION_KEYS.unreadCount() });
+        }
+      };
+
+      socket.on('notification:unread_count', handleUnread);
+      socket.on('notification:new', handleUnread);
+      socket.on('connect', handleReconnect);
+
+      detach = () => {
+        socket.off('notification:unread_count', handleUnread);
+        socket.off('notification:new', handleUnread);
+        socket.off('connect', handleReconnect);
+      };
+    });
+
+    return () => {
+      isMounted = false;
+      detach?.();
+    };
+  }, [enabled, queryClient]);
+
+  return useQuery<number>({
+    queryKey: NOTIFICATION_KEYS.unreadCount(),
+    queryFn: async () => {
+      const res = await getUnreadCountApi();
+      return res.data?.unreadCount ?? 0;
+    },
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export interface NotificationPage {
+  items: NotificationEntity[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+/**
+ * J5 — React Query backed infinite notification feed so opening the notification
+ * center reuses cached data instead of refetching from scratch on every open.
+ */
+export function useNotificationsInfiniteQuery(unreadOnly: boolean, enabled: boolean) {
+  return useInfiniteQuery<NotificationPage>({
+    queryKey: NOTIFICATION_KEYS.list(unreadOnly),
+    queryFn: async ({ pageParam }) => {
+      const res = await getNotificationsApi(
+        (pageParam as string | null) ?? null,
+        unreadOnly,
+      );
+      const items = Array.isArray(res.data) ? res.data : [];
+      return {
+        items,
+        nextCursor: (res as any).nextCursor || null,
+        hasMore: Boolean((res as any).hasMore),
+      };
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore ? (lastPage.nextCursor ?? undefined) : undefined,
+    enabled,
+    staleTime: 60_000,
   });
 }
 
@@ -573,6 +810,40 @@ export function useDeleteCircleMutation(circleId: string | null) {
 const momentApi = createMomentApi<MomentEntity>(mobileApiRequest);
 
 export function useCircleMomentsQuery(circleId: string | null, poll = false) {
+  const queryClient = useQueryClient();
+
+  // J3: Rely on Socket.IO moment events instead of aggressive 3s polling
+  useEffect(() => {
+    if (!circleId) return;
+    let isMounted = true;
+    let detach: (() => void) | undefined;
+
+    const handleMomentChange = (payload?: { circleId?: string }) => {
+      if (!isMounted) return;
+      if (payload?.circleId && payload.circleId !== circleId) return;
+      void queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.circle(circleId) });
+    };
+
+    void getMobileSocket().then((socket) => {
+      if (!isMounted || !socket) return;
+      const events = [
+        'circle:moment-created',
+        'circle:moment-updated',
+        'circle:moment-deleted',
+        'moment:new',
+      ];
+      events.forEach((ev) => socket.on(ev, handleMomentChange));
+      detach = () => {
+        events.forEach((ev) => socket.off(ev, handleMomentChange));
+      };
+    });
+
+    return () => {
+      isMounted = false;
+      detach?.();
+    };
+  }, [circleId, queryClient]);
+
   return useInfiniteQuery({
     initialPageParam: undefined as string | undefined,
     select: flattenMomentPages<MomentEntity>,
@@ -580,7 +851,10 @@ export function useCircleMomentsQuery(circleId: string | null, poll = false) {
     queryKey: MOMENT_KEYS.circle(circleId),
     queryFn: ({ pageParam }) => circleId ? momentApi.circle(circleId, pageParam) : Promise.resolve({ items: [] }),
     enabled: Boolean(circleId),
-    refetchInterval: poll ? 3000 : false,
+    // J3: Gentle 30s fallback only when explicitly enabled on a focused screen; pauses automatically when backgrounded via focusManager
+    refetchInterval: poll ? 30_000 : false,
+    refetchIntervalInBackground: false,
+    staleTime: 20_000,
   });
 }
 
@@ -1013,8 +1287,17 @@ export function useSendMessageMutation(channelId: string | null) {
         );
       }
     },
-    onError: (_err, _input, context: any) => {
+    onError: (err, input, context: any) => {
       const activeTempId = context?.tempId;
+      if (channelId && isNetworkOrOfflineError(err)) {
+        const rawPayload = typeof input === 'string' ? { content: input.trim() } : input;
+        const { tempId: _ignored, ...cleanPayload } = (rawPayload ?? {}) as Record<string, unknown>;
+        void enqueueOfflineMutation({
+          kind: 'chat_message',
+          channelId,
+          payload: cleanPayload,
+        }).catch(() => {});
+      }
       if (channelId && activeTempId) {
         queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
           ['messages', 'channel', channelId],

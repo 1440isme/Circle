@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -527,6 +528,48 @@ export function useReactMessageMutation(channelId: string | null) {
       });
       return res.data;
     },
+    onMutate: async ({ messageId, emoji }) => {
+      if (!channelId) return {};
+      const key = CHAT_KEYS.messages(channelId);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<InfiniteData<CursorPaginatedMessages>>(key);
+
+      queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(key, (oldData) => {
+        if (!oldData) return oldData;
+        return {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({
+            ...page,
+            messages: page.messages.map((m) => {
+              if (m.id !== messageId) return m;
+              const prevUserReactions = m.userReactions || [];
+              const alreadyReacted = prevUserReactions.includes(emoji);
+              const nextUserReactions = alreadyReacted
+                ? prevUserReactions.filter((e) => e !== emoji)
+                : [...prevUserReactions, emoji];
+              const nextCounts: Record<string, number> = { ...(m.reactionCounts || {}) };
+              const nextCount = (nextCounts[emoji] || 0) + (alreadyReacted ? -1 : 1);
+              if (nextCount <= 0) {
+                delete nextCounts[emoji];
+              } else {
+                nextCounts[emoji] = nextCount;
+              }
+              return {
+                ...m,
+                userReactions: nextUserReactions,
+                reactionCounts: nextCounts,
+              };
+            }),
+          })),
+        };
+      });
+
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (!channelId || !context?.previous) return;
+      queryClient.setQueryData(CHAT_KEYS.messages(channelId), context.previous);
+    },
     onSuccess: (data) => {
       if (!channelId) return;
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
@@ -568,6 +611,54 @@ export function usePinMessageMutation(channelId: string | null) {
       } else {
         const res = await apiRequest(`/messages/${messageId}/pin`, { method: 'POST' });
         return { messageId, isPinned: true, data: res.data };
+      }
+    },
+    onMutate: async ({ messageId, isPinned }) => {
+      if (!channelId) return {};
+      const messagesKey = CHAT_KEYS.messages(channelId);
+      const pinsKey = CHAT_KEYS.pins(channelId);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: messagesKey }),
+        queryClient.cancelQueries({ queryKey: pinsKey }),
+      ]);
+      const previousMessages = queryClient.getQueryData<InfiniteData<CursorPaginatedMessages>>(messagesKey);
+      const previousPins = queryClient.getQueryData<MessageEntity[]>(pinsKey);
+      const nextPinned = !isPinned;
+
+      let targetMessage: MessageEntity | undefined;
+      queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(messagesKey, (oldData) => {
+        if (!oldData) return oldData;
+        return {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({
+            ...page,
+            messages: page.messages.map((m) => {
+              if (m.id !== messageId) return m;
+              targetMessage = { ...m, isPinned: nextPinned };
+              return targetMessage;
+            }),
+          })),
+        };
+      });
+
+      queryClient.setQueryData<MessageEntity[]>(pinsKey, (prev) => {
+        if (!prev) return prev;
+        if (!nextPinned) return prev.filter((m) => m.id !== messageId);
+        if (targetMessage && !prev.some((m) => m.id === messageId)) {
+          return [targetMessage, ...prev];
+        }
+        return prev;
+      });
+
+      return { previousMessages, previousPins };
+    },
+    onError: (_err, _vars, context) => {
+      if (!channelId) return;
+      if (context?.previousMessages) {
+        queryClient.setQueryData(CHAT_KEYS.messages(channelId), context.previousMessages);
+      }
+      if (context?.previousPins) {
+        queryClient.setQueryData(CHAT_KEYS.pins(channelId), context.previousPins);
       }
     },
     onSuccess: ({ messageId, isPinned }) => {
@@ -714,6 +805,40 @@ export function useEditMessageMutation(channelId: string) {
       });
       return res.data;
     },
+    onMutate: async ({ messageId, content }) => {
+      const key = CHAT_KEYS.messages(channelId);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<InfiniteData<CursorPaginatedMessages>>(key);
+      const nowIso = new Date().toISOString();
+
+      queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(key, (oldData) => {
+        if (!oldData) return oldData;
+        return {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({
+            ...page,
+            messages: page.messages.map((m) =>
+              m.id === messageId
+                ? {
+                    ...m,
+                    content,
+                    previousContent: m.previousContent ?? m.content ?? null,
+                    isEdited: true,
+                    updatedAt: nowIso,
+                  }
+                : m,
+            ),
+          })),
+        };
+      });
+
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(CHAT_KEYS.messages(channelId), context.previous);
+      }
+    },
     onSuccess: (updatedMessage) => {
       if (updatedMessage.isPinned) {
         void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
@@ -759,6 +884,46 @@ export function useRecallMessageMutation(channelId?: string, circleId?: string) 
       });
       return res.data;
     },
+    onMutate: async (messageId) => {
+      if (!channelId) return {};
+      const messagesKey = CHAT_KEYS.messages(channelId);
+      const pinsKey = CHAT_KEYS.pins(channelId);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: messagesKey }),
+        queryClient.cancelQueries({ queryKey: pinsKey }),
+      ]);
+      const previousMessages = queryClient.getQueryData<InfiniteData<CursorPaginatedMessages>>(messagesKey);
+      const previousPins = queryClient.getQueryData<MessageEntity[]>(pinsKey);
+      const deletedAt = new Date().toISOString();
+
+      queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
+        messagesKey,
+        (previous) =>
+          previous && {
+            ...previous,
+            pages: previous.pages.map((page) => ({
+              ...page,
+              messages: page.messages.map((message) =>
+                markMessageRecalled(message, messageId, deletedAt),
+              ),
+            })),
+          },
+      );
+      queryClient.setQueryData<MessageEntity[]>(pinsKey, (previous) =>
+        previous?.filter((message) => message.id !== messageId),
+      );
+
+      return { previousMessages, previousPins };
+    },
+    onError: (_err, _messageId, context) => {
+      if (!channelId) return;
+      if (context?.previousMessages) {
+        queryClient.setQueryData(CHAT_KEYS.messages(channelId), context.previousMessages);
+      }
+      if (context?.previousPins) {
+        queryClient.setQueryData(CHAT_KEYS.pins(channelId), context.previousPins);
+      }
+    },
     onSuccess: (message, messageId) => {
       const recalledChannelId = message?.channelId || channelId;
       if (recalledChannelId) {
@@ -777,16 +942,18 @@ export function useSearchMessagesQuery(channelId: string | null, query: string) 
   const trimmed = query.trim();
   return useQuery<SearchMessagesResult>({
     queryKey: CHAT_KEYS.search(channelId || '', trimmed),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!channelId || !trimmed) {
         return { messages: [], total: 0 };
       }
       const res = await apiRequest<SearchMessagesResult>(
         `/channels/${channelId}/messages/search?q=${encodeURIComponent(trimmed)}`,
+        { signal },
       );
       return res.data;
     },
     enabled: Boolean(channelId && trimmed.length > 0),
+    placeholderData: keepPreviousData,
     staleTime: 1000 * 10,
   });
 }

@@ -3,7 +3,7 @@ import { Image, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { getAvatarInitials, normalizeAvatarUrl } from '@circle/shared';
 import { Text } from './UserTypography';
 import { useThemeStore } from '../../stores/theme.store';
-import { resolveMobileMediaUrl } from '../../services/api';
+import { buildImageKitThumbnailUrl } from '../../services/api';
 
 interface AvatarProps {
   /** Display name (user) or circle name — used to draw the default initials avatar. */
@@ -22,10 +22,15 @@ interface AvatarProps {
  * uploaded image -> else default initials (UPPERCASE, first+last word) on brand primary.
  * Falls back to initials if the image fails to load.
  */
-export function Avatar({ name, src, size = 36, variant = 'user', style }: AvatarProps) {
-  const { colors } = useThemeStore();
+export const Avatar = React.memo(function Avatar({
+  name,
+  src,
+  size = 36,
+  style,
+}: AvatarProps) {
+  const colors = useThemeStore((s) => s.colors);
   const raw = normalizeAvatarUrl(src);
-  const url = raw ? resolveMobileMediaUrl(raw) : null;
+  const url = raw ? buildImageKitThumbnailUrl(raw, 'avatar') : null;
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,7 +50,7 @@ export function Avatar({ name, src, size = 36, variant = 'user', style }: Avatar
     >
       {showImage ? (
         <Image
-          source={{ uri: url as string }}
+          source={{ uri: url as string, cache: 'force-cache' }}
           style={{ width: size, height: size }}
           resizeMode="cover"
           onError={() => setFailedUrl(url)}
@@ -60,7 +65,7 @@ export function Avatar({ name, src, size = 36, variant = 'user', style }: Avatar
       )}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   base: {

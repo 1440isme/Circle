@@ -29,6 +29,10 @@ import {
   respondCalendarEventRsvpApi,
 } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
+import {
+  enqueueOfflineMutation,
+  isNetworkOrOfflineError,
+} from '../../services/offline-outbox';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { CalendarEventEntity, CalendarEventType, EventRsvpStatus } from '@circle/types';
@@ -178,8 +182,18 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
     try {
       const occDate = targetEvent ? formatDateKey(new Date(targetEvent.startTime)) : undefined;
       await respondCalendarEventRsvpApi(circleId, eventId, { status, occurrenceDate: occDate });
-    } catch {
-      fetchUpcoming();
+    } catch (err) {
+      if (isNetworkOrOfflineError(err)) {
+        const occDate = targetEvent ? formatDateKey(new Date(targetEvent.startTime)) : undefined;
+        void enqueueOfflineMutation({
+          kind: 'event_rsvp',
+          circleId,
+          eventId,
+          payload: { status, occurrenceDate: occDate },
+        }).catch(() => {});
+      } else {
+        fetchUpcoming();
+      }
     }
   };
 

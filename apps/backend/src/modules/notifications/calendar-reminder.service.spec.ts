@@ -127,4 +127,46 @@ describe('CalendarReminderService', () => {
     await service.sendDueReminders(dayBeforeVn);
     expect(notifications.publishNotification).toHaveBeenCalledTimes(1);
   });
+
+  it('bounds every reminder scan query with take: 200 and paginates full batches by cursor', async () => {
+    const fullEventBatch = Array.from({ length: 200 }, (_, i) => ({
+      id: `ev-${String(i).padStart(3, '0')}`,
+      reminderTime: null,
+      rsvps: [],
+    }));
+
+    prisma.calendarEvent.findMany
+      .mockResolvedValueOnce(fullEventBatch) // EVENT page 1 (200 rows -> triggers page 2)
+      .mockResolvedValueOnce([]) // EVENT page 2
+      .mockResolvedValueOnce([]) // REMINDER
+      .mockResolvedValueOnce([]); // ANNIVERSARY
+
+    await service.sendDueReminders(new Date());
+
+    expect(prisma.calendarEvent.findMany).toHaveBeenCalledTimes(4);
+    expect(prisma.calendarEvent.findMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        take: 200,
+        orderBy: { id: 'asc' },
+      }),
+    );
+    expect(prisma.calendarEvent.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        take: 200,
+        cursor: { id: 'ev-199' },
+        skip: 1,
+        orderBy: { id: 'asc' },
+      }),
+    );
+    expect(prisma.calendarEvent.findMany).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ take: 200 }),
+    );
+    expect(prisma.calendarEvent.findMany).toHaveBeenNthCalledWith(
+      4,
+      expect.objectContaining({ take: 200 }),
+    );
+  });
 });

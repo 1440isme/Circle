@@ -9,9 +9,11 @@ import {
   Param,
   Patch,
   Post,
+  UseInterceptors,
 } from '@nestjs/common';
 import { CirclesService } from './circles.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { EtagInterceptor } from '../../common/interceptors/etag.interceptor';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
   createCircleSchemas,
@@ -84,6 +86,7 @@ export class CirclesController {
    * GET /api/v1/circles — Get all Circles for current user
    */
   @Get()
+  @UseInterceptors(EtagInterceptor)
   @HttpCode(HttpStatus.OK)
   async findMyCircles(
     @CurrentUser() user: AuthUserData,
@@ -92,6 +95,21 @@ export class CirclesController {
   ) {
     const locale = resolveLocale(circleLocale, acceptLanguage);
     return this.circlesService.findUserCircles(user.id, locale);
+  }
+
+  /**
+   * GET /api/v1/circles/home-summary — Aggregated Home summary per Circle (J2)
+   */
+  @Get('home-summary')
+  @UseInterceptors(EtagInterceptor)
+  @HttpCode(HttpStatus.OK)
+  async getHomeSummary(
+    @CurrentUser() user: AuthUserData,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    const locale = resolveLocale(circleLocale, acceptLanguage);
+    return this.circlesService.getHomeSummary(user.id, locale);
   }
 
   /**

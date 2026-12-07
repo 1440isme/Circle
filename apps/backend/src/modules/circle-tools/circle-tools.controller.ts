@@ -12,8 +12,10 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { CircleToolsService } from './circle-tools.service';
+import { EtagInterceptor } from '../../common/interceptors/etag.interceptor';
 import {
   CreateSharedAlbumDto,
   UpdateSharedAlbumDto,
@@ -673,6 +675,7 @@ export class CircleToolsController {
   }
 
   @Get('calendar-events')
+  @UseInterceptors(EtagInterceptor)
   async getCalendarEvents(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -820,8 +823,18 @@ export class CircleToolsController {
     @Param('circleId') circleId: string,
     @Param('sheetId') sheetId: string,
     @CurrentUser('id') userId: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
   ): Promise<ApiResponse<any>> {
-    const data = await this.toolsService.getPlanningSheetById(circleId, sheetId, userId);
+    const parsedLimit = limit ? parseInt(limit, 10) : undefined;
+    const parsedOffset = offset ? parseInt(offset, 10) : undefined;
+    const pagination = Number.isFinite(parsedLimit) || Number.isFinite(parsedOffset)
+      ? {
+          limit: Number.isFinite(parsedLimit) ? parsedLimit : undefined,
+          offset: Number.isFinite(parsedOffset) ? parsedOffset : undefined,
+        }
+      : undefined;
+    const data = await this.toolsService.getPlanningSheetById(circleId, sheetId, userId, pagination);
     return {
       success: true,
       statusCode: HttpStatus.OK,

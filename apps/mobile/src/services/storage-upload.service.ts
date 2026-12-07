@@ -1,7 +1,7 @@
 import { MAX_STORAGE_FILE_BYTES } from '@circle/shared';
 import { File } from 'expo-file-system';
-import { StorageFolder, DirectUploadResponse } from '@circle/types';
-import { mobileApiRequest, getApiBaseUrl } from './api';
+import { StorageFolder, DirectUploadResponse, PresignedUploadResponse } from '@circle/types';
+import { mobileApiRequest, getApiBaseUrl, ApiError, DEFAULT_REQUEST_TIMEOUT_MS } from './api';
 import { useLanguageStore } from '../stores/language.store';
 
 export interface MobileUploadOptions {
@@ -12,7 +12,7 @@ export interface MobileUploadOptions {
   fileName?: string;
   contentType?: string;
   momentDraftId?: string;
-  momentPart?: "main" | "pip";
+  momentPart?: 'main' | 'pip';
   onTiming?: (timing: MomentUploadBreakdown) => void;
 }
 
@@ -38,6 +38,105 @@ function resolveMobilePublicUrl(url: string): string {
     return url.replace(/http:\/\/(localhost|127\.0\.0\.1):4000/, mobileBase);
   }
   return url;
+}
+
+async function requestPresignedUpload(payload: {
+  folder: StorageFolder;
+  circleId?: string;
+  fileName: string;
+  contentType: string;
+  fileSize?: number;
+}): Promise<PresignedUploadResponse | null> {
+  const body = JSON.stringify(payload);
+  try {
+    const res = await mobileApiRequest<PresignedUploadResponse>('/storage/presign', {
+      method: 'POST',
+      body,
+    });
+    return res.data ?? null;
+  } catch (err) {
+    // Fallback to legacy route name `/storage/presigned-url` if `/storage/presign` is not mounted
+    if (err instanceof ApiError && (err.statusCode === 404 || err.statusCode === 405)) {
+      try {
+        const legacyRes = await mobileApiRequest<PresignedUploadResponse>('/storage/presigned-url', {
+          method: 'POST',
+          body,
+        });
+        return legacyRes.data ?? null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+async function tryPresignedDirectUpload(params: {
+  folder: StorageFolder;
+  circleId?: string;
+  sourceUri: string;
+  fileName: string;
+  contentType: string;
+  fileTooLargeMessage: string;
+}): Promise<{ publicUrl: string; key: string } | null> {
+  const { folder, circleId, sourceUri, fileName, contentType, fileTooLargeMessage } = params;
+
+  // Read binary blob from local URI without base64 bloat
+  let blob: Blob;
+  try {
+    const localRes = await fetch(sourceUri);
+    if (!localRes.ok) return null;
+    blob = await localRes.blob();
+  } catch {
+    return null;
+  }
+
+  if (blob.size <= 0) return null;
+  if (blob.size > MAX_STORAGE_FILE_BYTES) {
+    throw new Error(fileTooLargeMessage);
+  }
+
+  const presign = await requestPresignedUpload({
+    folder,
+    circleId,
+    fileName,
+    contentType,
+    fileSize: blob.size,
+  });
+
+  if (!presign?.uploadUrl || !presign?.publicUrl) {
+    return null;
+  }
+
+  // If backend returned local fallback POST /storage/upload, let the base64 fallback handle it
+  if (presign.method !== 'PUT' || presign.uploadUrl.includes('/storage/upload')) {
+    return null;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(DEFAULT_REQUEST_TIMEOUT_MS, 45_000));
+  try {
+    const uploadRes = await fetch(presign.uploadUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': contentType,
+        ...(presign.headers ?? {}),
+      },
+      body: blob,
+      signal: controller.signal,
+    });
+    if (!uploadRes.ok) {
+      return null;
+    }
+    return {
+      publicUrl: resolveMobilePublicUrl(presign.publicUrl),
+      key: presign.key,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function uploadMobileMedia({
@@ -79,15 +178,6 @@ export async function uploadMobileMedia({
     return { publicUrl: resolveMobilePublicUrl(uri), key: uri };
   }
 
-  const encodeStartedAt = performance.now();
-  // 1. Resolve base64 payload
-  let base64Payload = base64;
-  if (!base64Payload && uri && uri.startsWith('data:')) {
-    base64Payload = uri.includes(';base64,')
-      ? uri.split(';base64,')[1]!
-      : uri.replace(/^data:[^;]+;base64,/, '');
-  }
-
   // Resolve bare absolute paths (e.g., ViewShot or audio recorder) as file:// URIs
   const localFileUri = uri
     ? uri.startsWith('/') && !uri.startsWith('//')
@@ -96,6 +186,34 @@ export async function uploadMobileMedia({
         ? uri
         : undefined
     : undefined;
+
+  const squareMoment = folder === 'moments' && contentType.startsWith('image/') ? true : undefined;
+
+  // A3 Mobile: Prefer presigned direct-to-provider upload when we have a file/blob URI
+  // and do not require server-side ImageKit moment square-crop processing.
+  if (uri && !uri.startsWith('data:') && !squareMoment) {
+    const presignedResult = await tryPresignedDirectUpload({
+      folder,
+      circleId,
+      sourceUri: localFileUri ?? uri,
+      fileName: resolvedFileName,
+      contentType,
+      fileTooLargeMessage: t.fileTooLarge,
+    });
+    if (presignedResult) {
+      return presignedResult;
+    }
+  }
+
+  // Base64 direct upload fallback (for local dev, ImageKit squareMoment, or when presign is unavailable)
+  const encodeStartedAt = performance.now();
+  let base64Payload = base64;
+  if (!base64Payload && uri && uri.startsWith('data:')) {
+    base64Payload = uri.includes(';base64,')
+      ? uri.split(';base64,')[1]!
+      : uri.replace(/^data:[^;]+;base64,/, '');
+  }
+
   if (!base64Payload && uri) {
     try {
       if (localFileUri?.startsWith('file://')) {
@@ -137,8 +255,16 @@ export async function uploadMobileMedia({
   if (byteLength > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
 
   const serializeStartedAt = performance.now();
-  const squareMoment = folder === 'moments' && contentType.startsWith('image/') ? true : undefined;
-  const body = JSON.stringify({ folder, circleId, fileName: resolvedFileName, contentType, base64Data: encoded, momentDraftId, momentPart, squareMoment });
+  const body = JSON.stringify({
+    folder,
+    circleId,
+    fileName: resolvedFileName,
+    contentType,
+    base64Data: encoded,
+    momentDraftId,
+    momentPart,
+    squareMoment,
+  });
   const requestStartedAt = performance.now();
   let serverTiming: string | null = null;
   const { data } = await mobileApiRequest<DirectUploadResponse>('/storage/upload', {

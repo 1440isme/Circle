@@ -8,9 +8,14 @@ describe(ImageKitStorageService.name, () => {
   const objectName = '22222222-2222-4222-8222-222222222222.gif';
   const endpoint = 'https://ik.imagekit.io/example';
   const findFirst = jest.fn();
+  const momentFindMany = jest.fn();
   const stagedUpload = { upsert: jest.fn(), updateMany: jest.fn() };
   const jpegHeader = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 8, 2, 208, 2, 208, 1, 1, 0x11, 0]);
-  const prisma = { circleMember: { findFirst }, momentProcessingFile: stagedUpload } as unknown as PrismaService;
+  const prisma = {
+    circleMember: { findFirst },
+    moment: { findMany: momentFindMany },
+    momentProcessingFile: stagedUpload,
+  } as unknown as PrismaService;
   let service: ImageKitStorageService;
 
   beforeEach(() => {
@@ -223,5 +228,34 @@ describe(ImageKitStorageService.name, () => {
       if (url === '/pip') throw new ForbiddenException();
       return url;
     })).toThrow(ForbiddenException);
+  });
+
+  it('applies thumb and grid ImageKit transforms and resolves batch media URLs', async () => {
+    findFirst.mockResolvedValue({ id: 'membership' });
+    const imgName = '44444444-4444-4444-8444-444444444444.jpg';
+    const thumbUrl = new URL(await service.getDeliveryUrl('member', 'circle123', imgName, 'en', 'thumb'));
+    expect(thumbUrl.pathname).toBe(`/example/tr:w-200,q-75/circle/attachments/circle123/${imgName}`);
+
+    const gridUrl = new URL(await service.getDeliveryUrl('member', 'circle123', imgName, 'en', 'grid'));
+    expect(gridUrl.pathname).toBe(`/example/tr:w-600,q-80/circle/attachments/circle123/${imgName}`);
+
+    const momentPath = '/api/v1/storage/private-media/moments/owner/55555555-5555-4555-8555-555555555555.jpg';
+    momentFindMany.mockResolvedValueOnce([{ photoUrl: momentPath }]);
+    const resolved = await service.resolveMediaBatch(
+      'member',
+      [
+        `/api/v1/storage/circle-attachments/circle123/${imgName}`,
+        momentPath,
+        'https://ik.imagekit.io/example/avatar.jpg',
+      ],
+      'en',
+      { circleId: 'circle123', variant: 'thumb' },
+    );
+
+    expect(resolved[`/api/v1/storage/circle-attachments/circle123/${imgName}`]).toContain('/tr:w-200,q-75/');
+    expect(resolved[momentPath]).toContain('/tr:w-200,q-75/');
+    expect(resolved['https://ik.imagekit.io/example/avatar.jpg']).toBe(
+      'https://ik.imagekit.io/example/avatar.jpg?tr=w-200,q-75',
+    );
   });
 });

@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   traefik:
     image: traefik:v3
@@ -17,6 +23,8 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    mem_limit: 256m
+    logging: *default-logging
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - traefik_letsencrypt:/letsencrypt
@@ -31,6 +39,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
       POSTGRES_DB: ${POSTGRES_DB:-circle_prod}
+    mem_limit: 1024m
+    logging: *default-logging
     volumes:
       - circle_prod_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -45,6 +55,17 @@ services:
     image: redis:7-alpine
     container_name: circle-prod-redis
     restart: unless-stopped
+    # noeviction is deliberate: this instance holds security keys (token
+    # revocation, auth rate limits) that must never be evicted under memory
+    # pressure. Monitor memory usage and raise --maxmemory instead.
+    command:
+      - "redis-server"
+      - "--maxmemory"
+      - "256mb"
+      - "--maxmemory-policy"
+      - "noeviction"
+    mem_limit: 320m
+    logging: *default-logging
     volumes:
       - circle_prod_redisdata:/data
     healthcheck:
@@ -70,7 +91,9 @@ services:
       NODE_ENV: production
       PORT: 4000
       NODE_OPTIONS: "--max-old-space-size=512"
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL required}
+      # Default pool sized for production concurrency (connection_limit=25, pool_timeout=20).
+      # If overriding DATABASE_URL in .env, include ?connection_limit=25&pool_timeout=20.
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:?POSTGRES_USER required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}@postgres:5432/${POSTGRES_DB:-circle_prod}?schema=public&connection_limit=25&pool_timeout=20}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET required}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET required}
@@ -96,15 +119,22 @@ services:
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
-      TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-false}
+      TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-true}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       TURNSTILE_HOSTNAMES: ${TURNSTILE_HOSTNAMES:-${DOMAIN}}
+      # Shared secret with the web tier: lets the backend trust the client
+      # IP asserted by the web login route. Must match the web environment.
+      WEB_LOGIN_PROXY_SECRET: ${WEB_LOGIN_PROXY_SECRET:-}
       STUN_SERVER_URL: ${STUN_SERVER_URL:-stun:stun.l.google.com:19302}
+      # WebRTC TURN relay: set TURN_SERVER_URL (e.g. turn:turn.${DOMAIN}:3478) and TURN_AUTH_SECRET
+      # when running the optional `coturn` profile (`--profile turn`) or an external TURN provider.
       TURN_SERVER_URL: ${TURN_SERVER_URL:-}
       TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:-}
       TURN_USERNAME: ${TURN_USERNAME:-}
       TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
+      MAX_MESH_PARTICIPANTS: ${MAX_MESH_PARTICIPANTS:-6}
     mem_limit: 768m
+    logging: *default-logging
     volumes:
       - circle_prod_uploads:/app/uploads
     healthcheck:
@@ -118,6 +148,8 @@ services:
       - "traefik.http.routers.circle-api.rule=Host(`api.${DOMAIN}`)"
       - "traefik.http.routers.circle-api.entrypoints=websecure"
       - "traefik.http.routers.circle-api.tls.certresolver=letsencrypt"
+      - "traefik.http.middlewares.circle-api-compress.compress=true"
+      - "traefik.http.routers.circle-api.middlewares=circle-api-compress"
       - "traefik.http.services.circle-api.loadbalancer.server.port=4000"
     networks:
       - circle-prod
@@ -142,7 +174,9 @@ services:
       PORT: 3000
       NODE_OPTIONS: "--max-old-space-size=384"
       CIRCLE_API_INTERNAL_URL: http://backend:4000/api/v1
+      WEB_LOGIN_PROXY_SECRET: ${WEB_LOGIN_PROXY_SECRET:-}
     mem_limit: 512m
+    logging: *default-logging
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/login"]
       interval: 15s
@@ -154,9 +188,51 @@ services:
       - "traefik.http.routers.circle-web.rule=Host(`${DOMAIN}`)"
       - "traefik.http.routers.circle-web.entrypoints=websecure"
       - "traefik.http.routers.circle-web.tls.certresolver=letsencrypt"
+      - "traefik.http.middlewares.circle-web-compress.compress=true"
+      - "traefik.http.routers.circle-web.middlewares=circle-web-compress"
       - "traefik.http.services.circle-web.loadbalancer.server.port=3000"
     networks:
       - circle-prod
+
+  # Optional self-hosted TURN server for WebRTC NAT traversal.
+  # Enable with: docker compose -f docker-compose.prod.yml --profile turn up -d
+  coturn:
+    image: coturn/coturn:4.19.1-alpine
+    container_name: circle-prod-coturn
+    profiles: [turn]
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 128m
+    logging: *default-logging
+    environment:
+      TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:-}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -n "$$TURN_AUTH_SECRET" || { echo "TURN_AUTH_SECRET is required for coturn" >&2; exit 1; }
+        if [ -n "$$TURN_EXTERNAL_IP" ]; then
+          exec turnserver -n "$$@" --static-auth-secret="$$TURN_AUTH_SECRET" --external-ip="$$TURN_EXTERNAL_IP"
+        else
+          exec turnserver -n "$$@" --static-auth-secret="$$TURN_AUTH_SECRET"
+        fi
+      - circle-prod-coturn
+      - --log-file=stdout
+      - --no-multicast-peers
+      - --no-cli
+      - --realm=${TURN_REALM:-${DOMAIN}}
+      - --listening-port=${TURN_LISTENING_PORT:-3478}
+      - --min-port=${TURN_MIN_PORT:-49160}
+      - --max-port=${TURN_MAX_PORT:-49259}
+      - --use-auth-secret
+      - --fingerprint
+      - --total-quota=100
+      - --unauthorized-ratelimit=enforce
+      - --max-bps=2000000
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
 
 volumes:
   traefik_letsencrypt:

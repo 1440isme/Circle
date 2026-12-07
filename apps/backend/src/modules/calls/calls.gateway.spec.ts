@@ -147,4 +147,15 @@ describe('CallsGateway', () => {
       );
     });
   });
+
+  describe('broadcastCallEnded (H1)', () => {
+    it('emits call:ended strictly to call and circle rooms without global broadcast', () => {
+      gateway.broadcastCallEnded('circle_1', 'call_1', '2026-12-07T00:00:00.000Z');
+
+      expect(mockServer.to).toHaveBeenCalledWith('call:call_1');
+      expect(mockServer.to).toHaveBeenCalledWith('circle:circle_1');
+      expect(mockServer.to).toHaveBeenCalledTimes(2);
+      expect(mockServer.emit).toHaveBeenCalledTimes(2);
+    });
+  });
 });

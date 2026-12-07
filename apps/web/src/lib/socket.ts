@@ -6,14 +6,29 @@ const SOCKET_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') ||
   'http://localhost:4000';
 
+const TYPING_THROTTLE_MS = 3000;
+
 let socket: Socket | null = null;
 let currentActiveChannelId: string | null = null;
+let hasBeenDisconnected = false;
 const connectionListeners = new Set<(connected: boolean) => void>();
+const reconnectListeners = new Set<() => void>();
+const lastTypingEmitByChannel = new Map<string, number>();
 
 function notifyConnectionChange(connected: boolean) {
   connectionListeners.forEach((listener) => {
     try {
       listener(connected);
+    } catch {
+      // ignore
+    }
+  });
+}
+
+function notifyReconnected() {
+  reconnectListeners.forEach((listener) => {
+    try {
+      listener();
     } catch {
       // ignore
     }
@@ -29,6 +44,16 @@ export function subscribeSocketConnection(listener: (connected: boolean) => void
   }
   return () => {
     connectionListeners.delete(listener);
+  };
+}
+
+/**
+ * Subscribe to successful Socket.IO reconnect events so active views can backfill missed messages.
+ */
+export function subscribeSocketReconnect(listener: () => void): () => void {
+  reconnectListeners.add(listener);
+  return () => {
+    reconnectListeners.delete(listener);
   };
 }
 
@@ -60,13 +85,23 @@ export function getSocket(): Socket | null {
     return socket;
   }
 
+  hasBeenDisconnected = false;
+
   socket = io(SOCKET_URL, {
     auth: { token: accessToken },
     autoConnect: true,
     reconnection: true,
-    reconnectionAttempts: 5,
+    reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,
+    reconnectionDelayMax: 15000,
     transports: ['websocket', 'polling'],
+  });
+
+  socket.io.on('reconnect_attempt', () => {
+    const latest = getStoredTokens();
+    if (socket && latest.accessToken) {
+      socket.auth = { token: latest.accessToken };
+    }
   });
 
   socket.on('connect', () => {
@@ -74,13 +109,19 @@ export function getSocket(): Socket | null {
     if (currentActiveChannelId) {
       socket?.emit('chat:join-channel', { channelId: currentActiveChannelId });
     }
+    if (hasBeenDisconnected) {
+      hasBeenDisconnected = false;
+      notifyReconnected();
+    }
   });
 
   socket.on('disconnect', () => {
+    hasBeenDisconnected = true;
     notifyConnectionChange(false);
   });
 
   socket.on('connect_error', (error) => {
+    hasBeenDisconnected = true;
     notifyConnectionChange(false);
     console.warn('[Socket.IO] Connection error:', error.message);
   });
@@ -96,6 +137,8 @@ export function disconnectSocket(): void {
     socket.disconnect();
     socket = null;
     currentActiveChannelId = null;
+    hasBeenDisconnected = false;
+    lastTypingEmitByChannel.clear();
     notifyConnectionChange(false);
   }
 }
@@ -118,6 +161,7 @@ export function leaveChannelRoom(channelId: string): void {
   if (currentActiveChannelId === channelId) {
     currentActiveChannelId = null;
   }
+  lastTypingEmitByChannel.delete(channelId);
   const s = getSocket();
   if (s && channelId) {
     s.emit('chat:leave-channel', { channelId });
@@ -125,13 +169,25 @@ export function leaveChannelRoom(channelId: string): void {
 }
 
 /**
- * Broadcast typing status to current channel members.
+ * Broadcast typing status to current channel members with a leading-edge 3-second throttle
+ * for `isTyping: true` events (stop-typing events are always emitted immediately).
  */
 export function sendTypingStatus(channelId: string, isTyping: boolean, userName?: string): void {
   const s = getSocket();
-  if (s && channelId) {
-    s.emit('chat:typing', { channelId, isTyping, userName });
+  if (!s || !channelId) return;
+
+  if (isTyping) {
+    const now = Date.now();
+    const lastEmit = lastTypingEmitByChannel.get(channelId) ?? 0;
+    if (now - lastEmit < TYPING_THROTTLE_MS) {
+      return;
+    }
+    lastTypingEmitByChannel.set(channelId, now);
+  } else {
+    lastTypingEmitByChannel.delete(channelId);
   }
+
+  s.emit('chat:typing', { channelId, isTyping, userName });
 }
 
 /**

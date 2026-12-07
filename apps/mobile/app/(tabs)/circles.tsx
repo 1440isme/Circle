@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
+  FlatList,
   RefreshControl,
   ActivityIndicator,
   Platform,
@@ -28,11 +28,107 @@ import { HeaderControls } from '../../src/components/common/HeaderControls';
 import { useRouter } from 'expo-router';
 import { Avatar } from '../../src/components/ui/Avatar';
 
+const CircleListRow = React.memo(function CircleListRow({
+  item,
+  isSelected,
+  onSelect,
+  onManage,
+}: {
+  item: CircleListItem;
+  isSelected: boolean;
+  onSelect: (circle: CircleListItem) => void;
+  onManage: (circle: CircleListItem, e?: any) => void;
+}) {
+  const colors = useThemeStore((s) => s.colors);
+  const t = useLanguageStore((s) => s.t);
+  const isOwner = item.role === 'OWNER';
+  const isAdmin = item.role === 'ADMIN';
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={() => onSelect(item)}
+      style={[
+        styles.circleCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: isSelected ? colors.primary : colors.hairline,
+          borderWidth: isSelected ? 1.8 : 1,
+        },
+      ]}
+    >
+      {/* Circle Avatar */}
+      <Avatar name={item.name} src={item.avatarUrl} size={50} variant="circle" />
+
+      {/* Info Block */}
+      <View style={styles.infoBlock}>
+        <View style={styles.titleRow}>
+          <Text numberOfLines={1} style={[styles.circleName, { color: colors.text }]}>
+            {item.name}
+          </Text>
+          {isOwner ? (
+            <View style={[styles.badge, { backgroundColor: colors.wash }]}>
+              <Crown size={11} color={colors.text} />
+              <Text style={[styles.badgeText, { color: colors.text }]}>
+                {t.circle.memberRoleOwner}
+              </Text>
+            </View>
+          ) : isAdmin ? (
+            <View style={[styles.badge, { backgroundColor: colors.wash }]}>
+              <ShieldCheck size={11} color={colors.subtle} />
+              <Text style={[styles.badgeText, { color: colors.subtle }]}>
+                {t.circle.memberRoleAdmin}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <Text numberOfLines={1} style={[styles.handleText, { color: colors.subtle }]}>
+          @{item.handle} {item.nickname ? `· (${item.nickname})` : ''}
+        </Text>
+
+        {/* Badges row */}
+        <View style={styles.metaRow}>
+          <View style={[styles.metaPill, { backgroundColor: colors.wash }]}>
+            {item.isPrivate ? (
+              <Lock size={12} color={colors.subtle} />
+            ) : (
+              <Globe size={12} color={colors.subtle} />
+            )}
+            <Text style={[styles.metaText, { color: colors.subtle }]}>
+              {item.isPrivate ? t.circle.privacyPrivate : t.circle.privacyPublic}
+            </Text>
+          </View>
+
+          <View style={[styles.metaPill, { backgroundColor: colors.wash }]}>
+            <Users size={12} color={colors.subtle} />
+            <Text style={[styles.metaText, { color: colors.subtle }]}>
+              {t.circle.membersCount.replace('{count}', String(item.memberCount))}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Manage Settings Button */}
+      <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={(e) => onManage(item, e)}
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+        style={[styles.manageBtn, { backgroundColor: colors.wash }]}
+        accessibilityLabel={t.nav.circleSettings}
+      >
+        <Settings size={18} color={colors.subtle} />
+      </TouchableOpacity>
+    </TouchableOpacity>
+  );
+});
+
+const EMPTY_CIRCLES: CircleListItem[] = [];
 
 export default function CirclesTab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
   const t = useLanguageStore((s) => s.t);
 
   const setCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
@@ -42,25 +138,45 @@ export default function CirclesTab() {
   const activeCircleId = useCircleStore((s) => s.activeCircleId);
 
   const {
-    data: circles = [],
+    data: circles = EMPTY_CIRCLES,
     isLoading,
     isRefetching,
     refetch,
   } = useMyCirclesQuery();
 
-  const handleOpenManage = (circle: CircleListItem, e?: any) => {
-    e?.stopPropagation?.();
-    setActiveCircle(circle);
-    setManageModalVisible(true, 'menu');
-  };
+  const handleOpenManage = useCallback(
+    (circle: CircleListItem, e?: any) => {
+      e?.stopPropagation?.();
+      setActiveCircle(circle);
+      setManageModalVisible(true, 'menu');
+    },
+    [setActiveCircle, setManageModalVisible],
+  );
 
-  const handleSelectCircle = (circle: CircleListItem) => {
-    setActiveCircle(circle);
-    router.push({
-      pathname: '/circle/[id]' as any,
-      params: { id: circle.id },
-    });
-  };
+  const handleSelectCircle = useCallback(
+    (circle: CircleListItem) => {
+      setActiveCircle(circle);
+      router.push({
+        pathname: '/circle/[id]' as any,
+        params: { id: circle.id },
+      });
+    },
+    [router, setActiveCircle],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: CircleListItem }) => (
+      <CircleListRow
+        item={item}
+        isSelected={item.id === activeCircleId}
+        onSelect={handleSelectCircle}
+        onManage={handleOpenManage}
+      />
+    ),
+    [activeCircleId, handleSelectCircle, handleOpenManage],
+  );
+
+  const keyExtractor = useCallback((item: CircleListItem) => item.id, []);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
@@ -117,167 +233,76 @@ export default function CirclesTab() {
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.sage} />
         </View>
-      ) : circles.length === 0 ? (
-        <ScrollView
-          contentContainerStyle={[
-            styles.emptyContent,
-            { paddingTop: insets.top + 124 },
-          ]}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={() => {
-                refetch();
-              }}
-              tintColor={colors.sage}
-            />
-          }
-        >
-          <View
-            style={[
-              styles.emptyBox,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <Users size={36} color={colors.sage} />
-            <Text style={[styles.title, { color: colors.text }]}>
-              {t.home.emptyCirclesTitle}
-            </Text>
-            <Text style={[styles.desc, { color: colors.subtle }]}>
-              {t.home.emptyCirclesDesc}
-            </Text>
-
-            <View style={styles.btnRow}>
-              <TouchableOpacity
-                onPress={() => setCreateModalVisible(true)}
-                style={[styles.btn, { backgroundColor: colors.primary }]}
-              >
-                <Plus size={16} color={colors.onPrimary} />
-                <Text style={[styles.btnText, { color: colors.onPrimary }]}>
-                  {t.home.createCircleBtn}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setJoinModalVisible(true)}
-                style={[
-                  styles.btn,
-                  { backgroundColor: colors.wash, borderColor: colors.hairline, borderWidth: 1 },
-                ]}
-              >
-                <KeyRound size={15} color={colors.text} />
-                <Text style={[styles.btnText, { color: colors.text }]}>
-                  {t.home.joinWithCodeBtn}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ScrollView>
       ) : (
-        <ScrollView
+        <FlatList
+          data={circles}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          extraData={activeCircleId}
           contentContainerStyle={[
-            styles.listContent,
+            circles.length === 0 ? styles.emptyContent : styles.listContent,
             { paddingTop: insets.top + 124 },
           ]}
+          ItemSeparatorComponent={() => <View style={styles.separator} />}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS !== 'web'}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
               onRefresh={() => {
-                refetch();
+                void refetch();
               }}
               tintColor={colors.sage}
             />
           }
-        >
-          {circles.map((item) => {
-            const isSelected = item.id === activeCircleId;
-            const isOwner = item.role === 'OWNER';
-            const isAdmin = item.role === 'ADMIN';
+          ListEmptyComponent={
+            <View
+              style={[
+                styles.emptyBox,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.hairline,
+                },
+              ]}
+            >
+              <Users size={36} color={colors.sage} />
+              <Text style={[styles.title, { color: colors.text }]}>
+                {t.home.emptyCirclesTitle}
+              </Text>
+              <Text style={[styles.desc, { color: colors.subtle }]}>
+                {t.home.emptyCirclesDesc}
+              </Text>
 
-            return (
-              <TouchableOpacity
-                key={item.id}
-                activeOpacity={0.85}
-                onPress={() => handleSelectCircle(item)}
-                style={[
-                  styles.circleCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: isSelected ? colors.primary : colors.hairline,
-                    borderWidth: isSelected ? 1.8 : 1,
-                  },
-                ]}
-              >
-                {/* Circle Avatar */}
-                <Avatar name={item.name} src={item.avatarUrl} size={50} variant="circle" />
-
-                {/* Info Block */}
-                <View style={styles.infoBlock}>
-                  <View style={styles.titleRow}>
-                    <Text numberOfLines={1} style={[styles.circleName, { color: colors.text }]}>
-                      {item.name}
-                    </Text>
-                    {isOwner ? (
-                      <View style={[styles.badge, { backgroundColor: colors.wash }]}>
-                        <Crown size={11} color={colors.text} />
-                        <Text style={[styles.badgeText, { color: colors.text }]}>
-                          {t.circle.memberRoleOwner}
-                        </Text>
-                      </View>
-                    ) : isAdmin ? (
-                      <View style={[styles.badge, { backgroundColor: colors.wash }]}>
-                        <ShieldCheck size={11} color={colors.subtle} />
-                        <Text style={[styles.badgeText, { color: colors.subtle }]}>
-                          {t.circle.memberRoleAdmin}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-
-                  <Text numberOfLines={1} style={[styles.handleText, { color: colors.subtle }]}>
-                    @{item.handle} {item.nickname ? `· (${item.nickname})` : ''}
-                  </Text>
-
-                  {/* Badges row */}
-                  <View style={styles.metaRow}>
-                    <View style={[styles.metaPill, { backgroundColor: colors.wash }]}>
-                      {item.isPrivate ? (
-                        <Lock size={12} color={colors.subtle} />
-                      ) : (
-                        <Globe size={12} color={colors.subtle} />
-                      )}
-                      <Text style={[styles.metaText, { color: colors.subtle }]}>
-                        {item.isPrivate ? t.circle.privacyPrivate : t.circle.privacyPublic}
-                      </Text>
-                    </View>
-
-                    <View style={[styles.metaPill, { backgroundColor: colors.wash }]}>
-                      <Users size={12} color={colors.subtle} />
-                      <Text style={[styles.metaText, { color: colors.subtle }]}>
-                        {t.circle.membersCount.replace('{count}', String(item.memberCount))}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Manage Settings Button */}
+              <View style={styles.btnRow}>
                 <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={(e) => handleOpenManage(item, e)}
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                  style={[styles.manageBtn, { backgroundColor: colors.wash }]}
-                  accessibilityLabel={t.nav.circleSettings}
+                  onPress={() => setCreateModalVisible(true)}
+                  style={[styles.btn, { backgroundColor: colors.primary }]}
                 >
-                  <Settings size={18} color={colors.subtle} />
+                  <Plus size={16} color={colors.onPrimary} />
+                  <Text style={[styles.btnText, { color: colors.onPrimary }]}>
+                    {t.home.createCircleBtn}
+                  </Text>
                 </TouchableOpacity>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+
+                <TouchableOpacity
+                  onPress={() => setJoinModalVisible(true)}
+                  style={[
+                    styles.btn,
+                    { backgroundColor: colors.wash, borderColor: colors.hairline, borderWidth: 1 },
+                  ]}
+                >
+                  <KeyRound size={15} color={colors.text} />
+                  <Text style={[styles.btnText, { color: colors.text }]}>
+                    {t.home.joinWithCodeBtn}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          }
+        />
       )}
     </View>
   );
@@ -360,7 +385,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: Platform.OS === 'ios' ? 148 : 132,
     paddingBottom: 100,
-    gap: 12,
+  },
+  separator: {
+    height: 12,
   },
   circleCard: {
     flexDirection: 'row',

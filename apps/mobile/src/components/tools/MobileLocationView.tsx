@@ -1,5 +1,5 @@
 import { MobilePill } from '../common/MobilePill';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { webUserRadius } from '../ui/control-styles';
 import {
   View,
@@ -10,6 +10,8 @@ import {
   Platform,
   Modal,
   KeyboardAvoidingView,
+  AppState,
+  AppStateStatus,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { WebView } from 'react-native-webview';
@@ -73,6 +75,37 @@ function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
   return R * c;
 }
 
+interface LocationMapWebViewProps {
+  webViewRef: React.RefObject<WebView | null>;
+  html: string;
+  onMessage: (event: any) => void;
+  onLoadEnd: () => void;
+}
+
+const MemoizedLocationMapWebView = React.memo<LocationMapWebViewProps>(
+  ({ webViewRef, html, onMessage, onLoadEnd }) => (
+    <WebView
+      ref={(instance) => {
+        // Callback ref: assigning through a plain object type keeps this
+        // compiling under both React 18 and React 19 ref typings, while a
+        // direct RefObject<WebView | null> prop does not.
+        (webViewRef as { current: WebView | null }).current = instance;
+      }}
+      originWhitelist={['*']}
+      source={{ html }}
+      style={styles.webView}
+      javaScriptEnabled={true}
+      domStorageEnabled={true}
+      scrollEnabled={false}
+      showsHorizontalScrollIndicator={false}
+      showsVerticalScrollIndicator={false}
+      onMessage={onMessage}
+      onLoadEnd={onLoadEnd}
+    />
+  ),
+);
+MemoizedLocationMapWebView.displayName = 'MemoizedLocationMapWebView';
+
 export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId, onBack }) => {
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
@@ -94,7 +127,12 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   };
 
   const [isSharing, setIsSharing] = useState(false);
+  const [isAppActive, setIsAppActive] = useState<boolean>(AppState.currentState === 'active');
   const [myCoords, setMyCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const initialCenterRef = useRef<{ lat: number; lng: number } | null>(null);
+  const isMapLoadedRef = useRef(false);
+  const syncMapMarkersRef = useRef<(forceFit?: boolean) => void>(() => {});
+  const hasFittedBoundsRef = useRef(false);
   const [isSendingToChat, setIsSendingToChat] = useState(false);
   const [chatSentSuccess, setChatSentSuccess] = useState(false);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
@@ -197,29 +235,48 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   // Real-time Socket Synchronization
   useEffect(() => {
     let isSubscribed = true;
+    let activeSocket: Awaited<ReturnType<typeof getSocket>> | null = null;
+    const handleLocationUpdate = () => {
+      loadLocations();
+    };
+    const handleMeetingPointUpdate = () => {
+      loadMeetingPoint();
+    };
     getSocket().then((socket) => {
       if (!socket || !isSubscribed) return;
-
-      const handleLocationUpdate = () => {
-        loadLocations();
-      };
-      const handleMeetingPointUpdate = () => {
-        loadMeetingPoint();
-      };
+      activeSocket = socket;
 
       socket.on('circle:location-updated', handleLocationUpdate);
       socket.on('circle:location-stopped', handleLocationUpdate);
       socket.on('circle:meeting-point-updated', handleMeetingPointUpdate);
+      // Opt into the feature-scoped room for location events.
+      socket.emit('circle:join-feature', { circleId, feature: 'location' });
     });
 
     return () => {
       isSubscribed = false;
+      if (activeSocket) {
+        activeSocket.emit('circle:leave-feature', { circleId, feature: 'location' });
+        activeSocket.off('circle:location-updated', handleLocationUpdate);
+        activeSocket.off('circle:location-stopped', handleLocationUpdate);
+        activeSocket.off('circle:meeting-point-updated', handleMeetingPointUpdate);
+      }
     };
   }, [circleId]);
 
-  // Live Location continuous GPS tracking when active sharing
+  // Pause GPS tracking when app goes to background or inactive
   useEffect(() => {
-    if (!isSharing) return;
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      setIsAppActive(nextState === 'active');
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  // Live Location continuous GPS tracking when active sharing in foreground
+  useEffect(() => {
+    if (!isSharing || !isAppActive) return;
     let locationSubscription: Location.LocationSubscription | null = null;
     let isMounted = true;
 
@@ -231,8 +288,8 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         locationSubscription = await Location.watchPositionAsync(
           {
             accuracy: Location.Accuracy.High,
-            timeInterval: 8000,
-            distanceInterval: 10,
+            timeInterval: 20000,
+            distanceInterval: 25,
           },
           (loc) => {
             if (!isMounted) return;
@@ -249,7 +306,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       isMounted = false;
       locationSubscription?.remove();
     };
-  }, [isSharing, circleId]);
+  }, [isSharing, isAppActive, circleId]);
 
   const handleStartSharing = async () => {
     try {
@@ -360,40 +417,50 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     }
   };
 
-  const handleWebViewMessage = (event: any) => {
-    try {
-      const parsed = JSON.parse(event.nativeEvent.data);
-      if (parsed.type === 'MAP_LONG_PRESS') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-        const { lat, lng } = parsed;
-        setMeetingLat(lat);
-        setMeetingLng(lng);
-        setMeetingTitle(t.collab.dropMeetingPointHere || (getUiExt(locale).newMeetingPoint));
-        setMeetingAddress(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
-        webViewRef.current?.injectJavaScript(`
-          if (window.dropTempPin) {
-            window.dropTempPin(${lat}, ${lng}, '${t.collab.dropMeetingPointHere || (getUiExt(locale).meetingPoint)}');
-          }
-          true;
-        `);
-        setIsMeetingModalOpen(true);
-        // Reverse geocode in background
-        fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`)
-          .then((r) => r.json())
-          .then((geoData) => {
-            const p = geoData.features?.[0]?.properties;
-            if (p) {
-              const name = p.name || p.street || '';
-              const parts = [p.name, p.street, p.district || p.locality, p.city].filter(Boolean);
-              const fullAddr = Array.from(new Set(parts)).join(', ');
-              if (name) setMeetingTitle(name);
-              if (fullAddr) setMeetingAddress(fullAddr);
+  const handleWebViewMessage = useCallback(
+    (event: any) => {
+      try {
+        const parsed = JSON.parse(event.nativeEvent.data);
+        if (parsed.type === 'MAP_READY') {
+          // The Leaflet script finished and window.updateMapData exists now;
+          // push the current pins (onLoadEnd alone can race the script).
+          isMapLoadedRef.current = true;
+          syncMapMarkersRef.current(true);
+          return;
+        }
+        if (parsed.type === 'MAP_LONG_PRESS') {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+          const { lat, lng } = parsed;
+          setMeetingLat(lat);
+          setMeetingLng(lng);
+          setMeetingTitle(t.collab.dropMeetingPointHere || getUiExt(locale).newMeetingPoint);
+          setMeetingAddress(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+          webViewRef.current?.injectJavaScript(`
+            if (window.dropTempPin) {
+              window.dropTempPin(${lat}, ${lng}, ${JSON.stringify(t.collab.dropMeetingPointHere || getUiExt(locale).meetingPoint)});
             }
-          })
-          .catch(() => {});
-      }
-    } catch {}
-  };
+            true;
+          `);
+          setIsMeetingModalOpen(true);
+          // Reverse geocode in background
+          fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`)
+            .then((r) => r.json())
+            .then((geoData) => {
+              const p = geoData.features?.[0]?.properties;
+              if (p) {
+                const name = p.name || p.street || '';
+                const parts = [p.name, p.street, p.district || p.locality, p.city].filter(Boolean);
+                const fullAddr = Array.from(new Set(parts)).join(', ');
+                if (name) setMeetingTitle(name);
+                if (fullAddr) setMeetingAddress(fullAddr);
+              }
+            })
+            .catch(() => {});
+        }
+      } catch {}
+    },
+    [locale, t.collab.dropMeetingPointHere],
+  );
 
   const handleSaveMeetingPoint = async () => {
     if (!meetingTitle.trim()) return;
@@ -461,37 +528,17 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
   }, [meetingPoint, myCoords]);
 
-  // Leaflet HTML template with CartoDB dark_all / light_all fallback
+  if (!initialCenterRef.current && (myCoords || meetingPoint)) {
+    initialCenterRef.current = {
+      lat: myCoords?.lat || meetingPoint?.latitude || 10.7828,
+      lng: myCoords?.lng || meetingPoint?.longitude || 106.6958,
+    };
+  }
+
+  // Static Leaflet HTML shell — marker/coordinate updates flow via injectJavaScript without reloading WebView
   const mapHtml = useMemo(() => {
-    const centerLat = myCoords?.lat || meetingPoint?.latitude || 10.7828;
-    const centerLng = myCoords?.lng || meetingPoint?.longitude || 106.6958;
-
-    const pinsData = JSON.stringify(
-      locations.map((loc) => {
-        const displayName = loc.member?.user?.profile?.displayName;
-        const rawAvatar = normalizeAvatarUrl(loc.member?.user?.profile?.avatarUrl);
-        return {
-          id: loc.id,
-          lat: loc.latitude,
-          lng: loc.longitude,
-          name: displayName || t.collab.memberDefault,
-          initials: getAvatarInitials(displayName),
-          avatarUrl: rawAvatar ? resolveMobileMediaUrl(rawAvatar) : null,
-          remaining: getRemainingTime(loc.expiresAt),
-          isMe: loc.member?.userId === user?.id,
-          meSuffix: t.collab.meLabel,
-        };
-      }),
-    );
-
-    const meetingPointData = meetingPoint
-      ? JSON.stringify({
-          title: meetingPoint.title,
-          address: meetingPoint.address,
-          lat: meetingPoint.latitude,
-          lng: meetingPoint.longitude,
-        })
-      : 'null';
+    const centerLat = initialCenterRef.current?.lat ?? 10.7828;
+    const centerLng = initialCenterRef.current?.lng ?? 106.6958;
 
     const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN || '';
     const mapboxStyle = isDark ? 'dark-v11' : 'streets-v12';
@@ -501,6 +548,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     const canvasBg = isDark ? MOBILE_PALETTE.token_131316 : MOBILE_PALETTE.white;
     const tagBg = isDark ? 'rgba(22, 22, 26, 0.92)' : 'rgba(23, 23, 26, 0.88)';
     const borderSurface = isDark ? MOBILE_PALETTE.token_1D1D21 : MOBILE_PALETTE.white;
+    const selectedPointLabel = JSON.stringify(getUiExt(locale).selectedPoint);
 
     return `<!DOCTYPE html>
 <html>
@@ -627,51 +675,59 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
     var markersGroup = L.featureGroup().addTo(map);
 
-    var pins = ${pinsData};
-    var meetingPoint = ${meetingPointData};
-
-    if (meetingPoint) {
-      var mpIcon = L.divIcon({
-        className: 'custom-leaflet-pin',
-        iconSize: [40, 56],
-        iconAnchor: [20, 28],
-        html: '<div class="mp-pin-marker">' +
-                '<div class="mp-icon-box"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 7.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg></div>' +
-                '<div class="mp-tag">' + meetingPoint.title + '</div>' +
-              '</div>'
-      });
-      L.marker([meetingPoint.lat, meetingPoint.lng], { icon: mpIcon }).addTo(markersGroup);
+    function escapeHtml(value) {
+      return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
-    pins.forEach(function(p) {
-      var initials = p.initials || '?';
-      var avatarInner = p.avatarUrl
-        ? '<img src="' + p.avatarUrl + '" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentNode.textContent=this.dataset.initials" data-initials="' + initials.replace(/"/g, '&quot;') + '" />'
-        : initials;
+    window.updateMapData = function(pins, meetingPoint, shouldFit) {
+      markersGroup.clearLayers();
+      if (meetingPoint) {
+        var mpIcon = L.divIcon({
+          className: 'custom-leaflet-pin',
+          iconSize: [40, 56],
+          iconAnchor: [20, 28],
+          html: '<div class="mp-pin-marker">' +
+                  '<div class="mp-icon-box"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 7.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg></div>' +
+                  '<div class="mp-tag">' + escapeHtml(meetingPoint.title) + '</div>' +
+                '</div>'
+        });
+        L.marker([meetingPoint.lat, meetingPoint.lng], { icon: mpIcon }).addTo(markersGroup);
+      }
 
-      var html = '<div class="member-pin-marker">' +
-                   '<div class="member-avatar-box ' + (p.isMe ? 'is-me' : '') + '">' +
-                     avatarInner +
-                   '</div>' +
-                   '<div class="member-name-tag">' + (p.isMe ? p.meSuffix : p.name) + '</div>' +
-                 '</div>';
+      (pins || []).forEach(function(p) {
+        var initials = escapeHtml(p.initials || '?');
+        var avatarInner = p.avatarUrl
+          ? '<img src="' + escapeHtml(p.avatarUrl) + '" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentNode.textContent=this.dataset.initials" data-initials="' + initials + '" />'
+          : initials;
 
-      var icon = L.divIcon({
-        className: 'custom-leaflet-pin',
-        iconSize: [38, 54],
-        iconAnchor: [19, 27],
-        html: html
+        var html = '<div class="member-pin-marker">' +
+                     '<div class="member-avatar-box ' + (p.isMe ? 'is-me' : '') + '">' +
+                       avatarInner +
+                     '</div>' +
+                     '<div class="member-name-tag">' + escapeHtml(p.isMe ? p.meSuffix : p.name) + '</div>' +
+                   '</div>';
+
+        var icon = L.divIcon({
+          className: 'custom-leaflet-pin',
+          iconSize: [38, 54],
+          iconAnchor: [19, 27],
+          html: html
+        });
+
+        L.marker([p.lat, p.lng], { icon: icon }).addTo(markersGroup);
       });
 
-      L.marker([p.lat, p.lng], { icon: icon }).addTo(markersGroup);
-    });
-
-    if (markersGroup.getLayers().length > 0) {
-      try {
-        var b = markersGroup.getBounds();
-        if (b.isValid()) map.fitBounds(b, { padding: [50, 50], maxZoom: 16 });
-      } catch(e) {}
-    }
+      if (shouldFit && markersGroup.getLayers().length > 0) {
+        try {
+          var b = markersGroup.getBounds();
+          if (b.isValid()) map.fitBounds(b, { padding: [50, 50], maxZoom: 16 });
+        } catch(e) {}
+      }
+    };
 
     window.panToCoords = function(lat, lng) {
       map.setView([lat, lng], 15, { animate: true });
@@ -688,12 +744,18 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         iconAnchor: [20, 28],
         html: '<div class="mp-pin-marker" style="transform: scale(1.05);">' +
                 '<div class="mp-icon-box" style="background:#059669;box-shadow:0 0 16px rgba(16,185,129,0.9);"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 7.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg></div>' +
-                '<div class="mp-tag" style="background:#059669;border-color:#34D399;">' + (title || '${getUiExt(locale).selectedPoint}') + '</div>' +
+                '<div class="mp-tag" style="background:#059669;border-color:#34D399;">' + escapeHtml(title || ${selectedPointLabel}) + '</div>' +
               '</div>'
       });
       tempPinMarker = L.marker([lat, lng], { icon: tempIcon }).addTo(map);
       map.panTo([lat, lng], { animate: true });
     };
+
+    // Handshake: tell React Native the marker API is ready so it can push
+    // the current pins even if onLoadEnd fired before this script ran.
+    if (window.ReactNativeWebView) {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'MAP_READY' }));
+    }
 
     var mapEl = map.getContainer();
     var pressTimer = null;
@@ -752,7 +814,91 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   </script>
 </body>
 </html>`;
-  }, [locations, myCoords, meetingPoint, isDark, colors, t, user]);
+  }, [isDark, colors.primary, colors.onPrimary, locale]);
+
+  const syncMapMarkers = useCallback(
+    (forceFit = false) => {
+      if (!isMapLoadedRef.current || !webViewRef.current) return;
+      const pins = locations.map((loc) => {
+        const displayName = loc.member?.user?.profile?.displayName;
+        const rawAvatar = normalizeAvatarUrl(loc.member?.user?.profile?.avatarUrl);
+        return {
+          id: loc.id,
+          lat: loc.latitude,
+          lng: loc.longitude,
+          name: displayName || t.collab.memberDefault,
+          initials: getAvatarInitials(displayName),
+          avatarUrl: rawAvatar ? resolveMobileMediaUrl(rawAvatar) : null,
+          remaining: getRemainingTime(loc.expiresAt),
+          isMe: loc.member?.userId === user?.id,
+          meSuffix: t.collab.meLabel,
+        };
+      });
+
+      // Always show the device's own avatar pin at its live GPS position,
+      // even before the user starts an explicit share session — otherwise
+      // the map opens with no marker for "where am I".
+      if (myCoords && !pins.some((pin) => pin.isMe)) {
+        const myDisplayName = user?.profile?.displayName;
+        const myRawAvatar = normalizeAvatarUrl(user?.profile?.avatarUrl);
+        pins.unshift({
+          id: 'self-device',
+          lat: myCoords.lat,
+          lng: myCoords.lng,
+          name: myDisplayName || t.collab.memberDefault,
+          initials: getAvatarInitials(myDisplayName),
+          avatarUrl: myRawAvatar ? resolveMobileMediaUrl(myRawAvatar) : null,
+          remaining: '',
+          isMe: true,
+          meSuffix: t.collab.meLabel,
+        });
+      }
+
+      const pinsData = JSON.stringify(pins);
+
+      const meetingPointData = meetingPoint
+        ? JSON.stringify({
+            title: meetingPoint.title,
+            address: meetingPoint.address,
+            lat: meetingPoint.latitude,
+            lng: meetingPoint.longitude,
+          })
+        : 'null';
+
+      const hasAnyPin = pins.length > 0 || Boolean(meetingPoint);
+      const shouldFit = forceFit || (!hasFittedBoundsRef.current && hasAnyPin);
+      if (shouldFit && hasAnyPin) {
+        hasFittedBoundsRef.current = true;
+      }
+
+      webViewRef.current.injectJavaScript(`
+        if (window.updateMapData) {
+          window.updateMapData(${pinsData}, ${meetingPointData}, ${shouldFit ? 'true' : 'false'});
+        }
+        true;
+      `);
+    },
+    [
+      locations,
+      meetingPoint,
+      myCoords,
+      t.collab.memberDefault,
+      t.collab.meLabel,
+      user?.id,
+      user?.profile?.displayName,
+      user?.profile?.avatarUrl,
+    ],
+  );
+  syncMapMarkersRef.current = syncMapMarkers;
+
+  useEffect(() => {
+    syncMapMarkers(false);
+  }, [syncMapMarkers]);
+
+  const handleMapLoadEnd = useCallback(() => {
+    isMapLoadedRef.current = true;
+    syncMapMarkers(true);
+  }, [syncMapMarkers]);
 
   const pillSurfaceColor = isGlass
     ? glassTheme.colors.glassBg
@@ -880,17 +1026,11 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
       {/* Interactive Leaflet Map via WebView */}
       <View style={styles.mapContainer}>
-        <WebView
-          ref={webViewRef}
-          originWhitelist={['*']}
-          source={{ html: mapHtml }}
-          style={styles.webView}
-          javaScriptEnabled={true}
-          domStorageEnabled={true}
-          scrollEnabled={false}
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={false}
+        <MemoizedLocationMapWebView
+          webViewRef={webViewRef}
+          html={mapHtml}
           onMessage={handleWebViewMessage}
+          onLoadEnd={handleMapLoadEnd}
         />
 
         {/* Floating Hint: Long-press map to set meeting point */}
