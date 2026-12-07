@@ -50,3 +50,6 @@ playwright-report/
 test-results/
 tests/e2e/*.png
 tests/e2e/screenshots/
+
+# Local Claude Code settings
+.claude/settings.local.json

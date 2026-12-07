@@ -6,7 +6,7 @@ Socket.IO pub/sub, presence tracking, and WebRTC signaling architecture in CIRCL
 
 ## 1. Socket.IO Gateway & Redis Pub/Sub
 
-- **Horizontal Scaling:** Uses `@socket.io/redis-adapter` backed by Upstash Redis.
+- **Horizontal Scaling:** Uses `@socket.io/redis-adapter` backed by Redis.
 - **Event Scoping:**
   - `circle:<id>`: Circle-wide member join/leave, role changes, and channel updates.
   - `channel:<id>`: Text chat streaming, typing indicators, read receipts.

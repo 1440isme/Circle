@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.0] — 2026-12-06
+
+First production release: CIRCLE is deployed to production and built for iOS.
+
+### Added
+- **Moments:** daily photo and video moments with dual-camera capture, per-Circle history and streaks, a Quick Moment composer that can post to several Circles at once, and a stability pipeline for capture and publishing (per-file upload receipts, idempotent publish).
+- **Circle Home:** a realtime group dashboard — pinned messages, upcoming events, open polls, live locations, today's planning sheets, and the newest moments and anonymous notes, all updating live.
+- **Group Chat:** voice messages with in-bubble waveform playback on web and mobile; video attachments with inline playback; rich in-chat embeds for polls, events, moments, planning sheets, and the lucky wheel; a per-action activity log for shared plans.
+- **Planning:** recurring events with scoped RSVP (this occurrence / future occurrences / whole series); polls with changeable votes and a 7-day default deadline; shared planning sheets with full change history.
+- **Albums & Media Hub:** every photo, video, file, and link shared in a Circle, organized in one searchable place.
+- **Live Location:** opt-in live location sharing with meeting points and a Mapbox preview on Circle Home.
+- **Words Unsaid:** anonymous notes with reactions and pagination; any Circle member can remove a note in their own Circle, with a confirmation step.
+- **Admin Console:** moderation workflows, audit logs, and operations upgrades.
+- **Production Deployment:** containerized stack (Docker + Traefik) and a native iOS build.
+
+### Changed
+- **Media storage & delivery** moved to ImageKit (images and signed delivery) and Cloudinary (video), with original-file passthrough for voice and video playback.
+- **Map previews** moved from OpenStreetMap tiles to Mapbox, with an OpenStreetMap fallback when no Mapbox token is configured.
+- **Avatars** unified across web and mobile: one circular Avatar component per platform backed by a single shared initials/URL algorithm.
+- **Post-login entry flow:** users who belong to at least one Circle land in their first Circle's chat; users without a Circle land on Home; the logo always navigates Home.
+
+---
+
 ## [0.1.0-beta.1] — 2026-10-03
 
 ### 🌟 Added

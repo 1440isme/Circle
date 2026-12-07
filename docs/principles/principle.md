@@ -4,7 +4,7 @@ Core design philosophies and architectural rules governing all code written in C
 
 ---
 
-## 1. Modular Monolith Backend Principles (`apps/api`)
+## 1. Modular Monolith Backend Principles (`apps/backend`)
 
 - **High Cohesion, Low Coupling:** Each module (`auth`, `users`, `circles`, `chat`, etc.) must manage its own domain models and internal business services.
 - **Strict Boundary Traversal:** Cross-module queries must go through public services or event emitters, never by directly querying foreign models or mutating another module's state.

@@ -21,7 +21,7 @@ The backend is structured as a **Modular Monolith** using NestJS. Each functiona
 4. **Guards:** `JwtAuthGuard` extracts JWT from `Authorization: Bearer <token>`; `RolesGuard` evaluates role permissions.
 5. **Controllers:** Thin controllers dispatch directly to domain services.
 6. **Services:** Execute business logic and trigger transactions.
-7. **Database / Cache:** Prisma queries PostgreSQL (Neon); Redis caches hot entities.
+7. **Database / Cache:** Prisma queries PostgreSQL 16; Redis 7 caches hot entities and backs the realtime pub/sub.
 
 ## 3. Words Unsaid
 
