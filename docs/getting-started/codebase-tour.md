@@ -6,7 +6,7 @@ High-level orientation of the CIRCLE repository structure and architectural boun
 
 ## 1. Top-Level Structure
 
-- **`apps/backend/`** (or **`apps/api/`**): The Modular Monolith backend written in NestJS. Exposes REST endpoints and Socket.IO gateways. Encapsulates business logic, Prisma ORM queries, and Redis caching. Dedicated docs in `apps/backend/docs/`.
+- **`apps/backend/`**: The Modular Monolith backend written in NestJS. Exposes REST endpoints and Socket.IO gateways. Encapsulates business logic, Prisma ORM queries, and Redis caching. Dedicated docs in `apps/backend/docs/`.
 - **`apps/web/`**: The Next.js web application utilizing App Router. Houses both consumer-facing social features (feed, circles, chat) and the unified administration dashboard (`/admin`).
 - **`apps/mobile/`**: The cross-platform React Native mobile application built with Expo Router and NativeWind.
 - **`packages/types/`**: Shared TypeScript contracts (DTOs, entity interfaces, socket payloads, WebRTC signaling schemas).

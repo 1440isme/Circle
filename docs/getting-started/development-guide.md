@@ -5,7 +5,7 @@ Detailed setup, environment troubleshooting, and daily development workflows.
 ---
 
 ## 1. Local Database & Redis Setup via Docker
-If not using cloud instances (Neon / Upstash), spin up local containers:
+If not using cloud instances (managed PostgreSQL / Redis), spin up local containers:
 ```bash
 docker run -d --name circle-postgres -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=circle_dev postgres:16-alpine
 docker run -d --name circle-redis -p 6379:6379 redis:7-alpine

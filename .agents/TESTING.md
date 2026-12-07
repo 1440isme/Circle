@@ -22,7 +22,7 @@ Comprehensive multi-tier testing conventions fulfilling Rubric Level 5 requireme
 ## 2. Directory Locations
 
 - **Unit tests:** Colocated with source code (`*.spec.ts`) or in `tests/unit/`.
-- **Integration tests:** `tests/integration/` and `apps/api/test/`.
+- **Integration tests:** `tests/integration/` and co-located suites in `apps/backend/src/`.
 - **API tests:** `tests/api/`.
 - **E2E Web tests:** `tests/e2e/` (Playwright).
 - **Performance tests:** `tests/performance/` (k6).

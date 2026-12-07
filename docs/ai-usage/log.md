@@ -9412,3 +9412,33 @@
 - **PR:** Pending
 
 ---
+
+## AI-0282: Sync product documentation with the production state and clean dead docs (#209)
+
+- **Date:** 2026-12-07 10:28:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #209
+- **Purpose:** Bring the product and engineering documentation back in line with the shipped product after the 2026-12-06 production deployment: add the CHANGELOG [1.0.0] entry; correct the infrastructure descriptions (self-hosted PostgreSQL 16 / Redis 7 via Docker + Traefik, media on ImageKit and Cloudinary) in the deployment guide, architecture notes, development guide, and media-storage capability; fix stale `apps/api` paths to `apps/backend`; add voice-message coverage to the SITEMAP; remove the empty docs/api and docs/deployment placeholder directories; drop a leftover rubric reference from CONTRIBUTING.md; and add the long-prepared `.claude/settings.local.json` line to .gitignore.
+- **Prompt Summary:** The product owner asked which non-thesis documents were out of sync, approved a single docs PR to fix them, and added a repo cleanup instruction for dead content; every change was verified against the current develop tree before editing.
+- **Files Affected:**
+  - `CHANGELOG.md`
+  - `docs/guides/deployment/README.md`
+  - `docs/architecture/backend.md`
+  - `docs/architecture/realtime-signals.md`
+  - `docs/getting-started/development-guide.md`
+  - `docs/capabilities/media-storage.md`
+  - `AGENTS.md`
+  - `docs/getting-started/codebase-tour.md`
+  - `docs/principles/principle.md`
+  - `docs/principles/project-structure.md`
+  - `.agents/TESTING.md`
+  - `.agents/SITEMAP.md`
+  - `CONTRIBUTING.md`
+  - `.gitignore`
+  - `docs/api/.gitkeep` (deleted)
+  - `docs/deployment/.gitkeep` (deleted)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (audit, edits, and changelog copy).
+- **Human Modifications:** Scope and cleanup decisions by the product owner.
