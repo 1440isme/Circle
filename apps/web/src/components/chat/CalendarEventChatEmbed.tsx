@@ -274,9 +274,9 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
 
   const isCancelled = Boolean(eventData.isCancelled || eventData.action === 'CANCELLED' || eventData.action === 'DELETED');
   const isStarted = new Date(eventData.startTime) <= new Date();
-  const isEnded = Boolean(eventData.endTime && new Date(eventData.endTime).getTime() < Date.now());
+  const isEnded = (eventData.endTime ? new Date(eventData.endTime).getTime() : new Date(eventData.startTime).getTime()) <= Date.now();
   const isHappeningNow = !isCancelled && !isEnded && isStarted;
-  const isLocked = isStarted || isCancelled;
+  const isLocked = isEnded || isCancelled;
 
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
 
@@ -657,7 +657,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
         )}
 
         {/* Quick RSVP 3-Option Buttons (Only for EVENT) */}
-        {(eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && !isCancelled && !isStarted && (
+        {(eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && !isCancelled && !isEnded && (
           <div className="grid grid-cols-3 gap-1.5 pb-3">
             <button
               type="button"

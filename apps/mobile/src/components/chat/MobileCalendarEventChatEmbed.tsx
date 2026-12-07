@@ -415,9 +415,9 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     data?.isCancelled || data?.action === 'CANCELLED' || data?.action === 'DELETED'
   );
   const isStarted = startDate.getTime() <= Date.now();
-  const isEnded = Boolean(endDate && endDate.getTime() < Date.now());
+  const isEnded = (endDate ? endDate.getTime() : startDate.getTime()) <= Date.now();
   const isHappeningNow = !isCancelled && !isEnded && isStarted;
-  const isLocked = isStarted || isCancelled;
+  const isLocked = isEnded || isCancelled;
 
   const myRsvp = useMemo(() => {
     const found = rsvps?.userRsvps?.find(
@@ -961,7 +961,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         )}
 
         {/* Quick 3 RSVP Options Buttons (Only for EVENT) */}
-        {(data?.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && !isCancelled && !isStarted && (
+        {(data?.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && !isCancelled && !isEnded && (
           <View style={styles.quickRsvpRow}>
             <TouchableOpacity
               activeOpacity={0.7}

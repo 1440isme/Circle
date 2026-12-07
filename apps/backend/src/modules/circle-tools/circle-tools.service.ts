@@ -2660,6 +2660,24 @@ export class CircleToolsService {
     );
   }
 
+  private getOccurrenceEndMs(
+    event: { startTime: Date; endTime?: Date | null; description?: string | null },
+    occurrenceDate: string,
+  ): number {
+    const { recurrenceConfig } = parseEventRecurrence(event.description);
+    const ex = recurrenceConfig?.exceptions?.[occurrenceDate];
+    if (ex?.endTime) {
+      const exEnd = new Date(ex.endTime).getTime();
+      if (!isNaN(exEnd)) return exEnd;
+    }
+    const occStartMs = this.getOccurrenceStartMs(event, occurrenceDate);
+    if (!event.endTime) {
+      return occStartMs;
+    }
+    const durationMs = Math.max(0, new Date(event.endTime).getTime() - new Date(event.startTime).getTime());
+    return occStartMs + durationMs;
+  }
+
   async createCalendarEvent(circleId: string, userId: string, dto: CreateCalendarEventDto) {
     const member = await this.getMemberOrThrow(circleId, userId);
     const eventType = (dto.eventType || 'EVENT') as 'EVENT' | 'REMINDER' | 'ANNIVERSARY';
@@ -2816,8 +2834,12 @@ export class CircleToolsService {
         (dto.endTime !== undefined &&
           (effectiveEnd?.getTime() || null) !== (event.endTime?.getTime() || null));
 
-      if (!isRecurring && event.startTime.getTime() <= Date.now() && (isTimeChanging || dto.isCancelled !== undefined)) {
+      const eventEndMs = event.endTime ? event.endTime.getTime() : event.startTime.getTime();
+      if (!isRecurring && event.startTime.getTime() <= Date.now() && isTimeChanging) {
         throw new BadRequestException('Sự kiện đã bắt đầu hoặc kết thúc, không thể thay đổi thời gian');
+      }
+      if (!isRecurring && eventEndMs <= Date.now() && dto.isCancelled !== undefined) {
+        throw new BadRequestException('Sự kiện đã kết thúc, không thể hủy');
       }
 
       if (effectiveEnd) {
@@ -2956,8 +2978,11 @@ export class CircleToolsService {
 
     const { recurrenceConfig } = parseEventRecurrence(event.description);
     const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
-    if (!isRecurring && event.startTime && new Date(event.startTime).getTime() <= Date.now()) {
-      throw new BadRequestException('Sự kiện đã bắt đầu hoặc kết thúc, không thể hủy');
+    const eventEndMs = event.endTime
+      ? new Date(event.endTime).getTime()
+      : new Date(event.startTime).getTime();
+    if (!isRecurring && event.startTime && eventEndMs <= Date.now()) {
+      throw new BadRequestException('Sự kiện đã kết thúc, không thể hủy');
     }
 
     const updatedEvent = await this.prisma.calendarEvent.update({
@@ -3047,9 +3072,9 @@ export class CircleToolsService {
       throw new BadRequestException('Lần diễn ra này đã bị hủy, không thể xác nhận tham gia');
     }
 
-    const occStartMs = this.getOccurrenceStartMs(event, occurrenceDate);
-    if (occStartMs <= Date.now()) {
-      throw new BadRequestException('Sự kiện đã bắt đầu hoặc kết thúc, không thể xác nhận tham gia');
+    const occEndMs = this.getOccurrenceEndMs(event, occurrenceDate);
+    if (occEndMs <= Date.now()) {
+      throw new BadRequestException('Sự kiện đã kết thúc, không thể xác nhận tham gia');
     }
 
     const rsvp = await this.prisma.$transaction(async (tx) => {

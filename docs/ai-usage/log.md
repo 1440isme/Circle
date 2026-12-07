@@ -9546,3 +9546,35 @@
   - **Resolution / Fix:** Memoized empty fallback + shallow guard, included `occurrenceInstanceId` in `dedupeKey`, and updated route params + `resolveEventOccurrence` in `MobileCalendarView.tsx`.
 - **Commit:** `525e9e9`
 - **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0285: Allow RSVP and cancellation for ongoing calendar events (#214)
+
+- **Date:** 2026-12-07 15:55:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Allow Circle members to vote (RSVP) and cancel events that are currently ongoing (`startTime <= now <= endTime`), locking only after `endTime <= now`.
+- **Prompt Summary:** User requested that ongoing (`Đang diễn ra`) events can also be cancelled or voted on, then update PR #213.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (backend end-time boundary helper `getOccurrenceEndMs`, Web/Mobile lock updates, and unit test).
+- **Human Modifications:** Product rule clarification for ongoing events.
+- **Verification Method:** `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`) and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 137/137 passed).
+- **Official Source Checked:** NestJS / Prisma / React Native docs.
+- **Security & License Check:** No secrets; Circle membership enforced on all endpoints.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial unit test mock for `calendarEventRsvp.upsert` omitted `createdAt`/`updatedAt`.
+  - **Root Cause:** Missing timestamp fields in mocked Prisma return object.
+  - **Resolution / Fix:** Added `createdAt` and `updatedAt` `Date` fields to the mock and re-ran full test suite (`137/137` passed).
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213

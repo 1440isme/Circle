@@ -332,17 +332,22 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     return t.collab.createEventTitle;
   };
 
-  const isOccurrenceStarted = useCallback((ev: CalendarEventEntity, occDate: Date) => {
-    const s = new Date(ev.startTime);
+  const isOccurrenceEnded = useCallback((ev: CalendarEventEntity, occDate: Date) => {
+    const rawMasterStart = (ev as any).masterStartTime || ev.startTime;
+    const rawMasterEnd = (ev as any).masterEndTime !== undefined ? (ev as any).masterEndTime : ev.endTime;
+    const s = new Date(rawMasterStart);
+    const e = rawMasterEnd ? new Date(rawMasterEnd) : null;
     const occStart = new Date(occDate);
     occStart.setHours(s.getHours(), s.getMinutes(), s.getSeconds(), 0);
-    return occStart.getTime() <= Date.now();
+    const durationMs = e ? Math.max(0, e.getTime() - s.getTime()) : 0;
+    const occEnd = new Date(occStart.getTime() + durationMs);
+    return occEnd.getTime() <= Date.now();
   }, []);
 
   const handleCardRsvpClick = (ev: CalendarEventEntity, status: EventRsvpStatus, occDate: Date) => {
     const evType = ev.eventType || CalendarEventType.EVENT;
     if (evType !== CalendarEventType.EVENT) return;
-    if (ev.isCancelled || isOccurrenceStarted(ev, occDate) || rsvpMutation.isPending || isApplyingPollScope) return;
+    if (ev.isCancelled || isOccurrenceEnded(ev, occDate) || rsvpMutation.isPending || isApplyingPollScope) return;
     const occKey = formatDateKey(occDate);
     const { recurrenceConfig } = parseEventRecurrence(ev.description);
     const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
@@ -1565,7 +1570,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   ) => {
     const evType = (ev.eventType || CalendarEventType.EVENT) as CalendarEventType;
     const isCancelled = ev.isCancelled;
-    const isOccStarted = isOccurrenceStarted(ev, dateObj);
+    const isOccEnded = isOccurrenceEnded(ev, dateObj);
     const occKey = formatDateKey(dateObj);
     const myRsvp = ev.rsvps?.find((r) => r.userId === user?.id && (r.occurrenceDate === occKey || !r.occurrenceDate))?.status;
 
@@ -1643,7 +1648,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 <button
                   key={btn.status}
                   type="button"
-                  disabled={ev.isCancelled || isOccStarted || rsvpMutation.isPending || isApplyingPollScope}
+                  disabled={ev.isCancelled || isOccEnded || rsvpMutation.isPending || isApplyingPollScope}
                   onClick={() => handleCardRsvpClick(ev, btn.status, dateObj)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs border transition-all cursor-pointer shadow-2xs ${
                     isSelected
@@ -2644,7 +2649,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 selectedDayEvents.map((ev, evIdx) => {
                   const evType = (ev.eventType || CalendarEventType.EVENT) as CalendarEventType;
                   const isOccCancelled = Boolean(ev.isCancelled);
-                  const isOccStarted = isOccurrenceStarted(ev, selectedDate);
+                  const isOccEnded = isOccurrenceEnded(ev, selectedDate);
                   const occKey = formatDateKey(selectedDate);
 
                   return (
@@ -2722,7 +2727,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                                 <button
                                   key={btn.status}
                                   type="button"
-                                  disabled={isOccCancelled || isOccStarted || rsvpMutation.isPending || isApplyingPollScope}
+                                  disabled={isOccCancelled || isOccEnded || rsvpMutation.isPending || isApplyingPollScope}
                                   onClick={() => handleCardRsvpClick(ev, btn.status, new Date(selectedDate))}
                                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border transition-all cursor-pointer ${
                                     isSelected

@@ -4311,7 +4311,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const isThisOccurrenceCancelled = isEventCancelledOnDate(detailEvent, currentOccDate);
     const isOccStarted = now.getTime() >= occStartDateTime.getTime();
     const isEnded = now.getTime() > occEndDateTime.getTime();
-    const isPollClosed = isThisOccurrenceCancelled || isOccStarted;
+    const isPollClosed = isThisOccurrenceCancelled || isEnded;
     const isHappeningNow = !isThisOccurrenceCancelled && !isEnded && isOccStarted;
 
     const activeReminderOptionValue = (() => {
@@ -5103,7 +5103,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               </View>
 
               <View style={{ padding: 16, gap: 10 }}>
-                {detailType === CalendarEventType.EVENT && !isOccStarted && (!isThisOccurrenceCancelled ? (
+                {detailType === CalendarEventType.EVENT && !isEnded && (!isThisOccurrenceCancelled ? (
                   <TouchableOpacity
                     style={[styles.detailMenuActionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
                     activeOpacity={0.7}

@@ -1489,6 +1489,50 @@ it('should throw BadRequestException if event has already started when respondin
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('should allow RSVP and cancel when event is ongoing (started but not yet ended)', async () => {
+      const startTime = new Date(Date.now() - 3600000);
+      const endTime = new Date(Date.now() + 7200000);
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'event-ongoing',
+        circleId: 'circle-1',
+        eventType: 'EVENT',
+        startTime,
+        endTime,
+        isCancelled: false,
+      });
+      const now = new Date();
+      mockPrisma.calendarEventRsvp.upsert.mockResolvedValue({
+        id: 'rsvp-ongoing',
+        eventId: 'event-ongoing',
+        userId: 'user-1',
+        status: 'YES',
+        createdAt: now,
+        updatedAt: now,
+        user: { id: 'user-1', email: 'u1@c.local', profile: { displayName: 'U1', avatarUrl: null } },
+      });
+      mockPrisma.calendarEvent.findUnique.mockResolvedValue({
+        id: 'event-ongoing',
+        circleId: 'circle-1',
+        eventTitle: 'Ongoing Event',
+        startTime,
+        endTime,
+        rsvps: [{ id: 'rsvp-ongoing', userId: 'user-1', status: 'YES', user: { profile: { displayName: 'U1' } } }],
+      });
+      mockPrisma.calendarEvent.update.mockResolvedValue({
+        id: 'event-ongoing',
+        isCancelled: true,
+      });
+
+      const rsvpRes = await service.respondEventRsvp('circle-1', 'event-ongoing', 'user-1', {
+        status: 'YES' as any,
+      });
+      expect(rsvpRes.id).toBe('rsvp-ongoing');
+
+      const cancelRes = await service.cancelCalendarEvent('circle-1', 'event-ongoing', 'user-1');
+      expect(cancelRes.isCancelled).toBe(true);
+    });
+
     it('should throw BadRequestException if event is cancelled or not EVENT type when responding RSVP', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
       mockPrisma.calendarEvent.findFirst.mockResolvedValueOnce({

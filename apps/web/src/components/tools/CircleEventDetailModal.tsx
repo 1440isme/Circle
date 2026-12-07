@@ -128,10 +128,10 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
 
   const occStartDate = new Date(currentOccDate);
   occStartDate.setHours(evStart.getHours(), evStart.getMinutes(), 0, 0);
-  const isOccStarted = occStartDate.getTime() <= Date.now();
 
-  const diffMs = evEnd ? evEnd.getTime() - evStart.getTime() : 3600000;
+  const diffMs = evEnd ? evEnd.getTime() - evStart.getTime() : 0;
   const occEndDate = new Date(occStartDate.getTime() + Math.max(0, diffMs));
+  const isOccEnded = occEndDate.getTime() <= Date.now();
 
   const isSameDay =
     occStartDate.getFullYear() === occEndDate.getFullYear() &&
@@ -292,13 +292,13 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   const totalRsvps = rsvps.length;
 
   const handleVote = (status: EventRsvpStatus) => {
-    if (eventType !== CalendarEventType.EVENT || isThisOccurrenceCancelled || isOccStarted || rsvpMutation.isPending) return;
+    if (eventType !== CalendarEventType.EVENT || isThisOccurrenceCancelled || isOccEnded || rsvpMutation.isPending) return;
     rsvpMutation.mutate({ eventId: event.id, status, occurrenceDate: currentOccKey });
   };
 
   // Click chọn phương án bình chọn: Nếu là sự kiện lặp lại thì hỏi scope trước
   const handleVoteOptionClick = (status: EventRsvpStatus) => {
-    if (eventType !== CalendarEventType.EVENT || isThisOccurrenceCancelled || isOccStarted || rsvpMutation.isPending) return;
+    if (eventType !== CalendarEventType.EVENT || isThisOccurrenceCancelled || isOccEnded || rsvpMutation.isPending) return;
     setShowPollModal(false);
     if (isRecurring) {
       setPendingPollStatus(status);
@@ -434,7 +434,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             </button>
           )}
 
-          {(eventType !== CalendarEventType.EVENT || isRecurring || !isOccStarted) && (
+          {(eventType !== CalendarEventType.EVENT || isRecurring || !isOccEnded) && (
             <button
               type="button"
               onClick={() => onEdit(event, currentOccDate)}
@@ -451,7 +451,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             </button>
           )}
 
-          {eventType === CalendarEventType.EVENT && !isOccStarted && (
+          {eventType === CalendarEventType.EVENT && !isOccEnded && (
             isThisOccurrenceCancelled ? (
               <button
                 type="button"
@@ -703,7 +703,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           {/* Nút bấm mở Modal Bình chọn tham gia riêng biệt */}
           <button
             type="button"
-            disabled={isThisOccurrenceCancelled || isOccStarted}
+            disabled={isThisOccurrenceCancelled || isOccEnded}
             onClick={() => setShowPollModal(true)}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer shrink-0 active:scale-95 disabled:opacity-50 ${
               myRsvp
@@ -853,7 +853,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   <button
                     key={opt.status}
                     type="button"
-                    disabled={isThisOccurrenceCancelled || isOccStarted || rsvpMutation.isPending}
+                    disabled={isThisOccurrenceCancelled || isOccEnded || rsvpMutation.isPending}
                     onClick={() => handleVoteOptionClick(opt.status)}
                     className={`relative overflow-hidden w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer active:scale-98 ${
                       isSelected ? opt.activeBg : opt.inactiveBg
