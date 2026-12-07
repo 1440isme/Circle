@@ -35,8 +35,12 @@ export function useIceServersQuery() {
 /**
  * Queries the active call session in the circle and syncs with realtime socket events.
  */
-export function useActiveCallQuery(circleId: string | null) {
+export function useActiveCallQuery(
+  circleId: string | null,
+  options?: { enabled?: boolean },
+) {
   const queryClient = useQueryClient();
+  const isEnabled = Boolean(circleId) && (options?.enabled ?? true);
 
   const query = useQuery({
     queryKey: CALL_KEYS.active(circleId),
@@ -52,13 +56,13 @@ export function useActiveCallQuery(circleId: string | null) {
         return null;
       }
     },
-    enabled: !!circleId,
+    enabled: isEnabled,
     staleTime: 1000 * 5,
   });
 
   // Realtime synchronization via Socket.IO
   useEffect(() => {
-    if (!circleId) return;
+    if (!circleId || !isEnabled) return;
     const socket = getSocket();
     if (!socket) return;
 
@@ -99,7 +103,7 @@ export function useActiveCallQuery(circleId: string | null) {
       socket.off('call:participant-left', handleParticipantChange);
       socket.off('chat:message', handleChatMessage);
     };
-  }, [circleId, queryClient, query.data]);
+  }, [circleId, isEnabled, queryClient, query.data]);
 
   return query;
 }
@@ -146,7 +150,7 @@ export function useJoinCallMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ callSessionId }: { callSessionId: string }) => {
+    mutationFn: async ({ callSessionId }: { callSessionId: string; circleId?: string }) => {
       const res = await apiRequest<CallParticipantEntity>(
         `/calls/${callSessionId}/join`,
         {
@@ -155,8 +159,12 @@ export function useJoinCallMutation() {
       );
       return (res as any)?.data || res;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CALL_KEYS.all });
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: variables.circleId
+          ? CALL_KEYS.active(variables.circleId)
+          : [...CALL_KEYS.all, 'active'],
+      });
     },
   });
 }
@@ -168,7 +176,7 @@ export function useLeaveCallMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ callSessionId }: { callSessionId: string }) => {
+    mutationFn: async ({ callSessionId }: { callSessionId: string; circleId?: string }) => {
       const res = await apiRequest<{ success: boolean; isCallEnded: boolean }>(
         `/calls/${callSessionId}/leave`,
         {
@@ -177,11 +185,14 @@ export function useLeaveCallMutation() {
       );
       return (res as any)?.data || res;
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: any, variables) => {
+      const targetKey = variables.circleId
+        ? CALL_KEYS.active(variables.circleId)
+        : [...CALL_KEYS.all, 'active'];
       if (data?.isCallEnded) {
-        queryClient.setQueriesData({ queryKey: [...CALL_KEYS.all, 'active'] }, null);
+        queryClient.setQueriesData({ queryKey: targetKey }, null);
       }
-      queryClient.invalidateQueries({ queryKey: CALL_KEYS.all });
+      queryClient.invalidateQueries({ queryKey: targetKey });
     },
   });
 }
@@ -193,7 +204,7 @@ export function useEndCallMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ callSessionId }: { callSessionId: string }) => {
+    mutationFn: async ({ callSessionId }: { callSessionId: string; circleId?: string }) => {
       const res = await apiRequest<{ success: boolean; endedAt: string }>(
         `/calls/${callSessionId}/end`,
         {
@@ -202,9 +213,12 @@ export function useEndCallMutation() {
       );
       return (res as any)?.data || res;
     },
-    onSuccess: () => {
-      queryClient.setQueriesData({ queryKey: [...CALL_KEYS.all, 'active'] }, null);
-      queryClient.invalidateQueries({ queryKey: CALL_KEYS.all });
+    onSuccess: (_data, variables) => {
+      const targetKey = variables.circleId
+        ? CALL_KEYS.active(variables.circleId)
+        : [...CALL_KEYS.all, 'active'];
+      queryClient.setQueriesData({ queryKey: targetKey }, null);
+      queryClient.invalidateQueries({ queryKey: targetKey });
     },
   });
 }

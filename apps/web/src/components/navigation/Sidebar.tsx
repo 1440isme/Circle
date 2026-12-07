@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   MessageSquare,
   Image as ImageIcon,
@@ -22,7 +23,10 @@ import {
 } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
-import { useMyCirclesQuery } from '../../hooks/use-circle-queries';
+import { useMyCirclesQuery, CIRCLE_KEYS, type CircleListItem } from '../../hooks/use-circle-queries';
+import { TOOLS_KEYS } from '../../hooks/use-circle-tools';
+import { CHAT_KEYS } from '../../hooks/use-chat-queries';
+import { apiRequest } from '../../lib/api';
 import { Avatar } from '../ui/Avatar';
 
 interface NavItemProps {
@@ -31,12 +35,15 @@ interface NavItemProps {
   count?: number;
   active?: boolean;
   onClick?: () => void;
+  onPrefetch?: () => void;
 }
 
-const NavItem: React.FC<NavItemProps> = ({ icon, label, count, active, onClick }) => (
+const NavItem: React.FC<NavItemProps> = ({ icon, label, count, active, onClick, onPrefetch }) => (
   <button
     type="button"
     onClick={onClick}
+    onMouseEnter={onPrefetch}
+    onFocus={onPrefetch}
     className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs sm:text-sm font-medium transition-all text-left ${
       active
         ? 'bg-circle-wash dark:bg-circle-dark-wash text-circle-sage dark:text-circle-primary font-bold shadow-xs'
@@ -62,6 +69,7 @@ const NavItem: React.FC<NavItemProps> = ({ icon, label, count, active, onClick }
 export const Sidebar: React.FC = () => {
   const router = useRouter();
   const pathname = usePathname();
+  const queryClient = useQueryClient();
   const t = useLanguageStore((s) => s.t);
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
@@ -83,6 +91,81 @@ export const Sidebar: React.FC = () => {
     setActiveCircleView(view);
     router.push(`/${view}`);
   };
+
+  const prefetchCircle = useCallback(
+    (circle: CircleListItem) => {
+      if (!circle?.id) return;
+      void queryClient.prefetchQuery({
+        queryKey: CIRCLE_KEYS.detail(circle.id),
+        queryFn: async () => (await apiRequest(`/circles/${circle.id}`)).data,
+        staleTime: 60 * 1000,
+      });
+      const firstChannelId = circle.channels?.[0]?.id;
+      if (firstChannelId) {
+        void queryClient.prefetchInfiniteQuery({
+          queryKey: CHAT_KEYS.messages(firstChannelId),
+          queryFn: async () => (await apiRequest(`/channels/${firstChannelId}/messages?limit=50`)).data,
+          initialPageParam: null as string | null,
+          staleTime: 30 * 1000,
+        });
+      }
+    },
+    [queryClient],
+  );
+
+  const prefetchToolView = useCallback(
+    (view: string) => {
+      router.prefetch(`/${view}`);
+      const circleId = activeCircle?.id;
+      if (!circleId) return;
+
+      switch (view) {
+        case 'albums':
+          void queryClient.prefetchQuery({
+            queryKey: TOOLS_KEYS.albums(circleId),
+            queryFn: async () => (await apiRequest(`/circles/${circleId}/albums`)).data,
+            staleTime: 60 * 1000,
+          });
+          break;
+        case 'calendar': {
+          const now = new Date();
+          const month = now.getMonth() + 1;
+          const year = now.getFullYear();
+          void queryClient.prefetchQuery({
+            queryKey: TOOLS_KEYS.calendar(circleId, month, year),
+            queryFn: async () =>
+              (await apiRequest(`/circles/${circleId}/calendar-events?month=${month}&year=${year}`)).data,
+            staleTime: 60 * 1000,
+          });
+          break;
+        }
+        case 'planning':
+          void queryClient.prefetchQuery({
+            queryKey: TOOLS_KEYS.planningSheets(circleId),
+            queryFn: async () => (await apiRequest(`/circles/${circleId}/planning-sheets`)).data,
+            staleTime: 60 * 1000,
+          });
+          break;
+        case 'location':
+          void queryClient.prefetchQuery({
+            queryKey: TOOLS_KEYS.liveLocations(circleId),
+            queryFn: async () => (await apiRequest(`/circles/${circleId}/live-locations`)).data,
+            staleTime: 30 * 1000,
+          });
+          break;
+        case 'polls':
+          void queryClient.prefetchQuery({
+            queryKey: TOOLS_KEYS.polls(circleId),
+            queryFn: async () => (await apiRequest(`/circles/${circleId}/polls`)).data,
+            staleTime: 60 * 1000,
+          });
+          break;
+        default:
+          break;
+      }
+    },
+    [activeCircle?.id, queryClient, router],
+  );
 
   useEffect(() => {
     if (!isMobileDrawerOpen) return;
@@ -176,6 +259,8 @@ export const Sidebar: React.FC = () => {
                     <button
                       key={c.id}
                       type="button"
+                      onMouseEnter={() => prefetchCircle(c)}
+                      onFocus={() => prefetchCircle(c)}
                       onClick={() => {
                         setActiveCircle(c);
                         setIsDropdownOpen(false);
@@ -265,6 +350,7 @@ export const Sidebar: React.FC = () => {
               icon={<MessageSquare className="h-4 w-4" />}
               label={t.chat.title}
               active={pathname === '/chat' || (pathname === '/' && activeCircleView === 'chat')}
+              onPrefetch={() => prefetchToolView('chat')}
               onClick={() => {
                 const defaultChannel = (activeCircle as any)?.channels?.[0];
                 if (defaultChannel) {
@@ -277,6 +363,7 @@ export const Sidebar: React.FC = () => {
               icon={<Camera className="h-4 w-4" />}
               label={t.moments.momentWidgetTitle}
               active={pathname === '/moments'}
+              onPrefetch={() => prefetchToolView('moments')}
               onClick={() => navigateTo('moments')}
             />
           </div>
@@ -293,36 +380,42 @@ export const Sidebar: React.FC = () => {
               icon={<ImageIcon className="h-4 w-4" />}
               label={t.nav.photoAlbum}
               active={pathname === '/albums'}
+              onPrefetch={() => prefetchToolView('albums')}
               onClick={() => navigateTo('albums')}
             />
             <NavItem
               icon={<Calendar className="h-4 w-4" />}
               label={t.nav.calendarEvents}
               active={pathname === '/calendar'}
+              onPrefetch={() => prefetchToolView('calendar')}
               onClick={() => navigateTo('calendar')}
             />
             <NavItem
               icon={<FileSpreadsheet className="h-4 w-4" />}
               label={t.nav.planningSheet}
               active={pathname === '/planning'}
+              onPrefetch={() => prefetchToolView('planning')}
               onClick={() => navigateTo('planning')}
             />
             <NavItem
               icon={<MapPin className="h-4 w-4" />}
               label={t.nav.liveLocation}
               active={pathname === '/location'}
+              onPrefetch={() => prefetchToolView('location')}
               onClick={() => navigateTo('location')}
             />
             <NavItem
               icon={<Vote className="h-4 w-4" />}
               label={t.nav.groupPoll}
               active={pathname === '/polls'}
+              onPrefetch={() => prefetchToolView('polls')}
               onClick={() => navigateTo('polls')}
             />
             <NavItem
               icon={<HelpCircle className="h-4 w-4" />}
               label={t.nav.reflectionMailbox}
               active={pathname === '/anonymous'}
+              onPrefetch={() => prefetchToolView('anonymous')}
               onClick={() => navigateTo('anonymous')}
             />
           </div>

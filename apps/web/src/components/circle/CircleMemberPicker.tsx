@@ -5,7 +5,7 @@ import { X, Loader2, Check, Search, History } from 'lucide-react';
 import { PublicUserEntity } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuth } from '../../context/AuthContext';
-import { searchPublicUsersApi } from '../../lib/auth';
+import { apiRequest } from '../../lib/api';
 import { Avatar } from '../ui/Avatar';
 
 const getRecentSearchesKey = (userId?: string) =>
@@ -76,11 +76,18 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
   const [recentUsers, setRecentUsers] = useState<PublicUserEntity[]>([]);
 
   const searchTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const searchRequestSeqRef = useRef(0);
 
   useEffect(() => {
     if (isOpen) {
       setRecentUsers(getLocalRecentSearches(user?.id));
     } else {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      searchRequestSeqRef.current += 1;
       setFriendSearch('');
       setSearchResults([]);
       setIsSearching(false);
@@ -89,30 +96,55 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
 
   useEffect(() => {
     const query = friendSearch.trim();
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+
     if (!query) {
+      searchRequestSeqRef.current += 1;
       setSearchResults([]);
       setIsSearching(false);
       return;
     }
 
     setIsSearching(true);
-    if (searchTimerRef.current) {
-      clearTimeout(searchTimerRef.current);
-    }
+    const requestSeq = ++searchRequestSeqRef.current;
 
     searchTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
       try {
-        const results = await searchPublicUsersApi(query);
-        setSearchResults(results || []);
-      } catch {
+        const res = await apiRequest<PublicUserEntity[]>(
+          `/auth/users/search?q=${encodeURIComponent(query)}`,
+          { method: 'GET', signal: controller.signal },
+        );
+        if (requestSeq !== searchRequestSeqRef.current) return;
+        setSearchResults(res.data || []);
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || controller.signal.aborted) return;
+        if (requestSeq !== searchRequestSeqRef.current) return;
         setSearchResults([]);
       } finally {
-        setIsSearching(false);
+        if (requestSeq === searchRequestSeqRef.current) {
+          setIsSearching(false);
+        }
       }
     }, 250);
 
     return () => {
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+      if (searchTimerRef.current) {
+        clearTimeout(searchTimerRef.current);
+        searchTimerRef.current = null;
+      }
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
     };
   }, [friendSearch]);
 

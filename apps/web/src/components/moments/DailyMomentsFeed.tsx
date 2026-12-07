@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import {
   Camera,
@@ -29,8 +30,29 @@ import {
   useReplyMomentMutation,
 } from '@/hooks/use-moment-queries';
 import { getSocket } from '@/lib/socket';
-import { CreateMomentModal } from './CreateMomentModal';
 import { MomentReactorsModal } from './MomentReactorsModal';
+
+const CreateMomentModal = dynamic(
+  () => import('./CreateMomentModal').then((m) => m.CreateMomentModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs">
+        <div className="h-10 w-10 animate-spin rounded-full border-2 border-circle-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
+
+function withMomentImageTransform(url: string | null | undefined, width: number, quality = 80): string {
+  if (!url) return '';
+  if (url.includes('ik.imagekit.io')) {
+    if (url.includes('tr=') || url.includes('/tr:')) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}tr=w-${width},q-${quality},f-auto`;
+  }
+  return url;
+}
 import { MomentPipView } from './MomentPipView';
 import { MomentHistoryView } from './MomentHistoryView';
 import { MomentActionsMenu } from './MomentActionsMenu';
@@ -451,11 +473,13 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
 
                 const { mainUrl, pipUrl, cornerIndex } = parseMomentPhotos(moment.photoUrl);
                 const isSwapped = Boolean(swappedMoments[moment.id]);
-                const displayMain = isSwapped ? (pipUrl || mainUrl) : mainUrl;
-                const displayPip = isSwapped ? mainUrl : pipUrl;
+                const rawMain = isSwapped ? (pipUrl || mainUrl) : mainUrl;
+                const rawPip = isSwapped ? mainUrl : pipUrl;
                 const activeCornerIndex = viewerPipCorners[moment.id] ?? cornerIndex;
 
-                const isVideo = isMomentVideoUrl(displayMain, moment.mediaType);
+                const isVideo = isMomentVideoUrl(rawMain, moment.mediaType);
+                const displayMain = isVideo ? rawMain : withMomentImageTransform(rawMain, 800, 82);
+                const displayPip = rawPip ? withMomentImageTransform(rawPip, 300, 75) : null;
 
                 return (
                   <article
@@ -848,21 +872,23 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
       </div>
 
       {/* Realtime Camera & Short Video Capture Modal */}
-      <CreateMomentModal
-        isOpen={isCreateOpen}
-        onPublished={handlePublished}
-        circleId={photoReplyCircleId || targetCircleId || undefined}
-        replyingToAuthor={photoReplyAuthor}
-        onClearReplyingToAuthor={() => {
-          setPhotoReplyAuthor(null);
-          setPhotoReplyCircleId(undefined);
-        }}
-        onClose={() => {
-          setIsCreateOpen(false);
-          setPhotoReplyAuthor(null);
-          setPhotoReplyCircleId(undefined);
-        }}
-      />
+      {isCreateOpen && (
+        <CreateMomentModal
+          isOpen={isCreateOpen}
+          onPublished={handlePublished}
+          circleId={photoReplyCircleId || targetCircleId || undefined}
+          replyingToAuthor={photoReplyAuthor}
+          onClearReplyingToAuthor={() => {
+            setPhotoReplyAuthor(null);
+            setPhotoReplyCircleId(undefined);
+          }}
+          onClose={() => {
+            setIsCreateOpen(false);
+            setPhotoReplyAuthor(null);
+            setPhotoReplyCircleId(undefined);
+          }}
+        />
+      )}
 
       {reportTarget && (
         <ReportDialog

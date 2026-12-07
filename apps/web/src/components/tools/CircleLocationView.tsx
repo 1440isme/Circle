@@ -87,7 +87,9 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
   const markersGroupRef = useRef<L.FeatureGroup | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
-  const { data: activeLocations = [], refetch } = useLiveLocationsQuery(circleId);
+  const { data: activeLocations = [], refetch } = useLiveLocationsQuery(circleId, {
+    refetchInterval: 60_000,
+  });
   const { data: meetingPoint } = useMeetingPointQuery(circleId);
 
   const { data: circle } = useCircleDetailQuery(circleId);

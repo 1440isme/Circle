@@ -61,6 +61,16 @@ import { useAuth } from '../../context/AuthContext';
 import { useUploadMedia } from '../../hooks/use-upload-media';
 import { ConfirmModal } from '../ui/ConfirmModal';
 
+function withGridImageTransform(url: string, width = 600, quality = 80): string {
+  if (!url) return url;
+  if (url.includes('ik.imagekit.io')) {
+    if (url.includes('tr=') || url.includes('/tr:')) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}tr=w-${width},q-${quality},f-auto`;
+  }
+  return url;
+}
+
 function HubMediaThumbnail({ url, video, label, playLabel }: { url: string; video: boolean; label: string; playLabel: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -70,7 +80,17 @@ function HubMediaThumbnail({ url, video, label, playLabel }: { url: string; vide
     observer.observe(container.current);
     return () => observer.disconnect();
   }, [video]);
-  if (!video) return <img src={url} alt={label} loading="lazy" className="h-full w-full object-cover" />;
+  if (!video) {
+    return (
+      <img
+        src={withGridImageTransform(url)}
+        alt={label}
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-cover"
+      />
+    );
+  }
   return (
     <div ref={container} className="relative h-full w-full" role="img" aria-label={playLabel}>
       {visible && <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full object-cover" />}

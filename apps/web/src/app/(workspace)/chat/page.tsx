@@ -14,7 +14,7 @@ function ChatPageContent() {
   const activeChannelId = useCircleStore((s) => s.activeChannelId);
   const notificationChannelId = useCircleStore((s) => s.notificationChannelId);
   const { data: circles = [], isLoading } = useMyCirclesQuery();
-  const currentCircle = activeCircle;
+  const currentCircle = activeCircle || circles[0] || null;
   const { data: circleDetail } = useCircleDetailQuery(currentCircle?.id || null);
   const t = useLanguageStore((s) => s.t);
 
@@ -27,7 +27,7 @@ function ChatPageContent() {
     }
   }, [isLoading, currentCircle, circles.length, router]);
 
-  if (isLoading || !currentCircle) {
+  if (!currentCircle) {
     return (
       <div className="flex-1 flex items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-circle-primary border-t-transparent" />
@@ -46,7 +46,7 @@ function ChatPageContent() {
   if (!currentChannel) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-circle-slate dark:text-circle-dark-muted">
-        <p className="text-sm font-semibold">{t.chat.channelNotFound || 'Chưa có kênh trò chuyện'}</p>
+        <p className="text-sm font-semibold">{t.chat.channelNotFound}</p>
       </div>
     );
   }

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { CircleEntity } from '@circle/types';
 
 interface CircleState {
@@ -53,7 +54,9 @@ interface CircleState {
   resetEntryRedirect: () => void;
 }
 
-export const useCircleStore = create<CircleState>((set) => ({
+export const useCircleStore = create<CircleState>()(
+  persist(
+    (set) => ({
   activeCircleId: null,
   activeCircle: null,
   activeCircleView: 'chat',
@@ -129,10 +132,36 @@ export const useCircleStore = create<CircleState>((set) => ({
   isSystemSettingsOpen: false,
   systemSettingsTab: 'appearance',
   focusedModerationCaseId: null,
-  openSystemSettings: (tab = 'appearance', moderationCaseId = null) =>
-    set({ isSystemSettingsOpen: true, systemSettingsTab: tab, focusedModerationCaseId: moderationCaseId, isMobileDrawerOpen: false }),
-  closeSystemSettings: () => set({ isSystemSettingsOpen: false, focusedModerationCaseId: null }),
-}));
+      openSystemSettings: (tab = 'appearance', moderationCaseId = null) =>
+        set({ isSystemSettingsOpen: true, systemSettingsTab: tab, focusedModerationCaseId: moderationCaseId, isMobileDrawerOpen: false }),
+      closeSystemSettings: () => set({ isSystemSettingsOpen: false, focusedModerationCaseId: null }),
+    }),
+    {
+      name: 'circle_active_shell',
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        activeCircleId: state.activeCircleId,
+        activeChannelId: state.activeChannelId,
+        activeCircleView: state.activeCircleView,
+        activeCircle: state.activeCircle
+          ? ({
+              id: state.activeCircle.id,
+              name: state.activeCircle.name,
+              handle: state.activeCircle.handle,
+              avatarUrl: state.activeCircle.avatarUrl,
+              role: state.activeCircle.role,
+              isPrivate: state.activeCircle.isPrivate,
+              memberCount: state.activeCircle.memberCount,
+              maxMembers: state.activeCircle.maxMembers,
+              ...((state.activeCircle as any).channels
+                ? { channels: (state.activeCircle as any).channels }
+                : {}),
+            } as CircleEntity)
+          : null,
+      }),
+    },
+  ),
+);
 
 if (typeof window !== 'undefined') {
   (window as any).__circleStore = useCircleStore;
