@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
+  FlatList,
   Platform,
   ActivityIndicator,
   RefreshControl,
@@ -20,14 +20,74 @@ import { HeaderControls } from '../../src/components/common/HeaderControls';
 import { Button } from '../../src/components/common/Button';
 import { Avatar } from '../../src/components/ui/Avatar';
 
+const CircleMessageRow = React.memo(function CircleMessageRow({
+  circle,
+  onPress,
+}: {
+  circle: CircleListItem;
+  onPress: (circle: CircleListItem) => void;
+}) {
+  const colors = useThemeStore((s) => s.colors);
+  const t = useLanguageStore((s) => s.t);
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={() => onPress(circle)}
+      accessibilityRole="button"
+      accessibilityLabel={circle.name}
+      style={[
+        styles.circleItemCard,
+        { backgroundColor: colors.surface, borderColor: colors.hairline },
+      ]}
+    >
+      <View style={styles.circleHeaderRow}>
+        <Avatar name={circle.name} src={circle.avatarUrl} size={44} variant="circle" />
+        <View style={styles.circleInfo}>
+          <Text numberOfLines={1} style={[styles.circleName, { color: colors.text }]}>
+            {circle.name}
+          </Text>
+          <Text style={[styles.circleHandle, { color: colors.subtle }]}>
+            {t.home.circleMembersCount.replace('{count}', String(circle.memberCount))}
+          </Text>
+        </View>
+        <ChevronRight size={18} color={colors.subtle} />
+      </View>
+
+      {circle.channels.length > 0 && (
+        <View style={[styles.channelsList, { borderTopColor: colors.hairline }]}>
+          {circle.channels.map((channel) => (
+            <View key={channel.id} style={styles.channelRow}>
+              <Hash size={14} color={colors.sage} />
+              <Text style={[styles.channelName, { color: colors.text }]}>
+                {channel.name}
+              </Text>
+              {channel.topic && (
+                <Text
+                  numberOfLines={1}
+                  style={[styles.channelTopic, { color: colors.subtle }]}
+                >
+                  {channel.topic}
+                </Text>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+});
+
+const EMPTY_CIRCLES: CircleListItem[] = [];
+
 export default function MessagesTab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
   const t = useLanguageStore((s) => s.t);
 
   const {
-    data: circles = [],
+    data: circles = EMPTY_CIRCLES,
     isError,
     isLoading,
     isRefetching,
@@ -37,13 +97,95 @@ export default function MessagesTab() {
   const setCreateModalVisible = useCircleStore((s) => s.setCreateModalVisible);
   const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
 
-  const handleOpenCircle = (circle: CircleListItem) => {
-    setActiveCircle(circle);
-    router.push({
-      pathname: '/circle/[id]' as any,
-      params: { id: circle.id },
-    });
-  };
+  const handleOpenCircle = useCallback(
+    (circle: CircleListItem) => {
+      setActiveCircle(circle);
+      router.push({
+        pathname: '/circle/[id]' as any,
+        params: { id: circle.id },
+      });
+    },
+    [router, setActiveCircle],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: CircleListItem }) => (
+      <CircleMessageRow circle={item} onPress={handleOpenCircle} />
+    ),
+    [handleOpenCircle],
+  );
+
+  const keyExtractor = useCallback((item: CircleListItem) => item.id, []);
+
+  const renderEmpty = useCallback(() => {
+    if (isLoading) {
+      return (
+        <View style={styles.stateContainer}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={[styles.stateText, { color: colors.subtle }]}>
+            {t.circle.loadingCircles}
+          </Text>
+        </View>
+      );
+    }
+    if (isError) {
+      return (
+        <View style={styles.stateContainer}>
+          <AlertCircle size={28} color={colors.danger} />
+          <Text style={[styles.stateText, { color: colors.text }]}>
+            {t.home.chatListLoadError}
+          </Text>
+          <Button
+            title={t.common.retry}
+            onPress={() => void refetch()}
+            variant="outline"
+          />
+        </View>
+      );
+    }
+    return (
+      <View
+        style={[
+          styles.emptyBox,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.hairline,
+          },
+        ]}
+      >
+        <MessageSquare size={36} color={colors.sage} />
+        <Text style={[styles.title, { color: colors.text }]}>
+          {t.home.emptyCirclesTitle}
+        </Text>
+        <Text style={[styles.desc, { color: colors.subtle }]}>
+          {t.home.emptyCirclesDesc}
+        </Text>
+        <View style={styles.emptyActions}>
+          <Button
+            title={t.home.createCircleBtn}
+            onPress={() => setCreateModalVisible(true)}
+            icon={<Plus size={16} color={colors.elevated} />}
+            style={styles.actionButton}
+          />
+          <Button
+            title={t.home.joinWithCodeBtn}
+            onPress={() => setJoinModalVisible(true)}
+            variant="outline"
+            icon={<KeyRound size={16} color={colors.sage} />}
+            style={styles.actionButton}
+          />
+        </View>
+      </View>
+    );
+  }, [
+    isLoading,
+    isError,
+    colors,
+    t,
+    refetch,
+    setCreateModalVisible,
+    setJoinModalVisible,
+  ]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
@@ -58,11 +200,16 @@ export default function MessagesTab() {
         <HeaderControls />
       </View>
 
-      <ScrollView
+      <FlatList
+        data={isLoading || isError ? EMPTY_CIRCLES : circles}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ListEmptyComponent={renderEmpty}
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + 68 },
         ]}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -71,114 +218,11 @@ export default function MessagesTab() {
           />
         }
         showsVerticalScrollIndicator={false}
-      >
-        {isLoading ? (
-          <View style={styles.stateContainer}>
-            <ActivityIndicator color={colors.primary} />
-            <Text style={[styles.stateText, { color: colors.subtle }]}>
-              {t.circle.loadingCircles}
-            </Text>
-          </View>
-        ) : isError ? (
-          <View style={styles.stateContainer}>
-            <AlertCircle size={28} color={colors.danger} />
-            <Text style={[styles.stateText, { color: colors.text }]}>
-              {t.home.chatListLoadError}
-            </Text>
-            <Button
-              title={t.common.retry}
-              onPress={() => void refetch()}
-              variant="outline"
-            />
-          </View>
-        ) : circles.length === 0 ? (
-          <View
-            style={[
-              styles.emptyBox,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <MessageSquare size={36} color={colors.sage} />
-            <Text style={[styles.title, { color: colors.text }]}>
-              {t.home.emptyCirclesTitle}
-            </Text>
-            <Text style={[styles.desc, { color: colors.subtle }]}>
-              {t.home.emptyCirclesDesc}
-            </Text>
-            <View style={styles.emptyActions}>
-              <Button
-                title={t.home.createCircleBtn}
-                onPress={() => setCreateModalVisible(true)}
-                icon={<Plus size={16} color={colors.elevated} />}
-                style={styles.actionButton}
-              />
-              <Button
-                title={t.home.joinWithCodeBtn}
-                onPress={() => setJoinModalVisible(true)}
-                variant="outline"
-                icon={<KeyRound size={16} color={colors.sage} />}
-                style={styles.actionButton}
-              />
-            </View>
-          </View>
-        ) : (
-          <View style={styles.circlesList}>
-            {circles.map((circle) => (
-              <TouchableOpacity
-                key={circle.id}
-                activeOpacity={0.8}
-                onPress={() => handleOpenCircle(circle)}
-                accessibilityRole="button"
-                accessibilityLabel={circle.name}
-                style={[
-                  styles.circleItemCard,
-                  { backgroundColor: colors.surface, borderColor: colors.hairline },
-                ]}
-              >
-                <View style={styles.circleHeaderRow}>
-                  <Avatar name={circle.name} src={circle.avatarUrl} size={44} variant="circle" />
-                  <View style={styles.circleInfo}>
-                    <Text numberOfLines={1} style={[styles.circleName, { color: colors.text }]}>
-                      {circle.name}
-                    </Text>
-                    <Text style={[styles.circleHandle, { color: colors.subtle }]}>
-                      {t.home.circleMembersCount.replace(
-                        '{count}',
-                        String(circle.memberCount),
-                      )}
-                    </Text>
-                  </View>
-                  <ChevronRight size={18} color={colors.subtle} />
-                </View>
-
-                {circle.channels.length > 0 && (
-                  <View style={[styles.channelsList, { borderTopColor: colors.hairline }]}>
-                    {circle.channels.map((channel) => (
-                      <View key={channel.id} style={styles.channelRow}>
-                        <Hash size={14} color={colors.sage} />
-                        <Text style={[styles.channelName, { color: colors.text }]}>
-                          {channel.name}
-                        </Text>
-                        {channel.topic && (
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.channelTopic, { color: colors.subtle }]}
-                          >
-                            {channel.topic}
-                          </Text>
-                        )}
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS !== 'web'}
+      />
     </View>
   );
 }
@@ -203,6 +247,9 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingTop: Platform.OS === 'ios' ? 104 : 88,
     paddingBottom: 110,
+  },
+  separator: {
+    height: 14,
   },
   stateContainer: {
     minHeight: 320,
@@ -234,9 +281,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 16, fontWeight: '700', marginBottom: 6, textAlign: 'center' },
   desc: { fontSize: 13, textAlign: 'center', lineHeight: 18, marginBottom: 16 },
-  circlesList: {
-    gap: 14,
-  },
   circleItemCard: {
     padding: 16,
     borderRadius: 22,
