@@ -9412,3 +9412,18 @@
 - **PR:** Pending
 
 ---
+
+## AI-0281: Rewrite README as a product-facing document (#207)
+
+- **Date:** 2026-12-07 10:02:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #207
+- **Purpose:** Replace the graduation-report-style README with a product-facing document in English now that CIRCLE is deployed to production and built for iOS: hero and positioning, feature overview grouped by user need, tech stack, architecture, getting started, deployment, project structure, testing, and roadmap, modeled on established product repositories and grounded in the current state of develop.
+- **Prompt Summary:** The product owner directed a full rewrite of README.md as a market-facing product document (no thesis/report content), referencing the structure of large product repositories; the draft was reviewed and approved by the product owner before being pushed on a docs branch for peer review.
+- **Files Affected:**
+  - `README.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (document structure and copy).
+- **Human Modifications:** Direction, positioning constraints, and final approval by the product owner.
