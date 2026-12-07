@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
 import { MessageSquare, Pin, Users, Hash, WifiOff, Phone, Video, Radio, PhoneCall, PhoneOff, Calendar, Search, X, Loader2, MoreVertical, Trash2, Volume2, VolumeX, ChevronRight } from 'lucide-react';
 import { MessageEntity, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, MessageType } from '@circle/types';
@@ -37,7 +38,11 @@ import { apiRequest } from '../../lib/api';
 import { ChatComposer } from './ChatComposer';
 import { PinnedMessagesModal } from './PinnedMessagesModal';
 import { ClearChatModal } from './ClearChatModal';
-import { LiveWheelOverlay } from './LiveWheelOverlay';
+
+const LiveWheelOverlay = dynamic(
+  () => import('./LiveWheelOverlay').then((m) => m.LiveWheelOverlay),
+  { ssr: false, loading: () => null },
+);
 
 import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
 
