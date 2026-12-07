@@ -9784,3 +9784,28 @@
 - **AI Errors / Hallucinations Found:** The AI-0291 web-login fix trusted the head of the client-sent `X-Forwarded-For` chain, which is spoofable; corrected here per peer review.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0293: Trusted web-login client IP via a shared web↔backend proxy secret (#215)
+
+- **Date:** 2026-12-07 20:55:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #215
+- **Purpose:** Follow-up to AI-0292 on the PR #233 branch. Recording `req.ip` for web logins is unspoofable but yields the web tier's egress address, so web sessions lose the distinguishing value of the session IP. The web login route now asserts the client IP it observed at the platform edge (Vercel sets `X-Forwarded-For` and strips client-supplied values) in a dedicated `x-circle-client-ip` header, proven by a shared `WEB_LOGIN_PROXY_SECRET` sent in `x-circle-proxy-secret`. The backend accepts the asserted IP only when the secret is configured and matches (constant-time digest comparison) and the value is a syntactically valid IP; in every other case it falls back to `req.ip`. The secret is wired through `docker-compose.prod.yml` (backend + web services) and documented in `.env.example`; until it is set in production the behavior stays on the safe `req.ip` fallback.
+- **Prompt Summary:** Add the shared-secret mechanism between the web tier and the backend so web logins record the real client IP without a spoofing vector; push to PR #233.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/auth.controller.ts`, `apps/backend/src/modules/auth/auth.controller.spec.ts`
+  - `apps/web/src/app/api/auth/login/route.ts`
+  - `docker-compose.prod.yml`, `.env.example`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (implementation and verification on the existing PR branch).
+- **Human Modifications:** Mechanism proposed in review discussion and approved by Trương Công Bình.
+- **Verification Method:** Backend Jest suite (full run, including three new controller specs for the trust logic), `tsc --noEmit` (backend, web), `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree.
+- **Official Source Checked:** Express `trust proxy` documentation; Node.js `crypto.timingSafeEqual` and `net.isIP`; Vercel request-header behavior.
+- **Security & License Check:** The secret is a server-side environment value only (never `NEXT_PUBLIC_*`, never committed); check-secrets gate passes. No client-supplied header is trusted without the proof.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233

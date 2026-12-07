@@ -122,6 +122,9 @@ services:
       TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-true}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       TURNSTILE_HOSTNAMES: ${TURNSTILE_HOSTNAMES:-${DOMAIN}}
+      # Shared secret with the web tier: lets the backend trust the client
+      # IP asserted by the web login route. Must match the web environment.
+      WEB_LOGIN_PROXY_SECRET: ${WEB_LOGIN_PROXY_SECRET:-}
       STUN_SERVER_URL: ${STUN_SERVER_URL:-stun:stun.l.google.com:19302}
       # WebRTC TURN relay: set TURN_SERVER_URL (e.g. turn:turn.${DOMAIN}:3478) and TURN_AUTH_SECRET
       # when running the optional `coturn` profile (`--profile turn`) or an external TURN provider.
@@ -171,6 +174,7 @@ services:
       PORT: 3000
       NODE_OPTIONS: "--max-old-space-size=384"
       CIRCLE_API_INTERNAL_URL: http://backend:4000/api/v1
+      WEB_LOGIN_PROXY_SECRET: ${WEB_LOGIN_PROXY_SECRET:-}
     mem_limit: 512m
     logging: *default-logging
     healthcheck:
