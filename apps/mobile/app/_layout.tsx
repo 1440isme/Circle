@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -30,12 +30,21 @@ import {
   authenticateWithBiometrics,
 } from '../src/services/biometric.service';
 import { initPushNotifications, markNotificationAsReadApi } from '../src/services/notifications.service';
-import { JoinCircleModal } from '../src/components/circle/JoinCircleModal';
-import { CreateCircleModal } from '../src/components/circle/CreateCircleModal';
-import { CircleManagementModal } from '../src/components/circle/CircleManagementModal';
 import { MobileBrandLogo } from '../src/components/ui/MobileBrandLogo';
-import { CircleSwitcherModal } from '../src/components/circle/CircleSwitcherModal';
 import { openMobileNotification } from '../src/services/notification-navigation';
+
+const JoinCircleModal = React.lazy(() =>
+  import('../src/components/circle/JoinCircleModal').then((m) => ({ default: m.JoinCircleModal })),
+);
+const CreateCircleModal = React.lazy(() =>
+  import('../src/components/circle/CreateCircleModal').then((m) => ({ default: m.CreateCircleModal })),
+);
+const CircleManagementModal = React.lazy(() =>
+  import('../src/components/circle/CircleManagementModal').then((m) => ({ default: m.CircleManagementModal })),
+);
+const CircleSwitcherModal = React.lazy(() =>
+  import('../src/components/circle/CircleSwitcherModal').then((m) => ({ default: m.CircleSwitcherModal })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -58,7 +67,7 @@ interface GlobalIncomingCallPayload {
   };
 }
 
-function RootNavigator() {
+function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const router = useRouter();
   const segments = useSegments();
   const globalParams = useGlobalSearchParams<{ code?: string }>();
@@ -72,6 +81,10 @@ function RootNavigator() {
   const consumeEntryRedirect = useCircleStore((s) => s.consumeEntryRedirect);
   const revokedCircleNotice = useCircleStore((s) => s.revokedCircleNotice);
   const setRevokedCircleNotice = useCircleStore((s) => s.setRevokedCircleNotice);
+  const manageModalVisible = useCircleStore((s) => s.manageModalVisible);
+  const circlePickerVisible = useCircleStore((s) => s.circlePickerVisible);
+  const createModalVisible = useCircleStore((s) => s.createModalVisible);
+  const joinModalVisible = useCircleStore((s) => s.joinModalVisible);
   const segmentsRef = useRef(segments);
   segmentsRef.current = segments;
 
@@ -279,7 +292,7 @@ function RootNavigator() {
     router.replace('/(auth)/login');
   };
 
-  if (isLoading) {
+  if (isLoading || !fontsReady) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.canvas }]}>
         <MobileBrandLogo size={52} />
@@ -365,12 +378,12 @@ function RootNavigator() {
         <Stack.Screen name="notifications" />
       </Stack>
       {isAuthenticated && (
-        <>
-          <CircleManagementModal />
-          <CircleSwitcherModal />
-          <CreateCircleModal />
-          <JoinCircleModal />
-        </>
+        <Suspense fallback={null}>
+          {manageModalVisible ? <CircleManagementModal /> : null}
+          {circlePickerVisible ? <CircleSwitcherModal /> : null}
+          {createModalVisible ? <CreateCircleModal /> : null}
+          {joinModalVisible ? <JoinCircleModal /> : null}
+        </Suspense>
       )}
 
       {globalIncomingCall ? (
@@ -522,13 +535,14 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-  const [hasInter] = useFonts({ Inter: require('../assets/fonts/Inter-Variable.ttf') });
+  const [hasInter, fontError] = useFonts({ Inter: require('../assets/fonts/Inter-Variable.ttf') });
+  const fontsReady = hasInter || Boolean(fontError);
 
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <UserTypographyContext.Provider value={hasInter}>
-          <RootNavigator />
+          <RootNavigator fontsReady={fontsReady} />
         </UserTypographyContext.Provider>
       </QueryClientProvider>
     </SafeAreaProvider>
