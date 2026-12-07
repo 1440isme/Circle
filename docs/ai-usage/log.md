@@ -9703,3 +9703,30 @@
 - **AI Errors / Hallucinations Found:** None after full cross-workspace typecheck, build, and test verification.
 - **Commit:** Pending
 - **PR:** Pending
+
+---
+
+## AI-0290: Integrate native RNGH, Reanimated, and PagerView for Mobile workspace pager and Dual-Cam PiP (#224)
+
+- **Date:** 2026-12-07 18:03:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Neon
+- **Related Issue:** #224
+- **Purpose:** Upgrade Mobile workspace pager and Dual-Cam PiP gestures from JS `ScrollView`/`PanResponder` to native UI-thread modules (`react-native-gesture-handler`, `react-native-reanimated`, `react-native-pager-view`) with centralized `PagerLockContext`.
+- **Prompt Summary:** Install native gesture/pager libraries on the same PR #233 branch so workspace swiping and PiP drag run natively on the UI thread.
+- **Files Affected:**
+  - `apps/mobile/package.json`, `package-lock.json`
+  - `apps/mobile/app/_layout.tsx`
+  - `apps/mobile/app/circle/[id].tsx`
+  - `apps/mobile/src/contexts/PagerLockContext.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (SDK-compatible Expo install, `GestureHandlerRootView`, `PagerLockContext`, native `PagerView` migration, and RNGH + Reanimated PiP worklet gesture).
+- **Human Modifications:** Directed adding native gesture stack into PR #233.
+- **Verification Method:** `cd apps/mobile && npx tsc --noEmit && npm test` (0 errors, 11/11 tests passed), pre-commit `check-agent-map.sh` & `check-secrets.sh`.
+- **Official Source Checked:** Expo SDK 58, `react-native-gesture-handler` v3, `react-native-reanimated` v4, `react-native-pager-view` v9 documentation.
+- **Security & License Check:** No secrets; MIT-licensed Expo-compatible packages.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233

@@ -20,6 +20,14 @@ import {
 } from 'react-native';
 import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Reanimated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { usePagerLock } from '../../contexts/PagerLockContext';
 import Svg, { Circle } from 'react-native-svg';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -329,143 +337,122 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
     }
   };
 
+  const { setPagerLocked } = usePagerLock();
   const currentCornerRef = useRef(initialCornerIndex % 4);
   const startCoords = getCornerCoords(initialCornerIndex, momentSize);
-  const pan = useRef(new Animated.ValueXY(startCoords)).current;
-  const scale = useRef(new Animated.Value(1)).current;
-  const lastCoordRef = useRef(startCoords);
-  const dragOriginRef = useRef({ x: 0, y: 0 });
-  const isPickedUpRef = useRef(false);
+  const translateX = useSharedValue(startCoords.x);
+  const translateY = useSharedValue(startCoords.y);
+  const startX = useSharedValue(startCoords.x);
+  const startY = useSharedValue(startCoords.y);
+  const pipScale = useSharedValue(1);
+  const containerSizeSv = useSharedValue(momentSize);
 
   useEffect(() => {
     if (momentSize > 0 && Math.abs(momentSize - actualSizeRef.current) > 1) {
       setActualSize(momentSize);
       actualSizeRef.current = momentSize;
+      containerSizeSv.value = momentSize;
       const target = getCornerCoords(currentCornerRef.current, momentSize);
-      lastCoordRef.current = target;
-      pan.setValue(target);
+      translateX.value = target.x;
+      translateY.value = target.y;
     }
-  }, [momentSize]);
+  }, [momentSize, containerSizeSv, translateX, translateY]);
 
   const handleTapSwap = useCallback(() => {
     triggerSelectionHaptic();
     onSwap();
   }, [onSwap]);
 
-  const animateToCorner = (targetIdx: number) => {
-    const target = getCornerCoords(targetIdx, actualSizeRef.current);
-    currentCornerRef.current = targetIdx;
-    lastCoordRef.current = target;
-    onCornerChange?.(targetIdx);
-    Animated.parallel([
-      Animated.spring(pan, {
-        toValue: target,
-        useNativeDriver: true,
-        friction: 9,
-        tension: 50,
-        velocity: 0,
-      }),
-      Animated.spring(scale, {
-        toValue: 1,
-        useNativeDriver: true,
-        friction: 7,
-      }),
-    ]).start();
-  };
+  const notifyDragStart = useCallback(() => {
+    setPagerLocked('moment-pip-drag', true);
+    onDragStart?.();
+    triggerMediumHaptic();
+  }, [onDragStart, setPagerLocked]);
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onStartShouldSetPanResponderCapture: () => false,
-      onMoveShouldSetPanResponder: (_, gestureState) => {
-        return Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4;
-      },
-      onMoveShouldSetPanResponderCapture: (_, gestureState) => {
-        return Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4;
-      },
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
-        onDragStart?.();
-        isPickedUpRef.current = false;
-        dragOriginRef.current = { x: 0, y: 0 };
-      },
-      onPanResponderMove: (_, gestureState) => {
-        const maxOffset = Math.max(actualSizeRef.current - PIP_SIZE - margin, margin);
-        if (!isPickedUpRef.current && (Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4)) {
-          isPickedUpRef.current = true;
-          dragOriginRef.current = { x: gestureState.dx, y: gestureState.dy };
-          triggerMediumHaptic();
-          Animated.spring(scale, {
-            toValue: 1.06,
-            useNativeDriver: true,
-            friction: 6,
-          }).start();
-        }
-        if (isPickedUpRef.current) {
-          const deltaX = gestureState.dx - dragOriginRef.current.x;
-          const deltaY = gestureState.dy - dragOriginRef.current.y;
-          const newX = Math.max(margin, Math.min(lastCoordRef.current.x + deltaX, maxOffset));
-          const newY = Math.max(margin, Math.min(lastCoordRef.current.y + deltaY, maxOffset));
-          pan.setValue({ x: newX, y: newY });
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        onDragEnd?.();
-        const maxOffset = Math.max(actualSizeRef.current - PIP_SIZE - margin, margin);
-        const movedDistance = Math.hypot(gestureState.dx, gestureState.dy);
-        if (!isPickedUpRef.current || movedDistance < 8) {
-          // Tap -> swap
-          isPickedUpRef.current = false;
-          triggerSelectionHaptic();
-          onSwap();
-          return;
-        }
+  const notifyDragEnd = useCallback(
+    (cornerIdx?: number) => {
+      setPagerLocked('moment-pip-drag', false);
+      onDragEnd?.();
+      if (typeof cornerIdx === 'number') {
+        currentCornerRef.current = cornerIdx;
+        onCornerChange?.(cornerIdx);
+        triggerSendHaptic();
+      }
+    },
+    [onCornerChange, onDragEnd, setPagerLocked],
+  );
 
-        // Snap to closest corner
-        isPickedUpRef.current = false;
-        const deltaX = gestureState.dx - dragOriginRef.current.x;
-        const deltaY = gestureState.dy - dragOriginRef.current.y;
-        const currentX = Math.max(margin, Math.min(lastCoordRef.current.x + deltaX, maxOffset));
-        const currentY = Math.max(margin, Math.min(lastCoordRef.current.y + deltaY, maxOffset));
-
-        const corners = [
-          { idx: 0, x: margin, y: margin },
-          { idx: 1, x: maxOffset, y: margin },
-          { idx: 2, x: maxOffset, y: maxOffset },
-          { idx: 3, x: margin, y: maxOffset },
-        ];
+  const pipGesture = useMemo(() => {
+    const pan = Gesture.Pan()
+      .minDistance(4)
+      .onStart(() => {
+        'worklet';
+        startX.value = translateX.value;
+        startY.value = translateY.value;
+        pipScale.value = withSpring(1.06, { damping: 14, stiffness: 180 });
+        runOnJS(notifyDragStart)();
+      })
+      .onUpdate((e) => {
+        'worklet';
+        const maxOffset = Math.max(containerSizeSv.value - PIP_SIZE - margin, margin);
+        translateX.value = Math.max(margin, Math.min(startX.value + e.translationX, maxOffset));
+        translateY.value = Math.max(margin, Math.min(startY.value + e.translationY, maxOffset));
+      })
+      .onEnd((e) => {
+        'worklet';
+        const maxOffset = Math.max(containerSizeSv.value - PIP_SIZE - margin, margin);
+        const curX = translateX.value;
+        const curY = translateY.value;
+        const mid = (margin + maxOffset) / 2;
 
         let closestCorner = 0;
-        let minDistance = Infinity;
-        corners.forEach((c) => {
-          const d = Math.hypot(currentX - c.x, currentY - c.y);
-          if (d < minDistance) {
-            minDistance = d;
-            closestCorner = c.idx;
-          }
-        });
-
-        const mid = (margin + maxOffset) / 2;
-        if (gestureState.vx > 0.4) {
-          closestCorner = currentY > mid ? 2 : 1;
-        } else if (gestureState.vx < -0.4) {
-          closestCorner = currentY > mid ? 3 : 0;
-        } else if (gestureState.vy > 0.4) {
-          closestCorner = currentX > mid ? 2 : 3;
-        } else if (gestureState.vy < -0.4) {
-          closestCorner = currentX > mid ? 1 : 0;
+        if (e.velocityX > 400) {
+          closestCorner = curY > mid ? 2 : 1;
+        } else if (e.velocityX < -400) {
+          closestCorner = curY > mid ? 3 : 0;
+        } else if (e.velocityY > 400) {
+          closestCorner = curX > mid ? 2 : 3;
+        } else if (e.velocityY < -400) {
+          closestCorner = curX > mid ? 1 : 0;
+        } else {
+          const isRight = curX > mid;
+          const isBottom = curY > mid;
+          closestCorner = isBottom ? (isRight ? 2 : 3) : isRight ? 1 : 0;
         }
 
-        triggerSendHaptic();
-        animateToCorner(closestCorner);
-      },
-      onPanResponderTerminate: () => {
-        onDragEnd?.();
-        isPickedUpRef.current = false;
-        animateToCorner(currentCornerRef.current);
-      },
-    })
-  ).current;
+        const targetX = closestCorner === 1 || closestCorner === 2 ? maxOffset : margin;
+        const targetY = closestCorner === 2 || closestCorner === 3 ? maxOffset : margin;
+
+        translateX.value = withSpring(targetX, { damping: 16, stiffness: 150 });
+        translateY.value = withSpring(targetY, { damping: 16, stiffness: 150 });
+        pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
+        runOnJS(notifyDragEnd)(closestCorner);
+      })
+      .onFinalize((_, success) => {
+        'worklet';
+        if (!success) {
+          pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
+          runOnJS(notifyDragEnd)(undefined);
+        }
+      });
+
+    const tap = Gesture.Tap()
+      .maxDistance(8)
+      .onEnd(() => {
+        'worklet';
+        runOnJS(handleTapSwap)();
+      });
+
+    return Gesture.Exclusive(pan, tap);
+  }, [containerSizeSv, handleTapSwap, margin, notifyDragEnd, notifyDragStart, pipScale, startX, startY, translateX, translateY]);
+
+  const pipAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: pipScale.value },
+    ],
+  }));
 
   return (
     <View
@@ -476,40 +463,32 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
         if (width > 0 && Math.abs(width - actualSizeRef.current) > 2) {
           setActualSize(width);
           actualSizeRef.current = width;
+          containerSizeSv.value = width;
           const target = getCornerCoords(currentCornerRef.current, width);
-          lastCoordRef.current = target;
-          pan.setValue(target);
+          translateX.value = target.x;
+          translateY.value = target.y;
         }
       }}
     >
-      <Animated.View
-        {...panResponder.panHandlers}
-        style={[
-          styles.pipFloatingBox,
-          {
-            zIndex: 10,
-            elevation: 6,
-            borderColor: primaryColor,
-            transform: [
-              { translateX: pan.x },
-              { translateY: pan.y },
-              { scale },
-            ],
-          },
-        ]}
-      >
-        <TouchableOpacity
-          activeOpacity={0.92}
-          onPress={handleTapSwap}
-          style={StyleSheet.absoluteFill}
+      <GestureDetector gesture={pipGesture}>
+        <Reanimated.View
+          style={[
+            styles.pipFloatingBox,
+            {
+              zIndex: 10,
+              elevation: 6,
+              borderColor: primaryColor,
+            },
+            pipAnimatedStyle,
+          ]}
         >
           <RNImage source={{ uri: pipUrl }} style={styles.pipFloatingImage} resizeMode="cover" fadeDuration={0} onLoad={onImageLoad} />
           <View style={[styles.pipSwapOverlay, { backgroundColor: 'rgba(0,0,0,0.65)' }]} pointerEvents="none">
             <RefreshCw size={9} color={MOBILE_PALETTE.white} />
             <Text style={styles.pipBadgeText}>{useLanguageStore.getState().t?.moments?.tapToSwitchPip || ''}</Text>
           </View>
-        </TouchableOpacity>
-      </Animated.View>
+        </Reanimated.View>
+      </GestureDetector>
     </View>
   );
 });

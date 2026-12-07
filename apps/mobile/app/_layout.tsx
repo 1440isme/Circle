@@ -1,4 +1,6 @@
+import 'react-native-gesture-handler';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   Alert,
   Modal,
@@ -539,13 +541,15 @@ export default function RootLayout() {
   const fontsReady = hasInter || Boolean(fontError);
 
   return (
-    <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <UserTypographyContext.Provider value={hasInter}>
-          <RootNavigator fontsReady={fontsReady} />
-        </UserTypographyContext.Provider>
-      </QueryClientProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <UserTypographyContext.Provider value={hasInter}>
+            <RootNavigator fontsReady={fontsReady} />
+          </UserTypographyContext.Provider>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

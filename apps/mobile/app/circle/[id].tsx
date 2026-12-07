@@ -15,7 +15,13 @@ import {
   NativeScrollEvent,
   BackHandler,
 } from 'react-native';
+import PagerView, {
+  PagerViewOnPageScrollEvent,
+  PagerViewOnPageSelectedEvent,
+} from 'react-native-pager-view';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Text } from '../../src/components/ui/UserTypography';
+import { PagerLockProvider, usePagerLock } from '../../src/contexts/PagerLockContext';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -78,6 +84,14 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 export default function CircleWorkspaceScreen() {
+  return (
+    <PagerLockProvider>
+      <CircleWorkspaceScreenContent />
+    </PagerLockProvider>
+  );
+}
+
+function CircleWorkspaceScreenContent() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id, tab, tool, openCall, joinCallId, action, channelId, messageId, eventStart, toolTargetId } = useLocalSearchParams<{
@@ -136,20 +150,23 @@ export default function CircleWorkspaceScreen() {
   const [visitedSections, setVisitedSections] = useState<Partial<Record<WorkspaceSection, boolean>>>(
     () => ({ [initialSection]: true }),
   );
-  const [isPagerScrollLocked, setIsPagerScrollLocked] = useState(false);
+  const { isPagerLocked, setPagerLocked } = usePagerLock();
 
   const markSectionVisited = useCallback((section: WorkspaceSection) => {
     setVisitedSections((prev) => (prev[section] ? prev : { ...prev, [section]: true }));
   }, []);
 
-  const handleHorizontalScrollLockChange = useCallback((locked: boolean) => {
-    setIsPagerScrollLocked((prev) => (prev === locked ? prev : locked));
-  }, []);
+  const handleHorizontalScrollLockChange = useCallback(
+    (locked: boolean) => {
+      setPagerLocked('workspace-child', locked);
+    },
+    [setPagerLocked],
+  );
 
   useEffect(() => {
     setVisitedSections({ [activeSectionRef.current]: true });
-    setIsPagerScrollLocked(false);
-  }, [circleId]);
+    setPagerLocked('workspace-child', false);
+  }, [circleId, setPagerLocked]);
   const [selectedTool, setSelectedTool] = useState<ToolKey | 'menu'>(() => (tool as ToolKey) || 'menu');
   const [hubToolTarget, setHubToolTarget] = useState<{
     tool: ToolKey;
@@ -172,7 +189,7 @@ export default function CircleWorkspaceScreen() {
   const [isMomentsHistoryActive, setIsMomentsHistoryActive] = useState(false);
   const [momentsHistoryViewMode, setMomentsHistoryViewMode] = useState<'month' | 'map'>('month');
 
-  const horizontalPagerRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const horizontalPagerRef = useRef<PagerView>(null);
   const toolSubLevelBackRef = useRef<(() => boolean) | null>(null);
 
   const updateActiveSection = useCallback((section: WorkspaceSection, animate = true) => {
@@ -187,8 +204,8 @@ export default function CircleWorkspaceScreen() {
     activeSectionRef.current = section;
     setActiveSection(section);
     markSectionVisited(section);
-    setIsPagerScrollLocked(false);
-  }, [markSectionVisited]);
+    setPagerLocked('workspace-child', false);
+  }, [markSectionVisited, setPagerLocked]);
 
   const exitWorkspace = useCallback(() => {
     setSelectedTool('menu');
@@ -214,10 +231,10 @@ export default function CircleWorkspaceScreen() {
       if (!preserveTool) setSelectedTool('menu');
       const idx = SECTION_ORDER.indexOf(section);
       if (idx !== -1 && horizontalPagerRef.current) {
-        horizontalPagerRef.current.scrollTo({ x: idx * screenWidth, animated: true });
+        horizontalPagerRef.current.setPage(idx);
       }
     },
-    [screenWidth, updateActiveSection],
+    [updateActiveSection],
   );
 
   const handleHierarchicalBack = useCallback(() => {
@@ -245,34 +262,31 @@ export default function CircleWorkspaceScreen() {
     return () => sub.remove();
   }, [handleHierarchicalBack, selectedTool, activeSection]));
 
-  const handleHorizontalScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (screenWidth <= 0) return;
-      const offsetX = e.nativeEvent.contentOffset.x;
-      const currentIdx = SECTION_ORDER.indexOf(activeSectionRef.current);
-      const fractionalIdx = offsetX / screenWidth;
-      if (fractionalIdx - currentIdx > 0.2) {
-        const nextSection = SECTION_ORDER[Math.min(SECTION_ORDER.length - 1, currentIdx + 1)];
+  const handlePageScroll = useCallback(
+    (e: PagerViewOnPageScrollEvent) => {
+      const { position, offset } = e.nativeEvent;
+      if (offset > 0.2) {
+        const nextSection = SECTION_ORDER[Math.min(SECTION_ORDER.length - 1, position + 1)];
         if (nextSection) markSectionVisited(nextSection);
-      } else if (currentIdx - fractionalIdx > 0.2) {
-        const prevSection = SECTION_ORDER[Math.max(0, currentIdx - 1)];
-        if (prevSection) markSectionVisited(prevSection);
+      }
+      if (position >= 0 && position < SECTION_ORDER.length) {
+        const currentSection = SECTION_ORDER[position];
+        if (currentSection) markSectionVisited(currentSection);
       }
     },
-    [screenWidth, markSectionVisited],
+    [markSectionVisited],
   );
 
-  const handleHorizontalScrollEnd = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const offsetX = e.nativeEvent.contentOffset.x;
-      const idx = Math.round(offsetX / screenWidth);
+  const handlePageSelected = useCallback(
+    (e: PagerViewOnPageSelectedEvent) => {
+      const idx = e.nativeEvent.position;
       const target = SECTION_ORDER[idx];
       if (target && target !== activeSectionRef.current) {
         triggerSelectionHaptic();
         updateActiveSection(target);
       }
     },
-    [screenWidth, updateActiveSection],
+    [updateActiveSection],
   );
 
   useEffect(() => {
@@ -287,14 +301,12 @@ export default function CircleWorkspaceScreen() {
     const idx = SECTION_ORDER.indexOf(targetSection);
     updateActiveSection(targetSection);
     if (horizontalPagerRef.current && idx >= 0) {
-      setTimeout(() => {
-        horizontalPagerRef.current?.scrollTo({ x: idx * screenWidth, animated: false });
-      }, 50);
+      horizontalPagerRef.current.setPageWithoutAnimation(idx);
     }
     if (action === 'capture') {
       setIsMomentsHistoryActive(false);
     }
-  }, [tab, action, screenWidth, updateActiveSection]);
+  }, [tab, action, updateActiveSection]);
 
   useEffect(() => {
     if (tool && tool !== 'menu') {
@@ -520,26 +532,20 @@ export default function CircleWorkspaceScreen() {
         </View>
       </View>
 
-      {/* Home, Moments, Chat, and Tools share one Circle workspace (lazy-mounted per visited section). */}
-      <ScrollView
+      {/* Home, Moments, Chat, and Tools share one native PagerView workspace (lazy-mounted per visited section). */}
+      <PagerView
         ref={horizontalPagerRef}
-        horizontal
-        pagingEnabled
-        directionalLockEnabled
-        nestedScrollEnabled
-        scrollEnabled={!isPagerScrollLocked}
-        decelerationRate="fast"
-        overScrollMode="never"
-        showsHorizontalScrollIndicator={false}
-        onScroll={handleHorizontalScroll}
-        scrollEventThrottle={32}
-        onMomentumScrollEnd={handleHorizontalScrollEnd}
-        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
-        contentContainerStyle={{ flexGrow: 1 }}
+        initialPage={Math.max(0, SECTION_ORDER.indexOf(initialSection))}
+        scrollEnabled={!isPagerLocked}
+        offscreenPageLimit={1}
+        overdrag={false}
+        overScrollMode="never"
+        onPageScroll={handlePageScroll}
+        onPageSelected={handlePageSelected}
       >
         {/* Home */}
-        <View style={{ width: screenWidth, flex: 1 }}>
+        <View key="home" style={{ flex: 1 }}>
           {visitedSections.home ? (
             <CircleActivityHubView
               circleId={circleId}
@@ -572,7 +578,7 @@ export default function CircleWorkspaceScreen() {
         </View>
 
         {/* Moments */}
-        <View style={{ width: screenWidth, flex: 1, paddingTop: headerHeight }}>
+        <View key="moments" style={{ flex: 1, paddingTop: headerHeight }}>
           {visitedSections.moments ? (
             <MomentsView
               circleId={circleId}
@@ -590,7 +596,7 @@ export default function CircleWorkspaceScreen() {
         </View>
 
         {/* Group chat */}
-        <View style={{ width: screenWidth, flex: 1 }}>
+        <View key="chat" style={{ flex: 1 }}>
           {visitedSections.chat ? (
             <CircleChatFullscreenView
               key={circleId}
@@ -617,7 +623,7 @@ export default function CircleWorkspaceScreen() {
         </View>
 
         {/* Circle tools */}
-        <View style={{ width: screenWidth, flex: 1, paddingTop: headerHeight }}>
+        <View key="tools" style={{ flex: 1, paddingTop: headerHeight }}>
           {visitedSections.tools ? (
             <ScrollView
               nestedScrollEnabled
@@ -733,7 +739,7 @@ export default function CircleWorkspaceScreen() {
           </ScrollView>
           ) : null}
         </View>
-      </ScrollView>
+      </PagerView>
 
       {/* =========================================================================
           FULL-SCREEN TOOL MODAL (EXPANDS EDGE-TO-EDGE WITH CONTEXTUAL BACK BUTTON)
@@ -744,7 +750,8 @@ export default function CircleWorkspaceScreen() {
         presentationStyle="fullScreen"
         onRequestClose={handleHierarchicalBack}
       >
-        <View style={{ flex: 1, backgroundColor: colors.canvas }} {...toolEdgePan.panHandlers}>
+        <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.canvas }}>
+          <View style={{ flex: 1, backgroundColor: colors.canvas }} {...toolEdgePan.panHandlers}>
           <View style={{ flex: 1 }}>
             {selectedTool === 'album' ? (
               <MobileAlbumsView
@@ -818,6 +825,7 @@ export default function CircleWorkspaceScreen() {
             ) : null}
           </View>
         </View>
+        </GestureHandlerRootView>
       </Modal>
 
       {activeCallStageSession && (
