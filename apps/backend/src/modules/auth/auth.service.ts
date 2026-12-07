@@ -905,22 +905,43 @@ export class AuthService {
       return { deviceType: 'UNKNOWN', browser: 'Unknown Browser', os: 'Unknown OS' };
     }
     const ua = userAgent.toLowerCase();
+    const isNativeIos = ua.includes('cfnetwork') || ua.includes('darwin');
+    const isNativeAndroid =
+      ua.includes('okhttp') || ua.includes('dalvik') || ua.includes('expo');
+    const isNativeApp =
+      ua.includes('circle mobile app') || isNativeIos || isNativeAndroid;
+
     let deviceType: 'MOBILE' | 'DESKTOP' | 'TABLET' | 'UNKNOWN' = 'DESKTOP';
     if (ua.includes('tablet') || ua.includes('ipad')) {
       deviceType = 'TABLET';
-    } else if (ua.includes('mobile') || ua.includes('iphone') || ua.includes('android')) {
+    } else if (
+      ua.includes('mobile') ||
+      ua.includes('iphone') ||
+      ua.includes('android') ||
+      isNativeApp
+    ) {
       deviceType = 'MOBILE';
     }
 
     let os = 'Unknown OS';
-    if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ios')) os = 'iOS';
-    else if (ua.includes('android')) os = 'Android';
-    else if (ua.includes('mac os') || ua.includes('macintosh')) os = 'macOS';
-    else if (ua.includes('windows')) os = 'Windows';
-    else if (ua.includes('linux')) os = 'Linux';
+    if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ios')) {
+      os = 'iOS';
+    } else if (isNativeIos) {
+      os = 'iOS App';
+    } else if (isNativeAndroid) {
+      os = 'Android App';
+    } else if (ua.includes('android')) {
+      os = 'Android';
+    } else if (ua.includes('mac os') || ua.includes('macintosh')) {
+      os = 'macOS';
+    } else if (ua.includes('windows')) {
+      os = 'Windows';
+    } else if (ua.includes('linux')) {
+      os = 'Linux';
+    }
 
     let browser = 'Unknown Browser';
-    if (ua.includes('circle mobile app') || ua.includes('expo') || ua.includes('okhttp') || ua.includes('cfnetwork')) {
+    if (isNativeApp) {
       browser = 'Circle Mobile App';
     } else if (ua.includes('edg/')) {
       browser = 'Edge';
