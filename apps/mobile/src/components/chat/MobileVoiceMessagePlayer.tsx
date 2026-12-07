@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, LayoutChangeEvent, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
-import type { AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import type { AudioPlayer, AudioStatus } from 'expo-audio';
 import { Pause, Play, Volume2 } from 'lucide-react-native';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
@@ -13,7 +13,173 @@ const PLAYED_VOICES_KEY = 'circle_played_voices_v1';
 const MAX_STORED_PLAYED_IDS = 500;
 const WAVEFORM_BAR_COUNT = 22;
 
-let activeMobilePlayer: AudioPlayer | null = null;
+interface SharedPlaybackSnapshot {
+  playing: boolean;
+  isBuffering: boolean;
+  currentTime: number;
+  duration: number;
+}
+
+const IDLE_SNAPSHOT: SharedPlaybackSnapshot = {
+  playing: false,
+  isBuffering: false,
+  currentTime: 0,
+  duration: 0,
+};
+
+type SnapshotListener = (snapshot: SharedPlaybackSnapshot) => void;
+
+// Shared singleton native AudioPlayer controller:
+// Idle voice bubbles mount zero native AudioPlayer instances; a single player is created lazily on Play.
+let sharedPlayer: AudioPlayer | null = null;
+let sharedStatusSub: { remove: () => void } | null = null;
+let activeOwnerKey: string | null = null;
+let activeSnapshot: SharedPlaybackSnapshot = IDLE_SNAPSHOT;
+const listenersByOwner = new Map<string, Set<SnapshotListener>>();
+let anonymousInstanceCounter = 0;
+
+function emitToOwner(ownerKey: string, snapshot: SharedPlaybackSnapshot) {
+  const set = listenersByOwner.get(ownerKey);
+  if (!set) return;
+  set.forEach((listener) => {
+    try {
+      listener(snapshot);
+    } catch {
+      // ignore listener errors
+    }
+  });
+}
+
+function disposeSharedPlayer() {
+  const prevOwner = activeOwnerKey;
+  activeOwnerKey = null;
+  activeSnapshot = IDLE_SNAPSHOT;
+
+  if (sharedStatusSub) {
+    try {
+      sharedStatusSub.remove();
+    } catch {
+      // ignore
+    }
+    sharedStatusSub = null;
+  }
+
+  if (sharedPlayer) {
+    try {
+      sharedPlayer.pause();
+    } catch {
+      // ignore
+    }
+    try {
+      sharedPlayer.remove();
+    } catch {
+      // ignore
+    }
+    sharedPlayer = null;
+  }
+
+  if (prevOwner) {
+    emitToOwner(prevOwner, IDLE_SNAPSHOT);
+  }
+}
+
+function subscribeVoicePlayback(ownerKey: string, listener: SnapshotListener): () => void {
+  let set = listenersByOwner.get(ownerKey);
+  if (!set) {
+    set = new Set();
+    listenersByOwner.set(ownerKey, set);
+  }
+  set.add(listener);
+
+  if (activeOwnerKey === ownerKey) {
+    listener(activeSnapshot);
+  }
+
+  return () => {
+    const currentSet = listenersByOwner.get(ownerKey);
+    if (!currentSet) return;
+    currentSet.delete(listener);
+    if (currentSet.size === 0) {
+      listenersByOwner.delete(ownerKey);
+    }
+  };
+}
+
+function playSharedVoice(ownerKey: string, uri: string) {
+  if (activeOwnerKey === ownerKey && sharedPlayer) {
+    if (activeSnapshot.duration > 0 && activeSnapshot.currentTime >= activeSnapshot.duration - 0.15) {
+      sharedPlayer.seekTo(0).catch(() => {});
+    }
+    sharedPlayer.play();
+    return;
+  }
+
+  disposeSharedPlayer();
+
+  activeOwnerKey = ownerKey;
+  activeSnapshot = {
+    playing: false,
+    isBuffering: true,
+    currentTime: 0,
+    duration: 0,
+  };
+  emitToOwner(ownerKey, activeSnapshot);
+
+  const player = createAudioPlayer({ uri }, { updateInterval: 120 });
+  sharedPlayer = player;
+
+  sharedStatusSub = player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
+    if (activeOwnerKey !== ownerKey || sharedPlayer !== player) return;
+
+    if (status.didJustFinish) {
+      disposeSharedPlayer();
+      return;
+    }
+
+    const nextSnapshot: SharedPlaybackSnapshot = {
+      playing: Boolean(status.playing),
+      isBuffering: Boolean(status.isBuffering),
+      currentTime: status.currentTime || 0,
+      duration: status.duration || 0,
+    };
+    activeSnapshot = nextSnapshot;
+    emitToOwner(ownerKey, nextSnapshot);
+  });
+
+  player.play();
+}
+
+function pauseSharedVoice(ownerKey: string) {
+  if (activeOwnerKey !== ownerKey || !sharedPlayer) return;
+  try {
+    sharedPlayer.pause();
+  } catch {
+    // ignore
+  }
+  activeSnapshot = {
+    ...activeSnapshot,
+    playing: false,
+    isBuffering: false,
+  };
+  emitToOwner(ownerKey, activeSnapshot);
+}
+
+function seekSharedVoice(ownerKey: string, seconds: number) {
+  if (activeOwnerKey !== ownerKey || !sharedPlayer) return;
+  sharedPlayer.seekTo(seconds).catch(() => {});
+  activeSnapshot = {
+    ...activeSnapshot,
+    currentTime: seconds,
+  };
+  emitToOwner(ownerKey, activeSnapshot);
+}
+
+function releaseSharedVoiceIfActive(ownerKey: string) {
+  if (activeOwnerKey === ownerKey) {
+    disposeSharedPlayer();
+  }
+}
+
 let playedIdsCache: Set<string> | null = null;
 
 async function loadPlayedIds(): Promise<Set<string>> {
@@ -97,7 +263,7 @@ export interface MobileVoiceMessagePlayerProps {
   compact?: boolean;
 }
 
-export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> = ({
+export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> = React.memo(({
   messageId,
   src,
   resolveSrc,
@@ -108,8 +274,15 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
   compact = false,
 }) => {
   const t = useLanguageStore((s) => s.t);
-  const { colors, resolvedTheme } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const isDark = resolvedTheme === 'dark';
+
+  const fallbackKeyRef = useRef<string | null>(null);
+  if (!fallbackKeyRef.current) {
+    fallbackKeyRef.current = `voice_instance_${++anonymousInstanceCounter}`;
+  }
+  const ownerKey = messageId || src || fallbackKeyRef.current;
 
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(src ?? null);
   const [isResolving, setIsResolving] = useState(false);
@@ -118,14 +291,24 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
     Boolean(messageId && playedIdsCache?.has(messageId)),
   );
   const [trackWidth, setTrackWidth] = useState(0);
-  const pendingPlayRef = useRef(false);
-
-  const player = useAudioPlayer(resolvedUrl ? { uri: resolvedUrl } : null);
-  const status = useAudioPlayerStatus(player);
+  const [playback, setPlayback] = useState<SharedPlaybackSnapshot>(() =>
+    activeOwnerKey === ownerKey ? activeSnapshot : IDLE_SNAPSHOT,
+  );
 
   useEffect(() => {
     setResolvedUrl(src ?? null);
   }, [src]);
+
+  useEffect(() => {
+    setPlayback(activeOwnerKey === ownerKey ? activeSnapshot : IDLE_SNAPSHOT);
+    const unsubscribe = subscribeVoicePlayback(ownerKey, (snapshot) => {
+      setPlayback(snapshot);
+    });
+    return () => {
+      unsubscribe();
+      releaseSharedVoiceIfActive(ownerKey);
+    };
+  }, [ownerKey]);
 
   useEffect(() => {
     if (!messageId || isPreview) return;
@@ -138,45 +321,6 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
     };
   }, [messageId, isPreview]);
 
-  // If we resolved URL lazily right after user pressed play, start playing once loaded
-  useEffect(() => {
-    if (pendingPlayRef.current && resolvedUrl && status.isLoaded) {
-      pendingPlayRef.current = false;
-      try {
-        if (activeMobilePlayer && activeMobilePlayer !== player) {
-          activeMobilePlayer.pause();
-        }
-        activeMobilePlayer = player;
-        player.play();
-      } catch {
-        setHasError(true);
-      }
-    }
-  }, [resolvedUrl, status.isLoaded, player]);
-
-  // Reset playhead on finish
-  useEffect(() => {
-    if (status.didJustFinish) {
-      if (activeMobilePlayer === player) {
-        activeMobilePlayer = null;
-      }
-      player.seekTo(0).catch(() => {});
-    }
-  }, [status.didJustFinish, player]);
-
-  useEffect(() => {
-    return () => {
-      if (activeMobilePlayer === player) {
-        activeMobilePlayer = null;
-      }
-      try {
-        player.pause();
-      } catch {
-        // Ignore cleanup errors
-      }
-    };
-  }, [player]);
-
   const bars = useMemo(
     () => buildWaveformBars(messageId || resolvedUrl || 'circle-mobile-voice'),
     [messageId, resolvedUrl],
@@ -186,11 +330,8 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
     triggerLightHaptic();
     setHasError(false);
 
-    if (status.playing) {
-      player.pause();
-      if (activeMobilePlayer === player) {
-        activeMobilePlayer = null;
-      }
+    if (playback.playing) {
+      pauseSharedVoice(ownerKey);
       return;
     }
 
@@ -209,14 +350,7 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
       try {
         url = (await resolveSrc()) ?? null;
         if (url) {
-          pendingPlayRef.current = true;
           setResolvedUrl(url);
-          if (messageId && !isPreview) {
-            setHasPlayed(true);
-            void markVoicePlayed(messageId);
-          }
-          setIsResolving(false);
-          return;
         }
       } catch {
         setHasError(true);
@@ -231,44 +365,36 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
       return;
     }
 
-    if (activeMobilePlayer && activeMobilePlayer !== player) {
-      try {
-        activeMobilePlayer.pause();
-      } catch {
-        // Ignore
+    try {
+      playSharedVoice(ownerKey, url);
+      if (messageId && !isPreview) {
+        setHasPlayed(true);
+        void markVoicePlayed(messageId);
       }
+    } catch {
+      setHasError(true);
     }
-    activeMobilePlayer = player;
-    if (status.duration > 0 && status.currentTime >= status.duration - 0.15) {
-      await player.seekTo(0).catch(() => {});
-    }
-    player.play();
+  }, [playback.playing, ownerKey, resolvedUrl, resolveSrc, messageId, isPreview]);
 
-    if (messageId && !isPreview) {
-      setHasPlayed(true);
-      void markVoicePlayed(messageId);
-    }
-  }, [status.playing, status.duration, status.currentTime, player, resolvedUrl, resolveSrc, messageId, isPreview]);
-
-  const handleTrackLayout = (e: LayoutChangeEvent) => {
+  const handleTrackLayout = useCallback((e: LayoutChangeEvent) => {
     setTrackWidth(e.nativeEvent.layout.width);
-  };
+  }, []);
 
   const handleSeekPress = useCallback(
     (locationX: number) => {
       if (trackWidth <= 0) return;
-      const total = status.duration > 0 ? status.duration : (durationSeconds ?? 0);
+      const total = playback.duration > 0 ? playback.duration : (durationSeconds ?? 0);
       if (total <= 0) return;
       const ratio = Math.max(0, Math.min(1, locationX / trackWidth));
-      player.seekTo(ratio * total).catch(() => {});
+      seekSharedVoice(ownerKey, ratio * total);
     },
-    [trackWidth, status.duration, durationSeconds, player],
+    [trackWidth, playback.duration, durationSeconds, ownerKey],
   );
 
-  const effectiveDuration = status.duration > 0 ? status.duration : (durationSeconds ?? 0);
-  const currentTime = status.currentTime || 0;
+  const effectiveDuration = playback.duration > 0 ? playback.duration : (durationSeconds ?? 0);
+  const currentTime = playback.currentTime || 0;
   const progress = effectiveDuration > 0 ? Math.min(1, currentTime / effectiveDuration) : 0;
-  const displayTime = status.playing || currentTime > 0 ? currentTime : effectiveDuration;
+  const displayTime = playback.playing || currentTime > 0 ? currentTime : effectiveDuration;
   const showUnplayedDot = !isPreview && !isSenderMe && Boolean(messageId) && !hasPlayed;
 
   const isWhiteSenderText = isLightHexColor(senderTextColor);
@@ -311,12 +437,12 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
         onPress={handleTogglePlay}
         disabled={isResolving}
         accessibilityRole="button"
-        accessibilityLabel={status.playing ? t.chat.voicePauseAction : t.chat.voicePlayAction}
+        accessibilityLabel={playback.playing ? t.chat.voicePauseAction : t.chat.voicePlayAction}
         style={[styles.playButton, { backgroundColor: playBtnBg }]}
       >
-        {isResolving || status.isBuffering ? (
+        {isResolving || playback.isBuffering ? (
           <ActivityIndicator size="small" color={playIconColor} />
-        ) : status.playing ? (
+        ) : playback.playing ? (
           <Pause size={16} color={playIconColor} fill={playIconColor} />
         ) : (
           <Play size={16} color={playIconColor} fill={playIconColor} style={{ marginLeft: 2 }} />
@@ -375,7 +501,8 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
       </View>
     </View>
   );
-};
+});
+MobileVoiceMessagePlayer.displayName = 'MobileVoiceMessagePlayer';
 
 const styles = StyleSheet.create({
   container: {

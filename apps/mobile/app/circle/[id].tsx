@@ -122,13 +122,34 @@ export default function CircleWorkspaceScreen() {
   }, [circleId, channelId, messageId]);
 
   // Section & Nav State
-  const [activeSection, setActiveSection] = useState<WorkspaceSection>(() => {
-    if (tab === 'chat') return 'chat';
-    if (tab === 'moments') return 'moments';
-    if (tab === 'tools') return 'tools';
-    return 'home';
-  });
+  const initialSection: WorkspaceSection =
+    tab === 'chat'
+      ? 'chat'
+      : tab === 'moments' || action === 'capture'
+        ? 'moments'
+        : tab === 'tools'
+          ? 'tools'
+          : 'home';
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>(initialSection);
   const activeSectionRef = useRef(activeSection);
+  // Lazy-mount workspace pager sections: only mount each section once visited
+  const [visitedSections, setVisitedSections] = useState<Partial<Record<WorkspaceSection, boolean>>>(
+    () => ({ [initialSection]: true }),
+  );
+  const [isPagerScrollLocked, setIsPagerScrollLocked] = useState(false);
+
+  const markSectionVisited = useCallback((section: WorkspaceSection) => {
+    setVisitedSections((prev) => (prev[section] ? prev : { ...prev, [section]: true }));
+  }, []);
+
+  const handleHorizontalScrollLockChange = useCallback((locked: boolean) => {
+    setIsPagerScrollLocked((prev) => (prev === locked ? prev : locked));
+  }, []);
+
+  useEffect(() => {
+    setVisitedSections({ [activeSectionRef.current]: true });
+    setIsPagerScrollLocked(false);
+  }, [circleId]);
   const [selectedTool, setSelectedTool] = useState<ToolKey | 'menu'>(() => (tool as ToolKey) || 'menu');
   const [hubToolTarget, setHubToolTarget] = useState<{
     tool: ToolKey;
@@ -165,7 +186,9 @@ export default function CircleWorkspaceScreen() {
     }
     activeSectionRef.current = section;
     setActiveSection(section);
-  }, []);
+    markSectionVisited(section);
+    setIsPagerScrollLocked(false);
+  }, [markSectionVisited]);
 
   const exitWorkspace = useCallback(() => {
     setSelectedTool('menu');
@@ -221,6 +244,23 @@ export default function CircleWorkspaceScreen() {
     });
     return () => sub.remove();
   }, [handleHierarchicalBack, selectedTool, activeSection]));
+
+  const handleHorizontalScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (screenWidth <= 0) return;
+      const offsetX = e.nativeEvent.contentOffset.x;
+      const currentIdx = SECTION_ORDER.indexOf(activeSectionRef.current);
+      const fractionalIdx = offsetX / screenWidth;
+      if (fractionalIdx - currentIdx > 0.2) {
+        const nextSection = SECTION_ORDER[Math.min(SECTION_ORDER.length - 1, currentIdx + 1)];
+        if (nextSection) markSectionVisited(nextSection);
+      } else if (currentIdx - fractionalIdx > 0.2) {
+        const prevSection = SECTION_ORDER[Math.max(0, currentIdx - 1)];
+        if (prevSection) markSectionVisited(prevSection);
+      }
+    },
+    [screenWidth, markSectionVisited],
+  );
 
   const handleHorizontalScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -480,13 +520,19 @@ export default function CircleWorkspaceScreen() {
         </View>
       </View>
 
-      {/* Home, Moments, Chat, and Tools share one Circle workspace. */}
+      {/* Home, Moments, Chat, and Tools share one Circle workspace (lazy-mounted per visited section). */}
       <ScrollView
         ref={horizontalPagerRef}
         horizontal
         pagingEnabled
         directionalLockEnabled
+        nestedScrollEnabled
+        scrollEnabled={!isPagerScrollLocked}
+        decelerationRate="fast"
+        overScrollMode="never"
         showsHorizontalScrollIndicator={false}
+        onScroll={handleHorizontalScroll}
+        scrollEventThrottle={32}
         onMomentumScrollEnd={handleHorizontalScrollEnd}
         keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
@@ -494,81 +540,90 @@ export default function CircleWorkspaceScreen() {
       >
         {/* Home */}
         <View style={{ width: screenWidth, flex: 1 }}>
-          <CircleActivityHubView
-            circleId={circleId}
-            circleName={circle.name}
-            defaultChannelId={currentChannelId}
-            onOpenChat={() => handleSectionSelect('chat')}
-            onOpenMoments={() => handleSectionSelect('moments')}
-            onOpenTool={(toolKey, targetId) => {
-              setHubToolTarget(targetId ? { tool: toolKey, id: targetId } : null);
-              setSelectedTool(toolKey);
-              handleSectionSelect('tools', true);
-            }}
-            onOpenEventContext={(eventId, start) => {
-              setHubToolTarget({ tool: 'calendar', id: eventId, eventStart: start });
-              setSelectedTool('calendar');
-              handleSectionSelect('tools', true);
-            }}
-            onJumpToMessage={(targetMessageId) => {
-              setToolMessageTarget((previous) => ({
-                id: targetMessageId,
-                channelId: currentChannelId || undefined,
-                request: (previous?.request ?? 0) + 1,
-              }));
-              handleSectionSelect('chat');
-            }}
-            topPadding={headerHeight}
-            bottomPadding={insets.bottom + 24}
-          />
+          {visitedSections.home ? (
+            <CircleActivityHubView
+              circleId={circleId}
+              circleName={circle.name}
+              defaultChannelId={currentChannelId}
+              onOpenChat={() => handleSectionSelect('chat')}
+              onOpenMoments={() => handleSectionSelect('moments')}
+              onOpenTool={(toolKey, targetId) => {
+                setHubToolTarget(targetId ? { tool: toolKey, id: targetId } : null);
+                setSelectedTool(toolKey);
+                handleSectionSelect('tools', true);
+              }}
+              onOpenEventContext={(eventId, start) => {
+                setHubToolTarget({ tool: 'calendar', id: eventId, eventStart: start });
+                setSelectedTool('calendar');
+                handleSectionSelect('tools', true);
+              }}
+              onJumpToMessage={(targetMessageId) => {
+                setToolMessageTarget((previous) => ({
+                  id: targetMessageId,
+                  channelId: currentChannelId || undefined,
+                  request: (previous?.request ?? 0) + 1,
+                }));
+                handleSectionSelect('chat');
+              }}
+              topPadding={headerHeight}
+              bottomPadding={insets.bottom + 24}
+            />
+          ) : null}
         </View>
 
         {/* Moments */}
         <View style={{ width: screenWidth, flex: 1, paddingTop: headerHeight }}>
-          <MomentsView
-            circleId={circleId}
-            circleName={circle.name}
-            isActive={activeSection === 'moments'}
-            selectedMemberId={momentsMemberFilter}
-            onSelectMemberId={setMomentsMemberFilter}
-            isHistoryActive={isMomentsHistoryActive}
-            onHistoryActiveChange={setIsMomentsHistoryActive}
-            historyViewMode={momentsHistoryViewMode}
-            onHistoryViewModeChange={setMomentsHistoryViewMode}
-          />
+          {visitedSections.moments ? (
+            <MomentsView
+              circleId={circleId}
+              circleName={circle.name}
+              isActive={activeSection === 'moments'}
+              selectedMemberId={momentsMemberFilter}
+              onSelectMemberId={setMomentsMemberFilter}
+              isHistoryActive={isMomentsHistoryActive}
+              onHistoryActiveChange={setIsMomentsHistoryActive}
+              historyViewMode={momentsHistoryViewMode}
+              onHistoryViewModeChange={setMomentsHistoryViewMode}
+              onHorizontalScrollLockChange={handleHorizontalScrollLockChange}
+            />
+          ) : null}
         </View>
 
         {/* Group chat */}
         <View style={{ width: screenWidth, flex: 1 }}>
-          <CircleChatFullscreenView
-            key={circleId}
-            circleId={circleId}
-            circle={circle}
-            channelId={currentChannelId}
-            notificationMessageId={toolMessageTarget?.id ?? messageId}
-            messageJumpRequest={toolMessageTarget?.request}
-            members={members}
-            currentCircleMember={currentCircleMember}
-            currentCircleTheme={(circle as any).themeColor || (circle as any).theme || 'sage'}
-            onClose={() => handleSectionSelect('home')}
-            onStartCall={handleStartCall}
-            onOpenTool={(toolKey) => {
-              setSelectedTool(toolKey as ToolKey);
-              handleSectionSelect('tools', true);
-            }}
-            headerHeight={headerHeight}
-            isHeaderMenuOpen={isChatMenuOpen}
-            onHeaderMenuOpenChange={setIsChatMenuOpen}
-          />
+          {visitedSections.chat ? (
+            <CircleChatFullscreenView
+              key={circleId}
+              circleId={circleId}
+              circle={circle}
+              channelId={currentChannelId}
+              notificationMessageId={toolMessageTarget?.id ?? messageId}
+              messageJumpRequest={toolMessageTarget?.request}
+              members={members}
+              currentCircleMember={currentCircleMember}
+              currentCircleTheme={(circle as any).themeColor || (circle as any).theme || 'sage'}
+              onClose={() => handleSectionSelect('home')}
+              onStartCall={handleStartCall}
+              onOpenTool={(toolKey) => {
+                setSelectedTool(toolKey as ToolKey);
+                handleSectionSelect('tools', true);
+              }}
+              headerHeight={headerHeight}
+              isHeaderMenuOpen={isChatMenuOpen}
+              onHeaderMenuOpenChange={setIsChatMenuOpen}
+              onHorizontalScrollLockChange={handleHorizontalScrollLockChange}
+            />
+          ) : null}
         </View>
 
         {/* Circle tools */}
         <View style={{ width: screenWidth, flex: 1, paddingTop: headerHeight }}>
-          <ScrollView
-            nestedScrollEnabled
-            contentContainerStyle={[styles.toolsScrollContent, { paddingBottom: insets.bottom + 24 }]}
-            showsVerticalScrollIndicator={false}
-          >
+          {visitedSections.tools ? (
+            <ScrollView
+              nestedScrollEnabled
+              contentContainerStyle={[styles.toolsScrollContent, { paddingBottom: insets.bottom + 24 }]}
+              showsVerticalScrollIndicator={false}
+            >
             <View>
               {/* Tool 1: Realtime Voice Call */}
               <TouchableOpacity
@@ -676,6 +731,7 @@ export default function CircleWorkspaceScreen() {
               </TouchableOpacity>
             </View>
           </ScrollView>
+          ) : null}
         </View>
       </ScrollView>
 

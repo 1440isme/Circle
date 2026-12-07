@@ -6,6 +6,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   ActivityIndicator,
   Platform,
   Share,
@@ -88,11 +89,7 @@ import {
   Square,
 } from 'lucide-react-native';
 import {
-  useAudioRecorder,
-  useAudioRecorderState,
-  RecordingPresets,
   requestRecordingPermissionsAsync,
-  setAudioModeAsync,
 } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
@@ -138,7 +135,12 @@ import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
 import { useCircleAttachment } from '../../services/circle-attachment.service';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
-import { subscribeSocketConnection, sendMobileMessageRead, getMobileSocket } from '../../services/socket';
+import {
+  subscribeSocketConnection,
+  subscribeSocketReconnect,
+  sendMobileMessageRead,
+  getMobileSocket,
+} from '../../services/socket';
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { mobileApiRequest } from '../../services/api';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
@@ -157,7 +159,9 @@ import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
-import { MobileVoiceMessagePlayer, formatMobileVoiceDuration } from './MobileVoiceMessagePlayer';
+import { MobileVoiceMessagePlayer } from './MobileVoiceMessagePlayer';
+import { MobileVoiceRecorderBar } from './MobileVoiceRecorderBar';
+import { MobileMessageRow, MobileChatListItem } from './MobileMessageRow';
 import { MobileAlbumsView } from '../../components/tools/MobileAlbumsView';
 import { MobileCalendarView } from '../../components/tools/MobileCalendarView';
 import { MobileWheelView } from '../../components/tools/MobileWheelView';
@@ -1845,6 +1849,7 @@ export interface CircleChatFullscreenViewProps {
   onStartCall?: (type: 'audio' | 'video') => void;
   onOpenTool?: (tool: string) => void;
   onViewOnCalendar?: (eventId?: string) => void;
+  onHorizontalScrollLockChange?: (locked: boolean) => void;
 }
 
 export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> = ({
@@ -1865,6 +1870,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   onStartCall,
   onOpenTool,
   onViewOnCalendar,
+  onHorizontalScrollLockChange,
 }) => {
   const queryClient = useQueryClient();
   const recallMessage = useRecallCircleMessage(circleId);
@@ -1887,37 +1893,44 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const openClearChat = undefined;
   const currentChannel = circle?.channels?.find((c: any) => c.id === currentChannelId) || { name: channelName || t.chat.title };
 
-  const handleStartCall = (type: 'audio' | 'video') => {
-    onStartCall?.(type);
-  };
-  const handleTabSelect = (tab: string) => {
-    onOpenTool?.(tab);
-  };
-  const setSelectedTool = (tool: string) => {
-    onOpenTool?.(tool);
-  };
+  const onHorizontalScrollLockChangeRef = useRef(onHorizontalScrollLockChange);
+  onHorizontalScrollLockChangeRef.current = onHorizontalScrollLockChange;
+  useEffect(() => {
+    return () => {
+      onHorizontalScrollLockChangeRef.current?.(false);
+    };
+  }, []);
+
+  const handleStartCall = useCallback(
+    (type: 'audio' | 'video') => {
+      onStartCall?.(type);
+    },
+    [onStartCall],
+  );
+  const handleTabSelect = useCallback(
+    (tab: string) => {
+      onOpenTool?.(tab);
+    },
+    [onOpenTool],
+  );
+  const setSelectedTool = useCallback(
+    (tool: string) => {
+      onOpenTool?.(tool);
+    },
+    [onOpenTool],
+  );
 
   const [messageInput, setMessageInput] = useState('');
   const [selectedAttachment, setSelectedAttachment] = useState<ComposerAttachment | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [isEditingSubmitting, setIsEditingSubmitting] = useState(false);
 
-  // Voice message recording state (CHT-07)
-  const MAX_MOBILE_VOICE_SECONDS = 300;
-  const DEFAULT_MOBILE_WAVE = [10, 16, 12, 18, 14, 16, 11, 20, 14, 17, 12, 16, 10, 15, 13, 14];
-  const audioRecorder = useAudioRecorder({
-    ...RecordingPresets.HIGH_QUALITY,
-    isMeteringEnabled: true,
-  });
-  const recorderState = useAudioRecorderState(audioRecorder, 150);
+  // Voice message recording state (CHT-07) — metering ticks are isolated inside MobileVoiceRecorderBar
   const [voiceMode, setVoiceMode] = useState<'idle' | 'recording' | 'preview'>('idle');
-  const [recordingBars, setRecordingBars] = useState<number[]>(DEFAULT_MOBILE_WAVE);
   const [recordedVoice, setRecordedVoice] = useState<{
     uri: string;
     durationSec: number;
   } | null>(null);
-  const voiceStartTimeRef = useRef<number>(0);
-  const voiceStoppingRef = useRef<boolean>(false);
   const [previewingImageUrl, setPreviewingImageUrl] = useState<string | null>(null);
   const [previewFileName, setPreviewFileName] = useState<string>();
   const [previewFileError, setPreviewFileError] = useState<string | null>(null);
@@ -1928,14 +1941,31 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
   const [confirmRecallId, setConfirmRecallId] = useState<string | null>(null);
   const [clearChatError, setClearChatError] = useState<string | null>(null);
+  const typingIndicatorEnabledRef = useRef<boolean>(true);
 
-  const showChatNotice = (message: string, variant: 'info' | 'error' = 'info') => {
+  useEffect(() => {
+    if (!circleId) {
+      typingIndicatorEnabledRef.current = true;
+      return;
+    }
+    let active = true;
+    getStorageItem(`circle_${circleId}_typing_indicator`)
+      .then((v) => {
+        if (active) typingIndicatorEnabledRef.current = v !== 'false';
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [circleId]);
+
+  const showChatNotice = useCallback((message: string, variant: 'info' | 'error' = 'info') => {
     setChatNotice({ message, variant });
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = setTimeout(() => {
       setChatNotice(null);
     }, 3200);
-  };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -1943,169 +1973,25 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     };
   }, []);
 
-  // Update live metering bars and enforce 5-minute voice cap while recording
+  // Reset voice state when switching channel
   useEffect(() => {
-    if (voiceMode !== 'recording') return;
-    const elapsedSec = Math.floor((recorderState.durationMillis || 0) / 1000);
-    if (elapsedSec >= MAX_MOBILE_VOICE_SECONDS && !voiceStoppingRef.current) {
-      showChatNotice(t.chat.voiceMaxDurationReached, 'info');
-      void handleStopVoiceRecording('preview');
-      return;
-    }
-    if (typeof recorderState.metering === 'number') {
-      // Metering is typically in [-60, 0] dB
-      const norm = Math.max(0, Math.min(1, (recorderState.metering + 55) / 55));
-      const heightPx = Math.max(5, Math.min(22, Math.round(5 + norm * 17)));
-      setRecordingBars((prev) => [...prev.slice(1), heightPx]);
-    }
-  }, [voiceMode, recorderState.durationMillis, recorderState.metering]);
-
-  // Clean up active voice recording when switching channel or unmounting
-  useEffect(() => {
-    return () => {
-      if (audioRecorder.isRecording) {
-        audioRecorder.stop().catch(() => {});
-      }
-      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-      setVoiceMode('idle');
-      setRecordedVoice(null);
-    };
-  }, [currentChannelId]);
-
-  const handleUploadAndSendVoice = async (uri: string, durationSec: number) => {
-    if (!currentChannelId || isUploadingMedia || sendMessageMutation.isPending) return;
-    const replyToId = replyingMessage?.id;
-    setIsUploadingMedia(true);
-    setReplyingMessage(null);
-    triggerSendHaptic();
-    try {
-      const fileName = `voice_${Date.now()}.m4a`;
-      const uploaded = await uploadMobileMedia({
-        folder: 'attachments',
-        circleId,
-        uri,
-        fileName,
-        contentType: 'audio/mp4',
-      });
-      setIsUploadingMedia(false);
-      await sendMessageMutation.mutateAsync({
-        type: MessageType.VOICE,
-        fileUrl: uploaded.publicUrl,
-        fileName,
-        audioDuration: Math.max(1, Math.round(durationSec)),
-        replyToId,
-      });
-      setRecordedVoice(null);
-      setVoiceMode('idle');
-      setRecordingBars(DEFAULT_MOBILE_WAVE);
-      isNearBottomRef.current = true;
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: true });
-      }, 50);
-    } catch (error) {
-      setIsUploadingMedia(false);
-      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
-    }
-  };
-
-  const handleStartVoiceRecording = async () => {
-    if (voiceMode !== 'idle' || isUploadingMedia || sendMessageMutation.isPending) return;
-    triggerLightHaptic();
-    setIsPlusMenuOpen(false);
-    try {
-      const permission = await requestRecordingPermissionsAsync();
-      if (!permission.granted) {
-        showChatNotice(t.chat.voicePermissionDenied, 'error');
-        return;
-      }
-      await setAudioModeAsync({
-        allowsRecording: true,
-        playsInSilentMode: true,
-      });
-      await audioRecorder.prepareToRecordAsync();
-      voiceStartTimeRef.current = Date.now();
-      voiceStoppingRef.current = false;
-      setRecordingBars(DEFAULT_MOBILE_WAVE);
-      audioRecorder.record();
-      setVoiceMode('recording');
-    } catch {
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-      setVoiceMode('idle');
-      showChatNotice(t.chat.voiceRecordError, 'error');
-    }
-  };
-
-  const handleStopVoiceRecording = async (action: 'preview' | 'send' | 'cancel' = 'preview') => {
-    if (voiceStoppingRef.current) return;
-    voiceStoppingRef.current = true;
-    try {
-      const elapsedMs = Math.max(
-        recorderState.durationMillis || 0,
-        Date.now() - voiceStartTimeRef.current,
-      );
-      if (audioRecorder.isRecording) {
-        await audioRecorder.stop();
-      }
-      await setAudioModeAsync({
-        allowsRecording: false,
-        playsInSilentMode: true,
-      }).catch(() => {});
-
-      const recordedUri = audioRecorder.uri;
-
-      if (action === 'cancel') {
-        setVoiceMode('idle');
-        setRecordedVoice(null);
-        setRecordingBars(DEFAULT_MOBILE_WAVE);
-        return;
-      }
-
-      if (elapsedMs < 1000 || !recordedUri) {
-        setVoiceMode('idle');
-        setRecordedVoice(null);
-        setRecordingBars(DEFAULT_MOBILE_WAVE);
-        showChatNotice(t.chat.voiceTooShort, 'info');
-        return;
-      }
-
-      const durationSec = Math.max(1, Math.round(elapsedMs / 1000));
-      if (action === 'send') {
-        setVoiceMode('idle');
-        await handleUploadAndSendVoice(recordedUri, durationSec);
-        return;
-      }
-
-      setRecordedVoice({ uri: recordedUri, durationSec });
-      setVoiceMode('preview');
-    } catch {
-      setVoiceMode('idle');
-      setRecordedVoice(null);
-      showChatNotice(t.chat.voiceRecordError, 'error');
-    } finally {
-      voiceStoppingRef.current = false;
-    }
-  };
-
-  const handleDiscardRecordedVoice = () => {
-    triggerLightHaptic();
-    setRecordedVoice(null);
     setVoiceMode('idle');
-    setRecordingBars(DEFAULT_MOBILE_WAVE);
-  };
+    setRecordedVoice(null);
+  }, [currentChannelId]);
 
   const previewParsed = useMemo(() => {
     if (!previewingImageUrl || previewFileName) return null;
     return parseMomentPhotos(previewingImageUrl);
   }, [previewingImageUrl, previewFileName]);
 
-  const handleOpenImagePreview = (url: string, fileName?: string) => {
+  const handleOpenImagePreview = useCallback((url: string, fileName?: string) => {
     setPreviewFileName(fileName);
     setPreviewFileError(null);
     const parsed = parseMomentPhotos(url);
     setPreviewCorner(parsed.cornerIndex || 0);
     setPreviewSwapped(false);
     setPreviewingImageUrl(url);
-  };
+  }, []);
 
   const handleDownloadImage = async (url: string) => {
     if (!url) return;
@@ -2148,7 +2034,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [isReactionListOpen, setIsReactionListOpen] = useState(false);
   const [targetReactionMessage, setTargetReactionMessage] = useState<any | null>(null);
 
-  const handleOpenActionMenu = (msg: any, pageY?: number, isSenderMe?: boolean) => {
+  const handleOpenActionMenu = useCallback((msg: any, pageY?: number, isSenderMe?: boolean) => {
     if (isSpecialSystemMessage(msg)) return;
     setConfirmRecallId(null);
     setActiveActionMessage(msg);
@@ -2156,7 +2042,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       pageY: typeof pageY === 'number' && !isNaN(pageY) ? pageY : 300,
       isSenderMe: Boolean(isSenderMe),
     });
-  };
+  }, []);
   const [activeTimestampMessageId, setActiveTimestampMessageId] = useState<string | null>(null);
   const pendingHeaderAction = useRef<(() => void) | null>(null);
   const openAfterHeaderMenu = (open: () => void) => {
@@ -2182,7 +2068,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [isLiveWheelPickerVisible, setIsLiveWheelPickerVisible] = useState(false);
   const [isLocatingChat, setIsLocatingChat] = useState(false);
 
-  const scrollViewRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const flatListRef = useRef<FlatList<MobileChatListItem>>(null);
 
   const initiateCallMutation = useInitiateCallMutation();
   const joinCallMutation = useJoinCallMutation();
@@ -2196,6 +2082,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     let isMounted = true;
     const unsub = subscribeSocketConnection((connected) => {
       if (isMounted) setIsSocketConnected(connected);
+    });
+    const unsubReconnect = subscribeSocketReconnect(() => {
+      if (!isMounted || !currentChannelId) return;
+      queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
+      queryClient.invalidateQueries({ queryKey: ['messages', 'pinned', currentChannelId] });
     });
 
     let sockRef: any = null;
@@ -2298,6 +2189,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     return () => {
       isMounted = false;
       unsub();
+      unsubReconnect();
       if (sockRef) {
         sockRef.off('chat:channel-cleared', handleChannelCleared);
         sockRef.off('circle:poll-voted', handlePollVoted);
@@ -2401,6 +2293,82 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   });
   const displayedMessages = needsHistory && history.data ? history.data.messages : messages;
   const sendMessageMutation = useSendMessageMutation(currentChannelId);
+
+  const handleUploadAndSendVoice = useCallback(async (uri: string, durationSec: number) => {
+    if (!currentChannelId || isUploadingMedia || sendMessageMutation.isPending) return;
+    const replyToId = replyingMessage?.id;
+    setIsUploadingMedia(true);
+    setReplyingMessage(null);
+    triggerSendHaptic();
+    try {
+      const fileName = `voice_${Date.now()}.m4a`;
+      const uploaded = await uploadMobileMedia({
+        folder: 'attachments',
+        circleId,
+        uri,
+        fileName,
+        contentType: 'audio/mp4',
+      });
+      setIsUploadingMedia(false);
+      await sendMessageMutation.mutateAsync({
+        type: MessageType.VOICE,
+        fileUrl: uploaded.publicUrl,
+        fileName,
+        audioDuration: Math.max(1, Math.round(durationSec)),
+        replyToId,
+      });
+      setRecordedVoice(null);
+      setVoiceMode('idle');
+      isNearBottomRef.current = true;
+      setTimeout(() => {
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      }, 50);
+    } catch (error) {
+      setIsUploadingMedia(false);
+      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
+    }
+  }, [currentChannelId, isUploadingMedia, sendMessageMutation, replyingMessage?.id, circleId, showChatNotice, t.chat.sendFailedAlert]);
+
+  const handleStartVoiceRecording = useCallback(async () => {
+    if (voiceMode !== 'idle' || isUploadingMedia || sendMessageMutation.isPending) return;
+    triggerLightHaptic();
+    setIsPlusMenuOpen(false);
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        showChatNotice(t.chat.voicePermissionDenied, 'error');
+        return;
+      }
+      setVoiceMode('recording');
+    } catch {
+      setVoiceMode('idle');
+      showChatNotice(t.chat.voiceRecordError, 'error');
+    }
+  }, [voiceMode, isUploadingMedia, sendMessageMutation.isPending, showChatNotice, t.chat.voicePermissionDenied, t.chat.voiceRecordError]);
+
+  const handleCancelVoiceRecording = useCallback(() => {
+    setVoiceMode('idle');
+    setRecordedVoice(null);
+  }, []);
+
+  const handleVoicePreviewReady = useCallback((recorded: { uri: string; durationSec: number }) => {
+    setRecordedVoice(recorded);
+    setVoiceMode('preview');
+  }, []);
+
+  const handleVoiceSendReady = useCallback(
+    (recorded: { uri: string; durationSec: number }) => {
+      setVoiceMode('idle');
+      void handleUploadAndSendVoice(recorded.uri, recorded.durationSec);
+    },
+    [handleUploadAndSendVoice],
+  );
+
+  const handleDiscardRecordedVoice = useCallback(() => {
+    triggerLightHaptic();
+    setRecordedVoice(null);
+    setVoiceMode('idle');
+  }, []);
   const reactMessageMutation = useReactMessageMutation(currentChannelId);
   const pinMessageMutation = usePinMessageMutation(currentChannelId);
   const { data: pinnedMessages = [] } = usePinnedMessagesQuery(currentChannelId);
@@ -2462,7 +2430,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     })();
   }, [currentChannelId, circleId, messages, user?.id, queryClient]);
 
-  const handleToggleTimestamp = (msgId: string) => {
+  const handleToggleTimestamp = useCallback((msgId: string) => {
     setActiveTimestampMessageId((prev) => (prev === msgId ? null : msgId));
     if (currentChannelId && circleId && user?.id) {
       (async () => {
@@ -2473,10 +2441,10 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         sendMobileMessageRead(currentChannelId, msgId);
       })();
     }
-  };
+  }, [currentChannelId, circleId, user?.id]);
 
   // Format date separator label matching Web exactly
-  const getDateLabel = (dateStr: string) => {
+  const getDateLabel = useCallback((dateStr: string) => {
     const msgDate = new Date(dateStr);
     const today = new Date();
     const yesterday = new Date(today);
@@ -2495,7 +2463,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       day: 'numeric',
       year: 'numeric',
     });
-  };
+  }, [t.chat.today, t.chat.yesterday, locale]);
 
   interface MobileDateSection {
     date: string;
@@ -2561,24 +2529,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     }).catch(() => {});
   }, [currentChannelId]);
 
-  // Group messages by date first, then cluster consecutive messages within each date
-  const dateMap = new Map<string, any[]>();
-  visibleMessages.forEach((msg) => {
-    const dateLabel = getDateLabel(msg.sentAt || new Date().toISOString());
-    if (!dateMap.has(dateLabel)) {
-      dateMap.set(dateLabel, []);
-    }
-    dateMap.get(dateLabel)!.push(msg);
-  });
-
-  const dateSections: MobileDateSection[] = [];
-  dateMap.forEach((msgsInDate, dateLabel) => {
-    dateSections.push({
-      date: dateLabel,
-      clusters: buildMobileClusters(msgsInDate, user?.id, user?.email, t.chat.defaultMemberName),
-    });
-  });
-
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -2588,7 +2538,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     const showSub = Keyboard.addListener(showEvent, () => {
       setIsKeyboardVisible(true);
       setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: true });
+        if (isNearBottomRef.current) {
+          flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+        }
       }, 60);
     });
 
@@ -2603,6 +2555,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   }, []);
 
   const lastMessageId = messages.length > 0 ? messages[messages.length - 1].id : null;
+  const lastMsgInChat = messages.length > 0 ? messages[messages.length - 1] : null;
   const lastMessageByMeId = useMemo(() => {
     return [...messages]
       .reverse()
@@ -2621,88 +2574,158 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         );
       })?.id;
   }, [messages, user?.id, user?.email]);
+
+  // Flatten date sections & clusters into inverted FlatList items + O(1) jump index map
+  const { invertedItems, messageIndexMap } = useMemo(() => {
+    const dateMap = new Map<string, any[]>();
+    visibleMessages.forEach((msg) => {
+      const dateLabel = getDateLabel(msg.sentAt || new Date().toISOString());
+      if (!dateMap.has(dateLabel)) {
+        dateMap.set(dateLabel, []);
+      }
+      dateMap.get(dateLabel)!.push(msg);
+    });
+
+    const chronological: MobileChatListItem[] = [];
+    let sectionIdx = 0;
+    dateMap.forEach((msgsInDate, dateLabel) => {
+      chronological.push({
+        type: 'date',
+        id: `date-section-${dateLabel}-${sectionIdx}`,
+        date: dateLabel,
+      });
+
+      const clusters = buildMobileClusters(
+        msgsInDate,
+        user?.id,
+        user?.email,
+        t.chat.defaultMemberName,
+      );
+
+      clusters.forEach((cluster) => {
+        const isActivityCluster =
+          cluster.messages.length === 1 &&
+          isCenteredChatActivityMessage(cluster.messages[0]);
+        const isLatestCluster = Boolean(
+          !cluster.isSenderMe &&
+            lastMessageId &&
+            cluster.messages.some((m) => m.id === lastMessageId),
+        );
+
+        cluster.messages.forEach((msg, msgIdx) => {
+          const isFirst = msgIdx === 0;
+          const isLast = msgIdx === cluster.messages.length - 1;
+          const isSingle = cluster.messages.length === 1;
+          const itemKey = msg.id
+            ? `msg-${cluster.isSenderMe ? 'me' : 'other'}-${msg.id}`
+            : `msg-temp-${msg.tempId || `${sectionIdx}-${msgIdx}`}`;
+
+          chronological.push({
+            type: 'message',
+            id: itemKey,
+            messageId: msg.id || msg.tempId || itemKey,
+            msg,
+            isSenderMe: cluster.isSenderMe,
+            isFirst,
+            isLast,
+            isSingle,
+            isActivityCluster,
+            senderName: cluster.senderName,
+            senderAvatarUrl: cluster.senderAvatarUrl,
+            isLatestSentByMe: Boolean(lastMessageByMeId && msg.id === lastMessageByMeId),
+            isLatestMessage: Boolean(lastMessageId && msg.id === lastMessageId),
+            showBottomReaders: Boolean(
+              isLatestCluster && isLast && lastMsgInChat?.readers && lastMsgInChat.readers.length > 0,
+            ),
+            readers: isLatestCluster && isLast ? lastMsgInChat?.readers : undefined,
+          });
+        });
+      });
+
+      sectionIdx += 1;
+    });
+
+    const reversed = chronological.reverse();
+    const indexMap = new Map<string, number>();
+    reversed.forEach((item, idx) => {
+      if (item.type === 'message' && item.msg?.id) {
+        indexMap.set(item.msg.id, idx);
+      }
+    });
+
+    return { invertedItems: reversed, messageIndexMap: indexMap };
+  }, [
+    visibleMessages,
+    getDateLabel,
+    user?.id,
+    user?.email,
+    t.chat.defaultMemberName,
+    lastMessageId,
+    lastMessageByMeId,
+    lastMsgInChat,
+  ]);
+
+  const messageIndexMapRef = useRef(messageIndexMap);
+  messageIndexMapRef.current = messageIndexMap;
+  const invertedItemsLengthRef = useRef(invertedItems.length);
+  invertedItemsLengthRef.current = invertedItems.length;
+
   const prevLastMessageIdRef = useRef<string | null>(null);
   const isFirstLoadRef = useRef(true);
   const isNearBottomRef = useRef(true);
-  const messageRefs = useRef<Record<string, React.ElementRef<typeof View> | null>>({});
-  const chatContainerRef = useRef<React.ElementRef<typeof View> | null>(null);
-  const messagesContentRef = useRef<React.ElementRef<typeof View> | null>(null);
-  const currentScrollYRef = useRef(0);
-  const scrollViewPageYRef = useRef<number | undefined>(undefined);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
 
-  const handleScroll = (event: any) => {
-    const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-    currentScrollYRef.current = contentOffset.y;
-    const paddingToBottom = 160;
-    isNearBottomRef.current =
-      layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom;
-  };
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
 
-  const handleJumpToMessage = (targetMessageId: string) => {
-    if (!targetMessageId) return;
-    const targetNode = messageRefs.current[targetMessageId];
-    if (!targetNode || !scrollViewRef.current) return;
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    // Inverted FlatList: offset 0 is the visual bottom (newest messages)
+    const offsetY = event.nativeEvent.contentOffset.y;
+    isNearBottomRef.current = offsetY <= 160;
+  }, []);
+
+  const handleJumpToMessage = useCallback((targetMessageId: string) => {
+    if (!targetMessageId || !flatListRef.current) return;
+    const index = messageIndexMapRef.current.get(targetMessageId);
+    if (index === undefined) return;
 
     Keyboard.dismiss();
+    flatListRef.current.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
 
-    const triggerHighlight = () => {
-      setHighlightedMessageId(targetMessageId);
+    setHighlightedMessageId(targetMessageId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedMessageId((curr) => (curr === targetMessageId ? null : curr));
+    }, 1800);
+  }, []);
+
+  const handleScrollToIndexFailed = useCallback(
+    (info: { index: number; highestMeasuredFrameIndex: number; averageItemLength: number }) => {
+      const estimatedOffset = Math.max(0, info.averageItemLength * info.index);
+      flatListRef.current?.scrollToOffset({ offset: estimatedOffset, animated: true });
       setTimeout(() => {
-        setHighlightedMessageId((curr) => (curr === targetMessageId ? null : curr));
-      }, 1800);
-    };
-
-    const performScroll = (targetY: number) => {
-      if (!Number.isFinite(targetY) || messageRefs.current[targetMessageId] !== targetNode) return;
-      const scrollTarget = Math.max(0, targetY - 60);
-      scrollViewRef.current?.scrollTo({ y: scrollTarget, animated: true });
-      triggerHighlight();
-      // Second attempt ensures position settles after keyboard dismissal or layout adjustments
-      setTimeout(() => {
-        scrollViewRef.current?.scrollTo({ y: scrollTarget, animated: true });
-      }, 120);
-    };
-
-    const fallbackMeasure = () => {
-      if (chatContainerRef.current?.measureInWindow && (targetNode as any)?.measureInWindow) {
-        chatContainerRef.current.measureInWindow((_cx: number, containerY: number) => {
-          (targetNode as any).measureInWindow((_tx: number, targetNodeY: number) => {
-            const messageContentY = currentScrollYRef.current + (targetNodeY - containerY);
-            performScroll(messageContentY);
+        if (info.index < invertedItemsLengthRef.current) {
+          flatListRef.current?.scrollToIndex({
+            index: info.index,
+            animated: true,
+            viewPosition: 0.5,
           });
-        });
-      } else {
-        triggerHighlight();
-      }
-    };
-
-    try {
-      if (messagesContentRef.current && (targetNode as any)?.measureLayout) {
-        (targetNode as any).measureLayout(
-          messagesContentRef.current,
-          (_left: number, top: number) => {
-            performScroll(top);
-          },
-          () => {
-            fallbackMeasure();
-          }
-        );
-      } else {
-        fallbackMeasure();
-      }
-    } catch {
-      fallbackMeasure();
-    }
-  };
+        }
+      }, 150);
+    },
+    [],
+  );
 
   const hasJumpTarget = visibleMessages.some((message) => message.id === jumpTarget);
   useEffect(() => {
     if (!jumpTarget || !hasJumpTarget) return;
-    const timer = setTimeout(() => handleJumpToMessage(jumpTarget), 100);
+    const timer = setTimeout(() => handleJumpToMessage(jumpTarget), 120);
     return () => clearTimeout(timer);
-  }, [jumpTarget, hasJumpTarget, messageJumpRequest]);
-
+  }, [jumpTarget, hasJumpTarget, messageJumpRequest, handleJumpToMessage]);
 
   useEffect(() => {
     isFirstLoadRef.current = true;
@@ -2726,14 +2749,12 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     if (isFirstLoadRef.current) {
       isFirstLoadRef.current = false;
       prevLastMessageIdRef.current = lastMessageId;
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: false });
-      }, 60);
+      // Inverted FlatList starts at offset 0 (latest message) automatically
     } else if (lastMessageId && lastMessageId !== prevLastMessageIdRef.current) {
       prevLastMessageIdRef.current = lastMessageId;
       if (isSenderMe || isNearBottomRef.current) {
         setTimeout(() => {
-          scrollViewRef.current?.scrollToEnd({ animated: true });
+          flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
         }, 50);
       }
     }
@@ -2911,7 +2932,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     }
 
     setTimeout(() => {
-      scrollViewRef.current?.scrollToEnd({ animated: true });
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
     }, 50);
 
     try {
@@ -2947,7 +2968,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     }
   };
 
-  const handleRetry = async (msg: any) => {
+  const handleRetry = useCallback(async (msg: any) => {
     try {
       await sendMessageMutation.mutateAsync({
         content: msg.content,
@@ -2959,7 +2980,89 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     } catch {
       showChatNotice(t.chat.sendFailedAlert, 'error');
     }
-  };
+  }, [sendMessageMutation, showChatNotice, t.chat.sendFailedAlert]);
+
+  const handleSwipeReplyMessage = useCallback((msg: any) => {
+    setReplyingMessage(msg);
+  }, []);
+
+  const handleOpenReactionsModal = useCallback((targetMsg: any) => {
+    setTargetReactionMessage(targetMsg);
+    setIsReactionListOpen(true);
+  }, []);
+
+  const handleOpenPinnedModalCb = useCallback(() => {
+    setIsPinnedModalVisible(true);
+  }, []);
+
+  const handleViewOnCalendarCb = useCallback(() => {
+    handleTabSelect('tools');
+    setSelectedTool('calendar');
+  }, [handleTabSelect, setSelectedTool]);
+
+  const handleOpenPlanningSheetCb = useCallback(() => {
+    handleTabSelect('tools');
+    setSelectedTool('planning');
+  }, [handleTabSelect, setSelectedTool]);
+
+  const handleLoadEarlierOnEndReached = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage && !needsHistory) {
+      void fetchNextPage();
+    }
+  }, [hasNextPage, isFetchingNextPage, needsHistory, fetchNextPage]);
+
+  const keyExtractor = useCallback((item: MobileChatListItem) => item.id, []);
+
+  const renderMessageRow = useCallback(
+    ({ item }: { item: MobileChatListItem }) => (
+      <MobileMessageRow
+        item={item}
+        circleId={circleId}
+        allMessages={messages}
+        isHighlighted={item.type === 'message' && highlightedMessageId === item.msg.id}
+        showTimestamp={item.type === 'message' && activeTimestampMessageId === item.msg.id}
+        colors={colors}
+        t={t}
+        locale={locale}
+        circleTheme={currentCircleTheme}
+        BubbleComponent={MobileSwipeMessageBubble}
+        onToggleTimestamp={handleToggleTimestamp}
+        onOpenActionMenu={handleOpenActionMenu}
+        onSwipeReply={handleSwipeReplyMessage}
+        onOpenReactions={handleOpenReactionsModal}
+        onOpenPinnedModal={handleOpenPinnedModalCb}
+        onRetry={handleRetry}
+        onPreviewImage={handleOpenImagePreview}
+        onJumpToMessage={handleJumpToMessage}
+        onStartCall={handleStartCall}
+        onViewOnCalendar={handleViewOnCalendarCb}
+        onOpenPlanningSheet={handleOpenPlanningSheetCb}
+        onNotice={showChatNotice}
+      />
+    ),
+    [
+      circleId,
+      messages,
+      highlightedMessageId,
+      activeTimestampMessageId,
+      colors,
+      t,
+      locale,
+      currentCircleTheme,
+      handleToggleTimestamp,
+      handleOpenActionMenu,
+      handleSwipeReplyMessage,
+      handleOpenReactionsModal,
+      handleOpenPinnedModalCb,
+      handleRetry,
+      handleOpenImagePreview,
+      handleJumpToMessage,
+      handleStartCall,
+      handleViewOnCalendarCb,
+      handleOpenPlanningSheetCb,
+      showChatNotice,
+    ],
+  );
 
   const handleReact = (messageId: string, emoji: string) => {
     triggerSelectionHaptic();
@@ -3107,376 +3210,143 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       {/* Chat Messages and Composer Area */}
       <View style={{ flex: 1 }}>
 
-          <View
-            ref={chatContainerRef}
-            collapsable={false}
-            style={styles.chatContainer}
-            onLayout={() => {
-              chatContainerRef.current?.measureInWindow((_x: number, y: number) => {
-                if (typeof y === 'number' && !isNaN(y)) {
-                  scrollViewPageYRef.current = y;
-                }
-              });
-            }}
-          >
-          {/* Messages list with top padding clearing the floating header */}
-          <ScrollView
-            ref={scrollViewRef}
-            style={styles.messagesList}
-            contentContainerStyle={[
-              styles.messagesScrollContent,
-              {
-                paddingTop: headerHeight + (latestPinnedMessage ? 60 : 8),
-                paddingBottom: isKeyboardVisible ? 70 : (insets.bottom > 0 ? insets.bottom + 75 : 85),
-              },
-            ]}
-            showsVerticalScrollIndicator={false}
-            onScroll={handleScroll}
-            scrollEventThrottle={32}
-            removeClippedSubviews={Platform.OS === 'android' && !jumpTarget}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="always"
-            nestedScrollEnabled={true}
-            onContentSizeChange={() => {
-              if (!jumpTarget && (isFirstLoadRef.current || isNearBottomRef.current)) {
-                scrollViewRef.current?.scrollToEnd({ animated: !isFirstLoadRef.current });
-              }
-            }}
-          >
-            <View ref={messagesContentRef} collapsable={false} style={{ width: '100%' }}>
-            {jumpTarget && (needsHistory || hiddenMessageIds.includes(jumpTarget)) && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
-                {history.isLoading && <ActivityIndicator color={colors.sage} />}
-                {(history.isError || hiddenMessageIds.includes(jumpTarget)) && (
-                  <Text accessibilityRole="alert" style={{ color: colors.subtle, flexShrink: 1 }}>{t.chat.messageNotFound}</Text>
-                )}
-                <TouchableOpacity accessibilityRole="button" onPress={() => setDismissedNotificationTarget(jumpTarget)}
-                  style={{ minHeight: 44, justifyContent: 'center', marginLeft: 'auto' }}>
-                  <Text style={{ color: colors.sage, fontWeight: '700' }}>{t.chat.backToLatestMessages}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-            {/* Load Earlier Messages Button */}
-            {hasNextPage && !needsHistory && (
-              <View style={styles.loadEarlierContainer}>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => fetchNextPage()}
-                  disabled={isFetchingNextPage}
-                  style={[
-                    styles.loadEarlierBtn,
-                    { backgroundColor: colors.surface, borderColor: colors.hairline },
-                  ]}
-                >
-                  {isFetchingNextPage ? (
-                    <ActivityIndicator size="small" color={colors.sage} />
-                  ) : (
-                    <>
-                      <ArrowUpCircle size={15} color={colors.subtle} style={{ marginRight: 6 }} />
-                      <Text style={[styles.loadEarlierText, { color: colors.subtle }]}>
-                        {t.chat.loadEarlierMessages}
-                      </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )}
-
+          <View style={styles.chatContainer}>
             {isLoadingMessages && messages.length === 0 ? (
-              <ActivityIndicator color={colors.sage} style={{ marginVertical: 20 }} />
-            ) : messages.length === 0 ? (
-              <View style={[styles.emptyChatBox, { backgroundColor: colors.wash, borderColor: colors.hairline }]}>
-                <Hash size={26} color={colors.sage} style={{ marginBottom: 12 }} />
-                <Text style={[styles.emptyChatTitle, { color: colors.text }]}>
-                  {circle.name
-                    ? t.chat.welcomeTitle.replace('{name}', circle.name)
-                    : t.chat.noMessagesYet}
-                </Text>
-                <Text style={[styles.emptyChatText, { color: colors.subtle }]}>
-                  {(circle as any)?.description || t.chat.welcomeSubtitle}
-                </Text>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    sendMessageMutation.mutate({
-                      content: t.chat.helloMessage,
-                      type: MessageType.TEXT,
-                    });
-                  }}
-                  style={[styles.sayHelloBtn, { backgroundColor: colors.primary }]}
-                >
-                  <Text style={[styles.sayHelloText, { color: colors.onPrimary }]}>
-                    {t.chat.sayHelloAction}
+              <View
+                style={{
+                  flex: 1,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  paddingTop: headerHeight + (latestPinnedMessage ? 60 : 8),
+                  paddingBottom: isKeyboardVisible ? 70 : insets.bottom > 0 ? insets.bottom + 75 : 85,
+                }}
+              >
+                <ActivityIndicator color={colors.sage} style={{ marginVertical: 20 }} />
+              </View>
+            ) : visibleMessages.length === 0 && !needsHistory ? (
+              <View
+                style={{
+                  flex: 1,
+                  justifyContent: 'center',
+                  paddingHorizontal: 16,
+                  paddingTop: headerHeight + (latestPinnedMessage ? 60 : 8),
+                  paddingBottom: isKeyboardVisible ? 70 : insets.bottom > 0 ? insets.bottom + 75 : 85,
+                }}
+              >
+                <View style={[styles.emptyChatBox, { backgroundColor: colors.wash, borderColor: colors.hairline }]}>
+                  <Hash size={26} color={colors.sage} style={{ marginBottom: 12 }} />
+                  <Text style={[styles.emptyChatTitle, { color: colors.text }]}>
+                    {circle.name
+                      ? t.chat.welcomeTitle.replace('{name}', circle.name)
+                      : t.chat.noMessagesYet}
                   </Text>
-                </TouchableOpacity>
+                  <Text style={[styles.emptyChatText, { color: colors.subtle }]}>
+                    {(circle as any)?.description || t.chat.welcomeSubtitle}
+                  </Text>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      sendMessageMutation.mutate({
+                        content: t.chat.helloMessage,
+                        type: MessageType.TEXT,
+                      });
+                    }}
+                    style={[styles.sayHelloBtn, { backgroundColor: colors.primary }]}
+                  >
+                    <Text style={[styles.sayHelloText, { color: colors.onPrimary }]}>
+                      {t.chat.sayHelloAction}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             ) : (
-              dateSections.map((section, sectionIdx) => (
-                <View key={`date-section-${section.date}-${sectionIdx}`}>
-                  {/* Date Divider Pill (Today, Yesterday, or Formatted Date) */}
-                  <View style={styles.dateSeparatorRow}>
-                    <View style={[styles.dateSeparatorLine, { backgroundColor: colors.hairline }]} />
-                    <View
-                      style={[
-                        styles.dateSeparatorPill,
-                        { backgroundColor: colors.surface, borderColor: colors.hairline },
-                      ]}
-                    >
-                      <Text style={[styles.dateSeparatorText, { color: colors.subtle }]}>
-                        {section.date}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Message Clusters in this Date Section */}
-                  {section.clusters.map((cluster, clusterIdx) => {
-                    const isSenderMe = cluster.isSenderMe;
-                    const isActivityCluster =
-                      cluster.messages.length === 1 &&
-                      isCenteredChatActivityMessage(cluster.messages[0]);
-
-                    if (isSenderMe) {
-                      return (
-                        <View
-                          key={`mobile-cluster-me-${sectionIdx}-${clusterIdx}`}
-                          style={
-                            isActivityCluster
-                              ? { width: '100%', alignItems: 'center', marginVertical: 8 }
-                              : styles.clusterContainerMe
-                          }
-                        >
-                          {cluster.messages.map((msg, msgIdx) => {
-                            const isFirst = msgIdx === 0;
-                            const isLast = msgIdx === cluster.messages.length - 1;
-                            const isSingle = cluster.messages.length === 1;
-                            const showTimestamp = activeTimestampMessageId === msg.id;
-                            const hasReactions =
-                              msg.reactionCounts && Object.keys(msg.reactionCounts).length > 0;
-
-                            return (
-                              <View
-                                key={msg.id ? `bubble-me-${msg.id}` : `bubble-temp-${msg.tempId || msgIdx}`}
-                                collapsable={false}
-                                ref={(node) => {
-                                  if (msg.id) messageRefs.current[msg.id] = node;
-                                }}
-                                style={{
-                                  width: '100%',
-                                  alignItems: isActivityCluster ? 'center' : 'flex-end',
-                                }}
-                              >
-                                <MobileSwipeMessageBubble
-                                  circleId={circleId}
-                                  msg={msg}
-                                  allMessages={messages}
-                                  isSenderMe={true}
-                                  isFirst={isFirst}
-                                  isLast={isLast}
-                                  isSingle={isSingle}
-                                  isLatestSentByMe={Boolean(lastMessageByMeId && msg.id === lastMessageByMeId)}
-                                  isLatestMessage={Boolean(lastMessageId && msg.id === lastMessageId)}
-                                  isHighlighted={highlightedMessageId === msg.id}
-                                  showTimestamp={showTimestamp}
-                                  hasReactions={hasReactions}
-                                  colors={colors}
-                                  t={t}
-                                  locale={locale}
-                                  circleTheme={currentCircleTheme}
-                                  onToggleTimestamp={() => handleToggleTimestamp(msg.id)}
-                                  onLongPress={(pageY) => {
-                                    if (isSpecialSystemMessage(msg)) return;
-                                    handleOpenActionMenu(msg, pageY, true);
-                                  }}
-                                  onSwipeReply={() => {
-                                    if (isSpecialSystemMessage(msg)) return;
-                                    setReplyingMessage(msg);
-                                  }}
-                                  onOpenReactions={(targetMsg) => {
-                                    setTargetReactionMessage(targetMsg);
-                                    setIsReactionListOpen(true);
-                                  }}
-                                  onOpenPinnedModal={() => setIsPinnedModalVisible(true)}
-                                  onRetry={handleRetry}
-                                  onPreviewImage={handleOpenImagePreview}
-                                  onJumpToMessage={handleJumpToMessage}
-                                  onStartCall={handleStartCall}
-                                  onViewOnCalendar={() => {
-                                    handleTabSelect('tools');
-                                    setSelectedTool('calendar');
-                                  }}
-                                  onOpenPlanningSheet={() => {
-                                    handleTabSelect('tools');
-                                    setSelectedTool('planning');
-                                  }}
-                                  onNotice={showChatNotice}
-                                />
-                              </View>
-                            );
-                          })}
-                        </View>
-                      );
-                    }
-
-                    // Other user's cluster
-                    const isLatestCluster = Boolean(
-                      lastMessageId && cluster.messages.some((m) => m.id === lastMessageId),
-                    );
-                    const lastMsgInChat = messages.length > 0 ? messages[messages.length - 1] : null;
-
-                    return (
-                      <View
-                        key={`mobile-cluster-other-${sectionIdx}-${clusterIdx}`}
-                        style={{
-                          width: '100%',
-                          alignItems: isActivityCluster ? 'center' : 'stretch',
-                          marginVertical: isActivityCluster ? 8 : 3,
-                        }}
-                      >
-                      <View
-                        style={
-                          isActivityCluster
-                            ? { width: '100%' }
-                            : styles.clusterContainerOther
-                        }
-                      >
-                          {/* Avatar aligned with the bottom of the cluster */}
-                        {!isActivityCluster && (
-                          <Avatar
-                            name={cluster.senderName}
-                            src={cluster.senderAvatarUrl}
-                            size={32}
-                            style={{ marginBottom: 2 }}
-                          />
+              <FlatList
+                ref={flatListRef}
+                data={invertedItems}
+                inverted
+                keyExtractor={keyExtractor}
+                renderItem={renderMessageRow}
+                style={styles.messagesList}
+                contentContainerStyle={[
+                  styles.messagesScrollContent,
+                  {
+                    // Inverted FlatList: paddingTop clears the floating composer (bottom); paddingBottom clears the floating header (top)
+                    paddingTop: isKeyboardVisible ? 70 : insets.bottom > 0 ? insets.bottom + 75 : 85,
+                    paddingBottom: headerHeight + (latestPinnedMessage ? 60 : 8),
+                  },
+                ]}
+                showsVerticalScrollIndicator={false}
+                onScroll={handleScroll}
+                scrollEventThrottle={32}
+                windowSize={7}
+                initialNumToRender={15}
+                maxToRenderPerBatch={10}
+                removeClippedSubviews={Platform.OS === 'android' && !jumpTarget}
+                keyboardDismissMode="on-drag"
+                keyboardShouldPersistTaps="always"
+                nestedScrollEnabled={true}
+                onEndReached={handleLoadEarlierOnEndReached}
+                onEndReachedThreshold={0.35}
+                onScrollToIndexFailed={handleScrollToIndexFailed}
+                onScrollBeginDrag={() => {
+                  if (Platform.OS === 'android') onHorizontalScrollLockChangeRef.current?.(true);
+                }}
+                onScrollEndDrag={() => {
+                  if (Platform.OS === 'android') onHorizontalScrollLockChangeRef.current?.(false);
+                }}
+                onMomentumScrollEnd={() => {
+                  if (Platform.OS === 'android') onHorizontalScrollLockChangeRef.current?.(false);
+                }}
+                ListFooterComponent={
+                  <>
+                    {jumpTarget && (needsHistory || hiddenMessageIds.includes(jumpTarget)) && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
+                        {history.isLoading && <ActivityIndicator color={colors.sage} />}
+                        {(history.isError || hiddenMessageIds.includes(jumpTarget)) && (
+                          <Text accessibilityRole="alert" style={{ color: colors.subtle, flexShrink: 1 }}>
+                            {t.chat.messageNotFound}
+                          </Text>
                         )}
-
-                          {/* Messages Stack */}
-                        <View
-                          style={
-                            isActivityCluster
-                              ? { width: '100%' }
-                              : styles.clusterMessagesCol
-                          }
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          onPress={() => setDismissedNotificationTarget(jumpTarget)}
+                          style={{ minHeight: 44, justifyContent: 'center', marginLeft: 'auto' }}
                         >
-                            {/* Sender Name once at the top of cluster */}
-                          {!isActivityCluster && (
-                            <View style={styles.senderHeaderRow}>
-                              <Text
-                                numberOfLines={1}
-                                style={[styles.senderName, { color: colors.text }]}
-                              >
-                                {cluster.senderName}
-                              </Text>
-                            </View>
-                          )}
-
-                            {cluster.messages.map((msg, msgIdx) => {
-                              const isFirst = msgIdx === 0;
-                              const isLast = msgIdx === cluster.messages.length - 1;
-                              const isSingle = cluster.messages.length === 1;
-                              const showTimestamp = activeTimestampMessageId === msg.id;
-                              const hasReactions =
-                                msg.reactionCounts && Object.keys(msg.reactionCounts).length > 0;
-
-                              return (
-                                <View
-                                  key={msg.id ? `bubble-other-${msg.id}` : `bubble-temp-${msg.tempId || msgIdx}`}
-                                  collapsable={false}
-                                  ref={(node) => {
-                                    if (msg.id) messageRefs.current[msg.id] = node;
-                                  }}
-                                  style={{
-                                    width: '100%',
-                                    alignItems: isActivityCluster ? 'center' : 'flex-start',
-                                  }}
-                                >
-                                  <MobileSwipeMessageBubble
-                                    circleId={circleId}
-                                    msg={msg}
-                                    allMessages={messages}
-                                    isSenderMe={false}
-                                    isFirst={isFirst}
-                                    isLast={isLast}
-                                    isSingle={isSingle}
-                                    isLatestMessage={Boolean(lastMessageId && msg.id === lastMessageId)}
-                                    isHighlighted={highlightedMessageId === msg.id}
-                                    showTimestamp={showTimestamp}
-                                    hasReactions={hasReactions}
-                                    colors={colors}
-                                    t={t}
-                                    locale={locale}
-                                    circleTheme={currentCircleTheme}
-                                    onToggleTimestamp={() => handleToggleTimestamp(msg.id)}
-                                    onLongPress={(pageY) => {
-                                      if (isSpecialSystemMessage(msg)) return;
-                                      handleOpenActionMenu(msg, pageY, false);
-                                    }}
-                                    onSwipeReply={() => {
-                                      if (isSpecialSystemMessage(msg)) return;
-                                      setReplyingMessage(msg);
-                                    }}
-                                    onOpenReactions={(targetMsg) => {
-                                      setTargetReactionMessage(targetMsg);
-                                      setIsReactionListOpen(true);
-                                    }}
-                                    onOpenPinnedModal={() => setIsPinnedModalVisible(true)}
-                                    onRetry={handleRetry}
-                                    onPreviewImage={handleOpenImagePreview}
-                                    onJumpToMessage={handleJumpToMessage}
-                                    onStartCall={handleStartCall}
-                                    onViewOnCalendar={() => {
-                                      handleTabSelect('tools');
-                                      setSelectedTool('calendar');
-                                    }}
-                                    onOpenPlanningSheet={() => {
-                                      handleTabSelect('tools');
-                                      setSelectedTool('planning');
-                                    }}
-                                    onNotice={showChatNotice}
-                                  />
-                                </View>
-                              );
-                            })}
-                          </View>
-                        </View>
-
-                        {/* Latest message read receipts for other's message: ALWAYS aligned to bottom right corner */}
-                        {isLatestCluster && lastMsgInChat?.readers && lastMsgInChat.readers.length > 0 && (
-                          <View
-                            style={{
-                              width: '100%',
-                              flexDirection: 'row',
-                              justifyContent: 'flex-end',
-                              alignItems: 'center',
-                              marginTop: 2,
-                              paddingRight: 6,
-                            }}
-                          >
-                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                              {lastMsgInChat.readers.slice(0, 5).map((reader: any, rIdx: number) => (
-                                <Avatar
-                                  key={reader.userId || rIdx}
-                                  name={reader.displayName || reader.nickname || t.chat.defaultMemberName}
-                                  src={reader.avatarUrl}
-                                  size={16}
-                                  style={{
-                                    borderWidth: 1.5,
-                                    borderColor: colors.surface,
-                                    marginLeft: rIdx > 0 ? -5 : 0,
-                                  }}
-                                />
-                              ))}
-                            </View>
-                          </View>
-                        )}
+                          <Text style={{ color: colors.sage, fontWeight: '700' }}>
+                            {t.chat.backToLatestMessages}
+                          </Text>
+                        </TouchableOpacity>
                       </View>
-                    );
-                  })}
-                </View>
-              ))
+                    )}
+                    {hasNextPage && !needsHistory && (
+                      <View style={styles.loadEarlierContainer}>
+                        <TouchableOpacity
+                          activeOpacity={0.7}
+                          onPress={() => fetchNextPage()}
+                          disabled={isFetchingNextPage}
+                          style={[
+                            styles.loadEarlierBtn,
+                            { backgroundColor: colors.surface, borderColor: colors.hairline },
+                          ]}
+                        >
+                          {isFetchingNextPage ? (
+                            <ActivityIndicator size="small" color={colors.sage} />
+                          ) : (
+                            <>
+                              <ArrowUpCircle size={15} color={colors.subtle} style={{ marginRight: 6 }} />
+                              <Text style={[styles.loadEarlierText, { color: colors.subtle }]}>
+                                {t.chat.loadEarlierMessages}
+                              </Text>
+                            </>
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </>
+                }
+              />
             )}
-            </View>
-          </ScrollView>
 
           {isPlusMenuOpen && (
             <TouchableOpacity
@@ -3886,111 +3756,20 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             {/* Apple-Style Separated Input Bar: Left Input Capsule + Right Standalone Action Button */}
             <View style={styles.composerRow}>
               {voiceMode === 'recording' ? (
-                <>
-                  <View
-                    style={[
-                      styles.composerInputCapsule,
-                      {
-                        backgroundColor: isGlass
-                          ? (isDark ? 'rgba(24,24,28,0.94)' : 'rgba(255,255,255,0.96)')
-                          : colors.surface,
-                        borderColor: MOBILE_PALETTE.danger,
-                        paddingHorizontal: 10,
-                        gap: 8,
-                      },
-                    ]}
-                  >
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => void handleStopVoiceRecording('cancel')}
-                      accessibilityLabel={t.chat.voiceCancelRecording}
-                      style={styles.capsuleIconBtn}
-                    >
-                      <Trash2 size={18} color={MOBILE_PALETTE.danger} />
-                    </TouchableOpacity>
-
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <View
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: 4,
-                          backgroundColor: MOBILE_PALETTE.danger,
-                        }}
-                      />
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: '700',
-                          color: colors.text,
-                          fontVariant: ['tabular-nums'],
-                        }}
-                      >
-                        {formatMobileVoiceDuration(Math.floor((recorderState.durationMillis || 0) / 1000))}
-                      </Text>
-                    </View>
-
-                    <View
-                      style={{
-                        flex: 1,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        height: 24,
-                        gap: 3,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      {recordingBars.map((heightPx, idx) => (
-                        <View
-                          key={idx}
-                          style={{
-                            flex: 1,
-                            height: heightPx,
-                            borderRadius: 999,
-                            backgroundColor: MOBILE_PALETTE.danger,
-                            opacity: 0.78,
-                          }}
-                        />
-                      ))}
-                    </View>
-
-                    <TouchableOpacity
-                      activeOpacity={0.75}
-                      onPress={() => void handleStopVoiceRecording('preview')}
-                      accessibilityLabel={t.chat.voiceStopRecording}
-                      style={[
-                        styles.capsuleIconBtn,
-                        {
-                          width: 30,
-                          height: 30,
-                          borderRadius: 15,
-                          backgroundColor: colors.wash,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        },
-                      ]}
-                    >
-                      <Square size={12} color={colors.text} fill={colors.text} />
-                    </TouchableOpacity>
-                  </View>
-
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={() => void handleStopVoiceRecording('send')}
-                    disabled={isUploadingMedia || sendMessageMutation.isPending}
-                    style={[
-                      styles.standaloneActionBtn,
-                      { backgroundColor: activeCircleBubbleTheme.sendBtnBg },
-                    ]}
-                    accessibilityLabel={t.chat.voiceSendAction}
-                  >
-                    {isUploadingMedia || sendMessageMutation.isPending ? (
-                      <ActivityIndicator size="small" color={activeCircleBubbleTheme.sendBtnText} />
-                    ) : (
-                      <Send size={18} color={activeCircleBubbleTheme.sendBtnText} />
-                    )}
-                  </TouchableOpacity>
-                </>
+                <MobileVoiceRecorderBar
+                  channelId={currentChannelId}
+                  isGlass={isGlass}
+                  isDark={isDark}
+                  colors={colors}
+                  sendBtnBg={activeCircleBubbleTheme.sendBtnBg}
+                  sendBtnText={activeCircleBubbleTheme.sendBtnText}
+                  isSending={isUploadingMedia || sendMessageMutation.isPending}
+                  t={t}
+                  onCancel={handleCancelVoiceRecording}
+                  onPreviewReady={handleVoicePreviewReady}
+                  onSendReady={handleVoiceSendReady}
+                  onNotice={showChatNotice}
+                />
               ) : voiceMode === 'preview' && recordedVoice ? (
                 <>
                   <View
@@ -4097,12 +3876,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     if (currentChannelId) {
                       setStorageItem(`circle_draft_${currentChannelId}`, text).catch(() => {});
                     }
-                    if (circleId) {
-                      getStorageItem(`circle_${circleId}_typing_indicator`).then((v) => {
-                        if (v === 'false') return;
-                        reportTyping(text.length > 0, user?.profile?.displayName || user?.email);
-                      });
-                    } else {
+                    if (typingIndicatorEnabledRef.current) {
                       reportTyping(text.length > 0, user?.profile?.displayName || user?.email);
                     }
 
