@@ -2589,6 +2589,16 @@ export class CircleToolsService {
     },
   } as const;
 
+  private assertCalendarEventEditor(
+    event: { createdById: string },
+    member: { id: string; role: string },
+    forbiddenMessage: string,
+  ) {
+    if (event.createdById !== member.id && member.role !== 'OWNER') {
+      throw new ForbiddenException(forbiddenMessage);
+    }
+  }
+
   async getCalendarEvents(circleId: string, userId: string, month?: number, year?: number) {
     await this.getMemberOrThrow(circleId, userId);
 
@@ -2773,6 +2783,12 @@ export class CircleToolsService {
     if (!event) {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
+
+    this.assertCalendarEventEditor(
+      event,
+      member,
+      'Chỉ người tạo hoặc chủ vòng tròn mới có quyền sửa sự kiện',
+    );
 
     const eventType = event.eventType || 'EVENT';
 
@@ -2966,6 +2982,12 @@ export class CircleToolsService {
       throw new BadRequestException('Chỉ áp dụng thao tác hủy cho Sự kiện');
     }
 
+    this.assertCalendarEventEditor(
+      event,
+      member,
+      'Chỉ người tạo hoặc chủ vòng tròn mới có quyền hủy sự kiện',
+    );
+
     if (event.isCancelled) {
       return event;
     }
@@ -3005,6 +3027,12 @@ export class CircleToolsService {
     if (!event) {
       throw new NotFoundException('Không tìm thấy sự kiện');
     }
+
+    this.assertCalendarEventEditor(
+      event,
+      member,
+      'Chỉ người tạo hoặc chủ vòng tròn mới có quyền xóa sự kiện',
+    );
 
     // Broadcast cancellation announcement to circle chat before deleting
     await this.broadcastCalendarEventMessage(circleId, member, event, 'DELETED');

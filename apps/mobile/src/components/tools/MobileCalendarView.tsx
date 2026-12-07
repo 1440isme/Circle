@@ -1,6 +1,7 @@
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobilePill, MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useAuthStore } from '../../stores/auth.store';
+import { useCircleStore } from '../../stores/circle.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
 import { useLanguageStore } from '../../stores/language.store';
@@ -614,6 +615,7 @@ interface MobileCalendarViewProps {
 export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId, onBack, onRegisterBack, notificationEventId, notificationEventStart }) => {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
+  const activeCircle = useCircleStore((s) => s.activeCircle);
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const { t, locale } = useLanguageStore();
@@ -4313,6 +4315,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const isEnded = now.getTime() > occEndDateTime.getTime();
     const isPollClosed = isThisOccurrenceCancelled || isEnded;
     const isHappeningNow = !isThisOccurrenceCancelled && !isEnded && isOccStarted;
+    const canManageDetailEvent = Boolean(
+      detailEvent.creator?.userId === user?.id ||
+        detailEvent.createdById === user?.id ||
+        activeCircle?.role === 'OWNER',
+    );
 
     const activeReminderOptionValue = (() => {
       if (!detailEvent?.reminderTime) return 'none';
@@ -4393,20 +4400,22 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       {getUiExt(locale).eventCancelled2}
                     </Text>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => {
-                      setRestoreModalState({
-                        isOpen: true,
-                        event: detailEvent,
-                        occDate: currentOccDate,
-                      });
-                    }}
-                    style={{ backgroundColor: MOBILE_PALETTE.primaryDark, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}
-                  >
-                    <Text style={{ color: MOBILE_PALETTE.white, fontSize: 11, fontWeight: '700' }}>
-                      {getUiExt(locale).restore}
-                    </Text>
-                  </TouchableOpacity>
+                  {canManageDetailEvent && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setRestoreModalState({
+                          isOpen: true,
+                          event: detailEvent,
+                          occDate: currentOccDate,
+                        });
+                      }}
+                      style={{ backgroundColor: MOBILE_PALETTE.primaryDark, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: MOBILE_PALETTE.white, fontSize: 11, fontWeight: '700' }}>
+                        {getUiExt(locale).restore}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               )}
 
@@ -4716,7 +4725,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
           {/* Góc phải: Nút 2 (Sửa - bỏ chữ sửa) & Nút 3 (Ba chấm ngang) - Dạng Floating Pill Button */}
           <View style={styles.detailFloatingRightPills}>
-            {!isThisOccurrenceCancelled && (
+            {canManageDetailEvent && !isThisOccurrenceCancelled && (
               <TouchableOpacity
                 style={[styles.detailFloatingPillBtn, styles.detailFloatingCirclePill, isDark && { backgroundColor: 'rgba(30, 41, 59, 0.95)', borderColor: colors.hairline }]}
                 activeOpacity={0.7}
@@ -4729,16 +4738,18 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               </TouchableOpacity>
             )}
 
-            <TouchableOpacity
-              style={[styles.detailFloatingPillBtn, styles.detailFloatingCirclePill, isDark && { backgroundColor: 'rgba(30, 41, 59, 0.95)', borderColor: colors.hairline }]}
-              activeOpacity={0.7}
-              onPress={() => {
-                Haptics.selectionAsync();
-                setIsDetailMenuOpen(true);
-              }}
-            >
-              <MoreHorizontal size={19} color={MOBILE_PALETTE.textSecondary} />
-            </TouchableOpacity>
+            {canManageDetailEvent && (
+              <TouchableOpacity
+                style={[styles.detailFloatingPillBtn, styles.detailFloatingCirclePill, isDark && { backgroundColor: 'rgba(30, 41, 59, 0.95)', borderColor: colors.hairline }]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setIsDetailMenuOpen(true);
+                }}
+              >
+                <MoreHorizontal size={19} color={MOBILE_PALETTE.textSecondary} />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 

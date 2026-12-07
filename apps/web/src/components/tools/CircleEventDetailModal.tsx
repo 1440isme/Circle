@@ -35,6 +35,7 @@ import {
   getActiveStageForDate,
   getNthOrderFromDate, locales, getUiExt } from '@circle/shared';
 import { useAuth } from '../../context/AuthContext';
+import { useCircleStore } from '../../stores/circle.store';
 import { Avatar } from '../ui/Avatar';
 import {
   useRespondEventRsvpMutation,
@@ -68,6 +69,13 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   onShareToChat,
 }) => {
   const { user } = useAuth();
+  const activeCircle = useCircleStore((s) => s.activeCircle);
+  const canManageEvent = Boolean(
+    event &&
+      (event.creator?.userId === user?.id ||
+        event.createdById === user?.id ||
+        activeCircle?.role === 'OWNER'),
+  );
   const locale = useLanguageStore((s) => s.locale);
   const [currentOccDate, setCurrentOccDate] = useState<Date>(() => occurrenceDate || new Date());
   
@@ -434,53 +442,57 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             </button>
           )}
 
-          {(eventType !== CalendarEventType.EVENT || isRecurring || !isOccEnded) && (
-            <button
-              type="button"
-              onClick={() => onEdit(event, currentOccDate)}
-              title={
-                eventType === CalendarEventType.REMINDER
-                  ? locales[locale].collab.editReminderTitle
-                  : eventType === CalendarEventType.ANNIVERSARY
-                  ? locales[locale].collab.editAnniversaryTitle
-                  : locales[locale].collab.editEventTitle
-              }
-              className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary transition-all active:scale-95 cursor-pointer"
-            >
-              <Pencil className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted" />
-            </button>
-          )}
+          {canManageEvent && (
+            <>
+              {(eventType !== CalendarEventType.EVENT || isRecurring || !isOccEnded) && (
+                <button
+                  type="button"
+                  onClick={() => onEdit(event, currentOccDate)}
+                  title={
+                    eventType === CalendarEventType.REMINDER
+                      ? locales[locale].collab.editReminderTitle
+                      : eventType === CalendarEventType.ANNIVERSARY
+                      ? locales[locale].collab.editAnniversaryTitle
+                      : locales[locale].collab.editEventTitle
+                  }
+                  className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary transition-all active:scale-95 cursor-pointer"
+                >
+                  <Pencil className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted" />
+                </button>
+              )}
 
-          {eventType === CalendarEventType.EVENT && !isOccEnded && (
-            isThisOccurrenceCancelled ? (
+              {eventType === CalendarEventType.EVENT && !isOccEnded && (
+                isThisOccurrenceCancelled ? (
+                  <button
+                    type="button"
+                    onClick={() => onRestore(event, currentOccDate)}
+                    title={getUiExt(locale).restoreEvent}
+                    className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-emerald-600 transition-all active:scale-95 cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onCancel(event, currentOccDate)}
+                    title={getUiExt(locale).cancelThisOccurrence}
+                    className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-amber-600 transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Ban className="w-4 h-4" />
+                  </button>
+                )
+              )}
+
               <button
                 type="button"
-                onClick={() => onRestore(event, currentOccDate)}
-                title={getUiExt(locale).restoreEvent}
-                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-emerald-600 transition-all active:scale-95 cursor-pointer"
+                onClick={() => onDelete(event, currentOccDate)}
+                title={getUiExt(locale).deleteEvent}
+                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-rose-50 dark:hover:bg-rose-950/40 text-circle-slate hover:text-rose-600 transition-all active:scale-95 cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4" />
+                <Trash2 className="w-4 h-4" />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onCancel(event, currentOccDate)}
-                title={getUiExt(locale).cancelThisOccurrence}
-                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-amber-600 transition-all active:scale-95 cursor-pointer"
-              >
-                <Ban className="w-4 h-4" />
-              </button>
-            )
+            </>
           )}
-
-          <button
-            type="button"
-            onClick={() => onDelete(event, currentOccDate)}
-            title={getUiExt(locale).deleteEvent}
-            className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-rose-50 dark:hover:bg-rose-950/40 text-circle-slate hover:text-rose-600 transition-all active:scale-95 cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
         </div>
       </div>
     </div>
@@ -529,13 +541,15 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 <Ban className="h-4 w-4 shrink-0" />
                 <span>Lịch hẹn này đã bị hủy trên lịch nhóm.</span>
               </div>
-              <button
-                type="button"
-                onClick={() => onRestore(event, currentOccDate)}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
-              >
-                Khôi phục
-              </button>
+              {canManageEvent && (
+                <button
+                  type="button"
+                  onClick={() => onRestore(event, currentOccDate)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
+                >
+                  Khôi phục
+                </button>
+              )}
             </div>
           )}
 

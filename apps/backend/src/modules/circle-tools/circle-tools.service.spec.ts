@@ -1304,10 +1304,10 @@ describe('CircleToolsService', () => {
       expect(res).toEqual({ success: true });
     });
 
-    it('should allow any circle member to update, cancel, and delete an event created by another member', async () => {
+    it('should forbid non-creator non-owner member and allow circle OWNER to update, cancel, and delete an event', async () => {
       const otherMember = { id: 'mem-2', circleId: 'circle-1', userId: 'user-2', role: 'MEMBER' };
+      const ownerMember = { id: 'mem-owner', circleId: 'circle-1', userId: 'user-owner', role: 'OWNER' };
       const futureStart = new Date(Date.now() + 86400000);
-      mockPrisma.circleMember.findUnique.mockResolvedValue(otherMember);
       mockPrisma.calendarEvent.findFirst.mockResolvedValue({
         id: 'event-1',
         circleId: 'circle-1',
@@ -1316,22 +1316,35 @@ describe('CircleToolsService', () => {
         startTime: futureStart,
         isCancelled: false,
       });
+
+      mockPrisma.circleMember.findUnique.mockResolvedValue(otherMember);
+      await expect(
+        service.updateCalendarEvent('circle-1', 'event-1', 'user-2', { eventTitle: 'Nope' }),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.cancelCalendarEvent('circle-1', 'event-1', 'user-2'),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.deleteCalendarEvent('circle-1', 'event-1', 'user-2'),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.circleMember.findUnique.mockResolvedValue(ownerMember);
       mockPrisma.calendarEvent.update.mockResolvedValue({
         id: 'event-1',
-        eventTitle: 'Updated by member',
+        eventTitle: 'Updated by owner',
         isCancelled: true,
       });
       mockPrisma.calendarEvent.delete.mockResolvedValue({ id: 'event-1' });
 
-      const updated = await service.updateCalendarEvent('circle-1', 'event-1', 'user-2', {
-        eventTitle: 'Updated by member',
+      const updated = await service.updateCalendarEvent('circle-1', 'event-1', 'user-owner', {
+        eventTitle: 'Updated by owner',
       });
-      expect(updated.eventTitle).toBe('Updated by member');
+      expect(updated.eventTitle).toBe('Updated by owner');
 
-      const cancelled = await service.cancelCalendarEvent('circle-1', 'event-1', 'user-2');
+      const cancelled = await service.cancelCalendarEvent('circle-1', 'event-1', 'user-owner');
       expect(cancelled.isCancelled).toBe(true);
 
-      const deleted = await service.deleteCalendarEvent('circle-1', 'event-1', 'user-2');
+      const deleted = await service.deleteCalendarEvent('circle-1', 'event-1', 'user-owner');
       expect(deleted).toEqual({ success: true });
     });
     it('should respond to event RSVP and broadcast socket event', async () => {
@@ -1496,6 +1509,7 @@ it('should throw BadRequestException if event has already started when respondin
       mockPrisma.calendarEvent.findFirst.mockResolvedValue({
         id: 'event-ongoing',
         circleId: 'circle-1',
+        createdById: 'mem-1',
         eventType: 'EVENT',
         startTime,
         endTime,

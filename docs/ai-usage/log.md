@@ -9613,3 +9613,33 @@
   - **Resolution / Fix:** Replaced with `getUiExt(locale).member`, `Avatar` `src` + numeric `size={20}`, and `colors.subtle`; verified 0 TypeScript errors across all workspaces.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0287: Restrict calendar edit, cancel, and delete to creator or Circle OWNER (#214)
+
+- **Date:** 2026-12-07 16:31:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Enforce that only the calendar item's creator or the Circle `OWNER` can edit, cancel, or delete calendar items across Backend, Web, Mobile, unit tests, and `COL-10` in the collaboration playbook.
+- **Prompt Summary:** User clarified that only the creator or the Circle owner should be allowed to delete, cancel, and edit calendar items.
+- **Files Affected:**
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (restored `assertCalendarEventEditor`, Web/Mobile `canManageEvent` guards, `COL-10` update, and unit tests).
+- **Human Modifications:** Product rule clarification (creator or Circle `OWNER` only).
+- **Verification Method:** `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`) and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 138/138 passed).
+- **Official Source Checked:** NestJS / React / React Native docs.
+- **Security & License Check:** No secrets; strict `ForbiddenException` (`403`) enforced for non-creator non-owner members.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Multi-edit match briefly added `assertCalendarEventEditor` into `respondEventRsvp` and duplicated it in `cancelCalendarEvent`, plus missing null-guard on `event` in `CircleEventDetailModal.tsx`.
+  - **Root Cause:** Matching two identical lines in `circle-tools.service.ts`.
+  - **Resolution / Fix:** Removed extra calls, added null-guard, and re-verified 138/138 Jest tests and 0 `tsc` errors across all apps.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213
