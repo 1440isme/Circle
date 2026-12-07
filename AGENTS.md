@@ -81,10 +81,10 @@ For `add-frontend-feature` and `add-mobile-screen`: the module playbook + cross-
 ## Quick Commands
 
 ```bash
-# Backend (apps/api)
-cd apps/api && npm install && npm run start:dev       # NestJS dev server on :4000
-cd apps/api && npx prisma migrate dev                 # Prisma migration
-cd apps/api && npm test                               # Jest unit tests
+# Backend (apps/backend)
+cd apps/backend && npm install && npm run start:dev       # NestJS dev server on :4000
+cd apps/backend && npx prisma migrate dev                 # Prisma migration
+cd apps/backend && npm test                               # Jest unit tests
 
 # Web & Integrated Admin (apps/web)
 cd apps/web && npm install && npm run dev             # Next.js on :3000 (Admin at /admin)

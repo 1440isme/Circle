@@ -6,7 +6,7 @@ Rules and guidelines on where code, types, tests, and documentation live in CIRC
 
 ## Code Placement Rules
 
-1. **Backend Code:** Strictly inside `apps/backend/src/` (or `apps/api/src/`). Domain code in `src/modules/<domain>/`.
+1. **Backend Code:** Strictly inside `apps/backend/src/`. Domain code in `src/modules/<domain>/`.
 2. **Web Code:** Inside `apps/web/src/`. Routes in `src/app/`, components in `src/components/`.
 3. **Mobile Code:** Inside `apps/mobile/app/` (routes) and `apps/mobile/src/` (components, services).
 4. **Shared Contracts:** Interfaces, DTO types, and socket event signatures in `packages/types/`.

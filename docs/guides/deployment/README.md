@@ -1,6 +1,6 @@
 # Production Deployment Guide
 
-Guide for deploying CIRCLE using Docker, Traefik reverse proxy, and cloud services.
+Guide for deploying CIRCLE using Docker and the Traefik reverse proxy.
 
 ---
 
@@ -8,9 +8,9 @@ Guide for deploying CIRCLE using Docker, Traefik reverse proxy, and cloud servic
 
 - **Host Server:** Ubuntu 22.04 LTS (VPS / Cloud VM).
 - **Reverse Proxy & SSL:** Traefik container managing Let's Encrypt certificates automatically.
-- **Database:** Neon Serverless PostgreSQL.
-- **Cache & Pub/Sub:** Upstash Redis.
-- **Object Storage:** Cloudflare R2.
+- **Database:** PostgreSQL 16, self-hosted as a Docker service (see `docker-compose.prod.yml`).
+- **Cache & Pub/Sub:** Redis 7, self-hosted as a Docker service.
+- **Media Storage & Delivery:** ImageKit (images and signed delivery) and Cloudinary (video).
 
 ---
 
