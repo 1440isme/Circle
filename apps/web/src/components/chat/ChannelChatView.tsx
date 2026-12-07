@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
 import { MessageSquare, Pin, Users, Hash, WifiOff, Phone, Video, Radio, PhoneCall, PhoneOff, Calendar, Search, X, Loader2, MoreVertical, Trash2, Volume2, VolumeX, ChevronRight } from 'lucide-react';
 import { MessageEntity, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, MessageType } from '@circle/types';
@@ -31,7 +31,7 @@ import {
 } from '../../hooks/use-chat-queries';
 import { useCircleMembersQuery, useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { useInitiateCallMutation, useJoinCallMutation } from '../../hooks/use-call-queries';
-import { subscribeSocketConnection, sendMessageRead, getSocket } from '../../lib/socket';
+import { subscribeSocketConnection, subscribeSocketReconnect, sendMessageRead, getSocket } from '../../lib/socket';
 import { MessageList } from './MessageList';
 import { apiRequest } from '../../lib/api';
 import { ChatComposer } from './ChatComposer';
@@ -47,6 +47,40 @@ interface ChannelChatViewProps {
   channelTopic?: string | null;
   circleId: string;
   initialTargetMessageId?: string | null;
+}
+
+interface PaginatedSearchPayload {
+  items?: MessageEntity[];
+  messages?: MessageEntity[];
+  nextCursor?: string | null;
+  hasMore?: boolean;
+  total?: number;
+}
+
+const SEARCH_DEBOUNCE_MS = 280;
+const TYPING_EMIT_THROTTLE_MS = 3000;
+
+function renderHighlightedSnippet(text: string | null | undefined, query: string): React.ReactNode {
+  if (!text) return '';
+  const trimmed = query.trim();
+  if (!trimmed) return text;
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${escaped})`, 'gi');
+  const parts = text.split(regex);
+  if (parts.length <= 1) return text;
+  const lowerQuery = trimmed.toLowerCase();
+  return parts.map((part, idx) =>
+    part.toLowerCase() === lowerQuery ? (
+      <mark
+        key={idx}
+        className="rounded bg-circle-primary/25 dark:bg-circle-dark-primary/30 px-0.5 text-inherit font-semibold"
+      >
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
 }
 
 export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
@@ -77,7 +111,29 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const [extraSearchPages, setExtraSearchPages] = useState<MessageEntity[]>([]);
+  const [extraSearchCursor, setExtraSearchCursor] = useState<string | null>(null);
+  const [extraSearchHasMore, setExtraSearchHasMore] = useState<boolean | null>(null);
+  const [isLoadingMoreSearch, setIsLoadingMoreSearch] = useState(false);
   const [isSocketConnected, setIsSocketConnected] = useState(true);
+  const lastMarkedReadRef = useRef<{ channelId: string; messageId: string } | null>(null);
+  const lastTypingEmitRef = useRef<number>(0);
+
+  // L2: Debounce message search input (280ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery.trim());
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Reset extra paginated search results whenever query or channel changes
+  useEffect(() => {
+    setExtraSearchPages([]);
+    setExtraSearchCursor(null);
+    setExtraSearchHasMore(null);
+  }, [debouncedSearchQuery, channelId]);
   const [jumpTarget, setJumpTarget] = useState<{ channelId: string; messageId: string } | null>(null);
   const notificationMessageId = useCircleStore((state) => state.notificationMessageId);
   const notificationChannelId = useCircleStore((state) => state.notificationChannelId);
@@ -139,7 +195,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   const soundEnabled = useSoundStore((s) => s.soundEnabled);
   const toggleSound = useSoundStore((s) => s.toggleSound);
 
-  const handleStartCall = async (callType: CallType) => {
+  const handleStartCall = useCallback(async (callType: CallType) => {
     try {
       stopIncomingCallChime();
       playRoomJoinSound();
@@ -151,11 +207,18 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     } catch (err: any) {
       console.error('Error starting call:', err);
     }
-  };
+  }, [circleId, initiateCallMutation, setActiveCallStageSession]);
 
   useEffect(() => {
     const unsub = subscribeSocketConnection((connected) => {
       setIsSocketConnected(connected);
+    });
+
+    // C2: Backfill missed messages & pins on successful socket reconnect
+    const unsubReconnect = subscribeSocketReconnect(() => {
+      if (!channelId) return;
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
     });
 
     const socket = getSocket();
@@ -193,35 +256,71 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
         }
       };
 
+      // D3: Targeted patch for poll-voted / poll-closed without full-cache page mapping or repeated JSON.parse
       const handlePollVoted = (poll: any) => {
-        if (!poll?.id || !channelId) return;
-        queryClient.setQueryData(CHAT_KEYS.messages(channelId), (oldData: any) => {
-          if (!oldData?.pages) return oldData;
-          let targetMsg: any = null;
-          const newPages = oldData.pages.map((page: any) => {
-            const filtered = page.messages.filter((m: any) => {
-              if (m.content?.startsWith('[GROUP_POLL]:')) {
+        const pollId = poll?.id;
+        if (!pollId || !channelId) return;
+        queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
+          CHAT_KEYS.messages(channelId),
+          (oldData) => {
+            if (!oldData?.pages?.length) return oldData;
+
+            let foundPageIdx = -1;
+            let foundMsgIdx = -1;
+            for (let p = 0; p < oldData.pages.length; p++) {
+              const pageMessages = oldData.pages[p].messages;
+              for (let mIdx = 0; mIdx < pageMessages.length; mIdx++) {
+                const content = pageMessages[mIdx].content;
+                if (!content || !content.startsWith('[GROUP_POLL]:') || !content.includes(pollId)) {
+                  continue;
+                }
                 try {
-                  const data = JSON.parse(m.content.replace('[GROUP_POLL]:', ''));
-                  if (data?.pollId === poll.id) {
-                    targetMsg = {
-                      ...m,
-                      sentAt: new Date().toISOString(),
-                      createdAt: new Date().toISOString(),
-                    };
-                    return false; // remove older location!
+                  const parsed = JSON.parse(content.slice('[GROUP_POLL]:'.length));
+                  if (parsed?.pollId === pollId) {
+                    foundPageIdx = p;
+                    foundMsgIdx = mIdx;
+                    break;
                   }
-                } catch {}
+                } catch {
+                  // ignore malformed poll payload
+                }
               }
-              return true;
-            });
-            return { ...page, messages: filtered };
-          });
-          if (targetMsg && newPages.length > 0) {
-            newPages[newPages.length - 1].messages.push(targetMsg);
-          }
-          return { ...oldData, pages: newPages };
-        });
+              if (foundPageIdx !== -1) break;
+            }
+
+            if (foundPageIdx === -1 || foundMsgIdx === -1) return oldData;
+
+            const nowIso = new Date().toISOString();
+            const sourcePage = oldData.pages[foundPageIdx];
+            const updatedMsg: MessageEntity = {
+              ...sourcePage.messages[foundMsgIdx],
+              sentAt: nowIso,
+              updatedAt: nowIso,
+            };
+
+            const nextPages = oldData.pages.slice();
+            const destPageIdx = nextPages.length - 1;
+
+            if (foundPageIdx === destPageIdx) {
+              const nextMessages = sourcePage.messages.slice();
+              nextMessages.splice(foundMsgIdx, 1);
+              nextMessages.push(updatedMsg);
+              nextPages[foundPageIdx] = { ...sourcePage, messages: nextMessages };
+            } else {
+              const nextSourceMessages = sourcePage.messages.slice();
+              nextSourceMessages.splice(foundMsgIdx, 1);
+              nextPages[foundPageIdx] = { ...sourcePage, messages: nextSourceMessages };
+
+              const destPage = nextPages[destPageIdx];
+              nextPages[destPageIdx] = {
+                ...destPage,
+                messages: [...destPage.messages, updatedMsg],
+              };
+            }
+
+            return { ...oldData, pages: nextPages };
+          },
+        );
       };
 
       socket.on('call:incoming', handleIncomingCall);
@@ -233,6 +332,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
 
       return () => {
         unsub();
+        unsubReconnect();
         socket.off('call:incoming', handleIncomingCall);
         socket.off('call:ended', handleCallEnded);
         socket.off('circle:theme_updated', handleThemeUpdated);
@@ -242,7 +342,10 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       };
     }
 
-    return unsub;
+    return () => {
+      unsub();
+      unsubReconnect();
+    };
   }, [circleId, user?.id, activeCircle, setActiveCircle, channelId, queryClient]);
 
   // Queries & Mutations
@@ -265,7 +368,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   });
   const displayedMessages = needsHistory && history.data ? history.data.messages : messages;
 
-  // Mark latest unread message as read when channel is viewed or updated
+  // D3: Mark latest unread message as read with O(1)-amortized reverse scan & targeted single-page patch
   useEffect(() => {
     if (!channelId || !circleId || messages.length === 0 || !user?.id) return;
 
@@ -274,48 +377,70 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       if (stored === 'false') return;
     } catch {}
 
-    const unreadMessages = messages.filter((m) => {
+    let latestUnread: MessageEntity | null = null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
       const senderUserId = m.sender?.user?.id || m.sender?.userId;
-      if (senderUserId === user.id || m.memberId === 'optimistic_me') return false;
+      if (senderUserId === user.id || m.memberId === 'optimistic_me') continue;
       const alreadyRead = (m.readers || []).some((r) => r.userId === user.id);
-      return !alreadyRead;
-    });
-
-    if (unreadMessages.length > 0) {
-      const latestUnread = unreadMessages[unreadMessages.length - 1];
-      sendMessageRead(channelId, latestUnread.id);
-
-      // Optimistically add current user as reader to latestUnread immediately
-      const currentReader = {
-        userId: user.id,
-        displayName: user.profile?.displayName || (user as any).displayName || user.email?.split('@')[0] || 'Me',
-        avatarUrl: user.profile?.avatarUrl || (user as any).avatarUrl || null,
-        readAt: new Date().toISOString(),
-      };
-
-      queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
-        CHAT_KEYS.messages(channelId),
-        (oldData) => {
-          if (!oldData) return oldData;
-          return {
-            ...oldData,
-            pages: oldData.pages.map((page) => ({
-              ...page,
-              messages: page.messages.map((m) => {
-                if (m.id !== latestUnread.id) return m;
-                const existing = m.readers || [];
-                if (existing.some((r) => r.userId === user.id)) return m;
-                return {
-                  ...m,
-                  readers: [...existing, currentReader],
-                };
-              }),
-            })),
-          };
-        },
-      );
+      if (!alreadyRead) {
+        latestUnread = m;
+      }
+      break;
     }
-  }, [channelId, circleId, messages, user?.id, queryClient]);
+
+    if (!latestUnread) return;
+    if (
+      lastMarkedReadRef.current?.channelId === channelId &&
+      lastMarkedReadRef.current?.messageId === latestUnread.id
+    ) {
+      return;
+    }
+
+    const targetId = latestUnread.id;
+    lastMarkedReadRef.current = { channelId, messageId: targetId };
+    sendMessageRead(channelId, targetId);
+
+    const currentReader = {
+      userId: user.id,
+      displayName: user.profile?.displayName || (user as any).displayName || user.email?.split('@')[0] || 'Me',
+      avatarUrl: user.profile?.avatarUrl || (user as any).avatarUrl || null,
+      readAt: new Date().toISOString(),
+    };
+
+    queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
+      CHAT_KEYS.messages(channelId),
+      (oldData) => {
+        if (!oldData?.pages?.length) return oldData;
+
+        let targetPageIdx = -1;
+        let targetMsgIdx = -1;
+        for (let p = 0; p < oldData.pages.length; p++) {
+          const idx = oldData.pages[p].messages.findIndex((m) => m.id === targetId);
+          if (idx !== -1) {
+            targetPageIdx = p;
+            targetMsgIdx = idx;
+            break;
+          }
+        }
+        if (targetPageIdx === -1 || targetMsgIdx === -1) return oldData;
+
+        const targetPage = oldData.pages[targetPageIdx];
+        const targetMsg = targetPage.messages[targetMsgIdx];
+        const existing = targetMsg.readers || [];
+        if (existing.some((r) => r.userId === user.id)) return oldData;
+
+        const nextMessages = targetPage.messages.slice();
+        nextMessages[targetMsgIdx] = {
+          ...targetMsg,
+          readers: [...existing, currentReader],
+        };
+        const nextPages = oldData.pages.slice();
+        nextPages[targetPageIdx] = { ...targetPage, messages: nextMessages };
+        return { ...oldData, pages: nextPages };
+      },
+    );
+  }, [channelId, circleId, messages, user?.id, user?.profile?.displayName, user?.profile?.avatarUrl, user?.email, queryClient]);
 
   const sendMessageMutation = useSendMessageMutation(channelId);
   const editMessageMutation = useEditMessageMutation(channelId);
@@ -327,23 +452,72 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   const { typingUsers, reportTyping } = useChannelTyping(channelId);
   const { data: searchResults, isLoading: isSearching } = useSearchMessagesQuery(
     isSearchOpen ? channelId : null,
-    searchQuery,
+    debouncedSearchQuery,
   );
 
-  const handleReply = (message: MessageEntity) => {
+  const normalizedSearch = useMemo(() => {
+    const payload = searchResults as PaginatedSearchPayload | undefined;
+    const baseItems = payload?.items ?? payload?.messages ?? [];
+    const seen = new Set<string>();
+    const combined: MessageEntity[] = [];
+    for (const m of [...baseItems, ...extraSearchPages]) {
+      if (isSpecialSystemMessage(m)) continue;
+      if (seen.has(m.id)) continue;
+      seen.add(m.id);
+      combined.push(m);
+    }
+    const nextCursor = extraSearchHasMore !== null ? extraSearchCursor : (payload?.nextCursor ?? null);
+    const hasMore =
+      extraSearchHasMore !== null
+        ? extraSearchHasMore
+        : Boolean(payload?.hasMore && payload?.nextCursor);
+    return {
+      items: combined,
+      nextCursor,
+      hasMore,
+      total: payload?.total ?? combined.length,
+    };
+  }, [searchResults, extraSearchPages, extraSearchCursor, extraSearchHasMore]);
+
+  const handleLoadMoreSearch = useCallback(async () => {
+    if (!channelId || !debouncedSearchQuery || !normalizedSearch.nextCursor || isLoadingMoreSearch) {
+      return;
+    }
+    setIsLoadingMoreSearch(true);
+    try {
+      const res = await apiRequest<PaginatedSearchPayload>(
+        `/channels/${channelId}/messages/search?q=${encodeURIComponent(debouncedSearchQuery)}&cursor=${encodeURIComponent(normalizedSearch.nextCursor)}`,
+      );
+      const data = res.data;
+      const nextItems = data?.items ?? data?.messages ?? [];
+      setExtraSearchPages((prev) => [...prev, ...nextItems]);
+      const nextCur = data?.nextCursor ?? null;
+      setExtraSearchCursor(nextCur);
+      setExtraSearchHasMore(Boolean(data?.hasMore && nextCur));
+    } catch {
+      setExtraSearchHasMore(false);
+    } finally {
+      setIsLoadingMoreSearch(false);
+    }
+  }, [channelId, debouncedSearchQuery, normalizedSearch.nextCursor, isLoadingMoreSearch]);
+
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+
+  const handleReply = useCallback((message: MessageEntity) => {
     if (isSpecialSystemMessage(message)) return;
     setReplyingMessage(message);
     setEditingMessage(null);
-  };
+  }, []);
 
-  const handleEdit = (message: MessageEntity) => {
+  const handleEdit = useCallback((message: MessageEntity) => {
     setEditingMessage(message);
     setReplyingMessage(null);
-  };
+  }, []);
 
-  const handleRecall = (messageId: string) => {
+  const handleRecall = useCallback((messageId: string) => {
     setPendingRecallId(messageId);
-  };
+  }, []);
 
   const handleConfirmRecall = async () => {
     if (!pendingRecallId) return;
@@ -369,18 +543,18 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     setEditingMessage(null);
   };
 
-  const handleReact = (messageId: string, emoji: string) => {
+  const handleReact = useCallback((messageId: string, emoji: string) => {
     playReactionPopSound();
     reactMessageMutation.mutate({ messageId, emoji });
-  };
+  }, [reactMessageMutation]);
 
-  const handleTogglePin = (messageId: string, isPinned: boolean) => {
-    const targetMsg = messages.find((m) => m.id === messageId);
+  const handleTogglePin = useCallback((messageId: string, isPinned: boolean) => {
+    const targetMsg = messagesRef.current.find((m) => m.id === messageId);
     if (targetMsg?.content?.startsWith('[CALL_SUMMARY]:')) return;
     pinMessageMutation.mutate({ messageId, isPinned });
-  };
+  }, [pinMessageMutation]);
 
-  const handleRetry = (msg: MessageEntity) => {
+  const handleRetry = useCallback((msg: MessageEntity) => {
     sendMessageMutation.mutate({
       content: msg.content || undefined,
       type: msg.type,
@@ -390,9 +564,9 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       replyToId: msg.replyToId || undefined,
       tempId: msg.tempId || msg.id,
     });
-  };
+  }, [sendMessageMutation]);
 
-  const handleSendIcebreaker = async (text: string) => {
+  const handleSendIcebreaker = useCallback(async (text: string) => {
     try {
       await sendMessageMutation.mutateAsync({
         content: text,
@@ -401,7 +575,19 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     } catch (err) {
       console.error('Failed to send icebreaker:', err);
     }
-  };
+  }, [sendMessageMutation]);
+
+  const handleJumpToMessage = useCallback((messageId: string) => {
+    setJumpTarget({ channelId, messageId });
+  }, [channelId]);
+
+  const handleLoadEarlier = useCallback(() => {
+    void fetchNextPage();
+  }, [fetchNextPage]);
+
+  const handleStartCallFromBubble = useCallback((type: 'AUDIO' | 'VIDEO') => {
+    void handleStartCall(type as CallType);
+  }, [handleStartCall]);
 
   // Locally hidden messages ("Xóa phía tôi" - CHT-11)
   const hiddenMessagesKey = user?.id ? hiddenMessagesStorageKey(channelId, user.id) : null;
@@ -418,14 +604,14 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     ? getPinnedMessagePreview(latestPinnedMessage, t, hiddenMessageIds.has(latestPinnedMessage.id))
     : '';
 
-  const handleDeleteForMe = (messageId: string) => {
+  const handleDeleteForMe = useCallback((messageId: string) => {
     if (!hiddenMessagesKey) return;
     try {
       hideLocally(hiddenMessagesKey, messageId);
     } catch {
       setChatError(t.common.error);
     }
-  };
+  }, [hiddenMessagesKey, hideLocally, t.common.error]);
 
   const visibleMessages = React.useMemo(() => {
     const unhidden = displayedMessages.filter((m) => !hiddenMessageIds.has(m.id));
@@ -610,16 +796,14 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
             {/* Search Results Dropdown */}
             {searchQuery.trim() && (
               <div className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface shadow-lg p-1.5">
-                {isSearching ? (
+                {isSearching || searchQuery.trim() !== debouncedSearchQuery ? (
                   <div className="flex items-center justify-center py-4 text-xs text-circle-slate dark:text-circle-dark-muted gap-2">
                     <Loader2 className="h-4 w-4 animate-spin text-circle-primary" />
                     <span>{t.chat.searchingMessage}</span>
                   </div>
-                ) : searchResults && searchResults.messages.filter((m) => !isSpecialSystemMessage(m)).length > 0 ? (
+                ) : normalizedSearch.items.length > 0 ? (
                   <div className="flex flex-col gap-1">
-                    {searchResults.messages
-                      .filter((m) => !isSpecialSystemMessage(m))
-                      .map((msg) => (
+                    {normalizedSearch.items.map((msg) => (
                       <button
                         key={msg.id}
                         type="button"
@@ -630,19 +814,37 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                         }}
                         className="w-full flex flex-col items-start gap-1 p-2 rounded-lg hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors text-left"
                       >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="text-[11px] font-bold text-circle-charcoal dark:text-white">
+                        <div className="flex items-center justify-between gap-2 w-full">
+                          <span className="text-[11px] font-bold text-circle-charcoal dark:text-white truncate">
                             {msg.sender?.nickname || msg.sender?.user?.profile?.displayName || (msg.sender as any)?.email || t.chat.defaultMemberName}
                           </span>
-                          <span className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
-                            {new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          <span className="text-[10px] text-circle-slate dark:text-circle-dark-muted shrink-0">
+                            {new Date(msg.sentAt).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: false,
+                            })}
                           </span>
                         </div>
-                        <p className="text-xs text-circle-charcoal dark:text-circle-dark-text line-clamp-1">
-                          {msg.content}
+                        <p className="text-xs text-circle-charcoal dark:text-circle-dark-text line-clamp-2">
+                          {renderHighlightedSnippet(msg.content, debouncedSearchQuery)}
                         </p>
                       </button>
                     ))}
+                    {normalizedSearch.hasMore && (
+                      <button
+                        type="button"
+                        onClick={handleLoadMoreSearch}
+                        disabled={isLoadingMoreSearch}
+                        className="mt-1 w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold text-circle-sage dark:text-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors disabled:opacity-60"
+                      >
+                        {isLoadingMoreSearch && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        <span>{t.notificationsCenter.loadMore}</span>
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="py-4 text-center text-xs text-circle-slate dark:text-circle-dark-muted">
@@ -681,10 +883,10 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
           isLoading={isLoadingMessages || (needsHistory && history.isLoading)}
           targetMessageId={targetMessageId}
           isHistoryContext={needsHistory && Boolean(history.data)}
-          onJumpToMessage={(messageId) => setJumpTarget({ channelId, messageId })}
+          onJumpToMessage={handleJumpToMessage}
           hasMore={hasNextPage && !needsHistory}
           isFetchingNextPage={isFetchingNextPage}
-          onLoadEarlier={() => fetchNextPage()}
+          onLoadEarlier={handleLoadEarlier}
           onReply={handleReply}
           onEdit={handleEdit}
           onRecall={handleRecall}
@@ -692,7 +894,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
           onReact={handleReact}
           onTogglePin={handleTogglePin}
           onRetry={handleRetry}
-          onStartCall={(type) => handleStartCall(type as CallType)}
+          onStartCall={handleStartCallFromBubble}
           circleName={circleDetail?.name || activeCircle?.name}
           circleDescription={(circleDetail as any)?.description || (activeCircle as any)?.description}
           onSendIcebreaker={handleSendIcebreaker}
@@ -725,6 +927,13 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
               const stored = localStorage.getItem(`circle_${circleId}_typing_indicator`);
               if (stored === 'false') return;
             } catch {}
+            if (isTyping) {
+              const now = Date.now();
+              if (now - lastTypingEmitRef.current < TYPING_EMIT_THROTTLE_MS) return;
+              lastTypingEmitRef.current = now;
+            } else {
+              lastTypingEmitRef.current = 0;
+            }
             reportTyping(isTyping, user?.profile?.displayName || user?.email);
           }}
         />
@@ -738,8 +947,8 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
         isLoading={isLoadingPins}
         onUnpin={(messageId) => handleTogglePin(messageId, true)}
         onJumpToMessage={(messageId) => {
-          const el = document.getElementById(`message-${messageId}`);
-          el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setIsPinnedModalOpen(false);
+          setJumpTarget({ channelId, messageId });
         }}
       />
 

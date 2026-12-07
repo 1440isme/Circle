@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useMemo, useState, useCallback } from 'react';
 import { Hash, ArrowUpCircle } from 'lucide-react';
 import { MessageEntity, MemberRole } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
@@ -41,6 +41,100 @@ interface MessageCluster {
   messages: MessageEntity[];
 }
 
+type VirtualListItem =
+  | {
+      kind: 'date';
+      key: string;
+      date: string;
+      estimatedHeight: number;
+    }
+  | {
+      kind: 'cluster';
+      key: string;
+      date: string;
+      cluster: MessageCluster;
+      isCalendarCluster: boolean;
+      estimatedHeight: number;
+    };
+
+const OVERSCAN_PX = 600;
+const INITIAL_WINDOW_SIZE = 30;
+const VIRTUALIZATION_THRESHOLD = 40;
+const DATE_DIVIDER_ESTIMATED_HEIGHT = 52;
+const CLUSTER_BASE_HEIGHT = 36;
+const MESSAGE_ESTIMATED_HEIGHT = 54;
+const STANDALONE_CARD_ESTIMATED_HEIGHT = 220;
+
+const isStandaloneCardContent = (content?: string | null): boolean =>
+  Boolean(
+    content?.startsWith('[CALENDAR_EVENT]:') ||
+      content?.startsWith('[LIVE_WHEEL]:') ||
+      content?.startsWith('[GROUP_POLL]:') ||
+      content?.startsWith('[PLANNING_SHEET]:'),
+  );
+
+const isMessageByCurrentUser = (msg: MessageEntity, currentUserId?: string): boolean => {
+  const senderUserId = msg.sender?.user?.id || msg.sender?.userId || msg.memberId || '';
+  return Boolean(
+    (currentUserId &&
+      (senderUserId === currentUserId ||
+        msg.memberId === currentUserId ||
+        msg.sender?.user?.id === currentUserId)) ||
+      msg.memberId === 'optimistic_me' ||
+      msg.status === 'SENDING' ||
+      msg.tempId,
+  );
+};
+
+interface MeasuredRowProps {
+  itemKey: string;
+  onMeasure: (key: string, height: number) => void;
+  children: React.ReactNode;
+}
+
+const MeasuredRow: React.FC<MeasuredRowProps> = React.memo(({ itemKey, onMeasure, children }) => {
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const el = rowRef.current;
+    if (!el) return;
+
+    const report = () => {
+      const h = el.getBoundingClientRect().height;
+      if (h > 0) onMeasure(itemKey, h);
+    };
+
+    report();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(report);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [itemKey, onMeasure]);
+
+  return (
+    <div ref={rowRef} className="pb-3">
+      {children}
+    </div>
+  );
+});
+
+MeasuredRow.displayName = 'MeasuredRow';
+
+function findStartIndex(offsets: number[], targetOffset: number): number {
+  let lo = 0;
+  let hi = offsets.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (offsets[mid + 1] <= targetOffset) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
 export const MessageList: React.FC<MessageListProps> = ({
   messages,
   hasPinnedBar,
@@ -61,280 +155,478 @@ export const MessageList: React.FC<MessageListProps> = ({
   onJumpToMessage,
   onStartCall,
   circleName,
-  circleDescription,
   onSendIcebreaker,
 }) => {
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [highlightedMessageId, setHighlightedMessageId] = React.useState<string | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const targetPollId = useCircleStore((s) => s.targetPollId);
   const setTargetPollId = useCircleStore((s) => s.setTargetPollId);
 
-  // Auto-follow and smooth scroll to target poll from Column 3
-  useEffect(() => {
-    if (!targetPollId) return;
+  // Virtualizer measurement & viewport state
+  const heightsRef = useRef<Map<string, number>>(new Map());
+  const [measureVersion, setMeasureVersion] = useState(0);
+  const measureRafRef = useRef<number | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const scrollRafRef = useRef<number | null>(null);
+  const isNearBottomRef = useRef(true);
 
-    let attempts = 0;
-    const interval = setInterval(() => {
-      attempts++;
-      const el = document.getElementById(`message-poll-${targetPollId}`);
-      if (el) {
-        clearInterval(interval);
-        const container = containerRef.current || (el.closest('.overflow-y-auto') as HTMLElement);
-        if (container) {
-          let offset = 0;
-          let curr: HTMLElement | null = el;
-          while (curr && curr !== container) {
-            offset += curr.offsetTop;
-            curr = curr.offsetParent as HTMLElement;
-          }
-          const targetScrollTop = offset - (container.clientHeight / 2) + (el.clientHeight / 2);
-          container.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' });
-        } else {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-        el.classList.add('ring-2', 'ring-circle-primary', 'shadow-lg', 'transition-all');
-        setTimeout(() => {
-          el.classList.remove('ring-2', 'ring-circle-primary', 'shadow-lg');
-          setTargetPollId(null);
-        }, 2500);
-      } else if (attempts >= 15) {
-        clearInterval(interval);
-        setTargetPollId(null);
-      }
-    }, 100);
-
-    return () => clearInterval(interval);
-  }, [targetPollId, messages, setTargetPollId]);
-
-  const scrollToTargetElement = (el: HTMLElement, targetId: string) => {
-    const container = containerRef.current || (el.closest('.overflow-y-auto') as HTMLElement);
-    if (container) {
-      let offset = 0;
-      let curr: HTMLElement | null = el;
-      while (curr && curr !== container) {
-        offset += curr.offsetTop;
-        curr = curr.offsetParent as HTMLElement;
-      }
-      const targetScrollTop = offset - (container.clientHeight / 2) + (el.clientHeight / 2);
-      container.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' });
-    } else {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    setHighlightedMessageId(targetId);
-    setTimeout(() => {
-      setHighlightedMessageId((curr) => (curr === targetId ? null : curr));
-    }, 2500);
-  };
-
-  const handleJumpToMessage = (targetId: string) => {
-    if (!targetId) return;
-    const element = document.getElementById(`message-${targetId}`);
-    if (element) {
-      scrollToTargetElement(element, targetId);
-    } else if (onJumpToMessage) {
-      onJumpToMessage(targetId);
-    }
-  };
-
-  const hasTarget = messages.some((message) => message.id === targetMessageId);
-  useEffect(() => {
-    if (!targetMessageId) return;
-
-    let attempts = 0;
-    const interval = setInterval(() => {
-      attempts++;
-      const el = document.getElementById(`message-${targetMessageId}`);
-      if (el) {
-        clearInterval(interval);
-        scrollToTargetElement(el, targetMessageId);
-      } else if (attempts >= 30) {
-        clearInterval(interval);
-      }
-    }, 80);
-
-    return () => clearInterval(interval);
-  }, [targetMessageId, messages]);
-
-  const lastMessage = messages.length > 0 ? messages[messages.length - 1] : null;
-  const lastMessageId = lastMessage ? lastMessage.id : null;
-  const lastMessageByMeId = [...messages]
-    .reverse()
-    .find((m) =>
-      Boolean(
-        (currentUserId &&
-          (m.sender?.user?.id === currentUserId ||
-            m.sender?.userId === currentUserId ||
-            m.memberId === currentUserId)) ||
-          m.memberId === 'optimistic_me' ||
-          m.status === 'SENDING' ||
-          m.tempId,
-      ),
-    )?.id;
-  const prevLastMessageIdRef = useRef<string | null>(null);
-  const isFirstRenderRef = useRef<boolean>(true);
-
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
-    if (containerRef.current) {
-      containerRef.current.scrollTo({
-        top: containerRef.current.scrollHeight,
-        behavior,
+  const handleMeasure = useCallback((key: string, height: number) => {
+    const prev = heightsRef.current.get(key);
+    if (prev !== undefined && Math.abs(prev - height) < 1) return;
+    heightsRef.current.set(key, height);
+    if (measureRafRef.current === null) {
+      measureRafRef.current = requestAnimationFrame(() => {
+        measureRafRef.current = null;
+        setMeasureVersion((v) => v + 1);
       });
     }
-  };
+  }, []);
 
-  // Auto-scroll to bottom on first render or when a new message is appended at the bottom
   useEffect(() => {
-    if (messages.length === 0 || isHistoryContext || hasTarget || Boolean(targetMessageId)) return;
+    return () => {
+      if (measureRafRef.current !== null) cancelAnimationFrame(measureRafRef.current);
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
 
-    const lastMsg = messages[messages.length - 1];
-    const isSenderMe = Boolean(
-      (currentUserId &&
-        (lastMsg.sender?.user?.id === currentUserId ||
-          lastMsg.sender?.userId === currentUserId ||
-          lastMsg.memberId === currentUserId)) ||
-        lastMsg.memberId === 'optimistic_me' ||
-        lastMsg.status === 'SENDING' ||
-        lastMsg.tempId,
-    );
+  // Track viewport size with ResizeObserver
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
 
-    if (isFirstRenderRef.current) {
-      setTimeout(() => scrollToBottom('auto'), 60);
-      isFirstRenderRef.current = false;
+    const updateSize = () => setViewportHeight(el.clientHeight);
+    updateSize();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // O(n) grouped messages, clusters, flat virtual items, and lookup maps (D2)
+  const {
+    flatItems,
+    messageById,
+    messageIndexMap,
+    pollIndexMap,
+    pollMessageIdMap,
+    lastMessage,
+    lastMessageId,
+    lastMessageByMeId,
+  } = useMemo(() => {
+    const today = new Date();
+    const todayStr = today.toDateString();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toDateString();
+    const localeCode = locale === 'vi' ? 'vi-VN' : 'en-US';
+
+    const getDateLabel = (dateStr: string): string => {
+      const msgDate = new Date(dateStr);
+      const ds = msgDate.toDateString();
+      if (ds === todayStr) return t.chat.today;
+      if (ds === yesterdayStr) return t.chat.yesterday;
+      return msgDate.toLocaleDateString(localeCode, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    };
+
+    const byId = new Map<string, MessageEntity>();
+    const groupMap = new Map<string, MessageEntity[]>();
+    let latestByMeId: string | null = null;
+
+    for (let i = 0; i < messages.length; i++) {
+      const msg = messages[i];
+      byId.set(msg.id, msg);
+      if (isMessageByCurrentUser(msg, currentUserId)) {
+        latestByMeId = msg.id;
+      }
+      const dateLabel = getDateLabel(msg.sentAt);
+      const bucket = groupMap.get(dateLabel);
+      if (bucket) {
+        bucket.push(msg);
+      } else {
+        groupMap.set(dateLabel, [msg]);
+      }
+    }
+
+    const items: VirtualListItem[] = [];
+    const msgIdxMap = new Map<string, number>();
+    const pIdxMap = new Map<string, number>();
+    const pMsgIdMap = new Map<string, string>();
+
+    groupMap.forEach((groupItems, dateLabel) => {
+      items.push({
+        kind: 'date',
+        key: `date-${dateLabel}`,
+        date: dateLabel,
+        estimatedHeight: DATE_DIVIDER_ESTIMATED_HEIGHT,
+      });
+
+      let currentCluster: MessageCluster | null = null;
+
+      const pushCluster = (cluster: MessageCluster) => {
+        const isCalendarCluster =
+          cluster.messages.length === 1 && isStandaloneCardContent(cluster.messages[0].content);
+        const firstMsgId = cluster.messages[0].id;
+        const itemIndex = items.length;
+
+        const estimatedHeight = isCalendarCluster
+          ? STANDALONE_CARD_ESTIMATED_HEIGHT
+          : CLUSTER_BASE_HEIGHT + cluster.messages.length * MESSAGE_ESTIMATED_HEIGHT;
+
+        items.push({
+          kind: 'cluster',
+          key: `cluster-${dateLabel}-${firstMsgId}`,
+          date: dateLabel,
+          cluster,
+          isCalendarCluster,
+          estimatedHeight,
+        });
+
+        for (let j = 0; j < cluster.messages.length; j++) {
+          const m = cluster.messages[j];
+          msgIdxMap.set(m.id, itemIndex);
+          if (m.content?.startsWith('[GROUP_POLL]:')) {
+            try {
+              const parsed = JSON.parse(m.content.slice('[GROUP_POLL]:'.length));
+              if (parsed?.pollId) {
+                pIdxMap.set(parsed.pollId, itemIndex);
+                pMsgIdMap.set(parsed.pollId, m.id);
+              }
+            } catch {
+              // ignore malformed poll payload
+            }
+          }
+        }
+      };
+
+      for (let i = 0; i < groupItems.length; i++) {
+        const msg = groupItems[i];
+        const senderUserId = msg.sender?.user?.id || msg.sender?.userId || msg.memberId || '';
+        const isSenderMe = isMessageByCurrentUser(msg, currentUserId);
+        const senderName =
+          msg.sender?.nickname ||
+          msg.sender?.user?.profile?.displayName ||
+          msg.sender?.user?.email?.split('@')[0] ||
+          t.auth.guest;
+        const senderAvatarUrl = msg.sender?.user?.profile?.avatarUrl;
+        const senderRole = msg.sender?.role;
+
+        const msgTime = new Date(msg.sentAt).getTime();
+        const prevMsg = currentCluster?.messages[currentCluster.messages.length - 1];
+        const prevMsgTime = prevMsg ? new Date(prevMsg.sentAt).getTime() : 0;
+        const isWithin3Min = msgTime - prevMsgTime < 3 * 60 * 1000;
+        const isCard = isStandaloneCardContent(msg.content);
+        const prevIsCard = isStandaloneCardContent(prevMsg?.content);
+
+        if (
+          !isCard &&
+          !prevIsCard &&
+          currentCluster &&
+          currentCluster.senderUserId === senderUserId &&
+          currentCluster.isSenderMe === isSenderMe &&
+          isWithin3Min
+        ) {
+          currentCluster.messages.push(msg);
+        } else {
+          if (currentCluster) {
+            pushCluster(currentCluster);
+          }
+          currentCluster = {
+            senderUserId,
+            senderName,
+            senderAvatarUrl,
+            senderRole,
+            isSenderMe,
+            messages: [msg],
+          };
+        }
+      }
+
+      if (currentCluster) {
+        pushCluster(currentCluster);
+      }
+    });
+
+    const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+    return {
+      flatItems: items,
+      messageById: byId,
+      messageIndexMap: msgIdxMap,
+      pollIndexMap: pIdxMap,
+      pollMessageIdMap: pMsgIdMap,
+      lastMessage: lastMsg,
+      lastMessageId: lastMsg ? lastMsg.id : null,
+      lastMessageByMeId: latestByMeId,
+    };
+  }, [messages, currentUserId, locale, t.chat.today, t.chat.yesterday, t.auth.guest]);
+
+  // Prefix-sum offsets for virtualized windowing
+  const { offsets, totalHeight } = useMemo(() => {
+    const out = new Array<number>(flatItems.length + 1);
+    out[0] = 0;
+    const heights = heightsRef.current;
+    for (let i = 0; i < flatItems.length; i++) {
+      const item = flatItems[i];
+      const h = heights.get(item.key) ?? item.estimatedHeight;
+      out[i + 1] = out[i] + h;
+    }
+    return { offsets: out, totalHeight: out[flatItems.length] };
+    // measureVersion triggers recomputation when ResizeObserver records actual heights
+  }, [flatItems, measureVersion]);
+
+  const shouldVirtualize = flatItems.length > VIRTUALIZATION_THRESHOLD;
+
+  const { startIndex, endIndex } = useMemo(() => {
+    if (!shouldVirtualize || flatItems.length === 0) {
+      return { startIndex: 0, endIndex: Math.max(0, flatItems.length - 1) };
+    }
+    if (viewportHeight <= 0) {
+      if (targetMessageId) {
+        const targetIdx = messageIndexMap.get(targetMessageId);
+        if (targetIdx !== undefined) {
+          return {
+            startIndex: Math.max(0, targetIdx - 12),
+            endIndex: Math.min(flatItems.length - 1, targetIdx + 12),
+          };
+        }
+      }
+      return {
+        startIndex: Math.max(0, flatItems.length - INITIAL_WINDOW_SIZE),
+        endIndex: flatItems.length - 1,
+      };
+    }
+
+    const minOffset = Math.max(0, scrollTop - OVERSCAN_PX);
+    const maxOffset = scrollTop + viewportHeight + OVERSCAN_PX;
+    const start = findStartIndex(offsets, minOffset);
+    let end = start;
+    while (end < flatItems.length - 1 && offsets[end + 1] < maxOffset) {
+      end++;
+    }
+    return { startIndex: start, endIndex: end };
+  }, [shouldVirtualize, flatItems.length, viewportHeight, scrollTop, offsets, targetMessageId, messageIndexMap]);
+
+  const topSpacerHeight = shouldVirtualize && flatItems.length > 0 ? offsets[startIndex] : 0;
+  const bottomSpacerHeight =
+    shouldVirtualize && flatItems.length > 0
+      ? Math.max(0, totalHeight - offsets[endIndex + 1])
+      : 0;
+
+  const triggerHighlight = useCallback((messageId: string) => {
+    setHighlightedMessageId(messageId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedMessageId((curr) => (curr === messageId ? null : curr));
+      highlightTimerRef.current = null;
+    }, 2500);
+  }, []);
+
+  const scrollToIndex = useCallback(
+    (index: number, behavior: ScrollBehavior = 'smooth', elementId?: string) => {
+      const container = containerRef.current;
+      if (!container || index < 0 || index >= flatItems.length) return;
+
+      const itemTop = offsets[index] ?? 0;
+      const itemHeight = (offsets[index + 1] ?? itemTop) - itemTop;
+      const targetScrollTop = Math.max(0, itemTop - container.clientHeight / 2 + itemHeight / 2);
+
+      setScrollTop(targetScrollTop);
+      container.scrollTo({ top: targetScrollTop, behavior });
+
+      if (elementId) {
+        requestAnimationFrame(() => {
+          const el = document.getElementById(elementId);
+          if (el) {
+            el.scrollIntoView({ behavior, block: 'center' });
+          }
+        });
+      }
+    },
+    [flatItems.length, offsets],
+  );
+
+  // L3: Clean useLayoutEffect + virtualized scrollToIndex for targetMessageId (zero setInterval)
+  const lastScrolledTargetRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!targetMessageId) {
+      lastScrolledTargetRef.current = null;
+      return;
+    }
+    const idx = messageIndexMap.get(targetMessageId);
+    if (idx === undefined) return;
+    if (lastScrolledTargetRef.current === targetMessageId) return;
+
+    lastScrolledTargetRef.current = targetMessageId;
+    scrollToIndex(idx, 'smooth', `message-${targetMessageId}`);
+    triggerHighlight(targetMessageId);
+  }, [targetMessageId, messageIndexMap, scrollToIndex, triggerHighlight]);
+
+  // L3: Clean useLayoutEffect + virtualized scrollToIndex for targetPollId (zero setInterval)
+  useLayoutEffect(() => {
+    if (!targetPollId) return;
+    const idx = pollIndexMap.get(targetPollId);
+    if (idx === undefined) return;
+
+    const pollMsgId = pollMessageIdMap.get(targetPollId);
+    scrollToIndex(idx, 'smooth', pollMsgId ? `message-${pollMsgId}` : `message-poll-${targetPollId}`);
+    if (pollMsgId) {
+      triggerHighlight(pollMsgId);
+    }
+    const timer = setTimeout(() => {
+      setTargetPollId(null);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [targetPollId, pollIndexMap, pollMessageIdMap, scrollToIndex, triggerHighlight, setTargetPollId]);
+
+  const handleJumpToMessage = useCallback(
+    (targetId: string) => {
+      if (!targetId) return;
+      const idx = messageIndexMap.get(targetId);
+      if (idx !== undefined) {
+        scrollToIndex(idx, 'smooth', `message-${targetId}`);
+        triggerHighlight(targetId);
+      } else if (onJumpToMessage) {
+        onJumpToMessage(targetId);
+      }
+    },
+    [messageIndexMap, scrollToIndex, triggerHighlight, onJumpToMessage],
+  );
+
+  // Preserve scroll position on prepend & auto-scroll to bottom on initial load / new message
+  const prevFirstMessageIdRef = useRef<string | null>(null);
+  const prevLastMessageIdRef = useRef<string | null>(null);
+  const prevScrollHeightRef = useRef<number>(0);
+  const isFirstRenderRef = useRef<boolean>(true);
+  const loadTriggeredForFirstIdRef = useRef<string | null>(null);
+
+  const firstMessageId = messages.length > 0 ? messages[0].id : null;
+  const hasTarget = Boolean(targetMessageId && messageIndexMap.has(targetMessageId));
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container || messages.length === 0) return;
+
+    // Case 1: Older messages were prepended at top — preserve scroll anchor
+    if (
+      prevFirstMessageIdRef.current &&
+      firstMessageId &&
+      firstMessageId !== prevFirstMessageIdRef.current &&
+      lastMessageId === prevLastMessageIdRef.current
+    ) {
+      const delta = container.scrollHeight - prevScrollHeightRef.current;
+      if (delta > 0) {
+        container.scrollTop += delta;
+        setScrollTop(container.scrollTop);
+      }
+      prevFirstMessageIdRef.current = firstMessageId;
+      prevScrollHeightRef.current = container.scrollHeight;
+      return;
+    }
+
+    prevFirstMessageIdRef.current = firstMessageId;
+    prevScrollHeightRef.current = container.scrollHeight;
+
+    if (isHistoryContext || hasTarget || Boolean(targetMessageId)) {
       prevLastMessageIdRef.current = lastMessageId;
       return;
     }
 
-    // Only scroll to bottom if a new message was added at the bottom
+    // Case 2: Initial render — jump directly to bottom
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      prevLastMessageIdRef.current = lastMessageId;
+      container.scrollTop = container.scrollHeight;
+      setScrollTop(container.scrollTop);
+      return;
+    }
+
+    // Case 3: New message appended at bottom
     if (lastMessageId && lastMessageId !== prevLastMessageIdRef.current) {
       prevLastMessageIdRef.current = lastMessageId;
-      const container = containerRef.current;
-      if (container) {
-        const isNearBottom =
-          container.scrollHeight - container.scrollTop - container.clientHeight < 300;
-        // If sender is ME (user sent message) or user is already near bottom, scroll down
-        if (isSenderMe || isNearBottom) {
-          setTimeout(() => scrollToBottom('smooth'), 50);
-        }
+      const lastMsg = messages[messages.length - 1];
+      const isSenderMe = isMessageByCurrentUser(lastMsg, currentUserId);
+      if (isSenderMe || isNearBottomRef.current) {
+        container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
       }
     }
-  }, [messages.length, lastMessageId, currentUserId, isHistoryContext, hasTarget]);
+  }, [
+    messages,
+    firstMessageId,
+    lastMessageId,
+    currentUserId,
+    isHistoryContext,
+    hasTarget,
+    targetMessageId,
+  ]);
 
-  // Format date separator label
-  const getDateLabel = (dateStr: string) => {
-    const msgDate = new Date(dateStr);
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
+  const handleScroll = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
 
-    if (msgDate.toDateString() === today.toDateString()) {
-      return t.chat.today;
+    const currentScrollTop = container.scrollTop;
+    const distanceFromBottom =
+      container.scrollHeight - currentScrollTop - container.clientHeight;
+    isNearBottomRef.current = distanceFromBottom < 300;
+    prevScrollHeightRef.current = container.scrollHeight;
+
+    if (
+      currentScrollTop < 120 &&
+      hasMore &&
+      !isFetchingNextPage &&
+      onLoadEarlier &&
+      firstMessageId &&
+      loadTriggeredForFirstIdRef.current !== firstMessageId
+    ) {
+      loadTriggeredForFirstIdRef.current = firstMessageId;
+      onLoadEarlier();
     }
-    if (msgDate.toDateString() === yesterday.toDateString()) {
-      return t.chat.yesterday;
-    }
 
-    return msgDate.toLocaleDateString(locale === 'vi' ? 'vi-VN' : 'en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  };
-
-  // Group messages by date
-  const groupedMessages: { date: string; items: MessageEntity[] }[] = [];
-  messages.forEach((msg) => {
-    const dateLabel = getDateLabel(msg.sentAt);
-    const existingGroup = groupedMessages.find((g) => g.date === dateLabel);
-    if (existingGroup) {
-      existingGroup.items.push(msg);
-    } else {
-      groupedMessages.push({ date: dateLabel, items: [msg] });
-    }
-  });
-
-  // Helper to build consecutive clusters
-  const buildClusters = (items: MessageEntity[]): MessageCluster[] => {
-    const clusters: MessageCluster[] = [];
-    let currentCluster: MessageCluster | null = null;
-
-    items.forEach((msg) => {
-      const senderUserId = msg.sender?.user?.id || msg.sender?.userId || msg.memberId || '';
-      const isSenderMe = Boolean(
-        (currentUserId &&
-          (senderUserId === currentUserId ||
-            msg.memberId === currentUserId ||
-            msg.sender?.user?.id === currentUserId)) ||
-          msg.memberId === 'optimistic_me' ||
-          msg.status === 'SENDING' ||
-          msg.tempId,
-      );
-      const senderName =
-        msg.sender?.nickname ||
-        msg.sender?.user?.profile?.displayName ||
-        msg.sender?.user?.email?.split('@')[0] ||
-        t.auth.guest;
-      const senderAvatarUrl = msg.sender?.user?.profile?.avatarUrl;
-      const senderRole = msg.sender?.role;
-
-      const msgTime = new Date(msg.sentAt).getTime();
-      const lastMsg = currentCluster?.messages[currentCluster.messages.length - 1];
-      const lastMsgTime = lastMsg ? new Date(lastMsg.sentAt).getTime() : 0;
-      const isWithin3Min = msgTime - lastMsgTime < 3 * 60 * 1000;
-      const isStandaloneCard = (content?: string | null) =>
-        Boolean(
-          content?.startsWith('[CALENDAR_EVENT]:') ||
-            content?.startsWith('[LIVE_WHEEL]:') ||
-            content?.startsWith('[GROUP_POLL]:') ||
-            content?.startsWith('[PLANNING_SHEET]:'),
-        );
-      const isCalendarMsg = isStandaloneCard(msg.content);
-      const lastIsCalendar = isStandaloneCard(lastMsg?.content);
-
-      if (
-        !isCalendarMsg &&
-        !lastIsCalendar &&
-        currentCluster &&
-        currentCluster.senderUserId === senderUserId &&
-        currentCluster.isSenderMe === isSenderMe &&
-        isWithin3Min
-      ) {
-        currentCluster.messages.push(msg);
-      } else {
-        if (currentCluster) {
-          clusters.push(currentCluster);
+    if (scrollRafRef.current === null) {
+      scrollRafRef.current = requestAnimationFrame(() => {
+        scrollRafRef.current = null;
+        if (containerRef.current) {
+          setScrollTop(containerRef.current.scrollTop);
         }
-        currentCluster = {
-          senderUserId,
-          senderName,
-          senderAvatarUrl,
-          senderRole,
-          isSenderMe,
-          messages: [msg],
-        };
-      }
-    });
-
-    if (currentCluster) {
-      clusters.push(currentCluster);
+      });
     }
+  }, [hasMore, isFetchingNextPage, onLoadEarlier, firstMessageId]);
 
-    return clusters;
-  };
+  const resolveReplyTarget = useCallback(
+    (msg: MessageEntity): MessageEntity | null => {
+      const replyTargetId =
+        typeof msg.replyTo === 'string'
+          ? msg.replyTo
+          : msg.replyTo?.id || msg.replyToId;
+      if (!replyTargetId) return null;
+      return messageById.get(replyTargetId) ?? null;
+    },
+    [messageById],
+  );
+
+  const visibleItems =
+    flatItems.length === 0 ? [] : flatItems.slice(startIndex, endIndex + 1);
 
   return (
     <div
       ref={containerRef}
-      className={`flex-1 min-h-0 overflow-y-auto px-4 pb-28 space-y-4 ${
+      onScroll={handleScroll}
+      className={`flex-1 min-h-0 overflow-y-auto px-4 pb-28 ${
         hasPinnedBar ? 'pt-40 lg:pt-28' : 'pt-28 lg:pt-16'
       }`}
     >
       {/* Load earlier messages button */}
       {hasMore && (
-        <div className="flex justify-center pt-2">
+        <div className="flex justify-center pt-2 pb-3">
           <button
             type="button"
             onClick={onLoadEarlier}
@@ -384,77 +676,120 @@ export const MessageList: React.FC<MessageListProps> = ({
           )}
         </div>
       ) : (
-        /* Message Date Groups */
-        groupedMessages.map((group) => {
-          const clusters = buildClusters(group.items);
+        <div className="relative">
+          {topSpacerHeight > 0 && (
+            <div style={{ height: topSpacerHeight }} aria-hidden="true" />
+          )}
 
-          return (
-            <div key={group.date} className="space-y-2">
-              {/* Date Divider */}
-              <div className="relative flex items-center justify-center my-4">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-circle-hairline dark:border-circle-dark-hairline" />
-                </div>
-                <span className="relative rounded-full bg-circle-canvas dark:bg-circle-dark-canvas px-3 py-0.5 text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted border border-circle-hairline dark:border-circle-dark-hairline shadow-sm">
-                  {group.date}
-                </span>
-              </div>
+          {visibleItems.map((item) => {
+            if (item.kind === 'date') {
+              return (
+                <MeasuredRow key={item.key} itemKey={item.key} onMeasure={handleMeasure}>
+                  <div className="relative flex items-center justify-center my-2">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-circle-hairline dark:border-circle-dark-hairline" />
+                    </div>
+                    <span className="relative rounded-full bg-circle-canvas dark:bg-circle-dark-canvas px-3 py-0.5 text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted border border-circle-hairline dark:border-circle-dark-hairline shadow-sm">
+                      {item.date}
+                    </span>
+                  </div>
+                </MeasuredRow>
+              );
+            }
 
-              {/* Message Clusters */}
-              <div className="space-y-3">
-                {clusters.map((cluster, clusterIdx) => {
-                  const isCalendarCluster =
-                    cluster.messages.length === 1 &&
-                    Boolean(
-                      cluster.messages[0].content?.startsWith('[CALENDAR_EVENT]:') ||
-                        cluster.messages[0].content?.startsWith('[LIVE_WHEEL]:') ||
-                        cluster.messages[0].content?.startsWith('[GROUP_POLL]:') ||
-                        cluster.messages[0].content?.startsWith('[PLANNING_SHEET]:'),
-                    );
+            const { cluster, isCalendarCluster } = item;
 
-                  if (isCalendarCluster) {
-                    const msg = cluster.messages[0];
-                    return (
-                      <div key={`cluster-cal-${clusterIdx}`} className="w-full flex justify-center my-3 px-2">
-                        <MessageBubble
-                          key={msg.id}
-                          message={msg}
-                          allMessages={messages}
-                          currentUserId={currentUserId}
-                          isFirstInCluster={true}
-                          isLastInCluster={true}
-                          isSingleInCluster={true}
-                          isLatestSentByMe={Boolean(lastMessageByMeId && msg.id === lastMessageByMeId)}
-                          isLatestMessage={Boolean(lastMessageId && msg.id === lastMessageId)}
-                          isHighlighted={highlightedMessageId === msg.id}
-                          onReply={onReply}
-                          onReact={onReact}
-                          onTogglePin={onTogglePin}
-                          onRetry={onRetry}
-                          onJumpToMessage={handleJumpToMessage}
-                        />
+            if (isCalendarCluster) {
+              const msg = cluster.messages[0];
+              return (
+                <MeasuredRow key={item.key} itemKey={item.key} onMeasure={handleMeasure}>
+                  <div className="w-full flex justify-center my-1 px-2">
+                    <MessageBubble
+                      message={msg}
+                      resolvedReplyTarget={resolveReplyTarget(msg)}
+                      currentUserId={currentUserId}
+                      isFirstInCluster={true}
+                      isLastInCluster={true}
+                      isSingleInCluster={true}
+                      isLatestSentByMe={Boolean(lastMessageByMeId && msg.id === lastMessageByMeId)}
+                      isLatestMessage={Boolean(lastMessageId && msg.id === lastMessageId)}
+                      isHighlighted={highlightedMessageId === msg.id}
+                      onReply={onReply}
+                      onReact={onReact}
+                      onTogglePin={onTogglePin}
+                      onRetry={onRetry}
+                      onJumpToMessage={handleJumpToMessage}
+                    />
+                  </div>
+                </MeasuredRow>
+              );
+            }
+
+            if (cluster.isSenderMe) {
+              return (
+                <MeasuredRow key={item.key} itemKey={item.key} onMeasure={handleMeasure}>
+                  <div className="flex flex-col items-end gap-1 ml-auto max-w-[82%]">
+                    {cluster.messages.map((msg, msgIdx) => (
+                      <MessageBubble
+                        key={msg.id}
+                        message={msg}
+                        resolvedReplyTarget={resolveReplyTarget(msg)}
+                        currentUserId={currentUserId}
+                        isFirstInCluster={msgIdx === 0}
+                        isLastInCluster={msgIdx === cluster.messages.length - 1}
+                        isSingleInCluster={cluster.messages.length === 1}
+                        isLatestSentByMe={Boolean(lastMessageByMeId && msg.id === lastMessageByMeId)}
+                        isLatestMessage={Boolean(lastMessageId && msg.id === lastMessageId)}
+                        isHighlighted={highlightedMessageId === msg.id}
+                        onReply={onReply}
+                        onReact={onReact}
+                        onTogglePin={onTogglePin}
+                        onEdit={onEdit}
+                        onRecall={onRecall}
+                        onDeleteForMe={onDeleteForMe}
+                        onRetry={onRetry}
+                        onJumpToMessage={handleJumpToMessage}
+                        onStartCall={onStartCall}
+                      />
+                    ))}
+                  </div>
+                </MeasuredRow>
+              );
+            }
+
+            const isLatestCluster = Boolean(
+              lastMessageId && cluster.messages.some((m) => m.id === lastMessageId),
+            );
+
+            return (
+              <MeasuredRow key={item.key} itemKey={item.key} onMeasure={handleMeasure}>
+                <div className="flex flex-col w-full">
+                  <div className="flex items-end gap-2.5 mr-auto max-w-[82%]">
+                    <Avatar
+                      name={cluster.senderName}
+                      src={cluster.senderAvatarUrl}
+                      size={32}
+                      variant="user"
+                      className="shadow-sm mb-0.5"
+                    />
+
+                    <div className="flex flex-col items-start min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 mb-1 px-1">
+                        <span className="text-[12px] font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
+                          {cluster.senderName}
+                        </span>
                       </div>
-                    );
-                  }
 
-                  const isSenderMe = cluster.isSenderMe;
-
-                  if (isSenderMe) {
-                    return (
-                      <div
-                        key={`cluster-me-${clusterIdx}`}
-                        className="flex flex-col items-end gap-1 ml-auto max-w-[82%]"
-                      >
+                      <div className="flex flex-col gap-1 items-start w-full">
                         {cluster.messages.map((msg, msgIdx) => (
                           <MessageBubble
                             key={msg.id}
                             message={msg}
-                            allMessages={messages}
+                            resolvedReplyTarget={resolveReplyTarget(msg)}
                             currentUserId={currentUserId}
                             isFirstInCluster={msgIdx === 0}
                             isLastInCluster={msgIdx === cluster.messages.length - 1}
                             isSingleInCluster={cluster.messages.length === 1}
-                            isLatestSentByMe={Boolean(lastMessageByMeId && msg.id === lastMessageByMeId)}
                             isLatestMessage={Boolean(lastMessageId && msg.id === lastMessageId)}
                             isHighlighted={highlightedMessageId === msg.id}
                             onReply={onReply}
@@ -469,96 +804,43 @@ export const MessageList: React.FC<MessageListProps> = ({
                           />
                         ))}
                       </div>
-                    );
-                  }
+                    </div>
+                  </div>
 
-                  const isLatestCluster = Boolean(
-                    lastMessageId && cluster.messages.some((m) => m.id === lastMessageId),
-                  );
-
-                  return (
-                    <div
-                      key={`cluster-other-${clusterIdx}`}
-                      className="flex flex-col w-full"
-                    >
-                      <div className="flex items-end gap-2.5 mr-auto max-w-[82%]">
-                        {/* Avatar aligned with bottom edge of last message in cluster */}
-                        <Avatar
-                          name={cluster.senderName}
-                          src={cluster.senderAvatarUrl}
-                          size={32}
-                          variant="user"
-                          className="shadow-sm mb-0.5"
-                        />
-
-                        {/* Cluster Messages Column */}
-                        <div className="flex flex-col items-start min-w-0 flex-1">
-                          {/* Header: Sender Name (Once at top of cluster) */}
-                          <div className="flex items-center gap-1.5 mb-1 px-1">
-                            <span className="text-[12px] font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
-                              {cluster.senderName}
-                            </span>
-                          </div>
-
-                          {/* Consecutive Message Bubbles Stacked */}
-                          <div className="flex flex-col gap-1 items-start w-full">
-                            {cluster.messages.map((msg, msgIdx) => (
-                              <MessageBubble
-                                key={msg.id}
-                                message={msg}
-                                allMessages={messages}
-                                currentUserId={currentUserId}
-                                isFirstInCluster={msgIdx === 0}
-                                isLastInCluster={msgIdx === cluster.messages.length - 1}
-                                isSingleInCluster={cluster.messages.length === 1}
-                                isLatestMessage={Boolean(lastMessageId && msg.id === lastMessageId)}
-                                isHighlighted={highlightedMessageId === msg.id}
-                                onReply={onReply}
-                                onReact={onReact}
-                                onTogglePin={onTogglePin}
-                                onEdit={onEdit}
-                                onRecall={onRecall}
-                                onDeleteForMe={onDeleteForMe}
-                                onRetry={onRetry}
-                                onJumpToMessage={handleJumpToMessage}
-                                onStartCall={onStartCall}
-                              />
-                            ))}
-                          </div>
+                  {isLatestCluster &&
+                    lastMessage &&
+                    lastMessage.readers &&
+                    lastMessage.readers.length > 0 && (
+                      <div className="w-full flex items-center justify-end mt-1 px-1 select-none animate-in fade-in">
+                        <div
+                          className="flex items-center -space-x-1"
+                          title={lastMessage.readers
+                            .map((r: any) => r.displayName || r.nickname || 'Member')
+                            .join(', ')}
+                        >
+                          {lastMessage.readers.slice(0, 5).map((reader: any) => (
+                            <Avatar
+                              key={reader.userId}
+                              name={reader.displayName || reader.nickname}
+                              src={reader.avatarUrl}
+                              size={16}
+                              variant="user"
+                              className="border border-white dark:border-circle-dark-surface shadow-xs"
+                            />
+                          ))}
                         </div>
                       </div>
+                    )}
+                </div>
+              </MeasuredRow>
+            );
+          })}
 
-                      {/* Latest message read receipts for other's message: ALWAYS aligned to bottom right corner of chat */}
-                      {isLatestCluster && lastMessage && lastMessage.readers && lastMessage.readers.length > 0 && (
-                        <div className="w-full flex items-center justify-end mt-1 px-1 select-none animate-in fade-in">
-                          <div
-                            className="flex items-center -space-x-1"
-                            title={lastMessage.readers.map((r: any) => r.displayName || r.nickname || 'Member').join(', ')}
-                          >
-                            {lastMessage.readers.slice(0, 5).map((reader: any) => (
-                              <Avatar
-                                key={reader.userId}
-                                name={reader.displayName || reader.nickname}
-                                src={reader.avatarUrl}
-                                size={16}
-                                variant="user"
-                                className="border border-white dark:border-circle-dark-surface shadow-xs"
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })
+          {bottomSpacerHeight > 0 && (
+            <div style={{ height: bottomSpacerHeight }} aria-hidden="true" />
+          )}
+        </div>
       )}
-
-      {/* Invisible anchor for scrolling */}
-      <div ref={bottomRef} className="h-1" />
     </div>
   );
 };
