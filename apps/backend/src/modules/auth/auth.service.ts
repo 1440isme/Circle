@@ -146,7 +146,11 @@ export class AuthService {
         tokenHash,
         expiresAt,
         userAgent,
-        ipAddress,
+        // Normalize IPv4-mapped IPv6 addresses (::ffff:203.0.113.7) so session
+        // lists show the plain client IP.
+        ipAddress: ipAddress?.startsWith('::ffff:')
+          ? ipAddress.slice('::ffff:'.length)
+          : ipAddress,
       },
     });
   }

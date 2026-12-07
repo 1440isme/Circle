@@ -91,9 +91,25 @@ export class AuthController {
     @Body(new ZodValidationPipe((locale) => createAuthSchemas(locale).loginSchema)) dto: LoginDto,
     @Headers('user-agent') userAgent?: string,
     @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('x-forwarded-for') forwardedFor?: string,
     @Ip() ipAddress?: string,
   ) {
-    const data = await this.authService.login(dto, userAgent, ipAddress, resolveLocale(circleLocale), 'web');
+    // This endpoint is the server-side proxy target of the web tier
+    // (apps/web /api/auth/login), so the TCP peer is the web server, not the
+    // user. The web route forwards the original X-Forwarded-For chain; its
+    // first entry is the real client IP recorded on the session. Direct
+    // browser/mobile logins use /auth/login with req.ip and never this path.
+    const forwardedClientIp = forwardedFor
+      ?.split(',')
+      .map((part) => part.trim())
+      .find((part) => part.length > 0);
+    const data = await this.authService.login(
+      dto,
+      userAgent,
+      forwardedClientIp || ipAddress,
+      resolveLocale(circleLocale),
+      'web',
+    );
     return { data };
   }
 

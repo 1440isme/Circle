@@ -12,6 +12,14 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'application/json',
         'x-circle-locale': request.headers.get('x-circle-locale') ?? 'vi',
         'user-agent': request.headers.get('user-agent') ?? '',
+        // Forward the real client IP chain so the backend (trust proxy)
+        // records the user's IP on the session instead of this server's.
+        ...(request.headers.get('x-forwarded-for')
+          ? { 'x-forwarded-for': request.headers.get('x-forwarded-for')! }
+          : {}),
+        ...(request.headers.get('x-real-ip')
+          ? { 'x-real-ip': request.headers.get('x-real-ip')! }
+          : {}),
       },
       body: await request.text(),
     });

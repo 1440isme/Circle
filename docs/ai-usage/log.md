@@ -9702,7 +9702,7 @@
 - **Security & License Check:** Eliminated spoofable `X-Forwarded-For` rate-limit bypass, removed global `call:ended` leak, stripped email/DOB/bio from chat message wire DTOs, zero secret leaks (`check-secrets.sh` passed).
 - **AI Errors / Hallucinations Found:** None after full cross-workspace typecheck, build, and test verification.
 - **Commit:** Pending
-- **PR:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
 
 ---
 
@@ -9727,6 +9727,33 @@
 - **Verification Method:** `cd apps/mobile && npx tsc --noEmit && npm test` (0 errors, 11/11 tests passed), pre-commit `check-agent-map.sh` & `check-secrets.sh`.
 - **Official Source Checked:** Expo SDK 58, `react-native-gesture-handler` v3, `react-native-reanimated` v4, `react-native-pager-view` v9 documentation.
 - **Security & License Check:** No secrets; MIT-licensed Expo-compatible packages.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0291: Close the #215 web-login IP gap, fix mobile location avatars, and make mobile pills native Liquid Glass (#215, #225)
+
+- **Date:** 2026-12-07 18:40:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #215, #225
+- **Purpose:** Follow-up fixes on the PR #233 branch from a post-implementation review: (1) #215 — the web login route did not forward the client IP, so sessions created through `POST /auth/web-login` still recorded the web server's address; the Next.js route now forwards `X-Forwarded-For`/`X-Real-IP`, the backend web-login endpoint records the first forwarded entry, and stored session IPs are normalized by stripping the `::ffff:` IPv4-mapped prefix. (2) Mobile live location showed only the map with no avatar pins: the map now always renders the device's own avatar pin from live GPS even before an explicit share session starts, marker sync is driven by a `MAP_READY` handshake from the Leaflet page in addition to `onLoadEnd`, and the location views (mobile + web) and planning views (mobile + web) now join their feature rooms (`location`, `sheet:<id>`) — previously no client ever emitted `circle:join-feature`, so the first join anywhere would have flipped the gateway's process-global scoping switch and silently cut off every non-joining viewer. The location WebView now uses a callback ref, removing a React 18/19 ref-typing error. (3) Mobile pills were only glass-tinted surfaces: `MobilePillNavigation` and `MobilePillGroup` segments now use real native Liquid Glass (`expo-glass-effect`) with a spring-animated sliding glass selection indicator on iOS 26+, while Android and older iOS keep the same layout and motion with flat surfaces and no glass/blur effect.
+- **Prompt Summary:** Fix the remaining #215 gap completely, resolve the minor review notes, diagnose and fix the missing avatars in mobile live location, and make the mobile pills pure native sliding glass on iOS with a flat equivalent on Android; push everything onto PR #233.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/auth.controller.ts`, `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/web/src/app/api/auth/login/route.ts`
+  - `apps/web/src/components/tools/CircleLocationView.tsx`, `apps/web/src/components/tools/CirclePlanningView.tsx`
+  - `apps/mobile/src/components/tools/MobileLocationView.tsx`, `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `apps/mobile/src/components/common/MobilePillNavigation.tsx`, `apps/mobile/src/components/common/MobilePill.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (diagnosis, implementation, and verification on the existing PR branch).
+- **Human Modifications:** Fix scope and approval to push directly onto PR #233 by Trương Công Bình.
+- **Verification Method:** Backend Jest suite, `tsc --noEmit` (web, mobile), mobile Jest, `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree; native glass rendering itself requires a device build (Expo Go cannot exercise the compiled glass module).
+- **Official Source Checked:** Expo `expo-glass-effect` (SDK 58), `react-native-reanimated` v4, Express `trust proxy` / Socket.IO rooms documentation.
+- **Security & License Check:** No secrets; the forwarded-IP trust is scoped to the web-login proxy endpoint only — direct logins keep using the unspoofable `req.ip` path, and rate limiting is unchanged.
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/233

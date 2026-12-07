@@ -85,7 +85,12 @@ interface LocationMapWebViewProps {
 const MemoizedLocationMapWebView = React.memo<LocationMapWebViewProps>(
   ({ webViewRef, html, onMessage, onLoadEnd }) => (
     <WebView
-      ref={webViewRef}
+      ref={(instance) => {
+        // Callback ref: assigning through a plain object type keeps this
+        // compiling under both React 18 and React 19 ref typings, while a
+        // direct RefObject<WebView | null> prop does not.
+        (webViewRef as { current: WebView | null }).current = instance;
+      }}
       originWhitelist={['*']}
       source={{ html }}
       style={styles.webView}
@@ -126,6 +131,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   const [myCoords, setMyCoords] = useState<{ lat: number; lng: number } | null>(null);
   const initialCenterRef = useRef<{ lat: number; lng: number } | null>(null);
   const isMapLoadedRef = useRef(false);
+  const syncMapMarkersRef = useRef<(forceFit?: boolean) => void>(() => {});
   const hasFittedBoundsRef = useRef(false);
   const [isSendingToChat, setIsSendingToChat] = useState(false);
   const [chatSentSuccess, setChatSentSuccess] = useState(false);
@@ -229,23 +235,32 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   // Real-time Socket Synchronization
   useEffect(() => {
     let isSubscribed = true;
+    let activeSocket: Awaited<ReturnType<typeof getSocket>> | null = null;
+    const handleLocationUpdate = () => {
+      loadLocations();
+    };
+    const handleMeetingPointUpdate = () => {
+      loadMeetingPoint();
+    };
     getSocket().then((socket) => {
       if (!socket || !isSubscribed) return;
-
-      const handleLocationUpdate = () => {
-        loadLocations();
-      };
-      const handleMeetingPointUpdate = () => {
-        loadMeetingPoint();
-      };
+      activeSocket = socket;
 
       socket.on('circle:location-updated', handleLocationUpdate);
       socket.on('circle:location-stopped', handleLocationUpdate);
       socket.on('circle:meeting-point-updated', handleMeetingPointUpdate);
+      // Opt into the feature-scoped room for location events.
+      socket.emit('circle:join-feature', { circleId, feature: 'location' });
     });
 
     return () => {
       isSubscribed = false;
+      if (activeSocket) {
+        activeSocket.emit('circle:leave-feature', { circleId, feature: 'location' });
+        activeSocket.off('circle:location-updated', handleLocationUpdate);
+        activeSocket.off('circle:location-stopped', handleLocationUpdate);
+        activeSocket.off('circle:meeting-point-updated', handleMeetingPointUpdate);
+      }
     };
   }, [circleId]);
 
@@ -406,6 +421,13 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     (event: any) => {
       try {
         const parsed = JSON.parse(event.nativeEvent.data);
+        if (parsed.type === 'MAP_READY') {
+          // The Leaflet script finished and window.updateMapData exists now;
+          // push the current pins (onLoadEnd alone can race the script).
+          isMapLoadedRef.current = true;
+          syncMapMarkersRef.current(true);
+          return;
+        }
         if (parsed.type === 'MAP_LONG_PRESS') {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
           const { lat, lng } = parsed;
@@ -729,6 +751,12 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       map.panTo([lat, lng], { animate: true });
     };
 
+    // Handshake: tell React Native the marker API is ready so it can push
+    // the current pins even if onLoadEnd fired before this script ran.
+    if (window.ReactNativeWebView) {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'MAP_READY' }));
+    }
+
     var mapEl = map.getContainer();
     var pressTimer = null;
     var pressStart = null;
@@ -791,23 +819,42 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   const syncMapMarkers = useCallback(
     (forceFit = false) => {
       if (!isMapLoadedRef.current || !webViewRef.current) return;
-      const pinsData = JSON.stringify(
-        locations.map((loc) => {
-          const displayName = loc.member?.user?.profile?.displayName;
-          const rawAvatar = normalizeAvatarUrl(loc.member?.user?.profile?.avatarUrl);
-          return {
-            id: loc.id,
-            lat: loc.latitude,
-            lng: loc.longitude,
-            name: displayName || t.collab.memberDefault,
-            initials: getAvatarInitials(displayName),
-            avatarUrl: rawAvatar ? resolveMobileMediaUrl(rawAvatar) : null,
-            remaining: getRemainingTime(loc.expiresAt),
-            isMe: loc.member?.userId === user?.id,
-            meSuffix: t.collab.meLabel,
-          };
-        }),
-      );
+      const pins = locations.map((loc) => {
+        const displayName = loc.member?.user?.profile?.displayName;
+        const rawAvatar = normalizeAvatarUrl(loc.member?.user?.profile?.avatarUrl);
+        return {
+          id: loc.id,
+          lat: loc.latitude,
+          lng: loc.longitude,
+          name: displayName || t.collab.memberDefault,
+          initials: getAvatarInitials(displayName),
+          avatarUrl: rawAvatar ? resolveMobileMediaUrl(rawAvatar) : null,
+          remaining: getRemainingTime(loc.expiresAt),
+          isMe: loc.member?.userId === user?.id,
+          meSuffix: t.collab.meLabel,
+        };
+      });
+
+      // Always show the device's own avatar pin at its live GPS position,
+      // even before the user starts an explicit share session — otherwise
+      // the map opens with no marker for "where am I".
+      if (myCoords && !pins.some((pin) => pin.isMe)) {
+        const myDisplayName = user?.profile?.displayName;
+        const myRawAvatar = normalizeAvatarUrl(user?.profile?.avatarUrl);
+        pins.unshift({
+          id: 'self-device',
+          lat: myCoords.lat,
+          lng: myCoords.lng,
+          name: myDisplayName || t.collab.memberDefault,
+          initials: getAvatarInitials(myDisplayName),
+          avatarUrl: myRawAvatar ? resolveMobileMediaUrl(myRawAvatar) : null,
+          remaining: '',
+          isMe: true,
+          meSuffix: t.collab.meLabel,
+        });
+      }
+
+      const pinsData = JSON.stringify(pins);
 
       const meetingPointData = meetingPoint
         ? JSON.stringify({
@@ -818,8 +865,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
           })
         : 'null';
 
-      const shouldFit = forceFit || (!hasFittedBoundsRef.current && (locations.length > 0 || Boolean(meetingPoint)));
-      if (shouldFit && (locations.length > 0 || Boolean(meetingPoint))) {
+      const hasAnyPin = pins.length > 0 || Boolean(meetingPoint);
+      const shouldFit = forceFit || (!hasFittedBoundsRef.current && hasAnyPin);
+      if (shouldFit && hasAnyPin) {
         hasFittedBoundsRef.current = true;
       }
 
@@ -830,8 +878,18 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         true;
       `);
     },
-    [locations, meetingPoint, t.collab.memberDefault, t.collab.meLabel, user?.id],
+    [
+      locations,
+      meetingPoint,
+      myCoords,
+      t.collab.memberDefault,
+      t.collab.meLabel,
+      user?.id,
+      user?.profile?.displayName,
+      user?.profile?.avatarUrl,
+    ],
   );
+  syncMapMarkersRef.current = syncMapMarkers;
 
   useEffect(() => {
     syncMapMarkers(false);
