@@ -2160,7 +2160,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                         {
                           backgroundColor: allowMembersToEdit
                             ? 'rgba(16, 185, 129, 0.15)'
-                            : 'rgba(245, 158, 11, 0.15)',
+                            : 'rgba(133, 77, 14, 0.15)',
                         },
                       ]}
                     >
@@ -2722,7 +2722,7 @@ function createStyles(colors: any, isDark: boolean) {
       width: 52,
       height: 52,
       borderRadius: 26,
-      backgroundColor: 'rgba(245, 158, 11, 0.3)',
+      backgroundColor: 'rgba(133, 77, 14, 0.3)',
     },
     trophyIconBox: {
       width: 52,
@@ -2835,7 +2835,7 @@ function createStyles(colors: any, isDark: boolean) {
       gap: 6,
       paddingVertical: 10,
       borderRadius: 14,
-      backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.dangerBorder,
+      backgroundColor: isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerBorder,
     },
     secondaryRemoveBtnText: {
       fontSize: 12.5,
