@@ -9887,6 +9887,27 @@
 
 ---
 
+## AI-0305: Address Moments camera peer review (#261)
+
+- **Date:** 2026-12-08
+- **Developer:** Ninh Thi My Hanh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #261, Parent Epic #20
+- **Purpose:** Address the camera reliability and scope findings on PR #252.
+- **Prompt Summary:** Fix the findings for peer review and merge.
+- **Files Affected:** Camera patch scripts, mobile Moments camera view, and AI usage log.
+- **AI-Generated Portion:** Fail-fast patch checks, recording readiness and PiP lock fixes, and removal of unrelated module, locale, and spacing changes.
+- **Human Modifications:** Original PR and peer review findings supplied the implementation and scope.
+- **Verification Method:** 58 targeted backend Jest tests passed; repeated native patch execution succeeded on local installed packages and an unmatched anchor exited nonzero. On-device validation pending.
+- **Official Source Checked:** Camera source in installed packages, package-lock.json, CIRCLE Moments playbook.
+- **Security & License Check:** No dependency or credential changes.
+- **AI Errors / Hallucinations Found:** None observed in this revision.
+- **Commit:** 1f455fe
+- **PR:** https://github.com/1440isme/Circle/pull/262
+
+---
+
 ## AI-0297: Return collaboration activity log newest-first (#245)
 
 - **Date:** 2026-12-08 17:00:00
@@ -9914,6 +9935,21 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `ee23c57`
 - **PR:** Pending
+
+---
+
+## AI-0313
+
+- **Date:** 2026-12-08
+- **Actor:** Muse (Muse Spark 1.3)
+- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
+- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
+- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `1c2e7b9`
+- **PR:** #253
 
 ---
 
@@ -9949,18 +9985,6 @@
   - **Resolution / Fix:** Restored the file from git and redid the move by exact line range with unique anchors; verified section order (Question → Toggles → Options → Deadline) afterwards.
 - **Commit:** `868aae5`
 - **PR:** Pending
-## AI-0313
-
-- **Date:** 2026-12-08
-- **Actor:** Muse (Muse Spark 1.3)
-- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
-- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
-- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
-- **Official Source Checked:** None required.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `1c2e7b9`
-- **PR:** #253
 
 ---
 
