@@ -38,7 +38,7 @@ export const DeleteMessageModal: React.FC<DeleteMessageModalProps> = ({
       id: 'EVERYONE',
       title: t.chat.unsendEveryoneTitle,
       description: t.chat.unsendEveryoneDesc,
-      icon: <Users className="h-4 w-4 text-rose-500 shrink-0" />,
+      icon: <Users className="h-4 w-4 text-circle-danger shrink-0" />,
       variant: 'danger',
     });
   }
@@ -48,7 +48,7 @@ export const DeleteMessageModal: React.FC<DeleteMessageModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={t.chat.deleteMessageModalTitle}
-      icon={<Trash2 className="h-5 w-5 text-rose-500 shrink-0" />}
+      icon={<Trash2 className="h-5 w-5 text-circle-danger shrink-0" />}
       options={options}
       defaultSelectedId="FOR_ME"
       confirmLabel={t.chat.confirmBtn}

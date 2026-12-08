@@ -95,7 +95,7 @@ export default function WorkspaceLayout({
             >
               <X className="h-4 w-4" />
             </button>
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-circle-danger/10 text-circle-danger dark:text-circle-dark-danger">
               <AlertCircle className="h-6 w-6" />
             </div>
             <div className="space-y-1.5">

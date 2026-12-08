@@ -2280,7 +2280,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                       entry.balance > 0
                         ? 'rgba(16, 185, 129, 0.14)'
                         : entry.balance < 0
-                        ? 'rgba(239, 68, 68, 0.14)'
+                        ? 'rgba(185, 28, 28, 0.14)'
                         : colors.wash;
                     return (
                       <View

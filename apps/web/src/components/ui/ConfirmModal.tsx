@@ -53,14 +53,14 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     if (icon) return icon;
     if (variant === 'danger') {
       return (
-        <div className="w-10 h-10 rounded-2xl bg-rose-500/10 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+        <div className="w-10 h-10 rounded-2xl bg-circle-danger/10 flex items-center justify-center text-circle-danger dark:text-circle-dark-danger shrink-0">
           <Trash2 className="w-5 h-5" />
         </div>
       );
     }
     if (variant === 'warning') {
       return (
-        <div className="w-10 h-10 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+        <div className="w-10 h-10 rounded-2xl bg-circle-warning/10 flex items-center justify-center text-circle-warning dark:text-circle-dark-warning shrink-0">
           <AlertTriangle className="w-5 h-5" />
         </div>
       );

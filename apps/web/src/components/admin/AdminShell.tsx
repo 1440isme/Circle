@@ -125,7 +125,7 @@ export function AdminShell({ email, children }: { email: string; children: React
               type="button"
               onClick={logout}
               disabled={signingOut}
-              className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-full border border-circle-hairline px-3 text-[13px] font-medium text-circle-slate hover:bg-rose-500/10 hover:text-rose-600 focus-visible:outline-circle-primary disabled:opacity-60 dark:border-circle-dark-hairline dark:text-circle-dark-muted dark:hover:text-rose-400 transition-colors cursor-pointer"
+              className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-full border border-circle-hairline px-3 text-[13px] font-medium text-circle-slate hover:bg-circle-danger/10 hover:text-circle-danger focus-visible:outline-circle-primary disabled:opacity-60 dark:border-circle-dark-hairline dark:text-circle-dark-muted dark:hover:text-circle-danger transition-colors cursor-pointer"
             >
               <LogOut size={15} aria-hidden="true" /> {t.admin.signOut}
             </button>

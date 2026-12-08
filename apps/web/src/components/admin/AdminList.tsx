@@ -57,7 +57,7 @@ export function AdminSelect({ label, value, onChange, options }: {
 }
 
 export function AdminBadge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'active' | 'danger' }) {
-  return <span className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${tone === 'danger' ? 'border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400' : tone === 'active' ? 'border-circle-primary/30 bg-circle-primary/15 text-circle-charcoal dark:text-circle-primary' : 'border-circle-hairline bg-black/[0.03] text-circle-slate dark:border-circle-dark-hairline dark:bg-white/[0.05] dark:text-circle-dark-muted'}`}>{children}</span>;
+  return <span className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${tone === 'danger' ? 'border-circle-danger/25 bg-circle-danger/10 text-circle-danger dark:text-circle-dark-danger' : tone === 'active' ? 'border-circle-primary/30 bg-circle-primary/15 text-circle-charcoal dark:text-circle-primary' : 'border-circle-hairline bg-black/[0.03] text-circle-slate dark:border-circle-dark-hairline dark:bg-white/[0.05] dark:text-circle-dark-muted'}`}>{children}</span>;
 }
 
 export interface AdminColumn<T> { key: string; label: string; render: (item: T) => ReactNode; primary?: boolean }

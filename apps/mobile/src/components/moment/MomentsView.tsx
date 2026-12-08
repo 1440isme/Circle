@@ -4381,8 +4381,8 @@ export function MomentsView({
                 style={[
                   styles.actionConfirmCard,
                   {
-                    backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : 'rgba(220, 38, 38, 0.08)',
-                    borderColor: isDark ? 'rgba(248, 113, 113, 0.4)' : 'rgba(220, 38, 38, 0.28)',
+                    backgroundColor: isDark ? 'rgba(185, 28, 28, 0.14)' : 'rgba(185, 28, 28, 0.08)',
+                    borderColor: isDark ? 'rgba(248, 113, 113, 0.4)' : 'rgba(185, 28, 28, 0.28)',
                   },
                 ]}
               >
@@ -4455,8 +4455,8 @@ export function MomentsView({
                   style={[
                     styles.actionItem,
                     {
-                      backgroundColor: isDark ? 'rgba(220, 38, 38, 0.12)' : 'rgba(220, 38, 38, 0.08)',
-                      borderColor: isDark ? 'rgba(248, 113, 113, 0.35)' : 'rgba(220, 38, 38, 0.25)',
+                      backgroundColor: isDark ? 'rgba(185, 28, 28, 0.12)' : 'rgba(185, 28, 28, 0.08)',
+                      borderColor: isDark ? 'rgba(248, 113, 113, 0.35)' : 'rgba(185, 28, 28, 0.25)',
                     },
                   ]}
                 >

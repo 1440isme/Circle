@@ -265,7 +265,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
             </span>
           )}
           {poll?.isAnonymous && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px]">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-circle-success/15 text-circle-success dark:text-circle-dark-success font-semibold text-[10px]">
               <Lock className="w-2.5 h-2.5" />
               {t.collab.pollIsAnonymous}
             </span>

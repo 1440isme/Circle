@@ -741,9 +741,9 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                         setIsHeaderMenuOpen(false);
                         setIsClearChatModalOpen(true);
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors text-left"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl text-circle-danger hover:bg-circle-danger/10 transition-colors text-left"
                     >
-                      <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                      <Trash2 className="h-3.5 w-3.5 text-circle-danger" />
                       <span>{t.chat.clearChatAction}</span>
                     </button>
                   </div>
@@ -866,7 +866,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       <div className="flex-1 flex flex-col min-h-0 w-full max-w-4xl mx-auto px-2 sm:px-4">
         {/* Network Reconnection Banner */}
         {!isSocketConnected && (
-          <div className="flex items-center justify-center gap-2 bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 py-1.5 px-4 text-xs font-medium animate-pulse transition-all">
+          <div className="flex items-center justify-center gap-2 bg-circle-warning/10 dark:bg-circle-dark-warning/20 text-circle-warning dark:text-circle-dark-warning py-1.5 px-4 text-xs font-medium animate-pulse transition-all">
             <WifiOff className="h-3.5 w-3.5" />
             <span>{t.chat.reconnecting}</span>
           </div>
@@ -1004,7 +1004,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                 onClick={() => setIncomingCallAlert(null)}
                 className="flex flex-col items-center gap-1.5 group"
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-500/20 group-hover:bg-rose-500/30 text-rose-400 border border-rose-500/30 transition-all active:scale-95 shadow-lg shadow-rose-500/10">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-circle-danger/20 group-hover:bg-circle-danger/30 text-circle-danger border border-circle-danger/30 transition-all active:scale-95 shadow-lg shadow-circle-danger/10">
                   <PhoneOff className="h-6 w-6" />
                 </div>
                 <span className="text-xs font-medium text-white/70 group-hover:text-white">{t.calls.ignoreCall}</span>
@@ -1039,10 +1039,10 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                 }}
                 className="flex flex-col items-center gap-1.5 group"
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white hover:bg-emerald-400 transition-all active:scale-95 shadow-lg shadow-emerald-500/25">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-circle-primary text-circle-charcoal hover:bg-circle-success transition-all active:scale-95 shadow-lg shadow-circle-success/25">
                   <Phone className="h-6 w-6" />
                 </div>
-                <span className="text-xs font-semibold text-white group-hover:text-emerald-300">{t.calls.joinCallAction}</span>
+                <span className="text-xs font-semibold text-white group-hover:text-circle-success">{t.calls.joinCallAction}</span>
               </button>
             </div>
           </div>

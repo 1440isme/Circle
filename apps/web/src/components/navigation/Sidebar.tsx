@@ -334,7 +334,7 @@ export const Sidebar: React.FC = () => {
                 setMobileDrawerOpen(false);
                 setAddCircleModalOpen(true);
               }}
-              className="w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-1.5 text-xs font-medium text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-sage hover:text-white dark:hover:text-white transition-all active:scale-98"
+              className="w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-1.5 text-xs font-medium text-circle-charcoal dark:text-circle-charcoal shadow-sm hover:bg-circle-sage hover:text-circle-charcoal dark:hover:text-circle-charcoal transition-all active:scale-98"
             >
               {t.circle.addCircleTitle}
             </button>

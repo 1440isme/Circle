@@ -241,8 +241,8 @@ export const PresenceRail: React.FC = () => {
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-circle-success dark:text-circle-dark-success bg-circle-success dark:bg-circle-dark-success/40 px-2 py-0.5 rounded-full">
+                <span className="h-1.5 w-1.5 rounded-full bg-circle-primary animate-pulse" />
                 <span>{effectiveOnlineCount} {t.presence.online}</span>
               </span>
               <button
@@ -281,7 +281,7 @@ export const PresenceRail: React.FC = () => {
                       />
                       <span
                         className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-white dark:ring-circle-dark-surface ${
-                          isOnline ? 'bg-emerald-500' : 'bg-circle-slate/40 dark:bg-circle-dark-muted/40'
+                          isOnline ? 'bg-circle-primary' : 'bg-circle-slate/40 dark:bg-circle-dark-muted/40'
                         }`}
                       />
                     </div>
@@ -292,7 +292,7 @@ export const PresenceRail: React.FC = () => {
 
                   {m.role === MemberRole.OWNER && (
                     <span title={t.circle.memberRoleOwner} className="shrink-0 flex items-center">
-                      <Crown className="h-3.5 w-3.5 text-amber-500" />
+                      <Crown className="h-3.5 w-3.5 text-circle-warning" />
                     </span>
                   )}
                 </div>
@@ -362,8 +362,8 @@ export const PresenceRail: React.FC = () => {
             </span>
           </div>
           {activeCall && (
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-circle-success/10 text-circle-success dark:text-circle-dark-success border border-circle-success/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-circle-primary animate-pulse" />
               <span>LIVE</span>
             </span>
           )}

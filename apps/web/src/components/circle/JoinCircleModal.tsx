@@ -115,7 +115,7 @@ export const JoinCircleModal: React.FC = () => {
 
         {/* Server Error Alert */}
         {serverError && (
-          <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-3.5 text-xs text-rose-700 dark:text-rose-300">
+          <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-circle-danger dark:border-circle-dark-danger/50 bg-circle-danger dark:bg-circle-dark-danger/30 p-3.5 text-xs text-circle-danger dark:text-circle-dark-danger">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{serverError}</span>
           </div>
@@ -124,7 +124,7 @@ export const JoinCircleModal: React.FC = () => {
         {/* Pending Join Request Sent Alert */}
         {pendingNotice ? (
           <div className="space-y-4 py-2 text-center animate-fade-in">
-            <KeyRound className="mx-auto h-7 w-7 text-amber-600 dark:text-amber-400" />
+            <KeyRound className="mx-auto h-7 w-7 text-circle-warning dark:text-circle-dark-warning" />
             <div>
               <h3 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
                 {t.circle.privacyPrivate}
@@ -137,7 +137,7 @@ export const JoinCircleModal: React.FC = () => {
               <button
                 type="button"
                 onClick={handleClose}
-                className="w-full rounded-2xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-white dark:hover:text-white py-2.5 text-xs font-bold transition-all shadow-sm"
+                className="w-full rounded-2xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-charcoal py-2.5 text-xs font-bold transition-all shadow-sm"
               >
                 {t.common.confirm}
               </button>
@@ -160,13 +160,13 @@ export const JoinCircleModal: React.FC = () => {
                 autoFocus
                 className={`w-full rounded-2xl border py-3 px-4 text-center font-mono text-lg font-bold tracking-widest uppercase transition-all bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/40 dark:placeholder:text-circle-dark-muted/40 placeholder:font-normal placeholder:tracking-normal focus:bg-white dark:focus:bg-circle-dark-elevated focus:outline-none focus:ring-2 ${
                   fieldError
-                    ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-200'
+                    ? 'border-circle-danger focus:border-circle-danger focus:ring-circle-danger'
                     : 'border-circle-hairline dark:border-circle-dark-hairline focus:border-circle-sage focus:ring-circle-primary/20'
                 }`}
               />
             </div>
             {fieldError && (
-              <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 pl-1">
+              <p className="text-[11px] text-circle-danger dark:text-circle-dark-danger mt-1 pl-1">
                 {fieldError}
               </p>
             )}
@@ -191,7 +191,7 @@ export const JoinCircleModal: React.FC = () => {
             <button
               type="submit"
               disabled={joinCircleMutation.isPending || !inviteCode.trim()}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-6 py-2.5 text-xs font-semibold text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-white transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-6 py-2.5 text-xs font-semibold text-circle-charcoal dark:text-circle-charcoal shadow-sm hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-circle-charcoal transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               {joinCircleMutation.isPending && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

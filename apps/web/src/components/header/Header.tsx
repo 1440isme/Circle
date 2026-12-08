@@ -283,7 +283,7 @@ export const Header: React.FC = () => {
               </Link>
               <Link
                 href="/register"
-                className="rounded-full bg-circle-charcoal dark:bg-circle-primary px-4 py-1.5 text-xs font-semibold text-white dark:text-circle-charcoal hover:bg-circle-charcoal/90 dark:hover:bg-circle-sage dark:hover:text-white transition-colors shadow-xs"
+                className="rounded-full bg-circle-charcoal dark:bg-circle-primary px-4 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-circle-charcoal hover:bg-circle-charcoal/90 dark:hover:bg-circle-sage dark:hover:text-circle-charcoal transition-colors shadow-xs"
               >
                 {t.auth.register}
               </Link>

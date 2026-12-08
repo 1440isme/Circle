@@ -227,7 +227,7 @@ function VerifyOtpContent() {
         <button
           type="submit"
           disabled={verifyMutation.isPending || fullOtp.length !== 6}
-          className="group relative flex w-full items-center justify-center gap-2 rounded-full bg-circle-primary px-6 py-3.5 text-sm font-semibold text-circle-charcoal shadow-md shadow-circle-primary/20 transition-all hover:bg-circle-sage hover:text-white focus:outline-none focus:ring-4 focus:ring-circle-primary/20 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+          className="group relative flex w-full items-center justify-center gap-2 rounded-full bg-circle-primary px-6 py-3.5 text-sm font-semibold text-circle-charcoal shadow-md shadow-circle-primary/20 transition-all hover:bg-circle-sage hover:text-circle-charcoal focus:outline-none focus:ring-4 focus:ring-circle-primary/20 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {verifyMutation.isPending ? (
             <>

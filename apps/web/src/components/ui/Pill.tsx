@@ -21,8 +21,8 @@ const COLORS = {
   glass: `${GLASS_SURFACE} text-circle-charcoal dark:text-circle-dark-text`,
   primary: PRIMARY,
   tint: 'bg-circle-wash dark:bg-circle-dark-wash border border-circle-sage/30 dark:border-circle-dark-primary/30 text-circle-sage dark:text-circle-dark-primary',
-  success: 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300',
-  warning: 'bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300',
+  success: 'bg-circle-success/10 border border-circle-success/20 text-circle-success dark:text-circle-dark-success',
+  warning: 'bg-circle-warning/10 border border-circle-warning/20 text-circle-warning dark:text-circle-dark-warning',
   muted: 'bg-circle-surface dark:bg-circle-dark-elevated border border-circle-hairline dark:border-circle-dark-hairline text-circle-slate dark:text-circle-dark-muted',
 };
 const ALIGN = {

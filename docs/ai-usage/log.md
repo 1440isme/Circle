@@ -10139,3 +10139,53 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `6458ae8`
 - **PR:** #256
+
+---
+
+## AI-0301: Web ↔ mobile color parity — danger, on-primary, coral, semantic tokens, teal removal, scrim (#248)
+
+- **Date:** 2026-12-08 19:40:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #248
+- **Purpose:** Close parity audit points A1–A6. Mobile palette danger `#EF4444` and all `rgba(239, 68, 68, …)` derivations now resolve to the canonical `#DC2626` family; the teal accent `#0D9488` (and its rgba/wash/border derivations) is gone from both clients, replaced by the brand primary; mobile modal scrims are unified at the shared 0.45 alpha. Web: coral restored to the shared values (`#E05A47` light / `#E98282` dark — it previously held the danger code), `--mk-on-accent` light is now `#131316`, primary surfaces no longer pair with white text (near-black on-primary per shared), the Tailwind config gains `danger`/`warning`/`info` tokens plus dark variants for sage/peach/success/coral, `success` corrected to the shared `#15803D`/`#4ADE80`, and ~850 raw Tailwind palette classes (rose/red → danger, amber/yellow → warning, sky/blue → info, emerald/green → success, solid emerald CTAs → primary, slate/gray/zinc text/border/bg → slate/hairline/surface tokens) were replaced across 47 web files. Web wheel canvas palette: teal accent replaced and the dark-mode `labelText` contrast bug (`#1E293B` on `#16181B`) fixed to `#F9FAFB`. Categorical/decorative hues (indigo/purple/pink/orange in avatar gradients and chart series, ~30 occurrences) intentionally remain raw palette classes — they are not semantic status colors.
+- **Prompt Summary:** Apply the approved color-parity recommendations A1–A6 in full: one danger code, near-black text on primary, correct coral, semantic tokens on web replacing raw palette classes, no teal accent, unified scrim, wheel dark contrast fix.
+- **Files Affected:** 73 files — `apps/web/tailwind.config.ts`, `apps/web/src/app/globals.css`, `apps/web/src/components/chat/wheel-palette.ts`, 47 web component files (class sweep), `apps/mobile/src/constants/theme.ts` and mobile components using danger/teal/scrim literals, `docs/ai-usage/log.md`.
+- **AI-Generated Portion:** ~95% (token additions, scripted class sweeps with per-family mapping, literal replacements).
+- **Human Modifications:** Decision by Trương Công Bình (2026-12-08): apply all audit recommendations in full.
+- **Verification Method:** `grep` proves zero `#EF4444` / `#0D9488` / raw semantic hue classes remain in clients; web `tsc --noEmit` clean; mobile `tsc --noEmit` shows only the 4 pre-existing missing-native-module type errors; `check-agent-map.sh` and `check-secrets.sh` PASS. Visual verification on a running build was not performed in the sandbox (class-name-only changes; no layout or logic touched).
+- **Official Source Checked:** `packages/shared/src/theme/colors.ts` (CircleColors) as the canonical token source for every value written.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** The first on-primary sweep only covered double-quoted and template class strings, leaving 38 `bg-circle-primary text-white` pairs in single-quoted conditional strings.
+  - **Root Cause:** Incomplete string-literal coverage in the sweep script.
+  - **Resolution / Fix:** Re-ran the sweep over single-quoted strings; verified zero pairs remain.
+- **Commit:** `249819e`
+- **PR:** Pending
+
+---
+
+## AI-0317: Theme contrast evidence and token deepening — PR #257 review fix (#248)
+
+- **Date:** 2026-12-08 21:40:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #248
+- **Purpose:** Address Hạnh's review on PR #257: the theme parity PR shipped with typecheck/grep verification only and no runtime contrast evidence. WCAG ratios were computed for every text pairing of the shared tokens in both modes (text/subtle on canvas/surface/elevated, onPrimary on primary and primaryDark hover, semantic text on canvas and on its own 10% tint, white/dark text on solid danger). Four light-mode semantic tokens failed AA as small text and were deepened in the shared palette (with web tailwind/globals, mobile glass theme and the mobile rgba tint literals kept in family): danger #DC2626 → #B91C1C (4.83 → 6.47), warning #F59E0B → #854D0E (2.15 → 6.85), info #3B82F6 → #1D4ED8 (3.68 → 6.70), success #15803D → #166534 (tint pairing 4.38 → ~5.9). Dark tokens already passed and are unchanged. The pairings are now a permanent gate: `packages/shared/test/theme-contrast.test.cjs` asserts AA for the text contract in both modes. Documented exceptions: brand primary as text (2.54 light) is the brand colour itself, peach is decorative only, disabled states are WCAG-exempt (measured 3.34 light / 5.08 dark).
+- **Prompt Summary:** Fix the PR #257 review findings as part of the full stacked-chain review round.
+- **Files Affected:**
+  - `packages/shared/src/theme/colors.ts`
+  - `packages/shared/test/theme-contrast.test.cjs`
+  - `apps/web/tailwind.config.ts`, `apps/web/src/app/globals.css`
+  - `apps/mobile/src/constants/theme.ts`, `apps/mobile/src/constants/glass-theme.ts`, 11 mobile component files (rgba tint literals)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** Shared suite 31/31 including the 6 new contrast gate tests; web `tsc --noEmit` clean; mobile `tsc --noEmit` only the 4 pre-existing native-module type errors. Contrast was computed from the token values (WCAG formula), not eyeballed from screenshots.
+- **Official Source Checked:** WCAG 2.x relative luminance / contrast ratio definition.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `443365f`
+- **PR:** #257

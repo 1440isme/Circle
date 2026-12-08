@@ -413,7 +413,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                       }}
                       className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs transition-colors ${
                         selectedMemberId === 'all'
-                          ? 'bg-circle-primary/15 text-circle-charcoal dark:text-white font-semibold'
+                          ? 'bg-circle-primary/15 text-circle-charcoal dark:text-circle-charcoal font-semibold'
                           : 'hover:bg-circle-wash dark:hover:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text'
                       }`}
                     >
@@ -440,7 +440,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                           }}
                           className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs transition-colors ${
                             isSelected
-                              ? 'bg-circle-primary/15 text-circle-charcoal dark:text-white font-semibold'
+                              ? 'bg-circle-primary/15 text-circle-charcoal dark:text-circle-charcoal font-semibold'
                               : 'hover:bg-circle-wash dark:hover:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text'
                           }`}
                         >
@@ -742,7 +742,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                         {expandedReplyId === moment.id && (
                           <div className="pt-2 animate-fade-in">
                             {replySuccessMap[moment.id] ? (
-                              <div className="flex items-center justify-center gap-2 py-2 px-3 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-circle-sage dark:text-circle-dark-primary text-xs font-medium">
+                              <div className="flex items-center justify-center gap-2 py-2 px-3 bg-circle-success/10 border border-circle-success/30 rounded-2xl text-circle-sage dark:text-circle-dark-primary text-xs font-medium">
                                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                                 <span>{t.moments.replySuccess}</span>
                               </div>
@@ -862,7 +862,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
               setPhotoReplyCircleId(undefined);
               setIsCreateOpen(true);
             }}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-dark-canvas shadow-md hover:scale-110 active:scale-95 transition-transform"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-md hover:scale-110 active:scale-95 transition-transform"
             title={t.moments.sendMomentBtn}
             aria-label={t.moments.sendMomentBtn}
           >

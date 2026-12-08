@@ -213,7 +213,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
               <button
                 type="button"
                 onClick={() => handleRemoveSelected(selected.id)}
-                className="text-circle-slate dark:text-circle-dark-muted hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                className="text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger dark:hover:text-circle-danger transition-colors"
                 aria-label={t.common.delete}
               >
                 <X className="h-3 w-3" />
@@ -285,7 +285,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                   <div
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                       isSelected
-                        ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-white dark:text-circle-charcoal'
+                        ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal'
                         : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface'
                     }`}
                   >
@@ -305,7 +305,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
               <button
                 type="button"
                 onClick={handleClearAllRecent}
-                className="text-[10px] hover:text-rose-500 transition-colors"
+                className="text-[10px] hover:text-circle-danger transition-colors"
               >
                 {t.circle.clearRecentSearches}
               </button>
@@ -338,7 +338,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                     <button
                       type="button"
                       onClick={(e) => handleRemoveRecent(e, candidate.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-circle-slate dark:text-circle-dark-muted hover:text-rose-500 transition-all"
+                      className="opacity-0 group-hover:opacity-100 p-1 text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger transition-all"
                       title={t.common.delete}
                       aria-label={t.common.delete}
                     >
@@ -347,7 +347,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                     <div
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                         isSelected
-                          ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-white dark:text-circle-charcoal'
+                          ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal'
                           : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface'
                       }`}
                     >

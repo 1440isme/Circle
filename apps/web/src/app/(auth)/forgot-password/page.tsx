@@ -51,7 +51,7 @@ export default function ForgotPasswordPage() {
       <div className="rounded-3xl border border-circle-hairline/90 dark:border-white/15 bg-white/92 dark:bg-circle-dark-surface/90 p-8 sm:p-10 shadow-xl shadow-circle-charcoal/5 dark:shadow-black/35 backdrop-blur-xl transition-all">
         {/* Header */}
         <div className="mb-6 text-center">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-circle-peach/30 text-amber-800 dark:text-amber-300 mb-4 shadow-sm">
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-circle-peach/30 text-circle-warning dark:text-circle-dark-warning mb-4 shadow-sm">
             <KeyRound className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text sm:text-3xl">
@@ -113,7 +113,7 @@ export default function ForgotPasswordPage() {
           <button
             type="submit"
             disabled={forgotMutation.isPending}
-            className="group relative flex w-full items-center justify-center gap-2 rounded-full bg-circle-primary px-6 py-3.5 text-sm font-semibold text-circle-charcoal shadow-md shadow-circle-primary/20 transition-all hover:bg-circle-sage hover:text-white focus:outline-none focus:ring-4 focus:ring-circle-primary/20 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+            className="group relative flex w-full items-center justify-center gap-2 rounded-full bg-circle-primary px-6 py-3.5 text-sm font-semibold text-circle-charcoal shadow-md shadow-circle-primary/20 transition-all hover:bg-circle-sage hover:text-circle-charcoal focus:outline-none focus:ring-4 focus:ring-circle-primary/20 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {forgotMutation.isPending ? (
               <>

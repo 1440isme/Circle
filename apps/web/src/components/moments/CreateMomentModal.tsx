@@ -574,8 +574,8 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
             {/* Left: Replying Badge if active */}
             <div className="flex items-center min-w-0">
               {replyingToAuthor ? (
-                <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/30 border border-amber-500/50 text-amber-300 rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto truncate">
-                  <MessageCircle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <div className="flex items-center gap-1.5 px-3 py-1 bg-circle-warning/30 border border-circle-warning/50 text-circle-warning rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto truncate">
+                  <MessageCircle className="h-3.5 w-3.5 text-circle-warning shrink-0" />
                   <span className="truncate">{t.moments.replyToAuthorPrefix.replace('{author}', replyingToAuthor)}</span>
                   {onClearReplyingToAuthor && (
                     <button
@@ -665,7 +665,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
           {/* Camera Permission / Error Fallback */}
           {cameraError && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center bg-black/90 z-20">
-              <AlertTriangle className="h-9 w-9 text-amber-400" />
+              <AlertTriangle className="h-9 w-9 text-circle-warning" />
               <p className="text-xs text-white/90 max-w-xs leading-relaxed">{cameraError}</p>
               <button
                 type="button"
@@ -821,8 +821,8 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
 
             {/* Center: Replying Badge if active */}
             {replyingToAuthor && (
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/30 text-amber-300 rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto">
-                <MessageCircle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <div className="flex items-center gap-1.5 px-3 py-1 bg-circle-warning/30 text-circle-warning rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto">
+                <MessageCircle className="h-3.5 w-3.5 text-circle-warning shrink-0" />
                 <span className="truncate max-w-[150px]">{t.moments.replyToAuthorPrefix.replace('{author}', replyingToAuthor)}</span>
                 {onClearReplyingToAuthor && (
                   <button
@@ -890,7 +890,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
                           key={circle.id}
                           onClick={() => handleToggleCircle(circle.id)}
                           className={`flex items-center justify-between p-2 rounded-xl cursor-pointer text-xs transition-colors ${
-                            isChecked ? 'bg-circle-primary/20 text-white' : 'text-white/70 hover:bg-white/10'
+                            isChecked ? 'bg-circle-primary/20 text-circle-charcoal' : 'text-white/70 hover:bg-white/10'
                           }`}
                         >
                           <span className="truncate">{circle.name}</span>
@@ -907,7 +907,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
           {/* Floating Error Toast */}
           {errorMessage && (
             <div className="absolute top-16 inset-x-4 z-30 flex justify-center pointer-events-none animate-fade-in">
-              <div className="flex items-center gap-2 rounded-2xl bg-rose-500/90 text-white px-4 py-2 text-xs font-medium shadow-xl backdrop-blur-md">
+              <div className="flex items-center gap-2 rounded-2xl bg-circle-danger/90 text-white px-4 py-2 text-xs font-medium shadow-xl backdrop-blur-md">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{errorMessage}</span>
               </div>
@@ -941,7 +941,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
                 disabled={isSubmitting || isUploading || createMomentMutation.isPending || selectedCircleIds.length === 0}
                 aria-label={t.moments.submitShare}
                 title={t.moments.submitShare}
-                className="h-10 w-10 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-white flex items-center justify-center shadow-xl transition-all active:scale-95 disabled:opacity-50 shrink-0 cursor-pointer"
+                className="h-10 w-10 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal flex items-center justify-center shadow-xl transition-all active:scale-95 disabled:opacity-50 shrink-0 cursor-pointer"
               >
                 {isSubmitting || isUploading || createMomentMutation.isPending ? (
                   <RefreshCw className="h-4 w-4 animate-spin text-white" />

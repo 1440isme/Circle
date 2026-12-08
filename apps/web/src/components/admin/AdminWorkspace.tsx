@@ -158,7 +158,7 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
             <button type="button" disabled={busy} onClick={onClose} className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer">
               {t.common.cancel}
             </button>
-            <button type="submit" disabled={busy} className="h-9 rounded-full bg-circle-primary px-4 text-xs font-semibold text-circle-charcoal hover:bg-circle-sage hover:text-white disabled:opacity-50 cursor-pointer">
+            <button type="submit" disabled={busy} className="h-9 rounded-full bg-circle-primary px-4 text-xs font-semibold text-circle-charcoal hover:bg-circle-sage hover:text-circle-charcoal disabled:opacity-50 cursor-pointer">
               {busy ? t.admin.creatingUser : t.admin.createUser}
             </button>
           </div>
@@ -260,7 +260,7 @@ function DirectoryView({ section }: { section: 'users' | 'circles' }) {
               <button
                 type="button"
                 onClick={() => { setCreatedBanner(false); setCreateOpen(true); }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-circle-primary px-4 text-xs font-semibold text-circle-charcoal transition-colors hover:bg-circle-sage hover:text-white cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-circle-primary px-4 text-xs font-semibold text-circle-charcoal transition-colors hover:bg-circle-sage hover:text-circle-charcoal cursor-pointer"
               >
                 <UserPlus size={14} aria-hidden="true" />
                 {t.admin.createUser}
@@ -441,8 +441,8 @@ export function AdminUserDetails({ id }: { id: string }) {
               type="button"
               className={`h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${
                 details.profile.suspendedAt
-                  ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white'
-                  : 'border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 dark:text-rose-400'
+                  ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal'
+                  : 'border border-circle-danger/30 bg-circle-danger/10 text-circle-danger hover:bg-circle-danger/20 dark:text-circle-dark-danger'
               }`}
               onClick={() => openAction('status')}
             >
@@ -470,7 +470,7 @@ export function AdminUserDetails({ id }: { id: string }) {
             <p className="text-sm text-circle-slate dark:text-circle-dark-muted">{t.admin.suspendEffect}</p>
           )}
           {actionMode === 'status' && !details.profile.suspendedAt && !!details.ownedCirclesCount && (
-            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+            <p className="rounded-xl border border-circle-warning/30 bg-circle-warning/10 px-3.5 py-2 text-xs font-medium text-circle-warning dark:text-circle-dark-warning">
               {t.admin.ownerSuspendWarning.replace('{count}', String(details.ownedCirclesCount))}
             </p>
           )}
@@ -494,7 +494,7 @@ export function AdminUserDetails({ id }: { id: string }) {
           {feedback?.type === 'error' && <p role="alert" className="text-sm text-circle-coral">{feedback.text}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" disabled={busy} className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer" onClick={() => setActionMode(null)}>{t.common.cancel}</button>
-            <button disabled={busy || !keywordOk} className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-white disabled:opacity-50 cursor-pointer">{t.common.confirm}</button>
+            <button disabled={busy || !keywordOk} className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 cursor-pointer">{t.common.confirm}</button>
           </div>
         </form>}
         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -559,14 +559,14 @@ export function AdminCircleDetails({ id }: { id: string }) {
     catch(e){if(!redirectExpired(e,pathname))setError(true)}finally{setBusy(false)}
   }
   const circleCreated = circle?.createdAt ? Date.parse(circle.createdAt) : NaN;
-  return !circle ? <LoadState error={state?.error} retry={()=>setRevision(revision+1)}/> : <AdminDetailLayout backHref="/admin/circles" backLabel={t.admin.circles} eyebrow={`@${circle.handle}`} title={circle.name} badges={<><AdminKindBadge>{circle.isPrivate?t.admin.privateCircle:t.admin.publicCircle}</AdminKindBadge><AdminBadge tone={circle.deletedAt?'danger':'active'}>{circle.deletedAt?t.admin.archived:t.admin.active}</AdminBadge></>} actions={<button type="button" className={`h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${circle.deletedAt ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white' : 'border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 dark:text-rose-400'}`} onClick={()=>{setConfirming(!confirming);setReason('');setConfirmText('')}}>{circle.deletedAt?t.admin.restoreCircle:t.admin.archiveCircle}</button>}>
+  return !circle ? <LoadState error={state?.error} retry={()=>setRevision(revision+1)}/> : <AdminDetailLayout backHref="/admin/circles" backLabel={t.admin.circles} eyebrow={`@${circle.handle}`} title={circle.name} badges={<><AdminKindBadge>{circle.isPrivate?t.admin.privateCircle:t.admin.publicCircle}</AdminKindBadge><AdminBadge tone={circle.deletedAt?'danger':'active'}>{circle.deletedAt?t.admin.archived:t.admin.active}</AdminBadge></>} actions={<button type="button" className={`h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${circle.deletedAt ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal' : 'border border-circle-danger/30 bg-circle-danger/10 text-circle-danger hover:bg-circle-danger/20 dark:text-circle-dark-danger'}`} onClick={()=>{setConfirming(!confirming);setReason('');setConfirmText('')}}>{circle.deletedAt?t.admin.restoreCircle:t.admin.archiveCircle}</button>}>
 
     <div className="mt-5 grid gap-4 sm:grid-cols-3">
       <AdminMetricCard label={t.admin.memberCount} value={circle.members.length}/>
       <AdminMetricCard label={t.admin.circleModerationCases} value={circle.moderationCases} href="/admin/moderation"/>
       <AdminMetricCard label={t.admin.createdAt} value={Number.isFinite(circleCreated) ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(circleCreated) : '—'}/>
     </div>
-    {confirming&&<AdminSurface className="mt-5 p-5"><form className="grid gap-3" onSubmit={e=>{e.preventDefault();void setArchived(!circle.deletedAt)}}><label className="grid gap-2 text-sm">{t.admin.statusReason}<textarea required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} className={`py-2 ${control}`}/></label>{!circle.deletedAt&&<label className="grid gap-2 text-sm">{t.admin.confirmKeywordLabel.replace('{word}', t.admin.confirmWord)}<input type="text" required value={confirmText} onChange={e=>setConfirmText(e.target.value)} placeholder={t.admin.confirmWord} className={control}/></label>}{error&&<p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{t.admin.statusError}</p>}<div className="flex justify-end gap-2"><button type="button" className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer" onClick={()=>setConfirming(false)}>{t.common.cancel}</button><button className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-white disabled:opacity-50 cursor-pointer" disabled={busy||!reason.trim()||!keywordOk}>{t.common.confirm}</button></div></form></AdminSurface>}
+    {confirming&&<AdminSurface className="mt-5 p-5"><form className="grid gap-3" onSubmit={e=>{e.preventDefault();void setArchived(!circle.deletedAt)}}><label className="grid gap-2 text-sm">{t.admin.statusReason}<textarea required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} className={`py-2 ${control}`}/></label>{!circle.deletedAt&&<label className="grid gap-2 text-sm">{t.admin.confirmKeywordLabel.replace('{word}', t.admin.confirmWord)}<input type="text" required value={confirmText} onChange={e=>setConfirmText(e.target.value)} placeholder={t.admin.confirmWord} className={control}/></label>}{error&&<p role="alert" className="text-sm text-circle-danger dark:text-circle-dark-danger">{t.admin.statusError}</p>}<div className="flex justify-end gap-2"><button type="button" className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer" onClick={()=>setConfirming(false)}>{t.common.cancel}</button><button className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 cursor-pointer" disabled={busy||!reason.trim()||!keywordOk}>{t.common.confirm}</button></div></form></AdminSurface>}
     <AdminSurface className="mt-5 overflow-hidden"><header className="border-b border-circle-hairline p-5 font-semibold dark:border-circle-dark-hairline">{t.admin.circleMembers}</header><ul className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline">{circle.members.map(m=><li key={m.user.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><Link className="font-medium hover:underline" href={`/admin/users/${encodeURIComponent(m.user.id)}`}>{m.user.profile?.displayName||m.user.email}</Link><p className="text-xs text-circle-slate">{m.user.email}</p></div><AdminBadge>{m.role}</AdminBadge></li>)}</ul></AdminSurface>
   </AdminDetailLayout>;
 }
