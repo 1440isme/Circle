@@ -9887,6 +9887,27 @@
 
 ---
 
+## AI-0305: Address Moments camera peer review (#261)
+
+- **Date:** 2026-12-08
+- **Developer:** Ninh Thi My Hanh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #261, Parent Epic #20
+- **Purpose:** Address the camera reliability and scope findings on PR #252.
+- **Prompt Summary:** Fix the findings for peer review and merge.
+- **Files Affected:** Camera patch scripts, mobile Moments camera view, and AI usage log.
+- **AI-Generated Portion:** Fail-fast patch checks, recording readiness and PiP lock fixes, and removal of unrelated module, locale, and spacing changes.
+- **Human Modifications:** Original PR and peer review findings supplied the implementation and scope.
+- **Verification Method:** 58 targeted backend Jest tests passed; repeated native patch execution succeeded on local installed packages and an unmatched anchor exited nonzero. On-device validation pending.
+- **Official Source Checked:** Camera source in installed packages, package-lock.json, CIRCLE Moments playbook.
+- **Security & License Check:** No dependency or credential changes.
+- **AI Errors / Hallucinations Found:** None observed in this revision.
+- **Commit:** 1f455fe
+- **PR:** https://github.com/1440isme/Circle/pull/262
+
+---
+
 ## AI-0297: Return collaboration activity log newest-first (#245)
 
 - **Date:** 2026-12-08 17:00:00
@@ -9914,6 +9935,21 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `ee23c57`
 - **PR:** Pending
+
+---
+
+## AI-0313
+
+- **Date:** 2026-12-08
+- **Actor:** Muse (Muse Spark 1.3)
+- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
+- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
+- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `1c2e7b9`
+- **PR:** #253
 
 ---
 
@@ -9949,6 +9985,33 @@
   - **Resolution / Fix:** Restored the file from git and redid the move by exact line range with unique anchors; verified section order (Question → Toggles → Options → Deadline) afterwards.
 - **Commit:** `868aae5`
 - **PR:** Pending
+
+---
+
+## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
+
+- **Date:** 2026-12-08 20:15:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #244
+- **Purpose:** Address Hạnh's P2 review on PR #254: web Tools poll creation and the chat-card share were two sequential mutations; when the share failed, the poll existed but the modal closed with only a page-level error, and the only recovery was creating a duplicate poll. The create+share orchestration is now extracted to `apps/web/src/lib/poll-chat-share.ts` (`createPollAndShare` / `retryPollShare`); on share failure the poll is kept as share-pending, the modal stays open, and the submit button becomes "Retry sharing to chat", re-sending only the `[GROUP_POLL]` card. Closing the modal with a pending share still surfaces the failure at page level.
+- **Prompt Summary:** Fix the PR #254 review findings for the whole stacked chain, per Bình's instruction to address every point.
+- **Files Affected:**
+  - `apps/web/src/lib/poll-chat-share.ts`
+  - `apps/web/src/lib/poll-chat-share.test.cjs`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/package.json` (test script)
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts` (`collab.pollShareRetry`)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** New node test suite for the orchestration (5/5: payload shape, create-ok/share-fail keeps one create, retry re-sends only the card, both-ok, create-fail propagates); shared suite 25/25; web `tsc --noEmit` clean.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `f796ab3`
+- **PR:** #254
 
 ---
 
@@ -9991,6 +10054,30 @@
 
 ---
 
+## AI-0315: Column reorder transactional validation — PR #255 review fix (#246)
+
+- **Date:** 2026-12-08 20:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #246
+- **Purpose:** Address Hạnh's P2 review on PR #255: `reorderSheetColumns` read the sheet and validated the exact-permutation outside the write transaction, so a concurrent column add/remove could make the reorder validate against a stale column set. The read, permutation validation, two-phase index rewrite and activity entry now run inside one serializable transaction via a new `runSheetTransaction` helper mirroring the existing poll pattern; a Prisma P2034 serialization conflict surfaces as a retryable ConflictException.
+- **Prompt Summary:** Fix the PR #255 review findings as part of the full stacked-chain review round.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** Backend Jest circle-tools module 154/154, including 2 new tests (validation against the in-transaction column set after a simulated concurrent add; P2034 mapped to ConflictException) and the pre-existing reorder tests adapted to the transactional read.
+- **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `c1740fd`
+- **PR:** #255
+
+---
+
 ## AI-0300: Set password for Google accounts + OTP step-up for set/change password (#247)
 
 - **Date:** 2026-12-08 19:05:00
@@ -10030,93 +10117,6 @@
 
 ---
 
-## AI-0301: Web ↔ mobile color parity — danger, on-primary, coral, semantic tokens, teal removal, scrim (#248)
-
-- **Date:** 2026-12-08 19:40:00
-- **Developer:** Trương Công Bình
-- **Tool:** Muse
-- **Model:** Muse Spark 1.3
-- **Related Issue:** #248
-- **Purpose:** Close parity audit points A1–A6. Mobile palette danger `#EF4444` and all `rgba(239, 68, 68, …)` derivations now resolve to the canonical `#DC2626` family; the teal accent `#0D9488` (and its rgba/wash/border derivations) is gone from both clients, replaced by the brand primary; mobile modal scrims are unified at the shared 0.45 alpha. Web: coral restored to the shared values (`#E05A47` light / `#E98282` dark — it previously held the danger code), `--mk-on-accent` light is now `#131316`, primary surfaces no longer pair with white text (near-black on-primary per shared), the Tailwind config gains `danger`/`warning`/`info` tokens plus dark variants for sage/peach/success/coral, `success` corrected to the shared `#15803D`/`#4ADE80`, and ~850 raw Tailwind palette classes (rose/red → danger, amber/yellow → warning, sky/blue → info, emerald/green → success, solid emerald CTAs → primary, slate/gray/zinc text/border/bg → slate/hairline/surface tokens) were replaced across 47 web files. Web wheel canvas palette: teal accent replaced and the dark-mode `labelText` contrast bug (`#1E293B` on `#16181B`) fixed to `#F9FAFB`. Categorical/decorative hues (indigo/purple/pink/orange in avatar gradients and chart series, ~30 occurrences) intentionally remain raw palette classes — they are not semantic status colors.
-- **Prompt Summary:** Apply the approved color-parity recommendations A1–A6 in full: one danger code, near-black text on primary, correct coral, semantic tokens on web replacing raw palette classes, no teal accent, unified scrim, wheel dark contrast fix.
-- **Files Affected:** 73 files — `apps/web/tailwind.config.ts`, `apps/web/src/app/globals.css`, `apps/web/src/components/chat/wheel-palette.ts`, 47 web component files (class sweep), `apps/mobile/src/constants/theme.ts` and mobile components using danger/teal/scrim literals, `docs/ai-usage/log.md`.
-- **AI-Generated Portion:** ~95% (token additions, scripted class sweeps with per-family mapping, literal replacements).
-- **Human Modifications:** Decision by Trương Công Bình (2026-12-08): apply all audit recommendations in full.
-- **Verification Method:** `grep` proves zero `#EF4444` / `#0D9488` / raw semantic hue classes remain in clients; web `tsc --noEmit` clean; mobile `tsc --noEmit` shows only the 4 pre-existing missing-native-module type errors; `check-agent-map.sh` and `check-secrets.sh` PASS. Visual verification on a running build was not performed in the sandbox (class-name-only changes; no layout or logic touched).
-- **Official Source Checked:** `packages/shared/src/theme/colors.ts` (CircleColors) as the canonical token source for every value written.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:**
-  - **Error Description:** The first on-primary sweep only covered double-quoted and template class strings, leaving 38 `bg-circle-primary text-white` pairs in single-quoted conditional strings.
-  - **Root Cause:** Incomplete string-literal coverage in the sweep script.
-  - **Resolution / Fix:** Re-ran the sweep over single-quoted strings; verified zero pairs remain.
-- **Commit:** `249819e`
-- **PR:** Pending
-## AI-0313
-
-- **Date:** 2026-12-08
-- **Actor:** Muse (Muse Spark 1.3)
-- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
-- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
-- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
-- **Official Source Checked:** None required.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `1c2e7b9`
-- **PR:** #253
-
----
-
-## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
-
-- **Date:** 2026-12-08 20:15:00
-- **Developer:** Trương Công Bình
-- **Tool:** Muse
-- **Model:** Muse Spark 1.3
-- **Related Issue:** #244
-- **Purpose:** Address Hạnh's P2 review on PR #254: web Tools poll creation and the chat-card share were two sequential mutations; when the share failed, the poll existed but the modal closed with only a page-level error, and the only recovery was creating a duplicate poll. The create+share orchestration is now extracted to `apps/web/src/lib/poll-chat-share.ts` (`createPollAndShare` / `retryPollShare`); on share failure the poll is kept as share-pending, the modal stays open, and the submit button becomes "Retry sharing to chat", re-sending only the `[GROUP_POLL]` card. Closing the modal with a pending share still surfaces the failure at page level.
-- **Prompt Summary:** Fix the PR #254 review findings for the whole stacked chain, per Bình's instruction to address every point.
-- **Files Affected:**
-  - `apps/web/src/lib/poll-chat-share.ts`
-  - `apps/web/src/lib/poll-chat-share.test.cjs`
-  - `apps/web/src/components/tools/CirclePollView.tsx`
-  - `apps/web/package.json` (test script)
-  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts` (`collab.pollShareRetry`)
-  - `docs/ai-usage/log.md`
-- **AI-Generated Portion:** ~95%.
-- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
-- **Verification Method:** New node test suite for the orchestration (5/5: payload shape, create-ok/share-fail keeps one create, retry re-sends only the card, both-ok, create-fail propagates); shared suite 25/25; web `tsc --noEmit` clean.
-- **Official Source Checked:** None required.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `f796ab3`
-- **PR:** #254
-
----
-
-## AI-0315: Column reorder transactional validation — PR #255 review fix (#246)
-
-- **Date:** 2026-12-08 20:35:00
-- **Developer:** Trương Công Bình
-- **Tool:** Muse
-- **Model:** Muse Spark 1.3
-- **Related Issue:** #246
-- **Purpose:** Address Hạnh's P2 review on PR #255: `reorderSheetColumns` read the sheet and validated the exact-permutation outside the write transaction, so a concurrent column add/remove could make the reorder validate against a stale column set. The read, permutation validation, two-phase index rewrite and activity entry now run inside one serializable transaction via a new `runSheetTransaction` helper mirroring the existing poll pattern; a Prisma P2034 serialization conflict surfaces as a retryable ConflictException.
-- **Prompt Summary:** Fix the PR #255 review findings as part of the full stacked-chain review round.
-- **Files Affected:**
-  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
-  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
-  - `docs/ai-usage/log.md`
-- **AI-Generated Portion:** ~95%.
-- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
-- **Verification Method:** Backend Jest circle-tools module 154/154, including 2 new tests (validation against the in-transaction column set after a simulated concurrent add; P2034 mapped to ConflictException) and the pre-existing reorder tests adapted to the transactional read.
-- **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `c1740fd`
-- **PR:** #255
-
----
-
 ## AI-0316: Atomic single-use password OTP — PR #256 review fix (#247)
 
 - **Date:** 2026-12-08 21:05:00
@@ -10139,6 +10139,30 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `6458ae8`
 - **PR:** #256
+
+---
+
+## AI-0301: Web ↔ mobile color parity — danger, on-primary, coral, semantic tokens, teal removal, scrim (#248)
+
+- **Date:** 2026-12-08 19:40:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #248
+- **Purpose:** Close parity audit points A1–A6. Mobile palette danger `#EF4444` and all `rgba(239, 68, 68, …)` derivations now resolve to the canonical `#DC2626` family; the teal accent `#0D9488` (and its rgba/wash/border derivations) is gone from both clients, replaced by the brand primary; mobile modal scrims are unified at the shared 0.45 alpha. Web: coral restored to the shared values (`#E05A47` light / `#E98282` dark — it previously held the danger code), `--mk-on-accent` light is now `#131316`, primary surfaces no longer pair with white text (near-black on-primary per shared), the Tailwind config gains `danger`/`warning`/`info` tokens plus dark variants for sage/peach/success/coral, `success` corrected to the shared `#15803D`/`#4ADE80`, and ~850 raw Tailwind palette classes (rose/red → danger, amber/yellow → warning, sky/blue → info, emerald/green → success, solid emerald CTAs → primary, slate/gray/zinc text/border/bg → slate/hairline/surface tokens) were replaced across 47 web files. Web wheel canvas palette: teal accent replaced and the dark-mode `labelText` contrast bug (`#1E293B` on `#16181B`) fixed to `#F9FAFB`. Categorical/decorative hues (indigo/purple/pink/orange in avatar gradients and chart series, ~30 occurrences) intentionally remain raw palette classes — they are not semantic status colors.
+- **Prompt Summary:** Apply the approved color-parity recommendations A1–A6 in full: one danger code, near-black text on primary, correct coral, semantic tokens on web replacing raw palette classes, no teal accent, unified scrim, wheel dark contrast fix.
+- **Files Affected:** 73 files — `apps/web/tailwind.config.ts`, `apps/web/src/app/globals.css`, `apps/web/src/components/chat/wheel-palette.ts`, 47 web component files (class sweep), `apps/mobile/src/constants/theme.ts` and mobile components using danger/teal/scrim literals, `docs/ai-usage/log.md`.
+- **AI-Generated Portion:** ~95% (token additions, scripted class sweeps with per-family mapping, literal replacements).
+- **Human Modifications:** Decision by Trương Công Bình (2026-12-08): apply all audit recommendations in full.
+- **Verification Method:** `grep` proves zero `#EF4444` / `#0D9488` / raw semantic hue classes remain in clients; web `tsc --noEmit` clean; mobile `tsc --noEmit` shows only the 4 pre-existing missing-native-module type errors; `check-agent-map.sh` and `check-secrets.sh` PASS. Visual verification on a running build was not performed in the sandbox (class-name-only changes; no layout or logic touched).
+- **Official Source Checked:** `packages/shared/src/theme/colors.ts` (CircleColors) as the canonical token source for every value written.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** The first on-primary sweep only covered double-quoted and template class strings, leaving 38 `bg-circle-primary text-white` pairs in single-quoted conditional strings.
+  - **Root Cause:** Incomplete string-literal coverage in the sweep script.
+  - **Resolution / Fix:** Re-ran the sweep over single-quoted strings; verified zero pairs remain.
+- **Commit:** `249819e`
+- **PR:** Pending
 
 ---
 

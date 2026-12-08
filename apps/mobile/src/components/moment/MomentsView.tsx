@@ -4,6 +4,7 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Platform,
   Image as RNImage,
@@ -141,8 +142,8 @@ let useSafeDualCameraReady: () => {
   error: string | null;
   onFrontCameraReady: () => void;
   onBackCameraReady: () => void;
-  onFrontMountError: (e: any) => void;
-  onBackMountError: (e: any) => void;
+  onFrontMountError: (e: unknown) => void;
+  onBackMountError: (e: unknown) => void;
   reset: () => void;
 } = fallbackDualCameraReadyHook;
 
@@ -1024,6 +1025,7 @@ export function MomentsView({
     stopping: boolean;
   } | null>(null);
   const longPressTriggeredRef = useRef(false);
+  const recordingStateRef = useRef<'idle' | 'recording' | 'stopping'>('idle');
   const recordingRequestRef = useRef(0);
   const [capturedMediaType, setCapturedMediaType] = useState<'IMAGE' | 'VIDEO'>('IMAGE');
   // Hybrid Dual-Photo Export State & Ref (dÃ¹ng ghÃ©p 1 áº£nh duy nháº¥t khi LÆ°u / Chia sáº»)
@@ -1240,9 +1242,15 @@ export function MomentsView({
   const [flashMode, setFlashMode] = useState<boolean>(false);
   const [isDualMode, setIsDualMode] = useState<boolean>(true);
   const [isHardwareConcurrentSupported, setIsHardwareConcurrentSupported] = useState<boolean>(false);
+  const [isCheckingDualSupport, setIsCheckingDualSupport] = useState<boolean>(() => Boolean(checkDualCameraHardwareSupportedAsync));
   const [useSequentialDual, setUseSequentialDual] = useState(false);
+  const [isRetryingDual, setIsRetryingDual] = useState(false);
   const [dualCaptureFailure, setDualCaptureFailure] = useState<{ mainUri: string | null } | null>(null);
   const dualCameraReady = useSafeDualCameraReady();
+  const dualSessionIdRef = useRef(0);
+  const dualRetryCountRef = useRef(0);
+  const dualRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const MAX_DUAL_MOUNT_RETRIES = 2;
 
   useEffect(() => {
     let isMounted = true;
@@ -1257,7 +1265,14 @@ export function MomentsView({
           if (isMounted) {
             setIsHardwareConcurrentSupported(false);
           }
+        })
+        .finally(() => {
+          if (isMounted) {
+            setIsCheckingDualSupport(false);
+          }
         });
+    } else {
+      setIsCheckingDualSupport(false);
     }
     return () => {
       isMounted = false;
@@ -1265,19 +1280,59 @@ export function MomentsView({
   }, []);
 
   useEffect(() => {
-    if (dualCameraReady.error) {
-      setUseSequentialDual(true);
-    }
-  }, [dualCameraReady.error]);
+    return () => {
+      if (dualRetryTimerRef.current) {
+        clearTimeout(dualRetryTimerRef.current);
+        dualRetryTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const canUseNativeConcurrent = hasNativeDualCam && isHardwareConcurrentSupported && !useSequentialDual;
   // Zoom camera:
   // Cam trÆ°á»›c: DÆ°á»›i 1x (< 0.04) lÃ  gÃ³c rá»™ng toÃ n cáº£m biáº¿n (dáº¡ng khung icon), 0.06 tÆ°Æ¡ng á»©ng chuáº©n 1.0x (Ä‘á»¡ gáº§n, tá»± nhiÃªn), phÃ³ng Ä‘áº¡i lÃªn tá»›i 5x (0.85)
   // Cam sau: 0.00 tÆ°Æ¡ng á»©ng 0.5x (siÃªu rá»™ng), 0.12 tÆ°Æ¡ng á»©ng 1.0x, 0.95 tÆ°Æ¡ng á»©ng 5.0x
-  const [cameraZoom, setCameraZoom] = useState<number>(0.06); // Máº·c Ä‘á»‹nh á»Ÿ 1x (0.06) cho cam trÆ°á»›c
+  const [cameraZoom, setCameraZoom] = useState<number>(0.06);
+  const cameraZoomRef = useRef<number>(0.06);
+  cameraZoomRef.current = cameraZoom;
+  const cameraFacingRef = useRef<CameraType>(cameraFacing);
+  cameraFacingRef.current = cameraFacing;
   const [isPinchingCamera, setIsPinchingCamera] = useState<boolean>(false);
+  const [stableBackLens, setStableBackLens] = useState<'ultraWide' | 'wide'>('wide');
   const pinchStartDistanceRef = useRef<number | null>(null);
-  const pinchStartZoomRef = useRef<number>(0.0);
+  const pinchStartZoomRef = useRef<number>(0.06);
+
+  useEffect(() => {
+    if (!isPinchingCamera && cameraFacing === 'back') {
+      setStableBackLens(cameraZoom <= 0.02 ? 'ultraWide' : 'wide');
+    }
+  }, [cameraZoom, isPinchingCamera, cameraFacing]);
+
+  const horizontalScrollLocksRef = useRef(new Set<string>());
+
+  const acquireHorizontalLock = useCallback((source: string) => {
+    horizontalScrollLocksRef.current.add(source);
+    onHorizontalScrollLockChangeRef.current?.(true);
+  }, []);
+
+  const releaseHorizontalLock = useCallback((source: string) => {
+    horizontalScrollLocksRef.current.delete(source);
+    if (horizontalScrollLocksRef.current.size === 0) {
+      onHorizontalScrollLockChangeRef.current?.(false);
+    }
+  }, []);
+
+  const clearHorizontalLocks = useCallback(() => {
+    if (horizontalScrollLocksRef.current.size === 0) return;
+    horizontalScrollLocksRef.current.clear();
+    onHorizontalScrollLockChangeRef.current?.(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearHorizontalLocks();
+    };
+  }, [clearHorizontalLocks]);
 
   // Hiá»ƒn thá»‹ giÃ¡ trá»‹ tiÃªu cá»± thá»±c táº¿ gÃ³c trÃªn bÃªn pháº£i cháº¡y theo Ä‘á»™ zoom cá»§a cam:
   // - Cam trÆ°á»›c: dÆ°á»›i 1x lÃ  dáº¡ng khung icon (gÃ³c rá»™ng hÆ¡n), tá»« 1x trá»Ÿ lÃªn ghi sá»‘ bÃ¬nh thÆ°á»ng (1x, 1.5x, 2x...)
@@ -1311,40 +1366,63 @@ export function MomentsView({
   const cameraPinchPanResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: (evt) => evt.nativeEvent.touches.length === 2,
-      onMoveShouldSetPanResponder: (evt) => evt.nativeEvent.touches.length === 2,
-      onPanResponderTerminationRequest: () => true,
+      onStartShouldSetPanResponderCapture: (evt) => evt.nativeEvent.touches.length === 2,
+      onMoveShouldSetPanResponder: (evt, gestureState) =>
+        evt.nativeEvent.touches.length === 2 ||
+        (evt.nativeEvent.touches.length === 1 &&
+          Math.abs(gestureState.dx) > 4 &&
+          Math.abs(gestureState.dx) > Math.abs(gestureState.dy)),
+      onMoveShouldSetPanResponderCapture: (evt) => evt.nativeEvent.touches.length === 2,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (evt) => {
+        acquireHorizontalLock('pinch');
         const touches = evt.nativeEvent.touches;
         if (touches.length === 2) {
+          (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
           setIsPinchingCamera(true);
           const dx = touches[0].pageX - touches[1].pageX;
           const dy = touches[0].pageY - touches[1].pageY;
           pinchStartDistanceRef.current = Math.sqrt(dx * dx + dy * dy);
-          pinchStartZoomRef.current = cameraZoom;
+          pinchStartZoomRef.current = cameraZoomRef.current;
         }
       },
       onPanResponderMove: (evt) => {
         const touches = evt.nativeEvent.touches;
-        if (touches.length === 2 && pinchStartDistanceRef.current && pinchStartDistanceRef.current > 0) {
+        if (touches.length === 2) {
           const dx = touches[0].pageX - touches[1].pageX;
           const dy = touches[0].pageY - touches[1].pageY;
           const currentDistance = Math.sqrt(dx * dx + dy * dy);
+          if (!pinchStartDistanceRef.current || pinchStartDistanceRef.current <= 0) {
+            (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
+            setIsPinchingCamera(true);
+            pinchStartDistanceRef.current = currentDistance;
+            pinchStartZoomRef.current = cameraZoomRef.current;
+            return;
+          }
           const ratio = currentDistance / pinchStartDistanceRef.current;
           // Khá»­ rung sai sá»‘ nhá» dÆ°á»›i 2% Ä‘á»ƒ chuyá»ƒn Ä‘á»™ng Ãªm Ã¡i
           if (Math.abs(ratio - 1) < 0.02) return;
           const delta = (ratio - 1) * 0.32;
           // Giá»›i háº¡n Ä‘á»™ zoom tá»‘i Ä‘a an toÃ n [0, 0.90] giÃºp phÃ³ng to thu nhá» mÆ°á»£t mÃ 
-          const nextZoom = Math.max(0, Math.min(pinchStartZoomRef.current + delta, 0.90));
+          const maxZoom = cameraFacingRef.current === 'front' ? 0.85 : 0.95;
+          const nextZoom = Math.max(0, Math.min(pinchStartZoomRef.current + delta, maxZoom));
+          cameraZoomRef.current = nextZoom;
           setCameraZoom(nextZoom);
         }
       },
       onPanResponderRelease: () => {
         pinchStartDistanceRef.current = null;
+        pinchStartZoomRef.current = cameraZoomRef.current;
         setIsPinchingCamera(false);
+        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
+        releaseHorizontalLock('pinch');
       },
       onPanResponderTerminate: () => {
         pinchStartDistanceRef.current = null;
+        pinchStartZoomRef.current = cameraZoomRef.current;
         setIsPinchingCamera(false);
+        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
+        releaseHorizontalLock('pinch');
       },
     })
   ).current;
@@ -1460,10 +1538,6 @@ export function MomentsView({
     if (dualPipPhotoUrl) void prepareSquarePhoto(dualPipPhotoUrl);
   }, [capturedPhotoUrl, capturedMediaType, dualPipPhotoUrl, prepareSquarePhoto, resetSquarePhotos]);
 
-  // Track camera facing in ref to avoid stale closure
-  const cameraFacingRef = useRef<CameraType>(cameraFacing);
-  cameraFacingRef.current = cameraFacing;
-
   // TÃ­nh toÃ¡n 4 gÃ³c trong pháº¡m vi khung áº£nh momentFrameSize
   const getPipCornerCoords = (cornerIdx: number) => {
     const margin = 14;
@@ -1491,7 +1565,14 @@ export function MomentsView({
       setCapturedPhotoUrl(curPip);
       setDualPipPhotoUrl(curMain);
     } else {
-      setCameraFacing((prev) => (prev === 'front' ? 'back' : 'front'));
+      setCameraFacing((prev) => {
+        const next = prev === 'front' ? 'back' : 'front';
+        const nextZoom = next === 'front' ? 0.06 : 0.12;
+        cameraZoomRef.current = nextZoom;
+        pinchStartZoomRef.current = nextZoom;
+        setCameraZoom(nextZoom);
+        return next;
+      });
     }
   }, []);
 
@@ -1521,18 +1602,14 @@ export function MomentsView({
   // PanResponder cho khung PIP (Cháº¡m nhanh: hoÃ¡n Ä‘á»•i trÆ°á»›c/sau; Nháº¥n giá»¯ 180ms hoáº·c vuá»‘t ngÃ³n tay: nháº¥c lÃªn kÃ©o tháº£ 4 gÃ³c)
   const pipSwipePanResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onStartShouldSetPanResponderCapture: () => false,
-      onMoveShouldSetPanResponder: (_, gestureState) => {
-        return Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4;
-      },
-      onMoveShouldSetPanResponderCapture: (_, gestureState) => {
-        return Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4;
-      },
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
+        acquireHorizontalLock('pip');
         (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-        onHorizontalScrollLockChangeRef.current?.(true);
         isPipPickedUpRef.current = false;
         pipDragOriginRef.current = { x: 0, y: 0 };
         // Láº¥y toáº¡ Ä‘á»™ xuáº¥t phÃ¡t chÃ­nh xÃ¡c tá»« gÃ³c hiá»‡n táº¡i
@@ -1583,8 +1660,8 @@ export function MomentsView({
         }
       },
       onPanResponderRelease: (_, gestureState) => {
+        releaseHorizontalLock('pip');
         (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: true });
-        onHorizontalScrollLockChangeRef.current?.(false);
         if (pipLongPressTimerRef.current) {
           clearTimeout(pipLongPressTimerRef.current);
           pipLongPressTimerRef.current = null;
@@ -1607,7 +1684,14 @@ export function MomentsView({
             setCapturedPhotoUrl(curPip);
             setDualPipPhotoUrl(curMain);
           } else {
-            setCameraFacing((prev) => (prev === 'front' ? 'back' : 'front'));
+            setCameraFacing((prev) => {
+              const next = prev === 'front' ? 'back' : 'front';
+              const nextZoom = next === 'front' ? 0.06 : 0.12;
+              cameraZoomRef.current = nextZoom;
+              pinchStartZoomRef.current = nextZoom;
+              setCameraZoom(nextZoom);
+              return next;
+            });
           }
           return;
         }
@@ -1654,8 +1738,8 @@ export function MomentsView({
         animatePipToCorner(closestCorner);
       },
       onPanResponderTerminate: () => {
+        releaseHorizontalLock('pip');
         (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: true });
-        onHorizontalScrollLockChangeRef.current?.(false);
         if (pipLongPressTimerRef.current) {
           clearTimeout(pipLongPressTimerRef.current);
           pipLongPressTimerRef.current = null;
@@ -1671,6 +1755,9 @@ export function MomentsView({
 
   useEffect(() => {
     if (!isActive) {
+      clearHorizontalLocks();
+      setIsPinchingCamera(false);
+      (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
       setIsActionMenuOpen(false);
       setIsScreenFlashing(false);
       setSelectedMomentForReactors(null);
@@ -1678,7 +1765,7 @@ export function MomentsView({
       setFullEmojiTargetMomentId(null);
       setReportMomentId(undefined);
     }
-  }, [isActive]);
+  }, [isActive, clearHorizontalLocks]);
 
   const [captionText, setCaptionText] = useState<string>('');
   const [replyingToAuthor, setReplyingToAuthor] = useState<string | null>(null);
@@ -1709,6 +1796,76 @@ export function MomentsView({
 
   // Page Tracking & Action Menu State
   const [currentPageIndex, setCurrentPageIndex] = useState<number>(0);
+
+  const shouldMountCamera = Boolean(
+    isActive &&
+    currentPageIndex === 0 &&
+    !isGridViewActive &&
+    !swapping &&
+    !capturedPhotoUrl &&
+    permission?.granted
+  );
+  const shouldMountNativeDual =
+    shouldMountCamera &&
+    isDualMode &&
+    canUseNativeConcurrent &&
+    !isCheckingDualSupport &&
+    !isRetryingDual;
+
+  useEffect(() => {
+    dualSessionIdRef.current += 1;
+    dualCameraReady.reset();
+    if (!shouldMountNativeDual && dualRetryTimerRef.current) {
+      clearTimeout(dualRetryTimerRef.current);
+      dualRetryTimerRef.current = null;
+      setIsRetryingDual(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldMountNativeDual, cameraFacing]);
+
+  useEffect(() => {
+    if (dualCameraReady.isReady && shouldMountNativeDual) {
+      dualRetryCountRef.current = 0;
+    }
+  }, [dualCameraReady.isReady, shouldMountNativeDual]);
+
+  useEffect(() => {
+    if (!dualCameraReady.error || !shouldMountNativeDual) return;
+    if (dualRetryCountRef.current < MAX_DUAL_MOUNT_RETRIES) {
+      dualRetryCountRef.current += 1;
+      setIsRetryingDual(true);
+      if (dualRetryTimerRef.current) clearTimeout(dualRetryTimerRef.current);
+      dualRetryTimerRef.current = setTimeout(() => {
+        dualRetryTimerRef.current = null;
+        dualCameraReady.reset();
+        setIsRetryingDual(false);
+      }, 400);
+    } else {
+      setUseSequentialDual(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dualCameraReady.error, shouldMountNativeDual]);
+
+  const currentDualSessionId = dualSessionIdRef.current;
+  const handleDualFrontReady = useCallback(() => {
+    if (dualSessionIdRef.current !== currentDualSessionId) return;
+    dualCameraReady.onFrontCameraReady();
+  }, [currentDualSessionId, dualCameraReady]);
+
+  const handleDualBackReady = useCallback(() => {
+    if (dualSessionIdRef.current !== currentDualSessionId) return;
+    dualCameraReady.onBackCameraReady();
+  }, [currentDualSessionId, dualCameraReady]);
+
+  const handleDualFrontError = useCallback((e: unknown) => {
+    if (dualSessionIdRef.current !== currentDualSessionId) return;
+    dualCameraReady.onFrontMountError(e);
+  }, [currentDualSessionId, dualCameraReady]);
+
+  const handleDualBackError = useCallback((e: unknown) => {
+    if (dualSessionIdRef.current !== currentDualSessionId) return;
+    dualCameraReady.onBackMountError(e);
+  }, [currentDualSessionId, dualCameraReady]);
   const [isFeedFilterVisible, setIsFeedFilterVisible] = useState(false);
   const feedFilterVisibleRef = useRef(false);
   const updateFeedFilterVisibility = useCallback((visible: boolean) => {
@@ -1778,6 +1935,9 @@ export function MomentsView({
       setIsTakingPhoto(true);
 
       if (isDualMode) {
+        if (canUseNativeConcurrent && (!dualCameraReady.isReady || isRetryingDual || isCheckingDualSupport)) {
+          return;
+        }
         const nativeCapture = canUseNativeConcurrent && dualCameraReady.isReady ? takeDualPictureAsync : undefined;
         const captureNative = nativeCapture
           ? async () => {
@@ -1871,21 +2031,24 @@ export function MomentsView({
 
   const handleStopRecording = () => {
     const recording = recordingRef.current;
-    if (!recording) return;
+    if (!recording || recording.stopping) return;
     recording.stopRequested = true;
-    if (!recording.started || recording.stopping) return;
     recording.stopping = true;
+    recordingStateRef.current = 'stopping';
     recordingProgressAnim.stopAnimation();
     recordingProgressAnim.setValue(0);
     try {
       recording.camera.stopRecording();
     } catch (err) {
       console.warn('stopRecording error:', err);
+      recordingStateRef.current = 'idle';
+      recordingRef.current = null;
+      setIsRecordingVideo(false);
     }
   };
 
-  const requestRecording = async () => {
-    if (recordingRef.current || isDualMode) return;
+  const switchToVideoMode = async () => {
+    if (recordingStateRef.current !== 'idle' || recordingRef.current || isDualMode) return;
     const request = ++recordingRequestRef.current;
     if (!permission?.granted) {
       const result = await requestPermission();
@@ -1895,14 +2058,29 @@ export function MomentsView({
         return;
       }
     }
-    if (request === recordingRequestRef.current && longPressTriggeredRef.current) {
+    if (request === recordingRequestRef.current && recordingStateRef.current === 'idle') {
+      triggerMediumHaptic();
       setCaptureMode('video');
     }
   };
 
-  const handleCameraReady = async () => {
+  const startVideoRecording = async () => {
     const camera = cameraRef.current;
-    if (!camera || !isActive || captureMode !== 'video' || !longPressTriggeredRef.current || recordingRef.current) return;
+    if (
+      !camera ||
+      !isActive ||
+      isDualMode ||
+      captureMode !== 'video' ||
+      recordingStateRef.current !== 'idle' ||
+      recordingRef.current
+    ) {
+      return;
+    }
+    if (Platform.OS === 'android' && readyPhotoCamera.current !== camera) {
+      return;
+    }
+
+    recordingStateRef.current = 'recording';
     recordingRef.current = { camera, started: false, stopRequested: false, stopping: false };
     try {
       setIsRecordingVideo(true);
@@ -1935,9 +2113,9 @@ export function MomentsView({
         showStatusNotice(t.moments.videoRecordingError, 'error');
       }
     } finally {
-      setIsRecordingVideo(false);
-      setCaptureMode('picture');
+      recordingStateRef.current = 'idle';
       recordingRef.current = null;
+      setIsRecordingVideo(false);
       recordingProgressAnim.stopAnimation();
       recordingProgressAnim.setValue(0);
     }
@@ -1946,9 +2124,10 @@ export function MomentsView({
   const handleFlipCamera = () => {
     setCameraFacing((prev) => {
       const next = prev === 'front' ? 'back' : 'front';
-      // Cam trÆ°á»›c: máº·c Ä‘á»‹nh á»Ÿ 1x (0.06)
-      // Cam sau: máº·c Ä‘á»‹nh á»Ÿ 1x (0.12)
-      setCameraZoom(next === 'front' ? 0.06 : 0.12);
+      const nextZoom = next === 'front' ? 0.06 : 0.12;
+      cameraZoomRef.current = nextZoom;
+      pinchStartZoomRef.current = nextZoom;
+      setCameraZoom(nextZoom);
       return next;
     });
   };
@@ -1963,10 +2142,17 @@ export function MomentsView({
       // Cam trÆ°á»›c:
       // - Náº¿u Ä‘ang á»Ÿ gÃ³c rá»™ng < 1x (dÆ°á»›i 1x lÃ  dáº¡ng khung): báº¥m chuyá»ƒn lÃªn 1x (0.06 - ghi sá»‘ '1x')
       // - Náº¿u Ä‘ang á»Ÿ 1x trá»Ÿ lÃªn: báº¥m chuyá»ƒn xuá»‘ng gÃ³c rá»™ng hÆ¡n (0.0 - dáº¡ng khung)
-      setCameraZoom((prev) => (prev < 0.04 ? 0.06 : 0.0));
+      setCameraZoom((prev) => {
+        const nextZoom = prev < 0.04 ? 0.06 : 0.0;
+        cameraZoomRef.current = nextZoom;
+        return nextZoom;
+      });
     } else {
-      // Cam sau: toggle giá»¯a gÃ³c siÃªu rá»™ng 0.5x (0.0) vÃ  chuáº©n 1x (0.12)
-      setCameraZoom((prev) => (prev <= 0.05 ? 0.12 : 0.0));
+      setCameraZoom((prev) => {
+        const nextZoom = prev <= 0.05 ? 0.12 : 0.0;
+        cameraZoomRef.current = nextZoom;
+        return nextZoom;
+      });
     }
   };
 
@@ -1975,6 +2161,12 @@ export function MomentsView({
     setIsDualMode((prev) => {
       const next = !prev;
       if (next) {
+        if (dualRetryTimerRef.current) {
+          clearTimeout(dualRetryTimerRef.current);
+          dualRetryTimerRef.current = null;
+        }
+        dualRetryCountRef.current = 0;
+        setIsRetryingDual(false);
         setUseSequentialDual(false);
         dualCameraReady.reset();
       }
@@ -1985,6 +2177,9 @@ export function MomentsView({
   const handleRetake = () => {
     if (momentSendInProgress.current) return;
     setOutgoingDraft((draft) => draft?.uploadFailed ? null : draft);
+    momentDraftId.current = null;
+    draftUploads.current = {};
+    setCaptureMode('picture');
     setCapturedPhotoUrl(null);
     setDualPipPhotoUrl(null);
     setCaptionText('');
@@ -2042,7 +2237,13 @@ export function MomentsView({
           uploadBreakdown[part] = { prepareWaitMs, ...timing };
         } : undefined;
         const uploaded = await uploadMobileMedia({
-          folder: 'moments', uri: uploadUri, contentType, fileName, momentDraftId: draftId, momentPart: part, onTiming,
+          folder: 'moments',
+          uri: uploadUri,
+          contentType,
+          fileName,
+          momentDraftId: isVideo ? undefined : draftId,
+          momentPart: isVideo ? undefined : part,
+          onTiming,
         });
         draftUploads.current[part] = uploaded;
         return uploaded;
@@ -2124,8 +2325,13 @@ export function MomentsView({
 
 
   const handleSetScrollEnabled = useCallback((enabled: boolean) => {
+    if (enabled) {
+      releaseHorizontalLock('feed-pip');
+    } else {
+      acquireHorizontalLock('feed-pip');
+    }
     (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: enabled });
-  }, []);
+  }, [acquireHorizontalLock, releaseHorizontalLock]);
 
   const handleCornerChange = useCallback((momentId: string, newCorner: number) => {
     setViewerPipCorners((prev) => ({
@@ -2628,6 +2834,32 @@ export function MomentsView({
             {/* Moment 1:1 Viewfinder Window (To sÃ¡t viá»n, há»— trá»£ zoom báº±ng 2 ngÃ³n tay) */}
             <View
               {...cameraPinchPanResponder.panHandlers}
+              onTouchStart={(evt) => {
+                acquireHorizontalLock('window');
+                if (evt.nativeEvent.touches.length >= 2) {
+                  (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
+                  setIsPinchingCamera(true);
+                }
+              }}
+              onTouchMove={(evt) => {
+                if (evt.nativeEvent.touches.length >= 2) {
+                  (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
+                }
+              }}
+              onTouchEnd={(evt) => {
+                if (evt.nativeEvent.touches.length < 2) {
+                  (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
+                  setIsPinchingCamera(false);
+                }
+                if (evt.nativeEvent.touches.length === 0) {
+                  releaseHorizontalLock('window');
+                }
+              }}
+              onTouchCancel={() => {
+                (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
+                setIsPinchingCamera(false);
+                releaseHorizontalLock('window');
+              }}
               style={[
                 styles.momentWindow,
                 {
@@ -2701,7 +2933,14 @@ export function MomentsView({
                 </View>
               ) : permission?.granted ? (
                 <>
-                  {isDualMode && canUseNativeConcurrent ? (
+                  {isDualMode && !useSequentialDual && (isCheckingDualSupport || isRetryingDual) ? (
+                    <View
+                      style={[
+                        StyleSheet.absoluteFill,
+                        { backgroundColor: MOBILE_PALETTE.token_0F1713 },
+                      ]}
+                    />
+                  ) : isDualMode && canUseNativeConcurrent ? (
                     /* Dual Mode trÃªn Development Build cÃ³ há»— trá»£ hardware concurrent: Live tháº­t Ä‘á»“ng thá»i cáº£ 2 camera báº±ng expo-dual-camera */
                     <>
                       {cameraFacing === 'back' ? (
@@ -2709,12 +2948,12 @@ export function MomentsView({
                           {/* Khung lá»›n chÃ­nh: Camera sau Live */}
                           <DualCameraBackView
                             style={StyleSheet.absoluteFill}
-                            lens={cameraZoom <= 0.05 ? 'ultraWide' : 'wide'}
+                            lens={stableBackLens}
                             zoom={cameraZoom}
                             flash={flashMode ? 'on' : 'off'}
                             enableTorch={false}
-                            onCameraReady={dualCameraReady.onBackCameraReady}
-                            onMountError={dualCameraReady.onBackMountError}
+                            onCameraReady={handleDualBackReady}
+                            onMountError={handleDualBackError}
                           />
                           {/* Khung PiP ná»•i vuÃ´ng: Camera trÆ°á»›c Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                           <Animated.View
@@ -2739,9 +2978,10 @@ export function MomentsView({
                               <DualCameraFrontView
                                 style={styles.momentWindowImage}
                                 mirror={true}
+                                zoom={0.06}
                                 pointerEvents="none"
-                                onCameraReady={dualCameraReady.onFrontCameraReady}
-                                onMountError={dualCameraReady.onFrontMountError}
+                                onCameraReady={handleDualFrontReady}
+                                onMountError={handleDualFrontError}
                               />
                               <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                                 <RefreshCw size={11} color={colors.onPrimary} />
@@ -2756,8 +2996,8 @@ export function MomentsView({
                             style={StyleSheet.absoluteFill}
                             mirror={true}
                             zoom={cameraZoom}
-                            onCameraReady={dualCameraReady.onFrontCameraReady}
-                            onMountError={dualCameraReady.onFrontMountError}
+                            onCameraReady={handleDualFrontReady}
+                            onMountError={handleDualFrontError}
                           />
                           {/* Khung PiP ná»•i vuÃ´ng: Camera sau Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                           <Animated.View
@@ -2781,10 +3021,11 @@ export function MomentsView({
                             >
                               <DualCameraBackView
                                 style={styles.momentWindowImage}
-                                lens={cameraZoom <= 0.05 ? 'ultraWide' : 'wide'}
+                                lens="wide"
+                                zoom={0.12}
                                 pointerEvents="none"
-                                onCameraReady={dualCameraReady.onBackCameraReady}
-                                onMountError={dualCameraReady.onBackMountError}
+                                onCameraReady={handleDualBackReady}
+                                onMountError={handleDualBackError}
                               />
                               <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                                 <RefreshCw size={11} color={colors.onPrimary} />
@@ -2799,7 +3040,7 @@ export function MomentsView({
                     <>
                       <View style={StyleSheet.absoluteFill}>
                         <CameraView
-                          key={cameraFacing + captureMode + cameraSession}
+                          key={cameraFacing + cameraSession}
                           ref={cameraRef}
                           style={StyleSheet.absoluteFill}
                           facing={cameraFacing}
@@ -2808,15 +3049,17 @@ export function MomentsView({
                           enableTorch={false}
                           zoom={cameraZoom}
                           autofocus="on"
+                          videoStabilizationMode="off"
+                          pictureSize={Platform.OS === 'ios' ? '1920x1080' : undefined}
+                          videoQuality="1080p"
                           mode={captureMode === 'video' ? 'video' : 'picture'}
                           onCameraReady={() => {
-                            if (captureMode === 'picture') readyPhotoCamera.current = cameraRef.current;
+                            readyPhotoCamera.current = cameraRef.current;
                             const pending = pendingCamera.current;
                             if (pending?.session === cameraSession && cameraRef.current) {
                               pending.step.resolve(cameraRef.current);
                               return;
                             }
-                            void handleCameraReady();
                           }}
                           onRecordingProgress={({ duration }) => {
                             const recording = recordingRef.current;
@@ -3039,40 +3282,57 @@ export function MomentsView({
                     <Layers size={22} color={isDualMode ? colors.sage : colors.text} />
                   </TouchableOpacity>
 
-                  {/* Center Button: Single Round Shutter Button with Circular Progress Ring Countdown */}
-                  <TouchableOpacity
-                    activeOpacity={0.85}
+                  {/* Center Button: Picture mode (tap = snap, hold 500ms = video mode); Video mode (tap = record/stop, hold 500ms when idle = picture mode) */}
+                  <Pressable
                     disabled={isTakingPhoto}
-                    delayLongPress={200}
+                    delayLongPress={500}
+                    onPressIn={() => {
+                      longPressTriggeredRef.current = false;
+                    }}
                     onLongPress={() => {
+                      if (recordingStateRef.current !== 'idle' || isRecordingVideo || recordingRef.current) {
+                        return;
+                      }
                       if (isDualMode) {
                         showStatusNotice(t.moments.dualRecordingUnavailable);
                         return;
                       }
                       longPressTriggeredRef.current = true;
-                      void requestRecording();
-                    }}
-                    onPressOut={() => {
-                      if (longPressTriggeredRef.current) {
-                        longPressTriggeredRef.current = false;
-                        recordingRequestRef.current += 1;
-                        if (recordingRef.current) handleStopRecording();
-                        else setCaptureMode('picture');
+                      if (captureMode === 'video') {
+                        triggerMediumHaptic();
+                        setCaptureMode('picture');
+                      } else {
+                        void switchToVideoMode();
                       }
                     }}
                     onPress={() => {
-                      if (longPressTriggeredRef.current || isRecordingVideo) return;
+                      if (longPressTriggeredRef.current) {
+                        longPressTriggeredRef.current = false;
+                        return;
+                      }
+                      if (captureMode === 'video') {
+                        if (recordingRef.current || isRecordingVideo) {
+                          handleStopRecording();
+                        } else {
+                          void startVideoRecording();
+                        }
+                        return;
+                      }
                       handleSnapPhoto();
                     }}
-                    style={[
+                    style={({ pressed }) => [
                       styles.momentMainShutterOuter,
                       {
                         backgroundColor: 'transparent',
+                        opacity: pressed ? 0.85 : 1,
                         transform: [{ scale: isRecordingVideo ? 1.08 : 1 }],
                       },
                     ]}
                   >
-                    {!isRecordingVideo && <View pointerEvents="none" style={styles.momentShutterRing} />}
+                    <View
+                      pointerEvents="none"
+                      style={[styles.momentShutterRing, { opacity: isRecordingVideo ? 0 : 1 }]}
+                    />
                     <View style={styles.svgProgressContainer} pointerEvents="none">
                       <Svg width={SHUTTER_RING_SIZE} height={SHUTTER_RING_SIZE} rotation={-90} origin={SHUTTER_RING_SIZE / 2}>
                         <Circle
@@ -3103,7 +3363,7 @@ export function MomentsView({
                       style={[
                         styles.momentMainShutterInner,
                         {
-                          backgroundColor: isRecordingVideo ? colors.danger : colors.primary,
+                          backgroundColor: isRecordingVideo || captureMode === 'video' ? colors.danger : colors.primary,
                         },
                       ]}
                     >
@@ -3113,7 +3373,7 @@ export function MomentsView({
                         <View style={styles.recordingStopSquare} />
                       ) : null}
                     </View>
-                  </TouchableOpacity>
+                  </Pressable>
 
                   {/* Right Button: NÃºt chuyá»ƒn Ä‘á»•i Camera TrÆ°á»›c / Sau (RefreshCw) */}
                   <TouchableOpacity
@@ -3427,11 +3687,21 @@ export function MomentsView({
     pipScale,
     isDualMode,
     canUseNativeConcurrent,
+    isCheckingDualSupport,
+    isRetryingDual,
+    useSequentialDual,
+    stableBackLens,
+    handleDualFrontReady,
+    handleDualBackReady,
+    handleDualFrontError,
+    handleDualBackError,
+    acquireHorizontalLock,
+    releaseHorizontalLock,
     cameraFacing,
     cameraSession,
     captureMode,
-    handleCameraReady,
-    requestRecording,
+    startVideoRecording,
+    switchToVideoMode,
     user?.id,
     members,
     user?.profile?.displayName,

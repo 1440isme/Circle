@@ -205,6 +205,9 @@ function CircleWorkspaceScreenContent() {
     setActiveSection(section);
     markSectionVisited(section);
     setPagerLocked('workspace-child', false);
+    if (section !== 'moments') {
+      setPagerLocked('moment-camera', false);
+    }
   }, [markSectionVisited, setPagerLocked]);
 
   const exitWorkspace = useCallback(() => {
@@ -590,7 +593,7 @@ function CircleWorkspaceScreenContent() {
               onHistoryActiveChange={setIsMomentsHistoryActive}
               historyViewMode={momentsHistoryViewMode}
               onHistoryViewModeChange={setMomentsHistoryViewMode}
-              onHorizontalScrollLockChange={handleHorizontalScrollLockChange}
+              onHorizontalScrollLockChange={(locked) => setPagerLocked('moment-camera', locked)}
             />
           ) : null}
         </View>

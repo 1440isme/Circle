@@ -1546,6 +1546,7 @@ export const vi = {
     pollDeadline: 'Hạn chót bình chọn (tùy chọn)',
     pollCreatedSuccess: 'Đã tạo cuộc bình chọn thành công',
     pollCreatedChatShareFailed: 'Đã tạo bình chọn nhưng chưa thể chia sẻ vào chat.',
+    pollShareRetry: 'Gửi lại vào chat',
     pollClosedSuccess: 'Đã đóng cuộc bình chọn',
     pollDeletedSuccess: 'Đã xóa bình chọn',
     pollVoteAction: 'Bình chọn',
