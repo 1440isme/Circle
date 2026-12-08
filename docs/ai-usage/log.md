@@ -10086,7 +10086,7 @@
 ---
 
 ## AI-0303: Media parity — 50 MB video uploads, mobile album upload parity, dual-camera platform note (#250)
-## AI-0305
+## AI-0313
 
 - **Date:** 2026-12-08
 - **Actor:** Muse (Muse Spark 1.3)
@@ -10096,12 +10096,12 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `1c2e7b9`
 - **PR:** #253
 
 ---
 
-## AI-0306: Poll share retry after partial failure — PR #254 review fix (#244)
+## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
 
 - **Date:** 2026-12-08 20:15:00
 - **Developer:** Trương Công Bình
@@ -10123,12 +10123,12 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `f796ab3`
 - **PR:** #254
 
 ---
 
-## AI-0307: Column reorder transactional validation — PR #255 review fix (#246)
+## AI-0315: Column reorder transactional validation — PR #255 review fix (#246)
 
 - **Date:** 2026-12-08 20:35:00
 - **Developer:** Trương Công Bình
@@ -10178,12 +10178,12 @@
 - **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `c1740fd`
 - **PR:** #255
 
 ---
 
-## AI-0308: Atomic single-use password OTP — PR #256 review fix (#247)
+## AI-0316: Atomic single-use password OTP — PR #256 review fix (#247)
 
 - **Date:** 2026-12-08 21:05:00
 - **Developer:** Trương Công Bình
@@ -10227,12 +10227,12 @@
 - **Official Source Checked:** Redis Lua scripting semantics (atomic execution) — prior knowledge, no external source required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `6458ae8`
 - **PR:** #256
 
 ---
 
-## AI-0309: Theme contrast evidence and token deepening — PR #257 review fix (#248)
+## AI-0317: Theme contrast evidence and token deepening — PR #257 review fix (#248)
 
 - **Date:** 2026-12-08 21:40:00
 - **Developer:** Trương Công Bình
@@ -10253,12 +10253,12 @@
 - **Official Source Checked:** WCAG 2.x relative luminance / contrast ratio definition.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `443365f`
 - **PR:** #257
 
 ---
 
-## AI-0310: Cancellation-safe wheel socket subscription — PR #258 review fix (#249)
+## AI-0318: Cancellation-safe wheel socket subscription — PR #258 review fix (#249)
 
 - **Date:** 2026-12-08 22:00:00
 - **Developer:** Trương Công Bình
@@ -10279,12 +10279,12 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `fe312d8`
 - **PR:** #258
 
 ---
 
-## AI-0311: Album failed-upload batch bound to its target album — PR #259 review fix (#250)
+## AI-0319: Album failed-upload batch bound to its target album — PR #259 review fix (#250)
 
 - **Date:** 2026-12-08 22:20:00
 - **Developer:** Trương Công Bình
@@ -10305,12 +10305,12 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `d9e33f1`
 - **PR:** #259
 
 ---
 
-## AI-0312: Server-verified app attestation for the mobile Turnstile exemption — PR #260 review fix (#251)
+## AI-0320: Server-verified app attestation for the mobile Turnstile exemption — PR #260 review fix (#251)
 
 - **Date:** 2026-12-08 23:10:00
 - **Developer:** Trương Công Bình
@@ -10322,7 +10322,7 @@
 - **Files Affected:**
   - `apps/backend/src/modules/auth/attestation/` (service, CBOR decoder, App Attest verifier, Play Integrity verifier, specs)
   - `apps/backend/src/modules/auth/auth.service.ts`, `auth.controller.ts`, `auth.module.ts`, `auth.service.spec.ts`
-  - `apps/backend/src/database/redis.service.ts` (eval passthrough landed with AI-0308)
+  - `apps/backend/src/database/redis.service.ts` (eval passthrough landed with AI-0316)
   - `apps/backend/prisma/schema.prisma`, `apps/backend/prisma/migrations/20261208230000_add_app_attest_keys/`
   - `apps/mobile/modules/expo-app-attestation/` (local Expo module, Kotlin + Swift + TS)
   - `apps/mobile/src/services/attestation.ts`, `attestation-headers.ts`, `attestation-headers.test.cjs`, `api.ts`, `apps/mobile/app.json`, `apps/mobile/package.json`
@@ -10333,5 +10333,6 @@
 - **Official Source Checked:** Apple "Validating apps that connect to your server" (App Attest verification steps); Google Play Integrity API (decodeIntegrityToken, standard API request hash binding) — applied from documented behaviour.
 - **Security & License Check:** No secrets committed (service-account JSON and Apple root CA are env-only); no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Re-review addendum (2026-12-08, commit `4017a88`):** Hạnh's re-review found the assertion path advanced the sign counter with an unconditional update after a read-time check, so two parallel valid assertions could regress the stored counter. The counter now advances through a conditional atomic `updateMany` (`signCount < new`, affected-row count checked, loser rejected); a stale-snapshot race regression test with real signed assertions covers it (attestation suite 9/9, auth suites 59/59 combined run).
+- **Commit:** `385960a`, `4017a88`
 - **PR:** #260

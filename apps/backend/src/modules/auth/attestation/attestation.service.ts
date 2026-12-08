@@ -140,10 +140,16 @@ export class AttestationService {
           publicKeySpkiBase64: key.publicKeySpki,
           storedSignCount: key.signCount,
         });
-        await this.prisma.appAttestKey.update({
-          where: { keyId: input.keyId },
+        // Advance the counter with a conditional atomic update: two valid
+        // assertions processed in parallel both pass the read-time check
+        // above, so the write itself must refuse to move the counter
+        // backwards. If a higher counter already landed, this assertion is
+        // stale and is rejected.
+        const advanced = await this.prisma.appAttestKey.updateMany({
+          where: { keyId: input.keyId, signCount: { lt: verified.signCount } },
           data: { signCount: verified.signCount, lastUsedAt: new Date() },
         });
+        if (advanced.count !== 1) return false;
         return true;
       }
 
