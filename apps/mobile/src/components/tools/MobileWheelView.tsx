@@ -46,6 +46,7 @@ import {
 } from '../../services/circle-tools.service';
 import { DecisionWheelEntity } from '@circle/types';
 import { getSocket } from '../../services/socket';
+import { subscribeWhenSocketReady } from '../../services/socket-subscription';
 import { useAuthStore } from '../../stores/auth.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
@@ -351,8 +352,6 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   // Spin Single Wheel Action
   // Realtime: animate spins triggered by other members (parity with web, issue #249)
   useEffect(() => {
-    let activeSocket: any = null;
-
     const handleWheelSpun = (data: any) => {
       if (data?.spunBy?.userId === user?.id) return; // Own spin already animated locally
 
@@ -371,15 +370,10 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
       }
     };
 
-    getSocket().then((socket) => {
-      if (!socket) return;
-      activeSocket = socket;
-      socket.on('circle:wheel-spun', handleWheelSpun);
-    });
-
-    return () => {
-      activeSocket?.off('circle:wheel-spun', handleWheelSpun);
-    };
+    // Cancellation-safe subscription (PR #258 review): if this effect is
+    // cleaned up before getSocket() resolves — e.g. switching Circle —
+    // the late resolution must not register a listener that leaks.
+    return subscribeWhenSocketReady(getSocket, 'circle:wheel-spun', handleWheelSpun);
   }, [wheels, user?.id, animateWheelTo]);
 
   const handleSpinSingle = async (wheelId: string) => {
@@ -1560,7 +1554,7 @@ function createStyles(colors: any, isDark: boolean) {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: 'rgba(245, 158, 11, 0.3)',
+    backgroundColor: 'rgba(133, 77, 14, 0.3)',
   },
   trophyIconBox: {
     width: 52,
@@ -1586,9 +1580,9 @@ function createStyles(colors: any, isDark: boolean) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : MOBILE_PALETTE.token_FEF3C7,
+    backgroundColor: isDark ? 'rgba(133, 77, 14, 0.18)' : MOBILE_PALETTE.token_FEF3C7,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : MOBILE_PALETTE.warningBorder,
+    borderColor: isDark ? 'rgba(133, 77, 14, 0.35)' : MOBILE_PALETTE.warningBorder,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 100,
@@ -2022,7 +2016,7 @@ function createStyles(colors: any, isDark: boolean) {
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    backgroundColor: 'rgba(133, 77, 14, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
@@ -2097,8 +2091,8 @@ function createStyles(colors: any, isDark: boolean) {
     height: 38,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(220, 38, 38, 0.3)' : MOBILE_PALETTE.token_FECDD3,
-    backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
+    borderColor: isDark ? 'rgba(185, 28, 28, 0.3)' : MOBILE_PALETTE.token_FECDD3,
+    backgroundColor: isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2270,8 +2264,8 @@ function createStyles(colors: any, isDark: boolean) {
     padding: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(220, 38, 38, 0.3)' : MOBILE_PALETTE.token_FFE4E6,
-    backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
+    borderColor: isDark ? 'rgba(185, 28, 28, 0.3)' : MOBILE_PALETTE.token_FFE4E6,
+    backgroundColor: isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
   },
   modalButtonsCol: {
     width: '100%',
@@ -2303,8 +2297,8 @@ function createStyles(colors: any, isDark: boolean) {
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(220, 38, 38, 0.35)' : MOBILE_PALETTE.token_FECDD3,
-    backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
+    borderColor: isDark ? 'rgba(185, 28, 28, 0.35)' : MOBILE_PALETTE.token_FECDD3,
+    backgroundColor: isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
     paddingVertical: 10,
     borderRadius: 12,
     width: '100%',

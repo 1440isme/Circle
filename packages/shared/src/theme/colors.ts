@@ -276,11 +276,11 @@ export const CircleColors: { light: ColorTokens; dark: ColorTokens } = {
     peach: '#E89D71',
     coral: '#E05A47',
     onPrimary: '#131316',
-    success: '#15803D',
-    warning: '#F59E0B',
-    info: '#3B82F6',
+    success: '#166534', // Deepened from #15803D so success text also passes AA on its 10% tint (PR #257 evidence)
+    warning: '#854D0E', // Deepened from #F59E0B for WCAG AA text contrast (PR #257 evidence)
+    info: '#1D4ED8', // Deepened from #3B82F6 for WCAG AA text contrast (PR #257 evidence)
     accent: '#10B981', // Accent matches Circle primary green
-    danger: '#DC2626',
+    danger: '#B91C1C', // Deepened from #DC2626 for WCAG AA text contrast (PR #257 evidence)
     glass: 'rgba(255, 255, 255, 0.88)',
     glassBorder: 'rgba(227, 227, 232, 0.80)',
     sheetBg: 'rgba(255, 255, 255, 0.96)',

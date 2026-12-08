@@ -47,7 +47,7 @@ export const MOBILE_PALETTE = {
   token_0F1713: '#0F1713',
   token_0F766E: '#0F766E',
   token_131316: '#131316',
-  token_15803D: '#15803D',
+  token_15803D: '#166534',
   token_16A34A: '#16A34A',
   token_18181B: '#18181B',
   token_1C1C1E: '#1C1C1E',

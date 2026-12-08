@@ -627,36 +627,54 @@ export class AuthService {
     };
   }
 
-  private async verifyPasswordOtp(
+  /**
+   * Single-use OTP consumption (PR #256 review): the read, attempt check,
+   * compare and delete happen in ONE Lua script, so two concurrent
+   * requests carrying the same code cannot both pass — the first consume
+   * deletes the code and the second sees it as missing. The previous
+   * read-verify-then-delete-later flow left exactly that race open.
+   */
+  private static readonly CONSUME_PASSWORD_OTP_SCRIPT = `
+local stored = redis.call('GET', KEYS[1])
+if not stored then return 'missing' end
+local attempts = tonumber(redis.call('GET', KEYS[2]) or '0')
+if attempts >= tonumber(ARGV[2]) then
+  redis.call('DEL', KEYS[1])
+  redis.call('DEL', KEYS[2])
+  return 'maxed'
+end
+if stored ~= ARGV[1] then
+  redis.call('INCR', KEYS[2])
+  redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
+  return 'incorrect'
+end
+redis.call('DEL', KEYS[1])
+redis.call('DEL', KEYS[2])
+return 'ok'`;
+
+  private async consumePasswordOtp(
     email: string,
     otpCode: string,
     t: (typeof locales)['vi'],
   ): Promise<void> {
     const { otpKey, attemptKey } = this.passwordOtpKeys(email);
-
-    const storedOtp = await this.redis.get(otpKey);
-    if (!storedOtp) {
-      throw new BadRequestException(t.auth.otpExpiredOrNotFound);
+    const result = String(
+      await this.redis.eval(AuthService.CONSUME_PASSWORD_OTP_SCRIPT, [otpKey, attemptKey], [
+        otpCode,
+        '5',
+        '300',
+      ]),
+    );
+    switch (result) {
+      case 'ok':
+        return;
+      case 'missing':
+        throw new BadRequestException(t.auth.otpExpiredOrNotFound);
+      case 'maxed':
+        throw new BadRequestException(t.auth.otpMaxAttemptsExceeded);
+      default:
+        throw new BadRequestException(t.auth.otpIncorrect);
     }
-
-    const attempts = Number(await this.redis.get(attemptKey)) || 0;
-    if (attempts >= 5) {
-      await this.redis.del(otpKey);
-      await this.redis.del(attemptKey);
-      throw new BadRequestException(t.auth.otpMaxAttemptsExceeded);
-    }
-
-    if (storedOtp !== otpCode) {
-      await this.redis.incr(attemptKey);
-      await this.redis.expire(attemptKey, 300);
-      throw new BadRequestException(t.auth.otpIncorrect);
-    }
-  }
-
-  private async clearPasswordOtp(email: string): Promise<void> {
-    const { otpKey, attemptKey } = this.passwordOtpKeys(email);
-    await this.redis.del(otpKey);
-    await this.redis.del(attemptKey);
   }
 
   /**
@@ -729,16 +747,24 @@ export class AuthService {
       throw new BadRequestException(t.auth.passwordAlreadySet);
     }
 
-    await this.verifyPasswordOtp(user.email, dto.otpCode, t);
+    await this.consumePasswordOtp(user.email, dto.otpCode, t);
 
     const newPasswordHash = await this.hashPassword(dto.newPassword);
     const currentHash = currentRefreshToken ? this.hashToken(currentRefreshToken) : null;
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: userId },
+      // The "no password yet" condition is enforced again at write time
+      // inside the transaction (PR #256 review): the conditional update
+      // only matches while passwordHash is still null, so a concurrent
+      // request that set a password first makes this write a no-op and
+      // the whole transaction rolls back instead of overwriting it.
+      const updated = await tx.user.updateMany({
+        where: { id: userId, passwordHash: null },
         data: { passwordHash: newPasswordHash },
       });
+      if (updated.count !== 1) {
+        throw new BadRequestException(t.auth.passwordAlreadySet);
+      }
 
       await tx.refreshToken.updateMany({
         where: {
@@ -750,7 +776,6 @@ export class AuthService {
       });
     });
 
-    await this.clearPasswordOtp(user.email);
     await markUserRevoked(this.redis, userId, Date.now());
 
     return {
@@ -784,8 +809,10 @@ export class AuthService {
     }
 
     // OTP step-up first (issue #247): a wrong/expired code must not leak
-    // whether the current password was correct.
-    await this.verifyPasswordOtp(user.email, dto.otpCode, t);
+    // whether the current password was correct. The code is consumed
+    // atomically here (PR #256 review), so a mistyped current password
+    // means requesting a fresh code — each password guess costs an OTP.
+    await this.consumePasswordOtp(user.email, dto.otpCode, t);
 
     const isCurrentPasswordValid = await this.comparePassword(
       dto.currentPassword,
@@ -820,7 +847,6 @@ export class AuthService {
       });
     });
 
-    await this.clearPasswordOtp(user.email);
     await markUserRevoked(this.redis, userId, Date.now());
 
     return {

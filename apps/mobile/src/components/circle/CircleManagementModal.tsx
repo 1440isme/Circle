@@ -1865,7 +1865,7 @@ export function CircleManagementModal() {
                                     borderRadius: 10,
                                     borderWidth: 1,
                                     borderColor: selected ? MOBILE_PALETTE.warning : colors.hairline,
-                                    backgroundColor: selected ? 'rgba(245, 158, 11, 0.1)' : colors.canvas,
+                                    backgroundColor: selected ? 'rgba(133, 77, 14, 0.1)' : colors.canvas,
                                   },
                                 ]}
                               >
@@ -1997,7 +1997,7 @@ export function CircleManagementModal() {
                                     borderRadius: 10,
                                     borderWidth: 1,
                                     borderColor: selected ? MOBILE_PALETTE.warning : colors.hairline,
-                                    backgroundColor: selected ? 'rgba(245, 158, 11, 0.1)' : colors.canvas,
+                                    backgroundColor: selected ? 'rgba(133, 77, 14, 0.1)' : colors.canvas,
                                   },
                                 ]}
                               >

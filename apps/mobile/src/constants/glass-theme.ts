@@ -65,7 +65,7 @@ export const lightGlass: GlassTheme = {
     ink: '#17171A',
     inkMuted: 'rgba(23, 23, 26, 0.62)',
     accent: '#10B981', // Clean Circle primary green
-    warning: '#F59E0B',
+    warning: '#854D0E',
     // Functional layer (Subtle Frosted Glass - Clean flat structure with delicate blur)
     glassBg: 'rgba(255, 255, 255, 0.88)',
     glassBgSheet: 'rgba(255, 255, 255, 0.96)',
