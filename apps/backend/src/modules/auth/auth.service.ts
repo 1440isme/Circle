@@ -319,6 +319,10 @@ export class AuthService {
         adminPortal: true,
       }, { secret, expiresIn, jwtid: sessionId });
       await this.redis.getClient().set(`admin:session:${sessionId}`, user.id, 'EX', expiresIn);
+      // Per-user index so role/status changes can revoke every live
+      // portal session of an admin explicitly (see AdminService).
+      await this.redis.getClient().sadd(`admin:sessions:${user.id}`, sessionId);
+      await this.redis.getClient().expire(`admin:sessions:${user.id}`, expiresIn);
       return { admin: true as const, accessToken, expiresIn };
     }
 

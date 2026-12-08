@@ -136,6 +136,23 @@ describe('AdminService', () => {
     await expect(service.changeUserRole('a1', 'u2', { role: 'ADMIN', reason: 'promote' })).rejects.toThrow(ConflictException);
   });
 
+  it('promotes a user and revokes their consumer sessions', async () => {
+    prisma.user.findFirst.mockResolvedValueOnce({ id: 'a1' });
+    prisma.user.findUnique.mockResolvedValueOnce({ globalRole: 'USER', isActivated: true, deletedAt: null, suspendedAt: null });
+    const res = await service.changeUserRole('a1', 'u2', { role: 'ADMIN', reason: 'promote' });
+    expect(res).toEqual({ id: 'u2', globalRole: 'ADMIN' });
+    expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ globalRole: 'ADMIN', sessionsValidAfter: expect.any(Date) }),
+    }));
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: 'u2' },
+    }));
+    expect(prisma.deviceToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: 'u2', status: 'ACTIVE' },
+    }));
+    expect(chat.server.in).toHaveBeenCalledWith('user:u2');
+  });
+
   it('warns user, revokes sessions, and changes account status', async () => {
     prisma.user.findFirst.mockResolvedValueOnce(null);
     await expect(service.warnUser('a1', 'u2', { reason: 'warn' })).rejects.toThrow(NotFoundException);
