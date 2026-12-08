@@ -9887,6 +9887,27 @@
 
 ---
 
+## AI-0305: Address Moments camera peer review (#261)
+
+- **Date:** 2026-12-08
+- **Developer:** Ninh Thi My Hanh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #261, Parent Epic #20
+- **Purpose:** Address the camera reliability and scope findings on PR #252.
+- **Prompt Summary:** Fix the findings for peer review and merge.
+- **Files Affected:** Camera patch scripts, mobile Moments camera view, and AI usage log.
+- **AI-Generated Portion:** Fail-fast patch checks, recording readiness and PiP lock fixes, and removal of unrelated module, locale, and spacing changes.
+- **Human Modifications:** Original PR and peer review findings supplied the implementation and scope.
+- **Verification Method:** 58 targeted backend Jest tests passed; repeated native patch execution succeeded on local installed packages and an unmatched anchor exited nonzero. On-device validation pending.
+- **Official Source Checked:** Camera source in installed packages, package-lock.json, CIRCLE Moments playbook.
+- **Security & License Check:** No dependency or credential changes.
+- **AI Errors / Hallucinations Found:** None observed in this revision.
+- **Commit:** 1f455fe
+- **PR:** https://github.com/1440isme/Circle/pull/262
+
+---
+
 ## AI-0297: Return collaboration activity log newest-first (#245)
 
 - **Date:** 2026-12-08 17:00:00
@@ -9914,6 +9935,8 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `ee23c57`
 - **PR:** Pending
+
+---
 
 ## AI-0313
 
