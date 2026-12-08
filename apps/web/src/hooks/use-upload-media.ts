@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { MAX_STORAGE_FILE_BYTES } from '@circle/shared';
+import { maxStorageBytesForContentType } from '@circle/shared';
 import { apiRequest } from '../lib/api';
 import { getStoredTokens } from '../lib/auth-storage';
 import { useLanguageStore } from '../stores/language.store';
@@ -31,7 +31,9 @@ export function useUploadMedia() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
+  const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000')
+    .replace(/\/api\/v1\/?$/, '')
+    .replace(/\/+$/, '');
 
   const uploadMedia = useCallback(
     async ({
@@ -70,82 +72,68 @@ export function useUploadMedia() {
           contentType = optResult.file.type;
           resolvedFileName = optResult.file.name;
           savingsPercent = Math.round(optResult.savingsRatio * 100);
-
-          if (savingsPercent > 0) {
-            console.log(
-              `[ImageOptimizer] Optimized ${file.size}B ➔ ${optResult.optimizedSize}B (-${savingsPercent}%) [EXIF stripped]`,
-            );
-          }
         }
 
         const fileSize = uploadFile.size;
         if (fileSize === 0) throw new Error(t.storage.invalidFileType);
-        if (fileSize > MAX_STORAGE_FILE_BYTES) throw new Error(t.storage.fileTooLarge);
+        if (fileSize > maxStorageBytesForContentType(contentType)) throw new Error(t.storage.fileTooLarge);
 
-        if (folder === 'moments') {
-          const { data } = await apiRequest<DirectUploadResponse>('/storage/upload', {
-            method: 'POST',
-            headers: { 'Accept-Language': locale },
-            body: JSON.stringify({
-              folder,
-              circleId,
-              fileName: resolvedFileName,
-              contentType,
-              base64Data: await readAsDataUrl(uploadFile),
-              squareMoment: true,
-            }),
-          });
-          if (!data?.publicUrl) throw new Error(t.storage.uploadFailed);
-          setProgress(100);
-          onProgress?.(100);
-          return { publicUrl: data.publicUrl, key: data.key, savingsPercent };
-        }
-
-        const { accessToken } = getStoredTokens();
-        // Step 2: Request presigned upload URL from backend
-        const presignedRes = await fetch(`${apiUrl}/api/v1/storage/presigned-url`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept-Language': locale,
-            Authorization: `Bearer ${accessToken || ''}`,
-          },
-          body: JSON.stringify({
+        const uploadViaBase64Fallback = async (
+          targetUrl?: string,
+          presignedKey?: string,
+        ): Promise<{ publicUrl: string; key: string; savingsPercent?: number }> => {
+          const base64Data = await readAsDataUrl(uploadFile);
+          const payload: Record<string, unknown> = {
             folder,
             circleId,
             fileName: resolvedFileName,
             contentType,
-            fileSize,
-          }),
-        });
+            base64Data,
+            ...(presignedKey ? { key: presignedKey } : {}),
+            ...(folder === 'moments' ? { squareMoment: true } : {}),
+          };
 
-        if (!presignedRes.ok) {
-          throw new Error(t.storage.presignedUrlError);
-        }
+          if (targetUrl) {
+            const { accessToken } = getStoredTokens();
+            const directRes = await fetch(targetUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept-Language': locale,
+                Authorization: `Bearer ${accessToken || ''}`,
+              },
+              body: JSON.stringify(payload),
+            });
 
-        const presignedData: ApiResponse<PresignedUploadResponse> = await presignedRes.json();
-        let { uploadUrl, publicUrl, key, method, headers } = presignedData.data;
-
-        // Step 3: Upload file
-        if (method === 'PUT') {
-          // Direct Cloudflare R2 S3 Upload
-          const putRes = await fetch(uploadUrl, {
-            method: 'PUT',
-            headers: {
-              'Content-Type': contentType,
-              ...(headers || {}),
-            },
-            body: uploadFile,
-          });
-
-          if (!putRes.ok) {
-            throw new Error(t.storage.uploadFailed);
+            const directJson: ApiResponse<DirectUploadResponse> | null = await directRes
+              .json()
+              .catch(() => null);
+            if (!directRes.ok || !directJson?.data?.publicUrl) {
+              throw new Error(directJson?.message || t.storage.uploadFailed);
+            }
+            return {
+              publicUrl: directJson.data.publicUrl,
+              key: directJson.data.key,
+              savingsPercent,
+            };
           }
-        } else {
-          // Direct / Fallback POST Upload via base64
-          const base64Data = await readAsDataUrl(uploadFile);
 
-          const directRes = await fetch(uploadUrl, {
+          const { data } = await apiRequest<DirectUploadResponse>('/storage/upload', {
+            method: 'POST',
+            headers: { 'Accept-Language': locale },
+            body: JSON.stringify(payload),
+          });
+          if (!data?.publicUrl) throw new Error(t.storage.uploadFailed);
+          return { publicUrl: data.publicUrl, key: data.key, savingsPercent };
+        };
+
+        // Step 2: Primary path — Presigned direct-to-provider upload
+        const { accessToken } = getStoredTokens();
+        let presignedFallbackUrl: string | undefined;
+        let presignedFallbackKey: string | undefined;
+
+        try {
+          const presignedRes = await fetch(`${apiUrl}/api/v1/storage/presigned-url`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -157,26 +145,56 @@ export function useUploadMedia() {
               circleId,
               fileName: resolvedFileName,
               contentType,
-              base64Data,
-              key,
+              fileSize,
             }),
           });
 
-          const directJson: ApiResponse<DirectUploadResponse> | null = await directRes.json().catch(() => null);
-          if (!directRes.ok || !directJson?.data) {
-            throw new Error(directJson?.message || t.storage.uploadFailed);
-          }
+          if (presignedRes.ok) {
+            const presignedData: ApiResponse<PresignedUploadResponse> = await presignedRes.json();
+            const { uploadUrl, publicUrl, key, method, headers } = presignedData.data;
 
+            if (method === 'PUT' && uploadUrl) {
+              const putRes = await fetch(uploadUrl, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': contentType,
+                  ...(headers || {}),
+                },
+                body: uploadFile,
+              });
 
-          if (directJson.data.publicUrl) {
-            publicUrl = directJson.data.publicUrl;
-            key = directJson.data.key;
+              if (putRes.ok) {
+                setProgress(100);
+                onProgress?.(100);
+                return { publicUrl, key, savingsPercent };
+              }
+              console.warn(
+                `[useUploadMedia] Presigned PUT failed (${putRes.status}), falling back to base64 upload`,
+              );
+            } else {
+              presignedFallbackUrl = uploadUrl;
+              presignedFallbackKey = key;
+            }
+          } else {
+            console.warn(
+              `[useUploadMedia] Presigned URL request failed (${presignedRes.status}), falling back to base64 upload`,
+            );
           }
+        } catch (presignErr) {
+          console.warn(
+            '[useUploadMedia] Presigned upload path failed, falling back to base64 upload:',
+            presignErr,
+          );
         }
 
+        // Step 3: Fallback path — Base64 POST upload
+        const fallbackResult = await uploadViaBase64Fallback(
+          presignedFallbackUrl,
+          presignedFallbackKey,
+        );
         setProgress(100);
         onProgress?.(100);
-        return { publicUrl, key, savingsPercent };
+        return fallbackResult;
       } catch (err: any) {
         const msg = err.message || t.storage.uploadFailed;
         setError(msg);

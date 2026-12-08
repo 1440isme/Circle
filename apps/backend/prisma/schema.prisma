@@ -779,18 +779,26 @@ model AnonymousPostReaction {
   @@index([userId])
 }
 
+enum CalendarEventType {
+  EVENT
+  REMINDER
+  ANNIVERSARY
+}
+
 model CalendarEvent {
-  id           String    @id @default(cuid())
+  id           String            @id @default(cuid())
   circleId     String
   createdById  String
+  eventType    CalendarEventType @default(EVENT)
   eventTitle   String
   description  String?
   location     String?
   startTime    DateTime
   endTime      DateTime?
   reminderTime DateTime?
-  isCancelled  Boolean   @default(false)
-  createdAt    DateTime  @default(now())
+  isAllDay     Boolean           @default(false)
+  isCancelled  Boolean           @default(false)
+  createdAt    DateTime          @default(now())
 
   circle  Circle              @relation(fields: [circleId], references: [id], onDelete: Cascade)
   creator CircleMember        @relation(fields: [createdById], references: [id], onDelete: Cascade)
@@ -803,17 +811,19 @@ model CalendarEvent {
 }
 
 model CalendarEventRsvp {
-  id        String          @id @default(cuid())
-  eventId   String
-  userId    String
-  status    EventRsvpStatus @default(YES)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  id             String          @id @default(cuid())
+  eventId        String
+  userId         String
+  occurrenceDate String          @default("")
+  status         EventRsvpStatus @default(YES)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
   user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([eventId, userId])
+  @@unique([eventId, userId, occurrenceDate])
+  @@index([eventId, occurrenceDate])
   @@index([eventId, status])
   @@index([userId])
 }
@@ -1065,4 +1075,18 @@ model AdminAuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@index([targetType, targetId, createdAt])
+}
+
+/// Apple App Attest key registered by the official mobile app
+/// (issue #251). One row per device key id; stores the COSE public key
+/// extracted from the verified attestation object plus the highest
+/// assertion sign counter seen, for replay/clone detection.
+model AppAttestKey {
+  keyId           String   @id
+  publicKeySpki   String
+  signCount       Int      @default(0)
+  createdAt       DateTime @default(now())
+  lastUsedAt      DateTime @default(now())
+
+  @@map("app_attest_keys")
 }

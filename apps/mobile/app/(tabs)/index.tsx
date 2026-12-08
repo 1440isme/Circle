@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
-  AppState,
   View,
   Text,
   StyleSheet,
@@ -24,31 +23,33 @@ import {
   Clock,
   MapPin,
   PhoneCall,
+  Repeat,
 } from 'lucide-react-native';
+import {
+  formatRecurrenceSummary,
+  isEventCancelledOnDate,
+  parseEventRecurrence,
+  resolveEventOccurrencesForDate,
+} from '@circle/shared';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../src/stores/theme.store';
 import { getGlassTheme } from '../../src/constants/glass-theme';
 import { useLanguageStore } from '../../src/stores/language.store';
 import { useAuthStore } from '../../src/stores/auth.store';
 import { useCircleStore } from '../../src/stores/circle.store';
-import { useMyCirclesQuery, CircleListItem } from '../../src/hooks/use-circle-queries';
-import { useFocusEffect, useRouter } from 'expo-router';
+import {
+  useMyCirclesQuery,
+  useHomeSummaryQuery,
+  useUnreadNotificationsCountQuery,
+  CircleListItem,
+} from '../../src/hooks/use-circle-queries';
+import { useRouter } from 'expo-router';
 import { Avatar } from '../../src/components/ui/Avatar';
 import { MobileBrandLogo } from '../../src/components/ui/MobileBrandLogo';
-import { getUnreadCountApi } from '../../src/services/notifications.service';
-import { getMobileSocket } from '../../src/services/socket';
-import {
-  getActiveLiveWheelApi,
-  getPollsApi,
-  getUpcomingCalendarEventsApi,
-} from '../../src/services/circle-tools.service';
-import { getActiveCallApi } from '../../src/hooks/use-call-queries';
 import {
   CalendarEventEntity,
-  CallSessionDetailEntity,
+  CalendarEventType,
   CallType,
-  GroupPollEntity,
-  LiveWheelSession,
 } from '@circle/types';
 import { hasPollEnded } from '@circle/shared';
 import * as Haptics from 'expo-haptics';
@@ -110,10 +111,12 @@ const EMPTY_CIRCLES: CircleListItem[] = [];
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors, resolvedTheme, uiStyle } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
+  const uiStyle = useThemeStore((s) => s.uiStyle);
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
 
   const isDark = resolvedTheme === 'dark';
   const isGlass = uiStyle === 'glass';
@@ -123,7 +126,7 @@ export default function HomeScreen() {
   const {
     data: myCircles = EMPTY_CIRCLES,
     isLoading: isLoadingCircles,
-    isRefetching,
+    isRefetching: isRefetchingCircles,
     refetch,
   } = useMyCirclesQuery();
 
@@ -131,85 +134,168 @@ export default function HomeScreen() {
   const setJoinModalVisible = useCircleStore((s) => s.setJoinModalVisible);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
 
-  // Notifications state
-  const [unreadCount, setUnreadCount] = useState(0);
+  // J2 — Single Home BFF query replaces 4 x N per-circle fan-out
+  const {
+    data: homeSummary,
+    isLoading: isLoadingSummary,
+    isError: summaryLoadError,
+    isRefetching: isRefetchingSummary,
+    refetch: refetchHomeSummary,
+  } = useHomeSummaryQuery({ enabled: myCircles.length > 0 });
 
-  // Multi-circle upcoming events (next 7 calendar days)
-  const [upcomingEvents, setUpcomingEvents] = useState<
-    Array<CalendarEventEntity & {
-      circleName?: string;
-      circleAvatarUrl?: string | null;
-      circleId: string;
-    }>
-  >([]);
+  // J2 — Deduplicated unread notification count query (replaces 3 redundant fetch paths)
+  const { data: unreadCount = 0 } = useUnreadNotificationsCountQuery();
+
+  const isRefetching = isRefetchingCircles || isRefetchingSummary;
+  const isLoadingActivities = myCircles.length > 0 && isLoadingSummary;
+  const activityLoadError = myCircles.length > 0 && summaryLoadError;
+  const partialActivityLoadError = false;
+
+  const circleMetaById = useMemo(() => {
+    const map = new Map<string, CircleListItem>();
+    for (const c of myCircles) {
+      map.set(c.id, c);
+    }
+    return map;
+  }, [myCircles]);
+
   const nextSevenDays = useMemo(() => buildNextSevenDays(locale), [locale]);
   const [selectedEventDateKey, setSelectedEventDateKey] = useState<string>(() =>
     toLocalDateKey(new Date()),
   );
-  const [openActivities, setOpenActivities] = useState<HomeOpenActivity[]>([]);
-  const [isLoadingActivities, setIsLoadingActivities] = useState(false);
-  const [activityLoadError, setActivityLoadError] = useState(false);
-  const [partialActivityLoadError, setPartialActivityLoadError] = useState(false);
 
-  // Fetch upcoming events across user's circles (non-cancelled, within next 7 days)
-  const fetchUpcomingEvents = useCallback(async () => {
-    if (!myCircles || myCircles.length === 0) {
-      setUpcomingEvents([]);
-      return;
+  // Expand upcoming events from BFF summary across the next 7 calendar days
+  const upcomingEvents = useMemo(() => {
+    const rawEvents = homeSummary?.upcomingEvents ?? [];
+    if (rawEvents.length === 0) {
+      return [] as Array<
+        CalendarEventEntity & {
+          circleName?: string;
+          circleAvatarUrl?: string | null;
+          circleId: string;
+        }
+      >;
     }
-    try {
-      const results = await Promise.allSettled(
-        myCircles.map((c) => getUpcomingCalendarEventsApi(c.id)),
-      );
-      const collected: Array<CalendarEventEntity & {
+
+    const collected: Array<
+      CalendarEventEntity & {
         circleName?: string;
         circleAvatarUrl?: string | null;
         circleId: string;
-      }> = [];
-      const now = new Date();
-      const nowMs = now.getTime();
-      const sevenDayEnd = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + 6,
-        23,
-        59,
-        59,
-        999,
-      );
-      const maxWindowMs = sevenDayEnd.getTime();
+      }
+    > = [];
+    const now = new Date();
+    const nowMs = now.getTime();
+    const sevenDayEnd = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 6,
+      23,
+      59,
+      59,
+      999,
+    );
+    const maxWindowMs = sevenDayEnd.getTime();
 
-      results.forEach((res, idx) => {
-        if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-          const c = myCircles[idx];
-          res.value.forEach((ev) => {
-            if (ev.isCancelled) return;
-            const startMs = new Date(ev.startTime).getTime();
-            if (Number.isNaN(startMs) || startMs < nowMs || startMs > maxWindowMs) return;
+    for (const ev of rawEvents) {
+      if (ev.isCancelled) continue;
+      const circle = circleMetaById.get(ev.circleId);
+      const circleName = ev.circleName ?? circle?.name;
+      const circleAvatarUrl = ev.circleAvatarUrl ?? circle?.avatarUrl;
+
+      const { recurrenceConfig } = parseEventRecurrence(ev.description);
+      const isRecurring = Boolean(
+        (recurrenceConfig && recurrenceConfig.frequency !== 'none') ||
+        (recurrenceConfig?.stages && recurrenceConfig.stages.length > 0),
+      );
+
+      if (!isRecurring) {
+        const startMs = new Date(ev.startTime).getTime();
+        const endMs = ev.endTime ? new Date(ev.endTime).getTime() : startMs;
+        if (Number.isNaN(startMs) || endMs < nowMs || startMs > maxWindowMs) continue;
+
+        const startDaySource = new Date(startMs);
+        const startDayMs = new Date(
+          startDaySource.getFullYear(),
+          startDaySource.getMonth(),
+          startDaySource.getDate(),
+        ).getTime();
+        const endDaySource = new Date(endMs);
+        const endDayMs = new Date(
+          endDaySource.getFullYear(),
+          endDaySource.getMonth(),
+          endDaySource.getDate(),
+        ).getTime();
+
+        let addedAny = false;
+        for (let offset = 0; offset < 7; offset++) {
+          const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+          const dayMs = day.getTime();
+          if (dayMs >= startDayMs && dayMs <= endDayMs) {
+            const dayKey = toLocalDateKey(day);
             collected.push({
               ...ev,
-              circleId: ev.circleId || c.id,
-              circleName: c.name,
-              circleAvatarUrl: c.avatarUrl,
-            });
+              occurrenceInstanceId: `${ev.id}-${dayKey}`,
+              displayDateKey: dayKey,
+              circleId: ev.circleId,
+              circleName,
+              circleAvatarUrl,
+            } as any);
+            addedAny = true;
+          }
+        }
+        if (!addedAny) {
+          collected.push({
+            ...ev,
+            circleId: ev.circleId,
+            circleName,
+            circleAvatarUrl,
           });
         }
-      });
-      collected.sort(
-        (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
-      );
-      setUpcomingEvents(collected);
-    } catch {
-      setUpcomingEvents([]);
+        continue;
+      }
+
+      const seenKeys = new Set<string>();
+      for (let offset = 0; offset < 7; offset++) {
+        const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+        const occs = resolveEventOccurrencesForDate(ev, day, recurrenceConfig);
+        for (const occ of occs) {
+          if (occ.isCancelled || isEventCancelledOnDate(ev, day, recurrenceConfig)) continue;
+          const occStartMs = new Date(occ.startTime).getTime();
+          const occEndMs = occ.endTime ? new Date(occ.endTime).getTime() : occStartMs;
+          if (Number.isNaN(occStartMs) || occEndMs < nowMs || occStartMs > maxWindowMs) continue;
+          const dayKey = toLocalDateKey(day);
+          const occUniqueId =
+            (occ as any).occurrenceInstanceId || `${occ.id}-${occ.startTime}`;
+          const dedupeKey = `${occUniqueId}-${dayKey}`;
+          if (seenKeys.has(dedupeKey)) continue;
+          seenKeys.add(dedupeKey);
+          collected.push({
+            ...occ,
+            id: ev.id,
+            occurrenceInstanceId: dedupeKey,
+            displayDateKey: dayKey,
+            circleId: ev.circleId,
+            circleName,
+            circleAvatarUrl,
+          } as any);
+        }
+      }
     }
-  }, [myCircles]);
+
+    collected.sort(
+      (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
+    );
+    return collected;
+  }, [homeSummary?.upcomingEvents, circleMetaById]);
 
   const eventsByDateKey = useMemo(() => {
     const map = new Map<string, typeof upcomingEvents>();
     upcomingEvents.forEach((ev) => {
+      const explicitKey = (ev as any).displayDateKey as string | undefined;
       const d = new Date(ev.startTime);
-      if (Number.isNaN(d.getTime())) return;
-      const key = toLocalDateKey(d);
+      if (!explicitKey && Number.isNaN(d.getTime())) return;
+      const key = explicitKey || toLocalDateKey(d);
       const existing = map.get(key);
       if (existing) {
         existing.push(ev);
@@ -225,176 +311,58 @@ export default function HomeScreen() {
     [eventsByDateKey, selectedEventDateKey],
   );
 
-  useEffect(() => {
-    fetchUpcomingEvents();
-  }, [fetchUpcomingEvents]);
+  // Derive open activities from the single Home BFF summary response
+  const openActivities = useMemo<HomeOpenActivity[]>(() => {
+    if (!homeSummary) return [];
+    const activities: HomeOpenActivity[] = [];
 
-  const fetchOpenActivities = useCallback(async () => {
-    if (myCircles.length === 0) {
-      setOpenActivities([]);
-      setActivityLoadError(false);
-      setPartialActivityLoadError(false);
-      return;
+    for (const poll of homeSummary.openPolls ?? []) {
+      if (poll.isClosed || hasPollEnded(poll)) continue;
+      const circle = circleMetaById.get(poll.circleId);
+      activities.push({
+        id: poll.id,
+        kind: 'poll',
+        circleId: poll.circleId,
+        circleName: poll.circleName ?? circle?.name ?? '',
+        circleAvatarUrl: poll.circleAvatarUrl ?? circle?.avatarUrl,
+        title: poll.question,
+        sortTime: new Date(poll.createdAt).getTime(),
+      });
     }
 
-    setIsLoadingActivities(true);
-    try {
-      const results = await Promise.all(
-        myCircles.map(async (circle) => {
-          const [pollResult, callResult, wheelResult] = await Promise.allSettled([
-            getPollsApi(circle.id),
-            getActiveCallApi(circle.id),
-            getActiveLiveWheelApi(circle.id),
-          ]);
-          const activities: HomeOpenActivity[] = [];
-          let successfulRequests = 0;
-
-          if (pollResult.status === 'fulfilled') {
-            successfulRequests += 1;
-            pollResult.value
-              .filter((poll: GroupPollEntity) => !poll.isClosed && !hasPollEnded(poll))
-              .forEach((poll) => {
-                activities.push({
-                  id: poll.id,
-                  kind: 'poll',
-                  circleId: circle.id,
-                  circleName: circle.name,
-                  circleAvatarUrl: circle.avatarUrl,
-                  title: poll.question,
-                  sortTime: new Date(poll.createdAt).getTime(),
-                });
-              });
-          }
-
-          if (callResult.status === 'fulfilled') {
-            successfulRequests += 1;
-            if (callResult.value) {
-              const call: CallSessionDetailEntity = callResult.value;
-              activities.push({
-                id: call.id,
-                kind: 'call',
-                circleId: circle.id,
-                circleName: circle.name,
-                circleAvatarUrl: circle.avatarUrl,
-                title: '',
-                callType: call.callType,
-                sortTime: new Date(call.startedAt).getTime(),
-              });
-            }
-          }
-
-          if (wheelResult.status === 'fulfilled') {
-            successfulRequests += 1;
-            const wheel: LiveWheelSession | null = wheelResult.value;
-            if (
-              wheel &&
-              wheel.stageStatus !== 'finished' &&
-              Date.now() <= wheel.startedAt + wheel.durationMs
-            ) {
-              activities.push({
-                id: wheel.id,
-                kind: 'wheel',
-                circleId: circle.id,
-                circleName: circle.name,
-                circleAvatarUrl: circle.avatarUrl,
-                title: wheel.wheelTitle,
-                sortTime: wheel.startedAt,
-              });
-            }
-          }
-
-          return {
-            activities,
-            successfulRequests,
-            failedRequests: 3 - successfulRequests,
-          };
-        }),
-      );
-      const successfulRequests = results.reduce(
-        (total, result) => total + result.successfulRequests,
-        0,
-      );
-      const failedRequests = results.reduce(
-        (total, result) => total + result.failedRequests,
-        0,
-      );
-      setOpenActivities(
-        results
-          .flatMap((result) => result.activities)
-          .sort((a, b) => b.sortTime - a.sortTime)
-          .slice(0, 8),
-      );
-      setActivityLoadError(successfulRequests === 0);
-      setPartialActivityLoadError(successfulRequests > 0 && failedRequests > 0);
-    } finally {
-      setIsLoadingActivities(false);
+    for (const call of homeSummary.activeCalls ?? []) {
+      const circle = circleMetaById.get(call.circleId);
+      activities.push({
+        id: call.id,
+        kind: 'call',
+        circleId: call.circleId,
+        circleName: call.circleName ?? circle?.name ?? '',
+        circleAvatarUrl: call.circleAvatarUrl ?? circle?.avatarUrl,
+        title: '',
+        callType: call.callType,
+        sortTime: new Date(call.startedAt).getTime(),
+      });
     }
-  }, [myCircles]);
 
-  useEffect(() => {
-    void fetchOpenActivities();
-  }, [fetchOpenActivities]);
+    const nowMs = Date.now();
+    for (const wheel of homeSummary.activeWheels ?? []) {
+      if (wheel.stageStatus === 'finished' || nowMs > wheel.startedAt + wheel.durationMs) {
+        continue;
+      }
+      const circle = circleMetaById.get(wheel.circleId);
+      activities.push({
+        id: wheel.id,
+        kind: 'wheel',
+        circleId: wheel.circleId,
+        circleName: wheel.circleName ?? circle?.name ?? '',
+        circleAvatarUrl: wheel.circleAvatarUrl ?? circle?.avatarUrl,
+        title: wheel.wheelTitle,
+        sortTime: wheel.startedAt,
+      });
+    }
 
-  // Notifications socket & initial count
-  useEffect(() => {
-    let isMounted = true;
-    const refreshUnreadCount = () => {
-      getUnreadCountApi()
-        .then((res) => {
-          if (isMounted && res.success && res.data) {
-            setUnreadCount(res.data.unreadCount);
-          }
-        })
-        .catch(() => {});
-    };
-    refreshUnreadCount();
-    const foreground = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refreshUnreadCount();
-    });
-
-    let detach: (() => void) | undefined;
-    getMobileSocket().then((socket) => {
-      if (!isMounted || !socket) return;
-
-      const handleUnread = (payload: { unreadCount: number }) => {
-        if (isMounted && typeof payload?.unreadCount === 'number') {
-          setUnreadCount(payload.unreadCount);
-        }
-      };
-      socket.on('notification:unread_count', handleUnread);
-      socket.on('notification:new', handleUnread);
-      socket.on('connect', refreshUnreadCount);
-      detach = () => {
-        socket.off('notification:unread_count', handleUnread);
-        socket.off('notification:new', handleUnread);
-        socket.off('connect', refreshUnreadCount);
-      };
-    });
-
-    return () => {
-      isMounted = false;
-      detach?.();
-      foreground.remove();
-    };
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      let isFocused = true;
-      getUnreadCountApi()
-        .then((res) => {
-          if (isFocused && res.success && res.data) {
-            setUnreadCount(res.data.unreadCount);
-          }
-        })
-        .catch((error) => {
-          console.error('Failed to refresh unread notification count:', error);
-        });
-      return () => {
-        isFocused = false;
-      };
-    }, []),
-  );
+    return activities.sort((a, b) => b.sortTime - a.sortTime).slice(0, 8);
+  }, [homeSummary, circleMetaById]);
 
   // Circles sorted by most recent activity.
   const filteredCircles = useMemo(() => {
@@ -419,7 +387,7 @@ export default function HomeScreen() {
   };
 
   // Open Event context directly in circle calendar
-  const handleOpenEventContext = (circleId: string, eventId: string) => {
+  const handleOpenEventContext = (circleId: string, eventId: string, eventStart?: string) => {
     Haptics.selectionAsync();
     const target = myCircles.find((c) => c.id === circleId);
     if (target) {
@@ -427,7 +395,13 @@ export default function HomeScreen() {
     }
     router.push({
       pathname: '/circle/[id]' as any,
-      params: { id: circleId, tab: 'tools', tool: 'calendar', eventId },
+      params: {
+        id: circleId,
+        tab: 'tools',
+        tool: 'calendar',
+        toolTargetId: eventId,
+        ...(eventStart ? { eventStart } : {}),
+      },
     });
   };
 
@@ -452,7 +426,7 @@ export default function HomeScreen() {
 
   const onRefresh = async () => {
     Haptics.selectionAsync();
-    await Promise.allSettled([refetch(), fetchUpcomingEvents(), fetchOpenActivities()]);
+    await Promise.allSettled([refetch(), refetchHomeSummary()]);
   };
 
   const topClearance = Math.max(insets.top + 8, Platform.OS === 'ios' ? 52 : 36);
@@ -543,7 +517,7 @@ export default function HomeScreen() {
                 {t.home.activityLoadError}
               </Text>
               <TouchableOpacity
-                onPress={() => void fetchOpenActivities()}
+                onPress={() => void refetchHomeSummary()}
                 accessibilityRole="button"
                 style={styles.activityRetryButton}
               >
@@ -741,9 +715,9 @@ export default function HomeScreen() {
                   >
                     {selectedDayEvents.map((ev, index) => (
                       <TouchableOpacity
-                        key={ev.id}
+                        key={(ev as any).occurrenceInstanceId || ev.id}
                         activeOpacity={0.78}
-                        onPress={() => handleOpenEventContext(ev.circleId, ev.id)}
+                        onPress={() => handleOpenEventContext(ev.circleId, ev.id, ev.startTime)}
                         accessibilityRole="button"
                         style={[
                           styles.miniEventRow,
@@ -762,12 +736,21 @@ export default function HomeScreen() {
                         </View>
 
                         <View style={styles.miniEventInfo}>
-                          <Text
-                            style={[styles.miniEventTitle, { color: colors.text }]}
-                            numberOfLines={1}
-                          >
-                            {(ev as any).title || ev.eventTitle}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                            {((ev as any).eventType || CalendarEventType.EVENT) === CalendarEventType.REMINDER ? (
+                              <Bell size={13} color={colors.primary} />
+                            ) : ((ev as any).eventType || CalendarEventType.EVENT) === CalendarEventType.ANNIVERSARY ? (
+                              <Sparkles size={13} color={colors.primary} />
+                            ) : (
+                              <Calendar size={13} color={colors.primary} />
+                            )}
+                            <Text
+                              style={[styles.miniEventTitle, { color: colors.text, flex: 1 }]}
+                              numberOfLines={1}
+                            >
+                              {(ev as any).title || ev.eventTitle}
+                            </Text>
+                          </View>
                           {ev.location ? (
                             <View style={styles.upcomingMetaRow}>
                               <MapPin size={11} color={colors.subtle} />
@@ -779,6 +762,21 @@ export default function HomeScreen() {
                               </Text>
                             </View>
                           ) : null}
+                          {(() => {
+                            const { recurrenceConfig } = parseEventRecurrence(ev.description);
+                            if (!recurrenceConfig || recurrenceConfig.frequency === 'none') return null;
+                            return (
+                              <View style={styles.upcomingMetaRow}>
+                                <Repeat size={11} color={colors.subtle} />
+                                <Text
+                                  style={[styles.upcomingMetaText, { color: colors.subtle }]}
+                                  numberOfLines={1}
+                                >
+                                  {formatRecurrenceSummary(recurrenceConfig)}
+                                </Text>
+                              </View>
+                            );
+                          })()}
                         </View>
 
                         <View style={styles.upcomingAgendaRight}>

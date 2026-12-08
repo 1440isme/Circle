@@ -16,6 +16,26 @@ export interface CollabActivityEntryLike {
   createdAt: string;
 }
 
+/**
+ * Normalise an activity list to newest-first (issue #245, review of PR
+ * #253). Server responses are already sorted, but chat cards can carry an
+ * embedded payload written before the ordering change (or by an older
+ * client), so every read site that takes the first entry or dedupes by
+ * first match must sort defensively instead of trusting the source
+ * order. Returns a new array; equal timestamps keep their input order.
+ */
+export function sortCollabActivityNewestFirst<T extends CollabActivityEntryLike>(
+  entries: readonly T[],
+): T[] {
+  return entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => {
+      const byTime = Date.parse(b.entry.createdAt) - Date.parse(a.entry.createdAt);
+      return byTime !== 0 ? byTime : a.index - b.index;
+    })
+    .map(({ entry }) => entry);
+}
+
 interface CollabActivityStrings {
   memberDefault?: string;
   meLabel?: string;
@@ -38,6 +58,8 @@ interface CollabActivityStrings {
   sheetRowDeletedLogMe?: string;
   sheetRenamedLog?: string;
   sheetRenamedLogMe?: string;
+  sheetColumnsReorderedLog?: string;
+  sheetColumnsReorderedLogMe?: string;
 }
 
 export interface FormatCollabActivityOptions {
@@ -129,6 +151,11 @@ export function formatCollabActivityText(
       const template = pick(collab.sheetRenamedLog, collab.sheetRenamedLogMe);
       if (!template) return null;
       return fill(template, { actor, title: String(detail.title ?? '') });
+    }
+    case 'SHEET_COLUMNS_REORDERED': {
+      const template = pick(collab.sheetColumnsReorderedLog, collab.sheetColumnsReorderedLogMe);
+      if (!template) return null;
+      return fill(template, { actor });
     }
     default:
       return null;

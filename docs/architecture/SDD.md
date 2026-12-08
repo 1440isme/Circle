@@ -95,7 +95,7 @@ flowchart TB
     GATEWAY -->|"Đồng bộ sự kiện & Presence"| REDIS
 ```
 
-### 2.3. C4 Level 3: Phân rã Thành phần Máy chủ (Component Diagram: `apps/api`)
+### 2.3. C4 Level 3: Phân rã Thành phần Máy chủ (Component Diagram: `apps/backend`)
 
 Tầng Backend được chia thành 12 phân hệ nghiệp vụ chính:
 - `AuthModule`: Quản lý JWT Access Token, Refresh Token Rotation, bảo mật mật khẩu `bcrypt`, Role Guards.

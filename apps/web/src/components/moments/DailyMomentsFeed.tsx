@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import {
   Camera,
@@ -29,8 +30,29 @@ import {
   useReplyMomentMutation,
 } from '@/hooks/use-moment-queries';
 import { getSocket } from '@/lib/socket';
-import { CreateMomentModal } from './CreateMomentModal';
 import { MomentReactorsModal } from './MomentReactorsModal';
+
+const CreateMomentModal = dynamic(
+  () => import('./CreateMomentModal').then((m) => m.CreateMomentModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs">
+        <div className="h-10 w-10 animate-spin rounded-full border-2 border-circle-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
+
+function withMomentImageTransform(url: string | null | undefined, width: number, quality = 80): string {
+  if (!url) return '';
+  if (url.includes('ik.imagekit.io')) {
+    if (url.includes('tr=') || url.includes('/tr:')) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}tr=w-${width},q-${quality},f-auto`;
+  }
+  return url;
+}
 import { MomentPipView } from './MomentPipView';
 import { MomentHistoryView } from './MomentHistoryView';
 import { MomentActionsMenu } from './MomentActionsMenu';
@@ -391,7 +413,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                       }}
                       className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs transition-colors ${
                         selectedMemberId === 'all'
-                          ? 'bg-circle-primary/15 text-circle-charcoal dark:text-white font-semibold'
+                          ? 'bg-circle-primary/15 text-circle-charcoal dark:text-circle-charcoal font-semibold'
                           : 'hover:bg-circle-wash dark:hover:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text'
                       }`}
                     >
@@ -418,7 +440,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                           }}
                           className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs transition-colors ${
                             isSelected
-                              ? 'bg-circle-primary/15 text-circle-charcoal dark:text-white font-semibold'
+                              ? 'bg-circle-primary/15 text-circle-charcoal dark:text-circle-charcoal font-semibold'
                               : 'hover:bg-circle-wash dark:hover:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text'
                           }`}
                         >
@@ -451,11 +473,13 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
 
                 const { mainUrl, pipUrl, cornerIndex } = parseMomentPhotos(moment.photoUrl);
                 const isSwapped = Boolean(swappedMoments[moment.id]);
-                const displayMain = isSwapped ? (pipUrl || mainUrl) : mainUrl;
-                const displayPip = isSwapped ? mainUrl : pipUrl;
+                const rawMain = isSwapped ? (pipUrl || mainUrl) : mainUrl;
+                const rawPip = isSwapped ? mainUrl : pipUrl;
                 const activeCornerIndex = viewerPipCorners[moment.id] ?? cornerIndex;
 
-                const isVideo = isMomentVideoUrl(displayMain, moment.mediaType);
+                const isVideo = isMomentVideoUrl(rawMain, moment.mediaType);
+                const displayMain = isVideo ? rawMain : withMomentImageTransform(rawMain, 800, 82);
+                const displayPip = rawPip ? withMomentImageTransform(rawPip, 300, 75) : null;
 
                 return (
                   <article
@@ -718,7 +742,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                         {expandedReplyId === moment.id && (
                           <div className="pt-2 animate-fade-in">
                             {replySuccessMap[moment.id] ? (
-                              <div className="flex items-center justify-center gap-2 py-2 px-3 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-circle-sage dark:text-circle-dark-primary text-xs font-medium">
+                              <div className="flex items-center justify-center gap-2 py-2 px-3 bg-circle-success/10 border border-circle-success/30 rounded-2xl text-circle-sage dark:text-circle-dark-primary text-xs font-medium">
                                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                                 <span>{t.moments.replySuccess}</span>
                               </div>
@@ -838,7 +862,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
               setPhotoReplyCircleId(undefined);
               setIsCreateOpen(true);
             }}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-dark-canvas shadow-md hover:scale-110 active:scale-95 transition-transform"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-md hover:scale-110 active:scale-95 transition-transform"
             title={t.moments.sendMomentBtn}
             aria-label={t.moments.sendMomentBtn}
           >
@@ -848,21 +872,23 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
       </div>
 
       {/* Realtime Camera & Short Video Capture Modal */}
-      <CreateMomentModal
-        isOpen={isCreateOpen}
-        onPublished={handlePublished}
-        circleId={photoReplyCircleId || targetCircleId || undefined}
-        replyingToAuthor={photoReplyAuthor}
-        onClearReplyingToAuthor={() => {
-          setPhotoReplyAuthor(null);
-          setPhotoReplyCircleId(undefined);
-        }}
-        onClose={() => {
-          setIsCreateOpen(false);
-          setPhotoReplyAuthor(null);
-          setPhotoReplyCircleId(undefined);
-        }}
-      />
+      {isCreateOpen && (
+        <CreateMomentModal
+          isOpen={isCreateOpen}
+          onPublished={handlePublished}
+          circleId={photoReplyCircleId || targetCircleId || undefined}
+          replyingToAuthor={photoReplyAuthor}
+          onClearReplyingToAuthor={() => {
+            setPhotoReplyAuthor(null);
+            setPhotoReplyCircleId(undefined);
+          }}
+          onClose={() => {
+            setIsCreateOpen(false);
+            setPhotoReplyAuthor(null);
+            setPhotoReplyCircleId(undefined);
+          }}
+        />
+      )}
 
       {reportTarget && (
         <ReportDialog

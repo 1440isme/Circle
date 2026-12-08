@@ -11,9 +11,9 @@ import { useLanguageStore } from '../../stores/language.store';
 function statusBadgeClass(status: ModerationStatus): string {
   switch (status) {
     case 'NEEDS_EVIDENCE':
-      return 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25';
+      return 'bg-circle-warning/12 text-circle-warning dark:text-circle-dark-warning border-circle-warning/25';
     case 'RESOLVED':
-      return 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25';
+      return 'bg-circle-success/12 text-circle-success dark:text-circle-dark-success border-circle-success/25';
     case 'DISMISSED':
       return 'bg-black/[0.05] dark:bg-white/[0.07] text-circle-slate dark:text-circle-dark-muted border-circle-hairline dark:border-circle-dark-hairline';
     default:
@@ -97,7 +97,7 @@ export function MyReports({
             <button
               type="button"
               onClick={() => reports.refetch()}
-              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/5 transition-colors cursor-pointer"
+              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline py-2.5 text-xs font-semibold text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/5 transition-colors cursor-pointer"
             >
               {t.moderation.error}
             </button>
@@ -157,7 +157,7 @@ export function MyReports({
                             <button
                               type="submit"
                               disabled={reply.isPending || !noteValue.trim()}
-                              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage px-3.5 text-xs font-semibold text-circle-charcoal hover:text-white disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+                              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage px-3.5 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 transition-colors cursor-pointer shrink-0"
                             >
                               <Send size={12} />
                               <span>{t.support.send}</span>
@@ -212,7 +212,7 @@ export function MyReports({
             </p>
           )}
           {(reply.isError || withdraw.isError) && (
-            <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+            <p role="alert" className="text-xs text-circle-danger dark:text-circle-dark-danger">
               {t.moderation.error}
             </p>
           )}

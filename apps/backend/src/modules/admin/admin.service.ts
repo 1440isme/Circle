@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { MemberStatus, Prisma } from '@prisma/client';
 import { getNotificationText } from '@circle/shared';
@@ -12,9 +13,11 @@ import * as bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
+import { RedisService } from '../../database/redis.service';
 import { accountStatusSchema, updateAccountStatus } from './admin-account-status';
 import { getAdminGrowth } from './admin-growth';
 import { ChatGateway } from '../chat/chat.gateway';
+import { markUserRevoked } from '../auth/strategies/jwt.strategy';
 
 const directoryQuery = z.object({
   search: z.string().trim().max(120).default(''),
@@ -55,6 +58,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly chat: ChatGateway,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   growth(query: unknown) {
@@ -232,13 +236,21 @@ export class AdminService {
         }
 
         const now = new Date();
+        // A role change in either direction ends every existing session of
+        // the target. Promotion makes the account portal-only, so its
+        // consumer sessions must die exactly as on suspension; demotion
+        // must retire the admin-era credentials. The single `now` stamps
+        // both the DB session revision and the Redis revocation mark made
+        // after the transaction, so a fresh login works immediately.
         await tx.user.update({
           where: { id: targetId },
-          data: input.role === 'USER' ? { globalRole: input.role, sessionsValidAfter: now } : { globalRole: input.role },
+          data: { globalRole: input.role, sessionsValidAfter: now },
         });
-        if (input.role === 'USER') {
-          await tx.refreshToken.updateMany({ where: { userId: targetId }, data: { isRevoked: true } });
-        }
+        await tx.refreshToken.updateMany({ where: { userId: targetId }, data: { isRevoked: true } });
+        await tx.deviceToken.updateMany({
+          where: { userId: targetId, status: 'ACTIVE' },
+          data: { status: 'INVALID' },
+        });
         await tx.adminAuditLog.create({
           data: {
             actorId,
@@ -254,9 +266,12 @@ export class AdminService {
         await tx.notification.create({
           data: { userId: targetId, type: 'SYSTEM', metadata, ...text },
         });
-        return { id: targetId, globalRole: input.role };
+        return { id: targetId, globalRole: input.role, sessionsValidAfter: now };
       }, { isolationLevel: 'Serializable' });
-      return result;
+      await markUserRevoked(this.redis, targetId, result.sessionsValidAfter.getTime());
+      await this.deleteAdminPortalSessions(targetId);
+      this.chat.server.in(`user:${targetId}`).disconnectSockets(true);
+      return { id: result.id, globalRole: result.globalRole };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
         throw new ConflictException('Account role changed concurrently. Reload and try again.');
@@ -287,6 +302,26 @@ export class AdminService {
     return { warned: true };
   }
 
+  /**
+   * Deletes the target's live admin-portal sessions. Portal tokens are
+   * also fenced by the user-revocation timestamp check, but revocation
+   * of a privileged session must be explicit, not incidental — and the
+   * per-user session index keeps it O(sessions) instead of a key scan.
+   */
+  private async deleteAdminPortalSessions(userId: string) {
+    if (!this.redis) return;
+    try {
+      const client = this.redis.getClient();
+      const sessionIds = await client.smembers(`admin:sessions:${userId}`);
+      if (sessionIds.length > 0) {
+        await client.del(...sessionIds.map((sessionId) => `admin:session:${sessionId}`));
+      }
+      await client.del(`admin:sessions:${userId}`);
+    } catch {
+      // Best effort: the revocation timestamp still fences the tokens.
+    }
+  }
+
   async revokeUserSessions(actorId: string, targetId: string, input: z.infer<typeof userActionReasonSchema>) {
     const target = await this.prisma.user.findFirst({ where: { id: targetId, deletedAt: null }, select: { id: true } });
     if (!target) throw new NotFoundException();
@@ -305,16 +340,27 @@ export class AdminService {
         },
       });
     });
+    await markUserRevoked(this.redis, targetId, now.getTime());
     this.chat.server.in(`user:${targetId}`).disconnectSockets(true);
     return { revoked: true };
   }
 
   async changeAccountStatus(actorId: string, targetId: string, input: z.infer<typeof accountStatusSchema>) {
     try {
+      // One `now` stamps the DB session revision (inside
+      // updateAccountStatus) and the Redis revocation mark below, in
+      // both directions. Restoring an account re-marks revocation
+      // instead of clearing it, so access tokens issued before the
+      // suspension stay dead while a fresh login works immediately.
+      const now = new Date();
       const result = await this.prisma.$transaction(async (tx) => {
-        return updateAccountStatus(tx, actorId, targetId, input);
+        return updateAccountStatus(tx, actorId, targetId, input, now);
       }, { isolationLevel: 'Serializable' });
-      if (result.suspended) this.chat.server.in(`user:${targetId}`).disconnectSockets(true);
+      await markUserRevoked(this.redis, targetId, now.getTime());
+      if (result.suspended) {
+        await this.deleteAdminPortalSessions(targetId);
+        this.chat.server.in(`user:${targetId}`).disconnectSockets(true);
+      }
       return result;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {

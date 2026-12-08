@@ -47,6 +47,7 @@ const MOMENT_INCLUDE = {
     },
   },
   reactions: {
+    take: 100,
     orderBy: { createdAt: 'desc' as const },
     include: {
       user: {
@@ -224,6 +225,17 @@ export class MomentsService {
           const files = await tx.momentProcessingFile.findMany({
             where: { ownerId: userId, draftId },
           });
+          if (files.length === 0 && data.mediaType === 'VIDEO') {
+            return tx.moment.create({
+              data: {
+                ...data,
+                clientDraftId: draftId,
+                processingStatus: 'READY',
+                publicationPending: false,
+              },
+              include: MOMENT_INCLUDE,
+            });
+          }
           const main = files.find(({ part }) => part === 'main');
           const pip = files.find(({ part }) => part === 'pip');
           if (files.some((file) => !['PENDING', 'READY'].includes(file.status) || file.momentId !== null) ||
@@ -244,6 +256,12 @@ export class MomentsService {
           if (linked.count !== files.length) throw new ConflictException();
           return moment;
         });
+        if (staged.processingStatus === 'READY') {
+          await this.notificationEvents?.notifyMoment(userId, staged.id, dto.circleIds);
+          const formatted = this.transformMoments([staged], userId)[0]!;
+          this.chatGateway.broadcastMomentNew?.(dto.circleIds, formatted);
+          return formatted;
+        }
         this.processingWorker?.wake();
         return this.transformMoments([staged], userId)[0]!;
       } catch (error) {
@@ -617,19 +635,33 @@ export class MomentsService {
         sender: {
           include: {
             user: {
-              include: {
-                profile: true,
+              select: {
+                id: true,
+                profile: {
+                  select: {
+                    displayName: true,
+                    avatarUrl: true,
+                  },
+                },
               },
             },
           },
         },
         reactions: {
+          take: 100,
+          orderBy: { createdAt: 'desc' },
           include: {
             member: {
               include: {
                 user: {
-                  include: {
-                    profile: true,
+                  select: {
+                    id: true,
+                    profile: {
+                      select: {
+                        displayName: true,
+                        avatarUrl: true,
+                      },
+                    },
                   },
                 },
               },
@@ -640,7 +672,7 @@ export class MomentsService {
       },
     });
 
-    // 7. Format message entity
+    // 7. Format message entity (compact sender without email/bio/dateOfBirth)
     const formattedMessage: MessageEntity = {
       id: rawMessage.id,
       channelId: rawMessage.channelId,
@@ -666,20 +698,10 @@ export class MomentsService {
             user: rawMessage.sender.user
               ? {
                   id: rawMessage.sender.user.id,
-                  email: rawMessage.sender.user.email,
-                  isActivated: rawMessage.sender.user.isActivated,
-                  globalRole: rawMessage.sender.user.globalRole as any,
-                  createdAt: rawMessage.sender.user.createdAt.toISOString(),
-                  updatedAt: rawMessage.sender.user.updatedAt.toISOString(),
                   profile: rawMessage.sender.user.profile
                     ? {
-                        id: rawMessage.sender.user.profile.id,
-                        userId: rawMessage.sender.user.profile.userId,
                         displayName: rawMessage.sender.user.profile.displayName,
                         avatarUrl: rawMessage.sender.user.profile.avatarUrl,
-                        bio: rawMessage.sender.user.profile.bio,
-                        dateOfBirth: rawMessage.sender.user.profile.dateOfBirth?.toISOString() || null,
-                        updatedAt: rawMessage.sender.user.profile.updatedAt.toISOString(),
                       }
                     : null,
                 }

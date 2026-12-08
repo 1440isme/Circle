@@ -16,7 +16,7 @@ import { extname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { CIRCLE_ATTACHMENT_ROUTE, Locale, locales, parseCircleAttachment } from '@circle/shared';
-import { DirectUploadResponse } from '@circle/types';
+import { DirectUploadResponse, StorageMediaVariant } from '@circle/types';
 import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { DirectUploadDto } from './dto/storage.dto';
@@ -297,25 +297,31 @@ export class ImageKitStorageService {
     }
   }
 
-  async getDeliveryUrl(userId: string, circleId: string, objectName: string, locale: Locale): Promise<string> {
+  async getDeliveryUrl(
+    userId: string,
+    circleId: string,
+    objectName: string,
+    locale: Locale,
+    variant?: StorageMediaVariant,
+  ): Promise<string> {
     const reference = parseCircleAttachment(`/api/v1${CIRCLE_ATTACHMENT_ROUTE}/${circleId}/${objectName}`);
     if (!this.enabled || !reference) throw new NotFoundException(locales[locale].chat.fileLoadError);
     await this.checkMembership(userId, reference.circleId, locale);
 
     const objectPath = `circle/attachments/${reference.circleId}/${reference.objectName}`;
-    return this.signPath(objectPath);
+    return this.signPath(objectPath, variant);
   }
 
-  signCircleAttachment(url: string, circleId: string): string {
+  signCircleAttachment(url: string, circleId: string, variant?: StorageMediaVariant): string {
     const ref = parseCircleAttachment(url);
     if (!this.enabled || !ref || ref.circleId !== circleId) return url;
-    return this.signPath(`circle/attachments/${circleId}/${ref.objectName}`);
+    return this.signPath(`circle/attachments/${circleId}/${ref.objectName}`, variant);
   }
 
-  signPrivateMedia(url: string): string {
+  signPrivateMedia(url: string, variant?: StorageMediaVariant): string {
     const ref = parsePrivateMedia(url);
     if (!this.enabled || !ref) return url;
-    return this.signPath(`circle/${ref.folder}/${ref.scope}/${ref.name}`);
+    return this.signPath(`circle/${ref.folder}/${ref.scope}/${ref.name}`, variant);
   }
 
   signMomentVideoForPhotos(url: string): string | undefined {
@@ -405,20 +411,195 @@ export class ImageKitStorageService {
     return { buffer, extension };
   }
 
-  async resolveMomentMedia(userId: string, circleId: string, photoUrl: string, locale: Locale) {
+  async resolveMomentMedia(
+    userId: string,
+    circleId: string,
+    photoUrl: string,
+    locale: Locale,
+    variant?: StorageMediaVariant,
+  ) {
     await this.checkMembership(userId, circleId, locale);
     const moment = await this.prisma.moment.findFirst({
       where: {
-        processingStatus: "READY", photoUrl, deletedAt: null, visibilities: { some: { circleId } } },
+        processingStatus: 'READY',
+        photoUrl,
+        deletedAt: null,
+        visibilities: { some: { circleId } },
+      },
       select: { id: true },
     });
     if (!moment) throw new NotFoundException(locales[locale].chat.fileLoadError);
-    return mapMomentMedia(photoUrl, (url) => this.signPrivateMedia(url));
+    return mapMomentMedia(photoUrl, (url) => this.signPrivateMedia(url, variant));
   }
 
-  private signPath(objectPath: string): string {
+  async resolveMomentMediaBatch(
+    circleId: string,
+    photoUrls: string[],
+    variant?: StorageMediaVariant,
+  ): Promise<Map<string, string>> {
+    const resolved = new Map<string, string>();
+    const uniqueUrls = [...new Set(photoUrls.filter(Boolean))];
+    if (uniqueUrls.length === 0) return resolved;
+
+    const moments = await this.prisma.moment.findMany({
+      where: {
+        processingStatus: 'READY',
+        deletedAt: null,
+        photoUrl: { in: uniqueUrls },
+        visibilities: { some: { circleId } },
+      },
+      select: { photoUrl: true },
+    });
+
+    for (const m of moments) {
+      resolved.set(
+        m.photoUrl,
+        mapMomentMedia(m.photoUrl, (url) => this.signPrivateMedia(url, variant)),
+      );
+    }
+    return resolved;
+  }
+
+  applyPublicImageKitVariant(url: string, variant?: StorageMediaVariant): string {
+    if (!url || !variant || variant === 'full') return url;
+    if (!url.startsWith('https://ik.imagekit.io/')) return url;
+    if (url.includes('ik-s=') || url.includes('tr=') || url.includes('/tr:')) return url;
+    const ext = extname(url.split('?')[0] ?? url).toLowerCase();
+    if (originalDeliveryExtensions.has(ext)) return url;
+    const tr = variant === 'thumb' ? 'tr=w-200,q-75' : 'tr=w-600,q-80';
+    const hashIdx = url.indexOf('#');
+    const base = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+    const hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+    const sep = base.includes('?') ? '&' : '?';
+    return `${base}${sep}${tr}${hash}`;
+  }
+
+  async resolveMediaUrl(
+    userId: string,
+    url: string,
+    locale: Locale,
+    options?: { circleId?: string; variant?: StorageMediaVariant },
+  ): Promise<string> {
+    const batch = await this.resolveMediaBatch(userId, [url], locale, options);
+    const resolved = batch[url];
+    if (!resolved) {
+      throw new NotFoundException(locales[locale].chat.fileLoadError);
+    }
+    return resolved;
+  }
+
+  async resolveMediaBatch(
+    userId: string,
+    urls: string[],
+    locale: Locale,
+    options?: { circleId?: string; variant?: StorageMediaVariant },
+  ): Promise<Record<string, string>> {
+    const uniqueUrls = [...new Set(urls.filter((u): u is string => typeof u === 'string' && u.length > 0 && u.length <= 2048))];
+    const resolved: Record<string, string> = {};
+    if (uniqueUrls.length === 0) return resolved;
+
+    const variant = options?.variant;
+    const circleAttachmentItems: Array<{ raw: string; circleId: string; objectName: string }> = [];
+    const albumItems: Array<{ raw: string; circleId: string }> = [];
+    const momentUrls: string[] = [];
+    const passthroughUrls: string[] = [];
+
+    for (const raw of uniqueUrls) {
+      const clean = raw.split('#')[0] ?? raw;
+      const att = parseCircleAttachment(raw);
+      if (att) {
+        circleAttachmentItems.push({ raw, circleId: att.circleId, objectName: att.objectName });
+        continue;
+      }
+      const priv = parsePrivateMedia(clean);
+      if (priv?.folder === 'moments') {
+        momentUrls.push(raw);
+        continue;
+      }
+      if (priv?.folder === 'albums' && priv.scope) {
+        albumItems.push({ raw, circleId: priv.scope });
+        continue;
+      }
+      passthroughUrls.push(raw);
+    }
+
+    const circleIdsToCheck = new Set<string>([
+      ...circleAttachmentItems.map((i) => i.circleId),
+      ...albumItems.map((i) => i.circleId),
+    ]);
+    if (options?.circleId && momentUrls.length > 0) {
+      circleIdsToCheck.add(options.circleId);
+    }
+
+    const authorizedCircles = new Set<string>();
+    for (const cid of circleIdsToCheck) {
+      await this.checkMembership(userId, cid, locale);
+      authorizedCircles.add(cid);
+    }
+
+    for (const item of circleAttachmentItems) {
+      if (!this.enabled) {
+        resolved[item.raw] = item.raw;
+      } else if (authorizedCircles.has(item.circleId)) {
+        const signed = this.signPath(`circle/attachments/${item.circleId}/${item.objectName}`, variant);
+        resolved[item.raw] = item.raw.endsWith('#asFile=1') ? `${signed}#asFile=1` : signed;
+      }
+    }
+
+    for (const item of albumItems) {
+      if (!this.enabled) {
+        resolved[item.raw] = item.raw;
+      } else if (authorizedCircles.has(item.circleId)) {
+        resolved[item.raw] = this.signPrivateMedia(item.raw, variant);
+      }
+    }
+
+    if (momentUrls.length > 0) {
+      if (!this.enabled) {
+        for (const raw of momentUrls) resolved[raw] = raw;
+      } else {
+        const moments = await this.prisma.moment.findMany({
+          where: {
+            processingStatus: 'READY',
+            deletedAt: null,
+            photoUrl: { in: momentUrls },
+            visibilities: {
+              some: options?.circleId
+                ? { circleId: options.circleId }
+                : {
+                    circle: {
+                      deletedAt: null,
+                      members: { some: { userId, status: MemberStatus.ACTIVE } },
+                    },
+                  },
+            },
+          },
+          select: { photoUrl: true },
+        });
+        for (const m of moments) {
+          resolved[m.photoUrl] = mapMomentMedia(m.photoUrl, (u) => this.signPrivateMedia(u, variant));
+        }
+      }
+    }
+
+    for (const raw of passthroughUrls) {
+      resolved[raw] = this.applyPublicImageKitVariant(raw, variant);
+    }
+
+    return resolved;
+  }
+
+  private getVariantTransform(variant?: StorageMediaVariant): string {
+    if (variant === 'thumb') return 'tr:w-200,q-75/';
+    if (variant === 'grid') return 'tr:w-600,q-80/';
+    return '';
+  }
+
+  private signPath(objectPath: string, variant?: StorageMediaVariant): string {
     const ext = extname(objectPath).toLowerCase();
-    const path = originalDeliveryExtensions.has(ext) ? 'tr:orig-true/' + objectPath : objectPath;
+    const path = originalDeliveryExtensions.has(ext)
+      ? 'tr:orig-true/' + objectPath
+      : `${this.getVariantTransform(variant)}${objectPath}`;
     const expiry = Math.ceil(Date.now() / 60000) * 60 + 240;
     const signature = createHmac('sha1', this.privateKey).update(path + expiry).digest('hex');
     return `${this.endpoint}/${path}?ik-t=${expiry}&ik-s=${signature}`;

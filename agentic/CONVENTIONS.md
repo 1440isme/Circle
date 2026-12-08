@@ -72,7 +72,7 @@ Every artifact in CIRCLE must be connected across the traceability chain:
 
 ---
 
-## 4. Backend Conventions (`apps/api`, NestJS + Prisma)
+## 4. Backend Conventions (`apps/backend`, NestJS + Prisma)
 
 - **Architecture:** Modular Monolith. Each domain module in `src/modules/<domain>` must encapsulate its controller, service, DTOs, and internal logic.
 - **Controllers:** Thin controllers. Responsible only for input extraction, guard triggering, and calling services. No direct database queries in controllers.

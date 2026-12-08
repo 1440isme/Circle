@@ -150,7 +150,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mb-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium shrink-0">
+          <div className="mb-3 p-2.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 text-circle-danger dark:text-circle-dark-danger text-xs font-medium shrink-0">
             {errorMsg}
           </div>
         )}
@@ -213,6 +213,39 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
             />
           </div>
 
+          {/* Advanced Poll Options */}
+          <div className="space-y-2.5 pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline">
+            <label className="flex items-center gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isMultipleChoice}
+                onChange={(e) => setIsMultipleChoice(e.target.checked)}
+                className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary cursor-pointer"
+              />
+              <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
+                {t.collab.pollIsMultipleChoice || 'Cho phép chọn nhiều phương án'}
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isAnonymous}
+                onChange={(e) => setIsAnonymous(e.target.checked)}
+                className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary mt-0.5 cursor-pointer"
+              />
+              <div>
+                <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text flex items-center gap-1.5">
+                  <Lock className="w-3 h-3 text-circle-success" />
+                  {t.collab.pollIsAnonymous || 'Bình chọn ẩn danh'}
+                </span>
+                <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
+                  {t.collab.pollAnonymousNotice || 'Danh tính người bỏ phiếu được giữ kín.'}
+                </p>
+              </div>
+            </label>
+          </div>
+
           {/* Options */}
           <div>
             <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
@@ -232,7 +265,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRemoveOption(idx)}
-                      className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors"
+                      className="p-2 rounded-lg text-circle-danger hover:bg-circle-danger/10 transition-colors"
                       title={t.collab.removeOption}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -263,44 +296,13 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
               <input
                 type="datetime-local"
                 value={deadline}
+                onClick={(e) => (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()}
                 onChange={(e) => setDeadline(e.target.value)}
                 className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text [color-scheme:light] dark:[color-scheme:dark] hover:border-circle-primary/60 focus:outline-none focus:border-circle-primary transition-all"
               />
             </div>
           </div>
 
-          {/* Advanced Poll Options */}
-          <div className="space-y-2.5 pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline">
-            <label className="flex items-center gap-2.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={isMultipleChoice}
-                onChange={(e) => setIsMultipleChoice(e.target.checked)}
-                className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary cursor-pointer"
-              />
-              <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
-                {t.collab.pollIsMultipleChoice || 'Cho phép chọn nhiều phương án'}
-              </span>
-            </label>
-
-            <label className="flex items-start gap-2.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={isAnonymous}
-                onChange={(e) => setIsAnonymous(e.target.checked)}
-                className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary mt-0.5 cursor-pointer"
-              />
-              <div>
-                <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text flex items-center gap-1.5">
-                  <Lock className="w-3 h-3 text-emerald-500" />
-                  {t.collab.pollIsAnonymous || 'Bình chọn ẩn danh'}
-                </span>
-                <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                  {t.collab.pollAnonymousNotice || 'Danh tính người bỏ phiếu được giữ kín.'}
-                </p>
-              </div>
-            </label>
-          </div>
         </form>
 
         {/* Pinned Footer Submit Buttons (Never scrolled out of view) */}
@@ -317,7 +319,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
             type="submit"
             form="create-poll-chat-form"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-circle-primary hover:bg-circle-sage text-white transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-circle-primary hover:bg-circle-sage text-circle-charcoal transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             {isSubmitting ? (
               <>

@@ -4,12 +4,26 @@ import { getApiBaseUrl } from './api';
 
 let socket: Socket | null = null;
 let currentActiveChannelId: string | null = null;
+let hasConnectedOnce = false;
 const connectionListeners = new Set<(connected: boolean) => void>();
+const reconnectListeners = new Set<() => void>();
+const TYPING_THROTTLE_MS = 3000;
+const lastTypingEmitAtByChannel = new Map<string, number>();
 
 function notifyConnectionChange(connected: boolean) {
   connectionListeners.forEach((listener) => {
     try {
       listener(connected);
+    } catch {
+      // ignore errors in listeners
+    }
+  });
+}
+
+function notifyReconnect() {
+  reconnectListeners.forEach((listener) => {
+    try {
+      listener();
     } catch {
       // ignore errors in listeners
     }
@@ -25,6 +39,13 @@ export function subscribeSocketConnection(listener: (connected: boolean) => void
   }
   return () => {
     connectionListeners.delete(listener);
+  };
+}
+
+export function subscribeSocketReconnect(listener: () => void): () => void {
+  reconnectListeners.add(listener);
+  return () => {
+    reconnectListeners.delete(listener);
   };
 }
 
@@ -57,16 +78,32 @@ export async function getMobileSocket(): Promise<Socket | null> {
     auth: { token: accessToken },
     autoConnect: true,
     reconnection: true,
-    reconnectionAttempts: 10,
-    reconnectionDelay: 1500,
-    transports: ['websocket', 'polling'],
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 15000,
+    transports: ['websocket'],
   });
 
   socket.on('connect', () => {
+    const isReconnect = hasConnectedOnce;
+    hasConnectedOnce = true;
     notifyConnectionChange(true);
     if (currentActiveChannelId) {
       socket?.emit('chat:join-channel', { channelId: currentActiveChannelId });
     }
+    if (isReconnect) {
+      notifyReconnect();
+    }
+  });
+
+  socket.io.on('reconnect_attempt', () => {
+    void getAuthTokens()
+      .then(({ accessToken: latestToken }) => {
+        if (socket && latestToken) {
+          socket.auth = { token: latestToken };
+        }
+      })
+      .catch(() => {});
   });
 
   socket.on('disconnect', () => {
@@ -91,6 +128,8 @@ export function disconnectMobileSocket(): void {
     socket.disconnect();
     socket = null;
     currentActiveChannelId = null;
+    hasConnectedOnce = false;
+    lastTypingEmitAtByChannel.clear();
     notifyConnectionChange(false);
   }
 }
@@ -118,8 +157,19 @@ export async function sendMobileTypingStatus(
   isTyping: boolean,
   userName?: string,
 ): Promise<void> {
+  if (!channelId) return;
+  const now = Date.now();
+  if (isTyping) {
+    const lastSent = lastTypingEmitAtByChannel.get(channelId) ?? 0;
+    if (now - lastSent < TYPING_THROTTLE_MS) {
+      return;
+    }
+    lastTypingEmitAtByChannel.set(channelId, now);
+  } else {
+    lastTypingEmitAtByChannel.delete(channelId);
+  }
   const s = await getMobileSocket();
-  if (s && channelId) {
+  if (s) {
     s.emit('chat:typing', { channelId, isTyping, userName });
   }
 }

@@ -33,6 +33,7 @@ import {
   Phone,
   Video,
   Shield,
+  ShieldCheck,
   Bot,
   Keyboard,
   UserMinus,
@@ -861,13 +862,13 @@ export const CircleManagementModal: React.FC = () => {
 
           {/* Feedback Banners */}
           {errorMessage && (
-            <div className="mx-6 mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
+            <div className="mx-6 mt-4 p-3 rounded-xl bg-circle-danger dark:bg-circle-dark-danger/40 border border-circle-danger dark:border-circle-dark-danger/50 flex items-center gap-2 text-xs text-circle-danger dark:text-circle-dark-danger">
               <AlertTriangle className="h-4 w-4 flex-shrink-0" />
               <span>{errorMessage}</span>
             </div>
           )}
           {successMessage && (
-            <div className="mx-6 mt-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400">
+            <div className="mx-6 mt-4 p-3 rounded-xl bg-circle-success dark:bg-circle-dark-success/40 border border-circle-success dark:border-circle-dark-success/50 flex items-center gap-2 text-xs text-circle-success dark:text-circle-dark-success">
               <Check className="h-4 w-4 flex-shrink-0" />
               <span>{successMessage}</span>
             </div>
@@ -986,7 +987,7 @@ export const CircleManagementModal: React.FC = () => {
                           <button
                             type="submit"
                             disabled={updateCircleMutation.isPending || isUploadingMedia}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-white dark:hover:text-white text-xs font-bold transition-all shadow-sm disabled:opacity-50"
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-charcoal text-xs font-bold transition-all shadow-sm disabled:opacity-50"
                           >
                             <Save className="h-3.5 w-3.5" />
                             <span>{updateCircleMutation.isPending ? t.circle.savingChanges : t.circle.saveChanges}</span>
@@ -1017,7 +1018,7 @@ export const CircleManagementModal: React.FC = () => {
                         onClick={() => handleCopyCode(currentInviteCode)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas hover:bg-circle-canvas dark:hover:bg-circle-dark-wash text-xs font-semibold text-circle-charcoal dark:text-white transition-all shadow-xs"
                       >
-                        {copiedCode === currentInviteCode ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copiedCode === currentInviteCode ? <Check className="h-3.5 w-3.5 text-circle-success" /> : <Copy className="h-3.5 w-3.5" />}
                         <span>{copiedCode === currentInviteCode ? t.circle.copiedInviteCode : t.circle.copyCodeBtn}</span>
                       </button>
                     </div>
@@ -1037,7 +1038,7 @@ export const CircleManagementModal: React.FC = () => {
                           onClick={handleCopyLink}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas hover:bg-circle-canvas dark:hover:bg-circle-dark-wash text-xs font-semibold text-circle-charcoal dark:text-white transition-all shadow-xs"
                         >
-                          {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                          {copiedLink ? <Check className="h-3.5 w-3.5 text-circle-success" /> : <Copy className="h-3.5 w-3.5" />}
                           <span>{copiedLink ? t.circle.copiedInviteLink : t.circle.copyLinkBtn}</span>
                         </button>
                         <button
@@ -1046,7 +1047,7 @@ export const CircleManagementModal: React.FC = () => {
                           title={t.circle.shareInvite}
                           className="p-1.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas hover:bg-circle-canvas dark:hover:bg-circle-dark-wash text-circle-slate dark:text-white/70 hover:text-circle-charcoal dark:hover:text-white transition-all"
                         >
-                          {sharedDone ? <Check className="h-4 w-4 text-emerald-500" /> : <Share2 className="h-4 w-4" />}
+                          {sharedDone ? <Check className="h-4 w-4 text-circle-success" /> : <Share2 className="h-4 w-4" />}
                         </button>
                       </div>
                     </div>
@@ -1060,7 +1061,7 @@ export const CircleManagementModal: React.FC = () => {
                       {t.circle.chatThemeTitle}
                     </span>
                     {themeSuccessNotice && (
-                      <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1.5 animate-fadeIn">
+                      <span className="text-xs font-semibold text-circle-success dark:text-circle-dark-success inline-flex items-center gap-1.5 animate-fadeIn">
                         <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                         <span>{t.circle.themeUpdatedToast}</span>
                       </span>
@@ -1128,7 +1129,7 @@ export const CircleManagementModal: React.FC = () => {
                       >
                         <span>{t.circle.joinRequestsSubTab} ({joinRequests.length})</span>
                         {joinRequests.length > 0 && (
-                          <span className="rounded-full px-1.5 py-0.2 text-[10px] bg-red-500 text-white font-bold">
+                          <span className="rounded-full px-1.5 py-0.2 text-[10px] bg-circle-danger text-white font-bold">
                             {joinRequests.length}
                           </span>
                         )}
@@ -1147,7 +1148,7 @@ export const CircleManagementModal: React.FC = () => {
                         setIsAddMemberOpen(true);
                       }
                     }}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-white dark:hover:text-white text-xs font-bold transition-all shadow-sm shrink-0"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-charcoal text-xs font-bold transition-all shadow-sm shrink-0"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
                     <span>{t.circle.addMemberBtn}</span>
@@ -1186,7 +1187,7 @@ export const CircleManagementModal: React.FC = () => {
                         type="button"
                         disabled={selectedAddUsers.length === 0 || addMembersMutation.isPending}
                         onClick={handleConfirmAddMembers}
-                        className="px-4 py-1.5 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-white dark:hover:text-white text-xs font-bold transition-all disabled:opacity-50 shadow-sm"
+                        className="px-4 py-1.5 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-charcoal text-xs font-bold transition-all disabled:opacity-50 shadow-sm"
                       >
                         {addMembersMutation.isPending
                           ? t.common.loading
@@ -1285,6 +1286,11 @@ export const CircleManagementModal: React.FC = () => {
                                     <Crown className="h-3 w-3 text-circle-slate dark:text-circle-dark-muted" />
                                     <span>{t.circle.memberRoleOwner}</span>
                                   </span>
+                                ) : m.role === MemberRole.ADMIN ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline">
+                                    <ShieldCheck className="h-3 w-3 text-circle-slate dark:text-circle-dark-muted" />
+                                    <span>{t.circle.memberRoleAdmin}</span>
+                                  </span>
                                 ) : (
                                   <span className="rounded-full px-2.5 py-1 text-xs font-medium bg-circle-canvas dark:bg-circle-dark-canvas text-circle-slate dark:text-circle-dark-muted border border-circle-hairline dark:border-circle-dark-hairline">
                                     {t.circle.memberRoleMember}
@@ -1304,7 +1310,7 @@ export const CircleManagementModal: React.FC = () => {
                                     <button
                                       onClick={() => setConfirmKickMemberId(m.id)}
                                       title={t.circle.kickMember}
-                                      className="p-1.5 rounded-lg border border-circle-hairline dark:border-circle-dark-hairline hover:bg-red-50 dark:hover:bg-red-950/40 text-red-500 transition-colors"
+                                      className="p-1.5 rounded-lg border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-danger dark:hover:bg-circle-danger/40 text-circle-danger transition-colors"
                                     >
                                       <UserX className="h-4 w-4" />
                                     </button>
@@ -1353,7 +1359,7 @@ export const CircleManagementModal: React.FC = () => {
                                   type="button"
                                   onClick={() => handleReviewRequest(req.id, 'APPROVED')}
                                   disabled={reviewRequestMutation.isPending}
-                                  className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs"
+                                  className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-circle-primary hover:bg-circle-success text-circle-charcoal text-xs font-bold transition-all shadow-xs"
                                 >
                                   <UserCheck className="h-3.5 w-3.5" />
                                   <span>{t.circle.approveJoinRequest}</span>
@@ -1362,7 +1368,7 @@ export const CircleManagementModal: React.FC = () => {
                                   type="button"
                                   onClick={() => handleReviewRequest(req.id, 'REJECTED')}
                                   disabled={reviewRequestMutation.isPending}
-                                  className="px-2.5 py-1 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold transition-all"
+                                  className="px-2.5 py-1 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/40 text-xs font-semibold transition-all"
                                 >
                                   {t.circle.rejectJoinRequest}
                                 </button>
@@ -1393,7 +1399,7 @@ export const CircleManagementModal: React.FC = () => {
                       <div className="flex items-center justify-between gap-4">
                         <div className="flex items-center gap-2.5">
                           {isChatMuted ? (
-                            <BellOff className="h-4 w-4 text-red-500 shrink-0" />
+                            <BellOff className="h-4 w-4 text-circle-danger shrink-0" />
                           ) : (
                             <Bell className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
                           )}
@@ -1410,7 +1416,7 @@ export const CircleManagementModal: React.FC = () => {
                           disabled={notificationBusy}
                               onClick={handleToggleChatMute}
                           className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                            isChatMuted ? 'bg-red-500' : 'bg-gray-300 dark:bg-gray-700'
+                            isChatMuted ? 'bg-circle-danger' : 'bg-circle-hairline dark:bg-circle-dark-surface'
                           }`}
                         >
                           <span
@@ -1442,7 +1448,7 @@ export const CircleManagementModal: React.FC = () => {
                               onClick={() => handleSelectMuteDuration(item.key)}
                                 className={`px-2 py-1.5 rounded-xl text-[11px] font-medium transition-all text-center truncate ${
                                   muteDuration === item.key
-                                    ? 'bg-red-500 text-white font-bold shadow-xs'
+                                    ? 'bg-circle-danger text-white font-bold shadow-xs'
                                     : 'bg-white dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-hairline text-circle-slate dark:text-white/70 hover:bg-circle-canvas dark:hover:bg-circle-dark-wash hover:text-circle-charcoal dark:hover:text-white'
                                 }`}
                               >
@@ -1504,7 +1510,7 @@ export const CircleManagementModal: React.FC = () => {
                           type="button"
                           onClick={handleToggleCallsMute}
                           className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                            isCallsMuted ? 'bg-red-500' : 'bg-gray-300 dark:bg-gray-700'
+                            isCallsMuted ? 'bg-circle-danger' : 'bg-circle-hairline dark:bg-circle-dark-surface'
                           }`}
                         >
                           <span
@@ -1531,7 +1537,7 @@ export const CircleManagementModal: React.FC = () => {
                         type="button"
                         onClick={toggleSound}
                         className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          soundEnabled ? 'bg-circle-primary' : 'bg-gray-300 dark:bg-gray-700'
+                          soundEnabled ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-circle-dark-surface'
                         }`}
                       >
                         <span
@@ -1559,7 +1565,7 @@ export const CircleManagementModal: React.FC = () => {
                         >
                           <span>{isManageMutedMembersOpen ? t.common.collapse : t.circle.manageMutedMembers}</span>
                           {mutedMemberIds.length > 0 && (
-                            <span className="rounded-full px-1.5 py-0.2 text-[10px] bg-amber-500 text-white font-bold">
+                            <span className="rounded-full px-1.5 py-0.2 text-[10px] bg-circle-warning text-white font-bold">
                               {mutedMemberIds.length}
                             </span>
                           )}
@@ -1604,7 +1610,7 @@ export const CircleManagementModal: React.FC = () => {
                                       onClick={() => handleToggleMuteMember(m.userId)}
                                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all shadow-xs ${
                                         isMuted
-                                          ? 'bg-red-500 text-white'
+                                          ? 'bg-circle-danger text-white'
                                           : 'border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas text-circle-slate dark:text-white/70 hover:text-circle-charcoal dark:hover:text-white'
                                       }`}
                                     >
@@ -1659,7 +1665,7 @@ export const CircleManagementModal: React.FC = () => {
                         type="button"
                         onClick={handleToggleReadReceipts}
                         className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          readReceipts ? 'bg-circle-primary' : 'bg-gray-300 dark:bg-gray-700'
+                          readReceipts ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-circle-dark-surface'
                         }`}
                       >
                         <span
@@ -1688,7 +1694,7 @@ export const CircleManagementModal: React.FC = () => {
                         type="button"
                         onClick={handleToggleTypingIndicator}
                         className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          showTypingIndicator ? 'bg-circle-primary' : 'bg-gray-300 dark:bg-gray-700'
+                          showTypingIndicator ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-circle-dark-surface'
                         }`}
                       >
                         <span
@@ -1717,7 +1723,7 @@ export const CircleManagementModal: React.FC = () => {
                         type="button"
                         onClick={handleToggleAiProcessing}
                         className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          allowAiProcessing ? 'bg-circle-primary' : 'bg-gray-300 dark:bg-gray-700'
+                          allowAiProcessing ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-circle-dark-surface'
                         }`}
                       >
                         <span
@@ -1758,13 +1764,13 @@ export const CircleManagementModal: React.FC = () => {
                           setConfirmLeave(true);
                         }
                       }}
-                      className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-red-50/70 dark:hover:bg-red-950/30 transition-colors"
+                      className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-circle-danger/70 dark:hover:bg-circle-danger/30 transition-colors"
                     >
-                      <span className="flex items-center gap-2.5 text-xs font-semibold text-red-600 dark:text-red-400">
+                      <span className="flex items-center gap-2.5 text-xs font-semibold text-circle-danger dark:text-circle-dark-danger">
                         <LogOut className="h-4 w-4 shrink-0" />
                         <span>{t.circle.leaveCircle}</span>
                       </span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-red-400 dark:text-red-400/70" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-circle-danger dark:text-circle-dark-danger/70" />
                     </button>
                   </div>
                 </div>
@@ -1797,7 +1803,7 @@ export const CircleManagementModal: React.FC = () => {
                         type="button"
                         onClick={handleToggleApproval}
                         className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          formIsPrivate ? 'bg-circle-primary' : 'bg-gray-300 dark:bg-gray-700'
+                          formIsPrivate ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-circle-dark-surface'
                         }`}
                       >
                         <span
@@ -1846,7 +1852,7 @@ export const CircleManagementModal: React.FC = () => {
 
                 {/* Cụm 2: GIẢI TÁN VÒNG TRÒN (OWNER ONLY) */}
                 <div className="space-y-2">
-                  <div className="rounded-2xl border border-red-200 dark:border-red-900/40 bg-red-50/30 dark:bg-red-950/20 p-4 sm:p-5">
+                  <div className="rounded-2xl border border-circle-danger dark:border-circle-dark-danger/40 bg-circle-danger/30 dark:bg-circle-dark-danger/20 p-4 sm:p-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-circle-charcoal dark:text-white">
@@ -1856,7 +1862,7 @@ export const CircleManagementModal: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteCircle(true)}
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-circle-danger hover:bg-circle-danger text-white text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
                         <span>{t.circle.deleteCircle}</span>
@@ -1882,7 +1888,7 @@ export const CircleManagementModal: React.FC = () => {
                     <div className="py-2 space-y-3">
                       <div className="flex items-center justify-between gap-4">
                         <div className="flex items-start gap-3 min-w-0">
-                          <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                          <AlertTriangle className="h-4 w-4 text-circle-warning shrink-0 mt-0.5" />
                           <div>
                             <h5 className="text-xs font-bold text-circle-charcoal dark:text-white">
                               {t.circle.reportCircleTitle}
@@ -1900,8 +1906,8 @@ export const CircleManagementModal: React.FC = () => {
                           }}
                           className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                             isReportOpen
-                              ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                              : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas text-circle-charcoal dark:text-white hover:border-amber-500/40 hover:bg-amber-500/5'
+                              ? 'border-circle-warning/50 bg-circle-warning/10 text-circle-warning dark:text-circle-dark-warning'
+                              : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas text-circle-charcoal dark:text-white hover:border-circle-warning/40 hover:bg-circle-warning/5'
                           }`}
                         >
                           <span className="inline-flex items-center gap-2"><Flag size={16} className="shrink-0" aria-hidden="true" />{isReportOpen ? t.common.collapse : t.circle.reportCircleBtn}</span>
@@ -1925,7 +1931,7 @@ export const CircleManagementModal: React.FC = () => {
                                   key={reasonKey}
                                   className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 text-xs font-medium ${
                                     isChecked
-                                      ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                      ? 'border-circle-warning/50 bg-circle-warning/10 text-circle-warning dark:text-circle-dark-warning'
                                       : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface text-circle-charcoal dark:text-white hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
                                   }`}
                                 >
@@ -1935,7 +1941,7 @@ export const CircleManagementModal: React.FC = () => {
                                     value={reasonKey}
                                     checked={isChecked}
                                     onChange={(e) => setReportReason(e.target.value as ModerationReason)}
-                                    className="accent-amber-600"
+                                    className="accent-circle-warning"
                                   />
                                   <span>{t.moderation[reasonKey]}</span>
                                 </label>
@@ -1950,10 +1956,10 @@ export const CircleManagementModal: React.FC = () => {
                               placeholder={reportReason === 'OTHER' ? t.circle.reportReasonOtherPlaceholder : t.moderation.note}
                               rows={2}
                               maxLength={1000}
-                              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-3 text-xs text-circle-charcoal dark:text-white placeholder:text-circle-slate focus:outline-none focus:ring-1 focus:ring-amber-500"
+                              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-3 text-xs text-circle-charcoal dark:text-white placeholder:text-circle-slate focus:outline-none focus:ring-1 focus:ring-circle-warning"
                             />
                             {reportFieldError && (
-                              <p className="text-xs text-red-500">{reportFieldError}</p>
+                              <p className="text-xs text-circle-danger">{reportFieldError}</p>
                             )}
                           </div>
 
@@ -1968,7 +1974,7 @@ export const CircleManagementModal: React.FC = () => {
                             <button
                               type="submit"
                               disabled={isSubmittingReport}
-                              className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+                              className="px-4 py-1.5 rounded-xl bg-circle-warning hover:bg-circle-warning text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
                             >
                               {isSubmittingReport ? t.common.loading : t.circle.sendReportBtn}
                             </button>
@@ -1981,7 +1987,7 @@ export const CircleManagementModal: React.FC = () => {
                     <div className="py-2 space-y-3">
                       <div className="flex items-center justify-between gap-4">
                         <div className="flex items-start gap-3 min-w-0">
-                          <UserX className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                          <UserX className="h-4 w-4 text-circle-warning shrink-0 mt-0.5" />
                           <div>
                             <h5 className="text-xs font-bold text-circle-charcoal dark:text-white">
                               {t.circle.reportUserTitle}
@@ -1999,8 +2005,8 @@ export const CircleManagementModal: React.FC = () => {
                           }}
                           className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                             isReportUserOpen
-                              ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                              : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas text-circle-charcoal dark:text-white hover:border-amber-500/40 hover:bg-amber-500/5'
+                              ? 'border-circle-warning/50 bg-circle-warning/10 text-circle-warning dark:text-circle-dark-warning'
+                              : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas text-circle-charcoal dark:text-white hover:border-circle-warning/40 hover:bg-circle-warning/5'
                           }`}
                         >
                           <span className="inline-flex items-center gap-2"><Flag size={16} className="shrink-0" aria-hidden="true" />{isReportUserOpen ? t.common.collapse : t.circle.reportUserBtn}</span>
@@ -2020,7 +2026,7 @@ export const CircleManagementModal: React.FC = () => {
                             <select
                               value={reportedUserId}
                               onChange={(e) => setReportedUserId(e.target.value)}
-                              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface px-3 py-2 text-xs text-circle-charcoal dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface px-3 py-2 text-xs text-circle-charcoal dark:text-white focus:outline-none focus:ring-1 focus:ring-circle-warning"
                             >
                               <option value="">{t.circle.selectMemberDefaultOption}</option>
                               {members
@@ -2045,7 +2051,7 @@ export const CircleManagementModal: React.FC = () => {
                                     key={reasonKey}
                                     className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 text-xs font-medium ${
                                       isChecked
-                                        ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                        ? 'border-circle-warning/50 bg-circle-warning/10 text-circle-warning dark:text-circle-dark-warning'
                                         : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface text-circle-charcoal dark:text-white hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
                                     }`}
                                   >
@@ -2055,7 +2061,7 @@ export const CircleManagementModal: React.FC = () => {
                                       value={reasonKey}
                                       checked={isChecked}
                                       onChange={(e) => setReportUserReason(e.target.value as ModerationReason)}
-                                      className="accent-amber-600"
+                                      className="accent-circle-warning"
                                     />
                                     <span>{t.moderation[reasonKey]}</span>
                                   </label>
@@ -2071,12 +2077,12 @@ export const CircleManagementModal: React.FC = () => {
                               placeholder={reportUserReason === 'OTHER' ? t.circle.reportDetailPlaceholder : t.moderation.note}
                               rows={2}
                               maxLength={1000}
-                              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-3 text-xs text-circle-charcoal dark:text-white placeholder:text-circle-slate focus:outline-none focus:ring-1 focus:ring-amber-500"
+                              className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-3 text-xs text-circle-charcoal dark:text-white placeholder:text-circle-slate focus:outline-none focus:ring-1 focus:ring-circle-warning"
                             />
                           </div>
 
                           {reportUserFieldError && (
-                            <p className="text-xs text-red-500">{reportUserFieldError}</p>
+                            <p className="text-xs text-circle-danger">{reportUserFieldError}</p>
                           )}
 
                           <div className="flex justify-end gap-2 pt-1">
@@ -2090,7 +2096,7 @@ export const CircleManagementModal: React.FC = () => {
                             <button
                               type="submit"
                               disabled={isSubmittingUserReport}
-                              className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+                              className="px-4 py-1.5 rounded-xl bg-circle-warning hover:bg-circle-warning text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
                             >
                               {isSubmittingUserReport ? t.common.loading : t.circle.sendReportBtn}
                             </button>

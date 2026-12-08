@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import {
   Bell,
   CheckCheck,
@@ -20,7 +20,7 @@ import {
 import { getNotificationText, getCircleNotificationDestination } from '@circle/shared';
 import { NotificationEntity, NotificationType, CircleEntity } from '@circle/types';
 import { apiRequest } from '@/lib/api';
-import type { CircleListItem } from '@/hooks/use-circle-queries';
+import { CIRCLE_KEYS, type CircleListItem } from '@/hooks/use-circle-queries';
 import { useCircleStore } from '@/stores/circle.store';
 import { getSocket } from '@/lib/socket';
 import { useLanguageStore } from '@/stores/language.store';
@@ -32,6 +32,14 @@ interface NotificationCenterPopoverProps {
   unreadCount: number;
   onUnreadCountChange: (count: number) => void;
 }
+
+interface NotificationsPage {
+  items: NotificationEntity[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+const NOTIFICATION_LIST_KEY = (filter: 'all' | 'unread') => ['notifications', 'list', filter] as const;
 
 export function NotificationCenterPopover({
   isOpen,
@@ -46,60 +54,56 @@ export function NotificationCenterPopover({
   const t = rootT.notificationsCenter;
 
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
-  const [notifications, setNotifications] = useState<NotificationEntity[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
   const [inviteError, setInviteError] = useState(false);
   const [navigationError, setNavigationError] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  // Fetch notifications from server
-  const fetchNotifications = useCallback(
-    async (cursor?: string | null, isInitial = false) => {
-      setLoadFailed(false);
-      if (isInitial) setIsLoading(true);
-      else setIsLoadingMore(true);
-
-      try {
-        const params = new URLSearchParams();
-        params.set('limit', '15');
-        if (filter === 'unread') {
-          params.set('unreadOnly', 'true');
-        }
-        if (cursor) {
-          params.set('cursor', cursor);
-        }
-
-        const res = await apiRequest<NotificationEntity[]>(`/notifications?${params.toString()}`);
-        if (res.success && res.data) {
-          if (cursor) {
-            setNotifications((prev) => [...prev, ...res.data.filter((item) => !prev.some((old) => old.id === item.id))]);
-          } else {
-            setNotifications(res.data);
-          }
-          setNextCursor((res as any).nextCursor || null);
-          setHasMore(Boolean((res as any).hasMore));
-        }
-      } catch {
-        setLoadFailed(true);
-      } finally {
-        if (isInitial) setIsLoading(false);
-        else setIsLoadingMore(false);
+  const notificationsQuery = useInfiniteQuery<NotificationsPage>({
+    queryKey: NOTIFICATION_LIST_KEY(filter),
+    initialPageParam: null as string | null,
+    enabled: isOpen,
+    staleTime: 60 * 1000,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = new URLSearchParams();
+      params.set('limit', '15');
+      if (filter === 'unread') {
+        params.set('unreadOnly', 'true');
       }
-    },
-    [filter],
-  );
+      if (pageParam) {
+        params.set('cursor', pageParam as string);
+      }
 
-  // Initial load and filter change
-  useEffect(() => {
-    if (isOpen) {
-      fetchNotifications(null, true);
+      const res = await apiRequest<NotificationEntity[]>(`/notifications?${params.toString()}`, {
+        signal,
+      });
+      return {
+        items: res.data ?? [],
+        nextCursor: (res as any).nextCursor || null,
+        hasMore: Boolean((res as any).hasMore),
+      };
+    },
+    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.nextCursor : undefined),
+  });
+
+  const notifications = useMemo(() => {
+    const pages = notificationsQuery.data?.pages ?? [];
+    const seen = new Set<string>();
+    const merged: NotificationEntity[] = [];
+    for (const page of pages) {
+      for (const item of page.items) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        merged.push(item);
+      }
     }
-  }, [isOpen, filter, fetchNotifications]);
+    return merged;
+  }, [notificationsQuery.data]);
+
+  const isLoading = notificationsQuery.isLoading;
+  const isLoadingMore = notificationsQuery.isFetchingNextPage;
+  const loadFailed = notificationsQuery.isError;
+  const hasMore = Boolean(notificationsQuery.hasNextPage);
 
   // Realtime Socket.IO Listeners
   useEffect(() => {
@@ -111,12 +115,25 @@ export function NotificationCenterPopover({
       unreadCount: number;
     }) => {
       onUnreadCountChange(payload.unreadCount);
-      setNotifications((prev) => {
-        // Prevent duplicate prepend
-        if (prev.some((n) => n.id === payload.notification.id)) return prev;
-        if (filter === 'unread' && payload.notification.isRead) return prev;
-        return [payload.notification, ...prev];
-      });
+      const prependToFilter = (targetFilter: 'all' | 'unread') => {
+        if (targetFilter === 'unread' && payload.notification.isRead) return;
+        queryClient.setQueryData<InfiniteData<NotificationsPage>>(
+          NOTIFICATION_LIST_KEY(targetFilter),
+          (oldData) => {
+            if (!oldData || oldData.pages.length === 0) return oldData;
+            if (oldData.pages.some((p) => p.items.some((n) => n.id === payload.notification.id))) {
+              return oldData;
+            }
+            const [first, ...rest] = oldData.pages;
+            return {
+              ...oldData,
+              pages: [{ ...first, items: [payload.notification, ...first.items] }, ...rest],
+            };
+          },
+        );
+      };
+      prependToFilter('all');
+      prependToFilter('unread');
     };
 
     const handleUnreadCount = (payload: { unreadCount: number }) => {
@@ -130,16 +147,24 @@ export function NotificationCenterPopover({
       socket.off('notification:new', handleNewNotification);
       socket.off('notification:unread_count', handleUnreadCount);
     };
-  }, [filter, onUnreadCountChange]);
+  }, [onUnreadCountChange, queryClient]);
 
   // Mark single notification as read
   const handleMarkAsRead = async (item: NotificationEntity, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (item.isRead) return;
 
-    // Optimistic UI update
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)),
+    // Optimistic cache update across all/unread lists
+    queryClient.setQueriesData<InfiniteData<NotificationsPage>>(
+      { queryKey: ['notifications', 'list'] },
+      (oldData) =>
+        oldData && {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({
+            ...page,
+            items: page.items.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)),
+          })),
+        },
     );
     onUnreadCountChange(Math.max(0, unreadCount - 1));
 
@@ -147,6 +172,7 @@ export function NotificationCenterPopover({
       await apiRequest(`/notifications/${item.id}/read`, { method: 'PATCH' });
     } catch (err) {
       console.error('Failed to mark notification as read:', err);
+      void queryClient.invalidateQueries({ queryKey: ['notifications', 'list'] });
     }
   };
 
@@ -155,14 +181,25 @@ export function NotificationCenterPopover({
     if (isMarkingAll || unreadCount === 0) return;
     setIsMarkingAll(true);
 
-    // Optimistic UI update
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    // Optimistic cache update
+    queryClient.setQueriesData<InfiniteData<NotificationsPage>>(
+      { queryKey: ['notifications', 'list'] },
+      (oldData) =>
+        oldData && {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({
+            ...page,
+            items: page.items.map((n) => ({ ...n, isRead: true })),
+          })),
+        },
+    );
     onUnreadCountChange(0);
 
     try {
       await apiRequest('/notifications/read-all', { method: 'POST' });
     } catch (err) {
       console.error('Failed to mark all notifications as read:', err);
+      void queryClient.invalidateQueries({ queryKey: ['notifications', 'list'] });
     } finally {
       setIsMarkingAll(false);
     }
@@ -172,8 +209,18 @@ export function NotificationCenterPopover({
   const handleDeleteNotification = async (item: NotificationEntity, e: React.MouseEvent) => {
     e.stopPropagation();
 
-    // Optimistic remove
-    setNotifications((prev) => prev.filter((n) => n.id !== item.id));
+    // Optimistic remove from cache
+    queryClient.setQueriesData<InfiniteData<NotificationsPage>>(
+      { queryKey: ['notifications', 'list'] },
+      (oldData) =>
+        oldData && {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({
+            ...page,
+            items: page.items.filter((n) => n.id !== item.id),
+          })),
+        },
+    );
     if (!item.isRead) {
       onUnreadCountChange(Math.max(0, unreadCount - 1));
     }
@@ -182,6 +229,7 @@ export function NotificationCenterPopover({
       await apiRequest(`/notifications/${item.id}`, { method: 'DELETE' });
     } catch (err) {
       console.error('Failed to delete notification:', err);
+      void queryClient.invalidateQueries({ queryKey: ['notifications', 'list'] });
     }
   };
 
@@ -199,7 +247,7 @@ export function NotificationCenterPopover({
         method: 'POST',
         ...(recipientBound ? {} : { body: JSON.stringify({ inviteCode }) }),
       });
-      await queryClient.invalidateQueries({ queryKey: ['my-circles'] });
+      await queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       if (!item.isRead) void handleMarkAsRead(item);
       if (circle?.id) {
         useCircleStore.getState().setActiveCircle(circle);
@@ -397,7 +445,7 @@ export function NotificationCenterPopover({
         ) : loadFailed && notifications.length === 0 ? (
           <div role="status" className="px-4 py-8 text-center text-xs">
             <p>{t.errorLoading}</p>
-            <button type="button" className="mt-2 text-circle-primary" onClick={() => fetchNotifications(null, true)}>
+            <button type="button" className="mt-2 text-circle-primary" onClick={() => void notificationsQuery.refetch()}>
               {t.retry}
             </button>
           </div>
@@ -495,7 +543,7 @@ export function NotificationCenterPopover({
           <div className="p-2 text-center">
             <button
               type="button"
-              onClick={() => fetchNotifications(nextCursor)}
+              onClick={() => void notificationsQuery.fetchNextPage()}
               disabled={isLoadingMore}
               className="w-full py-1.5 px-3 rounded-lg text-xs font-semibold text-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-elevated transition-colors flex items-center justify-center gap-1.5"
             >

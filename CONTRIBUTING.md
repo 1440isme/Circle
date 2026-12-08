@@ -1,6 +1,6 @@
 # Contributing to CIRCLE
 
-Guidelines for contributing to the CIRCLE project. Adherence to these standards is strictly audited against Rubric Level 5 criteria.
+Guidelines for contributing to the CIRCLE project. Adherence to these standards is enforced by the repository's automated checks and mandatory peer review.
 
 > 📖 **Definitive Engineering SOP & Workflow Guide:** [`docs/guides/development-workflow.md`](./docs/guides/development-workflow.md)
 

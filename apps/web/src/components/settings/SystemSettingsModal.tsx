@@ -48,6 +48,8 @@ import {
   useRevokeOtherSessionsMutation,
   useLogoutMutation,
   useChangePasswordMutation,
+  useRequestPasswordOtpMutation,
+  useSetPasswordMutation,
 } from '../../hooks/use-auth-mutations';
 
 import { SupportPanel } from '../support/SupportPanel';
@@ -116,6 +118,13 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
 
   // Security & Password state
   const changePasswordMutation = useChangePasswordMutation();
+  const setPasswordMutation = useSetPasswordMutation();
+  const requestPasswordOtpMutation = useRequestPasswordOtpMutation();
+  const setUser = useAuthStore((s) => s.setUser);
+  // Issue #247: Google accounts have no password yet -> set-password form.
+  const hasPassword = user?.hasPassword !== false;
+  const [passwordOtpCode, setPasswordOtpCode] = useState('');
+  const [passwordOtpSent, setPasswordOtpSent] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -127,10 +136,61 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
 
   const passwordReqs = checkPasswordRequirements(newPassword);
   const isPasswordFormValid =
-    currentPassword.trim().length > 0 &&
+    (hasPassword
+      ? currentPassword.trim().length > 0 && newPassword !== currentPassword
+      : true) &&
     passwordReqs.isValid &&
     newPassword === confirmPassword &&
-    newPassword !== currentPassword;
+    /^\d{6}$/.test(passwordOtpCode.trim());
+
+  const handleSendPasswordOtp = async () => {
+    setPasswordErrorNotice(null);
+    setPasswordSuccessNotice(null);
+    try {
+      const res = await requestPasswordOtpMutation.mutateAsync();
+      setPasswordOtpSent(true);
+      setPasswordSuccessNotice(res.message || t.auth.passwordOtpSent);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || t.common.error;
+      setPasswordErrorNotice(msg);
+    }
+  };
+
+  const handleSetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordErrorNotice(null);
+    setPasswordSuccessNotice(null);
+
+    if (!passwordReqs.isValid) {
+      setPasswordErrorNotice(t.validation.passwordComplexity);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordErrorNotice(t.validation.passwordMismatch);
+      return;
+    }
+    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
+      setPasswordErrorNotice(t.auth.passwordOtpRequired);
+      return;
+    }
+
+    try {
+      const res = await setPasswordMutation.mutateAsync({
+        newPassword,
+        confirmPassword,
+        otpCode: passwordOtpCode.trim(),
+      });
+      setPasswordSuccessNotice(res.message || t.auth.setPasswordSuccess);
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordOtpCode('');
+      setPasswordOtpSent(false);
+      if (user) setUser({ ...user, hasPassword: true });
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || t.common.error;
+      setPasswordErrorNotice(msg);
+    }
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,17 +213,24 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
       setPasswordErrorNotice(t.validation.newPasswordSameAsCurrent);
       return;
     }
+    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
+      setPasswordErrorNotice(t.auth.passwordOtpRequired);
+      return;
+    }
 
     try {
       const res = await changePasswordMutation.mutateAsync({
         currentPassword,
         newPassword,
         confirmPassword,
+        otpCode: passwordOtpCode.trim(),
       });
       setPasswordSuccessNotice(res.message || t.auth.changePasswordSuccess);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPasswordOtpCode('');
+      setPasswordOtpSent(false);
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || t.auth.currentPasswordIncorrect;
       setPasswordErrorNotice(msg);
@@ -320,7 +387,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             <button
               type="button"
               onClick={() => setShowLogoutConfirm(true)}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300 hover:bg-red-500/10 transition-colors"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-circle-danger hover:text-circle-danger dark:text-circle-dark-danger dark:hover:text-circle-danger hover:bg-circle-danger/10 transition-colors"
             >
               <LogOut className="h-4 w-4 shrink-0" />
               <span>{t.auth.logout}</span>
@@ -416,21 +483,31 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             {activeTab === 'security' && (
               <div className="space-y-5 animate-fadeIn">
                 {passwordSuccessNotice && (
-                  <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-xs font-medium text-emerald-600 dark:text-emerald-400 animate-fadeIn">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                  <div className="flex items-center gap-2 rounded-xl bg-circle-success/10 border border-circle-success/20 p-3 text-xs font-medium text-circle-success dark:text-circle-dark-success animate-fadeIn">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-circle-success" />
                     <span>{passwordSuccessNotice}</span>
                   </div>
                 )}
 
                 {passwordErrorNotice && (
-                  <div className="flex items-center gap-2 rounded-xl bg-rose-500/10 border border-rose-500/20 p-3 text-xs font-medium text-rose-600 dark:text-rose-400 animate-fadeIn">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-rose-500" />
+                  <div className="flex items-center gap-2 rounded-xl bg-circle-danger/10 border border-circle-danger/20 p-3 text-xs font-medium text-circle-danger dark:text-circle-dark-danger animate-fadeIn">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-circle-danger" />
                     <span>{passwordErrorNotice}</span>
                   </div>
                 )}
 
-                <form onSubmit={handleChangePassword} className="space-y-4">
-                  {/* Current Password */}
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-circle-charcoal dark:text-white">
+                    {hasPassword ? t.auth.changePasswordTitle : t.auth.setPasswordTitle}
+                  </h4>
+                  <p className="text-xs text-circle-slate dark:text-white/50">
+                    {hasPassword ? t.auth.changePasswordDesc : t.auth.setPasswordDesc}
+                  </p>
+                </div>
+
+                <form onSubmit={hasPassword ? handleChangePassword : handleSetPassword} className="space-y-4">
+                  {/* Current Password (hidden for set-password mode, issue #247) */}
+                  {hasPassword && (
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-circle-charcoal dark:text-white">
                       {t.auth.currentPassword}
@@ -453,6 +530,8 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       </button>
                     </div>
                   </div>
+
+                  )}
 
                   {/* New Password */}
                   <div className="space-y-1.5">
@@ -480,23 +559,23 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     {/* Real-time ACC-05 Password Strength & Checklist */}
                     {newPassword.length > 0 && (
                       <div className="grid grid-cols-2 gap-1.5 pt-2">
-                        <div className={`flex items-center gap-1.5 text-[11px] ${passwordReqs.minLength ? 'text-emerald-500 font-medium' : 'text-circle-slate dark:text-white/40'}`}>
+                        <div className={`flex items-center gap-1.5 text-[11px] ${passwordReqs.minLength ? 'text-circle-success font-medium' : 'text-circle-slate dark:text-white/40'}`}>
                           <Check className={`h-3 w-3 ${passwordReqs.minLength ? 'opacity-100' : 'opacity-30'}`} />
                           <span>{t.auth.min8Chars}</span>
                         </div>
-                        <div className={`flex items-center gap-1.5 text-[11px] ${passwordReqs.hasUpper ? 'text-emerald-500 font-medium' : 'text-circle-slate dark:text-white/40'}`}>
+                        <div className={`flex items-center gap-1.5 text-[11px] ${passwordReqs.hasUpper ? 'text-circle-success font-medium' : 'text-circle-slate dark:text-white/40'}`}>
                           <Check className={`h-3 w-3 ${passwordReqs.hasUpper ? 'opacity-100' : 'opacity-30'}`} />
                           <span>{t.validation.passwordUppercase}</span>
                         </div>
-                        <div className={`flex items-center gap-1.5 text-[11px] ${passwordReqs.hasLower ? 'text-emerald-500 font-medium' : 'text-circle-slate dark:text-white/40'}`}>
+                        <div className={`flex items-center gap-1.5 text-[11px] ${passwordReqs.hasLower ? 'text-circle-success font-medium' : 'text-circle-slate dark:text-white/40'}`}>
                           <Check className={`h-3 w-3 ${passwordReqs.hasLower ? 'opacity-100' : 'opacity-30'}`} />
                           <span>{t.validation.passwordLowercase}</span>
                         </div>
-                        <div className={`flex items-center gap-1.5 text-[11px] ${passwordReqs.hasNumber ? 'text-emerald-500 font-medium' : 'text-circle-slate dark:text-white/40'}`}>
+                        <div className={`flex items-center gap-1.5 text-[11px] ${passwordReqs.hasNumber ? 'text-circle-success font-medium' : 'text-circle-slate dark:text-white/40'}`}>
                           <Check className={`h-3 w-3 ${passwordReqs.hasNumber ? 'opacity-100' : 'opacity-30'}`} />
                           <span>{t.validation.passwordNumber}</span>
                         </div>
-                        <div className={`flex items-center gap-1.5 text-[11px] col-span-2 ${passwordReqs.hasSpecial ? 'text-emerald-500 font-medium' : 'text-circle-slate dark:text-white/40'}`}>
+                        <div className={`flex items-center gap-1.5 text-[11px] col-span-2 ${passwordReqs.hasSpecial ? 'text-circle-success font-medium' : 'text-circle-slate dark:text-white/40'}`}>
                           <Check className={`h-3 w-3 ${passwordReqs.hasSpecial ? 'opacity-100' : 'opacity-30'}`} />
                           <span>{t.validation.passwordSpecialChar}</span>
                         </div>
@@ -527,28 +606,66 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       </button>
                     </div>
                     {confirmPassword.length > 0 && (
-                      <p className={`text-[11px] mt-1 ${newPassword === confirmPassword ? 'text-emerald-500' : 'text-rose-500'}`}>
+                      <p className={`text-[11px] mt-1 ${newPassword === confirmPassword ? 'text-circle-success' : 'text-circle-danger'}`}>
                         {newPassword === confirmPassword ? t.auth.passwordMatch : t.auth.passwordMismatch}
                       </p>
                     )}
+                  </div>
+
+                  {/* Email OTP step-up (issue #247) */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-circle-charcoal dark:text-white">
+                      {t.auth.passwordOtpLabel}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={passwordOtpCode}
+                        onChange={(e) => setPasswordOtpCode(e.target.value.replace(/\D/g, ''))}
+                        placeholder="••••••"
+                        className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas text-xs sm:text-sm tracking-[0.3em] text-circle-charcoal dark:text-white placeholder:text-circle-slate/50 dark:placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-circle-sage/30 dark:focus:ring-circle-primary/30 transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSendPasswordOtp}
+                        disabled={requestPasswordOtpMutation.isPending}
+                        className="shrink-0 px-3.5 py-2.5 rounded-xl border border-circle-sage/50 text-circle-sage dark:border-circle-primary/50 dark:text-circle-primary text-xs font-semibold hover:bg-circle-wash dark:hover:bg-circle-primary/10 transition-all disabled:opacity-40"
+                      >
+                        {requestPasswordOtpMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          t.auth.sendPasswordOtp
+                        )}
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-circle-slate dark:text-white/40">
+                      {passwordOtpSent ? t.auth.passwordOtpSent : t.auth.passwordOtpHint}
+                    </p>
                   </div>
 
                   {/* Submit Button */}
                   <div className="pt-2">
                     <button
                       type="submit"
-                      disabled={!isPasswordFormValid || changePasswordMutation.isPending}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-circle-sage hover:bg-circle-sage/90 dark:bg-circle-primary dark:hover:bg-circle-primary/90 text-white dark:text-circle-charcoal font-medium text-xs sm:text-sm shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                      disabled={
+                        !isPasswordFormValid ||
+                        changePasswordMutation.isPending ||
+                        setPasswordMutation.isPending
+                      }
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-circle-sage hover:bg-circle-sage/90 dark:bg-circle-primary dark:hover:bg-circle-primary/90 text-circle-charcoal dark:text-circle-charcoal font-medium text-xs sm:text-sm shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      {changePasswordMutation.isPending ? (
+                      {changePasswordMutation.isPending || setPasswordMutation.isPending ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>{t.auth.updatingPassword}</span>
+                          <span>{hasPassword ? t.auth.updatingPassword : t.auth.settingPassword}</span>
                         </>
                       ) : (
                         <>
                           <Lock className="h-4 w-4" />
-                          <span>{t.auth.updatePasswordButton}</span>
+                          <span>{hasPassword ? t.auth.updatePasswordButton : t.auth.setPasswordButton}</span>
                         </>
                       )}
                     </button>
@@ -708,7 +825,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       </p>
                     </div>
                     {locale === 'vi' && (
-                      <div className="h-5 w-5 rounded-full bg-circle-sage dark:bg-circle-primary flex items-center justify-center text-white dark:text-circle-charcoal">
+                      <div className="h-5 w-5 rounded-full bg-circle-sage dark:bg-circle-primary flex items-center justify-center text-circle-charcoal dark:text-circle-charcoal">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                     )}
@@ -727,7 +844,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       </p>
                     </div>
                     {locale === 'en' && (
-                      <div className="h-5 w-5 rounded-full bg-circle-sage dark:bg-circle-primary flex items-center justify-center text-white dark:text-circle-charcoal">
+                      <div className="h-5 w-5 rounded-full bg-circle-sage dark:bg-circle-primary flex items-center justify-center text-circle-charcoal dark:text-circle-charcoal">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                     )}
@@ -850,7 +967,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             }}
           >
             <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl animate-scaleUp">
-              <LogOut className="h-6 w-6 text-red-500 mb-3" />
+              <LogOut className="h-6 w-6 text-circle-danger mb-3" />
               <h4 className="text-sm font-bold text-circle-charcoal dark:text-white">
                 {t.auth.logout}
               </h4>
@@ -869,7 +986,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   type="button"
                   onClick={handleLogout}
                   disabled={logoutMutation.isPending}
-                  className="rounded-xl bg-red-500 hover:bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors flex items-center gap-1.5"
+                  className="rounded-xl bg-circle-danger hover:bg-circle-danger px-3.5 py-1.5 text-xs font-semibold text-white transition-colors flex items-center gap-1.5"
                 >
                   {logoutMutation.isPending && (
                     <Loader2 className="h-3 w-3 animate-spin" />

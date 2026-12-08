@@ -106,7 +106,7 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                   }
                   className={`py-1.5 text-xs font-bold rounded-lg transition-all ${
                     isSelected
-                      ? 'bg-circle-primary text-white shadow-2xs'
+                      ? 'bg-circle-primary text-circle-charcoal shadow-2xs'
                       : 'text-circle-slate hover:text-circle-charcoal dark:hover:text-circle-dark-text'
                   }`}
                 >
@@ -204,7 +204,7 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                     }}
                     className={`h-8 rounded-xl text-xs font-bold border transition-all ${
                       isSelected
-                        ? 'bg-circle-primary text-white border-circle-primary shadow-2xs'
+                        ? 'bg-circle-primary text-circle-charcoal border-circle-primary shadow-2xs'
                         : 'border-circle-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash text-circle-charcoal dark:text-circle-dark-text'
                     }`}
                   >
@@ -233,7 +233,7 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                 }
                 className={`py-1.5 text-xs font-bold rounded-lg transition-all ${
                   tempConfig.monthlyType === 'day_of_month'
-                    ? 'bg-circle-primary text-white shadow-2xs'
+                    ? 'bg-circle-primary text-circle-charcoal shadow-2xs'
                     : 'text-circle-slate hover:text-circle-charcoal'
                 }`}
               >
@@ -249,7 +249,7 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                 }
                 className={`py-1.5 text-xs font-bold rounded-lg transition-all ${
                   tempConfig.monthlyType === 'nth_weekday'
-                    ? 'bg-circle-primary text-white shadow-2xs'
+                    ? 'bg-circle-primary text-circle-charcoal shadow-2xs'
                     : 'text-circle-slate hover:text-circle-charcoal'
                 }`}
               >
@@ -268,7 +268,7 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                       onClick={() => setTempConfig((prev) => ({ ...prev, monthlyDay: d }))}
                       className={`h-7 rounded-lg text-xs font-semibold transition-all ${
                         isSel
-                          ? 'bg-circle-primary text-white font-bold'
+                          ? 'bg-circle-primary text-circle-charcoal font-bold'
                           : 'hover:bg-circle-wash text-circle-charcoal dark:text-circle-dark-text'
                       }`}
                     >
@@ -345,7 +345,7 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                 }
                 className={`py-1.5 text-xs font-bold rounded-lg transition-all ${
                   tempConfig.yearlyType === 'specific_date'
-                    ? 'bg-circle-primary text-white shadow-2xs'
+                    ? 'bg-circle-primary text-circle-charcoal shadow-2xs'
                     : 'text-circle-slate hover:text-circle-charcoal'
                 }`}
               >
@@ -361,7 +361,7 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                 }
                 className={`py-1.5 text-xs font-bold rounded-lg transition-all ${
                   tempConfig.yearlyType === 'nth_weekday'
-                    ? 'bg-circle-primary text-white shadow-2xs'
+                    ? 'bg-circle-primary text-circle-charcoal shadow-2xs'
                     : 'text-circle-slate hover:text-circle-charcoal'
                 }`}
               >
@@ -507,7 +507,7 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
           <button
             type="button"
             onClick={handleApply}
-            className="px-5 h-9 rounded-full text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+            className="px-5 h-9 rounded-full text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-circle-charcoal shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             Xong
           </button>

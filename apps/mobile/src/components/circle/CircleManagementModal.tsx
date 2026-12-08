@@ -1,12 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import * as ReactNative from 'react-native';
 import {
   Modal,
   View,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   StyleSheet,
   Platform,
   ActivityIndicator,
@@ -94,6 +96,187 @@ import { sendMobileCircleThemeUpdate } from '../../services/socket';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
+interface MemberRosterRowProps {
+  member: any;
+  currentUserId?: string;
+  isOwner: boolean;
+  colors: any;
+  t: any;
+  onEditNickname: (memberId: string, nickname: string | null, realDisplayName: string) => void;
+  onTransferOwnership: (memberId: string, realDisplayName: string) => void;
+  onKickMember: (memberId: string, realDisplayName: string) => void;
+}
+
+const MemberRosterRow = React.memo<MemberRosterRowProps>(
+  ({
+    member: m,
+    currentUserId,
+    isOwner,
+    colors,
+    t,
+    onEditNickname,
+    onTransferOwnership,
+    onKickMember,
+  }) => {
+    const realDisplayName =
+      m.user?.profile?.displayName || m.user?.email?.split('@')[0] || t.circle.memberFallback;
+    const hasNickname = Boolean(m.nickname && m.nickname.trim().length > 0);
+    const displayTitle = hasNickname ? m.nickname : realDisplayName;
+    const isSelf = currentUserId === m.userId;
+    const isMemberOwner = m.role === MemberRole.OWNER;
+    const isMemberAdmin = m.role === MemberRole.ADMIN;
+
+    return (
+      <View style={[styles.memberItem, { borderBottomColor: colors.hairline }]}>
+        <View style={styles.memberLeft}>
+          <Avatar
+            name={displayTitle || realDisplayName}
+            src={m.user?.profile?.avatarUrl}
+            size={38}
+            variant="user"
+          />
+          <View style={styles.memberDetails}>
+            <View style={styles.nameRow}>
+              <Text numberOfLines={1} style={[styles.memberName, { color: colors.text }]}>
+                {displayTitle}
+              </Text>
+              {isSelf && (
+                <View style={[styles.selfBadge, { backgroundColor: colors.wash }]}>
+                  <Text style={[styles.selfBadgeText, { color: colors.subtle }]}>
+                    {t.circle.youBadge}
+                  </Text>
+                </View>
+              )}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                onPress={() => onEditNickname(m.id, m.nickname ?? null, realDisplayName)}
+                style={[styles.pencilBtn, { backgroundColor: colors.wash }]}
+                accessibilityLabel={t.circle.editNickname}
+              >
+                <Pencil size={12} color={colors.subtle} />
+              </TouchableOpacity>
+            </View>
+
+            {hasNickname ? (
+              <Text numberOfLines={1} style={[styles.subtleText, { color: colors.subtle }]}>
+                {realDisplayName}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={styles.memberRight}>
+          {isMemberOwner ? (
+            <View
+              style={[
+                styles.roleBadge,
+                { backgroundColor: `${colors.warning || MOBILE_PALETTE.warning}20` },
+              ]}
+            >
+              <Crown size={12} color={colors.warning || MOBILE_PALETTE.warning} />
+              <Text
+                style={[styles.roleText, { color: colors.warning || MOBILE_PALETTE.warning }]}
+              >
+                {t.circle.memberRoleOwner}
+              </Text>
+            </View>
+          ) : isMemberAdmin ? (
+            <View style={[styles.roleBadge, { backgroundColor: `${colors.primary}20` }]}>
+              <ShieldCheck size={12} color={colors.sage} />
+              <Text style={[styles.roleText, { color: colors.sage }]}>
+                {t.circle.memberRoleAdmin}
+              </Text>
+            </View>
+          ) : null}
+
+          {isOwner && !isMemberOwner && !isSelf && (
+            <View style={styles.memberActions}>
+              <TouchableOpacity
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                onPress={() => onTransferOwnership(m.id, realDisplayName)}
+                style={[
+                  styles.iconActionBtn,
+                  { backgroundColor: `${colors.warning || MOBILE_PALETTE.warning}15` },
+                ]}
+                accessibilityLabel={t.circle.transferOwnership}
+              >
+                <Crown size={14} color={colors.warning || MOBILE_PALETTE.warning} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                onPress={() => onKickMember(m.id, realDisplayName)}
+                style={[styles.iconActionBtn, { backgroundColor: `${colors.danger}15` }]}
+                accessibilityLabel={t.circle.kickMember}
+              >
+                <UserX size={14} color={colors.danger} />
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </View>
+    );
+  },
+);
+MemberRosterRow.displayName = 'MemberRosterRow';
+
+interface JoinRequestRowProps {
+  request: any;
+  colors: any;
+  t: any;
+  onReview: (requestId: string, status: 'APPROVED' | 'REJECTED') => void;
+}
+
+const JoinRequestRow = React.memo<JoinRequestRowProps>(
+  ({ request: req, colors, t, onReview }) => {
+    const reqName = req.user?.profile?.displayName || req.user?.email || t.chat.defaultMemberName;
+    return (
+      <View
+        style={[
+          styles.requestItem,
+          { backgroundColor: colors.surface, borderColor: colors.hairline },
+        ]}
+      >
+        <View style={styles.memberLeft}>
+          <Avatar
+            name={reqName}
+            src={req.user?.profile?.avatarUrl}
+            size={38}
+            variant="user"
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.memberName, { color: colors.text }]}>{reqName}</Text>
+            {req.message ? (
+              <Text style={[styles.requestMsg, { color: colors.text }]}>"{req.message}"</Text>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={styles.requestActions}>
+          <TouchableOpacity
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            onPress={() => onReview(req.id, 'APPROVED')}
+            style={[styles.acceptBtn, { backgroundColor: colors.primary }]}
+            accessibilityLabel={t.circle.approveJoinRequest}
+          >
+            <Check size={16} color={colors.onPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            onPress={() => onReview(req.id, 'REJECTED')}
+            style={[styles.rejectBtn, { backgroundColor: `${colors.danger}20` }]}
+            accessibilityLabel={t.circle.rejectJoinRequest}
+          >
+            <X size={16} color={colors.danger} />
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  },
+);
+JoinRequestRow.displayName = 'JoinRequestRow';
+
 export function CircleManagementModal() {
   const {
     colors,
@@ -132,7 +315,41 @@ export function CircleManagementModal() {
   const isOwner = userRole === MemberRole.OWNER;
 
   const { data: joinRequests = [], isLoading: isLoadingRequests } =
-    useCircleJoinRequestsQuery(circleId, isOwner);
+    useCircleJoinRequestsQuery(circleId, isOwner && visible);
+
+  // Defer heavy list mount until after modal transition completes
+  const [isModalReady, setIsModalReady] = useState(false);
+  useEffect(() => {
+    if (!visible) {
+      setIsModalReady(false);
+      return;
+    }
+    const interactionManager = (
+      ReactNative as unknown as {
+        InteractionManager?: {
+          runAfterInteractions: (cb: () => void) => { cancel?: () => void };
+        };
+      }
+    ).InteractionManager;
+
+    if (interactionManager?.runAfterInteractions) {
+      const handle = interactionManager.runAfterInteractions(() => {
+        setIsModalReady(true);
+      });
+      return () => {
+        handle?.cancel?.();
+      };
+    }
+
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const rafId = requestAnimationFrame(() => {
+      timerId = setTimeout(() => setIsModalReady(true), 16);
+    });
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (timerId) clearTimeout(timerId);
+    };
+  }, [visible]);
 
   // Mutations
   const updateNicknameMutation = useUpdateNicknameMutation(circleId || '');
@@ -737,7 +954,37 @@ export function CircleManagementModal() {
     }
   };
 
-  if (!circle) return null;
+  const renderMemberItem = useCallback(
+    ({ item }: { item: any }) => (
+      <MemberRosterRow
+        member={item}
+        currentUserId={user?.id}
+        isOwner={isOwner}
+        colors={colors}
+        t={t}
+        onEditNickname={handleOpenNicknameDialog}
+        onTransferOwnership={handleTransferOwnership}
+        onKickMember={handleKickMember}
+      />
+    ),
+    [user?.id, isOwner, colors, t],
+  );
+
+  const renderJoinRequestItem = useCallback(
+    ({ item }: { item: any }) => (
+      <JoinRequestRow
+        request={item}
+        colors={colors}
+        t={t}
+        onReview={handleReviewRequest}
+      />
+    ),
+    [colors, t],
+  );
+
+  const memberKeyExtractor = useCallback((item: any) => item.id, []);
+
+  if (!visible || !circle) return null;
 
   const getSubHeaderTitle = () => {
     switch (activeTab) {
@@ -1226,170 +1473,49 @@ export function CircleManagementModal() {
                 </TouchableOpacity>
               </View>
 
-              {/* Subtab 1: Roster */}
+              {/* Subtab 1: Roster (Virtualized FlatList, deferred until modal transition settles) */}
               {membersSubTab === 'roster' && (
-                isLoadingMembers ? (
+                !isModalReady || isLoadingMembers ? (
                   <ActivityIndicator style={{ marginVertical: 30 }} color={colors.sage} />
                 ) : (
-                  <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.memberList}>
-                    {members.map((m) => {
-                      const realDisplayName = m.user?.profile?.displayName || m.user?.email?.split('@')[0] || t.circle.memberFallback;
-                      const hasNickname = Boolean(m.nickname && m.nickname.trim().length > 0);
-                      const displayTitle = hasNickname ? m.nickname : realDisplayName;
-                      const isSelf = user?.id === m.userId;
-                      const isMemberOwner = m.role === MemberRole.OWNER;
-                      const isMemberAdmin = m.role === MemberRole.ADMIN;
-
-                      return (
-                        <View
-                          key={m.id}
-                          style={[
-                            styles.memberItem,
-                            { borderBottomColor: colors.hairline },
-                          ]}
-                        >
-                          <View style={styles.memberLeft}>
-                            <Avatar
-                              name={displayTitle || realDisplayName}
-                              src={m.user?.profile?.avatarUrl}
-                              size={38}
-                              variant="user"
-                            />
-                            <View style={styles.memberDetails}>
-                              <View style={styles.nameRow}>
-                                <Text numberOfLines={1} style={[styles.memberName, { color: colors.text }]}>
-                                  {displayTitle}
-                                </Text>
-                                {isSelf && (
-                                  <View style={[styles.selfBadge, { backgroundColor: colors.wash }]}>
-                                    <Text style={[styles.selfBadgeText, { color: colors.subtle }]}>{t.circle.youBadge}</Text>
-                                  </View>
-                                )}
-                                {/* Pencil Icon to change nickname */}
-                                <TouchableOpacity
-                                  activeOpacity={0.7}
-                                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                  onPress={() => handleOpenNicknameDialog(m.id, m.nickname ?? null, realDisplayName)}
-                                  style={[styles.pencilBtn, { backgroundColor: colors.wash }]}
-                                  accessibilityLabel={t.circle.editNickname}
-                                >
-                                  <Pencil size={12} color={colors.subtle} />
-                                </TouchableOpacity>
-                              </View>
-
-                              {hasNickname ? (
-                                <Text numberOfLines={1} style={[styles.subtleText, { color: colors.subtle }]}>
-                                  {realDisplayName}
-                                </Text>
-                              ) : null}
-                            </View>
-                          </View>
-
-                          {/* Right: Role & Actions */}
-                          <View style={styles.memberRight}>
-                            {isMemberOwner ? (
-                              <View style={[styles.roleBadge, { backgroundColor: `${colors.warning || MOBILE_PALETTE.warning}20` }]}>
-                                <Crown size={12} color={colors.warning || MOBILE_PALETTE.warning} />
-                                <Text style={[styles.roleText, { color: colors.warning || MOBILE_PALETTE.warning }]}>
-                                  {t.circle.memberRoleOwner}
-                                </Text>
-                              </View>
-                            ) : isMemberAdmin ? (
-                              <View style={[styles.roleBadge, { backgroundColor: `${colors.primary}20` }]}>
-                                <ShieldCheck size={12} color={colors.sage} />
-                                <Text style={[styles.roleText, { color: colors.sage }]}>
-                                  {t.circle.memberRoleAdmin}
-                                </Text>
-                              </View>
-                            ) : null}
-
-                            {/* Owner Controls (Transfer & Kick) */}
-                            {isOwner && !isMemberOwner && !isSelf && (
-                              <View style={styles.memberActions}>
-                                <TouchableOpacity
-                                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                  onPress={() => handleTransferOwnership(m.id, realDisplayName)}
-                                  style={[styles.iconActionBtn, { backgroundColor: `${colors.warning || MOBILE_PALETTE.warning}15` }]}
-                                  accessibilityLabel={t.circle.transferOwnership}
-                                >
-                                  <Crown size={14} color={colors.warning || MOBILE_PALETTE.warning} />
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                  onPress={() => handleKickMember(m.id, realDisplayName)}
-                                  style={[styles.iconActionBtn, { backgroundColor: `${colors.danger}15` }]}
-                                  accessibilityLabel={t.circle.kickMember}
-                                >
-                                  <UserX size={14} color={colors.danger} />
-                                </TouchableOpacity>
-                              </View>
-                            )}
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </ScrollView>
+                  <FlatList
+                    data={members}
+                    keyExtractor={memberKeyExtractor}
+                    renderItem={renderMemberItem}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.memberList}
+                    windowSize={7}
+                    initialNumToRender={15}
+                    maxToRenderPerBatch={10}
+                    removeClippedSubviews={Platform.OS === 'android'}
+                  />
                 )
               )}
 
-              {/* Subtab 2: Join Requests */}
+              {/* Subtab 2: Join Requests (Virtualized FlatList, deferred until modal transition settles) */}
               {membersSubTab === 'requests' && (
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.memberList}>
-                  {isLoadingRequests ? (
-                    <ActivityIndicator style={{ marginVertical: 30 }} color={colors.sage} />
-                  ) : joinRequests.length === 0 ? (
-                    <View style={[styles.emptyBox, { backgroundColor: colors.wash, marginVertical: 20 }]}>
-                      <Text style={[styles.emptyText, { color: colors.subtle }]}>
-                        {t.circle.noPendingJoinRequests}
-                      </Text>
-                    </View>
-                  ) : (
-                    joinRequests.map((req) => {
-                      const reqName = req.user?.profile?.displayName || req.user?.email || t.chat.defaultMemberName;
-                      return (
-                        <View
-                          key={req.id}
-                          style={[styles.requestItem, { backgroundColor: colors.surface, borderColor: colors.hairline }]}
-                        >
-                          <View style={styles.memberLeft}>
-                            <Avatar
-                              name={reqName}
-                              src={req.user?.profile?.avatarUrl}
-                              size={38}
-                              variant="user"
-                            />
-                            <View style={{ flex: 1 }}>
-                              <Text style={[styles.memberName, { color: colors.text }]}>{reqName}</Text>
-                              {req.message ? (
-                                <Text style={[styles.requestMsg, { color: colors.text }]}>"{req.message}"</Text>
-                              ) : null}
-                            </View>
-                          </View>
-
-                          <View style={styles.requestActions}>
-                            <TouchableOpacity
-                              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                              onPress={() => handleReviewRequest(req.id, 'APPROVED')}
-                              style={[styles.acceptBtn, { backgroundColor: colors.primary }]}
-                              accessibilityLabel={t.circle.approveJoinRequest}
-                            >
-                              <Check size={16} color={colors.onPrimary} />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                              onPress={() => handleReviewRequest(req.id, 'REJECTED')}
-                              style={[styles.rejectBtn, { backgroundColor: `${colors.danger}20` }]}
-                              accessibilityLabel={t.circle.rejectJoinRequest}
-                            >
-                              <X size={16} color={colors.danger} />
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      );
-                    })
-                  )}
-                </ScrollView>
+                !isModalReady || isLoadingRequests ? (
+                  <ActivityIndicator style={{ marginVertical: 30 }} color={colors.sage} />
+                ) : (
+                  <FlatList
+                    data={joinRequests}
+                    keyExtractor={memberKeyExtractor}
+                    renderItem={renderJoinRequestItem}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.memberList}
+                    windowSize={7}
+                    initialNumToRender={15}
+                    maxToRenderPerBatch={10}
+                    removeClippedSubviews={Platform.OS === 'android'}
+                    ListEmptyComponent={
+                      <View style={[styles.emptyBox, { backgroundColor: colors.wash, marginVertical: 20 }]}>
+                        <Text style={[styles.emptyText, { color: colors.subtle }]}>
+                          {t.circle.noPendingJoinRequests}
+                        </Text>
+                      </View>
+                    }
+                  />
+                )
               )}
             </View>
           )}
@@ -1739,7 +1865,7 @@ export function CircleManagementModal() {
                                     borderRadius: 10,
                                     borderWidth: 1,
                                     borderColor: selected ? MOBILE_PALETTE.warning : colors.hairline,
-                                    backgroundColor: selected ? 'rgba(245, 158, 11, 0.1)' : colors.canvas,
+                                    backgroundColor: selected ? 'rgba(133, 77, 14, 0.1)' : colors.canvas,
                                   },
                                 ]}
                               >
@@ -1871,7 +1997,7 @@ export function CircleManagementModal() {
                                     borderRadius: 10,
                                     borderWidth: 1,
                                     borderColor: selected ? MOBILE_PALETTE.warning : colors.hairline,
-                                    backgroundColor: selected ? 'rgba(245, 158, 11, 0.1)' : colors.canvas,
+                                    backgroundColor: selected ? 'rgba(133, 77, 14, 0.1)' : colors.canvas,
                                   },
                                 ]}
                               >

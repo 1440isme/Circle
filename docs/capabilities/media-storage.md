@@ -1,6 +1,6 @@
 # Media & Storage Capabilities
 
-Capabilities governing object storage on Cloudflare R2, image transformations, presigned upload URLs, fault-tolerant batch uploading, and lifecycle management.
+Capabilities governing media storage on ImageKit (images and delivery) and Cloudinary (video): image transformations, presigned upload URLs, fault-tolerant batch uploading, and lifecycle management.
 
 ---
 
@@ -21,7 +21,7 @@ Capabilities governing object storage on Cloudflare R2, image transformations, p
 | Authenticated User | Web / Mobile file upload triggers | ❌ No | ✅ Complete |
 
 ### Description
-As an authenticated user, I can request a presigned upload URL so that my client can upload images or audio files directly to Cloudflare R2 without routing heavy binaries through the API server.
+As an authenticated user, I can request a presigned upload URL so that my client can upload images or audio files directly to the media provider (ImageKit) without routing heavy binaries through the API server.
 
 ### Acceptance Criteria
 - Request specifies file type, file size, and upload category (`avatars`, `posts`, `albums`, `chat`, `files`).
@@ -43,7 +43,7 @@ As an authenticated user, I can request a presigned upload URL so that my client
 When uploading multiple high-resolution photos simultaneously (e.g. 10–50 photos), network conditions can degrade or drop mid-transfer. CIRCLE implements a fault-tolerant batch upload architecture:
 
 1. **Concurrency Pool (Limit = 3–4)**:
-   - Client limits concurrent PUT requests to Cloudflare R2 to 3 workers.
+   - Client limits concurrent PUT requests to the media provider to 3 workers.
    - Prevents bandwidth saturation on mobile LTE/5G connections and reduces timeout spikes.
 
 2. **`Promise.allSettled` Pipeline**:
@@ -63,32 +63,13 @@ When uploading multiple high-resolution photos simultaneously (e.g. 10–50 phot
 
 ---
 
-## Cloudflare R2 Lifecycle Rules Configuration
+## Media Lifecycle & Cleanup
 
-To keep storage costs optimal and eliminate orphaned binaries from aborted uploads, configure the following Lifecycle Rules in the Cloudflare Dashboard:
+- Interrupted uploads never become visible content: a moment or attachment is only published after the backend finalizes it (per-file upload receipts with idempotent publish), so aborted transfers leave no committed objects to clean up.
+- Deletion is triggered through application cascade handlers (e.g. `deletePhoto`, `deleteAlbum`) or optional periodic reconciliation scripts comparing provider object keys (ImageKit / Cloudinary) against database URIs.
+- Temporary and derived assets are reclaimed through the providers' own lifecycle and transformation settings; canonical folders (`albums/`, `avatars/`, `chat/`, `files/`) hold media referenced by PostgreSQL records and are never expired automatically.
 
-### 1. Abort Incomplete Multipart Uploads (Crucial)
-- **Problem**: When a large multipart upload is interrupted by closing the browser or network disconnect, uncommitted chunks remain stored in R2 and incur storage costs.
-- **Rule Configuration**:
-  - Open **Cloudflare Dashboard** → **R2** → Select bucket (`circle-production` / `circle-staging`).
-  - Navigate to **Settings** → **Object lifecycle rules** → Click **Add rule**.
-  - **Rule Name**: `abort-incomplete-multipart-7d`
-  - **Action**: Check `Abort incomplete multipart uploads`.
-  - **Days after initiation**: `7` (or `3` days for high-traffic environments).
-
-### 2. Auto-Expire Temporary Files (`temp/`)
-- **Prefix**: `temp/`
-- **Rule Configuration**:
-  - **Rule Name**: `auto-expire-temp-uploads`
-  - **Prefix filter**: `temp/`
-  - **Action**: `Delete object`.
-  - **Age**: `1` to `7` days.
-- **Purpose**: Any scratch, preview, or temporary conversion buffer uploaded under `temp/` is automatically reclaimed without requiring application-level cron jobs.
-
-### 3. Permanent Folders
-- Folders such as `albums/`, `avatars/`, `chat/`, `files/` contain canonical media referenced by PostgreSQL records.
-- Deletion is triggered through application cascade handlers (e.g. `deletePhoto`, `deleteAlbum`) or optional periodic reconciliation scripts comparing R2 object keys against database URIs.
-
+---
 
 ## Circle Media, Files & Links
 

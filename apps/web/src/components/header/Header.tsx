@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, LogOut, User as UserIcon, Sliders, AtSign, Menu, Users, CheckCircle2 } from 'lucide-react';
@@ -9,8 +10,19 @@ import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { EditProfileModal } from '../profile/EditProfileModal';
-import { SystemSettingsModal } from '../settings/SystemSettingsModal';
 import { NotificationCenterPopover } from '../notifications/NotificationCenterPopover';
+
+const SystemSettingsModal = dynamic(
+  () => import('../settings/SystemSettingsModal').then((m) => m.SystemSettingsModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs">
+        <div className="h-10 w-10 animate-spin rounded-full border-2 border-circle-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
 import { apiRequest } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import { Avatar } from '../ui/Avatar';
@@ -129,7 +141,7 @@ export const Header: React.FC = () => {
             className="inline-flex h-9 sm:h-10 items-center gap-2 pl-1 sm:pl-1.5 pr-3.5 sm:pr-4 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 shadow-xs hover:border-circle-slate dark:hover:border-circle-dark-muted transition-all select-none group active:scale-95"
             title={t.common.appName}
           >
-            <BrandLogo className="h-7 w-7 sm:h-7.5 sm:w-7.5 min-w-[28px] sm:min-w-[30px] shadow-xs rounded-full transition-transform group-hover:scale-105" />
+            <BrandLogo className="h-7 w-7 sm:h-7.5 sm:w-7.5 min-w-[28px] sm:min-w-[30px] transition-transform group-hover:scale-105" />
             <span className="text-sm sm:text-[15px] font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text">
               {t.common.appName}
             </span>
@@ -271,7 +283,7 @@ export const Header: React.FC = () => {
               </Link>
               <Link
                 href="/register"
-                className="rounded-full bg-circle-charcoal dark:bg-circle-primary px-4 py-1.5 text-xs font-semibold text-white dark:text-circle-charcoal hover:bg-circle-charcoal/90 dark:hover:bg-circle-sage dark:hover:text-white transition-colors shadow-xs"
+                className="rounded-full bg-circle-charcoal dark:bg-circle-primary px-4 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-circle-charcoal hover:bg-circle-charcoal/90 dark:hover:bg-circle-sage dark:hover:text-circle-charcoal transition-colors shadow-xs"
               >
                 {t.auth.register}
               </Link>
@@ -287,12 +299,14 @@ export const Header: React.FC = () => {
       />
 
       {/* System Settings Modal (Theme, Language, Active Sessions) */}
-      <SystemSettingsModal
-        isOpen={isSystemSettingsModalOpen}
-        onClose={closeSystemSettings}
-        defaultTab={systemSettingsTab}
-        focusedModerationCaseId={focusedModerationCaseId}
-      />
+      {isSystemSettingsModalOpen && (
+        <SystemSettingsModal
+          isOpen={isSystemSettingsModalOpen}
+          onClose={closeSystemSettings}
+          defaultTab={systemSettingsTab}
+          focusedModerationCaseId={focusedModerationCaseId}
+        />
+      )}
     </>
   );
 };

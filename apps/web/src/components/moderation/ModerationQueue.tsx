@@ -76,7 +76,7 @@ export function ModerationQueue({ caseId = '', showAllStatuses = false }: { case
               {['MESSAGE','MOMENT'].includes(item.kind) && <option value="REMOVE">{labels.REMOVE}</option>}
             </select>
             <label className="grid gap-1 text-xs font-medium">{labels.reason}<textarea className={`${field} py-2`} value={reason} required maxLength={decision === 'SUSPEND' ? 400 : 1000} onChange={(event) => setReason(event.target.value)} /></label>
-            <button className="h-10 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-[13px] font-semibold text-circle-charcoal hover:text-white disabled:opacity-50 transition-colors cursor-pointer" disabled={mutate.isPending || !reason.trim()}>{t.common.confirm}</button>
+            <button className="h-10 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-[13px] font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 transition-colors cursor-pointer" disabled={mutate.isPending || !reason.trim()}>{t.common.confirm}</button>
           </form>
           {item.subjectUserId && <Link href={`/admin/users/${encodeURIComponent(item.subjectUserId)}`} className="inline-block py-2 text-sm underline">{labels.lockAccount}</Link>}
         </>}

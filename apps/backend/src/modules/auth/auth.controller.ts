@@ -8,13 +8,23 @@ import {
   HttpCode,
   HttpStatus,
   Ip,
+  Optional,
   Param,
   Patch,
   Post,
   Query,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { createHash, timingSafeEqual } from 'crypto';
+import { isIP } from 'net';
+import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
+import {
+  AttestationService,
+  type MobileAttestationInput,
+} from './attestation/attestation.service';
+import { PrismaService } from '../../database/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -23,17 +33,53 @@ import { ResendOtpDto } from './dto/resend-otp.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { ApiResponse, AuthResponseData, AuthUserData, PublicUserEntity, SessionEntity } from '@circle/types';
+import { ApiResponse, AuthResponseData, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
 import { createAuthSchemas, resolveLocale } from '@circle/shared';
+
+function attestationFromHeaders(
+  platform: string | undefined,
+  token: string | undefined,
+  nonce: string | undefined,
+  keyId: string | undefined,
+  kind: string | undefined,
+): MobileAttestationInput | undefined {
+  if (!token || !nonce) return undefined;
+  return { platform, token, nonce, keyId, kind };
+}
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+    @Optional() private readonly attestationService?: AttestationService,
+  ) {}
+
+  /**
+   * Issue #251: issues the single-use challenge a mobile attestation
+   * proof must bind to. Public by necessity (it precedes login), and
+   * covered by the global rate-limit guard.
+   */
+  @Public()
+  @Post('attestation/challenge')
+  @HttpCode(HttpStatus.OK)
+  async attestationChallenge(): Promise<ApiResponse<{ nonce: string }>> {
+    const data = await this.attestationService!.issueChallenge();
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Challenge issued',
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
 
   @Public()
   @Post('register')
@@ -43,10 +89,22 @@ export class AuthController {
     @Headers('user-agent') userAgent?: string,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
+    @Headers('x-client-platform') clientPlatform?: string,
+    @Headers('x-attestation-token') attestationToken?: string,
+    @Headers('x-attestation-nonce') attestationNonce?: string,
+    @Headers('x-attestation-key-id') attestationKeyId?: string,
+    @Headers('x-attestation-kind') attestationKind?: string,
     @Ip() ipAddress?: string,
   ): Promise<ApiResponse<AuthResponseData>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    const data = await this.authService.register(dto, userAgent, ipAddress, locale);
+    const data = await this.authService.register(
+      dto,
+      userAgent,
+      ipAddress,
+      locale,
+      clientPlatform,
+      attestationFromHeaders(clientPlatform, attestationToken, attestationNonce, attestationKeyId, attestationKind),
+    );
     return {
       success: true,
       statusCode: HttpStatus.CREATED,
@@ -64,10 +122,23 @@ export class AuthController {
     @Headers('user-agent') userAgent?: string,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
+    @Headers('x-client-platform') clientPlatform?: string,
+    @Headers('x-attestation-token') attestationToken?: string,
+    @Headers('x-attestation-nonce') attestationNonce?: string,
+    @Headers('x-attestation-key-id') attestationKeyId?: string,
+    @Headers('x-attestation-kind') attestationKind?: string,
     @Ip() ipAddress?: string,
   ): Promise<ApiResponse<AuthResponseData>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    const data = await this.authService.login(dto, userAgent, ipAddress, locale);
+    const data = await this.authService.login(
+      dto,
+      userAgent,
+      ipAddress,
+      locale,
+      undefined,
+      clientPlatform,
+      attestationFromHeaders(clientPlatform, attestationToken, attestationNonce, attestationKeyId, attestationKind),
+    );
     return {
       success: true,
       statusCode: HttpStatus.OK,
@@ -85,10 +156,46 @@ export class AuthController {
     @Body(new ZodValidationPipe((locale) => createAuthSchemas(locale).loginSchema)) dto: LoginDto,
     @Headers('user-agent') userAgent?: string,
     @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('x-circle-client-ip') proxiedClientIp?: string,
+    @Headers('x-circle-proxy-secret') proxySecret?: string,
     @Ip() ipAddress?: string,
   ) {
-    const data = await this.authService.login(dto, userAgent, ipAddress, resolveLocale(circleLocale), 'web');
+    // The session IP defaults to req.ip (@Ip): with `trust proxy` set it is
+    // the address observed at the trusted proxy hop and cannot be forged by
+    // the client. The web tier may assert the real client IP instead, but
+    // only by proving it holds the shared WEB_LOGIN_PROXY_SECRET — the
+    // X-Forwarded-For chain itself is never parsed here, because its head
+    // is client-controlled (proxies append, they do not strip).
+    const sessionIp = this.resolveProxiedClientIp(proxiedClientIp, proxySecret) ?? ipAddress;
+    const data = await this.authService.login(
+      dto,
+      userAgent,
+      sessionIp,
+      resolveLocale(circleLocale),
+      'web',
+    );
     return { data };
+  }
+
+  /**
+   * Returns the client IP asserted by the web tier when — and only when —
+   * the caller proves it holds the shared WEB_LOGIN_PROXY_SECRET and the
+   * asserted value is a syntactically valid IP. Any doubt returns
+   * undefined and the caller falls back to the unspoofable req.ip.
+   */
+  private resolveProxiedClientIp(clientIp?: string, proxySecret?: string): string | undefined {
+    const expected = this.configService?.get<string>('WEB_LOGIN_PROXY_SECRET')?.trim();
+    if (!expected || !proxySecret || !clientIp) return undefined;
+    // Compare digests so the check is constant-time regardless of the
+    // provided secret's length.
+    const providedDigest = createHash('sha256').update(proxySecret).digest();
+    const expectedDigest = createHash('sha256').update(expected).digest();
+    if (!timingSafeEqual(providedDigest, expectedDigest)) return undefined;
+    const candidate = clientIp
+      .split(',')
+      .map((part) => part.trim())
+      .find((part) => part.length > 0);
+    return candidate && isIP(candidate) ? candidate : undefined;
   }
 
   @Public()
@@ -138,9 +245,19 @@ export class AuthController {
     @Body(new ZodValidationPipe((locale) => createAuthSchemas(locale).forgotPasswordSchema)) dto: ForgotPasswordDto,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
+    @Headers('x-client-platform') clientPlatform?: string,
+    @Headers('x-attestation-token') attestationToken?: string,
+    @Headers('x-attestation-nonce') attestationNonce?: string,
+    @Headers('x-attestation-key-id') attestationKeyId?: string,
+    @Headers('x-attestation-kind') attestationKind?: string,
   ): Promise<ApiResponse<{ message: string }>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    const data = await this.authService.forgotPassword(dto, locale);
+    const data = await this.authService.forgotPassword(
+      dto,
+      locale,
+      clientPlatform,
+      attestationFromHeaders(clientPlatform, attestationToken, attestationNonce, attestationKeyId, attestationKind),
+    );
     return {
       success: true,
       statusCode: HttpStatus.OK,
@@ -216,10 +333,34 @@ export class AuthController {
   async getCurrentUser(
     @CurrentUser() user: AuthUserData,
   ): Promise<ApiResponse<AuthUserData>> {
+    let data = user;
+    if (this.prisma?.user?.findUnique) {
+      const dbUser = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        include: { profile: true },
+      });
+      if (!dbUser || !dbUser.isActivated || dbUser.deletedAt || dbUser.suspendedAt) {
+        throw new UnauthorizedException('User account is inactive or not found');
+      }
+      data = {
+        id: dbUser.id,
+        email: dbUser.email,
+        globalRole: dbUser.globalRole as GlobalRole,
+        hasPassword: Boolean(dbUser.passwordHash),
+        profile: dbUser.profile
+          ? {
+              ...dbUser.profile,
+              dateOfBirth: dbUser.profile.dateOfBirth?.toISOString() || null,
+              updatedAt: dbUser.profile.updatedAt.toISOString(),
+            }
+          : null,
+      };
+    }
+
     return {
       success: true,
       statusCode: HttpStatus.OK,
-      data: user,
+      data,
       timestamp: new Date().toISOString(),
     };
   }
@@ -256,6 +397,46 @@ export class AuthController {
   ): Promise<ApiResponse<{ message: string }>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
     const data = await this.authService.changePassword(userId, dto, currentRefreshToken, locale);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: data.message,
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('password/otp')
+  @HttpCode(HttpStatus.OK)
+  async requestPasswordOtp(
+    @CurrentUser('id') userId: string,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<ApiResponse<{ message: string }>> {
+    const locale = resolveLocale(circleLocale, acceptLanguage);
+    const data = await this.authService.requestPasswordOtp(userId, locale);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: data.message,
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('set-password')
+  @HttpCode(HttpStatus.OK)
+  async setPassword(
+    @CurrentUser('id') userId: string,
+    @Body(new ZodValidationPipe((locale) => createAuthSchemas(locale).setPasswordDtoSchema)) dto: SetPasswordDto,
+    @Headers('x-refresh-token') currentRefreshToken?: string,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<ApiResponse<{ message: string }>> {
+    const locale = resolveLocale(circleLocale, acceptLanguage);
+    const data = await this.authService.setPassword(userId, dto, currentRefreshToken, locale);
     return {
       success: true,
       statusCode: HttpStatus.OK,

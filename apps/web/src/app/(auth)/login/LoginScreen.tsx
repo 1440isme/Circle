@@ -225,7 +225,7 @@ function LoginForm() {
           <button
             type="submit"
             disabled={loginMutation.isPending || (appealOpen && !appeal.trim())}
-            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-circle-charcoal dark:bg-circle-primary py-3.5 text-sm font-semibold text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-sage dark:hover:text-white active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed transition-all"
+            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-circle-charcoal dark:bg-circle-primary py-3.5 text-sm font-semibold text-circle-charcoal dark:text-circle-charcoal shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-sage dark:hover:text-circle-charcoal active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed transition-all"
           >
             {loginMutation.isPending ? (
               <>

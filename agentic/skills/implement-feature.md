@@ -26,7 +26,7 @@ The canonical implementation lifecycle for adding or changing features in CIRCLE
 4. **Implement Code (Dual-Platform Parity by Default):**
    - **Multi-Platform Parity Invariant (Mandatory):** By default, EVERY feature MUST be developed and completed in parallel across BOTH platforms: **Web (`apps/web`)** and **Mobile (`apps/mobile` - React Native Expo)**. Never deliver or mark a feature as done on Web-only or Mobile-only (unless explicitly scoped otherwise, e.g., Admin dashboard is web-only, native camera sensor is mobile-only). Avoid losing trace or having a feature exist on one platform but absent on the other.
    - Adhere to the conventions in [`agentic/CONVENTIONS.md`](../CONVENTIONS.md).
-   - Keep controllers thin in `apps/api` / `apps/backend`.
+   - Keep controllers thin in `apps/backend` / `apps/backend`.
    - Separate server/client components in `apps/web`.
    - Ensure fluid native styling on `apps/mobile` using design tokens and zero hardcoded colors.
    - Update shared contracts in `packages/types` and validation schemas / bilingual dictionaries in `packages/shared`.

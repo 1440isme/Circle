@@ -16,6 +16,7 @@ import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity } from '@circle/types';
 import { formatCollabActivityLog, locales, getUiExt } from '@circle/shared';
 import { MobileChatActivityCard } from './MobileChatActivityCard';
+import { MobilePollVoterStack, MobilePollVotersSheet } from '../tools/MobilePollVoters';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
@@ -46,6 +47,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   const [isVoting, setIsVoting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
+  const [showVoters, setShowVoters] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -307,7 +309,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         </View>
       ) : (
         <View style={{ width: '100%', alignItems: 'center', gap: 4 }}>
-          {(isExpandedLogs ? voteLogs : voteLogs.slice(-2)).map((log) => (
+          {(isExpandedLogs ? voteLogs : voteLogs.slice(0, 2)).map((log) => (
             <View key={log.id} style={styles.singleLogItem}>
               <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
               <Text style={[styles.logText, { color: colors.subtle }]}>
@@ -474,6 +476,11 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
                 </View>
 
                 <View style={styles.optionRight}>
+                  <MobilePollVoterStack
+                    option={option}
+                    isAnonymous={poll?.isAnonymous}
+                    onPress={() => setShowVoters(true)}
+                  />
                   <Text style={[styles.percentageText, { color: textColor }]}>
                     {percentage}%
                   </Text>
@@ -495,6 +502,9 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         </TouchableOpacity>
       )}
       </View>
+      {showVoters && (
+        <MobilePollVotersSheet poll={poll} onClose={() => setShowVoters(false)} />
+      )}
     </MobileChatActivityCard>
   );
 };

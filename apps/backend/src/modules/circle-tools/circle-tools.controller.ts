@@ -12,8 +12,10 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { CircleToolsService } from './circle-tools.service';
+import { EtagInterceptor } from '../../common/interceptors/etag.interceptor';
 import {
   CreateSharedAlbumDto,
   UpdateSharedAlbumDto,
@@ -34,6 +36,7 @@ import {
   UpdatePlanningSheetDto,
   AddSheetColumnDto,
   UpdateSheetColumnDto,
+  ReorderSheetColumnsDto,
   AddSheetRowDto,
   UpdateSheetCellDto,
   SharePlanningSheetDto,
@@ -673,6 +676,7 @@ export class CircleToolsController {
   }
 
   @Get('calendar-events')
+  @UseInterceptors(EtagInterceptor)
   async getCalendarEvents(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -820,8 +824,18 @@ export class CircleToolsController {
     @Param('circleId') circleId: string,
     @Param('sheetId') sheetId: string,
     @CurrentUser('id') userId: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
   ): Promise<ApiResponse<any>> {
-    const data = await this.toolsService.getPlanningSheetById(circleId, sheetId, userId);
+    const parsedLimit = limit ? parseInt(limit, 10) : undefined;
+    const parsedOffset = offset ? parseInt(offset, 10) : undefined;
+    const pagination = Number.isFinite(parsedLimit) || Number.isFinite(parsedOffset)
+      ? {
+          limit: Number.isFinite(parsedLimit) ? parsedLimit : undefined,
+          offset: Number.isFinite(parsedOffset) ? parsedOffset : undefined,
+        }
+      : undefined;
+    const data = await this.toolsService.getPlanningSheetById(circleId, sheetId, userId, pagination);
     return {
       success: true,
       statusCode: HttpStatus.OK,
@@ -870,6 +884,23 @@ export class CircleToolsController {
     @Body() dto: AddSheetColumnDto,
   ): Promise<ApiResponse<any>> {
     const data = await this.toolsService.addSheetColumn(circleId, sheetId, userId, dto);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  // Declared before columns/:columnId so "reorder" is not captured as a column id.
+  @Patch('planning-sheets/:sheetId/columns/reorder')
+  async reorderSheetColumns(
+    @Param('circleId') circleId: string,
+    @Param('sheetId') sheetId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: ReorderSheetColumnsDto,
+  ): Promise<ApiResponse<any>> {
+    const data = await this.toolsService.reorderSheetColumns(circleId, sheetId, userId, dto);
     return {
       success: true,
       statusCode: HttpStatus.OK,

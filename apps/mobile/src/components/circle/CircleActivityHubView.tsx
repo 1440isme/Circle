@@ -32,12 +32,25 @@ import {
   X,
   Heart,
   Plus,
+  Bell,
+  Repeat,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { getAvatarInitials, hasPollEnded, isMomentVideoUrl, normalizeAvatarUrl, PROMINENT_QUICK_EMOJIS } from '@circle/shared';
+import {
+  formatRecurrenceSummary,
+  getAvatarInitials,
+  hasPollEnded,
+  isEventCancelledOnDate,
+  isMomentVideoUrl,
+  normalizeAvatarUrl,
+  parseEventRecurrence,
+  PROMINENT_QUICK_EMOJIS,
+  resolveEventOccurrencesForDate,
+} from '@circle/shared';
 import {
   AnonymousPostEntity,
   CalendarEventEntity,
+  CalendarEventType,
   CircleMeetingPointEntity,
   EventRsvpStatus,
   GroupPollEntity,
@@ -52,6 +65,11 @@ import { useAuthStore } from '../../stores/auth.store';
 import { resolveMobileMediaUrl } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect } from 'expo-router';
+import {
+  enqueueOfflineMutation,
+  isNetworkOrOfflineError,
+} from '../../services/offline-outbox';
 import {
   getAnonymousPostsApi,
   getLiveLocationsApi,
@@ -139,7 +157,7 @@ function formatEventDetailRange(
   });
 
   const startTimeText = timeFmt.format(start);
-  const startDateText = fullDateFmt.format(start);
+  const startDateText = `${start.getDate()}/${start.getMonth() + 1}/${start.getFullYear()}`;
 
   if (!endStr) {
     return `${startTimeText} · ${startDateText}`;
@@ -150,15 +168,13 @@ function formatEventDetailRange(
   }
 
   const endTimeText = timeFmt.format(end);
+  const endDateText = `${end.getDate()}/${end.getMonth() + 1}/${end.getFullYear()}`;
   const isSameDay = toLocalDateKey(start) === toLocalDateKey(end);
   if (isSameDay) {
-    return `${startTimeText} – ${endTimeText} · ${startDateText}`;
+    return `${startTimeText} - ${endTimeText} · ${startDateText}`;
   }
 
-  const isSameYear = start.getFullYear() === end.getFullYear();
-  const startRangeDate = isSameYear ? shortDateFmt.format(start) : startDateText;
-  const endRangeDate = fullDateFmt.format(end);
-  return `${startTimeText} ${startRangeDate} – ${endTimeText} ${endRangeDate}`;
+  return `${startTimeText} ${startDateText} - ${endTimeText} ${endDateText}`;
 }
 
 function formatShortRelativeTime(dateStr: string, locale: string, justNowLabel: string): string {
@@ -305,6 +321,8 @@ function buildLiveLocationsPreviewHtml(
 </html>`;
 }
 
+const EMPTY_EVENTS: CalendarEventEntity[] = [];
+
 export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   circleId,
   defaultChannelId,
@@ -316,20 +334,28 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   topPadding,
   bottomPadding,
 }) => {
-  const { colors, resolvedTheme } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const isDark = resolvedTheme === 'dark';
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setIsScreenFocused(true);
+      return () => setIsScreenFocused(false);
+    }, []),
+  );
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const currentUserId = useAuthStore((s) => s.user?.id);
   const { width: screenWidth } = useWindowDimensions();
   const isWideLayout = screenWidth >= 900;
 
-  // Shared React Query caches
+  // Shared React Query caches — J3: only enable 30s fallback polling when Hub screen is actively focused
   const {
     data: moments = [],
     isLoading: isLoadingMoments,
     refetch: refetchMoments,
-  } = useCircleMomentsQuery(circleId, true);
+  } = useCircleMomentsQuery(circleId, isScreenFocused);
 
   const {
     data: pinnedMessages = [],
@@ -343,7 +369,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   const hubKey = (section: string) => ['circle-hub', circleId, section] as const;
 
   const {
-    data: upcomingEvents = [],
+    data: upcomingEvents = EMPTY_EVENTS,
     isLoading: isLoadingEvents,
     isError: hasEventsError,
     refetch: refetchEvents,
@@ -352,15 +378,59 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     enabled: !!circleId,
     queryFn: async () => {
       const res = await getUpcomingCalendarEventsApi(circleId);
-      const nowMs = Date.now();
-      return (Array.isArray(res) ? res : [])
-        .filter((ev) => {
-          if (ev.isCancelled) return false;
-          const startMs = Date.parse(ev.startTime);
-          const endMs = ev.endTime ? Date.parse(ev.endTime) : startMs;
-          return !Number.isNaN(startMs) && Math.max(startMs, endMs) >= nowMs - 60 * 60 * 1000;
-        })
-        .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+      const now = new Date();
+      const nowMs = now.getTime();
+      const sevenDayEndMs = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 6,
+        23,
+        59,
+        59,
+        999,
+      ).getTime();
+
+      const expanded: CalendarEventEntity[] = [];
+      const seenKeys = new Set<string>();
+
+      for (const rawEv of Array.isArray(res) ? res : []) {
+        if (rawEv.isCancelled) continue;
+        const { recurrenceConfig } = parseEventRecurrence(rawEv.description);
+        const isRecurring = Boolean(
+          (recurrenceConfig && recurrenceConfig.frequency !== 'none') ||
+          (recurrenceConfig?.stages && recurrenceConfig.stages.length > 0),
+        );
+
+        if (!isRecurring) {
+          const startMs = Date.parse(rawEv.startTime);
+          const endMs = rawEv.endTime ? Date.parse(rawEv.endTime) : startMs;
+          if (!Number.isNaN(startMs) && endMs >= nowMs && startMs <= sevenDayEndMs) {
+            expanded.push(rawEv);
+          }
+          continue;
+        }
+
+        for (let offset = 0; offset < 7; offset++) {
+          const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+          const occs = resolveEventOccurrencesForDate(rawEv, day, recurrenceConfig);
+          for (const occ of occs) {
+            if (occ.isCancelled || isEventCancelledOnDate(rawEv, day, recurrenceConfig)) continue;
+            const startMs = Date.parse(occ.startTime);
+            const endMs = occ.endTime ? Date.parse(occ.endTime) : startMs;
+            if (Number.isNaN(startMs) || endMs < nowMs || startMs > sevenDayEndMs) continue;
+            const dedupeKey = `${occ.id}-${toLocalDateKey(new Date(startMs))}`;
+            if (seenKeys.has(dedupeKey)) continue;
+            seenKeys.add(dedupeKey);
+            expanded.push({
+              ...occ,
+              id: rawEv.id,
+              occurrenceInstanceId: dedupeKey,
+            } as CalendarEventEntity);
+          }
+        }
+      }
+
+      return expanded.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
     },
   });
 
@@ -474,7 +544,17 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
       );
       initialRsvp[ev.id] = (mine?.status as EventRsvpStatus) ?? null;
     });
-    setRsvpMap(initialRsvp);
+    setRsvpMap((prev) => {
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(initialRsvp);
+      if (
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((k) => prev[k] === initialRsvp[k])
+      ) {
+        return prev;
+      }
+      return initialRsvp;
+    });
   }, [upcomingEvents, currentUserId]);
 
   // Realtime Socket.IO sync: each event invalidates only its own dashboard section
@@ -584,8 +664,17 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         await respondCalendarEventRsvpApi(circleId, eventId, { status });
       }
       void queryClient.invalidateQueries({ queryKey: hubKey('events') });
-    } catch {
-      setRsvpMap((curr) => ({ ...curr, [eventId]: prev }));
+    } catch (err) {
+      if (isNetworkOrOfflineError(err) && !scope) {
+        void enqueueOfflineMutation({
+          kind: 'event_rsvp',
+          circleId,
+          eventId,
+          payload: { status },
+        }).catch(() => {});
+      } else {
+        setRsvpMap((curr) => ({ ...curr, [eventId]: prev }));
+      }
     } finally {
       setRsvpingEventId(null);
     }
@@ -622,8 +711,17 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           (prev ?? []).map((p) => (p.id === pollId ? updated : p)),
         );
       }
-    } catch {
-      void queryClient.invalidateQueries({ queryKey: hubKey('polls') });
+    } catch (err) {
+      if (isNetworkOrOfflineError(err)) {
+        void enqueueOfflineMutation({
+          kind: 'poll_vote',
+          circleId,
+          pollId,
+          payload: { optionId },
+        }).catch(() => {});
+      } else {
+        void queryClient.invalidateQueries({ queryKey: hubKey('polls') });
+      }
     } finally {
       setVotingPollId(null);
     }
@@ -658,13 +756,17 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
       .slice(0, 4);
   }, [moments]);
 
-  // 3 nearest upcoming events (tagged Today if starting today, else Upcoming)
+  // Upcoming events within the next 7 days (tagged Ongoing, Today, or Upcoming)
   const featuredEvents = useMemo(() => {
+    const nowMs = Date.now();
     const todayKey = toLocalDateKey(new Date());
-    return upcomingEvents.slice(0, 3).map((event) => ({
-      event,
-      isToday: toLocalDateKey(new Date(event.startTime)) === todayKey,
-    }));
+    return upcomingEvents.map((event) => {
+      const startMs = Date.parse(event.startTime);
+      const endMs = event.endTime ? Date.parse(event.endTime) : startMs;
+      const isOngoing = !Number.isNaN(startMs) && startMs <= nowMs && endMs >= nowMs;
+      const isToday = !isOngoing && toLocalDateKey(new Date(event.startTime)) === todayKey;
+      return { event, isOngoing, isToday };
+    });
   }, [upcomingEvents]);
 
   // Ongoing count
@@ -1008,7 +1110,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.eventCardsRail}
         >
-          {featuredEvents.map(({ event, isToday }) => {
+          {featuredEvents.map(({ event, isOngoing, isToday }) => {
             const myStatus = rsvpMap[event.id] ?? null;
             const isBusy = rsvpingEventId === event.id;
             const cardWidth =
@@ -1017,7 +1119,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 : Math.min(screenWidth - 52, 300);
             return (
               <View
-                key={event.id}
+                key={(event as any).occurrenceInstanceId || event.id}
                 style={[
                   styles.eventCard,
                   {
@@ -1051,22 +1153,35 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                       <Text
                         style={[
                           styles.eventTagText,
-                          { color: isToday ? colors.primary : colors.subtle },
+                          { color: isOngoing || isToday ? colors.primary : colors.subtle },
                         ]}
                       >
-                        {isToday ? t.collab.today : t.home.upcomingSectionTitle}
+                        {isOngoing
+                          ? t.collab.eventStatusOngoing
+                          : isToday
+                          ? t.collab.today
+                          : t.home.upcomingSectionTitle}
                       </Text>
                     </View>
                     <ChevronRight size={15} color={colors.subtle} style={{ opacity: 0.6 }} />
                   </View>
 
                   {/* 1. Event Title */}
-                  <Text
-                    style={[styles.eventCardTitle, { color: colors.text }]}
-                    numberOfLines={1}
-                  >
-                    {event.eventTitle || (event as any).title}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {((event as any).eventType || CalendarEventType.EVENT) === CalendarEventType.REMINDER ? (
+                      <Bell size={14} color={colors.primary} />
+                    ) : ((event as any).eventType || CalendarEventType.EVENT) === CalendarEventType.ANNIVERSARY ? (
+                      <Sparkles size={14} color={colors.primary} />
+                    ) : (
+                      <Calendar size={14} color={colors.primary} />
+                    )}
+                    <Text
+                      style={[styles.eventCardTitle, { color: colors.text, flex: 1 }]}
+                      numberOfLines={1}
+                    >
+                      {event.eventTitle || (event as any).title}
+                    </Text>
+                  </View>
 
                   {/* 2. Address / Location */}
                   {event.location ? (
@@ -1091,9 +1206,27 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                       {formatEventDetailRange(event.startTime, event.endTime, locale)}
                     </Text>
                   </View>
+
+                  {/* 4. Recurrence summary if recurring */}
+                  {(() => {
+                    const { recurrenceConfig } = parseEventRecurrence(event.description);
+                    if (!recurrenceConfig || recurrenceConfig.frequency === 'none') return null;
+                    return (
+                      <View style={styles.metaInlineRow}>
+                        <Repeat size={12} color={colors.subtle} />
+                        <Text
+                          style={[styles.metaInlineText, { color: colors.subtle }]}
+                          numberOfLines={1}
+                        >
+                          {formatRecurrenceSummary(recurrenceConfig)}
+                        </Text>
+                      </View>
+                    );
+                  })()}
                 </TouchableOpacity>
 
-                {/* Inline RSVP Voting Row */}
+                {/* Inline RSVP Voting Row (Chỉ cho Sự kiện) */}
+                {((event as any).eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && (
                 <View style={[styles.rsvpRow, { borderTopColor: colors.hairline }]}>
                   {[
                     { status: EventRsvpStatus.YES, label: t.collab.rsvpGoing, Icon: Check },
@@ -1131,6 +1264,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                     );
                   })}
                 </View>
+                )}
               </View>
             );
           })}

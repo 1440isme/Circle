@@ -21,6 +21,7 @@ import {
   X,
   ChevronRight,
   Sparkles,
+  Bell,
 } from 'lucide-react-native';
 import {
   getUpcomingCalendarEventsApi,
@@ -28,12 +29,16 @@ import {
   respondCalendarEventRsvpApi,
 } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
+import {
+  enqueueOfflineMutation,
+  isNetworkOrOfflineError,
+} from '../../services/offline-outbox';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { CalendarEventEntity, EventRsvpStatus } from '@circle/types';
+import { CalendarEventEntity, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import { MOBILE_PALETTE } from '../../constants/theme';
 
-import { locales, getUiExt } from '@circle/shared';
+import { formatDateKey, locales, getUiExt } from '@circle/shared';
 
 import {
   MobileRsvpScopeModal,
@@ -175,9 +180,20 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
     applyOptimisticRsvp(eventId, status);
 
     try {
-      await respondCalendarEventRsvpApi(circleId, eventId, { status });
-    } catch {
-      fetchUpcoming();
+      const occDate = targetEvent ? formatDateKey(new Date(targetEvent.startTime)) : undefined;
+      await respondCalendarEventRsvpApi(circleId, eventId, { status, occurrenceDate: occDate });
+    } catch (err) {
+      if (isNetworkOrOfflineError(err)) {
+        const occDate = targetEvent ? formatDateKey(new Date(targetEvent.startTime)) : undefined;
+        void enqueueOfflineMutation({
+          kind: 'event_rsvp',
+          circleId,
+          eventId,
+          payload: { status, occurrenceDate: occDate },
+        }).catch(() => {});
+      } else {
+        fetchUpcoming();
+      }
     }
   };
 
@@ -327,9 +343,18 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                     {/* Header */}
                     <View style={styles.cardHeader}>
                       <View style={{ flex: 1 }}>
-                        <Text numberOfLines={1} style={styles.cardTitle}>
-                          {ev.eventTitle}
-                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          {(ev.eventType || CalendarEventType.EVENT) === CalendarEventType.REMINDER ? (
+                            <Bell size={14} color={MOBILE_PALETTE.primary} />
+                          ) : (ev.eventType || CalendarEventType.EVENT) === CalendarEventType.ANNIVERSARY ? (
+                            <Sparkles size={14} color={MOBILE_PALETTE.primary} />
+                          ) : (
+                            <CalendarDays size={14} color={MOBILE_PALETTE.primary} />
+                          )}
+                          <Text numberOfLines={1} style={[styles.cardTitle, { flex: 1 }]}>
+                            {ev.eventTitle}
+                          </Text>
+                        </View>
                         {ev.isCancelled && (
                           <Text style={styles.cancelledBadge}>
                             {getUiExt(locale).cancelled}
@@ -371,7 +396,9 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                       </View>
                     ) : null}
 
-                    {/* RSVP Summary Pills & Avatars */}
+                    {/* RSVP Summary Pills & Avatars (Only for EVENT) */}
+                    {(ev.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && (
+                    <>
                     <View style={styles.rsvpSummaryRow}>
                       <View style={styles.rsvpBadgesGroup}>
                         <View style={[styles.rsvpBadge, { backgroundColor: MOBILE_PALETTE.token_DCFCE7 }]}>
@@ -482,6 +509,8 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                         </Text>
                       </TouchableOpacity>
                     </View>
+                    </>
+                    )}
                   </TouchableOpacity>
                 );
               })}

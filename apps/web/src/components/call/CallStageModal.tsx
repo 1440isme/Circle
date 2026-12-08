@@ -176,7 +176,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
                   className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
                     isVideo
                       ? 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30'
-                      : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                      : 'bg-circle-success/20 text-circle-success border border-circle-success/30'
                   }`}
                 >
                   {isVideo ? t.calls.videoCallTitle : t.calls.voiceRoomTitle}
@@ -210,8 +210,8 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
         {/* Media Stage Area */}
         <div className="flex-1 p-2 sm:p-4 overflow-hidden flex items-center justify-center bg-circle-dark-surface">
           {error ? (
-            <div className="text-center p-6 bg-red-500/10 border border-red-500/20 rounded-2xl max-w-md">
-              <p className="text-red-400 font-semibold mb-2">{t.calls.connectionError}</p>
+            <div className="text-center p-6 bg-circle-danger/10 border border-circle-danger/20 rounded-2xl max-w-md">
+              <p className="text-circle-danger font-semibold mb-2">{t.calls.connectionError}</p>
               <p className="text-xs text-white/70">{error}</p>
             </div>
           ) : isVideo ? (
@@ -261,7 +261,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
                           <Monitor className="h-3.5 w-3.5 text-circle-primary" />
                         </span>
                       )}
-                      {isAudioMuted && <MicOff className="h-3.5 w-3.5 text-red-400 ml-1" />}
+                      {isAudioMuted && <MicOff className="h-3.5 w-3.5 text-circle-danger ml-1" />}
                     </div>
                   </div>
 
@@ -315,7 +315,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
                           <Monitor className="h-3.5 w-3.5 text-circle-primary" />
                         </span>
                       )}
-                      {isAudioMuted && <MicOff className="h-3.5 w-3.5 text-red-400 ml-1" />}
+                      {isAudioMuted && <MicOff className="h-3.5 w-3.5 text-circle-danger ml-1" />}
                     </div>
                   </div>
 
@@ -364,7 +364,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
                       ) : (
                         <Monitor className="h-3 w-3 text-circle-primary" />
                       )}
-                      {isAudioMuted && <MicOff className="h-3 w-3 text-red-400" />}
+                      {isAudioMuted && <MicOff className="h-3 w-3 text-circle-danger" />}
                     </div>
                   </div>
 
@@ -398,7 +398,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
                     }`}
                   />
                   {isAudioMuted && (
-                    <div className="absolute bottom-0 right-0 p-1.5 rounded-full bg-red-500 text-white shadow-md">
+                    <div className="absolute bottom-0 right-0 p-1.5 rounded-full bg-circle-danger text-white shadow-md">
                       <MicOff className="h-4 w-4" />
                     </div>
                   )}
@@ -435,7 +435,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
             onClick={toggleAudio}
             className={`flex h-12 w-12 items-center justify-center rounded-full transition-all active:scale-95 shadow-md ${
               isAudioMuted
-                ? 'bg-red-500/80 hover:bg-red-500 text-white'
+                ? 'bg-circle-danger/80 hover:bg-circle-danger text-white'
                 : 'bg-white/15 hover:bg-white/25 text-white'
             }`}
             title={isAudioMuted ? t.calls.micTurnOn : t.calls.micTurnOff}
@@ -450,7 +450,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
               onClick={toggleVideo}
               className={`flex h-12 w-12 items-center justify-center rounded-full transition-all active:scale-95 shadow-md ${
                 isVideoDisabled
-                  ? 'bg-red-500/80 hover:bg-red-500 text-white'
+                  ? 'bg-circle-danger/80 hover:bg-circle-danger text-white'
                   : 'bg-white/15 hover:bg-white/25 text-white'
               }`}
               title={isVideoDisabled ? t.calls.cameraTurnOn : t.calls.cameraTurnOff}
@@ -473,7 +473,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
           <button
             type="button"
             onClick={handleLeave}
-            className="flex h-12 px-6 items-center justify-center gap-2 rounded-full bg-red-600 hover:bg-red-500 text-white font-semibold transition-all active:scale-95 shadow-lg shadow-red-600/30"
+            className="flex h-12 px-6 items-center justify-center gap-2 rounded-full bg-circle-danger hover:bg-circle-danger text-white font-semibold transition-all active:scale-95 shadow-lg shadow-circle-danger/30"
           >
             <PhoneOff className="h-5 w-5" />
             <span className="text-sm">{t.calls.leaveRoom}</span>

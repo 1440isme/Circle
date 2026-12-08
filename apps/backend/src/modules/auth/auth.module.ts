@@ -6,6 +6,7 @@ import { AuthController } from './auth.controller';
 import { GoogleAuthController } from './google-auth.controller';
 import { GoogleAuthService } from './google-auth.service';
 import { AuthService } from './auth.service';
+import { AttestationService } from './attestation/attestation.service';
 import { TurnstileService } from './turnstile.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { requireJwtSecret } from '../../common/config/security.config';
@@ -25,7 +26,7 @@ import { requireJwtSecret } from '../../common/config/security.config';
     }),
   ],
   controllers: [AuthController, GoogleAuthController],
-  providers: [AuthService, GoogleAuthService, JwtStrategy, TurnstileService],
+  providers: [AuthService, GoogleAuthService, JwtStrategy, TurnstileService, AttestationService],
   exports: [AuthService, JwtModule, PassportModule, TurnstileService],
 })
 export class AuthModule {}

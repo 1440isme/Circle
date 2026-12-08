@@ -6,6 +6,9 @@ import {
   revokeOtherSessionsApi,
   changePasswordApi,
   ChangePasswordPayload,
+  requestPasswordOtpApi,
+  setPasswordApi,
+  SetPasswordPayload,
 } from '../services/api';
 
 export const SESSION_KEYS = {
@@ -49,6 +52,23 @@ export function useChangePasswordMutation() {
 
   return useMutation({
     mutationFn: (payload: ChangePasswordPayload) => changePasswordApi(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: SESSION_KEYS.all });
+    },
+  });
+}
+
+export function useRequestPasswordOtpMutation() {
+  return useMutation({
+    mutationFn: () => requestPasswordOtpApi(),
+  });
+}
+
+export function useSetPasswordMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: SetPasswordPayload) => setPasswordApi(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SESSION_KEYS.all });
     },

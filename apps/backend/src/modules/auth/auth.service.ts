@@ -25,10 +25,16 @@ import { ResendOtpDto } from './dto/resend-otp.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthResponseData, AuthTokens, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
 import { Locale, locales } from '@circle/shared';
 import { TurnstileService } from './turnstile.service';
+import {
+  AttestationService,
+  type MobileAttestationInput,
+} from './attestation/attestation.service';
+import { markUserRevoked } from './strategies/jwt.strategy';
 
 @Injectable()
 export class AuthService {
@@ -41,7 +47,38 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly turnstileService: TurnstileService,
+    private readonly attestationService: AttestationService,
   ) {}
+
+  /**
+   * Bot protection for the public auth endpoints (issue #251, PR #260
+   * review fix). Web requests must pass Turnstile. A mobile request is
+   * exempt ONLY when it carries a server-verified app attestation
+   * (Play Integrity / App Attest) bound to a single-use challenge — the
+   * self-declared `x-client-platform` header on its own proves nothing
+   * and never skips the check.
+   */
+  private async assertBotProtection(params: {
+    turnstileToken?: string;
+    ipAddress?: string;
+    clientPlatform?: string;
+    attestation?: MobileAttestationInput;
+    t: (typeof locales)['vi'];
+  }): Promise<void> {
+    if (!this.turnstileService.isEnabled()) {
+      return;
+    }
+    if (params.clientPlatform === 'mobile' && params.attestation) {
+      const verified = await this.attestationService.verifyMobileAttestation(params.attestation);
+      if (verified) {
+        return;
+      }
+    }
+    const isHuman = await this.turnstileService.validateToken(params.turnstileToken, params.ipAddress);
+    if (!isHuman) {
+      throw new BadRequestException(params.t.auth.turnstileFailed);
+    }
+  }
 
   /**
    * Hashes a password using Bcrypt with cost 12.
@@ -145,7 +182,11 @@ export class AuthService {
         tokenHash,
         expiresAt,
         userAgent,
-        ipAddress,
+        // Normalize IPv4-mapped IPv6 addresses (::ffff:203.0.113.7) so session
+        // lists show the plain client IP.
+        ipAddress: ipAddress?.startsWith('::ffff:')
+          ? ipAddress.slice('::ffff:'.length)
+          : ipAddress,
       },
     });
   }
@@ -158,18 +199,21 @@ export class AuthService {
     _userAgent?: string,
     ipAddress?: string,
     locale: Locale = 'vi',
+    clientPlatform?: string,
+    attestation?: MobileAttestationInput,
   ): Promise<AuthResponseData> {
     const t = locales[locale] || locales.vi;
     if (!this.mailService.isConfigured()) {
       throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
     }
 
-    if (this.turnstileService.isEnabled()) {
-      const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
-      if (!isHuman) {
-        throw new BadRequestException(t.auth.turnstileFailed);
-      }
-    }
+    await this.assertBotProtection({
+      turnstileToken: dto.turnstileToken,
+      ipAddress,
+      clientPlatform,
+      attestation,
+      t,
+    });
 
     const existingUser = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
@@ -218,6 +262,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         globalRole: user.globalRole as GlobalRole,
+        hasPassword: Boolean((user as User).passwordHash),
         profile: user.profile
           ? {
               ...user.profile,
@@ -233,7 +278,7 @@ export class AuthService {
   /**
    * US-AUTH-002: Login with email & password, issuance of Dual-token JWT.
    */
-  login(dto: LoginDto, userAgent?: string, ipAddress?: string, locale?: Locale): Promise<AuthResponseData>;
+  login(dto: LoginDto, userAgent?: string, ipAddress?: string, locale?: Locale, mode?: undefined, clientPlatform?: string, attestation?: MobileAttestationInput): Promise<AuthResponseData>;
   login(dto: LoginDto, userAgent: string | undefined, ipAddress: string | undefined, locale: Locale, mode: 'web'):
     Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }>;
   async login(
@@ -242,6 +287,8 @@ export class AuthService {
     ipAddress?: string,
     locale: Locale = 'vi',
     mode?: 'web',
+    clientPlatform?: string,
+    attestation?: MobileAttestationInput,
   ): Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }> {
     const t = locales[locale] || locales.vi;
 
@@ -255,12 +302,13 @@ export class AuthService {
       if (attempts > 12) throw new HttpException(t.admin.limited, HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    if (this.turnstileService.isEnabled()) {
-      const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
-      if (!isHuman) {
-        throw new BadRequestException(t.auth.turnstileFailed);
-      }
-    }
+    await this.assertBotProtection({
+      turnstileToken: dto.turnstileToken,
+      ipAddress,
+      clientPlatform,
+      attestation,
+      t,
+    });
 
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
@@ -314,6 +362,10 @@ export class AuthService {
         adminPortal: true,
       }, { secret, expiresIn, jwtid: sessionId });
       await this.redis.getClient().set(`admin:session:${sessionId}`, user.id, 'EX', expiresIn);
+      // Per-user index so role/status changes can revoke every live
+      // portal session of an admin explicitly (see AdminService).
+      await this.redis.getClient().sadd(`admin:sessions:${user.id}`, sessionId);
+      await this.redis.getClient().expire(`admin:sessions:${user.id}`, expiresIn);
       return { admin: true as const, accessToken, expiresIn };
     }
 
@@ -347,6 +399,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         globalRole: user.globalRole as GlobalRole,
+        hasPassword: Boolean((user as User).passwordHash),
         profile: user.profile
           ? {
               ...user.profile,
@@ -404,9 +457,10 @@ export class AuthService {
       throw new BadRequestException(t.auth.otpIncorrect);
     }
 
-    // Clean up Redis keys
+    // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
+    await markUserRevoked(this.redis, user.id, Date.now());
 
     // Activate user in DB
     const updatedUser = await this.prisma.user.update({
@@ -498,18 +552,20 @@ export class AuthService {
   async forgotPassword(
     dto: ForgotPasswordDto,
     locale: Locale = 'vi',
+    clientPlatform?: string,
+    attestation?: MobileAttestationInput,
   ): Promise<{ message: string }> {
     const t = locales[locale] || locales.vi;
     if (!this.mailService.isConfigured()) {
       throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
     }
 
-    if (this.turnstileService.isEnabled()) {
-      const isHuman = await this.turnstileService.validateToken(dto.turnstileToken);
-      if (!isHuman) {
-        throw new BadRequestException(t.auth.turnstileFailed);
-      }
-    }
+    await this.assertBotProtection({
+      turnstileToken: dto.turnstileToken,
+      clientPlatform,
+      attestation,
+      t,
+    });
 
     const email = dto.email.toLowerCase();
     const user = await this.prisma.user.findUnique({
@@ -590,18 +646,190 @@ export class AuthService {
       });
     });
 
-    // Clean up Redis keys
+    // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
+    await markUserRevoked(this.redis, user.id, Date.now());
 
     return {
       message: t.auth.passwordResetSuccess,
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // Password OTP step-up (issue #247): a 6-digit code emailed to the account
+  // address, in its own Redis namespace (otp:password:*) with the same TTL,
+  // attempt cap and resend cooldown as the registration / forgot flows.
+  // ---------------------------------------------------------------------------
+  private passwordOtpKeys(email: string) {
+    const normalized = email.toLowerCase();
+    return {
+      otpKey: `otp:password:${normalized}`,
+      attemptKey: `otp:attempts:password:${normalized}`,
+      cooldownKey: `otp:cooldown:PASSWORD_CHANGE:${normalized}`,
+    };
+  }
+
+  /**
+   * Single-use OTP consumption (PR #256 review): the read, attempt check,
+   * compare and delete happen in ONE Lua script, so two concurrent
+   * requests carrying the same code cannot both pass — the first consume
+   * deletes the code and the second sees it as missing. The previous
+   * read-verify-then-delete-later flow left exactly that race open.
+   */
+  private static readonly CONSUME_PASSWORD_OTP_SCRIPT = `
+local stored = redis.call('GET', KEYS[1])
+if not stored then return 'missing' end
+local attempts = tonumber(redis.call('GET', KEYS[2]) or '0')
+if attempts >= tonumber(ARGV[2]) then
+  redis.call('DEL', KEYS[1])
+  redis.call('DEL', KEYS[2])
+  return 'maxed'
+end
+if stored ~= ARGV[1] then
+  redis.call('INCR', KEYS[2])
+  redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
+  return 'incorrect'
+end
+redis.call('DEL', KEYS[1])
+redis.call('DEL', KEYS[2])
+return 'ok'`;
+
+  private async consumePasswordOtp(
+    email: string,
+    otpCode: string,
+    t: (typeof locales)['vi'],
+  ): Promise<void> {
+    const { otpKey, attemptKey } = this.passwordOtpKeys(email);
+    const result = String(
+      await this.redis.eval(AuthService.CONSUME_PASSWORD_OTP_SCRIPT, [otpKey, attemptKey], [
+        otpCode,
+        '5',
+        '300',
+      ]),
+    );
+    switch (result) {
+      case 'ok':
+        return;
+      case 'missing':
+        throw new BadRequestException(t.auth.otpExpiredOrNotFound);
+      case 'maxed':
+        throw new BadRequestException(t.auth.otpMaxAttemptsExceeded);
+      default:
+        throw new BadRequestException(t.auth.otpIncorrect);
+    }
+  }
+
+  /**
+   * Issue #247: sends the password step-up OTP to the signed-in user's email.
+   * Authenticated by definition, so no anti-enumeration handling is needed.
+   */
+  async requestPasswordOtp(
+    userId: string,
+    locale: Locale = 'vi',
+  ): Promise<{ message: string }> {
+    const t = locales[locale] || locales.vi;
+    if (!this.mailService.isConfigured()) {
+      throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true },
+    });
+
+    if (!user || user.deletedAt) {
+      throw new BadRequestException(t.auth.userNotFound);
+    }
+
+    const { otpKey, attemptKey, cooldownKey } = this.passwordOtpKeys(user.email);
+    if (await this.redis.get(cooldownKey)) {
+      throw new BadRequestException(t.auth.resendCooldown);
+    }
+
+    const otp = this.generateNumericOtp();
+    await this.redis.set(otpKey, otp, 300); // 5 mins
+    await this.redis.del(attemptKey); // Reset attempts
+    await this.redis.set(cooldownKey, '1', 60); // 60s cooldown
+
+    const delivered = await this.mailService.sendPasswordResetOtp(
+      user.email,
+      otp,
+      user.profile?.displayName,
+      locale,
+    );
+    if (!delivered) {
+      throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
+    }
+
+    return { message: t.auth.passwordOtpSent };
+  }
+
+  /**
+   * Issue #247: sets a first password for an account that has none (Google
+   * sign-in). Gated by the email OTP step-up; revokes other sessions like
+   * changePassword does.
+   */
+  async setPassword(
+    userId: string,
+    dto: SetPasswordDto,
+    currentRefreshToken?: string,
+    locale: Locale = 'vi',
+  ): Promise<{ message: string }> {
+    const t = locales[locale] || locales.vi;
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user || user.deletedAt) {
+      throw new BadRequestException(t.auth.userNotFound);
+    }
+
+    if (user.passwordHash) {
+      throw new BadRequestException(t.auth.passwordAlreadySet);
+    }
+
+    await this.consumePasswordOtp(user.email, dto.otpCode, t);
+
+    const newPasswordHash = await this.hashPassword(dto.newPassword);
+    const currentHash = currentRefreshToken ? this.hashToken(currentRefreshToken) : null;
+
+    await this.prisma.$transaction(async (tx) => {
+      // The "no password yet" condition is enforced again at write time
+      // inside the transaction (PR #256 review): the conditional update
+      // only matches while passwordHash is still null, so a concurrent
+      // request that set a password first makes this write a no-op and
+      // the whole transaction rolls back instead of overwriting it.
+      const updated = await tx.user.updateMany({
+        where: { id: userId, passwordHash: null },
+        data: { passwordHash: newPasswordHash },
+      });
+      if (updated.count !== 1) {
+        throw new BadRequestException(t.auth.passwordAlreadySet);
+      }
+
+      await tx.refreshToken.updateMany({
+        where: {
+          userId,
+          isRevoked: false,
+          ...(currentHash ? { tokenHash: { not: currentHash } } : {}),
+        },
+        data: { isRevoked: true },
+      });
+    });
+
+    await markUserRevoked(this.redis, userId, Date.now());
+
+    return {
+      message: t.auth.setPasswordSuccess,
+    };
+  }
+
   /**
    * ACC-10: Đổi mật khẩu khi đã đăng nhập (Change password in Settings).
-   * Verifies current password, updates passwordHash, and revokes all other active sessions.
+   * Verifies current password plus the email OTP step-up (issue #247),
+   * updates passwordHash, and revokes all other active sessions.
    */
   async changePassword(
     userId: string,
@@ -622,6 +850,12 @@ export class AuthService {
     if (!user.passwordHash) {
       throw new BadRequestException(t.auth.invalidCredentials);
     }
+
+    // OTP step-up first (issue #247): a wrong/expired code must not leak
+    // whether the current password was correct. The code is consumed
+    // atomically here (PR #256 review), so a mistyped current password
+    // means requesting a fresh code — each password guess costs an OTP.
+    await this.consumePasswordOtp(user.email, dto.otpCode, t);
 
     const isCurrentPasswordValid = await this.comparePassword(
       dto.currentPassword,
@@ -655,6 +889,8 @@ export class AuthService {
         data: { isRevoked: true },
       });
     });
+
+    await markUserRevoked(this.redis, userId, Date.now());
 
     return {
       message: t.auth.changePasswordSuccess,
@@ -728,6 +964,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         globalRole: user.globalRole as GlobalRole,
+        hasPassword: Boolean(user.passwordHash),
         profile: user.profile
           ? {
               ...user.profile,
@@ -905,22 +1142,43 @@ export class AuthService {
       return { deviceType: 'UNKNOWN', browser: 'Unknown Browser', os: 'Unknown OS' };
     }
     const ua = userAgent.toLowerCase();
+    const isNativeIos = ua.includes('cfnetwork') || ua.includes('darwin');
+    const isNativeAndroid =
+      ua.includes('okhttp') || ua.includes('dalvik') || ua.includes('expo');
+    const isNativeApp =
+      ua.includes('circle mobile app') || isNativeIos || isNativeAndroid;
+
     let deviceType: 'MOBILE' | 'DESKTOP' | 'TABLET' | 'UNKNOWN' = 'DESKTOP';
     if (ua.includes('tablet') || ua.includes('ipad')) {
       deviceType = 'TABLET';
-    } else if (ua.includes('mobile') || ua.includes('iphone') || ua.includes('android')) {
+    } else if (
+      ua.includes('mobile') ||
+      ua.includes('iphone') ||
+      ua.includes('android') ||
+      isNativeApp
+    ) {
       deviceType = 'MOBILE';
     }
 
     let os = 'Unknown OS';
-    if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ios')) os = 'iOS';
-    else if (ua.includes('android')) os = 'Android';
-    else if (ua.includes('mac os') || ua.includes('macintosh')) os = 'macOS';
-    else if (ua.includes('windows')) os = 'Windows';
-    else if (ua.includes('linux')) os = 'Linux';
+    if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ios')) {
+      os = 'iOS';
+    } else if (isNativeIos) {
+      os = 'iOS App';
+    } else if (isNativeAndroid) {
+      os = 'Android App';
+    } else if (ua.includes('android')) {
+      os = 'Android';
+    } else if (ua.includes('mac os') || ua.includes('macintosh')) {
+      os = 'macOS';
+    } else if (ua.includes('windows')) {
+      os = 'Windows';
+    } else if (ua.includes('linux')) {
+      os = 'Linux';
+    }
 
     let browser = 'Unknown Browser';
-    if (ua.includes('circle mobile app') || ua.includes('expo') || ua.includes('okhttp') || ua.includes('cfnetwork')) {
+    if (isNativeApp) {
       browser = 'Circle Mobile App';
     } else if (ua.includes('edg/')) {
       browser = 'Edge';

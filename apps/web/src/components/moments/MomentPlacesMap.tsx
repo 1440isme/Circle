@@ -462,7 +462,7 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
           <button
             type="button"
             onClick={() => onViewClusterMoments(selectedCluster.moments)}
-            className="w-full py-2.5 rounded-2xl bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-dark-canvas text-xs font-bold hover:bg-circle-sage dark:hover:bg-circle-primary-hover transition-colors text-center"
+            className="w-full py-2.5 rounded-2xl bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas text-xs font-bold hover:bg-circle-sage dark:hover:bg-circle-primary-hover transition-colors text-center"
           >
             {t.moments.viewPhotosHere.replace('{count}', String(selectedCluster.count))}
           </button>

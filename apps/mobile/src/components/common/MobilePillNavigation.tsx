@@ -1,25 +1,56 @@
+import { useEffect, useState, type ComponentType } from 'react';
 import {
   Platform,
   StyleSheet,
   TouchableOpacity,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { BlurView } from 'expo-blur';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 
 const PILL_NAVIGATION_HEIGHT = 64;
+const PILL_WIDTH = 228;
+const ROW_PADDING_HORIZONTAL = 8;
+const INDICATOR_HEIGHT = 44;
+const INDICATOR_INSET = 3;
 
-const NativeGlassView = (() => {
+// Props accepted by expo-glass-effect's GlassView (SDK 58). Declaring the
+// component type explicitly keeps JSX usage type-checking even when the
+// optional native module's own typings are unavailable.
+export interface NativeGlassViewProps {
+  colorScheme?: 'auto' | 'light' | 'dark';
+  glassEffectStyle?: 'none' | 'clear' | 'regular';
+  isInteractive?: boolean;
+  pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only';
+  style?: StyleProp<ViewStyle>;
+}
+
+export type NativeGlassComponent = ComponentType<NativeGlassViewProps>;
+
+// Pure native Liquid Glass (iOS 26+) when the Expo glass module is present.
+// Null everywhere else: Android and older iOS render the same layout with
+// flat surfaces and no glass/blur effect.
+export const NativeGlassView = (() => {
   if (Platform.OS !== 'ios' || !requireOptionalNativeModule('ExpoGlassEffect')) return null;
 
   const glass = require('expo-glass-effect') as typeof import('expo-glass-effect');
   return glass.isLiquidGlassAvailable() && glass.isGlassEffectAPIAvailable()
     ? glass.GlassView
     : null;
-})();
+})() as NativeGlassComponent | null;
+
+export const isNativeGlassAvailable = NativeGlassView !== null;
 
 function getPillNavigationBottom(bottomInset: number, bottomOffset: number) {
   return Math.max(bottomInset + bottomOffset, Platform.OS === 'ios' ? 20 : 12);
@@ -52,6 +83,42 @@ export function MobilePillNavigation({
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
   const glassTheme = getGlassTheme(resolvedTheme === 'dark', uiStyle);
   const isGlass = uiStyle === 'glass';
+  // Local binding so TypeScript narrows the null check at JSX usage sites.
+  const GlassView = NativeGlassView;
+  const useNativeGlass = GlassView !== null;
+
+  const [rowWidth, setRowWidth] = useState(PILL_WIDTH - ROW_PADDING_HORIZONTAL * 2);
+  const slotWidth = items.length > 0 ? rowWidth / items.length : rowWidth;
+  const indicatorWidth = Math.max(slotWidth - INDICATOR_INSET * 2, 0);
+
+  // The sliding selection pill follows the active tab (primary action items
+  // keep their own solid button and never take the indicator).
+  const activeIndex = items.findIndex((item) => item.active && !item.primary);
+  const progress = useSharedValue(activeIndex >= 0 ? activeIndex : 0);
+  const indicatorOpacity = useSharedValue(activeIndex >= 0 ? 1 : 0);
+
+  useEffect(() => {
+    if (activeIndex >= 0) {
+      progress.value = withSpring(activeIndex, {
+        damping: 28,
+        stiffness: 360,
+        mass: 0.8,
+      });
+      indicatorOpacity.value = withTiming(1, { duration: 160 });
+    } else {
+      indicatorOpacity.value = withTiming(0, { duration: 160 });
+    }
+  }, [activeIndex, indicatorOpacity, progress]);
+
+  const indicatorAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: indicatorOpacity.value,
+    transform: [
+      {
+        translateX:
+          ROW_PADDING_HORIZONTAL + INDICATOR_INSET + progress.value * slotWidth,
+      },
+    ],
+  }));
 
   return (
     <View
@@ -64,22 +131,25 @@ export function MobilePillNavigation({
       <View
         style={[
           styles.pill,
-          !NativeGlassView && {
+          !useNativeGlass && {
             borderWidth: StyleSheet.hairlineWidth,
-            backgroundColor: isGlass ? glassTheme.colors.glassBg : colors.surface,
+            backgroundColor:
+              Platform.OS === 'ios' && isGlass
+                ? glassTheme.colors.glassBg
+                : colors.surface,
             borderColor: isGlass ? glassTheme.colors.glassBorder : colors.hairline,
           },
           { shadowColor: colors.text },
         ]}
       >
-        {NativeGlassView ? (
-          <NativeGlassView
+        {GlassView ? (
+          <GlassView
             colorScheme={resolvedTheme}
             glassEffectStyle="regular"
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, styles.glassSurface]}
           />
-        ) : isGlass ? (
+        ) : Platform.OS === 'ios' && isGlass ? (
           <BlurView
             intensity={glassTheme.blur.intensity}
             tint={glassTheme.blur.tint}
@@ -87,7 +157,39 @@ export function MobilePillNavigation({
             style={StyleSheet.absoluteFill}
           />
         ) : null}
-        <View style={styles.itemsRow}>
+
+        {/* Sliding selection indicator: a native Liquid Glass capsule on
+            iOS 26+, a flat tint capsule with the same motion elsewhere. */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.indicator,
+            { width: indicatorWidth },
+            !useNativeGlass && {
+              backgroundColor: colors.wash,
+              borderColor: colors.hairline,
+              borderWidth: StyleSheet.hairlineWidth,
+            },
+            indicatorAnimatedStyle,
+          ]}
+        >
+          {GlassView ? (
+            <GlassView
+              colorScheme={resolvedTheme}
+              glassEffectStyle="regular"
+              isInteractive
+              style={styles.indicatorGlass}
+            />
+          ) : null}
+        </Animated.View>
+
+        <View
+          style={styles.itemsRow}
+          onLayout={(event) => {
+            const width = event.nativeEvent.layout.width;
+            if (width > 0) setRowWidth(width);
+          }}
+        >
           {items.map(({ key, accessibilityLabel, Icon, onPress, active, primary }) => (
             <TouchableOpacity
               key={key}
@@ -101,11 +203,6 @@ export function MobilePillNavigation({
               <View
                 style={[
                   styles.iconSurface,
-                  active && !primary && {
-                    backgroundColor: colors.wash,
-                    borderColor: colors.hairline,
-                    borderWidth: StyleSheet.hairlineWidth,
-                  },
                   primary && { backgroundColor: colors.primary },
                 ]}
               >
@@ -132,7 +229,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pill: {
-    width: 228,
+    width: PILL_WIDTH,
     height: PILL_NAVIGATION_HEIGHT,
     borderRadius: 32,
     overflow: 'hidden',
@@ -144,11 +241,23 @@ const styles = StyleSheet.create({
   glassSurface: {
     borderRadius: 32,
   },
+  indicator: {
+    position: 'absolute',
+    top: (PILL_NAVIGATION_HEIGHT - INDICATOR_HEIGHT) / 2,
+    left: 0,
+    height: INDICATOR_HEIGHT,
+    borderRadius: INDICATOR_HEIGHT / 2,
+    overflow: 'hidden',
+  },
+  indicatorGlass: {
+    flex: 1,
+    borderRadius: INDICATOR_HEIGHT / 2,
+  },
   itemsRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: ROW_PADDING_HORIZONTAL,
   },
   item: {
     flex: 1,

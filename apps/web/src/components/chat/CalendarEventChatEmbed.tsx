@@ -17,8 +17,9 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  Sparkles,
 } from 'lucide-react';
-import { CalendarEventMessagePayload, EventRsvpStatus } from '@circle/types';
+import { CalendarEventMessagePayload, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';
 import {
@@ -38,7 +39,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
-  formatCollabActivityLog, getUiExt } from '@circle/shared';
+  formatCollabActivityLog, sortCollabActivityNewestFirst, getUiExt } from '@circle/shared';
 
 export interface CalendarEventChatEmbedProps {
   eventData: CalendarEventMessagePayload;
@@ -273,9 +274,9 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
 
   const isCancelled = Boolean(eventData.isCancelled || eventData.action === 'CANCELLED' || eventData.action === 'DELETED');
   const isStarted = new Date(eventData.startTime) <= new Date();
-  const isEnded = Boolean(eventData.endTime && new Date(eventData.endTime).getTime() < Date.now());
+  const isEnded = (eventData.endTime ? new Date(eventData.endTime).getTime() : new Date(eventData.startTime).getTime()) <= Date.now();
   const isHappeningNow = !isCancelled && !isEnded && isStarted;
-  const isLocked = isStarted || isCancelled;
+  const isLocked = isEnded || isCancelled;
 
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
 
@@ -367,7 +368,11 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
         rsvpStatus: status,
       });
 
-      await rsvpMutation.mutateAsync({ eventId: eventData.eventId, status });
+      await rsvpMutation.mutateAsync({
+        eventId: eventData.eventId,
+        status,
+        occurrenceDate: formatDateKey(startDate),
+      });
     } catch (err) {
       console.error('Failed to update RSVP:', err);
     }
@@ -482,20 +487,23 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
   // with payload fallback for legacy messages. The newest RSVP is already
   // narrated by the system line below, so its duplicate is dropped.
   const serverActivityLogs = useMemo(() => {
-    const entries = eventDetail?.activity ?? eventData.activity;
-    if (!entries) return null;
+    const rawEntries = eventDetail?.activity ?? eventData.activity;
+    if (!rawEntries) return null;
+    // Embedded payloads on saved cards can predate the newest-first
+    // ordering (issue #245); normalise at the read site before the
+    // first-match dedupe below.
+    const entries = sortCollabActivityNewestFirst(rawEntries);
     let visible = entries;
     if (lastAction.type === 'RSVP_UPDATED') {
-      const reversedIdx = [...entries]
-        .reverse()
-        .findIndex(
-          (entry) =>
-            entry.action === 'EVENT_RSVP' &&
-            (entry.detail as any)?.status === lastAction.rsvpStatus &&
-            (!lastAction.actorUserId || entry.actorUserId === lastAction.actorUserId),
-        );
-      if (reversedIdx !== -1) {
-        const dropIdx = entries.length - 1 - reversedIdx;
+      // Entries arrive newest-first (issue #245): the first match is the
+      // newest RSVP, which the system line below already narrates.
+      const dropIdx = entries.findIndex(
+        (entry) =>
+          entry.action === 'EVENT_RSVP' &&
+          (entry.detail as any)?.status === lastAction.rsvpStatus &&
+          (!lastAction.actorUserId || entry.actorUserId === lastAction.actorUserId),
+      );
+      if (dropIdx !== -1) {
         visible = entries.filter((_, idx) => idx !== dropIdx);
       }
     }
@@ -508,10 +516,10 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
   }, [eventDetail?.activity, eventData.activity, eventData.eventTitle, lastAction, currentUserId, t, locale]);
 
   const eventLogs = [
-    ...(serverActivityLogs ?? visibleRsvpLogs),
     { id: 'latest-event-activity', text: systemMessageText },
+    ...(serverActivityLogs ?? visibleRsvpLogs),
   ];
-  const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(-1);
+  const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(0, 1);
 
   // Secondary event activity is already recorded in the event card footer.
   const showCard =
@@ -569,6 +577,15 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
   return (
     <div className="w-full max-w-sm mx-auto transition-all select-text">
       <ChatActivityCard
+        icon={
+          (eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.REMINDER ? (
+            <Bell className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+          ) : (eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.ANNIVERSARY ? (
+            <Sparkles className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+          ) : (
+            <CalendarDays className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+          )
+        }
         title={eventData.eventTitle || t.collab.calendarEventFallback}
         status={eventStatus}
         footer={activityLogs}
@@ -578,7 +595,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
         <div className="pb-3 space-y-2">
           {/* Thời gian */}
           <div className="flex items-center gap-2 text-xs text-circle-charcoal dark:text-circle-dark-text bg-white/70 dark:bg-circle-dark-surface/70 rounded-2xl p-2.5 border border-circle-hairline/60 dark:border-circle-dark-hairline/60">
-            <Clock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <Clock className="w-4 h-4 text-circle-success dark:text-circle-dark-success shrink-0" />
             <span className="font-semibold text-xs leading-tight">
               {isSameDay ? (
                 `${startTimeStr}${endTimeStr ? ` – ${endTimeStr}` : ''} • ${weekdayStr}, ${formatDateOnly(startDate)}`
@@ -591,7 +608,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           {/* Địa điểm nếu có */}
           {eventData.location && (
             <div className="flex items-center gap-2 text-xs text-circle-charcoal dark:text-circle-dark-text bg-white/70 dark:bg-circle-dark-surface/70 rounded-2xl p-2.5 border border-circle-hairline/60 dark:border-circle-dark-hairline/60">
-              <MapPin className="w-4 h-4 text-rose-500 shrink-0" />
+              <MapPin className="w-4 h-4 text-circle-danger shrink-0" />
               <div className="min-w-0 flex-1 font-semibold text-xs leading-tight truncate">
                 <EventLocationDisplay
                   location={eventData.location}
@@ -605,7 +622,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           {/* Lặp lại nếu có */}
           {isRecurring && recurrenceSummaryText && (
             <div className="flex items-center gap-2 text-xs text-circle-charcoal dark:text-circle-dark-text bg-white/70 dark:bg-circle-dark-surface/70 rounded-2xl p-2 border border-circle-hairline/60 dark:border-circle-dark-hairline/60">
-              <Repeat className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <Repeat className="w-3.5 h-3.5 text-circle-success dark:text-circle-dark-success shrink-0" />
               <span className="font-medium text-[11px] leading-tight truncate">{recurrenceSummaryText}</span>
             </div>
           )}
@@ -619,8 +636,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           )}
         </div>
 
-        {/* Stack of Participants Avatars */}
-        {yesUsers.length > 0 && (
+        {/* Stack of Participants Avatars (Only for EVENT) */}
+        {(eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && yesUsers.length > 0 && (
           <div className="flex items-center gap-1.5 pb-3">
             <div className="flex -space-x-2 overflow-hidden py-1">
               {yesUsers.slice(0, 5).map((p, idx) => (
@@ -642,8 +659,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           </div>
         )}
 
-        {/* Quick RSVP 3-Option Buttons */}
-        {!isCancelled && !isStarted && (
+        {/* Quick RSVP 3-Option Buttons (Only for EVENT) */}
+        {(eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && !isCancelled && !isEnded && (
           <div className="grid grid-cols-3 gap-1.5 pb-3">
             <button
               type="button"
@@ -651,8 +668,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               onClick={() => handleVoteOptionClick(EventRsvpStatus.YES)}
               className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.YES
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline hover:bg-emerald-50 dark:hover:bg-emerald-950/20'
+                  ? 'bg-circle-primary text-circle-charcoal shadow-xs'
+                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline hover:bg-circle-success dark:hover:bg-circle-success/20'
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" />
@@ -665,8 +682,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               onClick={() => handleVoteOptionClick(EventRsvpStatus.MAYBE)}
               className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.MAYBE
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline hover:bg-amber-50 dark:hover:bg-amber-950/20'
+                  ? 'bg-circle-warning text-white shadow-xs'
+                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline hover:bg-circle-warning dark:hover:bg-circle-warning/20'
               }`}
             >
               <HelpCircle className="h-3.5 w-3.5 shrink-0" />
@@ -679,8 +696,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               onClick={() => handleVoteOptionClick(EventRsvpStatus.NO)}
               className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.NO
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline hover:bg-rose-50 dark:hover:bg-rose-950/20'
+                  ? 'bg-circle-danger text-white shadow-xs'
+                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline hover:bg-circle-danger dark:hover:bg-circle-danger/20'
               }`}
             >
               <X className="h-3.5 w-3.5 shrink-0" />

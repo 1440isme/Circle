@@ -49,7 +49,10 @@ export function useRetryMomentProcessingMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: momentApi.retryProcessing,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.feed() });
+      queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
+    },
   });
 }
 
@@ -60,17 +63,22 @@ export function useCreateMomentMutation() {
     mutationFn: momentApi.create,
     onSuccess: (moment, input) => {
       if (moment.processingStatus && moment.processingStatus !== 'READY') {
-        queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+        queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
+        for (const circleId of input.circleIds) {
+          queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.circle(circleId) });
+        }
         return;
       }
+      const prependMoment = (data?: InfiniteData<MomentPage<MomentEntity>>) => {
+        if (!data?.pages.length || data.pages.some((page) => page.items.some(({ id }) => id === moment.id))) return data;
+        const [firstPage, ...laterPages] = data.pages;
+        return { ...data, pages: [{ ...firstPage, items: [moment, ...firstPage.items] }, ...laterPages] };
+      };
       for (const circleId of input.circleIds) {
-        queryClient.setQueryData<InfiniteData<MomentPage<MomentEntity>>>(MOMENT_KEYS.circle(circleId), (data) => {
-          if (!data?.pages.length || data.pages.some((page) => page.items.some(({ id }) => id === moment.id))) return data;
-          const [firstPage, ...laterPages] = data.pages;
-          return { ...data, pages: [{ ...firstPage, items: [moment, ...firstPage.items] }, ...laterPages] };
-        });
+        queryClient.setQueryData<InfiniteData<MomentPage<MomentEntity>>>(MOMENT_KEYS.circle(circleId), prependMoment);
       }
-      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+      queryClient.setQueryData<InfiniteData<MomentPage<MomentEntity>>>(MOMENT_KEYS.feed(), prependMoment);
+      queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
     },
   });
 }
@@ -99,7 +107,6 @@ export function useDeleteMomentMutation() {
       queryClient.setQueriesData<InfiniteData<MomentPage<MomentEntity>>>({ queryKey: MOMENT_KEYS.all }, (data) =>
         data && { ...data, pages: data.pages.map((page) => ({ ...page, items: page.items.filter(({ id }) => id !== momentId) })) },
       );
-      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     },
   });
 }

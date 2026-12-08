@@ -5,7 +5,7 @@ import { X, Loader2, Check, Search, History } from 'lucide-react';
 import { PublicUserEntity } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuth } from '../../context/AuthContext';
-import { searchPublicUsersApi } from '../../lib/auth';
+import { apiRequest } from '../../lib/api';
 import { Avatar } from '../ui/Avatar';
 
 const getRecentSearchesKey = (userId?: string) =>
@@ -76,11 +76,18 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
   const [recentUsers, setRecentUsers] = useState<PublicUserEntity[]>([]);
 
   const searchTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const searchRequestSeqRef = useRef(0);
 
   useEffect(() => {
     if (isOpen) {
       setRecentUsers(getLocalRecentSearches(user?.id));
     } else {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      searchRequestSeqRef.current += 1;
       setFriendSearch('');
       setSearchResults([]);
       setIsSearching(false);
@@ -89,30 +96,55 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
 
   useEffect(() => {
     const query = friendSearch.trim();
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+
     if (!query) {
+      searchRequestSeqRef.current += 1;
       setSearchResults([]);
       setIsSearching(false);
       return;
     }
 
     setIsSearching(true);
-    if (searchTimerRef.current) {
-      clearTimeout(searchTimerRef.current);
-    }
+    const requestSeq = ++searchRequestSeqRef.current;
 
     searchTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
       try {
-        const results = await searchPublicUsersApi(query);
-        setSearchResults(results || []);
-      } catch {
+        const res = await apiRequest<PublicUserEntity[]>(
+          `/auth/users/search?q=${encodeURIComponent(query)}`,
+          { method: 'GET', signal: controller.signal },
+        );
+        if (requestSeq !== searchRequestSeqRef.current) return;
+        setSearchResults(res.data || []);
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || controller.signal.aborted) return;
+        if (requestSeq !== searchRequestSeqRef.current) return;
         setSearchResults([]);
       } finally {
-        setIsSearching(false);
+        if (requestSeq === searchRequestSeqRef.current) {
+          setIsSearching(false);
+        }
       }
     }, 250);
 
     return () => {
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+      if (searchTimerRef.current) {
+        clearTimeout(searchTimerRef.current);
+        searchTimerRef.current = null;
+      }
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
     };
   }, [friendSearch]);
 
@@ -181,7 +213,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
               <button
                 type="button"
                 onClick={() => handleRemoveSelected(selected.id)}
-                className="text-circle-slate dark:text-circle-dark-muted hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                className="text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger dark:hover:text-circle-danger transition-colors"
                 aria-label={t.common.delete}
               >
                 <X className="h-3 w-3" />
@@ -253,7 +285,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                   <div
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                       isSelected
-                        ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-white dark:text-circle-charcoal'
+                        ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal'
                         : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface'
                     }`}
                   >
@@ -273,7 +305,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
               <button
                 type="button"
                 onClick={handleClearAllRecent}
-                className="text-[10px] hover:text-rose-500 transition-colors"
+                className="text-[10px] hover:text-circle-danger transition-colors"
               >
                 {t.circle.clearRecentSearches}
               </button>
@@ -306,7 +338,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                     <button
                       type="button"
                       onClick={(e) => handleRemoveRecent(e, candidate.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-circle-slate dark:text-circle-dark-muted hover:text-rose-500 transition-all"
+                      className="opacity-0 group-hover:opacity-100 p-1 text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger transition-all"
                       title={t.common.delete}
                       aria-label={t.common.delete}
                     >
@@ -315,7 +347,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                     <div
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                         isSelected
-                          ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-white dark:text-circle-charcoal'
+                          ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal'
                           : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface'
                       }`}
                     >

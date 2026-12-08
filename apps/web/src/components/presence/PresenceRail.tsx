@@ -23,9 +23,11 @@ import {
   Settings,
   Crown,
   Sparkles,
+  Bell,
   Vote,
   CheckCircle2,
 } from 'lucide-react';
+import { CalendarEventType } from '@circle/types';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -55,12 +57,32 @@ export const PresenceRail: React.FC = () => {
   const setTargetCalendarEvent = useCircleStore((s) => s.setTargetCalendarEvent);
   const setTargetLocationCoords = useCircleStore((s) => s.setTargetLocationCoords);
   const setTargetPollId = useCircleStore((s) => s.setTargetPollId);
-  const { data: activeCall } = useActiveCallQuery(activeCircle?.id || null);
+  const [isRailVisible, setIsRailVisible] = React.useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsRailVisible(mql.matches);
+    sync();
+    mql.addEventListener('change', sync);
+    return () => mql.removeEventListener('change', sync);
+  }, []);
+
+  const gatedCircleId = isRailVisible ? activeCircle?.id || null : null;
+
+  const { data: activeCall } = useActiveCallQuery(gatedCircleId, { enabled: isRailVisible });
   const initiateCallMutation = useInitiateCallMutation();
   const joinCallMutation = useJoinCallMutation();
-  const { data: calendarEvents = [] } = useCalendarEventsQuery(activeCircle?.id || null);
-  const { data: activeLocations = [] } = useLiveLocationsQuery(activeCircle?.id || null);
-  const { data: polls = [] } = usePollsQuery(activeCircle?.id || null);
+  const { data: calendarEvents = [] } = useCalendarEventsQuery(
+    gatedCircleId,
+    undefined,
+    undefined,
+    { enabled: isRailVisible },
+  );
+  const { data: activeLocations = [] } = useLiveLocationsQuery(gatedCircleId, {
+    enabled: isRailVisible,
+  });
+  const { data: polls = [] } = usePollsQuery(gatedCircleId, { enabled: isRailVisible });
   const queryClient = useQueryClient();
 
   const activePolls = React.useMemo(() => {
@@ -120,7 +142,7 @@ export const PresenceRail: React.FC = () => {
 
   const handleJoinActiveCall = () => {
     if (!activeCall) return;
-    joinCallMutation.mutate({ callSessionId: activeCall.id });
+    joinCallMutation.mutate({ callSessionId: activeCall.id, circleId: activeCircle?.id });
     setActiveCallStageSession(activeCall);
   };
 
@@ -155,8 +177,8 @@ export const PresenceRail: React.FC = () => {
   const activeParticipants = (activeCall?.participants || []).filter((p: any) => !p.leftAt);
 
   const [isMembersExpanded, setIsMembersExpanded] = React.useState(false);
-  const { data: members = [] } = useCircleMembersQuery(activeCircle?.id || null);
-  const { isUserOnline, onlineCount } = useCirclePresence(activeCircle?.id || null);
+  const { data: members = [] } = useCircleMembersQuery(gatedCircleId, { enabled: isRailVisible });
+  const { isUserOnline, onlineCount } = useCirclePresence(gatedCircleId);
 
   const effectiveOnlineCount = React.useMemo(() => {
     const activeMembersOnline = members.filter(
@@ -194,8 +216,8 @@ export const PresenceRail: React.FC = () => {
   const isOwner = currentMember?.role === MemberRole.OWNER;
 
   const { data: joinRequests = [] } = useCircleJoinRequestsQuery(
-    activeCircle?.id || null,
-    isOwner,
+    gatedCircleId,
+    isRailVisible && isOwner,
   );
 
   const displayName = user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;
@@ -219,8 +241,8 @@ export const PresenceRail: React.FC = () => {
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-circle-success dark:text-circle-dark-success bg-circle-success dark:bg-circle-dark-success/40 px-2 py-0.5 rounded-full">
+                <span className="h-1.5 w-1.5 rounded-full bg-circle-primary animate-pulse" />
                 <span>{effectiveOnlineCount} {t.presence.online}</span>
               </span>
               <button
@@ -259,7 +281,7 @@ export const PresenceRail: React.FC = () => {
                       />
                       <span
                         className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-white dark:ring-circle-dark-surface ${
-                          isOnline ? 'bg-emerald-500' : 'bg-circle-slate/40 dark:bg-circle-dark-muted/40'
+                          isOnline ? 'bg-circle-primary' : 'bg-circle-slate/40 dark:bg-circle-dark-muted/40'
                         }`}
                       />
                     </div>
@@ -270,7 +292,7 @@ export const PresenceRail: React.FC = () => {
 
                   {m.role === MemberRole.OWNER && (
                     <span title={t.circle.memberRoleOwner} className="shrink-0 flex items-center">
-                      <Crown className="h-3.5 w-3.5 text-amber-500" />
+                      <Crown className="h-3.5 w-3.5 text-circle-warning" />
                     </span>
                   )}
                 </div>
@@ -340,8 +362,8 @@ export const PresenceRail: React.FC = () => {
             </span>
           </div>
           {activeCall && (
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-circle-success/10 text-circle-success dark:text-circle-dark-success border border-circle-success/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-circle-primary animate-pulse" />
               <span>LIVE</span>
             </span>
           )}
@@ -472,8 +494,11 @@ export const PresenceRail: React.FC = () => {
 
           <div className="space-y-1.5">
             {upcomingEvents.map((ev: any) => {
+              const evType = (ev.eventType || CalendarEventType.EVENT) as CalendarEventType;
               const start = new Date(ev.startTime);
-              const yesCount = ev.rsvps?.filter((r: any) => r.status === 'YES').length || 0;
+              const yesCount = evType === CalendarEventType.EVENT
+                ? ev.rsvps?.filter((r: any) => r.status === 'YES').length || 0
+                : 0;
               return (
                 <div
                   key={ev.id}
@@ -484,7 +509,13 @@ export const PresenceRail: React.FC = () => {
                   }}
                   className="rounded-xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 p-2.5 hover:border-circle-primary/50 transition-all cursor-pointer group flex items-start gap-2.5"
                 >
-                  <CalendarDays className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
+                  {evType === CalendarEventType.REMINDER ? (
+                    <Bell className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
+                  ) : evType === CalendarEventType.ANNIVERSARY ? (
+                    <Sparkles className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
+                  ) : (
+                    <CalendarDays className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
+                  )}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-sage dark:group-hover:text-circle-primary truncate">

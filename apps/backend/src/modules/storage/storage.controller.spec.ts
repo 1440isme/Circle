@@ -32,6 +32,10 @@ describe('StorageController', () => {
       }),
       resolveMomentMedia: jest.fn().mockResolvedValue('https://ik.example.com/signed.jpg'),
       getDeliveryUrl: jest.fn().mockResolvedValue('https://ik.example.com/att.jpg'),
+      resolveMediaUrl: jest.fn().mockResolvedValue('https://ik.example.com/tr:w-200,q-75/att.jpg'),
+      resolveMediaBatch: jest.fn().mockResolvedValue({
+        '/api/v1/storage/circle-attachments/c1/a.jpg': 'https://ik.example.com/tr:w-200,q-75/a.jpg',
+      }),
     };
     cloudinaryVideo = {
       enabled: false,
@@ -91,8 +95,25 @@ describe('StorageController', () => {
 
   it('resolves moment delivery and circle attachment URLs', async () => {
     await expect(ctrl.getMomentDelivery('u1', 'c1', 123 as any)).rejects.toThrow(BadRequestException);
-    expect((await ctrl.getMomentDelivery('u1', 'c1', 'photo.jpg', 'en')).data.url).toBe('https://ik.example.com/signed.jpg');
-    expect((await ctrl.getCircleAttachment('u1', 'c1', 'obj.jpg', 'en')).data.url).toBe('https://ik.example.com/att.jpg');
+    expect((await ctrl.getMomentDelivery('u1', 'c1', 'photo.jpg', undefined, undefined, 'en')).data.url).toBe('https://ik.example.com/signed.jpg');
+    expect((await ctrl.getCircleAttachment('u1', 'c1', 'obj.jpg', 'thumb', 'en')).data.url).toBe('https://ik.example.com/att.jpg');
+    expect(imageKit.getDeliveryUrl).toHaveBeenCalledWith('u1', 'c1', 'obj.jpg', 'en', 'thumb');
+  });
+
+  it('resolves single and batch media URLs with variant support (D5/F1)', async () => {
+    await expect(ctrl.resolveMedia('u1', '', 'thumb')).rejects.toThrow(BadRequestException);
+    const single = await ctrl.resolveMedia('u1', '/api/v1/storage/circle-attachments/c1/a.jpg', 'thumb', 'c1', 'en');
+    expect(single.data.url).toBe('https://ik.example.com/tr:w-200,q-75/att.jpg');
+
+    await expect(ctrl.resolveMediaBatch('u1', { urls: 'bad' as any })).rejects.toThrow(BadRequestException);
+    const batch = await ctrl.resolveMediaBatch('u1', {
+      urls: ['/api/v1/storage/circle-attachments/c1/a.jpg'],
+      variant: 'thumb',
+      circleId: 'c1',
+    }, 'en');
+    expect(batch.data.resolved['/api/v1/storage/circle-attachments/c1/a.jpg']).toBe(
+      'https://ik.example.com/tr:w-200,q-75/a.jpg',
+    );
   });
 
   it('serves raw local media with HEAD, Range, invalid Range, and attachment disposition', async () => {

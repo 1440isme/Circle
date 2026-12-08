@@ -250,13 +250,13 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
 
         {/* Success / Error Notification */}
         {successMessage && (
-          <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 animate-fadeIn">
+          <div className="mt-4 flex items-center gap-2 rounded-lg border border-circle-success/30 bg-circle-success/10 px-3.5 py-2 text-xs font-semibold text-circle-success dark:text-circle-dark-success animate-fadeIn">
             <Check className="h-4 w-4 shrink-0" />
             <span>{successMessage}</span>
           </div>
         )}
         {errorMessage && (
-          <div className="mt-4 flex items-center gap-2 rounded-lg border border-circle-coral/30 bg-circle-coral/10 px-3.5 py-2 text-xs font-semibold text-circle-coral dark:text-rose-400 animate-fadeIn">
+          <div className="mt-4 flex items-center gap-2 rounded-lg border border-circle-coral/30 bg-circle-coral/10 px-3.5 py-2 text-xs font-semibold text-circle-coral dark:text-circle-dark-danger animate-fadeIn">
             <X className="h-4 w-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
@@ -279,7 +279,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               <button
                 type="button"
                 onClick={() => setMode('avatar')}
-                className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal shadow-sm hover:scale-110 transition-transform"
+                className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal shadow-sm hover:scale-110 transition-transform"
                 title={t.auth.changeAvatar}
               >
                 <Camera className="h-3.5 w-3.5" />
@@ -319,7 +319,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               <button
                 type="button"
                 onClick={() => setMode('edit')}
-                className="flex items-center justify-center gap-2 w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-2.5 text-xs font-bold text-white dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs"
+                className="flex items-center justify-center gap-2 w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-2.5 text-xs font-bold text-circle-charcoal dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs"
               >
                 <Pencil className="h-3.5 w-3.5" />
                 <span>{t.auth.editProfile}</span>
@@ -378,7 +378,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               <button
                 type="submit"
                 disabled={updateProfileMutation.isPending}
-                className="flex items-center gap-2 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-5 py-2 text-xs font-bold text-white dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs disabled:opacity-50"
+                className="flex items-center gap-2 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-5 py-2 text-xs font-bold text-circle-charcoal dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs disabled:opacity-50"
               >
                 {updateProfileMutation.isPending ? (
                   <>
@@ -426,7 +426,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
             {/* Tên hiển thị */}
             <div>
               <label className="block text-xs font-bold text-circle-charcoal dark:text-circle-dark-text mb-1">
-                {t.auth.displayName} <span className="text-circle-coral dark:text-rose-400">*</span>
+                {t.auth.displayName} <span className="text-circle-coral dark:text-circle-dark-danger">*</span>
               </label>
               <input
                 type="text"
@@ -487,7 +487,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               <button
                 type="submit"
                 disabled={updateProfileMutation.isPending}
-                className="flex items-center gap-2 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-5 py-2 text-xs font-bold text-white dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs disabled:opacity-50"
+                className="flex items-center gap-2 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-5 py-2 text-xs font-bold text-circle-charcoal dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs disabled:opacity-50"
               >
                 {updateProfileMutation.isPending ? (
                   <>

@@ -35,6 +35,7 @@ import {
   UpdatePlanningSheetInput,
   AddSheetColumnInput,
   UpdateSheetColumnInput,
+  ReorderSheetColumnsInput,
   AddSheetRowInput,
   UpdateSheetCellInput,
   LiveLocationEntity,
@@ -61,6 +62,7 @@ export const TOOLS_KEYS = {
   wheelFolders: (circleId: string) =>
     [...TOOLS_KEYS.all, circleId, 'wheels', 'folders'] as const,
   anonymous: (circleId: string) => [...TOOLS_KEYS.all, circleId, 'anonymous-posts'] as const,
+  calendarAll: (circleId: string) => [...TOOLS_KEYS.all, circleId, 'calendar'] as const,
   calendar: (circleId: string, month?: number, year?: number) =>
     [...TOOLS_KEYS.all, circleId, 'calendar', month, year] as const,
   upcomingCalendar: (circleId: string) =>
@@ -677,6 +679,8 @@ export function useCreateAnonymousPostMutation(circleId: string) {
 }
 
 export function useReactAnonymousPostMutation(circleId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = TOOLS_KEYS.anonymous(circleId);
   return useMutation({
     mutationFn: async ({ postId, emoji }: { postId: string; emoji: string }) => {
       const res = await apiRequest<AnonymousPostReactionResult>(`/circles/${circleId}/anonymous-posts/${postId}/react`, {
@@ -684,6 +688,65 @@ export function useReactAnonymousPostMutation(circleId: string) {
         body: JSON.stringify({ emoji }),
       });
       return res.data;
+    },
+    onMutate: async ({ postId, emoji }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<InfiniteData<AnonymousPostPage>>(queryKey);
+
+      queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (oldData) => {
+        if (!oldData) return oldData;
+        return {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({
+            ...page,
+            items: page.items.map((post) => {
+              if (post.id !== postId) return post;
+              const current = post.reactions ? [...post.reactions] : [];
+              const idx = current.findIndex((r) => r.emoji === emoji);
+              if (idx >= 0) {
+                const existing = current[idx];
+                const wasMe = Boolean(existing.userReacted);
+                const nextCount = existing.count + (wasMe ? -1 : 1);
+                if (nextCount <= 0) {
+                  current.splice(idx, 1);
+                } else {
+                  current[idx] = { ...existing, count: nextCount, userReacted: !wasMe };
+                }
+              } else {
+                current.push({ emoji, count: 1, userReacted: true });
+              }
+              return { ...post, reactions: current };
+            }),
+          })),
+        };
+      });
+
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(queryKey, context.previous);
+      }
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (oldData) => {
+        if (!oldData) return oldData;
+        return {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({
+            ...page,
+            items: page.items.map((post) =>
+              post.id === result.postId
+                ? {
+                    ...post,
+                    reactions: result.myReactions,
+                    reactors: result.reactors,
+                  }
+                : post,
+            ),
+          })),
+        };
+      });
     },
   });
 }
@@ -752,8 +815,8 @@ export function useCreateCalendarEventMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.all });
-      queryClient.invalidateQueries({ queryKey: ['chat'] });
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
@@ -778,8 +841,8 @@ export function useUpdateCalendarEventMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.all });
-      queryClient.invalidateQueries({ queryKey: ['chat'] });
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
@@ -797,8 +860,8 @@ export function useCancelCalendarEventMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.all });
-      queryClient.invalidateQueries({ queryKey: ['chat'] });
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
@@ -816,12 +879,15 @@ export function useDeleteCalendarEventMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.all });
-      queryClient.invalidateQueries({ queryKey: ['chat'] });
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
-export function useUpcomingCalendarEventsQuery(circleId: string | null) {
+export function useUpcomingCalendarEventsQuery(
+  circleId: string | null,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: TOOLS_KEYS.upcomingCalendar(circleId || ''),
     queryFn: async () => {
@@ -831,7 +897,7 @@ export function useUpcomingCalendarEventsQuery(circleId: string | null) {
       );
       return res.data;
     },
-    enabled: !!circleId,
+    enabled: !!circleId && (options?.enabled ?? true),
   });
 }
 
@@ -892,25 +958,90 @@ export function useShareCalendarEventToChatMutation(circleId: string) {
 }
 export function useRespondEventRsvpMutation(circleId: string) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   return useMutation({
     mutationFn: async ({
       eventId,
       status,
+      occurrenceDate,
     }: {
       eventId: string;
       status: EventRsvpStatus;
+      occurrenceDate?: string;
     }) => {
       const res = await apiRequest<CalendarEventRsvpEntity>(
         `/circles/${circleId}/calendar-events/${eventId}/rsvp`,
         {
           method: 'PUT',
-          body: JSON.stringify({ status }),
+          body: JSON.stringify({ status, occurrenceDate }),
         },
       );
       return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.all });
+    onMutate: async ({ eventId, status, occurrenceDate }) => {
+      const calendarPrefix = TOOLS_KEYS.calendarAll(circleId);
+      await queryClient.cancelQueries({ queryKey: calendarPrefix });
+      const previousEntries = queryClient.getQueriesData({ queryKey: calendarPrefix });
+
+      const patchEvent = (ev: CalendarEventEntity): CalendarEventEntity => {
+        if (ev.id !== eventId || !user?.id) return ev;
+        const existingRsvps = ev.rsvps ? [...ev.rsvps] : [];
+        const matchIdx = existingRsvps.findIndex(
+          (r: any) =>
+            (r.member?.userId === user.id || r.userId === user.id) &&
+            (occurrenceDate ? r.occurrenceDate === occurrenceDate : !r.occurrenceDate),
+        );
+        if (matchIdx >= 0) {
+          existingRsvps[matchIdx] = { ...existingRsvps[matchIdx], status };
+        } else {
+          existingRsvps.push({
+            id: `optimistic_rsvp_${user.id}`,
+            eventId,
+            memberId: user.id,
+            status,
+            ...(occurrenceDate ? { occurrenceDate } : {}),
+            member: {
+              id: user.id,
+              userId: user.id,
+              user: {
+                id: user.id,
+                email: user.email,
+                profile: user.profile
+                  ? {
+                      displayName: user.profile.displayName,
+                      avatarUrl: user.profile.avatarUrl,
+                    }
+                  : null,
+              },
+            },
+          } as unknown as CalendarEventRsvpEntity);
+        }
+        return { ...ev, rsvps: existingRsvps };
+      };
+
+      queryClient.setQueriesData({ queryKey: calendarPrefix }, (oldData: unknown) => {
+        if (Array.isArray(oldData)) {
+          return (oldData as CalendarEventEntity[]).map(patchEvent);
+        }
+        if (oldData && typeof oldData === 'object' && 'id' in (oldData as Record<string, unknown>)) {
+          return patchEvent(oldData as CalendarEventEntity);
+        }
+        return oldData;
+      });
+
+      return { previousEntries };
+    },
+    onError: (_err, _vars, context) => {
+      if (!context?.previousEntries) return;
+      for (const [key, data] of context.previousEntries) {
+        queryClient.setQueryData(key, data);
+      }
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      queryClient.invalidateQueries({
+        queryKey: TOOLS_KEYS.calendarEventDetail(circleId, variables.eventId),
+      });
     },
   });
 }
@@ -1041,6 +1172,7 @@ export function useAddSheetRowMutation(circleId: string, sheetId: string) {
 
 export function useUpdateSheetCellMutation(circleId: string, sheetId: string) {
   const queryClient = useQueryClient();
+  const detailKey = TOOLS_KEYS.planningSheetDetail(circleId, sheetId);
   return useMutation({
     mutationFn: async ({
       cellId,
@@ -1058,10 +1190,38 @@ export function useUpdateSheetCellMutation(circleId: string, sheetId: string) {
       );
       return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId),
+    onMutate: async ({ cellId, input }) => {
+      await queryClient.cancelQueries({ queryKey: detailKey });
+      const previous = queryClient.getQueryData<PlanningSheetEntity>(detailKey);
+
+      queryClient.setQueryData<PlanningSheetEntity>(detailKey, (oldSheet) => {
+        if (!oldSheet?.rows) return oldSheet;
+        return {
+          ...oldSheet,
+          rows: oldSheet.rows.map((row) => ({
+            ...row,
+            cells: row.cells?.map((cell) =>
+              cell.id === cellId
+                ? {
+                    ...cell,
+                    cellValue: input.cellValue ?? cell.cellValue,
+                    updatedAt: new Date().toISOString(),
+                  }
+                : cell,
+            ),
+          })),
+        };
       });
+
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(detailKey, context.previous);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: detailKey });
     },
   });
 }
@@ -1134,6 +1294,26 @@ export function useUpdateSheetColumnMutation(circleId: string, sheetId: string) 
   });
 }
 
+export function useReorderSheetColumnsMutation(circleId: string, sheetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: ReorderSheetColumnsInput) => {
+      const res = await apiRequest<PlanningSheetEntity>(
+        `/circles/${circleId}/planning-sheets/${sheetId}/columns/reorder`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        },
+      );
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId) });
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+    },
+  });
+}
+
 export function useDeleteSheetColumnMutation(circleId: string, sheetId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -1195,7 +1375,10 @@ export function useSharePlanningSheetMutation(circleId: string, sheetId: string)
 // 6. LIVE LOCATION SHARING HOOKS (UC19)
 // =============================================================================
 
-export function useLiveLocationsQuery(circleId: string | null) {
+export function useLiveLocationsQuery(
+  circleId: string | null,
+  options?: { enabled?: boolean; refetchInterval?: number | false },
+) {
   return useQuery({
     queryKey: TOOLS_KEYS.liveLocations(circleId || ''),
     queryFn: async () => {
@@ -1205,8 +1388,8 @@ export function useLiveLocationsQuery(circleId: string | null) {
       );
       return res.data;
     },
-    enabled: !!circleId,
-    refetchInterval: 10000, // background refresh every 10s
+    enabled: !!circleId && (options?.enabled ?? true),
+    refetchInterval: options?.refetchInterval ?? false,
   });
 }
 
@@ -1321,7 +1504,10 @@ export function useDeleteMeetingPointMutation(circleId: string) {
 // 7. GROUP POLL HOOKS (UC15)
 // =============================================================================
 
-export function usePollsQuery(circleId: string | null) {
+export function usePollsQuery(
+  circleId: string | null,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: TOOLS_KEYS.polls(circleId || ''),
     queryFn: async () => {
@@ -1329,7 +1515,7 @@ export function usePollsQuery(circleId: string | null) {
       const res = await apiRequest<GroupPollEntity[]>(`/circles/${circleId}/polls`);
       return res.data;
     },
-    enabled: !!circleId,
+    enabled: !!circleId && (options?.enabled ?? true),
   });
 }
 
@@ -1394,11 +1580,106 @@ export function useVotePollMutation(circleId: string) {
       );
       return res.data;
     },
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
-      queryClient.invalidateQueries({
-        queryKey: TOOLS_KEYS.pollDetail(circleId, variables.pollId),
-      });
+    onMutate: async ({ pollId, input }) => {
+      const listKey = TOOLS_KEYS.polls(circleId);
+      const detailKey = TOOLS_KEYS.pollDetail(circleId, pollId);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: listKey }),
+        queryClient.cancelQueries({ queryKey: detailKey }),
+      ]);
+      const previousList = queryClient.getQueryData<GroupPollEntity[]>(listKey);
+      const previousDetail = queryClient.getQueryData<GroupPollEntity | null>(detailKey);
+
+      const applyOptimisticVote = (poll: GroupPollEntity): GroupPollEntity => {
+        if (poll.id !== pollId) return poll;
+        const prevVotedIds = poll.userVotedOptionIds
+          ? [...poll.userVotedOptionIds]
+          : poll.userVotedOptionId
+            ? [poll.userVotedOptionId]
+            : [];
+        const requestedIds = input.optionIds?.length
+          ? input.optionIds
+          : input.optionId
+            ? [input.optionId]
+            : [];
+
+        let nextVotedIds: string[];
+        if (poll.isMultipleChoice) {
+          if (input.optionIds) {
+            nextVotedIds = [...input.optionIds];
+          } else if (input.optionId) {
+            nextVotedIds = prevVotedIds.includes(input.optionId)
+              ? prevVotedIds.filter((id) => id !== input.optionId)
+              : [...prevVotedIds, input.optionId];
+          } else {
+            nextVotedIds = prevVotedIds;
+          }
+        } else {
+          const targetId = requestedIds[0];
+          nextVotedIds = targetId
+            ? prevVotedIds.includes(targetId)
+              ? []
+              : [targetId]
+            : [];
+        }
+
+        const prevSet = new Set(prevVotedIds);
+        const nextSet = new Set(nextVotedIds);
+        let totalDelta = 0;
+
+        const nextOptions = poll.options.map((opt) => {
+          const wasVoted = prevSet.has(opt.id);
+          const isNowVoted = nextSet.has(opt.id);
+          if (wasVoted === isNowVoted) return opt;
+          const delta = isNowVoted ? 1 : -1;
+          totalDelta += delta;
+          return {
+            ...opt,
+            voteCount: Math.max(0, (opt.voteCount ?? 0) + delta),
+          };
+        });
+
+        return {
+          ...poll,
+          options: nextOptions,
+          totalVotes: Math.max(0, (poll.totalVotes ?? 0) + totalDelta),
+          userVotedOptionIds: nextVotedIds,
+          userVotedOptionId: nextVotedIds[0] ?? null,
+        };
+      };
+
+      queryClient.setQueryData<GroupPollEntity[]>(listKey, (old) =>
+        old ? old.map(applyOptimisticVote) : old,
+      );
+      queryClient.setQueryData<GroupPollEntity | null>(detailKey, (old) =>
+        old ? applyOptimisticVote(old) : old,
+      );
+
+      return { previousList, previousDetail };
+    },
+    onError: (_err, variables, context) => {
+      if (context?.previousList !== undefined) {
+        queryClient.setQueryData(TOOLS_KEYS.polls(circleId), context.previousList);
+      }
+      if (context?.previousDetail !== undefined) {
+        queryClient.setQueryData(
+          TOOLS_KEYS.pollDetail(circleId, variables.pollId),
+          context.previousDetail,
+        );
+      }
+    },
+    onSuccess: (updatedPoll, variables) => {
+      if (updatedPoll) {
+        queryClient.setQueryData(TOOLS_KEYS.pollDetail(circleId, variables.pollId), updatedPoll);
+        queryClient.setQueryData<GroupPollEntity[]>(TOOLS_KEYS.polls(circleId), (old) =>
+          old ? old.map((p) => (p.id === updatedPoll.id ? updatedPoll : p)) : old,
+        );
+      } else {
+        queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+        queryClient.invalidateQueries({
+          queryKey: TOOLS_KEYS.pollDetail(circleId, variables.pollId),
+        });
+      }
       // Instantly bump active poll card to latest position in open chat streams
       queryClient.setQueriesData({ queryKey: ['chat', 'messages'] }, (oldData: any) => {
         if (!oldData?.pages) return oldData;

@@ -26,6 +26,9 @@ import {
   verifyOtpApi,
   changePasswordApi,
   ChangePasswordPayload,
+  requestPasswordOtpApi,
+  setPasswordApi,
+  SetPasswordPayload,
 } from '../lib/auth';
 import { useAuthStore } from '../stores/auth.store';
 
@@ -176,6 +179,24 @@ export function useChangePasswordMutation() {
     mutationFn: (payload: ChangePasswordPayload) => changePasswordApi(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
+    },
+  });
+}
+
+export function useRequestPasswordOtpMutation() {
+  return useMutation({
+    mutationFn: () => requestPasswordOtpApi(),
+  });
+}
+
+export function useSetPasswordMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: SetPasswordPayload) => setPasswordApi(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
+      queryClient.invalidateQueries({ queryKey: AUTH_KEYS.me });
     },
   });
 }

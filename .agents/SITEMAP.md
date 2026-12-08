@@ -37,6 +37,8 @@
 | Feature | Description | Web Route | Test Status |
 |---|---|---|---|
 | Circle Chat Workspace | Real-time group messaging, attachments, and Circle-scoped channels | `/chat` | 🚧 WIP |
+| Voice Messages | Record, preview, and play voice messages with in-bubble waveform playback | `/chat` | ⚠️ Partial |
+| Video Attachments | Pick, preview, and play video attachments inline in chat | `/chat` | ⚠️ Partial |
 
 ### 4. 🛡️ Integrated Admin Dashboard (`/admin`)
 **Route:** `src/app/admin/`
@@ -106,6 +108,7 @@
 | Messages Tab | Circle group chat list and channel previews | `app/(tabs)/messages` | 🚧 WIP |
 | Profile Tab | User profile, preferences, settings | `app/(tabs)/profile` | 🚧 WIP |
 | Member Support | Submit requests, view replies, and review submitted reports | `app/support` | 🚧 WIP |
+| Voice Messages | Record and play voice messages inside the Circle group chat | `app/circle/[id]` | ⚠️ Partial |
 
 ### 3. 📞 Realtime Calling Stage
 **Screen Path:** `app/circle/[id]`

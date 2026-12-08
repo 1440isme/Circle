@@ -5,7 +5,7 @@ Proven engineering patterns discovered and established across the 19 weeks of de
 ---
 
 ## 1. Backend & Data Access
-- **Presigned URLs for Media:** Always generate presigned upload URLs on the backend (`apps/api`) so clients upload directly to Cloudflare R2, keeping large media blobs off API server memory.
+- **Presigned URLs for Media:** Always generate presigned upload URLs on the backend (`apps/backend`) so clients upload directly to the media provider (ImageKit), keeping large media blobs off API server memory.
 - **Index Guarding:** Always add database indexes on foreign keys (`userId`, `circleId`, `channelId`) and sorting timestamps (`createdAt desc`).
 - **Prisma Transactions:** Wrap multi-table write operations (e.g., creating a circle + assigning the creator as owner in membership table) inside `prisma.$transaction`.
 

@@ -100,7 +100,7 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
     if (!logs.length) return undefined;
     return (
       <div className="flex flex-col items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted">
-        {(isExpandedLogs ? logs : [logs[logs.length - 1]]).map((log) => (
+        {(isExpandedLogs ? logs : [logs[0]]).map((log) => (
           <div key={log.id} className="flex max-w-full items-center justify-center gap-1.5">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-circle-primary opacity-80" />
             <span className="truncate">{log.text}</span>
@@ -134,11 +134,11 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
   const getTemplateIcon = (tpl: string) => {
     switch (tpl) {
       case 'expense':
-        return <Wallet className="h-5 w-5 text-emerald-500" />;
+        return <Wallet className="h-5 w-5 text-circle-success" />;
       case 'packing':
-        return <Luggage className="h-5 w-5 text-amber-500" />;
+        return <Luggage className="h-5 w-5 text-circle-warning" />;
       case 'trip':
-        return <Compass className="h-5 w-5 text-sky-500" />;
+        return <Compass className="h-5 w-5 text-circle-info" />;
       case 'task':
         return <CheckSquare className="h-5 w-5 text-indigo-500" />;
       default:

@@ -91,6 +91,8 @@ export interface AuthUserData {
   email: string;
   globalRole: GlobalRole;
   profile?: UserProfileEntity | null;
+  /** False for accounts created via Google that have not set a password yet (issue #247). */
+  hasPassword?: boolean;
 }
 
 export type GoogleLoginPlatform = 'web' | 'mobile';
@@ -228,6 +230,34 @@ export interface PinnedRecordEntity {
   pinnedAt: string;
 }
 
+export interface MessageSenderEntity {
+  id: string;
+  circleId: string;
+  userId: string;
+  role: MemberRole;
+  nickname?: string | null;
+  joinedAt: string;
+  updatedAt: string;
+  user?: {
+    id: string;
+    email?: string;
+    isActivated?: boolean;
+    globalRole?: GlobalRole;
+    createdAt?: string;
+    updatedAt?: string;
+    profile?: {
+      id?: string;
+      userId?: string;
+      handle?: string | null;
+      displayName: string;
+      avatarUrl?: string | null;
+      bio?: string | null;
+      dateOfBirth?: string | null;
+      updatedAt?: string;
+    } | null;
+  };
+}
+
 export interface MessageEntity {
   id: string;
   channelId: string;
@@ -243,7 +273,7 @@ export interface MessageEntity {
   updatedAt: string;
   deletedAt?: string | null;
   previousContent?: string | null;
-  sender?: CircleMemberEntity;
+  sender?: MessageSenderEntity;
   replyTo?: {
     id: string;
     content?: string | null;
@@ -278,6 +308,9 @@ export interface CursorPaginatedMessages {
 
 export interface SearchMessagesResult {
   messages: MessageEntity[];
+  items?: MessageEntity[];
+  nextCursor?: string | null;
+  hasMore?: boolean;
   total: number;
 }
 
@@ -398,6 +431,38 @@ export interface SelectableFriendItem {
 // ======================================================================// STORAGE & MEDIA CONTRACTS (CLOUDFLARE R2)
 // ======================================================================
 export type StorageFolder = 'moments' | 'avatars' | 'attachments' | 'albums';
+
+export type StorageMediaVariant = 'thumb' | 'grid' | 'full';
+
+export interface ResolveStorageMediaRequest {
+  urls: string[];
+  variant?: StorageMediaVariant;
+  circleId?: string;
+}
+
+export interface ResolveStorageMediaBatchResponse {
+  resolved: Record<string, string>;
+}
+
+export interface HomeSummaryCircleItem {
+  circleId: string;
+  name: string;
+  handle: string;
+  avatarUrl?: string | null;
+  themeColor?: string | null;
+  role: MemberRole;
+  memberCount: number;
+  unreadCount: number;
+  upcomingEvents: CalendarEventEntity[];
+  activePolls: GroupPollEntity[];
+  activeCall: CallSessionEntity | null;
+  activeWheel: LiveWheelSession | null;
+}
+
+export interface HomeSummaryResponse {
+  circles: HomeSummaryCircleItem[];
+  totalUnreadCount: number;
+}
 
 export interface PresignedUploadRequest {
   folder: StorageFolder;
@@ -1015,16 +1080,24 @@ export interface CreateAnonymousPostInput {
   cardTheme?: string;
 }
 
+export enum CalendarEventType {
+  EVENT = 'EVENT',
+  REMINDER = 'REMINDER',
+  ANNIVERSARY = 'ANNIVERSARY',
+}
+
 export interface CalendarEventEntity {
   id: string;
   circleId: string;
   createdById: string;
+  eventType?: CalendarEventType;
   eventTitle: string;
   description?: string | null;
   location?: string | null;
   startTime: string;
   endTime?: string | null;
   reminderTime?: string | null;
+  isAllDay?: boolean;
   isCancelled?: boolean;
   createdAt: string;
   creator?: {
@@ -1045,12 +1118,14 @@ export interface CalendarEventEntity {
 }
 
 export interface CreateCalendarEventInput {
+  eventType?: CalendarEventType;
   eventTitle: string;
   description?: string;
   location?: string;
   startTime: string;
   endTime?: string;
   reminderTime?: string;
+  isAllDay?: boolean;
 }
 
 export interface UpdateCalendarEventInput {
@@ -1060,6 +1135,7 @@ export interface UpdateCalendarEventInput {
   startTime?: string;
   endTime?: string;
   reminderTime?: string | null;
+  isAllDay?: boolean;
   isCancelled?: boolean;
 }
 
@@ -1096,12 +1172,14 @@ export interface CalendarEventMessagePayload {
   action: 'CREATED' | 'UPDATED' | 'CANCELLED' | 'DELETED' | 'RSVP_UPDATED' | 'REMINDER';
   latestAction?: 'CREATED' | 'UPDATED' | 'CANCELLED' | 'DELETED' | 'RSVP_UPDATED' | 'REMINDER';
   eventId: string;
+  eventType?: CalendarEventType;
   eventTitle: string;
   description?: string | null;
   location?: string | null;
   startTime: string;
   endTime?: string | null;
   reminderTime?: string | null;
+  isAllDay?: boolean;
   isCancelled?: boolean;
   creatorName: string;
   lastActorName?: string;
@@ -1131,6 +1209,7 @@ export interface CalendarEventRsvpEntity {
   id: string;
   eventId: string;
   userId: string;
+  occurrenceDate?: string;
   status: EventRsvpStatus;
   createdAt: string;
   updatedAt: string;
@@ -1148,6 +1227,7 @@ export interface CalendarEventRsvpEntity {
 
 export interface RespondEventRsvpInput {
   status: EventRsvpStatus;
+  occurrenceDate?: string;
 }
 
 // ======================================================================// 7. COLLABORATIVE PLANNING SHEET CONTRACTS (UC18)
@@ -1241,6 +1321,11 @@ export interface UpdateSheetColumnInput {
   columnTitle?: string;
   columnType?: string;
   columnConfig?: Record<string, unknown>;
+}
+
+export interface ReorderSheetColumnsInput {
+  /** Column ids in their new order; must contain every column of the sheet exactly once. */
+  columnIds: string[];
 }
 
 export interface AddSheetRowInput {

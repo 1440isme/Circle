@@ -11,6 +11,7 @@ import { getSocket } from '../../lib/socket';
 import { ApiError } from '../../lib/api';
 import { formatCollabActivityLog } from '@circle/shared';
 import { ChatActivityCard } from './ChatActivityCard';
+import { PollVoterStack, PollVotersModal } from '../tools/PollVoters';
 
 interface ChatPollCardProps {
   circleId: string;
@@ -95,6 +96,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
 
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
   const [voteError, setVoteError] = useState(false);
+  const [showVoters, setShowVoters] = useState(false);
 
   useEffect(() => {
     if (!poll?.options || poll.isAnonymous) return;
@@ -211,7 +213,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
 
   const activityLogs = !isDeleted && voteLogs.length > 0 ? (
     <div className="flex flex-col items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted">
-      {(isExpandedLogs ? voteLogs : [voteLogs[voteLogs.length - 1]]).map((log) => (
+      {(isExpandedLogs ? voteLogs : [voteLogs[0]]).map((log) => (
         <div key={log.id} className="flex max-w-full items-center justify-center gap-1.5">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-circle-primary opacity-80" />
           <span className="truncate">{log.text}</span>
@@ -239,6 +241,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   ) : undefined;
 
   return (
+    <>
     <ChatActivityCard
       id={`message-poll-${pollId}`}
       title={question}
@@ -262,7 +265,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
             </span>
           )}
           {poll?.isAnonymous && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px]">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-circle-success/15 text-circle-success dark:text-circle-dark-success font-semibold text-[10px]">
               <Lock className="w-2.5 h-2.5" />
               {t.collab.pollIsAnonymous}
             </span>
@@ -333,6 +336,12 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                 <span className="truncate">{option.optionText}</span>
               </div>
 
+              <PollVoterStack
+                option={option}
+                isAnonymous={poll?.isAnonymous}
+                onPress={() => setShowVoters(true)}
+              />
+
               <div className="relative z-10 flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80">
                 <span>{percentage}%</span>
                 <span className="text-[10px]">({voteCount})</span>
@@ -350,5 +359,9 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
       )}
       </div>
     </ChatActivityCard>
+    {showVoters && poll && (
+      <PollVotersModal poll={poll} onClose={() => setShowVoters(false)} />
+    )}
+    </>
   );
 };

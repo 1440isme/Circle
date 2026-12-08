@@ -10,6 +10,9 @@ import {
   Plus,
   Trash2,
   ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ChevronDown,
   Loader2,
   Table,
   Check,
@@ -43,6 +46,7 @@ import {
   useUpdatePlanningSheetMutation,
   useAddSheetColumnMutation,
   useUpdateSheetColumnMutation,
+  useReorderSheetColumnsMutation,
   useDeleteSheetColumnMutation,
   useAddSheetRowMutation,
   useDeleteSheetRowMutation,
@@ -78,7 +82,7 @@ import {
   PRESET_COLUMNS,
   ColumnPreset,
   PlanningTemplateType,
-  SheetColumnType, getUiExt } from '@circle/shared';
+  SheetColumnType, getUiExt, getPlanningTemplate } from '@circle/shared';
 
 interface CirclePlanningViewProps {
   circleId: string;
@@ -176,7 +180,7 @@ const MemberSelectionPopover: React.FC<MemberSelectionPopoverProps> = ({
           </p>
         ) : isMembersError && members.length === 0 ? (
           <div className="flex items-center justify-between gap-2 px-2 py-2">
-            <span className="text-xs text-circle-coral dark:text-rose-400">
+            <span className="text-xs text-circle-coral dark:text-circle-dark-danger">
               {labels.loadError}
             </span>
             <button
@@ -530,7 +534,7 @@ const ExpenseSettlementDetailsButton: React.FC<ExpenseSettlementDetailsButtonPro
               )}
               <footer className="min-h-12 border-t border-circle-hairline px-4 py-3 text-right text-xs dark:border-circle-dark-border sm:px-6">
                 {saveError ? (
-                  <p role="alert" className="text-circle-coral dark:text-rose-400">
+                  <p role="alert" className="text-circle-coral dark:text-circle-dark-danger">
                     {saveError}
                   </p>
                 ) : saveStatus === 'saving' ? (
@@ -597,6 +601,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
   const updateSheetMutation = useUpdatePlanningSheetMutation(circleId, selectedSheetId || '');
   const addColumnMutation = useAddSheetColumnMutation(circleId, selectedSheetId || '');
   const updateColumnMutation = useUpdateSheetColumnMutation(circleId, selectedSheetId || '');
+  const reorderColumnsMutation = useReorderSheetColumnsMutation(circleId, selectedSheetId || '');
   const deleteColumnMutation = useDeleteSheetColumnMutation(circleId, selectedSheetId || '');
   const addRowMutation = useAddSheetRowMutation(circleId, selectedSheetId || '');
   const deleteRowMutation = useDeleteSheetRowMutation(circleId, selectedSheetId || '');
@@ -607,6 +612,8 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
   // Modals & form state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<PlanningTemplateType>('expense');
+  const [draftColumns, setDraftColumns] = useState<Array<{ title: string; type: SheetColumnType }>>([]);
+  const [columnsDirty, setColumnsDirty] = useState(false);
   const [newSheetTitle, setNewSheetTitle] = useState('');
   const [isCreatingTripFund, setIsCreatingTripFund] = useState(false);
   const [tripExpenseNavigation, setTripExpenseNavigation] = useState<{
@@ -741,6 +748,24 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
     };
   }, [circleId, selectedSheetId, queryClient]);
 
+  // Join the feature room of every sheet in this circle: sheet broadcasts
+  // are feature-scoped, so viewers must opt in per sheet to keep receiving
+  // cell/structure/delete updates in realtime.
+  const sheetIdsKey = sheets.map((sheet) => sheet.id).join(',');
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !circleId || !sheetIdsKey) return;
+    const ids = sheetIdsKey.split(',');
+    ids.forEach((id) =>
+      socket.emit('circle:join-feature', { circleId, feature: `sheet:${id}` }),
+    );
+    return () => {
+      ids.forEach((id) =>
+        socket.emit('circle:leave-feature', { circleId, feature: `sheet:${id}` }),
+      );
+    };
+  }, [circleId, sheetIdsKey]);
+
   // Keyboard escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -831,6 +856,12 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
     return titles[templateType];
   };
 
+  useEffect(() => {
+    const tpl = getPlanningTemplate(selectedTemplate, locale === 'en' ? 'en' : 'vi');
+    setDraftColumns(tpl.columns.map((col) => ({ title: col.columnTitle, type: col.columnType })));
+    setColumnsDirty(false);
+  }, [selectedTemplate, locale]);
+
   const handleCreateSheet = async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError(null);
@@ -840,10 +871,14 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
       t.collab.createSheet;
 
     try {
+      const validDraftColumns = draftColumns
+        .map((col) => ({ columnTitle: col.title.trim(), columnType: col.type }))
+        .filter((col) => col.columnTitle.length > 0);
       const created = await createSheetMutation.mutateAsync({
         title: titleToUse,
         templateType: selectedTemplate,
         locale,
+        columns: columnsDirty && validDraftColumns.length > 0 ? validDraftColumns : undefined,
       });
       setNewSheetTitle('');
       setIsCreateModalOpen(false);
@@ -1384,7 +1419,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     </>
                   ) : (
                     <>
-                      <Check className="w-3 h-3 text-emerald-500" />
+                      <Check className="w-3 h-3 text-circle-success" />
                       <span>{t.collab.autoSaved || 'Đã lưu'}</span>
                     </>
                   )}
@@ -1436,7 +1471,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     description: t.collab.deleteSheetConfirm,
                   })
                 }
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-rose-500/10 text-circle-slate dark:text-circle-dark-muted hover:text-rose-500 transition-all active:scale-95 cursor-pointer"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-danger/10 text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger transition-all active:scale-95 cursor-pointer"
                 title={t.collab.deleteSheet}
               >
                 <Trash2 className="w-4 h-4" />
@@ -1446,7 +1481,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
           {/* Share Success Notice */}
           {shareSuccessNotice && (
-            <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 shadow-sm animate-fade-in">
+            <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-circle-success/30 bg-circle-success/10 px-4 py-2 text-xs font-semibold text-circle-success dark:text-circle-dark-success shadow-sm animate-fade-in">
               <Check className="w-4 h-4" />
               <span>{shareSuccessNotice}</span>
             </div>
@@ -1456,7 +1491,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
         {/* Spreadsheet Content Area */}
         <div className="flex-1 overflow-auto p-6 pt-28 lg:pt-20 pb-28 bg-transparent">
           {planningError && (
-            <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+            <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-circle-danger/30 bg-circle-danger/10 px-4 py-2.5 text-xs font-medium text-circle-danger dark:text-circle-dark-danger">
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{planningError}</span>
@@ -1488,7 +1523,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                       >
                         #
                       </th>
-                      {activeSheet.columns.map((col) => {
+                      {activeSheet.columns.map((col, colIdx) => {
                         return (
                           <th
                             key={col.id}
@@ -1498,6 +1533,34 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                             <div className="flex items-center justify-between gap-1">
                               <span className="min-w-0 truncate">{getColumnDisplayTitle(col)}</span>
                               <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={colIdx === 0 || reorderColumnsMutation.isPending}
+                                  onClick={() => {
+                                    const ids = activeSheet.columns.map((c) => c.id);
+                                    [ids[colIdx - 1], ids[colIdx]] = [ids[colIdx]!, ids[colIdx - 1]!];
+                                    reorderColumnsMutation.mutate({ columnIds: ids });
+                                  }}
+                                  className="p-1 rounded text-circle-slate hover:text-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-hover transition-colors disabled:opacity-30"
+                                  title={t.collab.moveColumnLeft}
+                                  aria-label={t.collab.moveColumnLeft}
+                                >
+                                  <ChevronLeft className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={colIdx === activeSheet.columns.length - 1 || reorderColumnsMutation.isPending}
+                                  onClick={() => {
+                                    const ids = activeSheet.columns.map((c) => c.id);
+                                    [ids[colIdx + 1], ids[colIdx]] = [ids[colIdx]!, ids[colIdx + 1]!];
+                                    reorderColumnsMutation.mutate({ columnIds: ids });
+                                  }}
+                                  className="p-1 rounded text-circle-slate hover:text-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-hover transition-colors disabled:opacity-30"
+                                  title={t.collab.moveColumnRight}
+                                  aria-label={t.collab.moveColumnRight}
+                                >
+                                  <ChevronRight className="w-3 h-3" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1532,7 +1595,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                           : t.collab.deleteColumnConfirm,
                                     });
                                   }}
-                                  className="p-1 rounded text-circle-slate hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                                  className="p-1 rounded text-circle-slate hover:text-circle-danger hover:bg-circle-danger/10 transition-colors"
                                   title={t.collab.deleteColumn}
                                   aria-label={t.collab.deleteColumn}
                                 >
@@ -1580,7 +1643,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                       description: t.collab.deleteRowConfirm,
                                     });
                                   }}
-                                  className="hidden group-hover:flex items-center justify-center text-circle-slate hover:text-rose-500 p-0.5 rounded transition-colors"
+                                  className="hidden group-hover:flex items-center justify-center text-circle-slate hover:text-circle-danger p-0.5 rounded transition-colors"
                                   title={t.collab.deleteRow}
                                   aria-label={t.collab.deleteRow}
                                 >
@@ -1825,7 +1888,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                         : t.collab.totalExpense}
                       :
                     </span>
-                    <span className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="font-mono text-sm font-bold text-circle-success dark:text-circle-dark-success">
                       {formatVnd(sheetSummary.totalVnd || 0)}
                     </span>
                   </div>
@@ -1878,7 +1941,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                   type="button"
                   onClick={handleOpenOrCreateTripFund}
                   disabled={isCreatingTripFund}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-circle-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-circle-sage disabled:opacity-50"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-circle-primary px-4 text-xs font-semibold text-circle-charcoal transition-colors hover:bg-circle-sage disabled:opacity-50"
                 >
                   {isCreatingTripFund ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1983,7 +2046,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                 </div>
 
                 {modalError && (
-                  <div className="flex items-center gap-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+                  <div className="flex items-center gap-1.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 px-3 py-2 text-xs text-circle-danger dark:text-circle-dark-danger">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                     <span>{modalError}</span>
                   </div>
@@ -1999,7 +2062,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                   <button
                     type="submit"
                     disabled={addColumnMutation.isPending}
-                    className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                    className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-circle-charcoal rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                   >
                     {addColumnMutation.isPending ? t.common.loading : t.collab.addColumn}
                   </button>
@@ -2080,7 +2143,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                   <button
                     type="submit"
                     disabled={updateColumnMutation.isPending}
-                    className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                    className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-circle-charcoal rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                   >
                     {updateColumnMutation.isPending ? t.common.loading : t.common.save}
                   </button>
@@ -2150,7 +2213,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
       {/* Sheet Grid Cards */}
       <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
         {planningError && (
-          <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+          <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-circle-danger/30 bg-circle-danger/10 px-4 py-2.5 text-xs font-medium text-circle-danger dark:text-circle-dark-danger">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{planningError}</span>
@@ -2182,7 +2245,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                 setSelectedTemplate('expense');
                 setIsCreateModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-white text-xs sm:text-sm font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal text-xs sm:text-sm font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{t.collab.createFirstSheet}</span>
@@ -2347,8 +2410,107 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                 />
               </div>
 
+              {/* Column builder: name + data type per column, reorderable (issue #246) */}
+              <div>
+                <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
+                  {t.collab.createSheetColumnsLabel}
+                </label>
+                <div className="space-y-2">
+                  {draftColumns.map((col, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={col.title}
+                        placeholder={t.collab.columnNamePlaceholder}
+                        onChange={(e) => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) =>
+                            prev.map((c, i) => (i === idx ? { ...c, title: e.target.value } : c)),
+                          );
+                        }}
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
+                      />
+                      <select
+                        value={col.type}
+                        aria-label={getUiExt(locale).columnDataType}
+                        onChange={(e) => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) =>
+                            prev.map((c, i) =>
+                              i === idx ? { ...c, type: e.target.value as SheetColumnType } : c,
+                            ),
+                          );
+                        }}
+                        className="px-2 py-2 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
+                      >
+                        <option value="text">{t.collab.columnTypeText}</option>
+                        <option value="member">{t.collab.columnTypeMember}</option>
+                        <option value="currency">{t.collab.columnTypeCurrency}</option>
+                        <option value="checkbox">{t.collab.columnTypeCheckbox}</option>
+                        <option value="status">{t.collab.columnTypeStatus}</option>
+                        <option value="date">{t.collab.columnTypeDate}</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        aria-label={t.collab.moveColumnUp}
+                        onClick={() => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) => {
+                            const next = [...prev];
+                            [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
+                            return next;
+                          });
+                        }}
+                        className="p-1.5 text-circle-slate dark:text-circle-dark-muted disabled:opacity-30"
+                      >
+                        <ChevronUp className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === draftColumns.length - 1}
+                        aria-label={t.collab.moveColumnDown}
+                        onClick={() => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) => {
+                            const next = [...prev];
+                            [next[idx + 1], next[idx]] = [next[idx]!, next[idx + 1]!];
+                            return next;
+                          });
+                        }}
+                        className="p-1.5 text-circle-slate dark:text-circle-dark-muted disabled:opacity-30"
+                      >
+                        <ChevronDown className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={draftColumns.length <= 1}
+                        aria-label={t.common.delete}
+                        onClick={() => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) => prev.filter((_, i) => i !== idx));
+                        }}
+                        className="p-1.5 text-circle-slate hover:text-circle-danger dark:text-circle-dark-muted disabled:opacity-30"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setColumnsDirty(true);
+                    setDraftColumns((prev) => [...prev, { title: '', type: 'text' as SheetColumnType }]);
+                  }}
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-circle-sage dark:text-circle-dark-primary"
+                >
+                  <Plus className="w-3.5 h-3.5" /> {t.collab.addColumnDraft}
+                </button>
+              </div>
+
               {modalError && (
-                <div className="flex items-center gap-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+                <div className="flex items-center gap-1.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 px-3 py-2 text-xs text-circle-danger dark:text-circle-dark-danger">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>{modalError}</span>
                 </div>
@@ -2365,7 +2527,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                 <button
                   type="submit"
                   disabled={createSheetMutation.isPending}
-                  className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                  className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-circle-charcoal rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {createSheetMutation.isPending ? t.common.loading : t.collab.createSheet}
                 </button>

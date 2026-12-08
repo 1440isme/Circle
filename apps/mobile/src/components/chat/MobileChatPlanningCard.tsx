@@ -113,7 +113,7 @@ export const MobileChatPlanningCard: React.FC<MobileChatPlanningCardProps> = ({
     if (!logs.length) return undefined;
     return (
       <View style={styles.logList}>
-        {(isExpandedLogs ? logs : [logs[logs.length - 1]]).map((log) => (
+        {(isExpandedLogs ? logs : [logs[0]]).map((log) => (
           <View key={log.id} style={styles.logItem}>
             <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
             <Text style={[styles.logText, { color: colors.subtle }]} numberOfLines={1}>
@@ -158,57 +158,61 @@ export const MobileChatPlanningCard: React.FC<MobileChatPlanningCardProps> = ({
       style={styles.pressable}
     >
       <MobileChatActivityCard title={title} status={statusBadge} footer={activityLogs}>
-        <View style={styles.header}>
+        {/* Summary row mirrors the web card: icon box + full-width summary pill,
+            so nothing floats at the edges of the card (issue #246). */}
+        <View style={styles.summaryRow}>
           <View style={[styles.iconBox, { backgroundColor: colors.wash }]}>
             {getTemplateIcon(templateType)}
           </View>
-          <View style={styles.openHint}>
-            <Text style={[styles.openHintText, { color: colors.subtle }]}>
-              {t.hub.openPlanningSheet}
-            </Text>
-            <ChevronRight size={14} color={colors.subtle} />
+          <View style={[styles.summaryPill, { backgroundColor: colors.wash }]}>
+            {totalVnd !== undefined && totalVnd > 0 ? (
+              <>
+                <Text style={[styles.totalVnd, { color: colors.sage }]} numberOfLines={1}>
+                  {formatVnd(totalVnd)}
+                </Text>
+                <Text style={[styles.splitVnd, { color: colors.subtle }]} numberOfLines={1}>
+                  {formatVnd(splitPerPerson || 0)}/{t.collab.perPerson}
+                </Text>
+              </>
+            ) : completionPercent !== undefined ? (
+              <>
+                <Text style={[styles.progressCount, { color: colors.subtle }]} numberOfLines={1}>
+                  {completedItems || 0}/{totalItems || 0} {t.collab.completed}
+                </Text>
+                <Text style={[styles.progressPct, { color: colors.sage }]}>
+                  {completionPercent}%
+                </Text>
+              </>
+            ) : (
+              <Text style={[styles.summaryText, { color: colors.subtle }]} numberOfLines={1}>
+                {liveSummary
+                  ? t.collab.planningRowCount.replace('{count}', String(liveSummary.totalRows))
+                  : payload.summaryText}
+              </Text>
+            )}
           </View>
         </View>
 
-        {/* Progress or Fund display */}
-        {totalVnd !== undefined && totalVnd > 0 ? (
-          <View style={[styles.fundBox, { backgroundColor: colors.wash }]}>
-            <Text style={[styles.totalVnd, { color: colors.sage }]}>
-              {formatVnd(totalVnd)}
-            </Text>
-            <Text style={[styles.splitVnd, { color: colors.subtle }]}>
-              {formatVnd(splitPerPerson || 0)}/{t.collab.perPerson}
-            </Text>
+        {completionPercent !== undefined && !(totalVnd !== undefined && totalVnd > 0) && (
+          <View style={[styles.progressBarBg, { backgroundColor: colors.hairline }]}>
+            <View
+              style={[
+                styles.progressBarFill,
+                {
+                  width: `${completionPercent}%`,
+                  backgroundColor: colors.sage,
+                },
+              ]}
+            />
           </View>
-        ) : completionPercent !== undefined ? (
-          <View style={styles.progressContainer}>
-            <View style={styles.progressTextRow}>
-              <Text style={[styles.progressCount, { color: colors.subtle }]}>
-                {completedItems || 0}/{totalItems || 0} {t.collab.completed}
-              </Text>
-              <Text style={[styles.progressPct, { color: colors.sage }]}>
-                {completionPercent}%
-              </Text>
-            </View>
-            <View style={[styles.progressBarBg, { backgroundColor: colors.hairline }]}>
-              <View
-                style={[
-                  styles.progressBarFill,
-                  {
-                    width: `${completionPercent}%`,
-                    backgroundColor: colors.sage,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-        ) : (
-          <Text style={[styles.summaryText, { color: colors.subtle }]}>
-            {liveSummary
-              ? t.collab.planningRowCount.replace('{count}', String(liveSummary.totalRows))
-              : payload.summaryText}
-          </Text>
         )}
+
+        <View style={[styles.openRow, { borderTopColor: colors.hairline }]}>
+          <Text style={[styles.openText, { color: colors.primary }]}>
+            {t.hub.openPlanningSheet}
+          </Text>
+          <ChevronRight size={14} color={colors.primary} />
+        </View>
       </MobileChatActivityCard>
     </TouchableOpacity>
   );
@@ -219,25 +223,38 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
   },
-  header: {
+  summaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
   },
   iconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  openHint: {
+  summaryPill: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    justifyContent: 'space-between',
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  openHintText: {
-    fontSize: 11,
+  openRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+  },
+  openText: {
+    fontSize: 12,
     fontWeight: '600',
   },
   statusBadge: {
@@ -249,14 +266,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
   },
-  fundBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
   totalVnd: {
     fontSize: 13,
     fontWeight: '800',
@@ -265,14 +274,6 @@ const styles = StyleSheet.create({
   splitVnd: {
     fontSize: 11,
     fontVariant: ['tabular-nums'],
-  },
-  progressContainer: {
-    gap: 5,
-  },
-  progressTextRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   progressCount: {
     fontSize: 11,

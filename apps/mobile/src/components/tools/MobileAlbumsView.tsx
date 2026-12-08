@@ -1,4 +1,10 @@
 import { MobileSearchInput } from '../common/MobileSearchInput';
+import {
+  createFailedUploadBatch,
+  retryTargetAlbumId,
+  shouldShowRetryBar,
+  type FailedUploadBatch,
+} from './album-upload-batch';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useQueryClient } from '@tanstack/react-query';
@@ -73,6 +79,7 @@ import {
   deletePhotoApi,
 } from '../../services/circle-tools.service';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
+import { buildImageKitThumbnailUrl } from '../../services/api';
 import { SharedAlbumEntity, PhotoEntity, MediaHubPage, MediaHubLinkItem, MediaHubMediaItem, MediaHubFileItem } from '@circle/types';
 import { CircleColors } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
@@ -516,7 +523,8 @@ type HubTab = 'media' | 'links' | 'files';
 type FileTypeFilter = MediaHubFileType;
 
 export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, onBack, onRegisterBack, onViewSource, channelIds = [] }) => {
-  const { colors, resolvedTheme } = useThemeStore();
+  const colors = useThemeStore((s) => s.colors);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const isDark = resolvedTheme === 'dark';
   const { t, locale } = useLanguageStore();
   const { width } = useWindowDimensions();
@@ -534,6 +542,11 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [selectedAlbum, setSelectedAlbum] = useState<SharedAlbumEntity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
+  // Failed uploads stay bound to the album they were uploading to
+  // (PR #259 review): retrying must never land photos in whichever
+  // album is selected later.
+  const [failedUploadBatch, setFailedUploadBatch] = useState<FailedUploadBatch<any> | null>(null);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
 
   // 3 Bottom Tabs: 'media' | 'links' | 'files'
@@ -1038,6 +1051,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     try {
       setIsDeletingAlbum(true);
       await deleteAlbumApi(circleId, selectedAlbum.id);
+      setFailedUploadBatch((prev) => (prev && prev.albumId === selectedAlbum.id ? null : prev));
       setSelectedAlbum(null);
       setIsConfirmingDeleteAlbum(false);
       showNotice(t.common.deleteSuccess || (getUiExt(locale).albumDeleted), 'success');
@@ -1049,7 +1063,60 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     }
   };
 
-  // Add photos to album
+  // Add photos to album — parity with web (issue #250): pool of 3 parallel
+  // uploads, original quality, per-file progress, progressive commit, and
+  // failed files kept for retry instead of being silently dropped.
+  const uploadAlbumAssets = async (assets: any[], targetAlbumId: string) => {
+    if (!targetAlbumId || assets.length === 0) return;
+
+    setIsUploading(true);
+    setUploadProgress({ completed: 0, total: assets.length });
+    const failed: any[] = [];
+    let completedCount = 0;
+    let cursor = 0;
+    const poolLimit = 3;
+
+    const runWorker = async () => {
+      while (cursor < assets.length) {
+        const index = cursor++;
+        const asset = assets[index];
+        if (!asset) continue;
+        try {
+          const uploadedRes = await uploadMobileMedia({
+            folder: 'albums',
+            circleId,
+            uri: asset.uri,
+            fileName: asset.fileName ?? undefined,
+            contentType: asset.mimeType ?? undefined,
+          });
+          // Progressive commit: the photo appears in the album right away.
+          await addPhotosApi(circleId, targetAlbumId, {
+            photos: [{ fileUrl: uploadedRes.publicUrl }],
+          });
+        } catch (uploadErr) {
+          console.error('Failed to upload image:', uploadErr);
+          failed.push(asset);
+        } finally {
+          completedCount++;
+          setUploadProgress({ completed: completedCount, total: assets.length });
+        }
+      }
+    };
+
+    await Promise.allSettled(
+      Array.from({ length: Math.min(poolLimit, assets.length) }, () => runWorker()),
+    );
+
+    setFailedUploadBatch(createFailedUploadBatch(targetAlbumId, failed));
+    setIsUploading(false);
+    setUploadProgress(null);
+    await loadAlbumDetail(targetAlbumId);
+    loadAlbums();
+    if (failed.length === 0) {
+      showNotice(t.collab.albumUploadSuccess || (getUiExt(locale).photosAddedToAlbum), 'success');
+    }
+  };
+
   const handlePickAndUploadPhotos = async () => {
     if (!selectedAlbum) return;
     try {
@@ -1062,37 +1129,21 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsMultipleSelection: true,
-        quality: 0.8,
+        quality: 1,
       });
 
       if (result.canceled || !result.assets?.length) return;
-
-      setIsUploading(true);
-      const uploadedPhotos: { fileUrl: string; caption?: string }[] = [];
-
-      for (const asset of result.assets) {
-        try {
-          const uploadedRes = await uploadMobileMedia({ folder: 'albums', circleId, uri: asset.uri, fileName: asset.fileName ?? undefined, contentType: asset.mimeType ?? undefined });
-          uploadedPhotos.push({ fileUrl: uploadedRes.publicUrl });
-        } catch (uploadErr) {
-          console.error('Failed to upload image:', uploadErr);
-        }
-      }
-
-      if (uploadedPhotos.length === 0) {
-        showNotice(t.collab.uploadPhotoAlbumError, 'error');
-        return;
-      }
-
-      await addPhotosApi(circleId, selectedAlbum.id, { photos: uploadedPhotos });
-      await loadAlbumDetail(selectedAlbum.id);
-      showNotice(t.collab.albumUploadSuccess || (getUiExt(locale).photosAddedToAlbum), 'success');
-      loadAlbums();
+      await uploadAlbumAssets(result.assets, selectedAlbum.id);
     } catch (err: any) {
       showNotice(err?.message || t.collab.uploadPhotoAlbumError, 'error');
-    } finally {
-      setIsUploading(false);
     }
+  };
+
+  const handleRetryFailedUploads = async () => {
+    if (!failedUploadBatch || isUploading) return;
+    const batch = failedUploadBatch;
+    setFailedUploadBatch(null);
+    await uploadAlbumAssets(batch.assets, retryTargetAlbumId(batch));
   };
 
   const confirmHideItem = (photo: PreviewPhoto | HubListItem, close?: () => void) => {
@@ -1679,6 +1730,57 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           </MobileUtilityHeader>
         </View>
 
+        {/* Upload progress + failed-retry bar (issue #250, parity with web) */}
+        {uploadProgress && (
+          <View
+            style={[
+              styles.inlineConfirmCard,
+              {
+                top: topHeaderTop + 48,
+                backgroundColor: colors.surface,
+                borderColor: colors.hairline,
+              },
+            ]}
+          >
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
+              {`${t.common.uploading} (${uploadProgress.completed}/${uploadProgress.total})`}
+            </Text>
+          </View>
+        )}
+        {!uploadProgress && shouldShowRetryBar(failedUploadBatch, selectedAlbum?.id) && (
+          <View
+            style={[
+              styles.inlineConfirmCard,
+              {
+                top: topHeaderTop + 48,
+                backgroundColor: colors.surface,
+                borderColor: MOBILE_PALETTE.dangerDark,
+              },
+            ]}
+          >
+            <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
+              {t.collab.albumUploadFailedCount.replace('{count}', String(failedUploadBatch?.assets.length ?? 0))}
+            </Text>
+            <View style={styles.inlineConfirmActions}>
+              <TouchableOpacity
+                onPress={handleRetryFailedUploads}
+                style={[styles.inlineCancelBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+              >
+                <Text style={styles.inlineDangerText}>{t.common.retry}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setFailedUploadBatch(null)}
+                style={[styles.inlineCancelBtn, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
+              >
+                <Text style={[styles.inlineCancelText, { color: colors.text }]}>
+                  {t.common.cancel}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {/* Inline 2-step Confirm Bar for Deleting Album */}
         {isConfirmingDeleteAlbum && (
           <View
@@ -1730,6 +1832,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             }}
             keyExtractor={(item) => item.id}
             numColumns={3}
+            windowSize={5}
+            initialNumToRender={9}
+            maxToRenderPerBatch={6}
+            removeClippedSubviews={Platform.OS !== 'web'}
             contentContainerStyle={[
               styles.photosGrid,
               {
@@ -1773,7 +1879,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   }}
                   style={[styles.photoThumbWrapper, isSelected && { borderWidth: 2, borderColor: colors.primary }]}
                 >
-                  <Image source={{ uri: item.fileUrl }} style={styles.photoThumb} />
+                  <Image
+                    source={{ uri: buildImageKitThumbnailUrl(item.fileUrl, 'grid'), cache: 'force-cache' }}
+                    style={styles.photoThumb}
+                  />
                   <MediaUploaderAvatar name={uploaderName} uri={uploader?.avatarUrl} />
                   {isSelectionMode && (
                     <View
@@ -2387,9 +2496,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             keyExtractor={(item) => item.id}
             extraData={hubSelection}
             numColumns={3}
-            initialNumToRender={4}
-            maxToRenderPerBatch={4}
+            initialNumToRender={9}
+            maxToRenderPerBatch={6}
             windowSize={5}
+            removeClippedSubviews={Platform.OS !== 'web'}
             showsVerticalScrollIndicator={false}
             columnWrapperStyle={styles.hubMediaRow}
             contentContainerStyle={[
@@ -2509,7 +2619,11 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                           >
                             <View style={{ flex: 1, backgroundColor: colors.wash }}>
                               {coverUrl ? (
-                                <Image source={{ uri: coverUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                                <Image
+                                  source={{ uri: buildImageKitThumbnailUrl(coverUrl, 'grid'), cache: 'force-cache' }}
+                                  style={{ width: '100%', height: '100%' }}
+                                  resizeMode="cover"
+                                />
                               ) : (
                                 <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
                                   <FolderOpen size={28} color={colors.subtle} />
@@ -2626,7 +2740,11 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                       preserveAspectRatio="xMidYMid slice"
                     />
                   ) : (
-                    <Image source={{ uri: item.fileUrl }} style={previewStyles.photoImage} resizeMode="cover" />
+                    <Image
+                      source={{ uri: buildImageKitThumbnailUrl(item.fileUrl, 'grid'), cache: 'force-cache' }}
+                      style={previewStyles.photoImage}
+                      resizeMode="cover"
+                    />
                   )}
                   <MediaUploaderAvatar name={uploaderName} uri={uploader?.avatarUrl} />
                   {hubSelection && (
@@ -3434,7 +3552,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       fontWeight: '700',
     },
     formErrorBox: {
-      backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : 'rgba(220, 38, 38, 0.08)',
+      backgroundColor: isDark ? 'rgba(185, 28, 28, 0.14)' : 'rgba(185, 28, 28, 0.08)',
       borderWidth: 1,
       borderColor: MOBILE_PALETTE.dangerDark,
       borderRadius: webUserRadius.button,

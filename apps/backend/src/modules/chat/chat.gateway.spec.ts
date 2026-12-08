@@ -11,9 +11,13 @@ describe('ChatGateway', () => {
     user: { findUnique: jest.fn() },
     circleMember: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
     },
     channel: {
       findUnique: jest.fn(),
+    },
+    messageReceipt: {
+      upsert: jest.fn(),
     },
   };
 
@@ -134,6 +138,104 @@ describe('ChatGateway', () => {
         userName: 'Công Bình',
         isTyping: true,
       });
+    });
+  });
+
+  describe('G5/C4/H2 presence, O(1) chat:read, and feature rooms', () => {
+    it('G5: only broadcasts ONLINE on first socket and uses cached circleIds on disconnect (0 DB queries)', async () => {
+      const mockTo1 = { emit: jest.fn() };
+      const mockTo2 = { emit: jest.fn() };
+      const sock1: any = {
+        id: 'sock_a',
+        handshake: { auth: { token: 't1' } },
+        disconnect: jest.fn(),
+        join: jest.fn(),
+        to: jest.fn().mockReturnValue(mockTo1),
+        data: {},
+      };
+      const sock2: any = {
+        id: 'sock_b',
+        handshake: { auth: { token: 't1' } },
+        disconnect: jest.fn(),
+        join: jest.fn(),
+        to: jest.fn().mockReturnValue(mockTo2),
+        data: {},
+      };
+
+      mockJwtService.verifyAsync.mockResolvedValue({ sub: 'user_multi', email: 'u@circle.vn' });
+      mockPrisma.user.findUnique.mockResolvedValue({ isActivated: true });
+      mockPrisma.circleMember.findMany.mockResolvedValue([{ circleId: 'circle_9' }]);
+
+      await gateway.handleConnection(sock1);
+      await gateway.handleConnection(sock2);
+
+      expect(mockTo1.emit).toHaveBeenCalledWith('presence:user-status', expect.objectContaining({ status: 'ONLINE' }));
+      expect(mockTo2.emit).not.toHaveBeenCalled();
+
+      mockPrisma.circleMember.findMany.mockClear();
+      const serverTo = { emit: jest.fn() };
+      gateway.server = { to: jest.fn().mockReturnValue(serverTo) } as any;
+
+      await gateway.handleDisconnect(sock1);
+      expect(serverTo.emit).not.toHaveBeenCalled();
+
+      await gateway.handleDisconnect(sock2);
+      expect(mockPrisma.circleMember.findMany).not.toHaveBeenCalled();
+      expect(gateway.server.to).toHaveBeenCalledWith('circle:circle_9');
+      expect(serverTo.emit).toHaveBeenCalledWith('presence:user-status', expect.objectContaining({ status: 'OFFLINE' }));
+    });
+
+    it('C4: verifies chat:read membership in O(1) via client.rooms without channel.findUnique', async () => {
+      mockPrisma.channel.findUnique.mockClear();
+      mockPrisma.messageReceipt.upsert.mockResolvedValue({
+        readAt: new Date('2026-12-07T00:00:00.000Z'),
+      });
+      const roomEmit = { emit: jest.fn() };
+      gateway.server = { to: jest.fn().mockReturnValue(roomEmit) } as any;
+
+      const outsideSocket: any = {
+        id: 'sock_out',
+        data: { userId: 'user_1', displayName: 'Binh' },
+        rooms: new Set(['sock_out']),
+      };
+      await gateway.handleMessageRead(outsideSocket, { channelId: 'ch_1', messageId: 'm_1' });
+      expect(mockPrisma.messageReceipt.upsert).not.toHaveBeenCalled();
+
+      const memberSocket: any = {
+        id: 'sock_in',
+        data: { userId: 'user_1', displayName: 'Binh', avatarUrl: 'https://a.jpg' },
+        rooms: new Set(['sock_in', 'channel:ch_1']),
+      };
+      await gateway.handleMessageRead(memberSocket, { channelId: 'ch_1', messageId: 'm_1' });
+      expect(mockPrisma.channel.findUnique).not.toHaveBeenCalled();
+      expect(mockPrisma.messageReceipt.upsert).toHaveBeenCalledTimes(1);
+      expect(roomEmit.emit).toHaveBeenCalledWith('chat:user-read', expect.objectContaining({ messageId: 'm_1' }));
+    });
+
+    it('H2: joins/leaves feature rooms and scopes location/sheet updates to feature rooms', async () => {
+      const serverEmit = { emit: jest.fn() };
+      gateway.server = { to: jest.fn().mockReturnValue(serverEmit) } as any;
+      const client: any = {
+        id: 'sock_feat',
+        data: { userId: 'user_1', circleIds: ['c1'] },
+        rooms: new Set(['sock_feat', 'circle:c1']),
+        join: jest.fn(),
+        leave: jest.fn(),
+      };
+
+      const joined = await gateway.handleJoinFeature(client, { circleId: 'c1', feature: 'location' });
+      expect(joined).toEqual({ success: true, room: 'circle:c1:feature:location' });
+      expect(client.join).toHaveBeenCalledWith('circle:c1:feature:location');
+
+      gateway.broadcastLiveLocationUpdated('c1', { lat: 10 });
+      expect(gateway.server.to).toHaveBeenCalledWith('circle:c1:feature:location');
+
+      gateway.broadcastSheetCellUpdated('c1', { sheetId: 's1', cellId: 'cell1' });
+      expect(gateway.server.to).toHaveBeenCalledWith('circle:c1:feature:sheet:s1');
+
+      const left = gateway.handleLeaveFeature(client, { circleId: 'c1', feature: 'location' });
+      expect(left).toEqual({ success: true, room: 'circle:c1:feature:location' });
+      expect(client.leave).toHaveBeenCalledWith('circle:c1:feature:location');
     });
   });
 });

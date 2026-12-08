@@ -6,6 +6,7 @@ import {
   Headers,
   Header,
   Param,
+  Query,
   Req,
   Res,
   NotFoundException,
@@ -23,9 +24,14 @@ import { CloudinaryVideoService } from './cloudinary-video.service';
 import { PresignedUploadDto, DirectUploadDto } from './dto/storage.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { directUploadSchema, locales, MAX_STORAGE_FILE_BYTES, presignedUploadSchema, resolveLocale } from '@circle/shared';
+import { directUploadSchema, locales, maxStorageBytesForContentType, presignedUploadSchema, resolveLocale } from '@circle/shared';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { ApiResponse, PresignedUploadResponse, DirectUploadResponse } from '@circle/types';
+import { ApiResponse, PresignedUploadResponse, DirectUploadResponse, ResolveStorageMediaBatchResponse, StorageMediaVariant } from '@circle/types';
+
+function parseMediaVariant(value: unknown): StorageMediaVariant | undefined {
+  if (value === 'thumb' || value === 'grid' || value === 'full') return value;
+  return undefined;
+}
 
 @Controller('storage')
 export class StorageController {
@@ -36,9 +42,9 @@ export class StorageController {
   ) {}
 
   /**
-   * POST /api/v1/storage/presigned-url — Generate presigned upload URL for Cloudflare R2
+   * POST /api/v1/storage/presigned-url (or /presign) — Generate presigned upload URL
    */
-  @Post('presigned-url')
+  @Post(['presigned-url', 'presign'])
   @HttpCode(HttpStatus.OK)
   async getPresignedUrl(
     @CurrentUser('id') userId: string,
@@ -89,7 +95,11 @@ export class StorageController {
       throw new BadRequestException(t.storage.invalidFileType);
     }
 
-    if (buffer.length > MAX_STORAGE_FILE_BYTES) {
+    const isVideoByName = /\.(mp4|mov|webm|m4v)$/i.test(dto.fileName);
+    if (
+      buffer.length >
+      maxStorageBytesForContentType(isVideoByName ? 'video/mp4' : dto.contentType)
+    ) {
       throw new BadRequestException(t.storage.fileTooLarge);
     }
 
@@ -158,11 +168,14 @@ export class StorageController {
     @CurrentUser('id') userId: string,
     @Param('circleId') circleId: string,
     @Body('photoUrl') photoUrl: unknown,
+    @Body('variant') bodyVariant?: unknown,
+    @Query('variant') queryVariant?: string,
     @Headers('accept-language') acceptLanguage?: string,
   ): Promise<ApiResponse<{ url: string }>> {
     if (typeof photoUrl !== 'string' || photoUrl.length > 2048) throw new BadRequestException();
+    const variant = parseMediaVariant(bodyVariant ?? queryVariant);
     const url = await this.imageKit.resolveMomentMedia(
-      userId, circleId, photoUrl, resolveLocale(undefined, acceptLanguage),
+      userId, circleId, photoUrl, resolveLocale(undefined, acceptLanguage), variant,
     );
     return { success: true, statusCode: HttpStatus.OK, data: { url }, timestamp: new Date().toISOString() };
   }
@@ -173,12 +186,69 @@ export class StorageController {
     @CurrentUser('id') userId: string,
     @Param('circleId') circleId: string,
     @Param('objectName') objectName: string,
+    @Query('variant') variant?: string,
     @Headers('accept-language') acceptLanguage?: string,
   ): Promise<ApiResponse<{ url: string }>> {
     const url = await this.imageKit.getDeliveryUrl(
-      userId, circleId, objectName, resolveLocale(undefined, acceptLanguage),
+      userId, circleId, objectName, resolveLocale(undefined, acceptLanguage), parseMediaVariant(variant),
     );
     return { success: true, statusCode: HttpStatus.OK, data: { url }, timestamp: new Date().toISOString() };
+  }
+
+  @Get('resolve')
+  @Header('Cache-Control', 'private, no-store')
+  async resolveMedia(
+    @CurrentUser('id') userId: string,
+    @Query('url') url: string,
+    @Query('variant') variant?: string,
+    @Query('circleId') circleId?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<ApiResponse<{ url: string }>> {
+    if (typeof url !== 'string' || !url.trim() || url.length > 2048) {
+      throw new BadRequestException('Invalid media URL');
+    }
+    const resolvedUrl = await this.imageKit.resolveMediaUrl(
+      userId,
+      url.trim(),
+      resolveLocale(undefined, acceptLanguage),
+      { circleId: circleId?.trim() || undefined, variant: parseMediaVariant(variant) },
+    );
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      data: { url: resolvedUrl },
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @Post('resolve-batch')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'private, no-store')
+  async resolveMediaBatch(
+    @CurrentUser('id') userId: string,
+    @Body() body: { urls?: unknown; variant?: unknown; circleId?: unknown },
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<ApiResponse<ResolveStorageMediaBatchResponse>> {
+    if (!Array.isArray(body?.urls) || body.urls.length > 100) {
+      throw new BadRequestException('urls must be an array of at most 100 items');
+    }
+    const urls = body.urls.filter((u): u is string => typeof u === 'string' && u.length > 0 && u.length <= 2048);
+    if (urls.length !== body.urls.length) {
+      throw new BadRequestException('Each URL must be a non-empty string up to 2048 characters');
+    }
+    const circleId = typeof body.circleId === 'string' && body.circleId.trim() ? body.circleId.trim() : undefined;
+    const resolved = await this.imageKit.resolveMediaBatch(
+      userId,
+      urls,
+      resolveLocale(undefined, acceptLanguage),
+      { circleId, variant: parseMediaVariant(body.variant) },
+    );
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      data: { resolved },
+      timestamp: new Date().toISOString(),
+    };
   }
 
   /**

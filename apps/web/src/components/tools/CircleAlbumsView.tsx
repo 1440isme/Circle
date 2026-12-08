@@ -61,6 +61,16 @@ import { useAuth } from '../../context/AuthContext';
 import { useUploadMedia } from '../../hooks/use-upload-media';
 import { ConfirmModal } from '../ui/ConfirmModal';
 
+function withGridImageTransform(url: string, width = 600, quality = 80): string {
+  if (!url) return url;
+  if (url.includes('ik.imagekit.io')) {
+    if (url.includes('tr=') || url.includes('/tr:')) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}tr=w-${width},q-${quality},f-auto`;
+  }
+  return url;
+}
+
 function HubMediaThumbnail({ url, video, label, playLabel }: { url: string; video: boolean; label: string; playLabel: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -70,7 +80,17 @@ function HubMediaThumbnail({ url, video, label, playLabel }: { url: string; vide
     observer.observe(container.current);
     return () => observer.disconnect();
   }, [video]);
-  if (!video) return <img src={url} alt={label} loading="lazy" className="h-full w-full object-cover" />;
+  if (!video) {
+    return (
+      <img
+        src={withGridImageTransform(url)}
+        alt={label}
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-cover"
+      />
+    );
+  }
   return (
     <div ref={container} className="relative h-full w-full" role="img" aria-label={playLabel}>
       {visible && <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full object-cover" />}
@@ -215,9 +235,9 @@ const MediaItemActionMenu: React.FC<MediaItemActionMenuProps> = ({
             onRecall();
             onClose();
           }}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-left transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-danger dark:hover:bg-circle-danger/30 text-circle-danger dark:text-circle-dark-danger text-left transition-colors cursor-pointer"
         >
-          <Trash2 className="h-4 w-4 text-rose-500 shrink-0" />
+          <Trash2 className="h-4 w-4 text-circle-danger shrink-0" />
           <span>{t.collab.actionRecall}</span>
         </button>
       )}
@@ -293,7 +313,7 @@ const FileTypeFilterPopover: React.FC<FileTypeFilterPopoverProps> = ({
               e.stopPropagation();
               onSelectFileType('ALL');
             }}
-            className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-rose-500"
+            className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-danger"
             title={clearTitle}
           >
             <X className="h-3.5 w-3.5 shrink-0" />
@@ -407,7 +427,7 @@ const SenderFilterPopover: React.FC<SenderFilterPopoverProps> = ({
               e.stopPropagation();
               onSelectSenderId('ALL');
             }}
-            className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-rose-500"
+            className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-danger"
             title={clearTitle}
           >
             <X className="h-3.5 w-3.5 shrink-0" />
@@ -671,7 +691,7 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
               setDraftFrom('');
               setDraftTo('');
             }}
-            className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-rose-500"
+            className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-danger"
             title={clearTitle}
           >
             <X className="h-3.5 w-3.5 shrink-0" />
@@ -774,7 +794,7 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
                     onClick={() => handleSelectDay(day)}
                     className={`h-7 w-7 mx-auto rounded-full text-xs font-semibold flex items-center justify-center transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-circle-primary text-white font-bold shadow-xs'
+                        ? 'bg-circle-primary text-circle-charcoal font-bold shadow-xs'
                         : isInRange
                         ? 'bg-circle-primary/15 text-circle-primary font-medium'
                         : 'text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
@@ -791,14 +811,14 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
               <button
                 type="button"
                 onClick={handleClearDraft}
-                className="text-xs font-semibold text-circle-slate hover:text-rose-500 cursor-pointer transition-colors"
+                className="text-xs font-semibold text-circle-slate hover:text-circle-danger cursor-pointer transition-colors"
               >
                 {getUiExt(locale).clear2}
               </button>
               <button
                 type="button"
                 onClick={handleDone}
-                className="px-4 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+                className="px-4 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
               >
                 {getUiExt(locale).done}
               </button>
@@ -1629,17 +1649,17 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     const upper = (ext || '').toUpperCase();
     const fnUpper = (fileName || '').toUpperCase();
     if (['PDF'].includes(upper))
-      return 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20';
+      return 'bg-circle-danger/10 text-circle-danger dark:text-circle-dark-danger border-circle-danger/20';
     if (['DOC', 'DOCX', 'TXT', 'MD'].includes(upper))
-      return 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20';
+      return 'bg-circle-info/10 text-circle-info dark:text-circle-dark-info border-circle-info/20';
     if (['XLS', 'XLSX', 'CSV'].includes(upper))
-      return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
+      return 'bg-circle-success/10 text-circle-success dark:text-circle-dark-success border-circle-success/20';
     if (['PPT', 'PPTX'].includes(upper))
       return 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20';
     if (upper === 'CANVA' || fnUpper.includes('CANVA'))
       return 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20';
     if (['ZIP', 'RAR', '7Z', 'TAR', 'GZ'].includes(upper))
-      return 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20';
+      return 'bg-circle-warning/10 text-circle-warning dark:text-circle-dark-warning border-circle-warning/20';
     return 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20';
   };
 
@@ -1840,7 +1860,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 }}
                 className={`inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl text-xs font-bold border transition-all active:scale-95 cursor-pointer shrink-0 ${
                   isAlbumSelectMode
-                    ? 'bg-circle-primary text-white border-circle-primary shadow-xs'
+                    ? 'bg-circle-primary text-circle-charcoal border-circle-primary shadow-xs'
                     : 'bg-white/92 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:text-circle-primary'
                 }`}
               >
@@ -1853,7 +1873,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 type="button"
                 disabled={isUploadingBatch || isUploading || addPhotosMutation.isPending}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm border border-white/20 transition-all disabled:opacity-50 active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-xs sm:text-sm shadow-sm border border-white/20 transition-all disabled:opacity-50 active:scale-95 cursor-pointer"
               >
                 {isUploadingBatch || isUploading || addPhotosMutation.isPending ? (
                   <>
@@ -1876,7 +1896,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               <button
                 type="button"
                 onClick={() => setIsConfirmDeleteAlbumOpen(true)}
-                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-500 hover:text-rose-600 transition-all active:scale-95 cursor-pointer"
+                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-danger dark:hover:bg-circle-danger/30 text-circle-danger hover:text-circle-danger transition-all active:scale-95 cursor-pointer"
                 title={t.collab.deleteThisAlbum}
               >
                 <Trash2 className="h-4 w-4" />
@@ -1900,9 +1920,9 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
           {/* Failed Uploads Retry Banner */}
           {failedUploadFiles.length > 0 && !uploadProgress && (
-            <div className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-xs font-medium text-amber-800 dark:text-amber-300 max-w-4xl w-full backdrop-blur-md">
+            <div className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-circle-warning/15 border border-circle-warning/30 text-xs font-medium text-circle-warning dark:text-circle-dark-warning max-w-4xl w-full backdrop-blur-md">
               <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-circle-warning dark:text-circle-dark-warning" />
                 <span>
                   {locale === 'vi'
                     ? `Có ${failedUploadFiles.length} ảnh tải lên thất bại do mạng gián đoạn.`
@@ -1913,7 +1933,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 <button
                   type="button"
                   onClick={() => handleUploadFiles(failedUploadFiles)}
-                  className="px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
+                  className="px-3 py-1 rounded-full bg-circle-warning hover:bg-circle-warning text-white font-semibold text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
                 >
                   {locale === 'vi'
                     ? `Thử lại (${failedUploadFiles.length} ảnh)`
@@ -1922,7 +1942,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 <button
                   type="button"
                   onClick={() => setFailedUploadFiles([])}
-                  className="p-1 rounded-full hover:bg-amber-500/20 text-amber-700 dark:text-amber-400"
+                  className="p-1 rounded-full hover:bg-circle-warning/20 text-circle-warning dark:text-circle-dark-warning"
                   title={t.common.dismiss}
                 >
                   <X className="h-3.5 w-3.5" />
@@ -1949,7 +1969,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           )}
 
           {albumError && (
-            <div className="pointer-events-auto flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-400 max-w-4xl w-full backdrop-blur-md">
+            <div className="pointer-events-auto flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-circle-danger/15 border border-circle-danger/30 text-xs font-medium text-circle-danger dark:text-circle-dark-danger max-w-4xl w-full backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                 <span>{albumError}</span>
@@ -1957,7 +1977,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               <button
                 type="button"
                 onClick={() => setAlbumError(null)}
-                className="p-0.5 rounded-full hover:bg-rose-500/20"
+                className="p-0.5 rounded-full hover:bg-circle-danger/20"
                 title={t.common.dismiss}
               >
                 <X className="h-3.5 w-3.5" />
@@ -2081,7 +2101,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                             <div
                               className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
                                 selectedAlbumPhotoIds.has(photo.id)
-                                  ? 'bg-circle-primary text-white shadow-md'
+                                  ? 'bg-circle-primary text-circle-charcoal shadow-md'
                                   : 'bg-black/40 backdrop-blur-sm border-2 border-white/80'
                               }`}
                             >
@@ -2122,7 +2142,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center gap-1.5 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-4 py-2 text-xs font-semibold text-white dark:text-circle-dark-canvas hover:bg-circle-sage hover:text-white dark:hover:text-white transition-all cursor-pointer"
+                      className="flex items-center gap-1.5 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-4 py-2 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-canvas hover:bg-circle-sage hover:text-circle-charcoal dark:hover:text-circle-charcoal transition-all cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>{t.collab.albumUploadNow}</span>
@@ -2161,7 +2181,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 type="button"
                 disabled={!selectedAlbumPhotos.length || isDownloading || isDeletingPhotos}
                 onClick={handleDownloadSelectedAlbumPhotos}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-white text-xs font-bold shadow-xs transition-all disabled:opacity-40 active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal text-xs font-bold shadow-xs transition-all disabled:opacity-40 active:scale-95 cursor-pointer"
               >
                 {isDownloading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2174,7 +2194,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 type="button"
                 disabled={!canDeleteAlbumSelection || isDeletingPhotos || isDownloading}
                 onClick={handleBatchDeleteAlbumPhotos}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-xs transition-all disabled:opacity-40 active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-circle-danger hover:bg-circle-danger text-white text-xs font-bold shadow-xs transition-all disabled:opacity-40 active:scale-95 cursor-pointer"
               >
                 {isDeletingPhotos ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2210,7 +2230,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           >
             <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-circle-dark-surface p-5 shadow-2xl border border-circle-hairline dark:border-circle-dark-hairline space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-circle-danger/10 text-circle-danger flex items-center justify-center shrink-0">
                   <Trash2 className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
@@ -2222,7 +2242,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                   </p>
                 </div>
               </div>
-              <p className="text-xs text-rose-600 dark:text-rose-400">
+              <p className="text-xs text-circle-danger dark:text-circle-dark-danger">
                 {t.collab.deleteThisAlbumDesc}
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
@@ -2242,7 +2262,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                       setIsConfirmDeleteAlbumOpen(false);
                     }
                   }}
-                  className="px-4 py-2 rounded-full bg-rose-500 hover:bg-rose-600 text-xs font-bold text-white transition-all disabled:opacity-50 active:scale-95 cursor-pointer shadow-sm"
+                  className="px-4 py-2 rounded-full bg-circle-danger hover:bg-circle-danger text-xs font-bold text-white transition-all disabled:opacity-50 active:scale-95 cursor-pointer shadow-sm"
                 >
                   {deleteAlbumMutation.isPending ? t.common.loading : t.common.delete}
                 </button>
@@ -2390,7 +2410,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         )}
 
         {albumError && (
-          <div className="pointer-events-auto flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-400 max-w-4xl w-full backdrop-blur-md">
+          <div className="pointer-events-auto flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-circle-danger/15 border border-circle-danger/30 text-xs font-medium text-circle-danger dark:text-circle-dark-danger max-w-4xl w-full backdrop-blur-md">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               <span>{albumError}</span>
@@ -2398,7 +2418,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             <button
               type="button"
               onClick={() => setAlbumError(null)}
-              className="p-0.5 rounded-full hover:bg-rose-500/20"
+              className="p-0.5 rounded-full hover:bg-circle-danger/20"
               title={t.common.dismiss}
             >
               <X className="h-3.5 w-3.5" />
@@ -2435,7 +2455,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                       setIsCreateModalOpen(true);
                     }}
                     title={t.collab.createAlbum}
-                    className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-circle-primary/10 hover:bg-circle-primary text-circle-primary hover:text-white transition-all active:scale-95 cursor-pointer ml-1"
+                    className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-circle-primary/10 hover:bg-circle-primary text-circle-primary hover:text-circle-charcoal transition-all active:scale-95 cursor-pointer ml-1"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -2476,7 +2496,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         }}
                         className="group shrink-0 w-36 sm:w-44 h-36 rounded-2xl border-2 border-dashed border-circle-hairline dark:border-circle-dark-hairline hover:border-circle-primary/60 bg-white/40 dark:bg-circle-dark-surface/40 hover:bg-circle-primary/5 flex flex-col items-center justify-center gap-2 p-3 text-center transition-all cursor-pointer"
                       >
-                        <div className="h-9 w-9 rounded-full bg-circle-primary/10 group-hover:bg-circle-primary text-circle-primary group-hover:text-white flex items-center justify-center transition-all">
+                        <div className="h-9 w-9 rounded-full bg-circle-primary/10 group-hover:bg-circle-primary text-circle-primary group-hover:text-circle-charcoal flex items-center justify-center transition-all">
                           <Plus className="h-4 w-4" />
                         </div>
                         <span className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-primary">
@@ -2591,7 +2611,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     }}
                     className={`inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer shrink-0 ${
                       isMediaSelectMode
-                        ? 'bg-circle-primary text-white hover:bg-circle-sage shadow-xs'
+                        ? 'bg-circle-primary text-circle-charcoal hover:bg-circle-sage shadow-xs'
                         : 'bg-circle-wash dark:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text hover:text-circle-primary dark:hover:text-circle-primary hover:bg-circle-primary/10'
                     }`}
                   >
@@ -2661,7 +2681,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                             <div
                               className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
                                 selectedMediaIds.has(item.id)
-                                  ? 'bg-circle-primary text-white shadow-md'
+                                  ? 'bg-circle-primary text-circle-charcoal shadow-md'
                                   : 'bg-black/40 backdrop-blur-sm border-2 border-white/80'
                               }`}
                             >
@@ -2943,7 +2963,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               type="button"
               disabled={selectedMediaIds.size === 0 || isDownloading}
               onClick={handleDownloadSelectedMedia}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-white text-xs font-bold shadow-xs transition-all disabled:opacity-40 active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal text-xs font-bold shadow-xs transition-all disabled:opacity-40 active:scale-95 cursor-pointer"
             >
               {isDownloading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -3009,7 +3029,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               </div>
 
               {createError && (
-                <div className="flex items-center gap-1.5 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-700 dark:text-rose-400 font-medium">
+                <div className="flex items-center gap-1.5 p-2.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 text-xs text-circle-danger dark:text-circle-dark-danger font-medium">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>{createError}</span>
                 </div>
@@ -3029,7 +3049,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 <button
                   type="submit"
                   disabled={createAlbumMutation.isPending || !newTitle.trim()}
-                  className="rounded-full bg-circle-primary hover:bg-circle-sage px-5 h-9 text-xs sm:text-sm font-bold text-white shadow-sm transition-all disabled:opacity-50 active:scale-95 cursor-pointer"
+                  className="rounded-full bg-circle-primary hover:bg-circle-sage px-5 h-9 text-xs sm:text-sm font-bold text-circle-charcoal shadow-sm transition-all disabled:opacity-50 active:scale-95 cursor-pointer"
                 >
                   {createAlbumMutation.isPending
                     ? t.collab.albumCreating

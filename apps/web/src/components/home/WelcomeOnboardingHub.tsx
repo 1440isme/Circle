@@ -74,7 +74,7 @@ export function WelcomeOnboardingHub() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:p-8 text-center animate-fadeIn select-none overflow-y-auto">
-      <BrandLogo className="h-16 w-16 rounded-full shadow-md mb-6" />
+      <BrandLogo className="h-16 w-16 mb-6" />
       <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-circle-charcoal dark:text-circle-dark-text mb-3">
         {t.home.welcomeTitle.replace('{name}', displayName)}
       </h2>

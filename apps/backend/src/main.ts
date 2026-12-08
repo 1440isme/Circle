@@ -1,13 +1,19 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import compression from 'compression';
 import { json, urlencoded, type NextFunction, type Request, type Response } from 'express';
 import { AppModule } from './app.module';
+import { RedisIoAdapter } from './common/adapters/redis-io.adapter';
 import { corsOriginCallback, securityHeadersMiddleware } from './common/config/security.config';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  app.getHttpAdapter().getInstance().disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
   app.use(securityHeadersMiddleware);
+  app.use(compression({ threshold: 1024 }));
+  app.enableShutdownHooks();
 
   const uploadJsonParser = json({
     limit: '50mb',
@@ -36,6 +42,10 @@ async function bootstrap() {
     credentials: true,
     exposedHeaders: ['Server-Timing'],
   });
+
+  const redisIoAdapter = new RedisIoAdapter(app);
+  await redisIoAdapter.connectToRedis();
+  app.useWebSocketAdapter(redisIoAdapter);
 
   const port = process.env.PORT || 4000;
   await app.listen(port);

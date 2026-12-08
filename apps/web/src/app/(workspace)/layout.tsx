@@ -7,6 +7,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Sidebar } from '@/components/navigation/Sidebar';
 import { PresenceRail } from '@/components/presence/PresenceRail';
 import { useCircleStore } from '@/stores/circle.store';
+import { hasCircleSyncChanges } from '@/lib/circle-sync';
 import { useLanguageStore } from '@/stores/language.store';
 import { useCircleMembershipRealtime, useMyCirclesQuery } from '@/hooks/use-circle-queries';
 
@@ -38,14 +39,7 @@ export default function WorkspaceLayout({
       setActiveCircle(null);
       return;
     }
-    if (
-      latest.role !== activeCircle.role ||
-      latest.name !== activeCircle.name ||
-      latest.avatarUrl !== activeCircle.avatarUrl ||
-      latest.memberCount !== activeCircle.memberCount ||
-      latest.maxMembers !== activeCircle.maxMembers ||
-      latest.isPrivate !== activeCircle.isPrivate
-    ) {
+    if (hasCircleSyncChanges(activeCircle, latest)) {
       setActiveCircle(latest);
     }
   }, [activeCircle, circles, isLoading, revokedCircleNotice, setActiveCircle, setManageModalOpen]);
@@ -95,7 +89,7 @@ export default function WorkspaceLayout({
             >
               <X className="h-4 w-4" />
             </button>
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-circle-danger/10 text-circle-danger dark:text-circle-dark-danger">
               <AlertCircle className="h-6 w-6" />
             </div>
             <div className="space-y-1.5">

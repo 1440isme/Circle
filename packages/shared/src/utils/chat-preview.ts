@@ -4,6 +4,28 @@ export interface RichReplyPreviewData {
   kind: 'location' | 'poll' | 'calendar' | 'planning' | 'moment' | 'image' | 'file' | 'text';
   title: string;
   thumbnailUrl?: string;
+  variant?: 'thumb' | 'grid' | 'full';
+}
+
+const IMAGEKIT_HOST_PREFIX = 'https://ik.imagekit.io/';
+const SKIP_VARIANT_EXT_REGEX = /\.(gif|mp4|mov|webm|m4v|mp3|m4a|ogg|wav|aac)(\?.*)?$/i;
+
+export function toThumbnailPreviewUrl(
+  url?: string | null,
+  variant: 'thumb' | 'grid' | 'full' = 'thumb',
+): string | undefined {
+  if (!url) return undefined;
+  if (variant === 'full') return url;
+  if (url.startsWith('/api/v1/storage/')) return url;
+  const hashIdx = url.indexOf('#');
+  const base = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+  const hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+  if (!base.startsWith(IMAGEKIT_HOST_PREFIX)) return url;
+  if (base.includes('ik-s=') || base.includes('tr=') || base.includes('/tr:')) return url;
+  if (SKIP_VARIANT_EXT_REGEX.test(base)) return url;
+  const tr = variant === 'thumb' ? 'tr=w-200,q-75' : 'tr=w-600,q-80';
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}${tr}${hash}`;
 }
 
 export function isSpecialSystemMessage(
@@ -112,7 +134,8 @@ export function getRichReplyPreviewData(
     return {
       kind: 'moment',
       title: t.chat.momentSharedLabel,
-      thumbnailUrl: msg.fileUrl || undefined,
+      thumbnailUrl: toThumbnailPreviewUrl(msg.fileUrl, 'thumb'),
+      variant: 'thumb',
     };
   }
 
@@ -126,7 +149,8 @@ export function getRichReplyPreviewData(
     return {
       kind: isImage ? 'image' : 'file',
       title: msg.fileName || (isImage ? t.chat.imageAttachment : t.chat.fileDownload),
-      thumbnailUrl: isImage ? msg.fileUrl : undefined,
+      thumbnailUrl: isImage ? toThumbnailPreviewUrl(msg.fileUrl, 'thumb') : undefined,
+      ...(isImage ? { variant: 'thumb' as const } : {}),
     };
   }
 

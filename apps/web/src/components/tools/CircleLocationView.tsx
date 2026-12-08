@@ -87,7 +87,9 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
   const markersGroupRef = useRef<L.FeatureGroup | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
-  const { data: activeLocations = [], refetch } = useLiveLocationsQuery(circleId);
+  const { data: activeLocations = [], refetch } = useLiveLocationsQuery(circleId, {
+    refetchInterval: 60_000,
+  });
   const { data: meetingPoint } = useMeetingPointQuery(circleId);
 
   const { data: circle } = useCircleDetailQuery(circleId);
@@ -120,8 +122,12 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     socket.on('circle:location-updated', handleLocationUpdate);
     socket.on('circle:location-stopped', handleLocationUpdate);
     socket.on('circle:meeting-point-updated', handleMeetingPointUpdate);
+    // Opt into the feature-scoped room so location events keep arriving even
+    // if circle-room broadcasts are narrowed later.
+    socket.emit('circle:join-feature', { circleId, feature: 'location' });
 
     return () => {
+      socket.emit('circle:leave-feature', { circleId, feature: 'location' });
       socket.off('circle:location-updated', handleLocationUpdate);
       socket.off('circle:location-stopped', handleLocationUpdate);
       socket.off('circle:meeting-point-updated', handleMeetingPointUpdate);
@@ -300,7 +306,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                 : myInitials
             }
           </div>
-          <span class="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"></span>
+          <span class="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-circle-primary border-2 border-white"></span>
         </div>
       `;
 
@@ -323,10 +329,10 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     if (meetingPoint) {
       const mpHtml = `
         <div class="relative flex flex-col items-center cursor-pointer group">
-          <div class="w-10 h-10 rounded-full bg-circle-primary text-white border-2 border-white dark:border-circle-dark-surface shadow-[0_0_20px_rgba(56,102,65,0.7)] flex items-center justify-center font-bold">
+          <div class="w-10 h-10 rounded-full bg-circle-primary text-circle-charcoal border-2 border-white dark:border-circle-dark-surface shadow-[0_0_20px_rgba(56,102,65,0.7)] flex items-center justify-center font-bold">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 7.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>
           </div>
-          <div class="mt-1 px-2.5 py-0.5 rounded-full bg-slate-900/90 border border-circle-primary/40 text-[11px] font-bold text-white whitespace-nowrap shadow-md">
+          <div class="mt-1 px-2.5 py-0.5 rounded-full bg-circle-hairline/90 border border-circle-primary/40 text-[11px] font-bold text-white whitespace-nowrap shadow-md">
             ${meetingPoint.title}
           </div>
         </div>
@@ -368,7 +374,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                 : initials
             }
           </div>
-          <div class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/90 border border-emerald-500/40 text-[10px] font-bold text-white whitespace-nowrap shadow-md">
+          <div class="mt-1 px-2 py-0.5 rounded-full bg-circle-hairline/90 border border-circle-success/40 text-[10px] font-bold text-white whitespace-nowrap shadow-md">
             ${name}
           </div>
         </div>
@@ -391,7 +397,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
           <div class="p-1 text-xs">
             <p class="font-bold text-circle-charcoal">${name}</p>
             <p class="text-[10px] text-circle-slate mt-0.5">${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}</p>
-            <p class="text-[10px] text-amber-600 font-semibold mt-1">${remainingText}</p>
+            <p class="text-[10px] text-circle-warning font-semibold mt-1">${remainingText}</p>
           </div>
         `)
         .addTo(markersGroup);
@@ -549,8 +555,8 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
             {activeLocations.length > 0 && (
               <Pill className="pointer-events-auto gap-2">
                 <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-circle-success opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-circle-primary" />
                 </span>
                 <span>
                   {t.collab.activeBroadcastingCount.replace(
@@ -574,7 +580,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                   type="button"
                   onClick={handleDeleteMeetingPoint}
                   disabled={deleteMeetingPointMutation.isPending}
-                  className="hover:text-rose-500 p-0.5 rounded transition-colors"
+                  className="hover:text-circle-danger p-0.5 rounded transition-colors"
                   title={t.collab.removeMeetingPoint}
                 >
                   <Trash2 className="w-3 h-3" />
@@ -620,7 +626,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                 type="button"
                 onClick={handleStopSharing}
                 disabled={stopMutation.isPending}
-                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm shadow-sm border border-rose-400/30 transition-all active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-danger hover:bg-circle-danger text-white font-bold text-xs sm:text-sm shadow-sm border border-circle-danger/30 transition-all active:scale-95 cursor-pointer"
               >
                 <span>{t.collab.stopLiveShare}</span>
               </button>
@@ -629,7 +635,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                 type="button"
                 onClick={handleStartSharing}
                 disabled={isLocating || startMutation.isPending}
-                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm border border-circle-hairline/60 dark:border-white/12 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-xs sm:text-sm shadow-sm border border-circle-hairline/60 dark:border-white/12 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 {isLocating ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -681,7 +687,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
         </div>
 
         {locationError && (
-          <div className="pointer-events-auto flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-400 max-w-4xl w-full backdrop-blur-md">
+          <div className="pointer-events-auto flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-circle-danger/15 border border-circle-danger/30 text-xs font-medium text-circle-danger dark:text-circle-dark-danger max-w-4xl w-full backdrop-blur-md">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               <span>{locationError}</span>
@@ -689,7 +695,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
             <button
               type="button"
               onClick={() => setLocationError(null)}
-              className="p-0.5 rounded-full hover:bg-rose-500/20"
+              className="p-0.5 rounded-full hover:bg-circle-danger/20"
               title={t.common.dismiss}
             >
               <X className="h-3.5 w-3.5" />
@@ -713,7 +719,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
 
         <div className="absolute bottom-4 left-4 z-10 flex flex-col sm:flex-row items-start sm:items-center gap-2 max-w-[calc(100%-2rem)]">
           <div className="glass px-3.5 py-1.5 rounded-full flex items-center gap-2 text-[11px] text-circle-slate dark:text-circle-dark-muted shadow-md">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <ShieldCheck className="w-3.5 h-3.5 text-circle-success dark:text-circle-dark-success shrink-0" />
             <span className="truncate">{t.collab.locationPrivacyNotice}</span>
           </div>
           <div className="glass px-3 py-1.5 rounded-full hidden sm:flex items-center gap-1.5 text-[10px] font-semibold text-circle-primary dark:text-circle-dark-primary shadow-md">
@@ -797,7 +803,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                 <button
                   type="submit"
                   disabled={setMeetingPointMutation.isPending}
-                  className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                  className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-circle-charcoal rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {setMeetingPointMutation.isPending ? t.common.loading : t.common.save}
                 </button>

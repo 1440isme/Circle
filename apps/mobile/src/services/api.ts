@@ -1,8 +1,18 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
-import { ApiResponse, AuthResponseData, AuthTokens, SessionEntity, PublicUserEntity } from '@circle/types';
-import { getAuthTokens, saveAuthTokens, clearAuthTokens } from './storage';
+import { ApiResponse, AuthResponseData, SessionEntity, PublicUserEntity } from '@circle/types';
+import {
+  getAuthTokens,
+  getAuthTokensSync,
+  isAuthTokensHydrated,
+  saveAuthTokens,
+  clearAuthTokens,
+} from './storage';
 import { useLanguageStore } from '../stores/language.store';
+import { getMobileAttestationHeaders, resetAppAttestState } from './attestation';
+import { isAttestedAuthPath } from './attestation-headers';
+
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 
 export function getApiBaseUrl(): string {
   // 1. Explicit production / remote HTTPS environment variable
@@ -71,6 +81,40 @@ export function resolveMobileMediaUrl(url?: string | null): string {
   return url;
 }
 
+export type ImageKitTransformPreset = 'avatar' | 'thumb' | 'grid';
+
+const IMAGEKIT_TRANSFORM_MAP: Record<ImageKitTransformPreset, string> = {
+  avatar: 'w-200,q-75',
+  thumb: 'w-200,q-75',
+  grid: 'w-500,q-80',
+};
+
+/**
+ * Appends ImageKit on-the-fly thumbnail transform parameters (`tr=w-200,q-75` or `tr=w-500,q-80`)
+ * for ImageKit CDN URLs, leaving non-ImageKit/local/data URIs untouched.
+ */
+export function buildImageKitThumbnailUrl(
+  url: string | null | undefined,
+  preset: ImageKitTransformPreset = 'thumb',
+): string {
+  if (!url) return '';
+  const resolved = resolveMobileMediaUrl(url);
+  if (
+    !resolved ||
+    resolved.startsWith('data:') ||
+    resolved.startsWith('file://') ||
+    !resolved.includes('ik.imagekit.io')
+  ) {
+    return resolved;
+  }
+  // Avoid duplicating transform query param if already transformed
+  if (/[?&]tr=/.test(resolved)) {
+    return resolved;
+  }
+  const transform = IMAGEKIT_TRANSFORM_MAP[preset];
+  const separator = resolved.includes('?') ? '&' : '?';
+  return `${resolved}${separator}tr=${transform}`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -83,9 +127,10 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions extends RequestInit {
+export interface RequestOptions extends RequestInit {
   skipAuth?: boolean;
   retryCount?: number;
+  timeoutMs?: number;
   onResponse?: (response: Response) => void;
 }
 
@@ -101,18 +146,68 @@ function addRefreshSubscriber(cb: (token: string | null) => void) {
   refreshSubscribers.push(cb);
 }
 
+async function resolveCurrentTokens() {
+  return isAuthTokensHydrated() ? getAuthTokensSync() : await getAuthTokens();
+}
+
+function createTimedFetchSignal(
+  timeoutMs: number,
+  externalSignal?: AbortSignal | null,
+): { signal: AbortSignal; cleanup: () => void; didTimeout: () => boolean } {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason);
+  };
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason);
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timer =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
+  return {
+    signal: controller.signal,
+    didTimeout: () => timedOut,
+    cleanup: () => {
+      if (timer) clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    },
+  };
+}
+
 async function silentRefreshToken(): Promise<string> {
-  const { refreshToken } = await getAuthTokens();
+  const { refreshToken } = await resolveCurrentTokens();
   if (!refreshToken) {
     throw new ApiError('No refresh token available', 401);
   }
 
   const baseUrl = getApiBaseUrl();
-  const response = await fetch(`${baseUrl}/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  });
+  const { signal, cleanup } = createTimedFetchSignal(DEFAULT_REQUEST_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+      signal,
+    });
+  } finally {
+    cleanup();
+  }
 
   const t = useLanguageStore.getState().t;
 
@@ -130,7 +225,15 @@ export async function mobileApiRequest<T>(
   endpoint: string,
   options: RequestOptions = {},
 ): Promise<ApiResponse<T>> {
-  const { skipAuth = false, retryCount = 0, headers = {}, onResponse, ...customConfig } = options;
+  const {
+    skipAuth = false,
+    retryCount = 0,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    headers = {},
+    onResponse,
+    signal: externalSignal,
+    ...customConfig
+  } = options;
   const t = useLanguageStore.getState().t;
 
   const currentLocale = useLanguageStore.getState().locale;
@@ -138,10 +241,26 @@ export async function mobileApiRequest<T>(
     'Content-Type': 'application/json',
     'x-circle-locale': currentLocale,
     'Accept-Language': currentLocale,
+    // Issue #251: identifies the native client. On its own this header
+    // proves nothing and exempts nothing — the public auth endpoints
+    // additionally require the verified attestation headers attached
+    // below (PR #260 review).
+    'x-client-platform': 'mobile',
   };
 
+  // App attestation (issue #251): public auth requests carry a platform
+  // proof bound to a single-use backend challenge, which is what the
+  // backend verifies instead of trusting the platform header.
+  let attestationKind: string | undefined;
+  const requestMethod = String((options as RequestInit).method ?? 'GET').toUpperCase();
+  if (requestMethod === 'POST' && isAttestedAuthPath(endpoint)) {
+    const attestationHeaders = await getMobileAttestationHeaders();
+    Object.assign(defaultHeaders, attestationHeaders);
+    attestationKind = attestationHeaders['x-attestation-kind'];
+  }
+
   if (!skipAuth) {
-    const { accessToken } = await getAuthTokens();
+    const { accessToken } = await resolveCurrentTokens();
     if (accessToken) {
       defaultHeaders['Authorization'] = `Bearer ${accessToken}`;
     }
@@ -153,21 +272,30 @@ export async function mobileApiRequest<T>(
       ? resolveMobileMediaUrl(endpoint)
       : `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
+  const { signal, cleanup, didTimeout } = createTimedFetchSignal(timeoutMs, externalSignal);
   let response: Response;
   try {
     response = await fetch(url, {
       ...customConfig,
+      signal,
       headers: {
         ...defaultHeaders,
         ...(headers as Record<string, string>),
       },
     });
   } catch (err: any) {
-    throw new ApiError(
-      t.common.networkError,
-      0,
-      err,
-    );
+    if (didTimeout()) {
+      throw new ApiError(t.common.networkError, 408, err);
+    }
+    throw new ApiError(t.common.networkError, 0, err);
+  } finally {
+    cleanup();
+  }
+
+  // If an assertion-backed auth request was rejected, the backend may
+  // no longer know this device key: re-register it on the next attempt.
+  if (!response.ok && attestationKind === 'assertion') {
+    void resetAppAttestState();
   }
 
   // Handle 401 Silent Refresh
@@ -246,7 +374,7 @@ export async function mobileApiRequest<T>(
  * Fetch all active sessions for current user on mobile
  */
 export async function getUserSessionsApi(): Promise<SessionEntity[]> {
-  const { refreshToken } = await getAuthTokens();
+  const { refreshToken } = await resolveCurrentTokens();
   const headers: Record<string, string> = {};
   if (refreshToken) {
     headers['x-refresh-token'] = refreshToken;
@@ -275,7 +403,7 @@ export async function revokeSessionApi(sessionId: string): Promise<{ message: st
  * Revoke all other sessions on mobile
  */
 export async function revokeOtherSessionsApi(): Promise<{ count: number; message: string }> {
-  const { refreshToken } = await getAuthTokens();
+  const { refreshToken } = await resolveCurrentTokens();
   const headers: Record<string, string> = {};
   if (refreshToken) {
     headers['x-refresh-token'] = refreshToken;
@@ -293,6 +421,44 @@ export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
+  otpCode: string;
+}
+
+export interface SetPasswordPayload {
+  newPassword: string;
+  confirmPassword: string;
+  otpCode: string;
+}
+
+/**
+ * Issue #247: request the email OTP step-up for set/change password.
+ */
+export async function requestPasswordOtpApi(): Promise<{ message: string }> {
+  const res = await mobileApiRequest<{ message: string }>('/auth/password/otp', {
+    method: 'POST',
+  });
+  return res.data;
+}
+
+/**
+ * Issue #247: set a first password for accounts without one (Google sign-in).
+ */
+export async function setPasswordApi(
+  payload: SetPasswordPayload,
+): Promise<{ message: string }> {
+  const { refreshToken } = await resolveCurrentTokens();
+  const headers: Record<string, string> = {};
+  if (refreshToken) {
+    headers['x-refresh-token'] = refreshToken;
+  }
+
+  const res = await mobileApiRequest<{ message: string }>('/auth/set-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    headers,
+  });
+
+  return res.data;
 }
 
 /**
@@ -301,7 +467,7 @@ export interface ChangePasswordPayload {
 export async function changePasswordApi(
   payload: ChangePasswordPayload,
 ): Promise<{ message: string }> {
-  const { refreshToken } = await getAuthTokens();
+  const { refreshToken } = await resolveCurrentTokens();
   const headers: Record<string, string> = {};
   if (refreshToken) {
     headers['x-refresh-token'] = refreshToken;
@@ -326,4 +492,3 @@ export async function searchPublicUsersApi(query?: string): Promise<PublicUserEn
   });
   return res.data;
 }
-

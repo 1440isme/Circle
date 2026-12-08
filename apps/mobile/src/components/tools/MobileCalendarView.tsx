@@ -1,6 +1,7 @@
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobilePill, MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useAuthStore } from '../../stores/auth.store';
+import { useCircleStore } from '../../stores/circle.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
 import { useLanguageStore } from '../../stores/language.store';
@@ -24,6 +25,7 @@ import {
   Platform,
   Keyboard,
   Animated,
+  Switch,
 } from 'react-native';
 import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
@@ -55,6 +57,7 @@ import {
   Users,
   Repeat,
   MessageSquareShare,
+  Sparkles,
 } from 'lucide-react-native';
 import {
   getCalendarEventsApi,
@@ -66,7 +69,7 @@ import {
   shareCalendarEventToChatApi,
 } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
-import { CalendarEventEntity, CalendarEventRsvpEntity, EventRsvpStatus } from '@circle/types';
+import { CalendarEventEntity, CalendarEventRsvpEntity, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import { MOBILE_PALETTE } from '../../constants/theme';
 
 import {
@@ -612,6 +615,7 @@ interface MobileCalendarViewProps {
 export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId, onBack, onRegisterBack, notificationEventId, notificationEventStart }) => {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
+  const activeCircle = useCircleStore((s) => s.activeCircle);
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const { t, locale } = useLanguageStore();
@@ -625,18 +629,43 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
 
   // Add event modal states
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [showTypePickerModal, setShowTypePickerModal] = useState(false);
+  const [calendarType, setCalendarType] = useState<CalendarEventType>(CalendarEventType.EVENT);
+  const [isAllDay, setIsAllDay] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEventEntity | null>(null);
   const [detailEvent, setDetailEvent] = useState<CalendarEventEntity | null>(null);
-  const lastNotificationEventId = useRef<string | null>(null);
+  const [detailOccurrenceDate, setDetailOccurrenceDate] = useState<Date | null>(null);
+  const lastNotificationKey = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!notificationEventId || lastNotificationEventId.current === notificationEventId) return;
+    if (!notificationEventStart) return;
+    const parsed = new Date(notificationEventStart);
+    if (Number.isNaN(parsed.getTime())) return;
+    setCurrentDate((prev) =>
+      prev.getFullYear() === parsed.getFullYear() && prev.getMonth() === parsed.getMonth()
+        ? prev
+        : parsed,
+    );
+    setSelectedDate(parsed);
+  }, [notificationEventStart]);
+
+  useEffect(() => {
+    const key = notificationEventId ? `${notificationEventId}:${notificationEventStart || ''}` : null;
+    if (!notificationEventId || !key || lastNotificationKey.current === key) return;
     const target = events.find((event) => event.id === notificationEventId);
     if (target) {
-      lastNotificationEventId.current = notificationEventId;
-      setDetailEvent(target);
+      lastNotificationKey.current = key;
+      const parsedStart = notificationEventStart ? new Date(notificationEventStart) : null;
+      const occDate = parsedStart && !Number.isNaN(parsedStart.getTime()) ? parsedStart : null;
+      if (occDate) {
+        setDetailOccurrenceDate(occDate);
+        setDetailEvent(resolveEventOccurrence(target, occDate));
+      } else {
+        setDetailOccurrenceDate(null);
+        setDetailEvent(target);
+      }
     }
-  }, [events, notificationEventId]);
-  const [detailOccurrenceDate, setDetailOccurrenceDate] = useState<Date | null>(null);
+  }, [events, notificationEventId, notificationEventStart]);
   const [editingOccurrenceDate, setEditingOccurrenceDate] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -1182,15 +1211,69 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   }, []);
 
   // Open Create Modal with smart defaults matching Web
-  const handleOpenCreateModal = () => {
+  const renderCalendarTypeIcon = (type: CalendarEventType, size = 14) => {
+    if (type === CalendarEventType.REMINDER) return <Bell size={size} color={colors.primary} />;
+    if (type === CalendarEventType.ANNIVERSARY) return <Sparkles size={size} color={colors.primary} />;
+    return <CalendarDays size={size} color={colors.primary} />;
+  };
+
+  const getCalendarFormTitle = (type: CalendarEventType, isEditing: boolean) => {
+    if (isEditing) {
+      if (type === CalendarEventType.REMINDER) return t.collab.editReminderTitle;
+      if (type === CalendarEventType.ANNIVERSARY) return t.collab.editAnniversaryTitle;
+      return t.collab.editEventTitle;
+    }
+    if (type === CalendarEventType.REMINDER) return t.collab.createReminderTitle;
+    if (type === CalendarEventType.ANNIVERSARY) return t.collab.createAnniversaryTitle;
+    return t.collab.createEventTitle;
+  };
+
+  const openCreateFormWithType = (type: CalendarEventType) => {
+    setShowTypePickerModal(false);
+    setCalendarType(type);
     setEditingEvent(null);
     setTitle('');
     setLocation('');
     setDescription('');
-    setReminderMinutes('15');
+
+    const nowDate = new Date();
     const targetDate = selectedDate;
+    const isToday = formatDateKey(targetDate) === formatDateKey(nowDate);
+    const defaultHour = isToday ? Math.min(23, nowDate.getHours() + 1) : 9;
+
     const defaultConfig = createDefaultRecurrenceConfig(targetDate, targetDate);
-    setRecurrenceConfig(defaultConfig);
+    if (type === CalendarEventType.ANNIVERSARY) {
+      setIsAllDay(true);
+      setReminderMinutes('1440');
+      setStartHour(0);
+      setStartMinute(0);
+      setEndHour(23);
+      setEndMinute(59);
+      setRecurrenceConfig({
+        ...defaultConfig,
+        frequency: 'yearly',
+        yearlyType: 'specific_date',
+        yearlyDay: targetDate.getDate(),
+        yearlyMonth: targetDate.getMonth() + 1,
+      });
+    } else if (type === CalendarEventType.REMINDER) {
+      setIsAllDay(false);
+      setReminderMinutes('15');
+      setStartHour(defaultHour);
+      setStartMinute(0);
+      setEndHour(defaultHour);
+      setEndMinute(0);
+      setRecurrenceConfig(defaultConfig);
+    } else {
+      setIsAllDay(false);
+      setReminderMinutes('1440');
+      setStartHour(defaultHour);
+      setStartMinute(0);
+      setEndHour(Math.min(23, defaultHour + 1));
+      setEndMinute(59);
+      setRecurrenceConfig(defaultConfig);
+    }
+
     setIsRecurrenceModified(false);
     setIsRepeatModalOpen(false);
     setIsCustomRepeatOpen(false);
@@ -1199,21 +1282,17 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     setIsEndRepeatMonthYearOpen(false);
     setLocationSuggestions([]);
     setShowLocationSuggestions(false);
-
-    // Mặc định giờ bắt đầu là 06:00 ngày đó (per user request)
     setStartDate(targetDate);
-    setStartHour(6);
-    setStartMinute(0);
-
-    // Mặc định kết thúc là ngày đó và lúc 23:59 (bắt buộc có)
     setHasEndTime(true);
     setEndDate(targetDate);
-    setEndHour(23);
-    setEndMinute(59);
     setActivePickerTarget(null);
     setIsPickerMonthYearOpen(false);
 
     setIsAddModalOpen(true);
+  };
+
+  const handleOpenCreateModal = () => {
+    setShowTypePickerModal(true);
   };
 
   // Location search autocomplete with Photon API
@@ -1289,9 +1368,21 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     }
 
     const start = createDateFromParts(startDate, startHour, startMinute);
-    const end = createDateFromParts(endDate, endHour, endMinute);
+    if (calendarType === CalendarEventType.REMINDER) {
+      if (start.getTime() <= Date.now()) {
+        return t.collab.reminderMustBeFutureError;
+      }
+      return null;
+    }
 
-    if (end.getTime() <= start.getTime()) {
+    const effectiveStart = isAllDay ? createDateFromParts(startDate, 0, 0) : start;
+    const effectiveEnd = isAllDay ? createDateFromParts(endDate, 23, 59) : createDateFromParts(endDate, endHour, endMinute);
+
+    if (calendarType === CalendarEventType.EVENT && !editingEvent && effectiveStart.getTime() <= Date.now()) {
+      return t.collab.eventMustBeFutureError;
+    }
+
+    if (effectiveEnd.getTime() <= effectiveStart.getTime()) {
       return getUiExt(locale).endTimeMustBeAfter2;
     }
 
@@ -1326,6 +1417,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       masterEndTime,
     };
     setEditingEvent(eventWithMaster);
+    setCalendarType((rawMaster.eventType as CalendarEventType) || CalendarEventType.EVENT);
+    setIsAllDay(Boolean(rawMaster.isAllDay));
     setTitle(ev.eventTitle);
     setLocation(ev.location || '');
 
@@ -1435,8 +1528,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
     try {
       setIsSubmitting(true);
-      const evStart = createDateFromParts(startDate, startHour, startMinute);
-      const evEnd = endDate ? createDateFromParts(endDate, endHour, endMinute) : undefined;
+      let evStart = createDateFromParts(startDate, startHour, startMinute);
+      let evEnd: Date | undefined = endDate ? createDateFromParts(endDate, endHour, endMinute) : undefined;
+      if (calendarType === CalendarEventType.REMINDER) {
+        evEnd = undefined;
+      } else if (isAllDay) {
+        evStart = createDateFromParts(startDate, 0, 0);
+        evEnd = createDateFromParts(endDate || startDate, 23, 59);
+      }
 
       let reminderTime: string | undefined = undefined;
       if (reminderMinutes !== 'none') {
@@ -1607,17 +1706,20 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             startTime: evStart.toISOString(),
             endTime: evEnd ? evEnd.toISOString() : undefined,
             reminderTime,
+            isAllDay,
           });
           setDetailEvent((prev) => (prev && prev.id === editingEvent.id ? updatedEv : prev));
         }
       } else {
         await createCalendarEventApi(circleId, {
+          eventType: calendarType,
           eventTitle: title.trim(),
           description: fullDesc,
           location: location.trim() || undefined,
           startTime: evStart.toISOString(),
           endTime: evEnd ? evEnd.toISOString() : undefined,
           reminderTime,
+          isAllDay,
         });
       }
 
@@ -2483,6 +2585,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
                 {Array.from({ length: pickerDaysInMonth }).map((_, i) => {
                   const dayNum = i + 1;
+                  const cellMidnight = new Date(pickerYear, pickerMonth - 1, dayNum).getTime();
+                  const todayMidnight = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate()).getTime();
+                  const isPastDay = calendarType !== CalendarEventType.ANNIVERSARY && cellMidnight < todayMidnight;
                   const isSelected =
                     targetDate.getDate() === dayNum &&
                     targetDate.getMonth() + 1 === pickerMonth &&
@@ -2492,7 +2597,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   return (
                     <TouchableOpacity
                       key={`p-day-${dayNum}`}
-                      style={styles.appleDayCell}
+                      style={[styles.appleDayCell, isPastDay && { opacity: 0.3 }]}
+                      disabled={isPastDay}
                       onPress={() => {
                         const newD = new Date(pickerYear, pickerMonth - 1, dayNum);
                         setTargetDate(newD);
@@ -3642,45 +3748,28 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     }
   };
 
-  const executeVote = async (status: EventRsvpStatus, scope: 'this' | 'future' | 'all') => {
+  const executeVote = async (status: EventRsvpStatus, _scope: 'this' | 'future' | 'all') => {
     const targetEvent = detailEvent || pendingPollTarget?.event;
     if (!targetEvent) return;
     const currentOccDate = detailEvent
       ? detailOccurrenceDate || selectedDate || new Date(detailEvent.startTime)
       : pendingPollTarget?.occDate || new Date(targetEvent.startTime);
-    const { recurrenceConfig, cleanDesc } = parseEventRecurrence(targetEvent.description);
-    const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
 
     try {
       Haptics.selectionAsync();
 
-      if (isRecurring && scope === 'this') {
-        const occKey = formatDateKey(currentOccDate);
-        const exceptions = { ...(recurrenceConfig?.exceptions || {}) };
-        exceptions[occKey] = {
-          ...(exceptions[occKey] || { originalDate: occKey }),
-        };
-        const updatedParentRecurrence: RecurrenceConfig = {
-          ...(recurrenceConfig!),
-          exceptions,
-        };
-        const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
-
-        await updateCalendarEventApi(circleId, targetEvent.id, {
-          description: updatedParentDesc,
-        });
-
-        await respondCalendarEventRsvpApi(circleId, targetEvent.id, { status });
-      } else {
-        await respondCalendarEventRsvpApi(circleId, targetEvent.id, { status });
-      }
+      const occKey = formatDateKey(currentOccDate);
+      await respondCalendarEventRsvpApi(circleId, targetEvent.id, { status, occurrenceDate: occKey });
 
       const buildNextRsvps = (existing: CalendarEventRsvpEntity[] = []) => {
-        const filtered = existing.filter((r) => r.userId !== user?.id);
+        const filtered = existing.filter(
+          (r) => !(r.userId === user?.id && (!r.occurrenceDate || r.occurrenceDate === occKey)),
+        );
         const newRsvp: CalendarEventRsvpEntity = {
           id: `rsvp-${Date.now()}`,
           eventId: targetEvent.id,
           userId: user?.id || '',
+          occurrenceDate: occKey,
           status,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -4203,10 +4292,17 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         59,
       );
     }
+    const detailType = ((detailEvent as any).eventType || CalendarEventType.EVENT) as CalendarEventType;
     const isThisOccurrenceCancelled = isEventCancelledOnDate(detailEvent, currentOccDate);
+    const isOccStarted = now.getTime() >= occStartDateTime.getTime();
     const isEnded = now.getTime() > occEndDateTime.getTime();
     const isPollClosed = isThisOccurrenceCancelled || isEnded;
-    const isHappeningNow = !isPollClosed && now.getTime() >= occStartDateTime.getTime();
+    const isHappeningNow = !isThisOccurrenceCancelled && !isEnded && isOccStarted;
+    const canManageDetailEvent = Boolean(
+      detailEvent.creator?.userId === user?.id ||
+        detailEvent.createdById === user?.id ||
+        (activeCircle?.id === detailEvent.circleId && activeCircle?.role === 'OWNER'),
+    );
 
     const activeReminderOptionValue = (() => {
       if (!detailEvent?.reminderTime) return 'none';
@@ -4265,15 +4361,19 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           <View style={[styles.detailCleanCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
             {/* 1. Tên sự kiện & Huy hiệu hủy (nếu có) */}
             <View style={styles.detailCleanHeader}>
-              <Text
-                style={[
-                  styles.detailEventTitleLarge,
-                  isDark && { color: colors.text },
-                  isThisOccurrenceCancelled && styles.eventCardTitleCancelled,
-                ]}
-              >
-                {currentTitle}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {renderCalendarTypeIcon(detailType, 20)}
+                <Text
+                  style={[
+                    styles.detailEventTitleLarge,
+                    { flex: 1 },
+                    isDark && { color: colors.text },
+                    isThisOccurrenceCancelled && styles.eventCardTitleCancelled,
+                  ]}
+                >
+                  {currentTitle}
+                </Text>
+              </View>
 
               {isThisOccurrenceCancelled && (
                 <View style={[styles.detailStatusCancelledBadge, { justifyContent: 'space-between', width: '100%' }]}>
@@ -4283,20 +4383,38 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       {getUiExt(locale).eventCancelled2}
                     </Text>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => {
-                      setRestoreModalState({
-                        isOpen: true,
-                        event: detailEvent,
-                        occDate: currentOccDate,
-                      });
-                    }}
-                    style={{ backgroundColor: MOBILE_PALETTE.primaryDark, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}
-                  >
-                    <Text style={{ color: MOBILE_PALETTE.white, fontSize: 11, fontWeight: '700' }}>
-                      {getUiExt(locale).restore}
-                    </Text>
-                  </TouchableOpacity>
+                  {canManageDetailEvent && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setRestoreModalState({
+                          isOpen: true,
+                          event: detailEvent,
+                          occDate: currentOccDate,
+                        });
+                      }}
+                      style={{ backgroundColor: MOBILE_PALETTE.primaryDark, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: MOBILE_PALETTE.white, fontSize: 11, fontWeight: '700' }}>
+                        {getUiExt(locale).restore}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
+
+              {detailEvent.creator?.user && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                  <Avatar
+                    src={detailEvent.creator.user.profile?.avatarUrl}
+                    name={detailEvent.creator.user.profile?.displayName || getUiExt(locale).member}
+                    size={20}
+                  />
+                  <Text style={{ fontSize: 12.5, color: colors.subtle, fontWeight: '500' }}>
+                    {t.collab.calendarCreatorLabel.replace(
+                      '{name}',
+                      detailEvent.creator.user.profile?.displayName || getUiExt(locale).member,
+                    )}
+                  </Text>
                 </View>
               )}
             </View>
@@ -4434,7 +4552,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               </View>
             </View>
 
-            {/* 5. Người tham gia (chỉ icon Users) */}
+            {/* 5. Người tham gia (Chỉ dành cho Sự kiện) */}
+            {detailType === CalendarEventType.EVENT && (
+            <>
             <View style={[styles.detailCleanDivider, isDark && { backgroundColor: colors.surface }]} />
             <View style={styles.detailRowClean}>
               <View style={styles.detailIconSlot}>
@@ -4490,6 +4610,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
               </TouchableOpacity>
             </View>
+            </>
+            )}
           </View>
 
           {/* =========================================================================
@@ -4501,8 +4623,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             <TouchableOpacity
               style={styles.detailAppleReminderRow}
               activeOpacity={0.7}
-              disabled={isThisOccurrenceCancelled || isUpdatingReminder}
+              disabled={!canManageDetailEvent || isThisOccurrenceCancelled || isUpdatingReminder}
               onPress={() => {
+                if (!canManageDetailEvent || isThisOccurrenceCancelled || isUpdatingReminder) return;
                 Haptics.selectionAsync();
                 setIsQuickReminderModalOpen(true);
               }}
@@ -4518,7 +4641,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={styles.detailAppleReminderValue}>{reminderLabel}</Text>
-                {!isThisOccurrenceCancelled && (
+                {canManageDetailEvent && !isThisOccurrenceCancelled && (
                   <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
                 )}
               </View>
@@ -4586,7 +4709,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
           {/* Góc phải: Nút 2 (Sửa - bỏ chữ sửa) & Nút 3 (Ba chấm ngang) - Dạng Floating Pill Button */}
           <View style={styles.detailFloatingRightPills}>
-            {!isThisOccurrenceCancelled && (
+            {canManageDetailEvent && !isThisOccurrenceCancelled && (
               <TouchableOpacity
                 style={[styles.detailFloatingPillBtn, styles.detailFloatingCirclePill, isDark && { backgroundColor: 'rgba(30, 41, 59, 0.95)', borderColor: colors.hairline }]}
                 activeOpacity={0.7}
@@ -4599,22 +4722,25 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               </TouchableOpacity>
             )}
 
-            <TouchableOpacity
-              style={[styles.detailFloatingPillBtn, styles.detailFloatingCirclePill, isDark && { backgroundColor: 'rgba(30, 41, 59, 0.95)', borderColor: colors.hairline }]}
-              activeOpacity={0.7}
-              onPress={() => {
-                Haptics.selectionAsync();
-                setIsDetailMenuOpen(true);
-              }}
-            >
-              <MoreHorizontal size={19} color={MOBILE_PALETTE.textSecondary} />
-            </TouchableOpacity>
+            {canManageDetailEvent && (
+              <TouchableOpacity
+                style={[styles.detailFloatingPillBtn, styles.detailFloatingCirclePill, isDark && { backgroundColor: 'rgba(30, 41, 59, 0.95)', borderColor: colors.hairline }]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setIsDetailMenuOpen(true);
+                }}
+              >
+                <MoreHorizontal size={19} color={MOBILE_PALETTE.textSecondary} />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
         {/* =========================================================================
-            NÚT TREO ĐÁY: THAM GIA BÌNH CHỌN (DẠNG FLOATING PILL BUTTON)
+            NÚT TREO ĐÁY: THAM GIA BÌNH CHỌN (CHỈ DÀNH CHO SỰ KIỆN)
            ========================================================================= */}
+        {detailType === CalendarEventType.EVENT && (
         <View
           style={[
             styles.detailFloatingBottomContainer,
@@ -4642,6 +4768,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             />
           </TouchableOpacity>
         </View>
+        )}
 
         {/* =========================================================================
             POPUP / MODAL 1: MODAL BÌNH CHỌN POLL CHO NGƯỜI DÙNG CHỌN
@@ -4767,7 +4894,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View
                   style={[
                     styles.detailPollStatusFooter,
-                    { backgroundColor: isPollClosed ? (isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerWash) : (isDark ? 'rgba(13, 148, 136, 0.15)' : MOBILE_PALETTE.accentWash) },
+                    { backgroundColor: isPollClosed ? (isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerWash) : (isDark ? 'rgba(16, 185, 129, 0.15)' : MOBILE_PALETTE.accentWash) },
                   ]}
                 >
                   <View
@@ -4987,7 +5114,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               </View>
 
               <View style={{ padding: 16, gap: 10 }}>
-                {!isThisOccurrenceCancelled ? (
+                {detailType === CalendarEventType.EVENT && !isEnded && (!isThisOccurrenceCancelled ? (
                   <TouchableOpacity
                     style={[styles.detailMenuActionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
                     activeOpacity={0.7}
@@ -5033,10 +5160,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       </Text>
                     </View>
                   </TouchableOpacity>
-                )}
+                ))}
 
                 <TouchableOpacity
-                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? MOBILE_PALETTE.danger : MOBILE_PALETTE.token_FECACA }]}
+                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? MOBILE_PALETTE.danger : MOBILE_PALETTE.token_FECACA }]}
                   activeOpacity={0.7}
                   onPress={() => {
                     setIsDetailMenuOpen(false);
@@ -5791,12 +5918,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           >
                             {/* Hàng 1: Tiêu đề & Tag Đã Hủy */}
                             <View style={styles.scheduleCardTopRow}>
-                              <View style={styles.scheduleCardTitleWrap}>
+                              <View style={[styles.scheduleCardTitleWrap, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+                                {renderCalendarTypeIcon(((ev as any).eventType || CalendarEventType.EVENT) as CalendarEventType, 14)}
                                 <Text
                                   numberOfLines={1}
                                   style={[
                                     styles.scheduleCardTitle,
-                                    { color: colors.text },
+                                    { color: colors.text, flex: 1 },
                                     isCancelled && styles.scheduleCardTitleCancelled,
                                   ]}
                                 >
@@ -5862,7 +5990,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                 status: EventRsvpStatus.NO,
                                 label: getUiExt(locale).busy,
                                 icon: X,
-                                activeBg: isDark ? 'rgba(220, 38, 38, 0.25)' : MOBILE_PALETTE.dangerWash,
+                                activeBg: isDark ? 'rgba(185, 28, 28, 0.25)' : MOBILE_PALETTE.dangerWash,
                                 activeBorder: isDark ? MOBILE_PALETTE.dangerDark : MOBILE_PALETTE.token_FECACA,
                                 activeColor: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerDark,
                               },
@@ -6170,6 +6298,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     >
                       <View style={styles.eventCardHeader}>
                         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {renderCalendarTypeIcon(((ev as any).eventType || CalendarEventType.EVENT) as CalendarEventType, 14)}
                           <Text
                             style={[
                               styles.eventCardTitle,
@@ -6249,9 +6378,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               </TouchableOpacity>
 
               <Text style={[styles.appleNavTitle, isDark && { color: colors.text }]}>
-                {editingEvent
-                  ? getUiExt(locale).editEvent
-                  : getUiExt(locale).newEvent}
+                {getCalendarFormTitle(calendarType, Boolean(editingEvent))}
               </Text>
 
               <TouchableOpacity
@@ -6295,7 +6422,13 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
                 <TextInput
                   style={[styles.appleTitleInput, isDark && { color: colors.text }]}
-                  placeholder={getUiExt(locale).title}
+                  placeholder={
+                    calendarType === CalendarEventType.REMINDER
+                      ? t.collab.reminderTitlePlaceholder
+                      : calendarType === CalendarEventType.ANNIVERSARY
+                      ? t.collab.anniversaryTitlePlaceholder
+                      : getUiExt(locale).title
+                  }
                   placeholderTextColor={MOBILE_PALETTE.textIosMuted}
                   value={title}
                   onChangeText={setTitle}
@@ -6313,12 +6446,31 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 />
               </View>
 
-              {/* Group 2: Thời gian & Lặp lại (Apple Calendar Style - Đã bỏ Cả ngày) */}
+              {/* Group 2: Thời gian theo loại lịch */}
               <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
+                {(calendarType === CalendarEventType.EVENT || calendarType === CalendarEventType.ANNIVERSARY) && (
+                  <>
+                    <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
+                      <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
+                        {t.collab.allDay}
+                      </Text>
+                      <Switch
+                        value={isAllDay}
+                        onValueChange={(val) => {
+                          setIsAllDay(val);
+                          closeAllPickers();
+                        }}
+                        trackColor={{ false: colors.hairline, true: colors.primary }}
+                      />
+                    </View>
+                    <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.surface }]} />
+                  </>
+                )}
+
                 {/* Hàng Bắt đầu */}
                 <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
                   <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
-                    {getUiExt(locale).starts}
+                    {calendarType === CalendarEventType.REMINDER ? getUiExt(locale).day : getUiExt(locale).starts}
                   </Text>
                   <View style={styles.applePillsContainer}>
                     <TouchableOpacity
@@ -6341,6 +6493,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       </Text>
                     </TouchableOpacity>
 
+                    {!(calendarType !== CalendarEventType.REMINDER && isAllDay) && (
                     <TouchableOpacity
                       style={[
                         styles.applePill,
@@ -6360,6 +6513,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         {formatTimeOnly(startHour, startMinute)}
                       </Text>
                     </TouchableOpacity>
+                    )}
                   </View>
                 </View>
 
@@ -6369,9 +6523,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 {/* Bộ chọn Giờ bắt đầu trượt xuống ngay dưới hàng Bắt đầu */}
                 {activePickerTarget === 'start_time' && renderTimePicker('start')}
 
+                {(calendarType === CalendarEventType.EVENT || calendarType === CalendarEventType.ANNIVERSARY) && (
+                  <>
                 <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.surface }]} />
 
-                {/* Hàng Kết thúc (Bắt buộc có, không có nút x) */}
+                {/* Hàng Kết thúc */}
                 <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
                   <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
                     {getUiExt(locale).ends}
@@ -6397,6 +6553,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       </Text>
                     </TouchableOpacity>
 
+                    {!isAllDay && (
                     <TouchableOpacity
                       style={[
                         styles.applePill,
@@ -6416,6 +6573,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         {formatTimeOnly(endHour, endMinute)}
                       </Text>
                     </TouchableOpacity>
+                    )}
                   </View>
                 </View>
 
@@ -6424,6 +6582,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
                 {/* Bộ chọn Giờ kết thúc trượt xuống ngay dưới hàng Kết thúc */}
                 {activePickerTarget === 'end_time' && renderTimePicker('end')}
+                  </>
+                )}
               </View>
 
               {/* Group 3: Cấu hình Lặp lại (Tách riêng độc lập khỏi Thời gian bắt đầu và kết thúc) */}
@@ -6541,7 +6701,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 )}
               </View>
 
-              {/* Group 3: Nhắc trước (Popup In-Modal) & Ghi chú */}
+              {/* Group 3: Nhắc trước & Ghi chú */}
               <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
                 {/* Hàng Nhắc trước */}
                 <TouchableOpacity
@@ -6785,6 +6945,77 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
       {/* Modal Chọn Dạng xem (Theo tháng / Theo lịch trình) */}
       {renderViewModeModal()}
+
+      {/* Modal Chọn Loại Lịch (Event / Reminder / Anniversary) */}
+      <Modal
+        visible={showTypePickerModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowTypePickerModal(false)}
+      >
+        <View style={styles.inModalPopupBackdrop}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setShowTypePickerModal(false)}
+          />
+          <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
+            <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
+              <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
+                {t.collab.calendarTypePickerTitle}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setShowTypePickerModal(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.popupCloseText}>{getUiExt(locale).close}</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={{ padding: 16, gap: 10 }}>
+              {[
+                {
+                  type: CalendarEventType.EVENT,
+                  title: t.collab.calendarTypeEvent,
+                  desc: t.collab.calendarTypeEventDesc,
+                  icon: CalendarDays,
+                },
+                {
+                  type: CalendarEventType.REMINDER,
+                  title: t.collab.calendarTypeReminder,
+                  desc: t.collab.calendarTypeReminderDesc,
+                  icon: Bell,
+                },
+                {
+                  type: CalendarEventType.ANNIVERSARY,
+                  title: t.collab.calendarTypeAnniversary,
+                  desc: t.collab.calendarTypeAnniversaryDesc,
+                  icon: Sparkles,
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <TouchableOpacity
+                    key={item.type}
+                    style={[styles.detailMenuActionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
+                    activeOpacity={0.7}
+                    onPress={() => openCreateFormWithType(item.type)}
+                  >
+                    <Icon size={18} color={colors.primary} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.detailMenuActionBtnText, isDark && { color: colors.text }]}>
+                        {item.title}
+                      </Text>
+                      <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
+                        {item.desc}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -8473,7 +8704,7 @@ appleYearBtn: {
     paddingVertical: 6,
   },
   applePillActive: {
-    backgroundColor: 'rgba(13, 148, 136, 0.15)',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
   },
   applePillText: {
     fontSize: 15,
@@ -9240,7 +9471,7 @@ appleYearBtn: {
   },
   summaryPreviewText: {
     fontSize: 14,
-    color: MOBILE_PALETTE.token_0F766E,
+    color: MOBILE_PALETTE.primaryDark,
     fontWeight: '600',
     flex: 1,
     lineHeight: 20,
@@ -9408,13 +9639,13 @@ appleYearBtn: {
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 11,
-    backgroundColor: 'rgba(13, 148, 136, 0.05)',
+    backgroundColor: 'rgba(16, 185, 129, 0.05)',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: MOBILE_PALETTE.borderIos,
   },
   appleSectionFooterText: {
     fontSize: 13,
-    color: MOBILE_PALETTE.token_0F766E,
+    color: MOBILE_PALETTE.primaryDark,
     lineHeight: 18,
     flex: 1,
     fontWeight: '500',
@@ -9888,16 +10119,16 @@ appleYearBtn: {
     color: MOBILE_PALETTE.white,
   },
   scheduleCardCancelledDark: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    backgroundColor: 'rgba(185, 28, 28, 0.12)',
+    borderColor: 'rgba(185, 28, 28, 0.25)',
   },
   scheduleTodayBadgeDark: {
     backgroundColor: CircleColors.dark.wash,
     borderColor: 'rgba(52, 211, 153, 0.25)',
   },
   scheduleCancelledBadgeDark: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderColor: 'rgba(239, 68, 68, 0.3)',
+    backgroundColor: 'rgba(185, 28, 28, 0.15)',
+    borderColor: 'rgba(185, 28, 28, 0.3)',
   },
   searchInputRowFloating: {
     flexDirection: 'row',
@@ -10035,7 +10266,7 @@ appleYearBtn: {
   },
   viewModeOptionActive: {
     borderColor: CircleColors.light.primary,
-    backgroundColor: 'rgba(13, 148, 136, 0.04)',
+    backgroundColor: 'rgba(16, 185, 129, 0.04)',
   },
   viewModeOptionIconWrap: {
     width: 40,
@@ -10100,8 +10331,8 @@ appleYearBtn: {
     borderColor: CircleColors.dark.hairline,
   },
   eventCardCancelledDark: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    backgroundColor: 'rgba(185, 28, 28, 0.12)',
+    borderColor: 'rgba(185, 28, 28, 0.25)',
   },
   eventCardTitleDark: {
     color: CircleColors.dark.text,

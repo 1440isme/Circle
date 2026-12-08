@@ -68,17 +68,17 @@ const THEMES: ThemeConfig[] = [
     id: 'sunset',
     name: 'Hoàng hôn',
     bgGradient:
-      'bg-gradient-to-br from-amber-100 via-orange-50 to-amber-100 border-amber-200/90 shadow-xs',
-    textColor: 'text-amber-950',
-    tagColor: 'bg-amber-500/20 text-amber-900',
+      'bg-gradient-to-br from-circle-warning via-orange-50 to-circle-warning border-circle-warning/90 shadow-xs',
+    textColor: 'text-circle-warning',
+    tagColor: 'bg-circle-warning/20 text-circle-warning',
   },
   {
     id: 'ocean',
     name: 'Đại dương',
     bgGradient:
-      'bg-gradient-to-br from-sky-100 via-cyan-50 to-blue-100 border-sky-200/90 shadow-xs',
-    textColor: 'text-sky-950',
-    tagColor: 'bg-sky-500/20 text-sky-900',
+      'bg-gradient-to-br from-circle-info via-cyan-50 to-circle-info border-circle-info/90 shadow-xs',
+    textColor: 'text-circle-info',
+    tagColor: 'bg-circle-info/20 text-circle-info',
   },
   {
     id: 'lavender',
@@ -92,7 +92,7 @@ const THEMES: ThemeConfig[] = [
     id: 'rose',
     name: 'Hoa hồng',
     bgGradient:
-      'bg-gradient-to-br from-pink-100 via-rose-50 to-red-100 border-pink-200/90 shadow-xs',
+      'bg-gradient-to-br from-pink-100 via-circle-danger to-circle-danger border-pink-200/90 shadow-xs',
     textColor: 'text-pink-950',
     tagColor: 'bg-pink-500/20 text-pink-900',
   },
@@ -100,9 +100,9 @@ const THEMES: ThemeConfig[] = [
     id: 'mint',
     name: 'Bạc hà',
     bgGradient:
-      'bg-gradient-to-br from-emerald-100 via-teal-50 to-green-100 border-emerald-200/90 shadow-xs',
-    textColor: 'text-emerald-950',
-    tagColor: 'bg-emerald-500/20 text-emerald-900',
+      'bg-gradient-to-br from-circle-success via-circle-primary to-circle-success border-circle-success/90 shadow-xs',
+    textColor: 'text-circle-success',
+    tagColor: 'bg-circle-success/20 text-circle-success',
   },
 ];
 
@@ -294,7 +294,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
           <div className="pointer-events-auto flex items-center gap-2">
             {posts.length > 0 && !hasNextPage && (
               <Pill>
-                <Heart className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+                <Heart className="h-3.5 w-3.5 text-circle-danger shrink-0" />
                 <span>{t.collab.anonymousCountLabel.replace('{count}', String(posts.length))}</span>
               </Pill>
             )}
@@ -344,7 +344,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                         <button
                           type="button"
                           onClick={() => setDeletePostId(post.id)}
-                          className="p-1 text-black/40 hover:text-red-500 transition-colors opacity-60 hover:opacity-100"
+                          className="p-1 text-black/40 hover:text-circle-danger transition-colors opacity-60 hover:opacity-100"
                           title={t.collab.anonymousRemoveTooltip}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -450,7 +450,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
           <button
             type="button"
             onClick={() => setIsComposeModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm transition-all shadow-sm active:scale-95 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-xs sm:text-sm transition-all shadow-sm active:scale-95 cursor-pointer"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span>{t.collab.createAnonymousNote}</span>
@@ -547,7 +547,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                 <button
                   type="submit"
                   disabled={createMutation.isPending || !content.trim()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage px-5 h-9 text-xs sm:text-sm font-bold text-white shadow-sm transition-all disabled:opacity-50 active:scale-95 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage px-5 h-9 text-xs sm:text-sm font-bold text-circle-charcoal shadow-sm transition-all disabled:opacity-50 active:scale-95 cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>{createMutation.isPending ? t.collab.anonymousSending : t.collab.anonymousComposeSubmit}</span>

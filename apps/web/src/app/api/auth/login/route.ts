@@ -4,6 +4,13 @@ import { ADMIN_COOKIE, BACKEND_URL, adminBackend, isSameOrigin } from '@/lib/adm
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return new NextResponse(null, { status: 403 });
   const headers = { 'Cache-Control': 'no-store' };
+  // The platform edge (Vercel) sets X-Forwarded-For itself and strips
+  // client-supplied values, so its first entry is the client IP as observed
+  // by the edge. It is asserted to the backend together with the shared
+  // proxy secret; without the secret the backend ignores the assertion and
+  // records req.ip instead.
+  const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const proxySecret = process.env.WEB_LOGIN_PROXY_SECRET;
   try {
     const upstream = await fetch(`${BACKEND_URL}/auth/web-login`, {
       method: 'POST',
@@ -12,6 +19,9 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'application/json',
         'x-circle-locale': request.headers.get('x-circle-locale') ?? 'vi',
         'user-agent': request.headers.get('user-agent') ?? '',
+        ...(clientIp && proxySecret
+          ? { 'x-circle-client-ip': clientIp, 'x-circle-proxy-secret': proxySecret }
+          : {}),
       },
       body: await request.text(),
     });

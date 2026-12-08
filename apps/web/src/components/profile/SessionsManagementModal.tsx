@@ -162,7 +162,7 @@ export const SessionsManagementModal: React.FC<SessionsManagementModalProps> = (
           </div>
         )}
         {errorNotice && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg bg-circle-coral/10 p-2.5 text-xs text-circle-coral dark:text-rose-400 border border-circle-coral/30 animate-fadeIn shrink-0">
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-circle-coral/10 p-2.5 text-xs text-circle-coral dark:text-circle-dark-danger border border-circle-coral/30 animate-fadeIn shrink-0">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{errorNotice}</span>
           </div>
@@ -232,7 +232,7 @@ export const SessionsManagementModal: React.FC<SessionsManagementModalProps> = (
                     type="button"
                     onClick={() => handleRevokeSingle(session.id)}
                     disabled={revokingId === session.id}
-                    className="ml-2 shrink-0 rounded-md border border-circle-coral/30 bg-circle-coral/10 hover:bg-circle-coral/20 px-2.5 py-1 text-xs font-semibold text-circle-coral dark:text-rose-400 transition-colors flex items-center gap-1 disabled:opacity-50"
+                    className="ml-2 shrink-0 rounded-md border border-circle-coral/30 bg-circle-coral/10 hover:bg-circle-coral/20 px-2.5 py-1 text-xs font-semibold text-circle-coral dark:text-circle-dark-danger transition-colors flex items-center gap-1 disabled:opacity-50"
                   >
                     {revokingId === session.id ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -253,7 +253,7 @@ export const SessionsManagementModal: React.FC<SessionsManagementModalProps> = (
             <button
               type="button"
               onClick={() => setShowConfirmRevokeAll(true)}
-              className="rounded-lg border border-circle-coral/40 bg-circle-coral/10 hover:bg-circle-coral/20 px-3 py-1.5 text-xs font-semibold text-circle-coral dark:text-rose-400 transition-colors flex items-center gap-1.5"
+              className="rounded-lg border border-circle-coral/40 bg-circle-coral/10 hover:bg-circle-coral/20 px-3 py-1.5 text-xs font-semibold text-circle-coral dark:text-circle-dark-danger transition-colors flex items-center gap-1.5"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>{t.auth.revokeAllOtherSessions} ({otherSessions.length})</span>
@@ -273,7 +273,7 @@ export const SessionsManagementModal: React.FC<SessionsManagementModalProps> = (
             className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
           >
             <div className="w-full max-w-sm rounded-2xl glass-sheet p-5 shadow-2xl animate-scaleUp">
-              <AlertTriangle className="h-5 w-5 text-circle-coral dark:text-rose-400 mb-3" />
+              <AlertTriangle className="h-5 w-5 text-circle-coral dark:text-circle-dark-danger mb-3" />
               <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
                 {t.auth.revokeAllOtherSessions}
               </h4>
