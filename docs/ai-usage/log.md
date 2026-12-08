@@ -9861,3 +9861,26 @@
 - **AI Errors / Hallucinations Found:** An initial audit note overstated one finding (portal sessions surviving demotion); re-checking `JwtStrategy.validate` showed the revocation timestamp already fences portal tokens, so explicit portal-session deletion is defense-in-depth, and the issue/PR describe it as such.
 - **Commit:** `d4b1363`
 - **PR:** https://github.com/1440isme/Circle/pull/241
+
+---
+
+## AI-0296: Replace the brand tagline with the product slogan (#236)
+
+- **Date:** 2026-12-08 14:50:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #236
+- **Purpose:** Unify the brand line across the product. The README (PR #208) leads with the slogan "Your people. Your moments. One CIRCLE.", while the auth screens still showed the older descriptive tagline. Set `auth.brandTagline` in both shared locales to the slogan (kept in English in both locales as a brand line). A sweep for other tagline-family spots found two more: `common.slogan` (defined in both locales, currently not rendered by any screen) and the automated-email footer `emailFooterAutomated`, whose descriptor repeated the old tagline in both languages; both now carry the slogan as well. Descriptive copy (login/welcome subtitles, web SEO metadata description) and documentation prose were left unchanged.
+- **Prompt Summary:** Replace the "Mạng xã hội nhóm thân mật" brand tagline with the README slogan everywhere the tagline family appears; open a PR for peer review.
+- **Files Affected:**
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (locale edits and verification).
+- **Human Modifications:** Slogan wording chosen by Trương Công Bình ("One CIRCLE" variant, matching the merged README).
+- **Verification Method:** Shared package test suite, `tsc` build of `packages/shared`, VI/EN key parity check, `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree.
+- **Official Source Checked:** None required (copy change only).
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `6c51b59`
+- **PR:** https://github.com/1440isme/Circle/pull/242
