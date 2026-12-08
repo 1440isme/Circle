@@ -262,7 +262,7 @@ export class CircleToolsService {
   }
 
   /**
-   * Read the latest activity entries for an entity in chronological order,
+   * Read the latest activity entries for an entity newest-first (issue #245),
    * scoped by circleId with deterministic tie-breaking on id.
    */
   private async getCollabActivity(
@@ -279,7 +279,7 @@ export class CircleToolsService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
-    return rows.reverse().map((row: any) => ({
+    return rows.map((row: any) => ({
       id: row.id,
       entityType: row.entityType,
       entityId: row.entityId,
@@ -4787,8 +4787,8 @@ export class CircleToolsService {
     );
     let activity = [...storedActivity, ...deadlineActivity].sort(
       (a, b) =>
-        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() ||
-        String(a.id).localeCompare(String(b.id)),
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() ||
+        String(b.id).localeCompare(String(a.id)),
     );
     if (poll.isAnonymous) {
       // Anonymous polls must never expose who voted for what (COL-14):

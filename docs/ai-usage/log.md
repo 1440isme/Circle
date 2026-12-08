@@ -9905,3 +9905,48 @@
 - **AI Errors / Hallucinations Found:** None observed in this revision.
 - **Commit:** 1f455fe
 - **PR:** https://github.com/1440isme/Circle/pull/262
+
+---
+
+## AI-0297: Return collaboration activity log newest-first (#245)
+
+- **Date:** 2026-12-08 17:00:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #245
+- **Purpose:** Fix the change-history ordering reported by the developer: the backend collab activity query already read newest-first but then reversed the rows, so every client displayed the log oldest-first. Remove the reverse in `getCollabActivity`, make the poll-detail merge of stored + deadline-change activity sort newest-first, and update every web/mobile chat card that assumed chronological order (collapsed preview now takes the first entry; event embeds dedupe the newest RSVP by first match and put the system narration line first). Update the backend regression spec to expect newest-first.
+- **Prompt Summary:** Sort the collaboration change-history log from newest to oldest on web and mobile.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/web/src/components/chat/ChatPlanningCard.tsx`
+  - `apps/web/src/components/chat/ChatPollCard.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPlanningCard.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (ordering fix, client preview adjustments, spec update).
+- **Human Modifications:** Requirement and priority set by Trương Công Bình.
+- **Verification Method:** Backend Jest suite for circle-tools; shared package tests; `tsc --noEmit` for web and mobile; `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` on the branch tree.
+- **Official Source Checked:** None required (internal ordering change only).
+- **Security & License Check:** No secrets; no new dependencies; anonymous-poll activity masking is untouched.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `ee23c57`
+- **PR:** Pending
+
+---
+
+## AI-0313
+
+- **Date:** 2026-12-08
+- **Actor:** Muse (Muse Spark 1.3)
+- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
+- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
+- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `1c2e7b9`
+- **PR:** #253

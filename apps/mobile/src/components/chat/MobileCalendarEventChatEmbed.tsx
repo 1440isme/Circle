@@ -45,7 +45,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
-  formatCollabActivityLog, locales, getUiExt } from '@circle/shared';
+  formatCollabActivityLog, sortCollabActivityNewestFirst, locales, getUiExt } from '@circle/shared';
 
 interface CalendarEmbedData {
   id?: string;
@@ -754,20 +754,23 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   // with payload fallback for legacy messages. The newest RSVP is already
   // narrated by the system line below, so its duplicate is dropped.
   const serverActivityLogs = useMemo(() => {
-    const entries = eventDetail?.activity ?? data?.activity;
-    if (!entries) return null;
+    const rawEntries = eventDetail?.activity ?? data?.activity;
+    if (!rawEntries) return null;
+    // Embedded payloads on saved cards can predate the newest-first
+    // ordering (issue #245); normalise at the read site before the
+    // first-match dedupe below.
+    const entries = sortCollabActivityNewestFirst(rawEntries);
     let visible = entries;
     if (lastAction.type === 'RSVP_UPDATED') {
-      const reversedIdx = [...entries]
-        .reverse()
-        .findIndex(
-          (entry) =>
-            entry.action === 'EVENT_RSVP' &&
-            (entry.detail as any)?.status === lastAction.rsvpStatus &&
-            (!lastAction.actorUserId || entry.actorUserId === lastAction.actorUserId),
-        );
-      if (reversedIdx !== -1) {
-        const dropIdx = entries.length - 1 - reversedIdx;
+      // Entries arrive newest-first (issue #245): the first match is the
+      // newest RSVP, which the system line below already narrates.
+      const dropIdx = entries.findIndex(
+        (entry) =>
+          entry.action === 'EVENT_RSVP' &&
+          (entry.detail as any)?.status === lastAction.rsvpStatus &&
+          (!lastAction.actorUserId || entry.actorUserId === lastAction.actorUserId),
+      );
+      if (dropIdx !== -1) {
         visible = entries.filter((_, idx) => idx !== dropIdx);
       }
     }
@@ -781,10 +784,10 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   }, [eventDetail?.activity, data?.activity, data?.eventTitle, eventTitle, lastAction, effectiveUserId, t, locale]);
 
   const eventLogs = [
-    ...(serverActivityLogs ?? visibleRsvpLogs),
     { id: 'latest-event-activity', text: systemMessageText },
+    ...(serverActivityLogs ?? visibleRsvpLogs),
   ];
-  const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(-1);
+  const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(0, 1);
 
   if (!data || !eventId) {
     return null;

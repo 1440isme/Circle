@@ -307,7 +307,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
         </View>
       ) : (
         <View style={{ width: '100%', alignItems: 'center', gap: 4 }}>
-          {(isExpandedLogs ? voteLogs : voteLogs.slice(-2)).map((log) => (
+          {(isExpandedLogs ? voteLogs : voteLogs.slice(0, 2)).map((log) => (
             <View key={log.id} style={styles.singleLogItem}>
               <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
               <Text style={[styles.logText, { color: colors.subtle }]}>

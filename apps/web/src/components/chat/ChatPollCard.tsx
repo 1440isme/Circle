@@ -211,7 +211,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
 
   const activityLogs = !isDeleted && voteLogs.length > 0 ? (
     <div className="flex flex-col items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted">
-      {(isExpandedLogs ? voteLogs : [voteLogs[voteLogs.length - 1]]).map((log) => (
+      {(isExpandedLogs ? voteLogs : [voteLogs[0]]).map((log) => (
         <div key={log.id} className="flex max-w-full items-center justify-center gap-1.5">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-circle-primary opacity-80" />
           <span className="truncate">{log.text}</span>
