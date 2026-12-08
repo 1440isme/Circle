@@ -185,6 +185,23 @@ describe('Admin session revocation (#238)', () => {
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it('suspending an admin deletes their portal session immediately', async () => {
+    users.set('a2', baseUser({ id: 'a2', email: 'a2@circle.app', globalRole: 'ADMIN' }));
+    await redis.set('admin:session:s9', 'a2');
+    await redis.getClient().sadd('admin:sessions:a2', 's9');
+
+    await service.changeAccountStatus('a1', 'a2', { suspended: true, reason: 'policy violation' });
+
+    expect(await redis.get('admin:session:s9')).toBeNull();
+    const guard = new AdminSigningKeyGuard(config, redis as any);
+    const context: any = {
+      switchToHttp: () => ({
+        getRequest: () => ({ user: { id: 'a2', adminPortal: true, adminSessionId: 's9' } }),
+      }),
+    };
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   it('promote immediately invalidates the user consumer tokens', async () => {
     const issuedRevision = new Date(Date.now() - 3_600_000);
     users.set('u2', baseUser({ id: 'u2', sessionsValidAfter: issuedRevision }));

@@ -9859,5 +9859,5 @@
 - **Official Source Checked:** NestJS guards documentation; Redis SET/SMEMBERS semantics (redis.io).
 - **Security & License Check:** No secrets. The changes only remove stale-session behavior; no new trust in client-supplied data is introduced.
 - **AI Errors / Hallucinations Found:** An initial audit note overstated one finding (portal sessions surviving demotion); re-checking `JwtStrategy.validate` showed the revocation timestamp already fences portal tokens, so explicit portal-session deletion is defense-in-depth, and the issue/PR describe it as such.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** `d4b1363`
+- **PR:** https://github.com/1440isme/Circle/pull/241
