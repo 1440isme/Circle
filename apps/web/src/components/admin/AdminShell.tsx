@@ -68,7 +68,7 @@ export function AdminShell({ email, children }: { email: string; children: React
       <aside className="relative z-20 border-b border-circle-hairline bg-white/90 backdrop-blur-md dark:border-circle-dark-hairline dark:bg-circle-dark-surface/90 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex min-h-16 items-center justify-between gap-3 px-4 lg:px-5">
           <Link href="/admin/dashboard" className="flex items-center gap-2.5 rounded-xl focus-visible:outline-circle-primary">
-            <BrandLogo className="h-8 w-8 rounded-full shadow-xs" />
+            <BrandLogo className="h-8 w-8" />
             <div>
               <p className="text-sm font-bold tracking-tight">{t.common.appName}</p>
               <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted">{t.admin.workspace}</p>

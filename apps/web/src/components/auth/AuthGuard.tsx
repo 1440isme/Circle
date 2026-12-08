@@ -50,7 +50,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
       fallback || (
         <div className="flex min-h-screen w-full items-center justify-center bg-circle-canvas dark:bg-circle-dark-canvas transition-colors">
           <div className="flex flex-col items-center gap-3">
-            <BrandLogo className="h-12 w-12 rounded-full shadow-sm" />
+            <BrandLogo className="h-12 w-12" />
             <div className="flex items-center gap-2 text-sm text-circle-slate dark:text-circle-dark-muted">
               <span className="h-2 w-2 rounded-full bg-circle-primary animate-presence-breathe" />
               <span suppressHydrationWarning>{t?.home?.connectingCircle || 'Connecting to CIRCLE...'}</span>
