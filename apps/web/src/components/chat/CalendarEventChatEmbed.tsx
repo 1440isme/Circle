@@ -39,7 +39,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
-  formatCollabActivityLog, getUiExt } from '@circle/shared';
+  formatCollabActivityLog, sortCollabActivityNewestFirst, getUiExt } from '@circle/shared';
 
 export interface CalendarEventChatEmbedProps {
   eventData: CalendarEventMessagePayload;
@@ -487,8 +487,12 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
   // with payload fallback for legacy messages. The newest RSVP is already
   // narrated by the system line below, so its duplicate is dropped.
   const serverActivityLogs = useMemo(() => {
-    const entries = eventDetail?.activity ?? eventData.activity;
-    if (!entries) return null;
+    const rawEntries = eventDetail?.activity ?? eventData.activity;
+    if (!rawEntries) return null;
+    // Embedded payloads on saved cards can predate the newest-first
+    // ordering (issue #245); normalise at the read site before the
+    // first-match dedupe below.
+    const entries = sortCollabActivityNewestFirst(rawEntries);
     let visible = entries;
     if (lastAction.type === 'RSVP_UPDATED') {
       // Entries arrive newest-first (issue #245): the first match is the
