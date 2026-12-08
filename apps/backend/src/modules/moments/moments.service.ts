@@ -225,6 +225,17 @@ export class MomentsService {
           const files = await tx.momentProcessingFile.findMany({
             where: { ownerId: userId, draftId },
           });
+          if (files.length === 0 && data.mediaType === 'VIDEO') {
+            return tx.moment.create({
+              data: {
+                ...data,
+                clientDraftId: draftId,
+                processingStatus: 'READY',
+                publicationPending: false,
+              },
+              include: MOMENT_INCLUDE,
+            });
+          }
           const main = files.find(({ part }) => part === 'main');
           const pip = files.find(({ part }) => part === 'pip');
           if (files.some((file) => !['PENDING', 'READY'].includes(file.status) || file.momentId !== null) ||
@@ -245,6 +256,12 @@ export class MomentsService {
           if (linked.count !== files.length) throw new ConflictException();
           return moment;
         });
+        if (staged.processingStatus === 'READY') {
+          await this.notificationEvents?.notifyMoment(userId, staged.id, dto.circleIds);
+          const formatted = this.transformMoments([staged], userId)[0]!;
+          this.chatGateway.broadcastMomentNew?.(dto.circleIds, formatted);
+          return formatted;
+        }
         this.processingWorker?.wake();
         return this.transformMoments([staged], userId)[0]!;
       } catch (error) {

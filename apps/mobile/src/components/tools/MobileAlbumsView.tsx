@@ -1,4 +1,10 @@
 import { MobileSearchInput } from '../common/MobileSearchInput';
+import {
+  createFailedUploadBatch,
+  retryTargetAlbumId,
+  shouldShowRetryBar,
+  type FailedUploadBatch,
+} from './album-upload-batch';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useQueryClient } from '@tanstack/react-query';
@@ -537,7 +543,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
-  const [failedUploadAssets, setFailedUploadAssets] = useState<any[]>([]);
+  // Failed uploads stay bound to the album they were uploading to
+  // (PR #259 review): retrying must never land photos in whichever
+  // album is selected later.
+  const [failedUploadBatch, setFailedUploadBatch] = useState<FailedUploadBatch<any> | null>(null);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
 
   // 3 Bottom Tabs: 'media' | 'links' | 'files'
@@ -1042,6 +1051,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     try {
       setIsDeletingAlbum(true);
       await deleteAlbumApi(circleId, selectedAlbum.id);
+      setFailedUploadBatch((prev) => (prev && prev.albumId === selectedAlbum.id ? null : prev));
       setSelectedAlbum(null);
       setIsConfirmingDeleteAlbum(false);
       showNotice(t.common.deleteSuccess || (getUiExt(locale).albumDeleted), 'success');
@@ -1056,8 +1066,8 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   // Add photos to album — parity with web (issue #250): pool of 3 parallel
   // uploads, original quality, per-file progress, progressive commit, and
   // failed files kept for retry instead of being silently dropped.
-  const uploadAlbumAssets = async (assets: any[]) => {
-    if (!selectedAlbum || assets.length === 0) return;
+  const uploadAlbumAssets = async (assets: any[], targetAlbumId: string) => {
+    if (!targetAlbumId || assets.length === 0) return;
 
     setIsUploading(true);
     setUploadProgress({ completed: 0, total: assets.length });
@@ -1080,7 +1090,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             contentType: asset.mimeType ?? undefined,
           });
           // Progressive commit: the photo appears in the album right away.
-          await addPhotosApi(circleId, selectedAlbum.id, {
+          await addPhotosApi(circleId, targetAlbumId, {
             photos: [{ fileUrl: uploadedRes.publicUrl }],
           });
         } catch (uploadErr) {
@@ -1097,10 +1107,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       Array.from({ length: Math.min(poolLimit, assets.length) }, () => runWorker()),
     );
 
-    setFailedUploadAssets(failed);
+    setFailedUploadBatch(createFailedUploadBatch(targetAlbumId, failed));
     setIsUploading(false);
     setUploadProgress(null);
-    await loadAlbumDetail(selectedAlbum.id);
+    await loadAlbumDetail(targetAlbumId);
     loadAlbums();
     if (failed.length === 0) {
       showNotice(t.collab.albumUploadSuccess || (getUiExt(locale).photosAddedToAlbum), 'success');
@@ -1123,17 +1133,17 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       });
 
       if (result.canceled || !result.assets?.length) return;
-      await uploadAlbumAssets(result.assets);
+      await uploadAlbumAssets(result.assets, selectedAlbum.id);
     } catch (err: any) {
       showNotice(err?.message || t.collab.uploadPhotoAlbumError, 'error');
     }
   };
 
   const handleRetryFailedUploads = async () => {
-    if (failedUploadAssets.length === 0 || isUploading) return;
-    const retryAssets = [...failedUploadAssets];
-    setFailedUploadAssets([]);
-    await uploadAlbumAssets(retryAssets);
+    if (!failedUploadBatch || isUploading) return;
+    const batch = failedUploadBatch;
+    setFailedUploadBatch(null);
+    await uploadAlbumAssets(batch.assets, retryTargetAlbumId(batch));
   };
 
   const confirmHideItem = (photo: PreviewPhoto | HubListItem, close?: () => void) => {
@@ -1738,7 +1748,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             </Text>
           </View>
         )}
-        {!uploadProgress && failedUploadAssets.length > 0 && (
+        {!uploadProgress && shouldShowRetryBar(failedUploadBatch, selectedAlbum?.id) && (
           <View
             style={[
               styles.inlineConfirmCard,
@@ -1750,7 +1760,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             ]}
           >
             <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
-              {t.collab.albumUploadFailedCount.replace('{count}', String(failedUploadAssets.length))}
+              {t.collab.albumUploadFailedCount.replace('{count}', String(failedUploadBatch?.assets.length ?? 0))}
             </Text>
             <View style={styles.inlineConfirmActions}>
               <TouchableOpacity
@@ -1760,7 +1770,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 <Text style={styles.inlineDangerText}>{t.common.retry}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => setFailedUploadAssets([])}
+                onPress={() => setFailedUploadBatch(null)}
                 style={[styles.inlineCancelBtn, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
               >
                 <Text style={[styles.inlineCancelText, { color: colors.text }]}>
@@ -3542,7 +3552,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       fontWeight: '700',
     },
     formErrorBox: {
-      backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : 'rgba(220, 38, 38, 0.08)',
+      backgroundColor: isDark ? 'rgba(185, 28, 28, 0.14)' : 'rgba(185, 28, 28, 0.08)',
       borderWidth: 1,
       borderColor: MOBILE_PALETTE.dangerDark,
       borderRadius: webUserRadius.button,

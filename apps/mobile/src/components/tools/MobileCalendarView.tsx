@@ -4894,7 +4894,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View
                   style={[
                     styles.detailPollStatusFooter,
-                    { backgroundColor: isPollClosed ? (isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.dangerWash) : (isDark ? 'rgba(16, 185, 129, 0.15)' : MOBILE_PALETTE.accentWash) },
+                    { backgroundColor: isPollClosed ? (isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerWash) : (isDark ? 'rgba(16, 185, 129, 0.15)' : MOBILE_PALETTE.accentWash) },
                   ]}
                 >
                   <View
@@ -5163,7 +5163,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 ))}
 
                 <TouchableOpacity
-                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? MOBILE_PALETTE.danger : MOBILE_PALETTE.token_FECACA }]}
+                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? MOBILE_PALETTE.danger : MOBILE_PALETTE.token_FECACA }]}
                   activeOpacity={0.7}
                   onPress={() => {
                     setIsDetailMenuOpen(false);
@@ -5990,7 +5990,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                 status: EventRsvpStatus.NO,
                                 label: getUiExt(locale).busy,
                                 icon: X,
-                                activeBg: isDark ? 'rgba(220, 38, 38, 0.25)' : MOBILE_PALETTE.dangerWash,
+                                activeBg: isDark ? 'rgba(185, 28, 28, 0.25)' : MOBILE_PALETTE.dangerWash,
                                 activeBorder: isDark ? MOBILE_PALETTE.dangerDark : MOBILE_PALETTE.token_FECACA,
                                 activeColor: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerDark,
                               },
@@ -10119,16 +10119,16 @@ appleYearBtn: {
     color: MOBILE_PALETTE.white,
   },
   scheduleCardCancelledDark: {
-    backgroundColor: 'rgba(220, 38, 38, 0.12)',
-    borderColor: 'rgba(220, 38, 38, 0.25)',
+    backgroundColor: 'rgba(185, 28, 28, 0.12)',
+    borderColor: 'rgba(185, 28, 28, 0.25)',
   },
   scheduleTodayBadgeDark: {
     backgroundColor: CircleColors.dark.wash,
     borderColor: 'rgba(52, 211, 153, 0.25)',
   },
   scheduleCancelledBadgeDark: {
-    backgroundColor: 'rgba(220, 38, 38, 0.15)',
-    borderColor: 'rgba(220, 38, 38, 0.3)',
+    backgroundColor: 'rgba(185, 28, 28, 0.15)',
+    borderColor: 'rgba(185, 28, 28, 0.3)',
   },
   searchInputRowFloating: {
     flexDirection: 'row',
@@ -10331,8 +10331,8 @@ appleYearBtn: {
     borderColor: CircleColors.dark.hairline,
   },
   eventCardCancelledDark: {
-    backgroundColor: 'rgba(220, 38, 38, 0.12)',
-    borderColor: 'rgba(220, 38, 38, 0.25)',
+    backgroundColor: 'rgba(185, 28, 28, 0.12)',
+    borderColor: 'rgba(185, 28, 28, 0.25)',
   },
   eventCardTitleDark: {
     color: CircleColors.dark.text,

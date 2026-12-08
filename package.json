@@ -16,6 +16,7 @@
     "check:secrets": "./scripts/check-secrets.sh",
     "verify:imagekit": "node scripts/verify-imagekit.mjs",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "postinstall": "node scripts/patch-expo-dual-camera.mjs && node scripts/patch-expo-camera.mjs",
     "dev:backend": "npm run start:dev --workspace=@circle/backend",
     "dev:web": "npm run dev --workspace=@circle/web",
     "dev:mobile": "npm run start --workspace=@circle/mobile",
