@@ -10027,7 +10027,7 @@
   - **Resolution / Fix:** Rebuilt the shared package (`npm test` in `packages/shared` runs build + tests) and re-ran — all green; no production code change was needed.
 - **Commit:** `1a93d43`
 - **PR:** Pending
-## AI-0305
+## AI-0313
 
 - **Date:** 2026-12-08
 - **Actor:** Muse (Muse Spark 1.3)
@@ -10037,12 +10037,12 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `1c2e7b9`
 - **PR:** #253
 
 ---
 
-## AI-0306: Poll share retry after partial failure — PR #254 review fix (#244)
+## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
 
 - **Date:** 2026-12-08 20:15:00
 - **Developer:** Trương Công Bình
@@ -10064,12 +10064,12 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `f796ab3`
 - **PR:** #254
 
 ---
 
-## AI-0307: Column reorder transactional validation — PR #255 review fix (#246)
+## AI-0315: Column reorder transactional validation — PR #255 review fix (#246)
 
 - **Date:** 2026-12-08 20:35:00
 - **Developer:** Trương Công Bình
@@ -10088,12 +10088,12 @@
 - **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `c1740fd`
 - **PR:** #255
 
 ---
 
-## AI-0308: Atomic single-use password OTP — PR #256 review fix (#247)
+## AI-0316: Atomic single-use password OTP — PR #256 review fix (#247)
 
 - **Date:** 2026-12-08 21:05:00
 - **Developer:** Trương Công Bình
@@ -10113,5 +10113,5 @@
 - **Official Source Checked:** Redis Lua scripting semantics (atomic execution) — prior knowledge, no external source required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `6458ae8`
 - **PR:** #256
