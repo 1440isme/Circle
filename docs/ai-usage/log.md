@@ -10370,3 +10370,56 @@
 - **Re-review addendum (2026-12-08, commit `4017a88`):** Hạnh's re-review found the assertion path advanced the sign counter with an unconditional update after a read-time check, so two parallel valid assertions could regress the stored counter. The counter now advances through a conditional atomic `updateMany` (`signCount < new`, affected-row count checked, loser rejected); a stale-snapshot race regression test with real signed assertions covers it (attestation suite 9/9, auth suites 59/59 combined run).
 - **Commit:** `385960a`, `4017a88`
 - **PR:** #260
+
+
+---
+
+## AI-0321: Replace CIRCLE brand logo with new interlocking emerald artwork across Web, Admin, Mobile, and README (#264)
+
+- **Date:** 2026-12-08 21:34:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Gemini
+- **Related Issue:** #264
+- **Purpose:** Replace the previous geometric "C" badge with the new official interlocking emerald-mint CIRCLE artwork across Web, Admin, Mobile, and README while preserving original gradients, depth shadows, and transparent alpha channel; address PR #263 peer review by syncing with `origin/develop`, removing legacy `rounded-full`/`shadow-*` wrappers from Web `<BrandLogo />` call sites, and adding tightly cropped `apps/mobile/assets/logo.png` (`504/512` fill) so Mobile `MobileBrandLogo` renders at true visual size at `30–52 px`.
+- **Prompt Summary:** Replace the CIRCLE logo everywhere with the user-supplied transparent PNG artwork, update README, and resolve all PR #263 review findings (sync with `develop`, link Issue #264, `Signed-off-by`, call-site cleanup, tight mobile logo crop).
+- **Files Affected:**
+  - `apps/web/public/circle-logo.png`, `apps/web/src/components/ui/BrandLogo.tsx`, `apps/web/src/app/icon.svg`, `apps/web/src/app/apple-icon.png`
+  - `apps/web/src/components/header/Header.tsx`, `apps/web/src/components/auth/AuthGuard.tsx`, `apps/web/src/app/(auth)/layout.tsx`, `apps/web/src/components/home/WelcomeOnboardingHub.tsx`, `apps/web/src/components/admin/AdminShell.tsx`
+  - `apps/mobile/src/components/ui/MobileBrandLogo.tsx`, `apps/mobile/assets/logo.png`, `apps/mobile/assets/icon.png`, `apps/mobile/assets/adaptive-icon.png`, `apps/mobile/assets/splash.png`
+  - `packages/shared/src/constants/brand.ts`, `README.md`, `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (asset packaging, call-site cleanup, merge resolution, and verification).
+- **Human Modifications:** Designed and supplied the transparent PNG artwork; reviewed and approved changes.
+- **Verification Method:** `cd apps/web && npx tsc --noEmit` (0 errors), asset dimension/mode verification via Pillow, and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** Next.js App Router metadata icon conventions (`icon.svg`, `apple-icon.png`) and Expo app icon/adaptive-icon/splash specifications.
+- **Security & License Check:** Original team-created brand artwork; zero secrets leaked.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `14a2d04`, `79367e6` (plus signed review-resolution merge commit on PR #263)
+- **PR:** https://github.com/1440isme/Circle/pull/263
+
+
+---
+
+## AI-0322: Fix React error #185 infinite update loop on chat theme color change (#264)
+
+- **Date:** 2026-12-08 21:41:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Gemini
+- **Related Issue:** #264 (included in PR #263)
+- **Purpose:** Fix production client-side crash (`Minified React error #185: Maximum update depth exceeded`) triggered when updating Circle chat theme color (`PATCH /circles/:id` returns `maxMembers`, whereas `GET /circles` omits `maxMembers`, causing `(workspace)/layout.tsx` to repeatedly call `setActiveCircle(latest)` in an infinite loop).
+- **Prompt Summary:** Diagnose and fix production React error #185 on chat color change and push it into PR #263.
+- **Files Affected:**
+  - `apps/web/src/lib/circle-sync.ts`, `apps/web/src/lib/circle-sync.test.cjs`
+  - `apps/web/src/app/(workspace)/layout.tsx`
+  - `apps/web/src/stores/circle.store.ts`
+  - `apps/web/src/components/chat/ChannelChatView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (root cause trace, state-sync guards, regression test, and typecheck verification).
+- **Human Modifications:** Reported production error stack trace and approved bundling into PR #263.
+- **Verification Method:** `node --test apps/web/src/lib/circle-sync.test.cjs` (2/2 passed), `cd apps/web && npx tsc --noEmit` (0 errors), and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** React Error #185 documentation and Zustand state referential equality semantics.
+- **Security & License Check:** No secrets or new dependencies added.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `b57eff8` (squashed cleanly into signed commit on `feat/brand-new-circle-logo` for PR #263)
+- **PR:** https://github.com/1440isme/Circle/pull/263

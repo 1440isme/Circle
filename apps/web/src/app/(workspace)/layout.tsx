@@ -7,6 +7,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Sidebar } from '@/components/navigation/Sidebar';
 import { PresenceRail } from '@/components/presence/PresenceRail';
 import { useCircleStore } from '@/stores/circle.store';
+import { hasCircleSyncChanges } from '@/lib/circle-sync';
 import { useLanguageStore } from '@/stores/language.store';
 import { useCircleMembershipRealtime, useMyCirclesQuery } from '@/hooks/use-circle-queries';
 
@@ -38,14 +39,7 @@ export default function WorkspaceLayout({
       setActiveCircle(null);
       return;
     }
-    if (
-      latest.role !== activeCircle.role ||
-      latest.name !== activeCircle.name ||
-      latest.avatarUrl !== activeCircle.avatarUrl ||
-      latest.memberCount !== activeCircle.memberCount ||
-      latest.maxMembers !== activeCircle.maxMembers ||
-      latest.isPrivate !== activeCircle.isPrivate
-    ) {
+    if (hasCircleSyncChanges(activeCircle, latest)) {
       setActiveCircle(latest);
     }
   }, [activeCircle, circles, isLoading, revokedCircleNotice, setActiveCircle, setManageModalOpen]);

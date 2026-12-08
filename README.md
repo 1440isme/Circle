@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.png" alt="CIRCLE logo" width="120" />
+  <img src="apps/web/public/circle-logo.png" alt="CIRCLE logo" width="120" />
 </p>
 
 <h1 align="center">CIRCLE</h1>

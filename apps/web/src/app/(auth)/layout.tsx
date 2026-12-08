@@ -25,7 +25,7 @@ export default function AuthLayout({
       {/* Top Header / Brand */}
       <header className="relative z-40 flex h-20 w-full items-center justify-between px-6 sm:px-12">
         <Link href="/" className="flex items-center gap-3 group transition-transform active:scale-95">
-          <BrandLogo className="h-10 w-10 rounded-full shadow-sm shadow-circle-primary/30 transition-transform group-hover:scale-105" />
+          <BrandLogo className="h-10 w-10 transition-transform group-hover:scale-105" />
           <div className="flex flex-col">
             <span className="text-xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text">CIRCLE</span>
             <span className="text-[10px] uppercase font-semibold tracking-wider text-circle-slate dark:text-circle-dark-muted">

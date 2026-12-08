@@ -245,8 +245,9 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
 
       const handleThemeUpdated = (payload: { circleId: string; themeColor: string }) => {
         if (payload.circleId === circleId) {
-          if (activeCircle) {
-            setActiveCircle({ ...activeCircle, themeColor: payload.themeColor as any });
+          const current = useCircleStore.getState().activeCircle;
+          if (current && current.id === circleId && current.themeColor !== payload.themeColor) {
+            setActiveCircle({ ...current, themeColor: payload.themeColor as any });
           }
         }
       };
@@ -351,7 +352,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       unsub();
       unsubReconnect();
     };
-  }, [circleId, user?.id, activeCircle, setActiveCircle, channelId, queryClient]);
+  }, [circleId, user?.id, setActiveCircle, channelId, queryClient]);
 
   // Queries & Mutations
   const {

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { CircleEntity } from '@circle/types';
+import { mergeActiveCircle } from '@/lib/circle-sync';
 
 interface CircleState {
   activeCircleId: string | null;
@@ -97,10 +98,10 @@ export const useCircleStore = create<CircleState>()(
           isMobileDrawerOpen: false,
         };
       }
-      const mergedCircle =
-        state.activeCircle && state.activeCircle.id === circle.id
-          ? { ...state.activeCircle, ...circle }
-          : circle;
+      const mergedCircle = mergeActiveCircle(state.activeCircle, circle);
+      if (mergedCircle === state.activeCircle) {
+        return state;
+      }
       const channels = (mergedCircle as any)?.channels;
       const defaultChannelId =
         channels && channels.length > 0
