@@ -29,6 +29,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthResponseData, AuthTokens, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
 import { Locale, locales } from '@circle/shared';
 import { TurnstileService } from './turnstile.service';
+import { markUserRevoked } from './strategies/jwt.strategy';
 
 @Injectable()
 export class AuthService {
@@ -145,7 +146,11 @@ export class AuthService {
         tokenHash,
         expiresAt,
         userAgent,
-        ipAddress,
+        // Normalize IPv4-mapped IPv6 addresses (::ffff:203.0.113.7) so session
+        // lists show the plain client IP.
+        ipAddress: ipAddress?.startsWith('::ffff:')
+          ? ipAddress.slice('::ffff:'.length)
+          : ipAddress,
       },
     });
   }
@@ -314,6 +319,10 @@ export class AuthService {
         adminPortal: true,
       }, { secret, expiresIn, jwtid: sessionId });
       await this.redis.getClient().set(`admin:session:${sessionId}`, user.id, 'EX', expiresIn);
+      // Per-user index so role/status changes can revoke every live
+      // portal session of an admin explicitly (see AdminService).
+      await this.redis.getClient().sadd(`admin:sessions:${user.id}`, sessionId);
+      await this.redis.getClient().expire(`admin:sessions:${user.id}`, expiresIn);
       return { admin: true as const, accessToken, expiresIn };
     }
 
@@ -404,9 +413,10 @@ export class AuthService {
       throw new BadRequestException(t.auth.otpIncorrect);
     }
 
-    // Clean up Redis keys
+    // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
+    await markUserRevoked(this.redis, user.id, Date.now());
 
     // Activate user in DB
     const updatedUser = await this.prisma.user.update({
@@ -590,9 +600,10 @@ export class AuthService {
       });
     });
 
-    // Clean up Redis keys
+    // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
+    await markUserRevoked(this.redis, user.id, Date.now());
 
     return {
       message: t.auth.passwordResetSuccess,
@@ -655,6 +666,8 @@ export class AuthService {
         data: { isRevoked: true },
       });
     });
+
+    await markUserRevoked(this.redis, userId, Date.now());
 
     return {
       message: t.auth.changePasswordSuccess,
@@ -905,22 +918,43 @@ export class AuthService {
       return { deviceType: 'UNKNOWN', browser: 'Unknown Browser', os: 'Unknown OS' };
     }
     const ua = userAgent.toLowerCase();
+    const isNativeIos = ua.includes('cfnetwork') || ua.includes('darwin');
+    const isNativeAndroid =
+      ua.includes('okhttp') || ua.includes('dalvik') || ua.includes('expo');
+    const isNativeApp =
+      ua.includes('circle mobile app') || isNativeIos || isNativeAndroid;
+
     let deviceType: 'MOBILE' | 'DESKTOP' | 'TABLET' | 'UNKNOWN' = 'DESKTOP';
     if (ua.includes('tablet') || ua.includes('ipad')) {
       deviceType = 'TABLET';
-    } else if (ua.includes('mobile') || ua.includes('iphone') || ua.includes('android')) {
+    } else if (
+      ua.includes('mobile') ||
+      ua.includes('iphone') ||
+      ua.includes('android') ||
+      isNativeApp
+    ) {
       deviceType = 'MOBILE';
     }
 
     let os = 'Unknown OS';
-    if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ios')) os = 'iOS';
-    else if (ua.includes('android')) os = 'Android';
-    else if (ua.includes('mac os') || ua.includes('macintosh')) os = 'macOS';
-    else if (ua.includes('windows')) os = 'Windows';
-    else if (ua.includes('linux')) os = 'Linux';
+    if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ios')) {
+      os = 'iOS';
+    } else if (isNativeIos) {
+      os = 'iOS App';
+    } else if (isNativeAndroid) {
+      os = 'Android App';
+    } else if (ua.includes('android')) {
+      os = 'Android';
+    } else if (ua.includes('mac os') || ua.includes('macintosh')) {
+      os = 'macOS';
+    } else if (ua.includes('windows')) {
+      os = 'Windows';
+    } else if (ua.includes('linux')) {
+      os = 'Linux';
+    }
 
     let browser = 'Unknown Browser';
-    if (ua.includes('circle mobile app') || ua.includes('expo') || ua.includes('okhttp') || ua.includes('cfnetwork')) {
+    if (isNativeApp) {
       browser = 'Circle Mobile App';
     } else if (ua.includes('edg/')) {
       browser = 'Edge';

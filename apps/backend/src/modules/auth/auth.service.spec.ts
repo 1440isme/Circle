@@ -196,7 +196,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         globalRole: GlobalRole.ADMIN,
         passwordHash: await bcrypt.hash(password, 4),
       });
-      const session = { incr: jest.fn().mockResolvedValue(1), expire: jest.fn(), set: jest.fn() };
+      const session = { incr: jest.fn().mockResolvedValue(1), expire: jest.fn(), set: jest.fn(), sadd: jest.fn() };
       redis.getClient = jest.fn().mockReturnValue(session);
 
       await expect(service.login({ email: mockUser.email, password })).rejects.toBeInstanceOf(UnauthorizedException);
@@ -209,6 +209,9 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       );
       expect(session.set).toHaveBeenCalledWith(
         expect.stringMatching(/^admin:session:/), mockUser.id, 'EX', 900,
+      );
+      expect(session.sadd).toHaveBeenCalledWith(
+        `admin:sessions:${mockUser.id}`, expect.any(String),
       );
       expect(prisma.refreshToken.create).not.toHaveBeenCalled();
     });
@@ -778,6 +781,68 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       expect(resultsEmpty).toEqual([]);
       expect(resultsWhitespace).toEqual([]);
       expect(resultsAt).toEqual([]);
+    });
+  });
+
+  describe('parseUserAgent (B3 — native mobile UA recognition)', () => {
+    it('recognizes iOS native clients (CFNetwork / Darwin) as MOBILE + iOS App', () => {
+      expect(
+        service.parseUserAgent('Circle/1.0 CFNetwork/1498.700.2 Darwin/23.6.0'),
+      ).toEqual({
+        deviceType: 'MOBILE',
+        browser: 'Circle Mobile App',
+        os: 'iOS App',
+      });
+
+      expect(service.parseUserAgent('Darwin/24.0.0')).toEqual({
+        deviceType: 'MOBILE',
+        browser: 'Circle Mobile App',
+        os: 'iOS App',
+      });
+    });
+
+    it('recognizes Android native clients (okhttp / Dalvik / Expo) as MOBILE + Android App', () => {
+      expect(service.parseUserAgent('okhttp/4.12.0')).toEqual({
+        deviceType: 'MOBILE',
+        browser: 'Circle Mobile App',
+        os: 'Android App',
+      });
+
+      expect(
+        service.parseUserAgent('Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8)'),
+      ).toEqual({
+        deviceType: 'MOBILE',
+        browser: 'Circle Mobile App',
+        os: 'Android App',
+      });
+
+      expect(service.parseUserAgent('Expo/2.31.0')).toEqual({
+        deviceType: 'MOBILE',
+        browser: 'Circle Mobile App',
+        os: 'Android App',
+      });
+    });
+
+    it('preserves standard desktop and mobile browser detection', () => {
+      expect(
+        service.parseUserAgent(
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
+        ),
+      ).toEqual({
+        deviceType: 'DESKTOP',
+        browser: 'Chrome',
+        os: 'macOS',
+      });
+
+      expect(
+        service.parseUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Version/17.4 Mobile/15E148 Safari/604.1',
+        ),
+      ).toEqual({
+        deviceType: 'MOBILE',
+        browser: 'Safari',
+        os: 'iOS',
+      });
     });
   });
 });

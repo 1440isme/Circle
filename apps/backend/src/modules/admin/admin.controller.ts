@@ -33,8 +33,9 @@ export class AdminController {
 
   @Delete('session')
   @HttpCode(204)
-  async logout(@CurrentUser('adminSessionId') sessionId: string) {
+  async logout(@CurrentUser('adminSessionId') sessionId: string, @CurrentUser('id') userId: string) {
     await this.redis.getClient().del(`admin:session:${sessionId}`);
+    await this.redis.getClient().srem(`admin:sessions:${userId}`, sessionId);
   }
 
   @Get('metrics')

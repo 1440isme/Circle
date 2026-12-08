@@ -12,6 +12,7 @@ export const accountStatusSchema = z.object({
 export async function updateAccountStatus(
   tx: Prisma.TransactionClient, actorId: string, targetId: string,
   input: z.infer<typeof accountStatusSchema>,
+  now: Date = new Date(),
 ) {
   const activeAdmin = { globalRole: GlobalRole.ADMIN, isActivated: true, deletedAt: null, suspendedAt: null };
   const actor = await tx.user.findFirst({ where: { ...activeAdmin, id: actorId }, select: { id: true } });
@@ -30,10 +31,13 @@ export async function updateAccountStatus(
     throw new ConflictException('The last active administrator cannot be suspended');
   }
 
-  const now = new Date();
+  // Restoring an account also bumps sessionsValidAfter: tokens issued
+  // before the suspension must stay dead after the restore (the caller
+  // re-marks the Redis revocation with this same `now` instead of
+  // clearing it), while a fresh login picks up the new revision.
   await tx.user.update({
     where: { id: targetId },
-    data: input.suspended ? { suspendedAt: now, sessionsValidAfter: now } : { suspendedAt: null },
+    data: input.suspended ? { suspendedAt: now, sessionsValidAfter: now } : { suspendedAt: null, sessionsValidAfter: now },
   });
   if (input.suspended) {
     await tx.refreshToken.updateMany({ where: { userId: targetId }, data: { isRevoked: true } });
