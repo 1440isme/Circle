@@ -9887,6 +9887,27 @@
 
 ---
 
+## AI-0305: Address Moments camera peer review (#261)
+
+- **Date:** 2026-12-08
+- **Developer:** Ninh Thi My Hanh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #261, Parent Epic #20
+- **Purpose:** Address the camera reliability and scope findings on PR #252.
+- **Prompt Summary:** Fix the findings for peer review and merge.
+- **Files Affected:** Camera patch scripts, mobile Moments camera view, and AI usage log.
+- **AI-Generated Portion:** Fail-fast patch checks, recording readiness and PiP lock fixes, and removal of unrelated module, locale, and spacing changes.
+- **Human Modifications:** Original PR and peer review findings supplied the implementation and scope.
+- **Verification Method:** 58 targeted backend Jest tests passed; repeated native patch execution succeeded on local installed packages and an unmatched anchor exited nonzero. On-device validation pending.
+- **Official Source Checked:** Camera source in installed packages, package-lock.json, CIRCLE Moments playbook.
+- **Security & License Check:** No dependency or credential changes.
+- **AI Errors / Hallucinations Found:** None observed in this revision.
+- **Commit:** 1f455fe
+- **PR:** https://github.com/1440isme/Circle/pull/262
+
+---
+
 ## AI-0297: Return collaboration activity log newest-first (#245)
 
 - **Date:** 2026-12-08 17:00:00
@@ -9914,6 +9935,21 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `ee23c57`
 - **PR:** Pending
+
+---
+
+## AI-0313
+
+- **Date:** 2026-12-08
+- **Actor:** Muse (Muse Spark 1.3)
+- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
+- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
+- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `1c2e7b9`
+- **PR:** #253
 
 ---
 
@@ -9949,6 +9985,33 @@
   - **Resolution / Fix:** Restored the file from git and redid the move by exact line range with unique anchors; verified section order (Question → Toggles → Options → Deadline) afterwards.
 - **Commit:** `868aae5`
 - **PR:** Pending
+
+---
+
+## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
+
+- **Date:** 2026-12-08 20:15:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #244
+- **Purpose:** Address Hạnh's P2 review on PR #254: web Tools poll creation and the chat-card share were two sequential mutations; when the share failed, the poll existed but the modal closed with only a page-level error, and the only recovery was creating a duplicate poll. The create+share orchestration is now extracted to `apps/web/src/lib/poll-chat-share.ts` (`createPollAndShare` / `retryPollShare`); on share failure the poll is kept as share-pending, the modal stays open, and the submit button becomes "Retry sharing to chat", re-sending only the `[GROUP_POLL]` card. Closing the modal with a pending share still surfaces the failure at page level.
+- **Prompt Summary:** Fix the PR #254 review findings for the whole stacked chain, per Bình's instruction to address every point.
+- **Files Affected:**
+  - `apps/web/src/lib/poll-chat-share.ts`
+  - `apps/web/src/lib/poll-chat-share.test.cjs`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/package.json` (test script)
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts` (`collab.pollShareRetry`)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** New node test suite for the orchestration (5/5: payload shape, create-ok/share-fail keeps one create, retry re-sends only the card, both-ok, create-fail propagates); shared suite 25/25; web `tsc --noEmit` clean.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `f796ab3`
+- **PR:** #254
 
 ---
 
@@ -9991,6 +10054,30 @@
 
 ---
 
+## AI-0315: Column reorder transactional validation — PR #255 review fix (#246)
+
+- **Date:** 2026-12-08 20:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #246
+- **Purpose:** Address Hạnh's P2 review on PR #255: `reorderSheetColumns` read the sheet and validated the exact-permutation outside the write transaction, so a concurrent column add/remove could make the reorder validate against a stale column set. The read, permutation validation, two-phase index rewrite and activity entry now run inside one serializable transaction via a new `runSheetTransaction` helper mirroring the existing poll pattern; a Prisma P2034 serialization conflict surfaces as a retryable ConflictException.
+- **Prompt Summary:** Fix the PR #255 review findings as part of the full stacked-chain review round.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** Backend Jest circle-tools module 154/154, including 2 new tests (validation against the in-transaction column set after a simulated concurrent add; P2034 mapped to ConflictException) and the pre-existing reorder tests adapted to the transactional read.
+- **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `c1740fd`
+- **PR:** #255
+
+---
+
 ## AI-0300: Set password for Google accounts + OTP step-up for set/change password (#247)
 
 - **Date:** 2026-12-08 19:05:00
@@ -10030,6 +10117,31 @@
 
 ---
 
+## AI-0316: Atomic single-use password OTP — PR #256 review fix (#247)
+
+- **Date:** 2026-12-08 21:05:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #247
+- **Purpose:** Address Hạnh's P1 review on PR #256: the password OTP was read and verified, then deleted only after the password transaction, so two concurrent requests could both verify the same code; and the set-password "no password yet" check sat outside the write transaction, letting a later request overwrite. The OTP is now consumed by a single Lua script (new `RedisService.eval`, which rethrows errors instead of swallowing them): read, attempt cap, compare and delete are atomic, so a code can be consumed exactly once. `setPassword` additionally enforces the condition at write time with a conditional `updateMany` on `passwordHash: null` inside the transaction. Behaviour note: in `changePassword` the OTP is consumed before the current-password check (unchanged ordering, kept so a wrong code cannot leak password correctness), so a mistyped current password now requires requesting a fresh code — each password guess costs one OTP.
+- **Prompt Summary:** Fix the PR #256 review findings as part of the full stacked-chain review round; Bình approved the plan.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/backend/src/modules/auth/auth.service.spec.ts`
+  - `apps/backend/src/database/redis.service.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** Backend Jest auth + database suites 85/85, including 2 new concurrency regression tests (two simultaneous setPassword / changePassword calls with the same OTP: exactly one succeeds) driven by a single-use OTP simulation of the Lua script. Two unrelated test failures seen mid-work were traced to a stale shared `dist` build in the sandbox and disappeared after rebuilding @circle/shared from this branch.
+- **Official Source Checked:** Redis Lua scripting semantics (atomic execution) — prior knowledge, no external source required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `6458ae8`
+- **PR:** #256
+
+---
+
 ## AI-0301: Web ↔ mobile color parity — danger, on-primary, coral, semantic tokens, teal removal, scrim (#248)
 
 - **Date:** 2026-12-08 19:40:00
@@ -10051,6 +10163,32 @@
   - **Resolution / Fix:** Re-ran the sweep over single-quoted strings; verified zero pairs remain.
 - **Commit:** `249819e`
 - **PR:** Pending
+
+---
+
+## AI-0317: Theme contrast evidence and token deepening — PR #257 review fix (#248)
+
+- **Date:** 2026-12-08 21:40:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #248
+- **Purpose:** Address Hạnh's review on PR #257: the theme parity PR shipped with typecheck/grep verification only and no runtime contrast evidence. WCAG ratios were computed for every text pairing of the shared tokens in both modes (text/subtle on canvas/surface/elevated, onPrimary on primary and primaryDark hover, semantic text on canvas and on its own 10% tint, white/dark text on solid danger). Four light-mode semantic tokens failed AA as small text and were deepened in the shared palette (with web tailwind/globals, mobile glass theme and the mobile rgba tint literals kept in family): danger #DC2626 → #B91C1C (4.83 → 6.47), warning #F59E0B → #854D0E (2.15 → 6.85), info #3B82F6 → #1D4ED8 (3.68 → 6.70), success #15803D → #166534 (tint pairing 4.38 → ~5.9). Dark tokens already passed and are unchanged. The pairings are now a permanent gate: `packages/shared/test/theme-contrast.test.cjs` asserts AA for the text contract in both modes. Documented exceptions: brand primary as text (2.54 light) is the brand colour itself, peach is decorative only, disabled states are WCAG-exempt (measured 3.34 light / 5.08 dark).
+- **Prompt Summary:** Fix the PR #257 review findings as part of the full stacked-chain review round.
+- **Files Affected:**
+  - `packages/shared/src/theme/colors.ts`
+  - `packages/shared/test/theme-contrast.test.cjs`
+  - `apps/web/tailwind.config.ts`, `apps/web/src/app/globals.css`
+  - `apps/mobile/src/constants/theme.ts`, `apps/mobile/src/constants/glass-theme.ts`, 11 mobile component files (rgba tint literals)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** Shared suite 31/31 including the 6 new contrast gate tests; web `tsc --noEmit` clean; mobile `tsc --noEmit` only the 4 pre-existing native-module type errors. Contrast was computed from the token values (WCAG formula), not eyeballed from screenshots.
+- **Official Source Checked:** WCAG 2.x relative luminance / contrast ratio definition.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `443365f`
+- **PR:** #257
 
 ---
 
@@ -10082,120 +10220,6 @@
   - **Resolution / Fix:** Rewrote the effect to the established mobile pattern; type-check back to the 4 pre-existing errors only.
 - **Commit:** `4dd260a`
 - **PR:** Pending
-## AI-0313
-
-- **Date:** 2026-12-08
-- **Actor:** Muse (Muse Spark 1.3)
-- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
-- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
-- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
-- **Official Source Checked:** None required.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `1c2e7b9`
-- **PR:** #253
-
----
-
-## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
-
-- **Date:** 2026-12-08 20:15:00
-- **Developer:** Trương Công Bình
-- **Tool:** Muse
-- **Model:** Muse Spark 1.3
-- **Related Issue:** #244
-- **Purpose:** Address Hạnh's P2 review on PR #254: web Tools poll creation and the chat-card share were two sequential mutations; when the share failed, the poll existed but the modal closed with only a page-level error, and the only recovery was creating a duplicate poll. The create+share orchestration is now extracted to `apps/web/src/lib/poll-chat-share.ts` (`createPollAndShare` / `retryPollShare`); on share failure the poll is kept as share-pending, the modal stays open, and the submit button becomes "Retry sharing to chat", re-sending only the `[GROUP_POLL]` card. Closing the modal with a pending share still surfaces the failure at page level.
-- **Prompt Summary:** Fix the PR #254 review findings for the whole stacked chain, per Bình's instruction to address every point.
-- **Files Affected:**
-  - `apps/web/src/lib/poll-chat-share.ts`
-  - `apps/web/src/lib/poll-chat-share.test.cjs`
-  - `apps/web/src/components/tools/CirclePollView.tsx`
-  - `apps/web/package.json` (test script)
-  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts` (`collab.pollShareRetry`)
-  - `docs/ai-usage/log.md`
-- **AI-Generated Portion:** ~95%.
-- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
-- **Verification Method:** New node test suite for the orchestration (5/5: payload shape, create-ok/share-fail keeps one create, retry re-sends only the card, both-ok, create-fail propagates); shared suite 25/25; web `tsc --noEmit` clean.
-- **Official Source Checked:** None required.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `f796ab3`
-- **PR:** #254
-
----
-
-## AI-0315: Column reorder transactional validation — PR #255 review fix (#246)
-
-- **Date:** 2026-12-08 20:35:00
-- **Developer:** Trương Công Bình
-- **Tool:** Muse
-- **Model:** Muse Spark 1.3
-- **Related Issue:** #246
-- **Purpose:** Address Hạnh's P2 review on PR #255: `reorderSheetColumns` read the sheet and validated the exact-permutation outside the write transaction, so a concurrent column add/remove could make the reorder validate against a stale column set. The read, permutation validation, two-phase index rewrite and activity entry now run inside one serializable transaction via a new `runSheetTransaction` helper mirroring the existing poll pattern; a Prisma P2034 serialization conflict surfaces as a retryable ConflictException.
-- **Prompt Summary:** Fix the PR #255 review findings as part of the full stacked-chain review round.
-- **Files Affected:**
-  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
-  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
-  - `docs/ai-usage/log.md`
-- **AI-Generated Portion:** ~95%.
-- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
-- **Verification Method:** Backend Jest circle-tools module 154/154, including 2 new tests (validation against the in-transaction column set after a simulated concurrent add; P2034 mapped to ConflictException) and the pre-existing reorder tests adapted to the transactional read.
-- **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `c1740fd`
-- **PR:** #255
-
----
-
-## AI-0316: Atomic single-use password OTP — PR #256 review fix (#247)
-
-- **Date:** 2026-12-08 21:05:00
-- **Developer:** Trương Công Bình
-- **Tool:** Muse
-- **Model:** Muse Spark 1.3
-- **Related Issue:** #247
-- **Purpose:** Address Hạnh's P1 review on PR #256: the password OTP was read and verified, then deleted only after the password transaction, so two concurrent requests could both verify the same code; and the set-password "no password yet" check sat outside the write transaction, letting a later request overwrite. The OTP is now consumed by a single Lua script (new `RedisService.eval`, which rethrows errors instead of swallowing them): read, attempt cap, compare and delete are atomic, so a code can be consumed exactly once. `setPassword` additionally enforces the condition at write time with a conditional `updateMany` on `passwordHash: null` inside the transaction. Behaviour note: in `changePassword` the OTP is consumed before the current-password check (unchanged ordering, kept so a wrong code cannot leak password correctness), so a mistyped current password now requires requesting a fresh code — each password guess costs one OTP.
-- **Prompt Summary:** Fix the PR #256 review findings as part of the full stacked-chain review round; Bình approved the plan.
-- **Files Affected:**
-  - `apps/backend/src/modules/auth/auth.service.ts`
-  - `apps/backend/src/modules/auth/auth.service.spec.ts`
-  - `apps/backend/src/database/redis.service.ts`
-  - `docs/ai-usage/log.md`
-- **AI-Generated Portion:** ~95%.
-- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
-- **Verification Method:** Backend Jest auth + database suites 85/85, including 2 new concurrency regression tests (two simultaneous setPassword / changePassword calls with the same OTP: exactly one succeeds) driven by a single-use OTP simulation of the Lua script. Two unrelated test failures seen mid-work were traced to a stale shared `dist` build in the sandbox and disappeared after rebuilding @circle/shared from this branch.
-- **Official Source Checked:** Redis Lua scripting semantics (atomic execution) — prior knowledge, no external source required.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `6458ae8`
-- **PR:** #256
-
----
-
-## AI-0317: Theme contrast evidence and token deepening — PR #257 review fix (#248)
-
-- **Date:** 2026-12-08 21:40:00
-- **Developer:** Trương Công Bình
-- **Tool:** Muse
-- **Model:** Muse Spark 1.3
-- **Related Issue:** #248
-- **Purpose:** Address Hạnh's review on PR #257: the theme parity PR shipped with typecheck/grep verification only and no runtime contrast evidence. WCAG ratios were computed for every text pairing of the shared tokens in both modes (text/subtle on canvas/surface/elevated, onPrimary on primary and primaryDark hover, semantic text on canvas and on its own 10% tint, white/dark text on solid danger). Four light-mode semantic tokens failed AA as small text and were deepened in the shared palette (with web tailwind/globals, mobile glass theme and the mobile rgba tint literals kept in family): danger #DC2626 → #B91C1C (4.83 → 6.47), warning #F59E0B → #854D0E (2.15 → 6.85), info #3B82F6 → #1D4ED8 (3.68 → 6.70), success #15803D → #166534 (tint pairing 4.38 → ~5.9). Dark tokens already passed and are unchanged. The pairings are now a permanent gate: `packages/shared/test/theme-contrast.test.cjs` asserts AA for the text contract in both modes. Documented exceptions: brand primary as text (2.54 light) is the brand colour itself, peach is decorative only, disabled states are WCAG-exempt (measured 3.34 light / 5.08 dark).
-- **Prompt Summary:** Fix the PR #257 review findings as part of the full stacked-chain review round.
-- **Files Affected:**
-  - `packages/shared/src/theme/colors.ts`
-  - `packages/shared/test/theme-contrast.test.cjs`
-  - `apps/web/tailwind.config.ts`, `apps/web/src/app/globals.css`
-  - `apps/mobile/src/constants/theme.ts`, `apps/mobile/src/constants/glass-theme.ts`, 11 mobile component files (rgba tint literals)
-  - `docs/ai-usage/log.md`
-- **AI-Generated Portion:** ~95%.
-- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
-- **Verification Method:** Shared suite 31/31 including the 6 new contrast gate tests; web `tsc --noEmit` clean; mobile `tsc --noEmit` only the 4 pre-existing native-module type errors. Contrast was computed from the token values (WCAG formula), not eyeballed from screenshots.
-- **Official Source Checked:** WCAG 2.x relative luminance / contrast ratio definition.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `443365f`
-- **PR:** #257
 
 ---
 

@@ -40,8 +40,8 @@ body {
   --mk-border: #E3E3E8;
   --mk-accent: #10B981;
   --mk-on-accent: #131316;
-  --mk-danger: #DC2626;
-  --mk-good: #15803D;
+  --mk-danger: #B91C1C;
+  --mk-good: #166534;
   --mk-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
   --mk-chat-max-width: 680px;
 
@@ -57,7 +57,7 @@ body {
   --glass-ink: #17171A;
   --glass-ink-muted: rgba(23, 23, 26, 0.62);
   --glass-accent: #10B981;
-  --glass-warning: #F59E0B;
+  --glass-warning: #854D0E;
 }
 
 .dark,

@@ -62,7 +62,7 @@ export function MobileMyReports({
   const dateLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
 
   const statusColors = (status: ModerationStatus) => {
-    if (status === 'NEEDS_EVIDENCE') return { bg: 'rgba(245, 158, 11, 0.14)', text: MOBILE_PALETTE.warningDark };
+    if (status === 'NEEDS_EVIDENCE') return { bg: 'rgba(133, 77, 14, 0.14)', text: MOBILE_PALETTE.warningDark };
     if (status === 'RESOLVED') return { bg: 'rgba(16, 185, 129, 0.14)', text: MOBILE_PALETTE.primaryDark };
     return { bg: colors.wash, text: colors.subtle };
   };

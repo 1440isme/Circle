@@ -3452,7 +3452,7 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
       fontWeight: '700',
     },
     formErrorBox: {
-      backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : 'rgba(220, 38, 38, 0.08)',
+      backgroundColor: isDark ? 'rgba(185, 28, 28, 0.14)' : 'rgba(185, 28, 28, 0.08)',
       borderWidth: 1,
       borderColor: MOBILE_PALETTE.dangerDark,
       borderRadius: webUserRadius.button,

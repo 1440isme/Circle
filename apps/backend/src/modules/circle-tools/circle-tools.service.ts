@@ -4080,6 +4080,19 @@ export class CircleToolsService {
     return updatedSheet;
   }
 
+  private async runSheetTransaction<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    try {
+      return await this.prisma.$transaction(work, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException('Bảng kế hoạch vừa thay đổi. Vui lòng thử lại.');
+      }
+      throw error;
+    }
+  }
+
   async reorderSheetColumns(
     circleId: string,
     sheetId: string,
@@ -4087,61 +4100,69 @@ export class CircleToolsService {
     dto: ReorderSheetColumnsDto,
   ) {
     const member = await this.getMemberOrThrow(circleId, userId);
-
-    const sheet = await this.prisma.planningSheet.findFirst({
-      where: { id: sheetId, circleId },
-      include: { columns: true },
-    });
-
-    if (!sheet) {
-      throw new NotFoundException('Không tìm thấy bảng kế hoạch');
-    }
-
-    const existingIds = sheet.columns.map((col) => col.id);
     const requestedIds = dto.columnIds ?? [];
-    const isExactPermutation =
-      requestedIds.length === existingIds.length &&
-      new Set(requestedIds).size === existingIds.length &&
-      requestedIds.every((id) => existingIds.includes(id));
-    if (!isExactPermutation) {
-      throw new BadRequestException(
-        'Thứ tự cột không hợp lệ: phải gồm đúng toàn bộ cột của bảng, không trùng lặp',
-      );
-    }
 
-    const currentOrder = [...sheet.columns]
-      .sort((a, b) => a.columnIndex - b.columnIndex)
-      .map((col) => col.id);
-    const orderChanged = requestedIds.some((id, index) => id !== currentOrder[index]);
-
-    if (orderChanged) {
-      await this.prisma.$transaction(async (tx) => {
-        // (sheetId, columnIndex) is unique: park every column at a negative
-        // index first so the final assignment can never collide mid-swap.
-        for (let i = 0; i < requestedIds.length; i++) {
-          await tx.sheetColumn.update({
-            where: { id: requestedIds[i]! },
-            data: { columnIndex: -1 - i },
-          });
-        }
-        for (let i = 0; i < requestedIds.length; i++) {
-          await tx.sheetColumn.update({
-            where: { id: requestedIds[i]! },
-            data: { columnIndex: i },
-          });
-        }
-
-        await this.recordCollabActivity(tx, {
-          circleId,
-          entityType: 'PLANNING_SHEET',
-          entityId: sheetId,
-          actorUserId: userId,
-          actorName: this.collabActorName(member),
-          action: 'SHEET_COLUMNS_REORDERED',
-          detail: {},
-        });
+    // Read, validate and write inside one serializable transaction
+    // (PR #255 review): a member adding or removing a column while
+    // another reorders must not let the reorder validate against a stale
+    // column set — the permutation is checked against the rows the
+    // transaction itself reads, and a serialization conflict surfaces as
+    // a retryable 409 instead of a partial write.
+    const orderChanged = await this.runSheetTransaction(async (tx) => {
+      const sheet = await tx.planningSheet.findFirst({
+        where: { id: sheetId, circleId },
+        include: { columns: true },
       });
-    }
+
+      if (!sheet) {
+        throw new NotFoundException('Không tìm thấy bảng kế hoạch');
+      }
+
+      const existingIds = sheet.columns.map((col) => col.id);
+      const isExactPermutation =
+        requestedIds.length === existingIds.length &&
+        new Set(requestedIds).size === existingIds.length &&
+        requestedIds.every((id) => existingIds.includes(id));
+      if (!isExactPermutation) {
+        throw new BadRequestException(
+          'Thứ tự cột không hợp lệ: phải gồm đúng toàn bộ cột của bảng, không trùng lặp',
+        );
+      }
+
+      const currentOrder = [...sheet.columns]
+        .sort((a, b) => a.columnIndex - b.columnIndex)
+        .map((col) => col.id);
+      const changed = requestedIds.some((id, index) => id !== currentOrder[index]);
+      if (!changed) {
+        return false;
+      }
+
+      // (sheetId, columnIndex) is unique: park every column at a negative
+      // index first so the final assignment can never collide mid-swap.
+      for (let i = 0; i < requestedIds.length; i++) {
+        await tx.sheetColumn.update({
+          where: { id: requestedIds[i]! },
+          data: { columnIndex: -1 - i },
+        });
+      }
+      for (let i = 0; i < requestedIds.length; i++) {
+        await tx.sheetColumn.update({
+          where: { id: requestedIds[i]! },
+          data: { columnIndex: i },
+        });
+      }
+
+      await this.recordCollabActivity(tx, {
+        circleId,
+        entityType: 'PLANNING_SHEET',
+        entityId: sheetId,
+        actorUserId: userId,
+        actorName: this.collabActorName(member),
+        action: 'SHEET_COLUMNS_REORDERED',
+        detail: {},
+      });
+      return true;
+    });
 
     const updatedSheet = await this.getPlanningSheetById(circleId, sheetId, userId);
     if (orderChanged) {
