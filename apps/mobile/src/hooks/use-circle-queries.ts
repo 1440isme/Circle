@@ -897,7 +897,7 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
       if (!channelId) return { messages: [], nextCursor: null, hasMore: false };
       const cursorParam = pageParam ? `&cursor=${encodeURIComponent(pageParam as string)}` : '';
       const res = await mobileApiRequest<CursorPaginatedMessages>(
-        `/channels/${channelId}/messages?limit=30${cursorParam}`,
+        `/channels/${channelId}/messages?limit=50${cursorParam}`,
       );
       const data = res.data;
       const list = data?.messages || (data as any)?.items || (Array.isArray(data) ? data : []);

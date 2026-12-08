@@ -174,7 +174,7 @@ export function CreateCircleModal() {
                     setFieldErrors((prev) => ({ ...prev, name: '' }));
                   }
                 }}
-                maxLength={40}
+                maxLength={50}
                 placeholder={t.circle.namePlaceholder}
                 placeholderTextColor={colors.subtle}
                 style={[
