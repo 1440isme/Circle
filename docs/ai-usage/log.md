@@ -9887,6 +9887,27 @@
 
 ---
 
+## AI-0305: Address Moments camera peer review (#261)
+
+- **Date:** 2026-12-08
+- **Developer:** Ninh Thi My Hanh
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #261, Parent Epic #20
+- **Purpose:** Address the camera reliability and scope findings on PR #252.
+- **Prompt Summary:** Fix the findings for peer review and merge.
+- **Files Affected:** Camera patch scripts, mobile Moments camera view, and AI usage log.
+- **AI-Generated Portion:** Fail-fast patch checks, recording readiness and PiP lock fixes, and removal of unrelated module, locale, and spacing changes.
+- **Human Modifications:** Original PR and peer review findings supplied the implementation and scope.
+- **Verification Method:** 58 targeted backend Jest tests passed; repeated native patch execution succeeded on local installed packages and an unmatched anchor exited nonzero. On-device validation pending.
+- **Official Source Checked:** Camera source in installed packages, package-lock.json, CIRCLE Moments playbook.
+- **Security & License Check:** No dependency or credential changes.
+- **AI Errors / Hallucinations Found:** None observed in this revision.
+- **Commit:** 1f455fe
+- **PR:** https://github.com/1440isme/Circle/pull/262
+
+---
+
 ## AI-0297: Return collaboration activity log newest-first (#245)
 
 - **Date:** 2026-12-08 17:00:00
@@ -9914,6 +9935,21 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `ee23c57`
 - **PR:** Pending
+
+---
+
+## AI-0313
+
+- **Date:** 2026-12-08
+- **Actor:** Muse (Muse Spark 1.3)
+- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
+- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
+- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `1c2e7b9`
+- **PR:** #253
 
 ---
 
@@ -9949,6 +9985,33 @@
   - **Resolution / Fix:** Restored the file from git and redid the move by exact line range with unique anchors; verified section order (Question → Toggles → Options → Deadline) afterwards.
 - **Commit:** `868aae5`
 - **PR:** Pending
+
+---
+
+## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
+
+- **Date:** 2026-12-08 20:15:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #244
+- **Purpose:** Address Hạnh's P2 review on PR #254: web Tools poll creation and the chat-card share were two sequential mutations; when the share failed, the poll existed but the modal closed with only a page-level error, and the only recovery was creating a duplicate poll. The create+share orchestration is now extracted to `apps/web/src/lib/poll-chat-share.ts` (`createPollAndShare` / `retryPollShare`); on share failure the poll is kept as share-pending, the modal stays open, and the submit button becomes "Retry sharing to chat", re-sending only the `[GROUP_POLL]` card. Closing the modal with a pending share still surfaces the failure at page level.
+- **Prompt Summary:** Fix the PR #254 review findings for the whole stacked chain, per Bình's instruction to address every point.
+- **Files Affected:**
+  - `apps/web/src/lib/poll-chat-share.ts`
+  - `apps/web/src/lib/poll-chat-share.test.cjs`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/package.json` (test script)
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts` (`collab.pollShareRetry`)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** New node test suite for the orchestration (5/5: payload shape, create-ok/share-fail keeps one create, retry re-sends only the card, both-ok, create-fail propagates); shared suite 25/25; web `tsc --noEmit` clean.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `f796ab3`
+- **PR:** #254
 
 ---
 
@@ -9988,45 +10051,6 @@
   - **Resolution / Fix:** Two-phase assignment (negative parking indices, then finals) with a regression test asserting the exact update sequence; handler now derives ids from `selectedSheet.columns`.
 - **Commit:** `1417917`
 - **PR:** Pending
-## AI-0313
-
-- **Date:** 2026-12-08
-- **Actor:** Muse (Muse Spark 1.3)
-- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
-- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
-- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
-- **Official Source Checked:** None required.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `1c2e7b9`
-- **PR:** #253
-
----
-
-## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
-
-- **Date:** 2026-12-08 20:15:00
-- **Developer:** Trương Công Bình
-- **Tool:** Muse
-- **Model:** Muse Spark 1.3
-- **Related Issue:** #244
-- **Purpose:** Address Hạnh's P2 review on PR #254: web Tools poll creation and the chat-card share were two sequential mutations; when the share failed, the poll existed but the modal closed with only a page-level error, and the only recovery was creating a duplicate poll. The create+share orchestration is now extracted to `apps/web/src/lib/poll-chat-share.ts` (`createPollAndShare` / `retryPollShare`); on share failure the poll is kept as share-pending, the modal stays open, and the submit button becomes "Retry sharing to chat", re-sending only the `[GROUP_POLL]` card. Closing the modal with a pending share still surfaces the failure at page level.
-- **Prompt Summary:** Fix the PR #254 review findings for the whole stacked chain, per Bình's instruction to address every point.
-- **Files Affected:**
-  - `apps/web/src/lib/poll-chat-share.ts`
-  - `apps/web/src/lib/poll-chat-share.test.cjs`
-  - `apps/web/src/components/tools/CirclePollView.tsx`
-  - `apps/web/package.json` (test script)
-  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts` (`collab.pollShareRetry`)
-  - `docs/ai-usage/log.md`
-- **AI-Generated Portion:** ~95%.
-- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
-- **Verification Method:** New node test suite for the orchestration (5/5: payload shape, create-ok/share-fail keeps one create, retry re-sends only the card, both-ok, create-fail propagates); shared suite 25/25; web `tsc --noEmit` clean.
-- **Official Source Checked:** None required.
-- **Security & License Check:** No secrets; no new dependencies.
-- **AI Errors / Hallucinations Found:** None.
-- **Commit:** `f796ab3`
-- **PR:** #254
 
 ---
 
