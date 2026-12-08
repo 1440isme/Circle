@@ -1488,7 +1488,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                                 : colors.wash
                               : isSenderMe
                               ? 'rgba(0, 0, 0, 0.12)'
-                              : 'rgba(245, 158, 11, 0.15)',
+                              : 'rgba(133, 77, 14, 0.15)',
                         },
                       ]}
                     >
@@ -3158,7 +3158,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               borderRadius: 20,
               backgroundColor:
                 chatNotice.variant === 'error'
-                  ? (isDark ? 'rgba(220, 38, 38, 0.2)' : MOBILE_PALETTE.dangerBorder)
+                  ? (isDark ? 'rgba(185, 28, 28, 0.2)' : MOBILE_PALETTE.dangerBorder)
                   : (isDark ? 'rgba(84, 180, 166, 0.2)' : MOBILE_PALETTE.token_E6F4F1),
               borderWidth: 1,
               borderColor: chatNotice.variant === 'error' ? colors.danger : colors.sage,
@@ -3714,8 +3714,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 style={[
                   styles.replyPreviewBar,
                   {
-                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : 'rgba(245, 158, 11, 0.1)',
-                    borderColor: 'rgba(245, 158, 11, 0.3)',
+                    backgroundColor: isDark ? 'rgba(133, 77, 14, 0.15)' : 'rgba(133, 77, 14, 0.1)',
+                    borderColor: 'rgba(133, 77, 14, 0.3)',
                   },
                 ]}
               >
