@@ -21,12 +21,14 @@ describe('AdminController', () => {
       circles: jest.fn().mockResolvedValue({ items: [] }),
     };
     const del = jest.fn().mockResolvedValue(1);
-    const redis: any = { getClient: () => ({ del }) };
+    const srem = jest.fn().mockResolvedValue(1);
+    const redis: any = { getClient: () => ({ del, srem }) };
     const ctrl = new AdminController(admin, redis);
 
     expect(ctrl.session('a@b.com', 'a1')).toEqual({ email: 'a@b.com', id: 'a1' });
-    await ctrl.logout('sess1');
+    await ctrl.logout('sess1', 'a1');
     expect(del).toHaveBeenCalledWith('admin:session:sess1');
+    expect(srem).toHaveBeenCalledWith('admin:sessions:a1', 'sess1');
 
     await ctrl.metrics();
     await ctrl.growth({});

@@ -46,5 +46,9 @@ describe('updateAccountStatus', () => {
     tx.user.findFirst.mockResolvedValueOnce({ id: 'a1' });
     tx.user.findUnique.mockResolvedValueOnce({ email: 'u@b.com', globalRole: GlobalRole.USER, isActivated: true, deletedAt: null, suspendedAt: new Date() });
     await expect(updateAccountStatus(tx, 'a1', 'u1', { suspended: false, reason: 'appealed' })).resolves.toEqual({ suspended: false });
+    // Restore also bumps the session revision so pre-suspension tokens stay dead.
+    expect(tx.user.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ suspendedAt: null, sessionsValidAfter: expect.any(Date) }),
+    }));
   });
 });

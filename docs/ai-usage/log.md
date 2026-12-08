@@ -9412,3 +9412,452 @@
 - **PR:** Pending
 
 ---
+
+## AI-0281: Rewrite README as a product-facing document (#207)
+
+- **Date:** 2026-12-07 10:02:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #207
+- **Purpose:** Replace the graduation-report-style README with a product-facing document in English now that CIRCLE is deployed to production and built for iOS: hero and positioning, feature overview grouped by user need, tech stack, architecture, getting started, deployment, project structure, testing, and roadmap, modeled on established product repositories and grounded in the current state of develop.
+- **Prompt Summary:** The product owner directed a full rewrite of README.md as a market-facing product document (no thesis/report content), referencing the structure of large product repositories; the draft was reviewed and approved by the product owner before being pushed on a docs branch for peer review.
+- **Files Affected:**
+  - `README.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (document structure and copy).
+- **Human Modifications:** Direction, positioning constraints, and final approval by the product owner.
+
+---
+
+## AI-0282: Sync product documentation with the production state and clean dead docs (#209)
+
+- **Date:** 2026-12-07 10:28:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #209
+- **Purpose:** Bring the product and engineering documentation back in line with the shipped product after the 2026-12-06 production deployment: add the CHANGELOG [1.0.0] entry; correct the infrastructure descriptions (self-hosted PostgreSQL 16 / Redis 7 via Docker + Traefik, media on ImageKit and Cloudinary) in the deployment guide, architecture notes, development guide, and media-storage capability; fix stale `apps/api` paths to `apps/backend`; add voice-message coverage to the SITEMAP; remove the empty docs/api and docs/deployment placeholder directories; drop a leftover rubric reference from CONTRIBUTING.md; and add the long-prepared `.claude/settings.local.json` line to .gitignore.
+- **Prompt Summary:** The product owner asked which non-thesis documents were out of sync, approved a single docs PR to fix them, and added a repo cleanup instruction for dead content; every change was verified against the current develop tree before editing.
+- **Files Affected:**
+  - `CHANGELOG.md`
+  - `docs/guides/deployment/README.md`
+  - `docs/architecture/backend.md`
+  - `docs/architecture/realtime-signals.md`
+  - `docs/getting-started/development-guide.md`
+  - `docs/capabilities/media-storage.md`
+  - `AGENTS.md`
+  - `docs/getting-started/codebase-tour.md`
+  - `docs/principles/principle.md`
+  - `docs/principles/project-structure.md`
+  - `.agents/TESTING.md`
+  - `.agents/SITEMAP.md`
+  - `CONTRIBUTING.md`
+  - `.gitignore`
+  - `docs/api/.gitkeep` (deleted)
+  - `docs/deployment/.gitkeep` (deleted)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (audit, edits, and changelog copy).
+- **Human Modifications:** Scope and cleanup decisions by the product owner.
+
+---
+
+## AI-0283: Retire the apps/api alias — the backend is only apps/backend (#211)
+
+- **Date:** 2026-12-07 10:37:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #211
+- **Purpose:** Execute the product owner's decision to retire the `apps/api` alias: the backend is only `apps/backend`. Renamed the backend references in PROJECT_GOD.md (§17 repository structure now shows `apps/backend`, the chat traceability path is corrected, and a §47 change-log entry records the retirement), agentic/RULES.md, agentic/CONVENTIONS.md, agentic/learning/best-practices.md, six agentic skills, agentic/memory current-state files (with the rename noted on ADR-001), apps/backend/README.md, packages/types/README.md, and docs/architecture (SDD, backend). Removed the placeholder `apps/api/` directory. Historical records (this log, dated memory logs, submission documents) intentionally keep the old name.
+- **Prompt Summary:** The product owner confirmed there is only one backend app (`apps/backend`) and asked for the alias to be removed everywhere it governs current work.
+- **Files Affected:**
+  - `PROJECT_GOD.md`
+  - `agentic/RULES.md`
+  - `agentic/CONVENTIONS.md`
+  - `agentic/learning/best-practices.md`
+  - `agentic/skills/add-endpoint.md`
+  - `agentic/skills/db-schema-change.md`
+  - `agentic/skills/realtime-event.md`
+  - `agentic/skills/security-review.md`
+  - `agentic/skills/run-tests.md`
+  - `agentic/skills/implement-feature.md`
+  - `agentic/memory/MEMORY.md`
+  - `agentic/memory/architecture.md`
+  - `agentic/memory/decisions.md`
+  - `agentic/memory/2026-12-07.md`
+  - `apps/backend/README.md`
+  - `packages/types/README.md`
+  - `docs/architecture/SDD.md`
+  - `docs/architecture/backend.md`
+  - `apps/api/README.md` (deleted)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (reference sweep, edits, changelog and memory entries).
+- **Human Modifications:** The unification decision by the product owner.
+
+---
+
+## AI-0284: Upgrade group calendar with 3 event types, occurrence RSVP, and 7-day schedule parity (#214)
+
+- **Date:** 2026-12-07 15:47:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Implement 3 calendar event types (`EVENT`, `REMINDER`, `ANNIVERSARY`), per-occurrence RSVP (`eventId + userId + occurrenceDate`), automatic RSVP reset on schedule edits, `Asia/Ho_Chi_Minh` reminder scheduling, Web & Mobile 7-day `Lịch trình sắp tới` parity (including multi-day spanning and deep-link to occurrence detail), and open Circle member permissions for editing, cancelling, and deleting calendar items.
+- **Prompt Summary:** User requested 3-type calendar rules, per-occurrence RSVP reset behavior, VI/EN i18n cleanup without hardcoded strings, 7-day upcoming schedule fixes on Mobile Home & Group Hub, multi-day recurring/non-recurring display, deep-link opening of exact event details, and allowing any Circle member to edit/cancel/delete calendar items.
+- **Files Affected:**
+  - `apps/backend/prisma/schema.prisma`
+  - `apps/backend/prisma/migrations/20261207062500_calendar_event_types_and_occurrence_rsvp/migration.sql`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/backend/src/modules/circle-tools/recurrence-eventkit.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.spec.ts`
+  - `packages/types/src/index.ts`
+  - `packages/shared/src/utils/calendar-recurrence.ts`
+  - `packages/shared/src/validators/circle-tools.validator.ts`
+  - `packages/shared/src/locales/vi.ts`
+  - `packages/shared/src/locales/en.ts`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/web/src/components/chat/ChatActivityCard.tsx`
+  - `apps/web/src/components/chat/CreateEventChatModal.tsx`
+  - `apps/web/src/components/presence/PresenceRail.tsx`
+  - `apps/web/src/hooks/use-circle-tools.ts`
+  - `apps/mobile/app/(tabs)/index.tsx`
+  - `apps/mobile/src/components/circle/CircleActivityHubView.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/tools/MobileUpcomingEventsFeed.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileChatActivityCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCreateEventModal.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (schema migration, recurrence & RSVP logic, Web/Mobile UI parity, unit tests).
+- **Human Modifications:** Product requirements, 3-type UX rules, member permission scope, and real-device verification.
+- **Verification Method:** `npm run build` (`packages/types`, `packages/shared`), `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`), and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 136/136 passed).
+- **Official Source Checked:** Prisma schema/migration docs, NestJS, Next.js, React Native / Expo Router.
+- **Security & License Check:** No secrets or credentials; Circle membership (`getMemberOrThrow`) enforced on all calendar operations.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial `CircleActivityHubView.tsx` had a React infinite update loop (`EMPTY_EVENTS` fallback), Home `dedupeKey` dropped overlapping multi-day recurring cards, and Home `handleOpenEventContext` passed `eventId` instead of `toolTargetId`.
+  - **Root Cause:** Unstable default array ref, occurrence-unaware dedupe key, and route param name mismatch.
+  - **Resolution / Fix:** Memoized empty fallback + shallow guard, included `occurrenceInstanceId` in `dedupeKey`, and updated route params + `resolveEventOccurrence` in `MobileCalendarView.tsx`.
+- **Commit:** `525e9e9`
+- **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0285: Allow RSVP and cancellation for ongoing calendar events (#214)
+
+- **Date:** 2026-12-07 15:55:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Allow Circle members to vote (RSVP) and cancel events that are currently ongoing (`startTime <= now <= endTime`), locking only after `endTime <= now`.
+- **Prompt Summary:** User requested that ongoing (`Đang diễn ra`) events can also be cancelled or voted on, then update PR #213.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`
+  - `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (backend end-time boundary helper `getOccurrenceEndMs`, Web/Mobile lock updates, and unit test).
+- **Human Modifications:** Product rule clarification for ongoing events.
+- **Verification Method:** `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`) and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 137/137 passed).
+- **Official Source Checked:** NestJS / Prisma / React Native docs.
+- **Security & License Check:** No secrets; Circle membership enforced on all endpoints.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial unit test mock for `calendarEventRsvp.upsert` omitted `createdAt`/`updatedAt`.
+  - **Root Cause:** Missing timestamp fields in mocked Prisma return object.
+  - **Resolution / Fix:** Added `createdAt` and `updatedAt` `Date` fields to the mock and re-ran full test suite (`137/137` passed).
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0286: Address PR #213 peer review feedback and show creator in calendar detail (#214)
+
+- **Date:** 2026-12-07 16:21:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Address 1 Major and 5 Minor findings from peer review on PR #213 and add creator display (`calendarCreatorLabel`) in Web and Mobile calendar detail views.
+- **Prompt Summary:** User requested applying all peer review fixes from Bình (`1440isme`) and showing who created the calendar item in the detail view.
+- **Files Affected:**
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `packages/types/src/index.ts`
+  - `packages/shared/src/utils/calendar-recurrence.ts`
+  - `packages/shared/src/validators/circle-tools.validator.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (playbook COL-10 amendment, shared `toVnDateKey`, backend DTO/RSVP normalization cleanup, Web/Mobile creator UI, and unit test).
+- **Human Modifications:** Peer review direction (`1440isme`) and creator visibility requirement.
+- **Verification Method:** `npm run build` (`packages/types`, `packages/shared`), `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`), and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 138/138 passed).
+- **Official Source Checked:** Prisma, NestJS, React Native, Next.js docs.
+- **Security & License Check:** No secrets; removed undocumented `isRecurrenceSplit` bypass and normalized non-recurring `occurrenceDate` server-side.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial Web/Mobile creator row used non-existent `memberFallback` / wrong `Avatar` `size`/`uri` props.
+  - **Root Cause:** Unchecked prop/locale key names before running `tsc`.
+  - **Resolution / Fix:** Replaced with `getUiExt(locale).member`, `Avatar` `src` + numeric `size={20}`, and `colors.subtle`; verified 0 TypeScript errors across all workspaces.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0287: Restrict calendar edit, cancel, and delete to creator or Circle OWNER (#214)
+
+- **Date:** 2026-12-07 16:31:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Enforce that only the calendar item's creator or the Circle `OWNER` can edit, cancel, or delete calendar items across Backend, Web, Mobile, unit tests, and `COL-10` in the collaboration playbook.
+- **Prompt Summary:** User clarified that only the creator or the Circle owner should be allowed to delete, cancel, and edit calendar items.
+- **Files Affected:**
+  - `agentic/playbooks/07-circle-collaboration.md`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (restored `assertCalendarEventEditor`, Web/Mobile `canManageEvent` guards, `COL-10` update, and unit tests).
+- **Human Modifications:** Product rule clarification (creator or Circle `OWNER` only).
+- **Verification Method:** `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`) and Jest (`circle-tools.service.spec.ts`, `recurrence-eventkit.spec.ts`, `calendar-reminder.service.spec.ts` — 138/138 passed).
+- **Official Source Checked:** NestJS / React / React Native docs.
+- **Security & License Check:** No secrets; strict `ForbiddenException` (`403`) enforced for non-creator non-owner members.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Multi-edit match briefly added `assertCalendarEventEditor` into `respondEventRsvp` and duplicated it in `cancelCalendarEvent`, plus missing null-guard on `event` in `CircleEventDetailModal.tsx`.
+  - **Root Cause:** Matching two identical lines in `circle-tools.service.ts`.
+  - **Resolution / Fix:** Removed extra calls, added null-guard, and re-verified 138/138 Jest tests and 0 `tsc` errors across all apps.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0288: Fix recurring RSVP scope 403, reminder editor guard, and Mobile optimistic RSVP occurrenceDate (#214)
+
+- **Date:** 2026-12-07 16:42:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #214
+- **Purpose:** Resolve follow-up peer review findings on PR #213:
+  1. Removed `updateCalendarEvent` calls from the `scope === 'this'` RSVP branch in Web `CircleEventDetailModal.tsx` (`handleApplyPollScope`) and Mobile `MobileCalendarView.tsx` (`executeVote`) so non-creator/non-owner members can RSVP to single occurrences of recurring events without hitting `403 Forbidden`.
+  2. Disabled and guarded the quick reminder controls (`<select>` on Web, `TouchableOpacity` + chevron on Mobile) when `!canManageEvent` / `!canManageDetailEvent`.
+  3. Updated Mobile `buildNextRsvps` optimistic RSVP state to filter only the user's RSVP for the current `occKey` (or legacy `''`) and set `occurrenceDate: occKey`.
+  4. Added defensive `activeCircle?.id === event.circleId` check in `canManageEvent` / `canManageDetailEvent`.
+- **Prompt Summary:** Fix all blocking and minor findings from Bình's follow-up review on PR #213.
+- **Files Affected:**
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (targeted fixes in Web and Mobile event detail components).
+- **Human Modifications:** Directed review fix execution.
+- **Verification Method:** `npx tsc --noEmit -p apps/web/tsconfig.json`, `npx tsc --noEmit -p apps/mobile/tsconfig.json`.
+- **Official Source Checked:** React / React Native / `@circle/shared` types.
+- **Security & License Check:** Preserves `assertCalendarEventEditor` (`403`) on mutations while unblocking per-occurrence RSVP for all Circle members; zero secret leaks.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/213
+
+---
+
+## AI-0289: Production performance & scale overhaul across Infra, Backend, Web, and Mobile (#215–#232)
+
+- **Date:** 2026-12-07 17:42:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Hydrogen / Neon
+- **Related Issue:** #215, #216, #217, #218, #219, #220, #221, #222, #223, #224, #225, #226, #227, #228, #229, #230, #231, #232
+- **Purpose:** Resolve all findings from the 3-round production performance audit (`BAO-CAO-TONG-HOP-HIEU-NANG-PRODUCTION.md`, Groups A–L) across infrastructure, backend hot paths, database indexing, realtime transport, Web, and Mobile:
+  - **Infra & Security (#215, #216, #217, #218, #225, #226):** Enabled `trust proxy` + native mobile UA parsing; fixed spoofable `X-Forwarded-For` rate-limit key with Redis-backed buckets; enabled Turnstile default; raised Prisma pool to 25 + `pool_timeout=20`; enabled Traefik + Express compression & graceful shutdown hooks; added profiled `coturn` service, Socket.IO Redis adapter (`@socket.io/redis-adapter`), Docker log rotation + Postgres/Redis memory limits; enforced mesh call participant cap (`MAX_MESH_PARTICIPANTS=6`).
+  - **Backend Hot-Path, DB, Realtime & Media (#227, #228, #231, #232, #219, #220, #230):** Replaced per-request JWT DB lookup with claim validation + Redis revocation cache (`user:revocation:<id>`); wired `getCachedMemberRole` with jitter + negative caching in chat/tools; decoupled notification fan-out with batched `createMany`; compacted message DTOs (stripped email/DOB/bio, deduplicated `readers[]`); cached socket `client.data` & O(1) `chat:read`; fixed `call:ended` global broadcast leak; added feature-scoped rooms & weak `EtagInterceptor`; added Moments partial index and `pg_trgm` GIN search migrations; paginated Media Hub with batch moment resolve; added cursor-paginated search API, `POST /storage/resolve-batch`, ImageKit `thumb`/`grid`/`full` transforms, `GET /circles/home-summary` BFF, and Redis-coalesced live location updates.
+  - **Web Performance (#221, #222, #229, #232, #219, #220, #226):** Virtualized `MessageList` with O(n) `useMemo` grouping & `React.memo` `MessageBubble` (removed `allMessages`); targeted socket cache patching; ImageKit transforms + `next/image` `remotePatterns`; presigned upload default; unlimited socket reconnect + backfill + typing throttle; batched attachment resolution; workspace `loading.tsx`/`error.tsx` & hover prefetch; `next/dynamic` lazy-loading for heavy modals & `LiveWheelOverlay`; removed Material Symbols CSS; migrated `NotificationCenterPopover` to React Query; gated `PresenceRail` & removed 10s global location poll; replaced 21 root invalidations with targeted keys; added optimistic UI with rollback; added `AbortSignal` + debounced highlighted search + `scrollToIndex` jump; persisted `circle.store` & raised `gcTime`.
+  - **Mobile Performance (#223, #224, #230, #232, #219, #220, #226):** Converted `CircleChatFullscreenView` to inverted `FlatList` + extracted memoized `MobileMessageRow` & `MobileVoiceRecorderBar` + singleton lazy `MobileVoiceMessagePlayer`; lazy-mounted workspace pager with Android scroll lock; fixed dual-camera PiP `PanResponder` + `useNativeDriver: true`; lazy-loaded global modals + splash gating; in-memory token manager removing per-request SecureStore reads; Mobile Home BFF query; `AppState` `focusManager` + stopped background 3s Hub poll; parallel boot hydration + bootstrap snapshot + timeout/abort + persistent `offline-outbox`; virtualized Notification/Messages/Circles/Poll/Management lists + narrow Zustand selectors; presigned upload default + ImageKit thumbnails; GPS 20s throttle + AppState pause + memoized map WebView; latest-wins highlighted search & `scrollToIndex` jump.
+- **Prompt Summary:** Plan and execute all issues from the production performance report across backend, infra, web, and mobile using coordinated swarm workers.
+- **Files Affected:**
+  - `docker-compose.prod.yml`, `package-lock.json`, `apps/backend/package.json`
+  - `packages/types/src/index.ts`, `packages/shared/src/constants/storage.ts`, `packages/shared/src/utils/chat-preview.ts`
+  - `apps/backend/prisma/migrations/20261207180000_add_moments_feed_ready_index/migration.sql`, `20261207180500_add_pg_trgm_search_indexes/migration.sql`
+  - `apps/backend/src/` (adapters, guards, interceptors, auth, admin, calls, chat, circles, circle-tools, moments, notifications, storage + specs)
+  - `apps/web/` (`next.config.mjs`, `src/app/`, `src/components/`, `src/hooks/`, `src/lib/`, `src/providers/`, `src/stores/`)
+  - `apps/mobile/` (`app/`, `src/components/`, `src/hooks/`, `src/services/`, `src/stores/`)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (multi-agent implementation across 6 isolated worktrees integrated and verified end-to-end).
+- **Human Modifications:** Task scope, priority ordering, architecture guardrails, and review direction by Trương Công Bình.
+- **Verification Method:** `npm run build` (`@circle/types`, `@circle/shared`, `@circle/backend`, `@circle/web`), `tsc --noEmit` (backend, web, mobile), Jest suites (backend, shared, mobile), `docker compose config`, `./scripts/check-agent-map.sh`, `./scripts/check-secrets.sh`.
+- **Official Source Checked:** NestJS, Prisma, PostgreSQL (`pg_trgm`), Socket.IO Redis Adapter, Next.js, TanStack Query, React Native / Expo documentation.
+- **Security & License Check:** Eliminated spoofable `X-Forwarded-For` rate-limit bypass, removed global `call:ended` leak, stripped email/DOB/bio from chat message wire DTOs, zero secret leaks (`check-secrets.sh` passed).
+- **AI Errors / Hallucinations Found:** None after full cross-workspace typecheck, build, and test verification.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0290: Integrate native RNGH, Reanimated, and PagerView for Mobile workspace pager and Dual-Cam PiP (#224)
+
+- **Date:** 2026-12-07 18:03:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Neon
+- **Related Issue:** #224
+- **Purpose:** Upgrade Mobile workspace pager and Dual-Cam PiP gestures from JS `ScrollView`/`PanResponder` to native UI-thread modules (`react-native-gesture-handler`, `react-native-reanimated`, `react-native-pager-view`) with centralized `PagerLockContext`.
+- **Prompt Summary:** Install native gesture/pager libraries on the same PR #233 branch so workspace swiping and PiP drag run natively on the UI thread.
+- **Files Affected:**
+  - `apps/mobile/package.json`, `package-lock.json`
+  - `apps/mobile/app/_layout.tsx`
+  - `apps/mobile/app/circle/[id].tsx`
+  - `apps/mobile/src/contexts/PagerLockContext.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (SDK-compatible Expo install, `GestureHandlerRootView`, `PagerLockContext`, native `PagerView` migration, and RNGH + Reanimated PiP worklet gesture).
+- **Human Modifications:** Directed adding native gesture stack into PR #233.
+- **Verification Method:** `cd apps/mobile && npx tsc --noEmit && npm test` (0 errors, 11/11 tests passed), pre-commit `check-agent-map.sh` & `check-secrets.sh`.
+- **Official Source Checked:** Expo SDK 58, `react-native-gesture-handler` v3, `react-native-reanimated` v4, `react-native-pager-view` v9 documentation.
+- **Security & License Check:** No secrets; MIT-licensed Expo-compatible packages.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0291: Close the #215 web-login IP gap, fix mobile location avatars, and make mobile pills native Liquid Glass (#215, #225)
+
+- **Date:** 2026-12-07 18:40:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #215, #225
+- **Purpose:** Follow-up fixes on the PR #233 branch from a post-implementation review: (1) #215 — the web login route did not forward the client IP, so sessions created through `POST /auth/web-login` still recorded the web server's address; the Next.js route now forwards `X-Forwarded-For`/`X-Real-IP`, the backend web-login endpoint records the first forwarded entry, and stored session IPs are normalized by stripping the `::ffff:` IPv4-mapped prefix. (2) Mobile live location showed only the map with no avatar pins: the map now always renders the device's own avatar pin from live GPS even before an explicit share session starts, marker sync is driven by a `MAP_READY` handshake from the Leaflet page in addition to `onLoadEnd`, and the location views (mobile + web) and planning views (mobile + web) now join their feature rooms (`location`, `sheet:<id>`) — previously no client ever emitted `circle:join-feature`, so the first join anywhere would have flipped the gateway's process-global scoping switch and silently cut off every non-joining viewer. The location WebView now uses a callback ref, removing a React 18/19 ref-typing error. (3) Mobile pills were only glass-tinted surfaces: `MobilePillNavigation` and `MobilePillGroup` segments now use real native Liquid Glass (`expo-glass-effect`) with a spring-animated sliding glass selection indicator on iOS 26+, while Android and older iOS keep the same layout and motion with flat surfaces and no glass/blur effect.
+- **Prompt Summary:** Fix the remaining #215 gap completely, resolve the minor review notes, diagnose and fix the missing avatars in mobile live location, and make the mobile pills pure native sliding glass on iOS with a flat equivalent on Android; push everything onto PR #233.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/auth.controller.ts`, `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/web/src/app/api/auth/login/route.ts`
+  - `apps/web/src/components/tools/CircleLocationView.tsx`, `apps/web/src/components/tools/CirclePlanningView.tsx`
+  - `apps/mobile/src/components/tools/MobileLocationView.tsx`, `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `apps/mobile/src/components/common/MobilePillNavigation.tsx`, `apps/mobile/src/components/common/MobilePill.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (diagnosis, implementation, and verification on the existing PR branch).
+- **Human Modifications:** Fix scope and approval to push directly onto PR #233 by Trương Công Bình.
+- **Verification Method:** Backend Jest suite, `tsc --noEmit` (web, mobile), mobile Jest, `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree; native glass rendering itself requires a device build (Expo Go cannot exercise the compiled glass module).
+- **Official Source Checked:** Expo `expo-glass-effect` (SDK 58), `react-native-reanimated` v4, Express `trust proxy` / Socket.IO rooms documentation.
+- **Security & License Check:** No secrets; the forwarded-IP trust is scoped to the web-login proxy endpoint only — direct logins keep using the unspoofable `req.ip` path, and rate limiting is unchanged.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0292: Address the four PR #233 review blockers — JWT fail-open, spoofable web-login IP, Redis eviction of security keys, ghost presence (#215, #216, #225)
+
+- **Date:** 2026-12-07 20:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #215, #216, #225
+- **Purpose:** Follow-up fixes on the PR #233 branch addressing the four blockers raised in peer review by Ninh Thị Mỹ Hạnh: (1) `JwtStrategy.validate()` failed open when Redis was unreachable — it now falls back to a minimal DB account-state check (`suspendedAt`/`deletedAt` via Prisma) and fails closed when no backstop is available; the Redis-up fast path still performs zero DB queries. (2) The web-login endpoint no longer trusts the client-sent `X-Forwarded-For` head (spoofable — Traefik appends, never strips): it uses `req.ip` under `trust proxy` only, reverting the forwarding added in AI-0291; the web login route no longer forwards the headers, and the `::ffff:` session-IP normalization from AI-0291 is kept. (3) Production Redis now runs `--maxmemory-policy noeviction` so token-revocation and rate-limit keys can never be evicted under memory pressure. (4) Chat presence sets (`presence:circle:*`) now carry a 1-hour TTL refreshed on every join, and the gateway clears all persisted presence sets at startup so a crashed process cannot leave ghost "online" members.
+- **Prompt Summary:** Fix all four review blockers on PR #233 and push to the same branch.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/strategies/jwt.strategy.ts`, `apps/backend/src/modules/auth/strategies/jwt.strategy.spec.ts`
+  - `apps/backend/src/modules/auth/auth.controller.ts`
+  - `apps/web/src/app/api/auth/login/route.ts`
+  - `apps/backend/src/modules/chat/chat.gateway.ts`
+  - `docker-compose.prod.yml`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (implementation and verification on the existing PR branch).
+- **Human Modifications:** Review blockers by Ninh Thị Mỹ Hạnh; fix approval by Trương Công Bình.
+- **Verification Method:** Backend Jest suite (full run), `tsc --noEmit` (backend, web), `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree.
+- **Official Source Checked:** Express `trust proxy` documentation; Redis `maxmemory-policy` documentation; NestJS `OnModuleInit` lifecycle.
+- **Security & License Check:** No secrets. The changes close a fail-open auth path and an IP-spoofing vector; no new trust in client-supplied headers is introduced.
+- **AI Errors / Hallucinations Found:** The AI-0291 web-login fix trusted the head of the client-sent `X-Forwarded-For` chain, which is spoofable; corrected here per peer review.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+---
+
+## AI-0293: Trusted web-login client IP via a shared web↔backend proxy secret (#215)
+
+- **Date:** 2026-12-07 20:55:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #215
+- **Purpose:** Follow-up to AI-0292 on the PR #233 branch. Recording `req.ip` for web logins is unspoofable but yields the web tier's egress address, so web sessions lose the distinguishing value of the session IP. The web login route now asserts the client IP it observed at the platform edge (Vercel sets `X-Forwarded-For` and strips client-supplied values) in a dedicated `x-circle-client-ip` header, proven by a shared `WEB_LOGIN_PROXY_SECRET` sent in `x-circle-proxy-secret`. The backend accepts the asserted IP only when the secret is configured and matches (constant-time digest comparison) and the value is a syntactically valid IP; in every other case it falls back to `req.ip`. The secret is wired through `docker-compose.prod.yml` (backend + web services) and documented in `.env.example`; until it is set in production the behavior stays on the safe `req.ip` fallback.
+- **Prompt Summary:** Add the shared-secret mechanism between the web tier and the backend so web logins record the real client IP without a spoofing vector; push to PR #233.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/auth.controller.ts`, `apps/backend/src/modules/auth/auth.controller.spec.ts`
+  - `apps/web/src/app/api/auth/login/route.ts`
+  - `docker-compose.prod.yml`, `.env.example`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (implementation and verification on the existing PR branch).
+- **Human Modifications:** Mechanism proposed in review discussion and approved by Trương Công Bình.
+- **Verification Method:** Backend Jest suite (full run, including three new controller specs for the trust logic), `tsc --noEmit` (backend, web), `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` re-run on the branch tree.
+- **Official Source Checked:** Express `trust proxy` documentation; Node.js `crypto.timingSafeEqual` and `net.isIP`; Vercel request-header behavior.
+- **Security & License Check:** The secret is a server-side environment value only (never `NEXT_PUBLIC_*`, never committed); check-secrets gate passes. No client-supplied header is trusted without the proof.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/233
+
+
+---
+
+## AI-0294: Self-host Inter font via next/font/local to fix CI build failure
+
+- **Date:** 2026-12-07 21:22:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Claude / Gemini
+- **Related Issue:** CI Stage 4 Production Build failure on `develop` (run 47837654915)
+- **Purpose:** Fix Next.js 14.2.35 `next/font/google` build crash (`TypeError: Cannot read properties of null (reading '1')` in `google/loader.js:112`) by bundling `@fontsource/inter` `.woff2` files (Latin + Vietnamese, weights 400/500/600/700) locally and loading them via `next/font/local` with `--font-inter`.
+- **Prompt Summary:** Check why GitHub CI on `develop` failed and switch `apps/web/src/app/layout.tsx` to self-hosted Inter font without changing UI.
+- **Files Affected:**
+  - `apps/web/src/app/layout.tsx`
+  - `apps/web/src/app/fonts/inter-{latin,vietnamese}-{400,500,600,700}-normal.woff2`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (root cause diagnosis from CI logs, font bundling, and build verification).
+- **Human Modifications:** Approved self-hosted font approach.
+- **Verification Method:** `NEXT_PUBLIC_API_URL=https://api.circle.local/api/v1 npm run build -w @circle/web` (compiled and generated all 32 static pages cleanly), plus pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** Next.js `next/font/local` documentation and `@fontsource/inter` package assets.
+- **Security & License Check:** SIL Open Font License 1.1 (`Inter`); zero secrets or external runtime dependencies added.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0295: Session revocation for role and status changes (#238)
+
+- **Date:** 2026-12-08 15:20:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #238
+- **Purpose:** Close the session-lifecycle gaps around the exclusive USER/ADMIN role model. (1) Promotion to ADMIN now revokes the target's consumer sessions exactly like suspension does — `sessionsValidAfter` bump, refresh-token revocation, device-token invalidation, Redis revocation mark, socket disconnect — because `refreshTokens` performs no role check and previously kept a promoted user's app logged in indefinitely. (2) Restoring a suspended account no longer clears the Redis revocation key (which revived pre-suspension access tokens); it bumps `sessionsValidAfter` and re-marks revocation with one shared timestamp, so old tokens stay dead and a fresh login works immediately. (3) Role change and status change now use a single `now` for the DB session revision and the Redis revocation mark, matching `revokeUserSessions`, removing a window where fresh tokens could be rejected as stale. (4) Admin portal sessions are indexed per user (`admin:sessions:<userId>`, written at portal login, removed at portal logout) and deleted explicitly on demote and suspend instead of relying on the revocation timestamp alone.
+- **Prompt Summary:** Audit the admin/user role mechanism for conflicts when a user is promoted; the developer chose to keep the exclusive role model and fix the security gaps.
+- **Files Affected:**
+  - `apps/backend/src/modules/admin/admin.service.ts`, `apps/backend/src/modules/admin/admin.service.spec.ts`
+  - `apps/backend/src/modules/admin/admin-account-status.ts`, `apps/backend/src/modules/admin/admin-account-status.spec.ts`
+  - `apps/backend/src/modules/admin/admin.controller.ts`, `apps/backend/src/modules/admin/admin.controller.spec.ts`
+  - `apps/backend/src/modules/admin/admin-session-revocation.spec.ts`
+  - `apps/backend/src/modules/auth/auth.service.ts`, `apps/backend/src/modules/auth/auth.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (audit, implementation, and verification).
+- **Human Modifications:** Model decision (keep the exclusive USER/ADMIN separation, fix only the security gaps) by Trương Công Bình.
+- **Verification Method:** Backend Jest suites for the admin and auth modules; `tsc --noEmit` (backend); `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` on the branch tree.
+- **Official Source Checked:** NestJS guards documentation; Redis SET/SMEMBERS semantics (redis.io).
+- **Security & License Check:** No secrets. The changes only remove stale-session behavior; no new trust in client-supplied data is introduced.
+- **AI Errors / Hallucinations Found:** An initial audit note overstated one finding (portal sessions surviving demotion); re-checking `JwtStrategy.validate` showed the revocation timestamp already fences portal tokens, so explicit portal-session deletion is defense-in-depth, and the issue/PR describe it as such.
+- **Commit:** Pending
+- **PR:** Pending
