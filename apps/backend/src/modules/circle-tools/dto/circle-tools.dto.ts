@@ -20,6 +20,7 @@ import {
   UpdatePlanningSheetInput,
   AddSheetColumnInput,
   UpdateSheetColumnInput,
+  ReorderSheetColumnsInput,
   AddSheetRowInput,
   UpdateSheetCellInput,
   StartLiveLocationInput,
@@ -164,6 +165,10 @@ export class UpdateSheetColumnDto implements UpdateSheetColumnInput {
   columnTitle?: string;
   columnType?: string;
   columnConfig?: Record<string, unknown>;
+}
+
+export class ReorderSheetColumnsDto implements ReorderSheetColumnsInput {
+  columnIds: string[];
 }
 
 export class AddSheetRowDto implements AddSheetRowInput {

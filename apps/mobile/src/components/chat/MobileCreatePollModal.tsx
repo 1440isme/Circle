@@ -375,7 +375,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
             <ActivityIndicator size="small" color={colors.onPrimary} />
           ) : (
             <Text style={[styles.submitBtnText, { color: colors.onPrimary }]}>
-              {t.collab.createPoll}
+              {t.common.create}
             </Text>
           )}
         </TouchableOpacity>

@@ -36,6 +36,7 @@ import {
   UpdatePlanningSheetDto,
   AddSheetColumnDto,
   UpdateSheetColumnDto,
+  ReorderSheetColumnsDto,
   AddSheetRowDto,
   UpdateSheetCellDto,
   SharePlanningSheetDto,
@@ -883,6 +884,23 @@ export class CircleToolsController {
     @Body() dto: AddSheetColumnDto,
   ): Promise<ApiResponse<any>> {
     const data = await this.toolsService.addSheetColumn(circleId, sheetId, userId, dto);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  // Declared before columns/:columnId so "reorder" is not captured as a column id.
+  @Patch('planning-sheets/:sheetId/columns/reorder')
+  async reorderSheetColumns(
+    @Param('circleId') circleId: string,
+    @Param('sheetId') sheetId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: ReorderSheetColumnsDto,
+  ): Promise<ApiResponse<any>> {
+    const data = await this.toolsService.reorderSheetColumns(circleId, sheetId, userId, dto);
     return {
       success: true,
       statusCode: HttpStatus.OK,

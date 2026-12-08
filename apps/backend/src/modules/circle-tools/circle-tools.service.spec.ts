@@ -118,6 +118,8 @@ describe('CircleToolsService', () => {
       },
       sheetColumn: {
         create: jest.fn(),
+        update: jest.fn(),
+        findMany: jest.fn(),
       },
       sheetRow: {
         create: jest.fn(),
@@ -1769,6 +1771,119 @@ it('should throw BadRequestException if event has already started when respondin
       expect(mockChatGateway.broadcastSheetCellUpdated).toHaveBeenCalledWith('circle-1', expect.objectContaining({
         cellValue: 'Đang triển khai',
       }));
+    });
+
+    it('should reorder sheet columns with two-phase index assignment and log the action', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      const sheetShape = {
+        id: 'sheet-1',
+        circleId: 'circle-1',
+        title: 'Kế hoạch',
+        templateType: 'custom',
+        createdById: 'mem-1',
+        columns: [
+          { id: 'col-1', columnTitle: 'A', columnIndex: 0, columnType: 'text' },
+          { id: 'col-2', columnTitle: 'B', columnIndex: 1, columnType: 'text' },
+          { id: 'col-3', columnTitle: 'C', columnIndex: 2, columnType: 'text' },
+        ],
+        rows: [],
+      };
+      mockPrisma.planningSheet.findFirst.mockResolvedValue(sheetShape);
+      mockPrisma.sheetColumn.update.mockResolvedValue({});
+
+      await service.reorderSheetColumns('circle-1', 'sheet-1', 'user-1', {
+        columnIds: ['col-3', 'col-1', 'col-2'],
+      });
+
+      const updates = mockPrisma.sheetColumn.update.mock.calls.map(
+        (call: [{ where: { id: string }; data: { columnIndex: number } }]) => [
+          call[0].where.id,
+          call[0].data.columnIndex,
+        ],
+      );
+      // Phase 1 parks every column at a negative index (unique constraint),
+      // phase 2 assigns the final order col-3=0, col-1=1, col-2=2.
+      expect(updates).toEqual([
+        ['col-3', -1],
+        ['col-1', -2],
+        ['col-2', -3],
+        ['col-3', 0],
+        ['col-1', 1],
+        ['col-2', 2],
+      ]);
+      expect(mockPrisma.collabActivityLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ action: 'SHEET_COLUMNS_REORDERED' }),
+        }),
+      );
+      expect(mockChatGateway.broadcastSheetStructureUpdated).toHaveBeenCalled();
+    });
+
+    it('should reject a reorder that is not an exact permutation of the sheet columns', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.planningSheet.findFirst.mockResolvedValue({
+        id: 'sheet-1',
+        circleId: 'circle-1',
+        columns: [
+          { id: 'col-1', columnIndex: 0 },
+          { id: 'col-2', columnIndex: 1 },
+        ],
+        rows: [],
+      });
+
+      await expect(
+        service.reorderSheetColumns('circle-1', 'sheet-1', 'user-1', {
+          columnIds: ['col-1', 'col-1'],
+        }),
+      ).rejects.toThrow('Thứ tự cột không hợp lệ');
+      await expect(
+        service.reorderSheetColumns('circle-1', 'sheet-1', 'user-1', {
+          columnIds: ['col-1'],
+        }),
+      ).rejects.toThrow('Thứ tự cột không hợp lệ');
+      expect(mockPrisma.sheetColumn.update).not.toHaveBeenCalled();
+    });
+
+    it('should validate the reorder against the column set read inside the transaction (concurrent add/remove)', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      // Simulates a concurrent column add: by the time the transaction
+      // reads the sheet, a fourth column exists that the reorder request
+      // (built from the older 3-column snapshot) does not include.
+      mockPrisma.planningSheet.findFirst.mockResolvedValue({
+        id: 'sheet-1',
+        circleId: 'circle-1',
+        columns: [
+          { id: 'col-1', columnIndex: 0 },
+          { id: 'col-2', columnIndex: 1 },
+          { id: 'col-3', columnIndex: 2 },
+          { id: 'col-4', columnIndex: 3 },
+        ],
+        rows: [],
+      });
+
+      await expect(
+        service.reorderSheetColumns('circle-1', 'sheet-1', 'user-1', {
+          columnIds: ['col-3', 'col-1', 'col-2'],
+        }),
+      ).rejects.toThrow('Thứ tự cột không hợp lệ');
+      expect(mockPrisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+        isolationLevel: 'Serializable',
+      });
+      expect(mockPrisma.sheetColumn.update).not.toHaveBeenCalled();
+    });
+
+    it('should surface a serialization conflict during reorder as a retryable ConflictException', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      const { Prisma } = require('@prisma/client');
+      mockPrisma.$transaction.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('conflict', { code: 'P2034', clientVersion: 'test' }),
+      );
+
+      await expect(
+        service.reorderSheetColumns('circle-1', 'sheet-1', 'user-1', {
+          columnIds: ['col-2', 'col-1'],
+        }),
+      ).rejects.toThrow('Bảng kế hoạch vừa thay đổi. Vui lòng thử lại.');
     });
 
     it('should delete planning sheet if owner or creator', async () => {

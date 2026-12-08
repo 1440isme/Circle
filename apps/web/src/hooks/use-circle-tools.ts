@@ -35,6 +35,7 @@ import {
   UpdatePlanningSheetInput,
   AddSheetColumnInput,
   UpdateSheetColumnInput,
+  ReorderSheetColumnsInput,
   AddSheetRowInput,
   UpdateSheetCellInput,
   LiveLocationEntity,
@@ -1288,6 +1289,26 @@ export function useUpdateSheetColumnMutation(circleId: string, sheetId: string) 
       queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId),
       });
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+    },
+  });
+}
+
+export function useReorderSheetColumnsMutation(circleId: string, sheetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: ReorderSheetColumnsInput) => {
+      const res = await apiRequest<PlanningSheetEntity>(
+        `/circles/${circleId}/planning-sheets/${sheetId}/columns/reorder`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        },
+      );
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId) });
       queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });

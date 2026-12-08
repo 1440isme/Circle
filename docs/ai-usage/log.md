@@ -10012,3 +10012,66 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `f796ab3`
 - **PR:** #254
+
+---
+
+## AI-0299: Planning — column types at creation, column reordering, mobile chat card alignment, shorter submit labels (#246)
+
+- **Date:** 2026-12-08 18:20:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #246
+- **Purpose:** Four planning fixes. (1) Column builder in the create-sheet form on web and mobile: columns start from the selected template (via shared `getPlanningTemplate`) and each row carries a name plus a data-type selector (text/member/currency/checkbox/status/date); the columns payload is only sent when the user actually edited the builder, so untouched templates keep their sample rows. (2) Column reordering: new `PATCH /circles/:circleId/planning-sheets/:sheetId/columns/reorder` endpoint (declared before `columns/:columnId`), service validates an exact permutation, rewrites `columnIndex` in two phases (park at negative indices first — `(sheetId, columnIndex)` is unique), records a `SHEET_COLUMNS_REORDERED` activity entry and broadcasts the structure update; web header gets left/right buttons, mobile gets left/right buttons in the column action row; mobile column edit modal also gains the data-type selector it was missing (it previously sent only `columnTitle`). (3) Mobile chat planning card redesigned to mirror the web card grid: icon box + full-width summary pill on one row, full-width progress bar, and a bottom open row — the previous layout left the icon and the open hint floating at opposite edges with the fund/progress block unbalanced below. (4) Mobile submit labels shortened as requested: create sheet and create poll now read "Tạo" (`common.create`), anonymous compose reads "Gửi" (`common.send`); titles and web labels unchanged.
+- **Prompt Summary:** Add column data types to the planning create form, support reordering columns on web and mobile, redesign the misaligned mobile planning chat card, and shorten the three mobile submit buttons to Tạo/Tạo/Gửi.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.controller.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/circle-tools/dto/circle-tools.dto.ts`
+  - `apps/mobile/src/components/chat/MobileChatPlanningCard.tsx`
+  - `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`
+  - `apps/mobile/src/components/tools/MobileAnonymousView.tsx`
+  - `apps/mobile/src/components/tools/MobilePlanningView.tsx`
+  - `apps/mobile/src/services/circle-tools.service.ts`
+  - `apps/web/src/components/tools/CirclePlanningView.tsx`
+  - `apps/web/src/hooks/use-circle-tools.ts`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `packages/shared/src/planning/activity-log.ts`
+  - `packages/types/src/index.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (endpoint + validation + tests, column builders, reorder controls, card redesign, locale keys).
+- **Human Modifications:** Requirements set by Trương Công Bình.
+- **Verification Method:** Backend Jest `circle-tools.service.spec.ts` 106/106 (2 new reorder tests: two-phase index assignment + permutation rejection); shared suite 22/22; web `tsc --noEmit` clean; mobile `tsc --noEmit` shows only the 4 pre-existing missing-native-module type errors; backend `tsc` shows only pre-existing sandbox module-resolution errors (@socket.io/redis-adapter, @types/compression); `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` on the branch tree.
+- **Official Source Checked:** Prisma schema unique constraint `@@unique([sheetId, columnIndex])` on `SheetColumn` (drives the two-phase reorder).
+- **Security & License Check:** No secrets; no new dependencies; reorder requires circle membership like the other column mutations.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** The first reorder implementation assigned final indices sequentially and would have violated the `(sheetId, columnIndex)` unique constraint on any swap; also the mobile move handler first referenced a `columns` variable that only exists inside a render closure.
+  - **Root Cause:** Unique constraint not checked before writing the service; variable scope not verified before wiring the handler.
+  - **Resolution / Fix:** Two-phase assignment (negative parking indices, then finals) with a regression test asserting the exact update sequence; handler now derives ids from `selectedSheet.columns`.
+- **Commit:** `1417917`
+- **PR:** Pending
+
+---
+
+## AI-0315: Column reorder transactional validation — PR #255 review fix (#246)
+
+- **Date:** 2026-12-08 20:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #246
+- **Purpose:** Address Hạnh's P2 review on PR #255: `reorderSheetColumns` read the sheet and validated the exact-permutation outside the write transaction, so a concurrent column add/remove could make the reorder validate against a stale column set. The read, permutation validation, two-phase index rewrite and activity entry now run inside one serializable transaction via a new `runSheetTransaction` helper mirroring the existing poll pattern; a Prisma P2034 serialization conflict surfaces as a retryable ConflictException.
+- **Prompt Summary:** Fix the PR #255 review findings as part of the full stacked-chain review round.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** Backend Jest circle-tools module 154/154, including 2 new tests (validation against the in-transaction column set after a simulated concurrent add; P2034 mapped to ConflictException) and the pre-existing reorder tests adapted to the transactional read.
+- **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `c1740fd`
+- **PR:** #255

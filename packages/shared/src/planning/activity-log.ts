@@ -58,6 +58,8 @@ interface CollabActivityStrings {
   sheetRowDeletedLogMe?: string;
   sheetRenamedLog?: string;
   sheetRenamedLogMe?: string;
+  sheetColumnsReorderedLog?: string;
+  sheetColumnsReorderedLogMe?: string;
 }
 
 export interface FormatCollabActivityOptions {
@@ -149,6 +151,11 @@ export function formatCollabActivityText(
       const template = pick(collab.sheetRenamedLog, collab.sheetRenamedLogMe);
       if (!template) return null;
       return fill(template, { actor, title: String(detail.title ?? '') });
+    }
+    case 'SHEET_COLUMNS_REORDERED': {
+      const template = pick(collab.sheetColumnsReorderedLog, collab.sheetColumnsReorderedLogMe);
+      if (!template) return null;
+      return fill(template, { actor });
     }
     default:
       return null;
