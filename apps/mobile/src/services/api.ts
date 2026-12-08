@@ -239,6 +239,9 @@ export async function mobileApiRequest<T>(
     'Content-Type': 'application/json',
     'x-circle-locale': currentLocale,
     'Accept-Language': currentLocale,
+    // Issue #251: native clients cannot run the web Turnstile widget; the
+    // backend exempts this platform from Turnstile (rate limiting still applies).
+    'x-client-platform': 'mobile',
   };
 
   if (!skipAuth) {

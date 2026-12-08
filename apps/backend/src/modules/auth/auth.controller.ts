@@ -54,10 +54,11 @@ export class AuthController {
     @Headers('user-agent') userAgent?: string,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
+    @Headers('x-client-platform') clientPlatform?: string,
     @Ip() ipAddress?: string,
   ): Promise<ApiResponse<AuthResponseData>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    const data = await this.authService.register(dto, userAgent, ipAddress, locale);
+    const data = await this.authService.register(dto, userAgent, ipAddress, locale, clientPlatform);
     return {
       success: true,
       statusCode: HttpStatus.CREATED,
@@ -75,10 +76,11 @@ export class AuthController {
     @Headers('user-agent') userAgent?: string,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
+    @Headers('x-client-platform') clientPlatform?: string,
     @Ip() ipAddress?: string,
   ): Promise<ApiResponse<AuthResponseData>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    const data = await this.authService.login(dto, userAgent, ipAddress, locale);
+    const data = await this.authService.login(dto, userAgent, ipAddress, locale, undefined, clientPlatform);
     return {
       success: true,
       statusCode: HttpStatus.OK,
@@ -185,9 +187,10 @@ export class AuthController {
     @Body(new ZodValidationPipe((locale) => createAuthSchemas(locale).forgotPasswordSchema)) dto: ForgotPasswordDto,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
+    @Headers('x-client-platform') clientPlatform?: string,
   ): Promise<ApiResponse<{ message: string }>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    const data = await this.authService.forgotPassword(dto, locale);
+    const data = await this.authService.forgotPassword(dto, locale, clientPlatform);
     return {
       success: true,
       statusCode: HttpStatus.OK,

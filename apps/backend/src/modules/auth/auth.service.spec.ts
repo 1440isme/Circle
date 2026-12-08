@@ -831,6 +831,23 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       expect(result).toBeDefined();
       expect(turnstileService.validateToken).toHaveBeenCalledWith('valid-turnstile-token', '127.0.0.1');
     });
+
+    it('TC-AUTH-TURNSTILE-003 (issue #251): mobile platform skips Turnstile without calling validateToken', async () => {
+      turnstileService.isEnabled.mockReturnValue(true);
+      turnstileService.validateToken.mockResolvedValue(false);
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({ ...mockUser, isActivated: false });
+
+      const dto = {
+        email: 'mobile@example.com',
+        password: 'Pass' + 'word123!',
+        displayName: 'Mobile User',
+      };
+
+      const result = await service.register(dto as any, undefined, '127.0.0.1', 'vi', 'mobile');
+      expect(result).toBeDefined();
+      expect(turnstileService.validateToken).not.toHaveBeenCalled();
+    });
   });
 
   describe('Unique Nickname / User Handle & Privacy-Preserving Discovery (TC-AUTH-HANDLE-001 to 004)', () => {

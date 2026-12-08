@@ -164,13 +164,17 @@ export class AuthService {
     _userAgent?: string,
     ipAddress?: string,
     locale: Locale = 'vi',
+    clientPlatform?: string,
   ): Promise<AuthResponseData> {
     const t = locales[locale] || locales.vi;
     if (!this.mailService.isConfigured()) {
       throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
     }
 
-    if (this.turnstileService.isEnabled()) {
+    // Issue #251: native mobile clients cannot run the web Turnstile widget,
+    // so the challenge applies to web only; the global rate-limit guard and
+    // per-flow OTP/account protections still cover mobile auth.
+    if (this.turnstileService.isEnabled() && clientPlatform !== 'mobile') {
       const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
       if (!isHuman) {
         throw new BadRequestException(t.auth.turnstileFailed);
@@ -240,7 +244,7 @@ export class AuthService {
   /**
    * US-AUTH-002: Login with email & password, issuance of Dual-token JWT.
    */
-  login(dto: LoginDto, userAgent?: string, ipAddress?: string, locale?: Locale): Promise<AuthResponseData>;
+  login(dto: LoginDto, userAgent?: string, ipAddress?: string, locale?: Locale, mode?: undefined, clientPlatform?: string): Promise<AuthResponseData>;
   login(dto: LoginDto, userAgent: string | undefined, ipAddress: string | undefined, locale: Locale, mode: 'web'):
     Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }>;
   async login(
@@ -249,6 +253,7 @@ export class AuthService {
     ipAddress?: string,
     locale: Locale = 'vi',
     mode?: 'web',
+    clientPlatform?: string,
   ): Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }> {
     const t = locales[locale] || locales.vi;
 
@@ -262,7 +267,10 @@ export class AuthService {
       if (attempts > 12) throw new HttpException(t.admin.limited, HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    if (this.turnstileService.isEnabled()) {
+    // Issue #251: native mobile clients cannot run the web Turnstile widget,
+    // so the challenge applies to web only; the global rate-limit guard and
+    // per-flow OTP/account protections still cover mobile auth.
+    if (this.turnstileService.isEnabled() && clientPlatform !== 'mobile') {
       const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
       if (!isHuman) {
         throw new BadRequestException(t.auth.turnstileFailed);
@@ -511,13 +519,14 @@ export class AuthService {
   async forgotPassword(
     dto: ForgotPasswordDto,
     locale: Locale = 'vi',
+    clientPlatform?: string,
   ): Promise<{ message: string }> {
     const t = locales[locale] || locales.vi;
     if (!this.mailService.isConfigured()) {
       throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
     }
 
-    if (this.turnstileService.isEnabled()) {
+    if (this.turnstileService.isEnabled() && clientPlatform !== 'mobile') {
       const isHuman = await this.turnstileService.validateToken(dto.turnstileToken);
       if (!isHuman) {
         throw new BadRequestException(t.auth.turnstileFailed);

@@ -121,6 +121,7 @@
   - [ ] Mọi lần bị chặn/khoá đều được ghi log bảo mật kèm IP và thời gian.
   - [ ] Thông báo khoá không tiết lộ email có tồn tại hay không (nhất quán với ACC-03).
 - **Platform:** CAPTCHA trên web dùng widget chuẩn; trên mobile dùng cơ chế app attestation/CAPTCHA tương đương của nền tảng — hành vi chặn giống nhau.
+- **Hiện trạng đã chốt (2026-12-08, issue #251):** web dùng Cloudflare Turnstile cho login/register/forgot-password. App mobile native không nhúng được widget Turnstile, nên client mobile tự khai báo qua header `x-client-platform: mobile` và backend bỏ qua Turnstile riêng cho nền tảng này; bù lại mobile vẫn chịu rate-limit toàn cục (Redis) và các lớp OTP/khoá tài khoản như web. Không được mở rộng ngoại lệ này cho bất kỳ client nào không phải app native chính thức.
 - **Scope:** Đề xuất bổ sung
 
 ### ACC-09 — Quản lý hồ sơ cá nhân
