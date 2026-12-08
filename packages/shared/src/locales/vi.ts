@@ -253,7 +253,7 @@ export const vi = {
   common: {
     appName: 'CIRCLE',
     appVersion: 'Version 1.0.0',
-    slogan: 'Nền tảng Kết nối & Tương tác Nhóm Thân mật',
+    slogan: 'Your people. Your moments. One CIRCLE.',
     searchPlaceholder: 'Tìm kiếm tin nhắn, ảnh kỷ niệm, lịch hẹn...',
     loading: 'Đang tải...',
     save: 'Lưu',
@@ -347,7 +347,7 @@ export const vi = {
     loginSubtitle: 'Đăng nhập để vào không gian kết nối và trò chuyện nhóm thân mật.',
     createAccount: 'Tạo tài khoản CIRCLE',
     registerSubtitle: 'Mở ra không gian riêng tư, ấm cúng và an toàn cùng bạn bè thân thiết.',
-    brandTagline: 'Mạng xã hội nhóm thân mật',
+    brandTagline: 'Your people. Your moments. One CIRCLE.',
     email: 'Địa chỉ Email',
     emailPlaceholder: 'tenban@domain.com',
     password: 'Mật khẩu',
@@ -742,7 +742,7 @@ export const vi = {
     resetBody: 'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản CIRCLE của bạn. Hãy nhập mã xác nhận dưới đây để tiếp tục:',
     resetHint: 'Mã có hiệu lực trong 5 phút. Tuyệt đối không chia sẻ mã này.',
     resetFooterNote: 'Nếu bạn không yêu cầu đặt lại mật khẩu, ai đó có thể đã nhập nhầm email của bạn. Mật khẩu của bạn vẫn an toàn và không bị thay đổi.',
-    emailFooterAutomated: '© 2026 CIRCLE — Nền tảng kết nối nhóm thân mật.<br>Email này được gửi tự động, vui lòng không phản hồi trực tiếp.',
+    emailFooterAutomated: '© 2026 CIRCLE — Your people. Your moments. One CIRCLE.<br>Email này được gửi tự động, vui lòng không phản hồi trực tiếp.',
   },
   circle: {
     createTitle: 'Khởi tạo Vòng tròn mới',

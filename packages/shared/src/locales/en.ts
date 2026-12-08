@@ -255,7 +255,7 @@ export const en: TranslationDictionary = {
   common: {
     appName: 'CIRCLE',
     appVersion: 'Version 1.0.0',
-    slogan: 'Intimate Group Social & Collaboration Platform',
+    slogan: 'Your people. Your moments. One CIRCLE.',
     searchPlaceholder: 'Search messages, memories, events...',
     loading: 'Loading...',
     save: 'Save',
@@ -349,7 +349,7 @@ export const en: TranslationDictionary = {
     loginSubtitle: 'Sign in to access your intimate group space and conversations.',
     createAccount: 'Create a CIRCLE account',
     registerSubtitle: 'Open a private, warm, and safe space with your close friends.',
-    brandTagline: 'Intimate Group Social Platform',
+    brandTagline: 'Your people. Your moments. One CIRCLE.',
     email: 'Email Address',
     emailPlaceholder: 'you@domain.com',
     password: 'Password',
@@ -744,7 +744,7 @@ export const en: TranslationDictionary = {
     resetBody: 'We received a request to reset the password for your CIRCLE account. Please enter the verification code below to proceed:',
     resetHint: 'Code expires in 5 minutes. Never share this code with anyone.',
     resetFooterNote: 'If you did not request a password reset, someone may have entered your email by mistake. Your account is safe and untouched.',
-    emailFooterAutomated: '© 2026 CIRCLE — Intimate Group Social Platform.<br>This email was sent automatically, please do not reply directly.',
+    emailFooterAutomated: '© 2026 CIRCLE — Your people. Your moments. One CIRCLE.<br>This email was sent automatically, please do not reply directly.',
   },
   circle: {
     createTitle: 'Create a New Circle',
