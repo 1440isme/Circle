@@ -187,11 +187,20 @@ export function createAuthSchemas(locale: Locale = 'vi') {
     dateOfBirth: z.string().nullable().optional(),
   });
 
+  const passwordOtpCodeSchema = z
+    .string()
+    .trim()
+    .length(6, v.otpSixDigits)
+    .regex(/^\d{6}$/, v.otpDigitsOnly);
+
   const changePasswordDtoSchema = z
     .object({
       currentPassword: z.string().min(1, v.currentPasswordRequired),
       newPassword: strongPasswordSchema,
       confirmPassword: z.string().min(1, v.confirmPasswordRequired),
+      // OTP step-up (issue #247): a code sent to the account email is required
+      // in addition to the current password.
+      otpCode: passwordOtpCodeSchema,
     })
     .refine((data) => data.newPassword === data.confirmPassword, {
       message: v.passwordMismatch,
@@ -203,6 +212,19 @@ export function createAuthSchemas(locale: Locale = 'vi') {
     });
 
   const changePasswordSchema = changePasswordDtoSchema;
+
+  // Set-password for accounts without a password yet (e.g. Google sign-in),
+  // gated by the same email OTP step-up (issue #247).
+  const setPasswordDtoSchema = z
+    .object({
+      newPassword: strongPasswordSchema,
+      confirmPassword: z.string().min(1, v.confirmPasswordRequired),
+      otpCode: passwordOtpCodeSchema,
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+      message: v.passwordMismatch,
+      path: ['confirmPassword'],
+    });
 
   return {
     loginSchema,
@@ -217,6 +239,7 @@ export function createAuthSchemas(locale: Locale = 'vi') {
     updateProfileSchema,
     changePasswordSchema,
     changePasswordDtoSchema,
+    setPasswordDtoSchema,
   };
 }
 
@@ -235,6 +258,7 @@ export const resetPasswordDtoSchema = defaultSchemas.resetPasswordDtoSchema;
 export const updateProfileSchema = defaultSchemas.updateProfileSchema;
 export const changePasswordSchema = defaultSchemas.changePasswordSchema;
 export const changePasswordDtoSchema = defaultSchemas.changePasswordDtoSchema;
+export const setPasswordDtoSchema = defaultSchemas.setPasswordDtoSchema;
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
@@ -248,6 +272,7 @@ export type ResetPasswordDtoInput = z.infer<typeof resetPasswordDtoSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type ChangePasswordDtoInput = z.infer<typeof changePasswordDtoSchema>;
+export type SetPasswordDtoInput = z.infer<typeof setPasswordDtoSchema>;
 
 /**
  * Extracts the first human-readable validation error message from a ZodError.

@@ -475,8 +475,16 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
   });
 
   describe('ACC-10: Change Password in Settings (TC-AUTH-010)', () => {
+    const stubValidPasswordOtp = () => {
+      redis.get.mockImplementation((key: string) => {
+        if (key.startsWith('otp:password:')) return Promise.resolve('123456');
+        return Promise.resolve(null);
+      });
+    };
+
     it('TC-AUTH-010-01: should throw BadRequestException if current password does not match', async () => {
       prisma.user.findUnique.mockResolvedValue(mockUser);
+      stubValidPasswordOtp();
       jest.spyOn(service, 'comparePassword').mockResolvedValue(false);
 
       await expect(
@@ -484,12 +492,14 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
           currentPassword: 'WrongPassword123!',
           newPassword: 'BrandNewSecurePassword123!',
           confirmPassword: 'BrandNewSecurePassword123!',
+          otpCode: '123456',
         }),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('TC-AUTH-010-02: should throw BadRequestException if new password equals current password', async () => {
       prisma.user.findUnique.mockResolvedValue(mockUser);
+      stubValidPasswordOtp();
       jest.spyOn(service, 'comparePassword').mockResolvedValue(true);
 
       await expect(
@@ -497,12 +507,14 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
           currentPassword: 'SamePassword123!',
           newPassword: 'SamePassword123!',
           confirmPassword: 'SamePassword123!',
+          otpCode: '123456',
         }),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('TC-AUTH-010-03: should update password and revoke other sessions on success', async () => {
       prisma.user.findUnique.mockResolvedValue(mockUser);
+      stubValidPasswordOtp();
       jest.spyOn(service, 'comparePassword').mockResolvedValue(true);
       jest.spyOn(service, 'hashPassword').mockResolvedValue('$2a$12$newHashedPassword');
       prisma.user.update.mockResolvedValue(mockUser);
@@ -514,6 +526,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
           currentPassword: 'OldValidPassword123!',
           newPassword: 'BrandNewSecurePassword123!',
           confirmPassword: 'BrandNewSecurePassword123!',
+          otpCode: '123456',
         },
         'current-refresh-token',
       );
@@ -534,6 +547,140 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         }),
       );
       expect(result.message).toBeDefined();
+    });
+  });
+
+  describe('Issue #247: Password OTP step-up and set-password', () => {
+    const stubOtp = (stored: string | null) => {
+      redis.get.mockImplementation((key: string) => {
+        if (key.startsWith('otp:password:')) return Promise.resolve(stored);
+        return Promise.resolve(null);
+      });
+    };
+
+    it('changePassword rejects a wrong OTP before checking the current password', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+      stubOtp('123456');
+      const compareSpy = jest.spyOn(service, 'comparePassword').mockResolvedValue(true);
+
+      await expect(
+        service.changePassword(mockUser.id, {
+          currentPassword: 'OldValidPassword123!',
+          newPassword: 'BrandNewSecurePassword123!',
+          confirmPassword: 'BrandNewSecurePassword123!',
+          otpCode: '654321',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(compareSpy).not.toHaveBeenCalled();
+      expect(redis.incr).toHaveBeenCalledWith('otp:attempts:password:test@example.com');
+    });
+
+    it('changePassword rejects when no OTP was requested', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+      stubOtp(null);
+
+      await expect(
+        service.changePassword(mockUser.id, {
+          currentPassword: 'OldValidPassword123!',
+          newPassword: 'BrandNewSecurePassword123!',
+          confirmPassword: 'BrandNewSecurePassword123!',
+          otpCode: '123456',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('setPassword sets a first password for a Google account and revokes other sessions', async () => {
+      const googleUser = { ...mockUser, passwordHash: null, googleSubject: 'google-sub-1' };
+      prisma.user.findUnique.mockResolvedValue(googleUser);
+      stubOtp('123456');
+      jest.spyOn(service, 'hashPassword').mockResolvedValue('$2a$12$firstHashedPassword');
+      prisma.user.update.mockResolvedValue({ ...googleUser, passwordHash: '$2a$12$firstHashedPassword' });
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 2 });
+
+      const result = await service.setPassword(
+        mockUser.id,
+        {
+          newPassword: 'BrandNewSecurePassword123!',
+          confirmPassword: 'BrandNewSecurePassword123!',
+          otpCode: '123456',
+        },
+        'current-refresh-token',
+      );
+
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: mockUser.id },
+          data: { passwordHash: '$2a$12$firstHashedPassword' },
+        }),
+      );
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ userId: mockUser.id, isRevoked: false }),
+          data: { isRevoked: true },
+        }),
+      );
+      expect(redis.del).toHaveBeenCalledWith('otp:password:test@example.com');
+      expect(result.message).toBeDefined();
+    });
+
+    it('setPassword rejects accounts that already have a password', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+      stubOtp('123456');
+
+      await expect(
+        service.setPassword(mockUser.id, {
+          newPassword: 'BrandNewSecurePassword123!',
+          confirmPassword: 'BrandNewSecurePassword123!',
+          otpCode: '123456',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('setPassword rejects a wrong OTP without touching the password', async () => {
+      const googleUser = { ...mockUser, passwordHash: null, googleSubject: 'google-sub-1' };
+      prisma.user.findUnique.mockResolvedValue(googleUser);
+      stubOtp('123456');
+
+      await expect(
+        service.setPassword(mockUser.id, {
+          newPassword: 'BrandNewSecurePassword123!',
+          confirmPassword: 'BrandNewSecurePassword123!',
+          otpCode: '000000',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('requestPasswordOtp stores the code under the password namespace and emails it', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+      redis.get.mockResolvedValue(null);
+
+      const result = await service.requestPasswordOtp(mockUser.id);
+
+      expect(redis.set).toHaveBeenCalledWith(
+        'otp:password:test@example.com',
+        expect.stringMatching(/^\d{6}$/),
+        300,
+      );
+      expect(redis.set).toHaveBeenCalledWith('otp:cooldown:PASSWORD_CHANGE:test@example.com', '1', 60);
+      expect(mailService.sendPasswordResetOtp).toHaveBeenCalledWith(
+        'test@example.com',
+        expect.stringMatching(/^\d{6}$/),
+        'Test User',
+        'vi',
+      );
+      expect(result.message).toBeDefined();
+    });
+
+    it('requestPasswordOtp enforces the 60s resend cooldown', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+      redis.get.mockImplementation((key: string) =>
+        Promise.resolve(key.startsWith('otp:cooldown:') ? '1' : null),
+      );
+
+      await expect(service.requestPasswordOtp(mockUser.id)).rejects.toThrow(BadRequestException);
+      expect(mailService.sendPasswordResetOtp).not.toHaveBeenCalled();
     });
   });
 
