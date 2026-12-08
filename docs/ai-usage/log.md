@@ -9837,6 +9837,33 @@
 
 ---
 
+## AI-0295: Session revocation for role and status changes (#238)
+
+- **Date:** 2026-12-08 15:20:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #238
+- **Purpose:** Close the session-lifecycle gaps around the exclusive USER/ADMIN role model. (1) Promotion to ADMIN now revokes the target's consumer sessions exactly like suspension does — `sessionsValidAfter` bump, refresh-token revocation, device-token invalidation, Redis revocation mark, socket disconnect — because `refreshTokens` performs no role check and previously kept a promoted user's app logged in indefinitely. (2) Restoring a suspended account no longer clears the Redis revocation key (which revived pre-suspension access tokens); it bumps `sessionsValidAfter` and re-marks revocation with one shared timestamp, so old tokens stay dead and a fresh login works immediately. (3) Role change and status change now use a single `now` for the DB session revision and the Redis revocation mark, matching `revokeUserSessions`, removing a window where fresh tokens could be rejected as stale. (4) Admin portal sessions are indexed per user (`admin:sessions:<userId>`, written at portal login, removed at portal logout) and deleted explicitly on demote and suspend instead of relying on the revocation timestamp alone.
+- **Prompt Summary:** Audit the admin/user role mechanism for conflicts when a user is promoted; the developer chose to keep the exclusive role model and fix the security gaps.
+- **Files Affected:**
+  - `apps/backend/src/modules/admin/admin.service.ts`, `apps/backend/src/modules/admin/admin.service.spec.ts`
+  - `apps/backend/src/modules/admin/admin-account-status.ts`, `apps/backend/src/modules/admin/admin-account-status.spec.ts`
+  - `apps/backend/src/modules/admin/admin.controller.ts`, `apps/backend/src/modules/admin/admin.controller.spec.ts`
+  - `apps/backend/src/modules/admin/admin-session-revocation.spec.ts`
+  - `apps/backend/src/modules/auth/auth.service.ts`, `apps/backend/src/modules/auth/auth.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (audit, implementation, and verification).
+- **Human Modifications:** Model decision (keep the exclusive USER/ADMIN separation, fix only the security gaps) by Trương Công Bình.
+- **Verification Method:** Backend Jest suites for the admin and auth modules; `tsc --noEmit` (backend); `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` on the branch tree.
+- **Official Source Checked:** NestJS guards documentation; Redis SET/SMEMBERS semantics (redis.io).
+- **Security & License Check:** No secrets. The changes only remove stale-session behavior; no new trust in client-supplied data is introduced.
+- **AI Errors / Hallucinations Found:** An initial audit note overstated one finding (portal sessions surviving demotion); re-checking `JwtStrategy.validate` showed the revocation timestamp already fences portal tokens, so explicit portal-session deletion is defense-in-depth, and the issue/PR describe it as such.
+- **Commit:** `d4b1363`
+- **PR:** https://github.com/1440isme/Circle/pull/241
+
+---
+
 ## AI-0296: Replace the brand tagline with the product slogan (#236)
 
 - **Date:** 2026-12-08 14:50:00
