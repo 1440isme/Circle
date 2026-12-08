@@ -129,7 +129,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
                   className={`flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition-all ${
                     isSelected
                       ? isDanger
-                        ? 'border-rose-500 bg-rose-500/5 dark:bg-rose-500/10 shadow-xs'
+                        ? 'border-circle-danger bg-circle-danger/5 dark:bg-circle-dark-danger/10 shadow-xs'
                         : 'border-circle-primary bg-circle-primary/5 dark:bg-circle-primary/10 shadow-xs'
                       : 'border-circle-slate/15 dark:border-white/10 hover:bg-circle-wash/50 dark:hover:bg-circle-dark-wash/50'
                   }`}
@@ -143,7 +143,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
                     disabled={isLoading}
                     className={`mt-1 h-4 w-4 ${
                       isDanger
-                        ? 'text-rose-500 focus:ring-rose-500'
+                        ? 'text-circle-danger focus:ring-circle-danger'
                         : 'text-circle-primary focus:ring-circle-primary'
                     }`}
                   />
@@ -153,7 +153,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
                       <span
                         className={`text-sm font-semibold ${
                           isSelected && isDanger
-                            ? 'text-rose-600 dark:text-rose-400'
+                            ? 'text-circle-danger dark:text-circle-dark-danger'
                             : 'text-circle-charcoal dark:text-white'
                         }`}
                       >
@@ -176,7 +176,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
 
           {/* Active Warning Banner */}
           {activeWarning && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs">
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-circle-warning/10 border border-circle-warning/20 text-circle-warning dark:text-circle-dark-warning text-xs">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>{activeWarning}</span>
             </div>
@@ -184,7 +184,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
 
           {/* Error Banner */}
           {errorText && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs">
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-circle-danger/10 border border-circle-danger/20 text-circle-danger dark:text-circle-dark-danger text-xs">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>{errorText}</span>
             </div>
@@ -205,7 +205,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
               disabled={isLoading}
               className={`flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white shadow-md active:scale-95 transition-all disabled:opacity-50 ${
                 effectiveConfirmVariant === 'danger'
-                  ? 'bg-rose-600 hover:bg-rose-700'
+                  ? 'bg-circle-danger hover:bg-circle-danger'
                   : 'bg-circle-primary hover:bg-circle-primary/90 text-circle-charcoal'
               }`}
             >

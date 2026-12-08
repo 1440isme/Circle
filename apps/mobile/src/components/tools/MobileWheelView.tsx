@@ -888,7 +888,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                   width={7}
                   height={10}
                   rx={2}
-                  fill={isDark ? colors.primaryDark : MOBILE_PALETTE.token_0F766E}
+                  fill={isDark ? colors.primaryDark : MOBILE_PALETTE.primaryDark}
                   stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   strokeWidth={1.5}
                 />
@@ -1068,7 +1068,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                           strokeWidth={1.5}
                           strokeLinejoin="round"
                         />
-                        <Rect x={19} y={4} width={9} height={12} rx={3} fill={isDark ? colors.primaryDark : MOBILE_PALETTE.token_0F766E} stroke={isDark ? colors.elevated : MOBILE_PALETTE.white} strokeWidth={1.5} />
+                        <Rect x={19} y={4} width={9} height={12} rx={3} fill={isDark ? colors.primaryDark : MOBILE_PALETTE.primaryDark} stroke={isDark ? colors.elevated : MOBILE_PALETTE.white} strokeWidth={1.5} />
                         <Circle cx={23.5} cy={10} r={2.5} fill={isDark ? colors.elevated : MOBILE_PALETTE.white} />
                         <Circle cx={23.5} cy={10} r={1.2} fill={colors.primary} />
                       </Svg>
@@ -2064,8 +2064,8 @@ function createStyles(colors: any, isDark: boolean) {
     height: 38,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : MOBILE_PALETTE.token_FECDD3,
-    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
+    borderColor: isDark ? 'rgba(220, 38, 38, 0.3)' : MOBILE_PALETTE.token_FECDD3,
+    backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2166,7 +2166,7 @@ function createStyles(colors: any, isDark: boolean) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(13, 148, 136, 0.1)',
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 100,
@@ -2192,7 +2192,7 @@ function createStyles(colors: any, isDark: boolean) {
   singleWinnerWheelTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.token_0F766E,
+    color: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.primaryDark,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     marginBottom: 6,
@@ -2223,7 +2223,7 @@ function createStyles(colors: any, isDark: boolean) {
   multiWinnerWheelTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.token_0F766E,
+    color: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.primaryDark,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 2,
@@ -2237,8 +2237,8 @@ function createStyles(colors: any, isDark: boolean) {
     padding: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : MOBILE_PALETTE.token_FFE4E6,
-    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
+    borderColor: isDark ? 'rgba(220, 38, 38, 0.3)' : MOBILE_PALETTE.token_FFE4E6,
+    backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
   },
   modalButtonsCol: {
     width: '100%',
@@ -2270,8 +2270,8 @@ function createStyles(colors: any, isDark: boolean) {
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : MOBILE_PALETTE.token_FECDD3,
-    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
+    borderColor: isDark ? 'rgba(220, 38, 38, 0.35)' : MOBILE_PALETTE.token_FECDD3,
+    backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.token_FFF1F2,
     paddingVertical: 10,
     borderRadius: 12,
     width: '100%',

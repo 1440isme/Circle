@@ -14,7 +14,7 @@ const circleColors = {
     surface: '#F5F5F6', // Neutral surface
     ivory: '#FFFFFF',
     hairline: '#E3E3E8', // Neutral 1px border
-    coral: '#DC2626',
+    coral: '#E05A47',
   },
   dark: {
     canvas: '#0B0C0E', // Clean Instagram-style deep obsidian canvas
@@ -26,6 +26,9 @@ const circleColors = {
     muted: '#9CA3AF', // Neutral slate/gray
     wash: 'rgba(52, 211, 153, 0.12)',
     primary: '#34D399', // Mint green
+    sage: '#34D399',
+    peach: '#F4C7A1',
+    coral: '#E98282',
   },
 };
 
@@ -44,7 +47,10 @@ const config: Config = {
           'primary-hover': '#059669',
           primaryHover: '#059669',
           primaryDark: '#059669',
-          success: '#10B981',
+          success: '#15803D',
+          danger: '#DC2626',
+          warning: '#F59E0B',
+          info: '#3B82F6',
           sage: circleColors.light.sage,
           wash: circleColors.light.wash,
           peach: circleColors.light.peach,
@@ -65,6 +71,13 @@ const config: Config = {
             muted: circleColors.dark.muted,
             wash: circleColors.dark.wash,
             primary: circleColors.dark.primary,
+            sage: circleColors.dark.sage,
+            peach: circleColors.dark.peach,
+            coral: circleColors.dark.coral,
+            success: '#4ADE80',
+            danger: '#F87171',
+            warning: '#FBBF24',
+            info: '#60A5FA',
             bg: '#0B0C0E',
             border: '#26292E',
             hover: '#22252A',

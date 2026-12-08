@@ -10027,3 +10027,27 @@
   - **Resolution / Fix:** Rebuilt the shared package (`npm test` in `packages/shared` runs build + tests) and re-ran — all green; no production code change was needed.
 - **Commit:** `1a93d43`
 - **PR:** Pending
+
+---
+
+## AI-0301: Web ↔ mobile color parity — danger, on-primary, coral, semantic tokens, teal removal, scrim (#248)
+
+- **Date:** 2026-12-08 19:40:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #248
+- **Purpose:** Close parity audit points A1–A6. Mobile palette danger `#EF4444` and all `rgba(239, 68, 68, …)` derivations now resolve to the canonical `#DC2626` family; the teal accent `#0D9488` (and its rgba/wash/border derivations) is gone from both clients, replaced by the brand primary; mobile modal scrims are unified at the shared 0.45 alpha. Web: coral restored to the shared values (`#E05A47` light / `#E98282` dark — it previously held the danger code), `--mk-on-accent` light is now `#131316`, primary surfaces no longer pair with white text (near-black on-primary per shared), the Tailwind config gains `danger`/`warning`/`info` tokens plus dark variants for sage/peach/success/coral, `success` corrected to the shared `#15803D`/`#4ADE80`, and ~850 raw Tailwind palette classes (rose/red → danger, amber/yellow → warning, sky/blue → info, emerald/green → success, solid emerald CTAs → primary, slate/gray/zinc text/border/bg → slate/hairline/surface tokens) were replaced across 47 web files. Web wheel canvas palette: teal accent replaced and the dark-mode `labelText` contrast bug (`#1E293B` on `#16181B`) fixed to `#F9FAFB`. Categorical/decorative hues (indigo/purple/pink/orange in avatar gradients and chart series, ~30 occurrences) intentionally remain raw palette classes — they are not semantic status colors.
+- **Prompt Summary:** Apply the approved color-parity recommendations A1–A6 in full: one danger code, near-black text on primary, correct coral, semantic tokens on web replacing raw palette classes, no teal accent, unified scrim, wheel dark contrast fix.
+- **Files Affected:** 73 files — `apps/web/tailwind.config.ts`, `apps/web/src/app/globals.css`, `apps/web/src/components/chat/wheel-palette.ts`, 47 web component files (class sweep), `apps/mobile/src/constants/theme.ts` and mobile components using danger/teal/scrim literals, `docs/ai-usage/log.md`.
+- **AI-Generated Portion:** ~95% (token additions, scripted class sweeps with per-family mapping, literal replacements).
+- **Human Modifications:** Decision by Trương Công Bình (2026-12-08): apply all audit recommendations in full.
+- **Verification Method:** `grep` proves zero `#EF4444` / `#0D9488` / raw semantic hue classes remain in clients; web `tsc --noEmit` clean; mobile `tsc --noEmit` shows only the 4 pre-existing missing-native-module type errors; `check-agent-map.sh` and `check-secrets.sh` PASS. Visual verification on a running build was not performed in the sandbox (class-name-only changes; no layout or logic touched).
+- **Official Source Checked:** `packages/shared/src/theme/colors.ts` (CircleColors) as the canonical token source for every value written.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** The first on-primary sweep only covered double-quoted and template class strings, leaving 38 `bg-circle-primary text-white` pairs in single-quoted conditional strings.
+  - **Root Cause:** Incomplete string-literal coverage in the sweep script.
+  - **Resolution / Fix:** Re-ran the sweep over single-quoted strings; verified zero pairs remain.
+- **Commit:** `249819e`
+- **PR:** Pending

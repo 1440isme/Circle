@@ -54,7 +54,7 @@ export const ChatLocationCard: React.FC<ChatLocationCardProps> = ({
       href={googleMapsUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="relative block w-full min-w-[240px] max-w-[320px] h-36 rounded-2xl overflow-hidden border border-black/10 dark:border-white/15 bg-circle-canvas dark:bg-slate-900 group shadow-sm select-none cursor-pointer transition-transform active:scale-[0.99]"
+      className="relative block w-full min-w-[240px] max-w-[320px] h-36 rounded-2xl overflow-hidden border border-black/10 dark:border-white/15 bg-circle-canvas dark:bg-circle-dark-surface group shadow-sm select-none cursor-pointer transition-transform active:scale-[0.99]"
       title={t.collab.openInGoogleMaps}
     >
       {!imageError ? (
@@ -82,7 +82,7 @@ export const ChatLocationCard: React.FC<ChatLocationCardProps> = ({
             <div className="w-8 h-8 rounded-full bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas flex items-center justify-center shadow-[0_0_15px_rgba(16,185,129,0.5)]">
               <Navigation className="w-4 h-4 fill-current rotate-45" />
             </div>
-            <span className="mt-1.5 text-[10px] font-mono font-bold text-circle-sage dark:text-emerald-200 bg-white/90 dark:bg-slate-950/85 px-2.5 py-0.5 rounded-full border border-circle-primary/30 shadow-2xs">
+            <span className="mt-1.5 text-[10px] font-mono font-bold text-circle-sage dark:text-circle-dark-success bg-white/90 dark:bg-circle-dark-surface/85 px-2.5 py-0.5 rounded-full border border-circle-primary/30 shadow-2xs">
               {lat.toFixed(4)}, {lng.toFixed(4)}
             </span>
           </div>

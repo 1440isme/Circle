@@ -401,7 +401,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
               aria-pressed={viewMode === mode}
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-circle-primary ${
                 viewMode === mode
-                  ? 'bg-circle-primary text-white shadow-xs'
+                  ? 'bg-circle-primary text-circle-charcoal shadow-xs'
                   : 'text-circle-slate hover:text-circle-charcoal dark:text-circle-dark-muted dark:hover:text-circle-dark-text'
               }`}
             >
@@ -434,7 +434,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                     {t.moments.retryProcessing}
                   </button>
                   <button type="button" disabled={retryProcessing.isPending || deleteMomentMutation.isPending}
-                    className="min-h-11 min-w-11 font-semibold text-rose-600 dark:text-rose-400"
+                    className="min-h-11 min-w-11 font-semibold text-circle-danger dark:text-circle-dark-danger"
                     onClick={() => {
                       deleteMomentMutation.reset();
                       setFailedMomentToDelete(moment.id);
@@ -457,7 +457,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
               deleteMomentMutation.mutate(failedMomentToDelete, { onSuccess: () => setFailedMomentToDelete(null) });
             }}
           >
-            {deleteMomentMutation.isError && <p role="alert" className="text-rose-600 dark:text-rose-400">{t.moments.deleteMomentError}</p>}
+            {deleteMomentMutation.isError && <p role="alert" className="text-circle-danger dark:text-circle-dark-danger">{t.moments.deleteMomentError}</p>}
           </ConfirmModal>
         </div>
       )}
@@ -556,7 +556,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                         {/* Streak connector bridge to the right cell */}
                         {dayItem.connectsRight && (cal.startDayIndex + dayItem.day - 1) % 7 !== 6 && (
                           <div
-                            className="absolute top-1/2 -right-2.5 w-3 h-1 -translate-y-1/2 bg-emerald-500 z-10 pointer-events-none"
+                            className="absolute top-1/2 -right-2.5 w-3 h-1 -translate-y-1/2 bg-circle-primary z-10 pointer-events-none"
                             style={{ borderRadius: '2px' }}
                           />
                         )}
@@ -575,7 +575,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                           }}
                           className={`relative w-full h-full rounded-2xl overflow-hidden cursor-pointer transition-transform active:scale-95 hover:scale-105 shadow-sm ${
                             isPartOfStreak && !isToday
-                              ? 'ring-2 ring-emerald-500 ring-offset-1 dark:ring-offset-circle-dark-surface'
+                              ? 'ring-2 ring-circle-success ring-offset-1 dark:ring-offset-circle-dark-surface'
                               : 'border border-circle-hairline dark:border-circle-dark-hairline'
                           }`}
                         >
@@ -625,7 +625,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
               </div>
 
               <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline text-circle-charcoal dark:text-circle-dark-text text-xs font-bold shadow-xs">
-                <Flame className={`h-4 w-4 ${latestStreakKeysSet.size >= 2 ? 'text-rose-500 fill-rose-500' : 'text-circle-slate dark:text-circle-dark-muted'}`} />
+                <Flame className={`h-4 w-4 ${latestStreakKeysSet.size >= 2 ? 'text-circle-danger fill-circle-danger' : 'text-circle-slate dark:text-circle-dark-muted'}`} />
                 <span>{latestStreakKeysSet.size} {t.moments.daysStreakUnit}</span>
               </div>
             </div>
@@ -756,7 +756,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
             subHeader={
               <>
                 {confirmDeleteLightbox && (
-                  <div className="w-full mb-3 flex items-center justify-between gap-2 rounded-2xl bg-rose-500/20 border border-rose-400/40 px-3.5 py-2 text-xs text-rose-100">
+                  <div className="w-full mb-3 flex items-center justify-between gap-2 rounded-2xl bg-circle-danger/20 border border-circle-danger/40 px-3.5 py-2 text-xs text-circle-danger">
                     <span className="min-w-0 flex-1">
                       {t.moments.deleteForeverConfirm}
                     </span>
@@ -765,7 +765,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                         type="button"
                         onClick={handleConfirmDeleteCurrentLightboxMoment}
                         disabled={deleteMomentMutation.isPending}
-                        className="rounded-full bg-rose-500 hover:bg-rose-600 text-white px-3 py-1 font-bold transition-colors"
+                        className="rounded-full bg-circle-danger hover:bg-circle-danger text-white px-3 py-1 font-bold transition-colors"
                       >
                         {t.common.delete}
                       </button>
@@ -782,7 +782,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                 )}
 
                 {lightboxError && (
-                  <div className="w-full mb-3 flex items-center justify-between gap-2 rounded-2xl bg-rose-500/20 border border-rose-400/40 px-3.5 py-2 text-xs text-rose-200">
+                  <div className="w-full mb-3 flex items-center justify-between gap-2 rounded-2xl bg-circle-danger/20 border border-circle-danger/40 px-3.5 py-2 text-xs text-circle-danger">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       <span className="truncate">{lightboxError}</span>

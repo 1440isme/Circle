@@ -4894,7 +4894,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <View
                   style={[
                     styles.detailPollStatusFooter,
-                    { backgroundColor: isPollClosed ? (isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerWash) : (isDark ? 'rgba(13, 148, 136, 0.15)' : MOBILE_PALETTE.accentWash) },
+                    { backgroundColor: isPollClosed ? (isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.dangerWash) : (isDark ? 'rgba(16, 185, 129, 0.15)' : MOBILE_PALETTE.accentWash) },
                   ]}
                 >
                   <View
@@ -5163,7 +5163,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 ))}
 
                 <TouchableOpacity
-                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? MOBILE_PALETTE.danger : MOBILE_PALETTE.token_FECACA }]}
+                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? MOBILE_PALETTE.danger : MOBILE_PALETTE.token_FECACA }]}
                   activeOpacity={0.7}
                   onPress={() => {
                     setIsDetailMenuOpen(false);
@@ -8704,7 +8704,7 @@ appleYearBtn: {
     paddingVertical: 6,
   },
   applePillActive: {
-    backgroundColor: 'rgba(13, 148, 136, 0.15)',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
   },
   applePillText: {
     fontSize: 15,
@@ -9471,7 +9471,7 @@ appleYearBtn: {
   },
   summaryPreviewText: {
     fontSize: 14,
-    color: MOBILE_PALETTE.token_0F766E,
+    color: MOBILE_PALETTE.primaryDark,
     fontWeight: '600',
     flex: 1,
     lineHeight: 20,
@@ -9639,13 +9639,13 @@ appleYearBtn: {
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 11,
-    backgroundColor: 'rgba(13, 148, 136, 0.05)',
+    backgroundColor: 'rgba(16, 185, 129, 0.05)',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: MOBILE_PALETTE.borderIos,
   },
   appleSectionFooterText: {
     fontSize: 13,
-    color: MOBILE_PALETTE.token_0F766E,
+    color: MOBILE_PALETTE.primaryDark,
     lineHeight: 18,
     flex: 1,
     fontWeight: '500',
@@ -10119,16 +10119,16 @@ appleYearBtn: {
     color: MOBILE_PALETTE.white,
   },
   scheduleCardCancelledDark: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    backgroundColor: 'rgba(220, 38, 38, 0.12)',
+    borderColor: 'rgba(220, 38, 38, 0.25)',
   },
   scheduleTodayBadgeDark: {
     backgroundColor: CircleColors.dark.wash,
     borderColor: 'rgba(52, 211, 153, 0.25)',
   },
   scheduleCancelledBadgeDark: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderColor: 'rgba(239, 68, 68, 0.3)',
+    backgroundColor: 'rgba(220, 38, 38, 0.15)',
+    borderColor: 'rgba(220, 38, 38, 0.3)',
   },
   searchInputRowFloating: {
     flexDirection: 'row',
@@ -10266,7 +10266,7 @@ appleYearBtn: {
   },
   viewModeOptionActive: {
     borderColor: CircleColors.light.primary,
-    backgroundColor: 'rgba(13, 148, 136, 0.04)',
+    backgroundColor: 'rgba(16, 185, 129, 0.04)',
   },
   viewModeOptionIconWrap: {
     width: 40,
@@ -10331,8 +10331,8 @@ appleYearBtn: {
     borderColor: CircleColors.dark.hairline,
   },
   eventCardCancelledDark: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    backgroundColor: 'rgba(220, 38, 38, 0.12)',
+    borderColor: 'rgba(220, 38, 38, 0.25)',
   },
   eventCardTitleDark: {
     color: CircleColors.dark.text,

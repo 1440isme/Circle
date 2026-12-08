@@ -12,7 +12,7 @@ import { useAuthStore } from '../../stores/auth.store';
 
 const button = 'inline-flex h-9 items-center justify-center rounded-full border border-circle-hairline px-3.5 text-xs font-medium text-circle-charcoal hover:bg-black/[0.04] disabled:opacity-50 dark:border-circle-dark-hairline dark:text-white dark:hover:bg-white/[0.06] transition-colors cursor-pointer';
 const input = 'min-h-10 w-full rounded-xl border border-circle-hairline bg-circle-canvas/50 px-3 py-2 text-xs text-circle-charcoal outline-none focus:border-circle-primary dark:border-circle-dark-hairline dark:bg-circle-dark-surface dark:text-white';
-const primary = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage px-3.5 text-xs font-semibold text-circle-charcoal hover:text-white disabled:opacity-50 transition-colors cursor-pointer shrink-0';
+const primary = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage px-3.5 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 transition-colors cursor-pointer shrink-0';
 
 async function request<T>(staff: boolean, endpoint: string, options: RequestInit = {}) {
   if (!staff) return (await apiRequest<T>(`/support${endpoint}`, options)).data;
@@ -221,7 +221,7 @@ export function SupportPanel({ staff = false, initialCaseId = '', showAllStatuse
             )}
           </div>
         )}
-        {action.isError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{labels.error}</p>}
+        {action.isError && <p role="alert" className="text-xs text-circle-danger dark:text-circle-dark-danger">{labels.error}</p>}
       </div>
     </section>
   );

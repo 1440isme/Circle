@@ -1180,7 +1180,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   width={7}
                   height={10}
                   rx={2}
-                  fill={isDark ? colors.primaryDark : MOBILE_PALETTE.token_0F766E}
+                  fill={isDark ? colors.primaryDark : MOBILE_PALETTE.primaryDark}
                   stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                   strokeWidth={1.5}
                 />
@@ -1465,7 +1465,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                             width={9}
                             height={12}
                             rx={3}
-                            fill={isDark ? colors.primaryDark : MOBILE_PALETTE.token_0F766E}
+                            fill={isDark ? colors.primaryDark : MOBILE_PALETTE.primaryDark}
                             stroke={isDark ? colors.elevated : MOBILE_PALETTE.white}
                             strokeWidth={1.5}
                           />
@@ -2835,7 +2835,7 @@ function createStyles(colors: any, isDark: boolean) {
       gap: 6,
       paddingVertical: 10,
       borderRadius: 14,
-      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerBorder,
+      backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.dangerBorder,
     },
     secondaryRemoveBtnText: {
       fontSize: 12.5,
@@ -2874,7 +2874,7 @@ function createStyles(colors: any, isDark: boolean) {
     },
     moreMenuBackdrop: {
       flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      backgroundColor: 'rgba(0, 0, 0, 0.45)',
       justifyContent: 'center',
       alignItems: 'center',
       padding: 20,

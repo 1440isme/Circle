@@ -445,7 +445,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                     type="button"
                     onClick={() => onRestore(event, currentOccDate)}
                     title={getUiExt(locale).restoreEvent}
-                    className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-emerald-600 transition-all active:scale-95 cursor-pointer"
+                    className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-success transition-all active:scale-95 cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>
@@ -454,7 +454,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                     type="button"
                     onClick={() => onCancel(event, currentOccDate)}
                     title={getUiExt(locale).cancelThisOccurrence}
-                    className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-amber-600 transition-all active:scale-95 cursor-pointer"
+                    className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-warning transition-all active:scale-95 cursor-pointer"
                   >
                     <Ban className="w-4 h-4" />
                   </button>
@@ -465,7 +465,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 type="button"
                 onClick={() => onDelete(event, currentOccDate)}
                 title={getUiExt(locale).deleteEvent}
-                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-rose-50 dark:hover:bg-rose-950/40 text-circle-slate hover:text-rose-600 transition-all active:scale-95 cursor-pointer"
+                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-danger dark:hover:bg-circle-danger/40 text-circle-slate hover:text-circle-danger transition-all active:scale-95 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -480,7 +480,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
       <div className="space-y-6 max-w-4xl mx-auto w-full animate-in fade-in duration-200">
         {/* Share Feedback Toast */}
         {copiedShare && (
-          <div className="p-2.5 rounded-xl bg-circle-primary text-white text-xs text-center font-bold animate-in fade-in shadow-xs">
+          <div className="p-2.5 rounded-xl bg-circle-primary text-circle-charcoal text-xs text-center font-bold animate-in fade-in shadow-xs">
             Đã chia sẻ lịch hẹn vào tin nhắn nhóm thành công!
           </div>
         )}
@@ -500,22 +500,22 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
               )}
               <h2
                 className={`text-xl sm:text-2xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text leading-snug ${
-                  isThisOccurrenceCancelled ? 'line-through opacity-70 text-rose-700 dark:text-rose-400' : ''
+                  isThisOccurrenceCancelled ? 'line-through opacity-70 text-circle-danger dark:text-circle-dark-danger' : ''
                 }`}
               >
                 {currentTitle}
               </h2>
             </div>
             {isThisOccurrenceCancelled && (
-              <span className="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+              <span className="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-circle-danger/10 text-circle-danger dark:text-circle-dark-danger border border-circle-danger/20">
                 Đã hủy
               </span>
             )}
           </div>
 
           {isThisOccurrenceCancelled && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-rose-700 dark:text-rose-400">
+            <div className="p-3.5 rounded-2xl bg-circle-danger dark:bg-circle-dark-danger/30 border border-circle-danger dark:border-circle-dark-danger/40 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-circle-danger dark:text-circle-dark-danger">
                 <Ban className="h-4 w-4 shrink-0" />
                 <span>Lịch hẹn này đã bị hủy trên lịch nhóm.</span>
               </div>
@@ -523,7 +523,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onRestore(event, currentOccDate)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-circle-danger hover:bg-circle-danger text-white transition-colors cursor-pointer"
                 >
                   Khôi phục
                 </button>
@@ -716,11 +716,11 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer shrink-0 active:scale-95 disabled:opacity-50 ${
               myRsvp
                 ? myRsvp === EventRsvpStatus.YES
-                  ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 hover:bg-emerald-100'
+                  ? 'bg-circle-success dark:bg-circle-dark-success/30 text-circle-success dark:text-circle-dark-success border-circle-success/40 hover:bg-circle-success'
                   : myRsvp === EventRsvpStatus.MAYBE
-                  ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-500/40 hover:bg-amber-100'
-                  : 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-500/40 hover:bg-rose-100'
-                : 'bg-circle-primary hover:bg-circle-sage text-white border-transparent shadow-xs'
+                  ? 'bg-circle-warning dark:bg-circle-dark-warning/30 text-circle-warning dark:text-circle-dark-warning border-circle-warning/40 hover:bg-circle-warning'
+                  : 'bg-circle-danger dark:bg-circle-dark-danger/30 text-circle-danger dark:text-circle-dark-danger border-circle-danger/40 hover:bg-circle-danger'
+                : 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal border-transparent shadow-xs'
             }`}
           >
             <span>
@@ -829,30 +829,30 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   label: 'Tham gia',
                   count: yesRsvps.length,
                   percent: totalRsvps > 0 ? Math.round((yesRsvps.length / totalRsvps) * 100) : 0,
-                  activeBg: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-300 ring-2 ring-emerald-500/20',
+                  activeBg: 'bg-circle-success dark:bg-circle-dark-success/40 border-circle-success text-circle-success dark:text-circle-dark-success ring-2 ring-circle-success/20',
                   inactiveBg: 'bg-circle-canvas/60 dark:bg-circle-dark-canvas border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text',
-                  progressBg: 'bg-emerald-500/15 dark:bg-emerald-500/25',
-                  checkBg: 'bg-emerald-600 text-white border-emerald-600',
+                  progressBg: 'bg-circle-success/15 dark:bg-circle-dark-success/25',
+                  checkBg: 'bg-circle-primary text-circle-charcoal border-circle-success',
                 },
                 {
                   status: EventRsvpStatus.MAYBE,
                   label: 'Chưa chắc',
                   count: maybeRsvps.length,
                   percent: totalRsvps > 0 ? Math.round((maybeRsvps.length / totalRsvps) * 100) : 0,
-                  activeBg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-800 dark:text-amber-300 ring-2 ring-amber-500/20',
+                  activeBg: 'bg-circle-warning dark:bg-circle-dark-warning/40 border-circle-warning text-circle-warning dark:text-circle-dark-warning ring-2 ring-circle-warning/20',
                   inactiveBg: 'bg-circle-canvas/60 dark:bg-circle-dark-canvas border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text',
-                  progressBg: 'bg-amber-500/15 dark:bg-amber-500/25',
-                  checkBg: 'bg-amber-600 text-white border-amber-600',
+                  progressBg: 'bg-circle-warning/15 dark:bg-circle-dark-warning/25',
+                  checkBg: 'bg-circle-warning text-white border-circle-warning',
                 },
                 {
                   status: EventRsvpStatus.NO,
                   label: 'Bận',
                   count: noRsvps.length,
                   percent: totalRsvps > 0 ? Math.round((noRsvps.length / totalRsvps) * 100) : 0,
-                  activeBg: 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-800 dark:text-rose-300 ring-2 ring-rose-500/20',
+                  activeBg: 'bg-circle-danger dark:bg-circle-dark-danger/40 border-circle-danger text-circle-danger dark:text-circle-dark-danger ring-2 ring-circle-danger/20',
                   inactiveBg: 'bg-circle-canvas/60 dark:bg-circle-dark-canvas border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text',
-                  progressBg: 'bg-rose-500/15 dark:bg-rose-500/25',
-                  checkBg: 'bg-rose-600 text-white border-rose-600',
+                  progressBg: 'bg-circle-danger/15 dark:bg-circle-dark-danger/25',
+                  checkBg: 'bg-circle-danger text-white border-circle-danger',
                 },
               ].map((opt) => {
                 const isSelected = myRsvp === opt.status;
@@ -1207,7 +1207,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleApplyReminder('all')}
-                className="px-4 py-1.5 rounded-full text-xs font-bold bg-circle-primary hover:bg-circle-sage text-white transition-all active:scale-95 cursor-pointer shadow-xs"
+                className="px-4 py-1.5 rounded-full text-xs font-bold bg-circle-primary hover:bg-circle-sage text-circle-charcoal transition-all active:scale-95 cursor-pointer shadow-xs"
               >
                 Cập nhật
               </button>

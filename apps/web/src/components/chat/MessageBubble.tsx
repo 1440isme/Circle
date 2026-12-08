@@ -625,7 +625,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
             isBorderlessMessage
               ? 'p-0 bg-transparent border-0 shadow-none'
               : 'px-4 py-2.5 shadow-sm ' + (isSenderMe ? 'msg-bubble-me' : 'msg-bubble-other')
-          } ${message.isPinned && !isHighlighted ? 'ring-2 ring-amber-400/40' : ''} ${
+          } ${message.isPinned && !isHighlighted ? 'ring-2 ring-circle-warning/40' : ''} ${
             highlightAttachment ? '' : highlightClass
           }`}
         >
@@ -657,13 +657,13 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     className="w-4 h-4 rounded object-cover shrink-0"
                   />
                 ) : preview.kind === 'location' ? (
-                  <MapPin className="h-3 w-3 text-rose-500 shrink-0" />
+                  <MapPin className="h-3 w-3 text-circle-danger shrink-0" />
                 ) : preview.kind === 'poll' ? (
                   <BarChart2 className="h-3 w-3 text-circle-sage dark:text-circle-primary shrink-0" />
                 ) : preview.kind === 'calendar' ? (
                   <Calendar className="h-3 w-3 text-circle-sage dark:text-circle-primary shrink-0" />
                 ) : preview.kind === 'planning' ? (
-                  <FileSpreadsheet className="h-3 w-3 text-emerald-500 shrink-0" />
+                  <FileSpreadsheet className="h-3 w-3 text-circle-success shrink-0" />
                 ) : preview.kind === 'moment' ? (
                   <Camera className="h-3 w-3 text-circle-sage dark:text-circle-primary shrink-0" />
                 ) : preview.kind === 'image' ? (
@@ -728,10 +728,10 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
                       ? isSenderMe
                         ? 'bg-black/15 dark:bg-white/15 text-current'
-                        : 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-circle-success/10 dark:bg-circle-dark-success/20 text-circle-success dark:text-circle-dark-success'
                       : isSenderMe
                       ? 'bg-black/15 dark:bg-white/15 text-current'
-                      : 'bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                      : 'bg-circle-warning/10 dark:bg-circle-dark-warning/20 text-circle-warning dark:text-circle-dark-warning'
                   }`}
                 >
                   {callSummaryData.callType === 'VIDEO' ? (
@@ -779,7 +779,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all active:scale-95 ${
                       isSenderMe
                         ? 'bg-black/15 hover:bg-black/25 dark:bg-white/15 dark:hover:bg-white/25 text-current'
-                        : 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-white dark:hover:text-white shadow-xs'
+                        : 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-charcoal shadow-xs'
                     }`}
                   >
                     {callSummaryData.callType === 'VIDEO' ? (
@@ -1083,7 +1083,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors text-left font-medium"
                         >
                           {isCopied ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                            <Check className="h-3.5 w-3.5 text-circle-success shrink-0" />
                           ) : (
                             <Copy className="h-3.5 w-3.5 text-circle-slate dark:text-circle-dark-muted shrink-0" />
                           )}
@@ -1135,7 +1135,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                         className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors text-left font-medium"
                       >
                         {isCopied ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                          <Check className="h-3.5 w-3.5 text-circle-success shrink-0" />
                         ) : (
                           <Copy className="h-3.5 w-3.5 text-circle-slate dark:text-circle-dark-muted shrink-0" />
                         )}
@@ -1203,7 +1203,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                           setIsMenuOpen(false);
                           setIsDeleteModalOpen(true);
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors text-left font-semibold"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/10 transition-colors text-left font-semibold"
                       >
                         <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         <span>{t.chat.deleteMessageAction}</span>
@@ -1236,10 +1236,10 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                       e.stopPropagation();
                       onRetry?.(message);
                     }}
-                    className="inline-flex items-center text-red-500 hover:opacity-80 cursor-pointer"
+                    className="inline-flex items-center text-circle-danger hover:opacity-80 cursor-pointer"
                     title={t.chat.retryAction}
                   >
-                    <AlertCircle className="w-3 h-3 text-red-500" />
+                    <AlertCircle className="w-3 h-3 text-circle-danger" />
                   </button>
                 )}
               </span>
@@ -1309,7 +1309,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                   onRetry?.(message);
                 }}
               >
-                <AlertCircle className="w-3 h-3 text-red-500" />
+                <AlertCircle className="w-3 h-3 text-circle-danger" />
               </button>
             )}
           </div>

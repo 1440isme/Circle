@@ -300,7 +300,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
                 onChange('');
               }}
               title={getUiExt(locale).clearTime}
-              className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-rose-500 transition-colors"
+              className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-danger transition-colors"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -396,7 +396,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
                         <span
                           key={d}
                           className={`text-[10px] font-bold ${
-                            i === 0 ? 'text-rose-500' : 'text-circle-slate dark:text-circle-dark-muted'
+                            i === 0 ? 'text-circle-danger' : 'text-circle-slate dark:text-circle-dark-muted'
                           }`}
                         >
                           {d}
@@ -425,7 +425,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
                               disabled
                                 ? 'opacity-25 cursor-not-allowed text-circle-slate'
                                 : isSelected
-                                ? 'bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal font-bold shadow-xs'
+                                ? 'bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal font-bold shadow-xs'
                                 : 'hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text'
                             }`}
                           >
@@ -454,7 +454,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
                         setIsOpen(false);
                         setIsMonthYearOpen(false);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal px-2.5 py-0.5 text-xs font-semibold hover:bg-circle-sage transition-all shadow-xs"
+                      className="inline-flex items-center gap-1 rounded-lg bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal px-2.5 py-0.5 text-xs font-semibold hover:bg-circle-sage transition-all shadow-xs"
                     >
                       <Check className="h-3 w-3" />
                       <span>Xong</span>

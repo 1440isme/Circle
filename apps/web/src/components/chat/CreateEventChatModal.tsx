@@ -282,7 +282,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
         </div>
 
         {submitError && (
-          <div className="mb-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium shrink-0">
+          <div className="mb-3 p-2.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 text-circle-danger dark:text-circle-dark-danger text-xs font-medium shrink-0">
             {submitError}
           </div>
         )}
@@ -775,7 +775,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
             type="submit"
             form="create-event-chat-form"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-circle-primary hover:bg-circle-sage text-white transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-circle-primary hover:bg-circle-sage text-circle-charcoal transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             {isSubmitting ? (
               <>

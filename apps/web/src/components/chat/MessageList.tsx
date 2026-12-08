@@ -669,7 +669,7 @@ export const MessageList: React.FC<MessageListProps> = ({
             <button
               type="button"
               onClick={() => onSendIcebreaker(t.chat.helloMessage)}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal hover:opacity-90 active:scale-95 transition-all shadow-xs cursor-pointer"
+              className="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal hover:opacity-90 active:scale-95 transition-all shadow-xs cursor-pointer"
             >
               <span>{t.chat.sayHelloAction}</span>
             </button>

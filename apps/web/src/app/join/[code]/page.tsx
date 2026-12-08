@@ -153,7 +153,7 @@ function JoinCircleByLinkContent() {
 
         {status === 'joined' && (
           <>
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-circle-success/10 text-circle-success dark:text-circle-dark-success">
               <CheckCircle2 className="h-7 w-7" />
             </div>
             <div className="space-y-1.5">
@@ -175,7 +175,7 @@ function JoinCircleByLinkContent() {
 
         {status === 'pending' && (
           <>
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-circle-warning/10 text-circle-warning dark:text-circle-dark-warning">
               <Clock className="h-7 w-7" />
             </div>
             <div className="space-y-1.5">
@@ -197,7 +197,7 @@ function JoinCircleByLinkContent() {
 
         {resolvedError && (status === 'error' || status === 'ready') && (
           <>
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-circle-danger/10 text-circle-danger dark:text-circle-dark-danger">
               <AlertCircle className="h-7 w-7" />
             </div>
             <div className="space-y-1.5">

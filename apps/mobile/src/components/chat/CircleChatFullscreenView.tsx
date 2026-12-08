@@ -3139,7 +3139,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               borderRadius: 20,
               backgroundColor:
                 chatNotice.variant === 'error'
-                  ? (isDark ? 'rgba(239, 68, 68, 0.2)' : MOBILE_PALETTE.dangerBorder)
+                  ? (isDark ? 'rgba(220, 38, 38, 0.2)' : MOBILE_PALETTE.dangerBorder)
                   : (isDark ? 'rgba(84, 180, 166, 0.2)' : MOBILE_PALETTE.token_E6F4F1),
               borderWidth: 1,
               borderColor: chatNotice.variant === 'error' ? colors.danger : colors.sage,
@@ -5558,7 +5558,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
     paddingHorizontal: 7,
     paddingVertical: 3.5,
     borderRadius: 12,

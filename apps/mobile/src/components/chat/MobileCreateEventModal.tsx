@@ -880,8 +880,8 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           style={[
             styles.errorBanner,
             {
-              backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : MOBILE_PALETTE.dangerBorder,
-              borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : MOBILE_PALETTE.token_FCA5A5,
+              backgroundColor: isDark ? 'rgba(220, 38, 38, 0.15)' : MOBILE_PALETTE.dangerBorder,
+              borderColor: isDark ? 'rgba(220, 38, 38, 0.3)' : MOBILE_PALETTE.token_FCA5A5,
             },
           ]}
         >

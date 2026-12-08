@@ -562,7 +562,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
           {/* Mapbox badge */}
           {MAPBOX_TOKEN && (
             <div className="absolute top-3 left-3 z-10 pointer-events-none">
-              <span className="px-2 py-0.5 rounded-md bg-white/85 dark:bg-slate-900/85 backdrop-blur-sm border border-circle-primary/30 text-[10px] font-semibold text-circle-sage dark:text-circle-dark-primary shadow-xs">
+              <span className="px-2 py-0.5 rounded-md bg-white/85 dark:bg-circle-dark-surface/85 backdrop-blur-sm border border-circle-primary/30 text-[10px] font-semibold text-circle-sage dark:text-circle-dark-primary shadow-xs">
                 Mapbox
               </span>
             </div>
@@ -616,7 +616,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
               type="button"
               disabled={!selectedPlace || isReverseGeocoding}
               onClick={handleConfirm}
-              className="inline-flex items-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-white px-4 h-9 text-xs sm:text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal px-4 h-9 text-xs sm:text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs active:scale-95 cursor-pointer"
             >
               <Check className="h-3.5 w-3.5" />
               <span>Chọn địa điểm này</span>

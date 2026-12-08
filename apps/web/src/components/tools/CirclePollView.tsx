@@ -315,7 +315,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
       {/* Poll Cards List (Scroll-under content with safe top padding) */}
       <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
         {pollError && (
-          <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+          <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-circle-danger/30 bg-circle-danger/10 px-4 py-2.5 text-xs font-medium text-circle-danger dark:text-circle-dark-danger">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{pollError}</span>
@@ -347,7 +347,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
             <button
               type="button"
               onClick={handleOpenCreateModal}
-              className="inline-flex items-center gap-1.5 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white text-xs sm:text-sm font-semibold transition-all shadow-sm active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal text-xs sm:text-sm font-semibold transition-all shadow-sm active:scale-95 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>{t.collab.pollCreateFirst}</span>
@@ -426,7 +426,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                                   : { pollId: poll.id, type: 'close' },
                               )
                             }
-                            className="p-1.5 text-circle-slate dark:text-circle-dark-muted hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-amber-500/10 transition-colors"
+                            className="p-1.5 text-circle-slate dark:text-circle-dark-muted hover:text-circle-warning dark:hover:text-circle-warning rounded-lg hover:bg-circle-warning/10 transition-colors"
                             title={t.collab.pollCloseTitle}
                           >
                             <Lock className="w-4 h-4" />
@@ -441,7 +441,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                                 : { pollId: poll.id, type: 'delete' },
                             )
                           }
-                          className="p-1.5 text-circle-slate dark:text-circle-dark-muted hover:text-rose-500 rounded-lg hover:bg-rose-500/10 transition-colors"
+                          className="p-1.5 text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger rounded-lg hover:bg-circle-danger/10 transition-colors"
                           title={t.collab.pollDeleteTitle}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -452,7 +452,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
 
                     {/* Inline Confirmation Bar */}
                     {isPendingAction && (
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-circle-warning/30 bg-circle-warning/10 px-3 py-2 text-xs">
                         <span className="text-circle-charcoal dark:text-circle-dark-text font-medium">
                           {pendingAction.type === 'close'
                             ? `${t.collab.pollCloseConfirm} ${t.collab.pollCloseDesc}`
@@ -472,8 +472,8 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                             onClick={handleConfirmPollAction}
                             className={`px-2.5 py-1 rounded-lg text-white font-semibold disabled:opacity-50 ${
                               pendingAction.type === 'close'
-                                ? 'bg-amber-600 hover:bg-amber-700'
-                                : 'bg-rose-600 hover:bg-rose-700'
+                                ? 'bg-circle-warning hover:bg-circle-warning'
+                                : 'bg-circle-danger hover:bg-circle-danger'
                             }`}
                           >
                             {t.common.confirm}
@@ -555,7 +555,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                             type="button"
                             disabled={votePollMutation.isPending}
                             onClick={() => handleVote(poll.id, ballot)}
-                            className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
+                            className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 transition-colors cursor-pointer"
                           >
                             {recordedVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}
                           </button>
@@ -725,7 +725,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                   />
                   <div>
                     <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text flex items-center gap-1.5">
-                      <Lock className="w-3 h-3 text-emerald-500" />
+                      <Lock className="w-3 h-3 text-circle-success" />
                       {t.collab.pollIsAnonymous}
                     </span>
                     <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
@@ -756,7 +756,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                         <button
                           type="button"
                           onClick={() => handleRemoveOptionField(idx)}
-                          className="p-2 text-circle-slate dark:text-circle-dark-muted hover:text-rose-500 rounded-lg hover:bg-circle-wash dark:hover:bg-circle-dark-hover"
+                          className="p-2 text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger rounded-lg hover:bg-circle-wash dark:hover:bg-circle-dark-hover"
                           title={t.collab.removeOption}
                         >
                           <X className="w-3.5 h-3.5" />
@@ -792,7 +792,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
               </div>
 
               {createError && (
-                <div className="flex items-center gap-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+                <div className="flex items-center gap-1.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 px-3 py-2 text-xs text-circle-danger dark:text-circle-dark-danger">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>{createError}</span>
                 </div>
@@ -809,7 +809,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                 <button
                   type="submit"
                   disabled={isSaving || editEnded}
-                  className="px-5 h-9 text-xs sm:text-sm font-semibold bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                  className="px-5 h-9 text-xs sm:text-sm font-semibold bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {editingPoll ? t.common.save : isSaving ? t.collab.pollCreating : t.collab.createPoll}
                 </button>

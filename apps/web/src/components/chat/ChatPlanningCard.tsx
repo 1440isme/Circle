@@ -134,11 +134,11 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
   const getTemplateIcon = (tpl: string) => {
     switch (tpl) {
       case 'expense':
-        return <Wallet className="h-5 w-5 text-emerald-500" />;
+        return <Wallet className="h-5 w-5 text-circle-success" />;
       case 'packing':
-        return <Luggage className="h-5 w-5 text-amber-500" />;
+        return <Luggage className="h-5 w-5 text-circle-warning" />;
       case 'trip':
-        return <Compass className="h-5 w-5 text-sky-500" />;
+        return <Compass className="h-5 w-5 text-circle-info" />;
       case 'task':
         return <CheckSquare className="h-5 w-5 text-indigo-500" />;
       default:

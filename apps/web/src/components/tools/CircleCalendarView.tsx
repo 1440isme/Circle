@@ -1611,7 +1611,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           })
         }
         className={`w-full group cursor-pointer hover:border-circle-primary/60 hover:shadow-xs transition-all rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas p-4 shadow-2xs space-y-2.5 ${
-          isPast ? 'bg-zinc-50/40 dark:bg-zinc-900/20' : ''
+          isPast ? 'bg-circle-surface/40 dark:bg-circle-dark-surface/20' : ''
         }`}
       >
         {/* Row 1: Tiêu đề & Tag Đã Hủy (bên trái), 3 Nút phản hồi nhanh (bên phải) */}
@@ -1621,7 +1621,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
             <span
               className={`text-sm sm:text-base font-bold truncate ${
                 isPast
-                  ? 'text-zinc-600 dark:text-zinc-300'
+                  ? 'text-circle-slate dark:text-circle-dark-muted'
                   : 'text-circle-charcoal dark:text-circle-dark-text'
               }`}
             >
@@ -1633,7 +1633,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               </span>
             )}
             {isCancelled && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20 shrink-0">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-circle-danger/10 text-circle-danger border border-circle-danger/20 shrink-0">
                 ĐÃ HỦY
               </span>
             )}
@@ -1648,24 +1648,24 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 label: 'Tham gia',
                 icon: Check,
                 active:
-                  'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 font-bold',
-                hover: 'hover:border-emerald-500/50 hover:text-emerald-600',
+                  'bg-circle-success/15 text-circle-success dark:text-circle-dark-success border-circle-success/40 font-bold',
+                hover: 'hover:border-circle-success/50 hover:text-circle-success',
               },
               {
                 status: EventRsvpStatus.MAYBE,
                 label: 'Chưa chắc',
                 icon: HelpCircle,
                 active:
-                  'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 font-bold',
-                hover: 'hover:border-amber-500/50 hover:text-amber-600',
+                  'bg-circle-warning/15 text-circle-warning dark:text-circle-dark-warning border-circle-warning/40 font-bold',
+                hover: 'hover:border-circle-warning/50 hover:text-circle-warning',
               },
               {
                 status: EventRsvpStatus.NO,
                 label: 'Bận',
                 icon: X,
                 active:
-                  'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40 font-bold',
-                hover: 'hover:border-rose-500/50 hover:text-rose-600',
+                  'bg-circle-danger/15 text-circle-danger dark:text-circle-dark-danger border-circle-danger/40 font-bold',
+                hover: 'hover:border-circle-danger/50 hover:text-circle-danger',
               },
             ].map((btn) => {
               const isSelected = myRsvp === btn.status;
@@ -2089,7 +2089,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         }}
                         className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                           recurrenceConfig.endType === 'never'
-                            ? 'bg-circle-primary text-white border-circle-primary shadow-2xs font-bold'
+                            ? 'bg-circle-primary text-circle-charcoal border-circle-primary shadow-2xs font-bold'
                             : 'bg-white dark:bg-circle-dark-surface border-circle-hairline text-circle-slate hover:text-circle-charcoal'
                         }`}
                       >
@@ -2107,7 +2107,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         }}
                         className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                           recurrenceConfig.endType === 'on_date'
-                            ? 'bg-circle-primary text-white border-circle-primary shadow-2xs font-bold'
+                            ? 'bg-circle-primary text-circle-charcoal border-circle-primary shadow-2xs font-bold'
                             : 'bg-white dark:bg-circle-dark-surface border-circle-hairline text-circle-slate hover:text-circle-charcoal'
                         }`}
                       >
@@ -2198,7 +2198,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
             </div>
 
             {submitError && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-medium">
+              <div className="p-3.5 rounded-2xl bg-circle-danger text-circle-danger border border-circle-danger text-xs font-medium">
                 {submitError}
               </div>
             )}
@@ -2380,7 +2380,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={handleOpenCreateModal}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
                     <span>Tạo sự kiện đầu tiên</span>
@@ -2425,20 +2425,20 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                       <h3
                         className={`text-xs sm:text-sm font-bold transition-colors ${
                           isCurrentTarget
-                            ? 'text-red-600 dark:text-red-400 font-extrabold'
+                            ? 'text-circle-danger dark:text-circle-dark-danger font-extrabold'
                             : isPast
-                            ? 'text-zinc-500/80 dark:text-zinc-400/80 font-medium'
+                            ? 'text-circle-slate/80 dark:text-circle-dark-muted/80 font-medium'
                             : 'text-circle-charcoal dark:text-circle-dark-text font-bold'
                         }`}
                       >
                         {dateLabel}
                       </h3>
                       {isToday ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-circle-danger/10 text-circle-danger dark:text-circle-dark-danger border border-circle-danger/20">
                           Hôm nay
                         </span>
                       ) : isCurrentTarget ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-circle-danger/10 text-circle-danger dark:text-circle-dark-danger border border-circle-danger/20">
                           Sắp diễn ra
                         </span>
                       ) : null}
@@ -2512,7 +2512,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         <button
                           type="button"
                           onClick={() => setIsMonthPickerOpen(false)}
-                          className="px-4 py-1.5 rounded-xl text-xs font-bold bg-circle-primary text-white hover:bg-circle-sage transition-colors shadow-2xs cursor-pointer active:scale-95"
+                          className="px-4 py-1.5 rounded-xl text-xs font-bold bg-circle-primary text-circle-charcoal hover:bg-circle-sage transition-colors shadow-2xs cursor-pointer active:scale-95"
                         >
                           Xong
                         </button>
@@ -2602,7 +2602,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                       <span
                         className={`text-xs font-bold h-6 w-6 rounded-full flex items-center justify-center transition-all ${
                           isToday
-                            ? 'bg-circle-primary text-white font-bold'
+                            ? 'bg-circle-primary text-circle-charcoal font-bold'
                             : isSelected
                             ? 'text-circle-sage dark:text-circle-dark-primary font-extrabold'
                             : 'text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-primary'
@@ -2623,7 +2623,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                               title={ev.eventTitle}
                               className={`h-1.5 w-1.5 rounded-full transition-colors ${
                                 isCancelled
-                                  ? 'bg-rose-500'
+                                  ? 'bg-circle-danger'
                                   : isSelected
                                   ? 'bg-circle-primary dark:bg-circle-dark-primary'
                                   : isToday
@@ -2691,7 +2691,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                       }}
                       className={`rounded-xl border p-3 space-y-2.5 transition-all cursor-pointer hover:border-circle-primary/60 hover:shadow-xs ${
                         isOccCancelled
-                          ? 'border-rose-200 bg-rose-50/40 dark:bg-rose-950/20'
+                          ? 'border-circle-danger bg-circle-danger/40 dark:bg-circle-dark-danger/20'
                           : 'border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-surface'
                       }`}
                     >
@@ -2701,7 +2701,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         <span
                           className={`text-xs sm:text-sm font-bold ${
                             isOccCancelled
-                              ? 'text-rose-700 dark:text-rose-400 line-through'
+                              ? 'text-circle-danger dark:text-circle-dark-danger line-through'
                               : 'text-circle-charcoal dark:text-circle-dark-text'
                           }`}
                         >
@@ -2713,7 +2713,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                           </span>
                         )}
                         {isOccCancelled && (
-                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-circle-danger/10 text-circle-danger border border-circle-danger/20">
                             Đã hủy
                           </span>
                         )}
@@ -2743,9 +2743,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                             onClick={(e) => e.stopPropagation()}
                           >
                             {[
-                              { status: EventRsvpStatus.YES, label: 'Tham gia', icon: Check, active: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 font-bold', hover: 'hover:border-emerald-500/50 hover:text-emerald-600' },
-                              { status: EventRsvpStatus.MAYBE, label: 'Chưa chắc', icon: HelpCircle, active: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 font-bold', hover: 'hover:border-amber-500/50 hover:text-amber-600' },
-                              { status: EventRsvpStatus.NO, label: 'Bận', icon: X, active: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40 font-bold', hover: 'hover:border-rose-500/50 hover:text-rose-600' },
+                              { status: EventRsvpStatus.YES, label: 'Tham gia', icon: Check, active: 'bg-circle-success/15 text-circle-success dark:text-circle-dark-success border-circle-success/40 font-bold', hover: 'hover:border-circle-success/50 hover:text-circle-success' },
+                              { status: EventRsvpStatus.MAYBE, label: 'Chưa chắc', icon: HelpCircle, active: 'bg-circle-warning/15 text-circle-warning dark:text-circle-dark-warning border-circle-warning/40 font-bold', hover: 'hover:border-circle-warning/50 hover:text-circle-warning' },
+                              { status: EventRsvpStatus.NO, label: 'Bận', icon: X, active: 'bg-circle-danger/15 text-circle-danger dark:text-circle-dark-danger border-circle-danger/40 font-bold', hover: 'hover:border-circle-danger/50 hover:text-circle-danger' },
                             ].map((btn) => {
                               const isSelected = myVote === btn.status;
                               const Icon = btn.icon;
@@ -2956,14 +2956,14 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               <button
                 type="button"
                 onClick={handleForceCloseForm}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger dark:hover:bg-circle-danger/30 border border-circle-danger dark:border-circle-dark-danger/50 transition-colors cursor-pointer"
               >
                 Bỏ nội dung chỉnh sửa
               </button>
               <button
                 type="button"
                 onClick={() => setShowUnsavedChangesModal(false)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-circle-primary hover:bg-circle-sage transition-colors shadow-xs cursor-pointer active:scale-95"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-circle-charcoal bg-circle-primary hover:bg-circle-sage transition-colors shadow-xs cursor-pointer active:scale-95"
               >
                 Tiếp tục chỉnh sửa
               </button>
@@ -3079,9 +3079,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeDelete('this')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-rose-500 hover:bg-rose-50/40 dark:hover:bg-rose-950/20 transition-all"
+                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-danger hover:bg-circle-danger/40 dark:hover:bg-circle-danger/20 transition-all"
                   >
-                    <p className="text-xs font-bold text-rose-600 dark:text-rose-400">
+                    <p className="text-xs font-bold text-circle-danger dark:text-circle-dark-danger">
                       Chỉ xóa lần này
                     </p>
                     <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
@@ -3092,9 +3092,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeDelete('future')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-rose-500 hover:bg-rose-50/40 dark:hover:bg-rose-950/20 transition-all"
+                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-danger hover:bg-circle-danger/40 dark:hover:bg-circle-danger/20 transition-all"
                   >
-                    <p className="text-xs font-bold text-rose-600 dark:text-rose-400">
+                    <p className="text-xs font-bold text-circle-danger dark:text-circle-dark-danger">
                       Xóa lần này và các lần tiếp theo
                     </p>
                     <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
@@ -3105,9 +3105,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeDelete('all')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-rose-500 hover:bg-rose-50/40 dark:hover:bg-rose-950/20 transition-all"
+                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-danger hover:bg-circle-danger/40 dark:hover:bg-circle-danger/20 transition-all"
                   >
-                    <p className="text-xs font-bold text-rose-600 dark:text-rose-400">
+                    <p className="text-xs font-bold text-circle-danger dark:text-circle-dark-danger">
                       Xóa tất cả các lần
                     </p>
                     <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
@@ -3127,7 +3127,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeDelete('all')}
-                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors"
+                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-circle-danger hover:bg-circle-danger text-white transition-colors"
                   >
                     Xác nhận xóa
                   </button>
@@ -3178,9 +3178,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeCancel('this')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-amber-500 hover:bg-amber-50/40 dark:hover:bg-amber-950/20 transition-all"
+                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-warning hover:bg-circle-warning/40 dark:hover:bg-circle-warning/20 transition-all"
                   >
-                    <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                    <p className="text-xs font-bold text-circle-warning dark:text-circle-dark-warning">
                       Chỉ hủy lần này
                     </p>
                     <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
@@ -3191,9 +3191,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeCancel('future')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-amber-500 hover:bg-amber-50/40 dark:hover:bg-amber-950/20 transition-all"
+                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-warning hover:bg-circle-warning/40 dark:hover:bg-circle-warning/20 transition-all"
                   >
-                    <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                    <p className="text-xs font-bold text-circle-warning dark:text-circle-dark-warning">
                       Hủy lần này và các lần tiếp theo
                     </p>
                     <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
@@ -3204,9 +3204,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeCancel('all')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-amber-500 hover:bg-amber-50/40 dark:hover:bg-amber-950/20 transition-all"
+                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-warning hover:bg-circle-warning/40 dark:hover:bg-circle-warning/20 transition-all"
                   >
-                    <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                    <p className="text-xs font-bold text-circle-warning dark:text-circle-dark-warning">
                       Hủy tất cả các lần
                     </p>
                     <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
@@ -3226,7 +3226,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeCancel('all')}
-                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white transition-colors"
+                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-circle-warning hover:bg-circle-warning text-white transition-colors"
                   >
                     Xác nhận hủy
                   </button>
@@ -3277,9 +3277,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeRestore('this')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-all cursor-pointer"
+                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-success hover:bg-circle-success/40 dark:hover:bg-circle-success/20 transition-all cursor-pointer"
                   >
-                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    <p className="text-xs font-bold text-circle-success dark:text-circle-dark-success">
                       Chỉ khôi phục lần này
                     </p>
                     <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
@@ -3290,9 +3290,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeRestore('all')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-all cursor-pointer"
+                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-success hover:bg-circle-success/40 dark:hover:bg-circle-success/20 transition-all cursor-pointer"
                   >
-                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    <p className="text-xs font-bold text-circle-success dark:text-circle-dark-success">
                       Khôi phục tất cả các lần
                     </p>
                     <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
@@ -3312,7 +3312,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   <button
                     type="button"
                     onClick={() => executeRestore('all')}
-                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-circle-primary hover:bg-circle-success text-circle-charcoal transition-colors cursor-pointer"
                   >
                     Xác nhận khôi phục
                   </button>

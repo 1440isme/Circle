@@ -34,7 +34,7 @@ export default function WorkspaceError({
         <button
           type="button"
           onClick={reset}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-4 py-2 text-xs font-semibold text-white dark:text-circle-charcoal hover:opacity-90 transition-opacity"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-4 py-2 text-xs font-semibold text-circle-charcoal dark:text-circle-charcoal hover:opacity-90 transition-opacity"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           <span>{t.common.retry}</span>

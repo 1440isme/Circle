@@ -122,7 +122,7 @@ export const CreateCircleModal: React.FC = () => {
 
         {/* Server Error Alert */}
         {serverError && (
-          <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-3 text-xs text-rose-700 dark:text-rose-300">
+          <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-circle-danger dark:border-circle-dark-danger/50 bg-circle-danger dark:bg-circle-dark-danger/30 p-3 text-xs text-circle-danger dark:text-circle-dark-danger">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{serverError}</span>
           </div>
@@ -133,7 +133,7 @@ export const CreateCircleModal: React.FC = () => {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
-                {t.circle.nameLabel} <span className="text-rose-500">*</span>
+                {t.circle.nameLabel} <span className="text-circle-danger">*</span>
               </label>
               <span className="text-[11px] text-circle-slate dark:text-circle-dark-muted">
                 {name.length}/50
@@ -153,12 +153,12 @@ export const CreateCircleModal: React.FC = () => {
               required
               className={`w-full rounded-2xl border py-2.5 px-3.5 text-sm transition-all bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/50 dark:placeholder:text-circle-dark-muted/50 focus:bg-white dark:focus:bg-circle-dark-elevated focus:outline-none focus:ring-2 ${
                 fieldErrors.name
-                  ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-200'
+                  ? 'border-circle-danger focus:border-circle-danger focus:ring-circle-danger'
                   : 'border-circle-hairline dark:border-circle-dark-hairline focus:border-circle-sage focus:ring-circle-primary/20'
               }`}
             />
             {fieldErrors.name ? (
-              <p className="text-[11px] text-rose-600 dark:text-rose-400 pl-1">
+              <p className="text-[11px] text-circle-danger dark:text-circle-dark-danger pl-1">
                 {fieldErrors.name}
               </p>
             ) : null}
@@ -175,7 +175,7 @@ export const CreateCircleModal: React.FC = () => {
               type="button"
               onClick={() => setIsPrivate(!isPrivate)}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                isPrivate ? 'bg-circle-primary' : 'bg-gray-300 dark:bg-gray-700'
+                isPrivate ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-circle-dark-surface'
               }`}
             >
               <span
@@ -221,7 +221,7 @@ export const CreateCircleModal: React.FC = () => {
             <button
               type="submit"
               disabled={createCircleMutation.isPending || !canSubmit}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-6 py-2.5 text-xs font-semibold text-white dark:text-circle-charcoal shadow-sm hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-white transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-6 py-2.5 text-xs font-semibold text-circle-charcoal dark:text-circle-charcoal shadow-sm hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-circle-charcoal transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               {createCircleMutation.isPending && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

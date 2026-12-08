@@ -821,7 +821,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       {(externalError || composerNotice) && (
         <div
           role="alert"
-          className="mb-1 flex items-center justify-between gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 backdrop-blur-md px-3 py-2 text-xs text-rose-600 dark:text-rose-400 animate-in fade-in duration-150 shadow-sm"
+          className="mb-1 flex items-center justify-between gap-2 rounded-xl border border-circle-danger/25 bg-circle-danger/10 backdrop-blur-md px-3 py-2 text-xs text-circle-danger dark:text-circle-dark-danger animate-in fade-in duration-150 shadow-sm"
         >
           <div className="flex items-center gap-2 min-w-0">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -834,7 +834,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               setComposerNotice(null);
             }}
             aria-label={t.common.dismiss}
-            className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-rose-500/15 transition-colors shrink-0"
+            className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-circle-danger/15 transition-colors shrink-0"
           >
             <X className="h-3 w-3" />
           </button>
@@ -843,7 +843,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
       {/* Inline Recall Confirmation Bar */}
       {pendingRecallId && (
-        <div className="mb-1 flex items-center justify-between gap-3 rounded-xl glass border-rose-500/30 px-3 py-2 text-xs shadow-md animate-in fade-in duration-150">
+        <div className="mb-1 flex items-center justify-between gap-3 rounded-xl glass border-circle-danger/30 px-3 py-2 text-xs shadow-md animate-in fade-in duration-150">
           <span className="font-medium text-circle-charcoal dark:text-circle-dark-text">
             {t.chat.recallConfirmInline}
           </span>
@@ -860,7 +860,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               type="button"
               disabled={isRecalling}
               onClick={() => onConfirmRecall?.()}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-circle-danger hover:bg-circle-danger text-white font-bold transition-colors disabled:opacity-50"
             >
               {isRecalling && <Loader2 className="h-3 w-3 animate-spin" />}
               <span>{t.chat.confirmBtn}</span>
@@ -882,13 +882,13 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                   className="w-6 h-6 rounded-md object-cover shrink-0 border border-black/10 dark:border-white/10"
                 />
               ) : preview.kind === 'location' ? (
-                <MapPin className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+                <MapPin className="h-3.5 w-3.5 text-circle-danger shrink-0" />
               ) : preview.kind === 'poll' ? (
                 <BarChart2 className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary shrink-0" />
               ) : preview.kind === 'calendar' ? (
                 <Calendar className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary shrink-0" />
               ) : preview.kind === 'planning' ? (
-                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                <FileSpreadsheet className="h-3.5 w-3.5 text-circle-success shrink-0" />
               ) : preview.kind === 'moment' ? (
                 <Camera className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary shrink-0" />
               ) : preview.kind === 'image' ? (
@@ -924,8 +924,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
       {/* Editing Message Banner (CHT-09) */}
       {editingMessage && (
-        <div className="mb-2 flex items-center justify-between rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 text-xs animate-in fade-in duration-150">
-          <div className="flex items-center gap-2 truncate text-amber-700 dark:text-amber-300">
+        <div className="mb-2 flex items-center justify-between rounded-xl bg-circle-warning/10 border border-circle-warning/20 px-3 py-1.5 text-xs animate-in fade-in duration-150">
+          <div className="flex items-center gap-2 truncate text-circle-warning dark:text-circle-dark-warning">
             <Pencil className="h-3.5 w-3.5 shrink-0" />
             <span className="font-semibold">{t.chat.editingMessage}:</span>
             <span className="text-circle-slate dark:text-circle-dark-muted truncate opacity-85">
@@ -1032,7 +1032,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         {voiceMode === 'recording' ? (
           <>
             <div
-              className="flex-1 flex items-center gap-2.5 rounded-full border border-red-400/50 dark:border-red-500/40 backdrop-blur-md bg-white/95 dark:bg-circle-dark-surface/95 px-3 py-1.5 min-h-[48px] shadow-2xs"
+              className="flex-1 flex items-center gap-2.5 rounded-full border border-circle-danger/50 dark:border-circle-dark-danger/40 backdrop-blur-md bg-white/95 dark:bg-circle-dark-surface/95 px-3 py-1.5 min-h-[48px] shadow-2xs"
               role="status"
               aria-live="polite"
             >
@@ -1041,13 +1041,13 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                 onClick={() => stopVoiceRecording('cancel')}
                 aria-label={t.chat.voiceCancelRecording}
                 title={t.chat.voiceCancelRecording}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-red-500 hover:bg-red-500/10 transition-colors shrink-0 cursor-pointer active:scale-95"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger hover:bg-circle-danger/10 transition-colors shrink-0 cursor-pointer active:scale-95"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-500 animate-pulse" />
+                <span className="h-2.5 w-2.5 rounded-full bg-circle-danger animate-pulse" />
                 <span className="text-xs sm:text-sm font-semibold tabular-nums text-circle-charcoal dark:text-circle-dark-text">
                   {formatVoiceDuration(recordingSeconds)}
                 </span>
@@ -1058,7 +1058,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                   <span
                     key={idx}
                     style={{ height: `${Math.max(5, Math.round(level * 0.24))}px` }}
-                    className="flex-1 rounded-full bg-red-500/75 dark:bg-red-400/80 transition-all duration-75"
+                    className="flex-1 rounded-full bg-circle-danger/75 dark:bg-circle-dark-danger/80 transition-all duration-75"
                   />
                 ))}
               </div>
@@ -1098,7 +1098,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                 disabled={isSubmitting || isUploading}
                 aria-label={t.chat.voiceCancelRecording}
                 title={t.chat.voiceCancelRecording}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-red-500 hover:bg-red-500/10 transition-colors shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger hover:bg-circle-danger/10 transition-colors shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -1145,7 +1145,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               onClick={() => setIsPlusMenuOpen(!isPlusMenuOpen)}
               className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all shrink-0 active:scale-95 ${
                 isPlusMenuOpen
-                  ? 'border-circle-primary bg-circle-primary text-white shadow-2xs'
+                  ? 'border-circle-primary bg-circle-primary text-circle-charcoal shadow-2xs'
                   : 'border-transparent bg-white/60 dark:bg-circle-dark-surface/60 text-circle-slate dark:text-circle-dark-muted hover:text-circle-primary dark:hover:text-circle-dark-primary hover:border-circle-primary hover:bg-circle-primary/10'
               }`}
               title={t.chat.attachFile}
@@ -1274,7 +1274,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           disabled={(content.trim() || attachedFile) ? (isSubmitting || isUploading) : false}
           className={`flex h-12 w-12 items-center justify-center rounded-full shrink-0 transition-all active:scale-95 cursor-pointer ${
             editingMessage
-              ? 'bg-amber-600 text-white shadow-sm hover:bg-amber-700'
+              ? 'bg-circle-warning text-white shadow-sm hover:bg-circle-warning'
               : content.trim() || attachedFile
               ? 'chat-composer-send-btn-active shadow-sm'
               : 'backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 border border-circle-hairline dark:border-circle-dark-hairline shadow-2xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas'

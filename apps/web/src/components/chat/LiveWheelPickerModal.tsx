@@ -442,7 +442,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                       <button
                         type="button"
                         onClick={saveEditTitle}
-                        className="p-1 rounded-md bg-circle-primary text-white cursor-pointer"
+                        className="p-1 rounded-md bg-circle-primary text-circle-charcoal cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" />
                       </button>
@@ -467,7 +467,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                     <button
                       type="button"
                       onClick={handleDeleteCurrentWheel}
-                      className="p-1.5 rounded-lg text-circle-slate dark:text-circle-dark-muted hover:text-rose-500 hover:bg-rose-500/10 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger hover:bg-circle-danger/10 dark:hover:bg-circle-danger/20 transition-colors cursor-pointer"
                       title={t.luckyWheel.confirmDeleteTitle}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -481,7 +481,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                     <span className="font-medium">{t.luckyWheel.optionsListTitle}</span>
                     <span
                       className={`font-semibold ${
-                        activeParsedOptions.length < 2 ? 'text-amber-500' : 'text-circle-primary'
+                        activeParsedOptions.length < 2 ? 'text-circle-warning' : 'text-circle-primary'
                       }`}
                     >
                       {t.luckyWheel.optionsCount.replace('{count}', String(activeParsedOptions.length))}
@@ -557,7 +557,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
             type="button"
             onClick={handleDeleteAllWheels}
             disabled={wheels.length === 0 || deleteAllMutation.isPending}
-            className="flex items-center gap-1 text-rose-500 hover:text-rose-600 font-semibold disabled:opacity-40 transition-colors cursor-pointer"
+            className="flex items-center gap-1 text-circle-danger hover:text-circle-danger font-semibold disabled:opacity-40 transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{t.luckyWheel.deleteAllWheels}</span>
@@ -583,7 +583,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
             type="button"
             onClick={handleCreateStage}
             disabled={wheels.length === 0 || createStageMutation.isPending}
-            className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+            className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
           >
             {createStageMutation.isPending ? (
               <Loader2 className="w-4 h-4 animate-spin" />

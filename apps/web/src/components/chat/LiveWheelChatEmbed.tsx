@@ -174,7 +174,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
               type="button"
               onClick={handleJoin}
               disabled={joinMutation.isPending}
-              className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-circle-primary px-4 py-2 text-xs font-semibold text-circle-charcoal transition-colors hover:bg-circle-sage hover:text-white active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+              className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-circle-primary px-4 py-2 text-xs font-semibold text-circle-charcoal transition-colors hover:bg-circle-sage hover:text-circle-charcoal active:scale-[0.99] disabled:opacity-60 cursor-pointer"
             >
               <Compass className="h-4 w-4" />
               <span>{getUiExt(locale).joinWheel}</span>

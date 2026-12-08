@@ -1326,7 +1326,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl border shadow-sm font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer shrink-0 ${
                 activeTab === 'viewers' && !isPanelCollapsed
-                  ? 'bg-circle-primary text-white border-circle-primary shadow-md'
+                  ? 'bg-circle-primary text-circle-charcoal border-circle-primary shadow-md'
                   : 'bg-white/92 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text'
               }`}
               title={getUiExt(locale).liveViewers}
@@ -1368,7 +1368,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                 type="button"
                 onClick={handleSpinAll}
                 disabled={isAnySpinning || liveSpinMutation.isPending}
-                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-xs sm:text-sm shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer shrink-0"
               >
                 <RotateCw className={`w-4 h-4 ${isAnySpinning ? 'animate-spin' : ''}`} />
                 <span>{t.luckyWheel.spinAll}</span>
@@ -1389,7 +1389,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   }}
                   className={`inline-flex items-center justify-center w-9 h-9 rounded-full backdrop-blur-xl border shadow-sm transition-all active:scale-95 cursor-pointer shrink-0 ${
                     isMoreMenuOpen
-                      ? 'bg-circle-primary text-white border-circle-primary shadow-md'
+                      ? 'bg-circle-primary text-circle-charcoal border-circle-primary shadow-md'
                       : 'bg-white/92 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text'
                   }`}
                   title={getUiExt(locale).stageSettings}
@@ -1421,7 +1421,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                             currentSoundEnabled
                               ? 'bg-circle-primary/10 text-circle-primary dark:text-circle-dark-primary'
-                              : 'bg-slate-100 dark:bg-white/5 text-circle-slate dark:text-circle-dark-muted'
+                              : 'bg-circle-surface dark:bg-white/5 text-circle-slate dark:text-circle-dark-muted'
                           }`}
                         >
                           {currentSoundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -1441,7 +1441,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       {/* Toggle Switch */}
                       <div
                         className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors shrink-0 ${
-                          currentSoundEnabled ? 'bg-circle-primary' : 'bg-slate-300 dark:bg-white/20'
+                          currentSoundEnabled ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-white/20'
                         }`}
                       >
                         <div
@@ -1465,8 +1465,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                             allowMembersToEdit
-                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              ? 'bg-circle-success/15 text-circle-success dark:text-circle-dark-success'
+                              : 'bg-circle-warning/15 text-circle-warning dark:text-circle-dark-warning'
                           }`}
                         >
                           {allowMembersToEdit ? <LockOpen className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
@@ -1486,7 +1486,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       {/* Toggle Switch */}
                       <div
                         className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors shrink-0 ${
-                          allowMembersToEdit ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-white/20'
+                          allowMembersToEdit ? 'bg-circle-primary' : 'bg-circle-hairline dark:bg-white/20'
                         }`}
                       >
                         <div
@@ -1505,7 +1505,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                 type="button"
                 onClick={() => setConfirmLeaveModalOpen(true)}
                 disabled={closeLiveMutation.isPending}
-                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 shadow-sm font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full backdrop-blur-xl bg-circle-danger/10 hover:bg-circle-danger/20 text-circle-danger dark:text-circle-dark-danger border border-circle-danger/20 shadow-sm font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer shrink-0"
                 title={getUiExt(locale).closeStageShareResults}
               >
                 <X className="w-4 h-4" />
@@ -1534,7 +1534,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                 <button
                   type="button"
                   onClick={handleAddDefaultWheel}
-                  className="inline-flex items-center gap-1.5 px-5 h-9 text-xs sm:text-sm font-bold rounded-full bg-circle-primary hover:bg-circle-sage text-white shadow-sm transition-all active:scale-95 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 h-9 text-xs sm:text-sm font-bold rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal shadow-sm transition-all active:scale-95 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{t.luckyWheel.createWheel}</span>
@@ -1554,7 +1554,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       }}
                       className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
                         activeWheelId === liveWheels[0]!.wheelId
-                          ? 'bg-circle-primary border-circle-primary text-white shadow-xs'
+                          ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
                           : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
                       }`}
                       title={liveWheels[0]!.wheelTitle}
@@ -1600,7 +1600,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                             }}
                             className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
                               activeWheelId === wheel.wheelId
-                                ? 'bg-circle-primary border-circle-primary text-white shadow-xs'
+                                ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
                                 : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
                             }`}
                             title={wheel.wheelTitle}
@@ -1650,7 +1650,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                               }}
                               className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
                                 activeWheelId === wheel.wheelId
-                                  ? 'bg-circle-primary border-circle-primary text-white shadow-xs'
+                                  ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
                                   : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
                               }`}
                               title={wheel.wheelTitle}
@@ -1689,7 +1689,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           }}
                           className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
                             activeWheelId === liveWheels[2]!.wheelId
-                              ? 'bg-circle-primary border-circle-primary text-white shadow-xs'
+                              ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
                               : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
                           }`}
                           title={liveWheels[2]!.wheelTitle}
@@ -1737,7 +1737,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                             }}
                             className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
                               activeWheelId === wheel.wheelId
-                                ? 'bg-circle-primary border-circle-primary text-white shadow-xs'
+                                ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
                                 : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
                             }`}
                             title={wheel.wheelTitle}
@@ -1799,7 +1799,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       }}
                       className={`flex items-center justify-center w-28 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-circle-primary text-white shadow-xs font-bold'
+                          ? 'bg-circle-primary text-circle-charcoal shadow-xs font-bold'
                           : 'bg-circle-wash/60 dark:bg-circle-dark-wash/40 text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-charcoal dark:hover:text-circle-dark-text'
                       }`}
                       title={wheel.wheelTitle}
@@ -1840,7 +1840,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   onClick={() => setActiveTab('viewers')}
                   className={`flex items-center justify-center gap-1.5 min-w-24 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                     activeTab === 'viewers'
-                      ? 'bg-circle-primary text-white shadow-xs font-bold'
+                      ? 'bg-circle-primary text-circle-charcoal shadow-xs font-bold'
                       : 'bg-circle-wash/60 dark:bg-circle-dark-wash/40 text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-charcoal dark:hover:text-circle-dark-text'
                   }`}
                 >
@@ -1863,7 +1863,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                 <div className="flex-1 min-h-0 flex flex-col pt-4 gap-3">
                   <div className="flex items-center justify-between pb-2 border-b border-circle-hairline dark:border-circle-dark-hairline shrink-0">
                     <div className="flex items-center gap-2">
-                      <Trophy className="w-4 h-4 text-amber-500" />
+                      <Trophy className="w-4 h-4 text-circle-warning" />
                       <span className="font-bold text-sm text-circle-charcoal dark:text-circle-dark-text truncate">
                         {t.luckyWheel.resultsHistoryTitle}
                       </span>
@@ -1910,9 +1910,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       aria-label={t.luckyWheel.shareResultsToChat}
                     >
                       {shareSuccess ? (
-                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        <Check className="w-4 h-4 text-circle-success dark:text-circle-dark-success" />
                       ) : (
-                        <Share2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        <Share2 className="w-4 h-4 text-circle-success dark:text-circle-dark-success" />
                       )}
                     </button>
 
@@ -1921,11 +1921,11 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       type="button"
                       onClick={handleClearResults}
                       disabled={resultLinesCount === 0}
-                      className="flex items-center justify-center py-2 px-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-rose-500/10 dark:hover:bg-rose-950/20 hover:border-rose-300 dark:hover:border-rose-900/40 text-circle-charcoal dark:text-circle-dark-text disabled:opacity-40 transition-all active:scale-95 cursor-pointer"
+                      className="flex items-center justify-center py-2 px-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-danger/10 dark:hover:bg-circle-danger/20 hover:border-circle-danger dark:hover:border-circle-danger/40 text-circle-charcoal dark:text-circle-dark-text disabled:opacity-40 transition-all active:scale-95 cursor-pointer"
                       title={t.luckyWheel.clearResults}
                       aria-label={t.luckyWheel.clearResults}
                     >
-                      <Trash2 className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                      <Trash2 className="w-4 h-4 text-circle-danger dark:text-circle-dark-danger" />
                     </button>
                   </div>
 
@@ -1935,7 +1935,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       type="button"
                       onClick={handleDeleteAllWheels}
                       disabled={isAnySpinning || wheels.length === 0 || !canEdit}
-                      className="flex items-center gap-1 text-rose-500 hover:text-rose-600 font-semibold disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                      className="flex items-center gap-1 text-circle-danger hover:text-circle-danger font-semibold disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
                       title={!canEdit ? (t.luckyWheel.viewOnlyDesc || 'Chỉ chủ phòng mới có quyền xóa') : t.luckyWheel.deleteAllWheels}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1982,7 +1982,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                                   variant="user"
                                   className="border border-circle-hairline dark:border-circle-dark-hairline"
                                 />
-                                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-circle-dark-surface" />
+                                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-circle-primary border-2 border-white dark:border-circle-dark-surface" />
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
@@ -1995,14 +1995,14 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                <p className="text-[10px] text-circle-success dark:text-circle-dark-success font-medium">
                                   {getUiExt(locale).watching}
                                 </p>
                               </div>
                             </div>
 
                             {isCreator && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-circle-warning/15 text-circle-warning dark:text-circle-dark-warning border border-circle-warning/30 shrink-0">
                                 {getUiExt(locale).host}
                               </span>
                             )}
@@ -2018,7 +2018,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       type="button"
                       onClick={handleDeleteAllWheels}
                       disabled={isAnySpinning || wheels.length === 0 || !canEdit}
-                      className="flex items-center gap-1 text-rose-500 hover:text-rose-600 font-semibold disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                      className="flex items-center gap-1 text-circle-danger hover:text-circle-danger font-semibold disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
                       title={!canEdit ? (t.luckyWheel.viewOnlyDesc || 'Chỉ chủ phòng mới có quyền xóa') : t.luckyWheel.deleteAllWheels}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -2049,7 +2049,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                             type="button"
                             onClick={saveEditTitle}
                             disabled={isAnySpinning || !canEdit}
-                            className="p-1 rounded-md bg-circle-primary hover:bg-circle-sage text-white disabled:opacity-50 cursor-pointer shrink-0"
+                            className="p-1 rounded-md bg-circle-primary hover:bg-circle-sage text-circle-charcoal disabled:opacity-50 cursor-pointer shrink-0"
                           >
                             <Check className="w-4 h-4" />
                           </button>
@@ -2083,7 +2083,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                             }
                           }}
                           disabled={isAnySpinning}
-                          className="p-1.5 rounded-lg text-circle-slate dark:text-circle-dark-muted hover:text-rose-500 hover:bg-rose-500/10 dark:hover:bg-rose-950/20 disabled:opacity-30 transition-colors cursor-pointer shrink-0"
+                          className="p-1.5 rounded-lg text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger hover:bg-circle-danger/10 dark:hover:bg-circle-danger/20 disabled:opacity-30 transition-colors cursor-pointer shrink-0"
                           title={t.luckyWheel.confirmDeleteTitle}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -2093,13 +2093,13 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
                     {/* Banner hiển thị quyền chỉnh sửa */}
                     {!canEdit ? (
-                      <div className="flex items-center gap-2 p-2 px-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-medium shrink-0 animate-fadeIn">
-                        <Lock className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                      <div className="flex items-center gap-2 p-2 px-3 rounded-xl bg-circle-warning/10 border border-circle-warning/20 text-circle-warning dark:text-circle-dark-warning text-xs font-medium shrink-0 animate-fadeIn">
+                        <Lock className="w-3.5 h-3.5 shrink-0 text-circle-warning dark:text-circle-dark-warning" />
                         <span className="truncate">{t.luckyWheel.viewOnlyDesc || 'Chế độ chỉ xem — Chỉ chủ phòng mới có quyền chỉnh sửa'}</span>
                       </div>
                     ) : !isHost ? (
-                      <div className="flex items-center gap-2 p-2 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs font-medium shrink-0 animate-fadeIn">
-                        <LockOpen className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <div className="flex items-center gap-2 p-2 px-3 rounded-xl bg-circle-success/10 border border-circle-success/20 text-circle-success dark:text-circle-dark-success text-xs font-medium shrink-0 animate-fadeIn">
+                        <LockOpen className="w-3.5 h-3.5 shrink-0 text-circle-success dark:text-circle-dark-success" />
                         <span className="truncate">{t.luckyWheel.collabEditDesc || 'Chế độ cùng sửa — Chủ phòng đã cho phép bạn chỉnh sửa'}</span>
                       </div>
                     ) : null}
@@ -2110,7 +2110,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                         <span className="font-medium">{t.luckyWheel.optionsListTitle}</span>
                         <span
                           className={`font-semibold ${
-                            activeParsedOptions.length < 1 ? 'text-amber-500' : 'text-circle-primary dark:text-circle-dark-primary'
+                            activeParsedOptions.length < 1 ? 'text-circle-warning' : 'text-circle-primary dark:text-circle-dark-primary'
                           }`}
                         >
                           {t.luckyWheel.optionsCount.replace(
@@ -2207,7 +2207,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                         type="button"
                         onClick={handleDeleteAllWheels}
                         disabled={isAnySpinning || wheels.length === 0 || !canEdit}
-                        className="flex items-center gap-1 text-rose-500 hover:text-rose-600 font-semibold disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                        className="flex items-center gap-1 text-circle-danger hover:text-circle-danger font-semibold disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
                         title={!canEdit ? (t.luckyWheel.viewOnlyDesc || 'Chỉ chủ phòng mới có quyền xóa') : t.luckyWheel.deleteAllWheels}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -2290,7 +2290,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   <button
                     type="button"
                     onClick={handleDismissCombinedResultsModal}
-                    className="w-full py-2.5 px-6 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-white font-semibold text-sm shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-2.5 px-6 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal font-semibold text-sm shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                     <span>{t.luckyWheel.close}</span>
@@ -2306,7 +2306,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           combinedResultsModal[0]!.resultIndex,
                         )
                       }
-                      className="w-full py-2 px-4 rounded-full text-xs font-semibold text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      className="w-full py-2 px-4 rounded-full text-xs font-semibold text-circle-danger hover:text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{t.luckyWheel.removeResult}</span>
@@ -2337,7 +2337,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                         <button
                           type="button"
                           onClick={() => handleRemoveResult(item.wheelId, item.result, item.resultIndex)}
-                          className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 transition-all shrink-0 active:scale-95 cursor-pointer"
+                          className="p-2 rounded-xl text-circle-slate hover:text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/30 border border-transparent hover:border-circle-danger dark:hover:border-circle-danger/40 transition-all shrink-0 active:scale-95 cursor-pointer"
                           title={t.luckyWheel.removeResult}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -2351,7 +2351,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   <button
                     type="button"
                     onClick={handleDismissCombinedResultsModal}
-                    className="w-full py-3 px-6 rounded-2xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-sm shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 px-6 rounded-2xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-sm shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                     <span>{t.luckyWheel.close}</span>
@@ -2360,7 +2360,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     <button
                       type="button"
                       onClick={handleRemoveAllBatchResults}
-                      className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-circle-danger hover:text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{t.luckyWheel.removeAllResults}</span>
@@ -2384,7 +2384,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-circle-warning/15 text-circle-warning dark:text-circle-dark-warning flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -2410,7 +2410,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       await handleCloseStage(true);
                     }}
                     disabled={closeLiveMutation.isPending}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-circle-danger hover:bg-circle-danger text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
                   >
                     {getUiExt(locale).closeStage}
                   </button>
@@ -2418,7 +2418,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     type="button"
                     onClick={handleTransferHostAndLeave}
                     disabled={leaveLiveMutation.isPending}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-circle-primary hover:bg-circle-sage text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
                   >
                     {getUiExt(locale).keepOpenTransfer}
                   </button>
@@ -2428,7 +2428,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                   type="button"
                   onClick={handleConfirmLeaveAsSpectator}
                   disabled={leaveLiveMutation.isPending}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-circle-danger hover:bg-circle-danger text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
                 >
                   {getUiExt(locale).leave}
                 </button>

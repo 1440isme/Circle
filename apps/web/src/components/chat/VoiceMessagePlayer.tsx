@@ -263,10 +263,10 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
         title={isPlaying ? t.chat.voicePauseAction : t.chat.voicePlayAction}
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer ${
           isPreview
-            ? 'bg-circle-primary text-white hover:bg-circle-sage shadow-xs'
+            ? 'bg-circle-primary text-circle-charcoal hover:bg-circle-sage shadow-xs'
             : isSenderMe
             ? 'bg-black/15 hover:bg-black/25 dark:bg-white/20 dark:hover:bg-white/30 text-current'
-            : 'bg-circle-primary text-white hover:bg-circle-sage shadow-xs'
+            : 'bg-circle-primary text-circle-charcoal hover:bg-circle-sage shadow-xs'
         }`}
       >
         {isLoading ? (
