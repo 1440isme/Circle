@@ -9988,7 +9988,7 @@
   - **Resolution / Fix:** Two-phase assignment (negative parking indices, then finals) with a regression test asserting the exact update sequence; handler now derives ids from `selectedSheet.columns`.
 - **Commit:** `1417917`
 - **PR:** Pending
-## AI-0305
+## AI-0313
 
 - **Date:** 2026-12-08
 - **Actor:** Muse (Muse Spark 1.3)
@@ -9998,12 +9998,12 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `1c2e7b9`
 - **PR:** #253
 
 ---
 
-## AI-0306: Poll share retry after partial failure — PR #254 review fix (#244)
+## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
 
 - **Date:** 2026-12-08 20:15:00
 - **Developer:** Trương Công Bình
@@ -10025,12 +10025,12 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `f796ab3`
 - **PR:** #254
 
 ---
 
-## AI-0307: Column reorder transactional validation — PR #255 review fix (#246)
+## AI-0315: Column reorder transactional validation — PR #255 review fix (#246)
 
 - **Date:** 2026-12-08 20:35:00
 - **Developer:** Trương Công Bình
@@ -10049,5 +10049,5 @@
 - **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `c1740fd`
 - **PR:** #255
