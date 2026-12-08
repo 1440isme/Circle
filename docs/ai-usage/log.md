@@ -9949,7 +9949,7 @@
   - **Resolution / Fix:** Restored the file from git and redid the move by exact line range with unique anchors; verified section order (Question → Toggles → Options → Deadline) afterwards.
 - **Commit:** `868aae5`
 - **PR:** Pending
-## AI-0305
+## AI-0313
 
 - **Date:** 2026-12-08
 - **Actor:** Muse (Muse Spark 1.3)
@@ -9959,12 +9959,12 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `1c2e7b9`
 - **PR:** #253
 
 ---
 
-## AI-0306: Poll share retry after partial failure — PR #254 review fix (#244)
+## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
 
 - **Date:** 2026-12-08 20:15:00
 - **Developer:** Trương Công Bình
@@ -9986,5 +9986,5 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
+- **Commit:** `f796ab3`
 - **PR:** #254
