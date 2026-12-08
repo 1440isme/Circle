@@ -662,7 +662,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                                 title={t.moments.viewReactions}
                                 aria-label={t.moments.viewReactions}
                               >
-                                <div className="flex items-center -space-x-2 overflow-hidden py-0.5">
+                                <div className="flex items-center -space-x-2 pr-1.5 pb-1 pt-0.5">
                                   {moment.reactions.slice(0, 5).map((r, idx) => (
                                     <div
                                       key={r.id || idx}
