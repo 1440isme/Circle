@@ -52,6 +52,8 @@ jobs:
       - run: npm run build -w @circle/shared
       - run: npx prisma generate --schema=apps/backend/prisma/schema.prisma
       - run: npm test -w @circle/shared
+      - name: Run Web Circle sync regression tests
+        run: node --test apps/web/src/lib/circle-sync.test.cjs
       - name: Run Backend Jest suite with coverage
         run: npm test -w @circle/backend -- --runInBand --coverage --coverageReporters=text-summary --coverageReporters=html
       - name: Upload coverage artifact
