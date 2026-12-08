@@ -19,6 +19,7 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
+  Check,
   AlertCircle,
   Sparkles,
 } from 'lucide-react-native';
@@ -46,6 +47,8 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  // Issue #251: explicit consent, unchecked by default — same rule as web.
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -57,7 +60,7 @@ export default function RegisterScreen() {
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const passwordReqs = checkPasswordRequirements(password);
   const isPasswordMatching = password.length > 0 && password === confirmPassword;
-  const isStep3Valid = passwordReqs.isValid && isPasswordMatching;
+  const isStep3Valid = passwordReqs.isValid && isPasswordMatching && agreeTerms;
 
   const handleNextStep = () => {
     setApiError(null);
@@ -403,10 +406,29 @@ export default function RegisterScreen() {
                 showMatch={true}
               />
 
-              {/* Terms notice */}
-              <Text style={[styles.termsText, { color: colors.subtle }]}>
-                {t.auth.termsAgreement}
-              </Text>
+              {/* Terms consent checkbox (issue #251, parity with web) */}
+              <TouchableOpacity
+                onPress={() => setAgreeTerms((prev) => !prev)}
+                activeOpacity={0.7}
+                style={styles.termsRow}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: agreeTerms }}
+              >
+                <View
+                  style={[
+                    styles.termsCheckbox,
+                    {
+                      borderColor: agreeTerms ? colors.primary : colors.hairline,
+                      backgroundColor: agreeTerms ? colors.primary : 'transparent',
+                    },
+                  ]}
+                >
+                  {agreeTerms && <Check size={13} color={colors.onPrimary} />}
+                </View>
+                <Text style={[styles.termsText, { color: colors.subtle, flex: 1, marginTop: 0 }]}>
+                  {t.auth.termsAgreement}
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
         </AuthCard>
@@ -598,6 +620,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginTop: 14,
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginTop: 14,
+  },
+  termsCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
   },
   bottomBar: {
     paddingHorizontal: 24,

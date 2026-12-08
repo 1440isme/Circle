@@ -1,0 +1,1 @@
+{"description":"Play Integrity (Android) and App Attest (iOS) proofs for CIRCLE mobile app attestation (issue #251).","main":"src/index.ts","name":"expo-app-attestation","peerDependencies":{"expo":"*","react":"*","react-native":"*"},"private":true,"types":"src/index.ts","version":"1.0.0"}

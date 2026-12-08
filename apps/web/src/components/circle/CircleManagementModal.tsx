@@ -33,6 +33,7 @@ import {
   Phone,
   Video,
   Shield,
+  ShieldCheck,
   Bot,
   Keyboard,
   UserMinus,
@@ -1284,6 +1285,11 @@ export const CircleManagementModal: React.FC = () => {
                                   <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline">
                                     <Crown className="h-3 w-3 text-circle-slate dark:text-circle-dark-muted" />
                                     <span>{t.circle.memberRoleOwner}</span>
+                                  </span>
+                                ) : m.role === MemberRole.ADMIN ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline">
+                                    <ShieldCheck className="h-3 w-3 text-circle-slate dark:text-circle-dark-muted" />
+                                    <span>{t.circle.memberRoleAdmin}</span>
                                   </span>
                                 ) : (
                                   <span className="rounded-full px-2.5 py-1 text-xs font-medium bg-circle-canvas dark:bg-circle-dark-canvas text-circle-slate dark:text-circle-dark-muted border border-circle-hairline dark:border-circle-dark-hairline">

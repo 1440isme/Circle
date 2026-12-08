@@ -30,6 +30,10 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthResponseData, AuthTokens, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
 import { Locale, locales } from '@circle/shared';
 import { TurnstileService } from './turnstile.service';
+import {
+  AttestationService,
+  type MobileAttestationInput,
+} from './attestation/attestation.service';
 import { markUserRevoked } from './strategies/jwt.strategy';
 
 @Injectable()
@@ -43,7 +47,38 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly turnstileService: TurnstileService,
+    private readonly attestationService: AttestationService,
   ) {}
+
+  /**
+   * Bot protection for the public auth endpoints (issue #251, PR #260
+   * review fix). Web requests must pass Turnstile. A mobile request is
+   * exempt ONLY when it carries a server-verified app attestation
+   * (Play Integrity / App Attest) bound to a single-use challenge — the
+   * self-declared `x-client-platform` header on its own proves nothing
+   * and never skips the check.
+   */
+  private async assertBotProtection(params: {
+    turnstileToken?: string;
+    ipAddress?: string;
+    clientPlatform?: string;
+    attestation?: MobileAttestationInput;
+    t: (typeof locales)['vi'];
+  }): Promise<void> {
+    if (!this.turnstileService.isEnabled()) {
+      return;
+    }
+    if (params.clientPlatform === 'mobile' && params.attestation) {
+      const verified = await this.attestationService.verifyMobileAttestation(params.attestation);
+      if (verified) {
+        return;
+      }
+    }
+    const isHuman = await this.turnstileService.validateToken(params.turnstileToken, params.ipAddress);
+    if (!isHuman) {
+      throw new BadRequestException(params.t.auth.turnstileFailed);
+    }
+  }
 
   /**
    * Hashes a password using Bcrypt with cost 12.
@@ -164,18 +199,21 @@ export class AuthService {
     _userAgent?: string,
     ipAddress?: string,
     locale: Locale = 'vi',
+    clientPlatform?: string,
+    attestation?: MobileAttestationInput,
   ): Promise<AuthResponseData> {
     const t = locales[locale] || locales.vi;
     if (!this.mailService.isConfigured()) {
       throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
     }
 
-    if (this.turnstileService.isEnabled()) {
-      const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
-      if (!isHuman) {
-        throw new BadRequestException(t.auth.turnstileFailed);
-      }
-    }
+    await this.assertBotProtection({
+      turnstileToken: dto.turnstileToken,
+      ipAddress,
+      clientPlatform,
+      attestation,
+      t,
+    });
 
     const existingUser = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
@@ -240,7 +278,7 @@ export class AuthService {
   /**
    * US-AUTH-002: Login with email & password, issuance of Dual-token JWT.
    */
-  login(dto: LoginDto, userAgent?: string, ipAddress?: string, locale?: Locale): Promise<AuthResponseData>;
+  login(dto: LoginDto, userAgent?: string, ipAddress?: string, locale?: Locale, mode?: undefined, clientPlatform?: string, attestation?: MobileAttestationInput): Promise<AuthResponseData>;
   login(dto: LoginDto, userAgent: string | undefined, ipAddress: string | undefined, locale: Locale, mode: 'web'):
     Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }>;
   async login(
@@ -249,6 +287,8 @@ export class AuthService {
     ipAddress?: string,
     locale: Locale = 'vi',
     mode?: 'web',
+    clientPlatform?: string,
+    attestation?: MobileAttestationInput,
   ): Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }> {
     const t = locales[locale] || locales.vi;
 
@@ -262,12 +302,13 @@ export class AuthService {
       if (attempts > 12) throw new HttpException(t.admin.limited, HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    if (this.turnstileService.isEnabled()) {
-      const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
-      if (!isHuman) {
-        throw new BadRequestException(t.auth.turnstileFailed);
-      }
-    }
+    await this.assertBotProtection({
+      turnstileToken: dto.turnstileToken,
+      ipAddress,
+      clientPlatform,
+      attestation,
+      t,
+    });
 
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
@@ -511,18 +552,20 @@ export class AuthService {
   async forgotPassword(
     dto: ForgotPasswordDto,
     locale: Locale = 'vi',
+    clientPlatform?: string,
+    attestation?: MobileAttestationInput,
   ): Promise<{ message: string }> {
     const t = locales[locale] || locales.vi;
     if (!this.mailService.isConfigured()) {
       throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
     }
 
-    if (this.turnstileService.isEnabled()) {
-      const isHuman = await this.turnstileService.validateToken(dto.turnstileToken);
-      if (!isHuman) {
-        throw new BadRequestException(t.auth.turnstileFailed);
-      }
-    }
+    await this.assertBotProtection({
+      turnstileToken: dto.turnstileToken,
+      clientPlatform,
+      attestation,
+      t,
+    });
 
     const email = dto.email.toLowerCase();
     const user = await this.prisma.user.findUnique({

@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { TurnstileService } from './turnstile.service';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
+import { AttestationService } from './attestation/attestation.service';
 import { MailService } from '../mail/mail.service';
 import { GlobalRole } from '@circle/types';
 
@@ -35,6 +36,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
   let jwtService: any;
   let configService: any;
   let turnstileService: any;
+  let attestationService: any;
 
   const mockUser = {
     id: 'user-cuid-1',
@@ -124,6 +126,11 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       validateToken: jest.fn().mockResolvedValue(true),
     };
 
+    attestationService = {
+      verifyMobileAttestation: jest.fn().mockResolvedValue(false),
+      issueChallenge: jest.fn().mockResolvedValue({ nonce: 'test-nonce' }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -133,6 +140,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         { provide: JwtService, useValue: jwtService },
         { provide: ConfigService, useValue: configService },
         { provide: TurnstileService, useValue: turnstileService },
+        { provide: AttestationService, useValue: attestationService },
       ],
     }).compile();
 
@@ -920,6 +928,78 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       const result = await service.register(dto as any, undefined, '127.0.0.1', 'vi');
       expect(result).toBeDefined();
       expect(turnstileService.validateToken).toHaveBeenCalledWith('valid-turnstile-token', '127.0.0.1');
+    });
+
+    it('TC-AUTH-TURNSTILE-003 (issue #251, PR #260 review): a self-declared mobile header alone does NOT skip Turnstile', async () => {
+      turnstileService.isEnabled.mockReturnValue(true);
+      turnstileService.validateToken.mockResolvedValue(false);
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      const dto = {
+        email: 'spoofed@example.com',
+        password: 'Pass' + 'word123!',
+        displayName: 'Spoofed User',
+      };
+
+      // The x-client-platform header is a client claim: without a
+      // verified attestation the request must face Turnstile like web.
+      await expect(
+        service.register(dto as any, undefined, '127.0.0.1', 'vi', 'mobile'),
+      ).rejects.toThrow(BadRequestException);
+      expect(attestationService.verifyMobileAttestation).not.toHaveBeenCalled();
+      expect(turnstileService.validateToken).toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('TC-AUTH-TURNSTILE-004 (issue #251): mobile with a verified attestation skips Turnstile', async () => {
+      turnstileService.isEnabled.mockReturnValue(true);
+      turnstileService.validateToken.mockResolvedValue(false);
+      attestationService.verifyMobileAttestation.mockResolvedValue(true);
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({ ...mockUser, isActivated: false });
+
+      const dto = {
+        email: 'mobile@example.com',
+        password: 'Pass' + 'word123!',
+        displayName: 'Mobile User',
+      };
+      const attestation = {
+        platform: 'mobile',
+        token: 'integrity-token',
+        nonce: 'server-nonce',
+        kind: 'play-integrity',
+      };
+
+      const result = await service.register(dto as any, undefined, '127.0.0.1', 'vi', 'mobile', attestation);
+      expect(result).toBeDefined();
+      expect(attestationService.verifyMobileAttestation).toHaveBeenCalledWith(attestation);
+      expect(turnstileService.validateToken).not.toHaveBeenCalled();
+    });
+
+    it('TC-AUTH-TURNSTILE-005 (issue #251): mobile with an attestation that fails verification falls back to Turnstile', async () => {
+      turnstileService.isEnabled.mockReturnValue(true);
+      turnstileService.validateToken.mockResolvedValue(false);
+      attestationService.verifyMobileAttestation.mockResolvedValue(false);
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      const dto = {
+        email: 'forged@example.com',
+        password: 'Pass' + 'word123!',
+        displayName: 'Forged User',
+      };
+      const attestation = {
+        platform: 'mobile',
+        token: 'forged-token',
+        nonce: 'server-nonce',
+        kind: 'play-integrity',
+      };
+
+      await expect(
+        service.register(dto as any, undefined, '127.0.0.1', 'vi', 'mobile', attestation),
+      ).rejects.toThrow(BadRequestException);
+      expect(attestationService.verifyMobileAttestation).toHaveBeenCalledWith(attestation);
+      expect(turnstileService.validateToken).toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
     });
   });
 

@@ -9,6 +9,8 @@ import {
   clearAuthTokens,
 } from './storage';
 import { useLanguageStore } from '../stores/language.store';
+import { getMobileAttestationHeaders, resetAppAttestState } from './attestation';
+import { isAttestedAuthPath } from './attestation-headers';
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 
@@ -239,7 +241,23 @@ export async function mobileApiRequest<T>(
     'Content-Type': 'application/json',
     'x-circle-locale': currentLocale,
     'Accept-Language': currentLocale,
+    // Issue #251: identifies the native client. On its own this header
+    // proves nothing and exempts nothing — the public auth endpoints
+    // additionally require the verified attestation headers attached
+    // below (PR #260 review).
+    'x-client-platform': 'mobile',
   };
+
+  // App attestation (issue #251): public auth requests carry a platform
+  // proof bound to a single-use backend challenge, which is what the
+  // backend verifies instead of trusting the platform header.
+  let attestationKind: string | undefined;
+  const requestMethod = String((options as RequestInit).method ?? 'GET').toUpperCase();
+  if (requestMethod === 'POST' && isAttestedAuthPath(endpoint)) {
+    const attestationHeaders = await getMobileAttestationHeaders();
+    Object.assign(defaultHeaders, attestationHeaders);
+    attestationKind = attestationHeaders['x-attestation-kind'];
+  }
 
   if (!skipAuth) {
     const { accessToken } = await resolveCurrentTokens();
@@ -272,6 +290,12 @@ export async function mobileApiRequest<T>(
     throw new ApiError(t.common.networkError, 0, err);
   } finally {
     cleanup();
+  }
+
+  // If an assertion-backed auth request was rejected, the backend may
+  // no longer know this device key: re-register it on the next attempt.
+  if (!response.ok && attestationKind === 'assertion') {
+    void resetAppAttestState();
   }
 
   // Handle 401 Silent Refresh
