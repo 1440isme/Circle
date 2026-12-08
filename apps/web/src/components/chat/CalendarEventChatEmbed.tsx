@@ -491,16 +491,15 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     if (!entries) return null;
     let visible = entries;
     if (lastAction.type === 'RSVP_UPDATED') {
-      const reversedIdx = [...entries]
-        .reverse()
-        .findIndex(
-          (entry) =>
-            entry.action === 'EVENT_RSVP' &&
-            (entry.detail as any)?.status === lastAction.rsvpStatus &&
-            (!lastAction.actorUserId || entry.actorUserId === lastAction.actorUserId),
-        );
-      if (reversedIdx !== -1) {
-        const dropIdx = entries.length - 1 - reversedIdx;
+      // Entries arrive newest-first (issue #245): the first match is the
+      // newest RSVP, which the system line below already narrates.
+      const dropIdx = entries.findIndex(
+        (entry) =>
+          entry.action === 'EVENT_RSVP' &&
+          (entry.detail as any)?.status === lastAction.rsvpStatus &&
+          (!lastAction.actorUserId || entry.actorUserId === lastAction.actorUserId),
+      );
+      if (dropIdx !== -1) {
         visible = entries.filter((_, idx) => idx !== dropIdx);
       }
     }
@@ -513,10 +512,10 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
   }, [eventDetail?.activity, eventData.activity, eventData.eventTitle, lastAction, currentUserId, t, locale]);
 
   const eventLogs = [
-    ...(serverActivityLogs ?? visibleRsvpLogs),
     { id: 'latest-event-activity', text: systemMessageText },
+    ...(serverActivityLogs ?? visibleRsvpLogs),
   ];
-  const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(-1);
+  const displayedEventLogs = isExpandedLogs ? eventLogs : eventLogs.slice(0, 1);
 
   // Secondary event activity is already recorded in the event card footer.
   const showCard =

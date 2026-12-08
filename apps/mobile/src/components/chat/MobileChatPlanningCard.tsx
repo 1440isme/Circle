@@ -113,7 +113,7 @@ export const MobileChatPlanningCard: React.FC<MobileChatPlanningCardProps> = ({
     if (!logs.length) return undefined;
     return (
       <View style={styles.logList}>
-        {(isExpandedLogs ? logs : [logs[logs.length - 1]]).map((log) => (
+        {(isExpandedLogs ? logs : [logs[0]]).map((log) => (
           <View key={log.id} style={styles.logItem}>
             <View style={[styles.logDot, { backgroundColor: colors.primary }]} />
             <Text style={[styles.logText, { color: colors.subtle }]} numberOfLines={1}>

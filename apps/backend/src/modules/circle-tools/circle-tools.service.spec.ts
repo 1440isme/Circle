@@ -2297,7 +2297,7 @@ it('should throw BadRequestException if event has already started when respondin
   });
 
   describe('Collab Activity Log (#148)', () => {
-    it('scopes activity reads by circleId with stable ordering', async () => {
+    it('scopes activity reads by circleId with newest-first ordering (issue #245)', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue({
         id: 'mem-1',
         userId: 'user-1',
@@ -2343,7 +2343,7 @@ it('should throw BadRequestException if event has already started when respondin
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 50,
       });
-      expect(sheet.activity.map((entry: any) => entry.id)).toEqual(['log-1', 'log-2']);
+      expect(sheet.activity.map((entry: any) => entry.id)).toEqual(['log-2', 'log-1']);
     });
 
     it('bulk-inserts anonymous poll activity without actor identity and masks POLL_VOTED on read', async () => {
