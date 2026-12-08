@@ -349,6 +349,39 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   );
 
   // Spin Single Wheel Action
+  // Realtime: animate spins triggered by other members (parity with web, issue #249)
+  useEffect(() => {
+    let activeSocket: any = null;
+
+    const handleWheelSpun = (data: any) => {
+      if (data?.spunBy?.userId === user?.id) return; // Own spin already animated locally
+
+      if (data?.isSpinAll && Array.isArray(data.results)) {
+        data.results.forEach((r: any) => {
+          const w = wheels.find((item) => item.id === r.wheelId);
+          if (!w) return;
+          activeSpinningBatchRef.current.add(w.id);
+          animateWheelTo(w.id, r.selectedOptionIndex ?? 0, r.selectedOption.optionLabel, w.title);
+        });
+      } else if (data?.wheelId) {
+        const w = wheels.find((item) => item.id === data.wheelId);
+        if (!w) return;
+        activeSpinningBatchRef.current.add(w.id);
+        animateWheelTo(w.id, data.selectedOptionIndex ?? 0, data.selectedOption.optionLabel, w.title);
+      }
+    };
+
+    getSocket().then((socket) => {
+      if (!socket) return;
+      activeSocket = socket;
+      socket.on('circle:wheel-spun', handleWheelSpun);
+    });
+
+    return () => {
+      activeSocket?.off('circle:wheel-spun', handleWheelSpun);
+    };
+  }, [wheels, user?.id, animateWheelTo]);
+
   const handleSpinSingle = async (wheelId: string) => {
     const wheel = wheels.find((w) => w.id === wheelId);
     const state = wheelStates[wheelId];

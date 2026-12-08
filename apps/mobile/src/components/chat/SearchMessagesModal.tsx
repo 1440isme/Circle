@@ -299,7 +299,7 @@ export const SearchMessagesModal: React.FC<SearchMessagesModalProps> = ({
     const trimmed = query.trim();
 
     cancelInFlight();
-    if (!channelId || trimmed.length < 2) {
+    if (!channelId || trimmed.length < 1) {
       requestSeqRef.current += 1;
       setResults([]);
       setIsLoading(false);
@@ -324,7 +324,7 @@ export const SearchMessagesModal: React.FC<SearchMessagesModalProps> = ({
 
   const handleLoadMore = useCallback(() => {
     const trimmed = query.trim();
-    if (!hasMore || isLoading || isLoadingMore || trimmed.length < 2) return;
+    if (!hasMore || isLoading || isLoadingMore || trimmed.length < 1) return;
     void executeSearch(trimmed, true, nextCursor);
   }, [query, hasMore, isLoading, isLoadingMore, executeSearch, nextCursor]);
 
@@ -433,7 +433,7 @@ export const SearchMessagesModal: React.FC<SearchMessagesModalProps> = ({
             <View style={styles.stateContainer}>
               <ActivityIndicator size="small" color={colors.sage} />
             </View>
-          ) : trimmedQuery.length < 2 ? (
+          ) : trimmedQuery.length < 1 ? (
             <View style={styles.stateContainer}>
               <Search size={32} color={colors.subtle} />
               <Text style={[styles.stateTitle, { color: colors.text }]}>

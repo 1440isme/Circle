@@ -2281,14 +2281,19 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   } = useChannelMessagesQuery(currentChannelId, circleId);
   const [dismissedNotificationTarget, setDismissedNotificationTarget] = useState<string>();
   useEffect(() => setDismissedNotificationTarget(undefined), [notificationMessageId, currentChannelId, messageJumpRequest]);
+  // Issue #249: in-chat jumps (search / pins / quoted replies) to messages outside the
+  // loaded window fetch the surrounding window exactly like notification jumps and web.
+  const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
+  useEffect(() => setPendingJumpId(null), [currentChannelId]);
   const jumpTarget = notificationMessageId === dismissedNotificationTarget ? undefined : notificationMessageId;
-  const needsHistory = Boolean(currentChannelId && jumpTarget && !messages.some((message) => message.id === jumpTarget));
+  const jumpCandidate = jumpTarget ?? pendingJumpId ?? undefined;
+  const needsHistory = Boolean(currentChannelId && jumpCandidate && !messages.some((message) => message.id === jumpCandidate));
   const history = useQuery({
-    queryKey: ['chat', 'message-context', currentChannelId, jumpTarget],
+    queryKey: ['chat', 'message-context', currentChannelId, jumpCandidate],
     enabled: needsHistory,
     retry: false,
     queryFn: async () => (await mobileApiRequest<{ messages: typeof messages }>(
-      `/channels/${currentChannelId}/messages?limit=15&around=${encodeURIComponent(jumpTarget!)}`,
+      `/channels/${currentChannelId}/messages?limit=15&around=${encodeURIComponent(jumpCandidate!)}`,
     )).data,
   });
   const displayedMessages = needsHistory && history.data ? history.data.messages : messages;
@@ -2691,7 +2696,12 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const handleJumpToMessage = useCallback((targetMessageId: string) => {
     if (!targetMessageId || !flatListRef.current) return;
     const index = messageIndexMapRef.current.get(targetMessageId);
-    if (index === undefined) return;
+    if (index === undefined) {
+      // Not loaded yet: trigger the around-window fetch; the jump completes
+      // once the target renders (see hasJumpTarget effect below).
+      setPendingJumpId(targetMessageId);
+      return;
+    }
 
     Keyboard.dismiss();
     flatListRef.current.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
@@ -2721,11 +2731,20 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   );
 
   const hasJumpTarget = visibleMessages.some((message) => message.id === jumpTarget);
+  const hasPendingTarget = pendingJumpId
+    ? visibleMessages.some((message) => message.id === pendingJumpId)
+    : false;
   useEffect(() => {
-    if (!jumpTarget || !hasJumpTarget) return;
-    const timer = setTimeout(() => handleJumpToMessage(jumpTarget), 120);
-    return () => clearTimeout(timer);
-  }, [jumpTarget, hasJumpTarget, messageJumpRequest, handleJumpToMessage]);
+    if (jumpTarget && hasJumpTarget) {
+      const timer = setTimeout(() => handleJumpToMessage(jumpTarget), 120);
+      return () => clearTimeout(timer);
+    }
+    if (pendingJumpId && hasPendingTarget) {
+      const timer = setTimeout(() => handleJumpToMessage(pendingJumpId), 120);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [jumpTarget, hasJumpTarget, pendingJumpId, hasPendingTarget, messageJumpRequest, handleJumpToMessage]);
 
   useEffect(() => {
     isFirstLoadRef.current = true;
@@ -3282,7 +3301,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 windowSize={7}
                 initialNumToRender={15}
                 maxToRenderPerBatch={10}
-                removeClippedSubviews={Platform.OS === 'android' && !jumpTarget}
+                removeClippedSubviews={Platform.OS === 'android' && !jumpCandidate}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="always"
                 nestedScrollEnabled={true}
@@ -3300,17 +3319,20 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 }}
                 ListFooterComponent={
                   <>
-                    {jumpTarget && (needsHistory || hiddenMessageIds.includes(jumpTarget)) && (
+                    {jumpCandidate && (needsHistory || hiddenMessageIds.includes(jumpCandidate)) && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
                         {history.isLoading && <ActivityIndicator color={colors.sage} />}
-                        {(history.isError || hiddenMessageIds.includes(jumpTarget)) && (
+                        {(history.isError || hiddenMessageIds.includes(jumpCandidate)) && (
                           <Text accessibilityRole="alert" style={{ color: colors.subtle, flexShrink: 1 }}>
                             {t.chat.messageNotFound}
                           </Text>
                         )}
                         <TouchableOpacity
                           accessibilityRole="button"
-                          onPress={() => setDismissedNotificationTarget(jumpTarget)}
+                          onPress={() => {
+                            if (jumpTarget) setDismissedNotificationTarget(jumpTarget);
+                            setPendingJumpId(null);
+                          }}
                           style={{ minHeight: 44, justifyContent: 'center', marginLeft: 'auto' }}
                         >
                           <Text style={{ color: colors.sage, fontWeight: '700' }}>

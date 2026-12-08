@@ -10051,3 +10051,34 @@
   - **Resolution / Fix:** Re-ran the sweep over single-quoted strings; verified zero pairs remain.
 - **Commit:** `249819e`
 - **PR:** Pending
+
+---
+
+## AI-0302: Chat/tools parity — mobile jump-to-message fetch-around, shared constants, wheel realtime (#249)
+
+- **Date:** 2026-12-08 20:05:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #249
+- **Purpose:** Close parity audit points B1, B5, B7. B1: mobile already fetched the `?around=` window for push-notification jumps, but jumps from Search, Pins and quoted replies called the scroll handler directly and silently did nothing when the target was outside the loaded window. A `pendingJumpId` state now routes those jumps through the same around-window fetch (unified as `jumpCandidate`), and the scroll completes when the target renders — identical behaviour to web. B5: mobile constants unified to the shared/web values — Circle name maxLength 40 → 50, moment reply maxLength 500 → 2000, message search minimum 2 → 1 characters, chat page size 30 → 50. B7: `MobileWheelView` now subscribes to `circle:wheel-spun` (async `getSocket()` pattern used by the other mobile views), ignores own spins, registers remote wheels into the active batch and animates them with the existing `animateWheelTo`, including spin-all payloads.
+- **Prompt Summary:** Fix mobile jump-to-message for unloaded targets, unify the four mismatched constants to web values, and add the missing wheel realtime listener on mobile.
+- **Files Affected:**
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/chat/SearchMessagesModal.tsx`
+  - `apps/mobile/src/components/circle/CreateCircleModal.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `apps/mobile/src/components/tools/MobileWheelView.tsx`
+  - `apps/mobile/src/hooks/use-circle-queries.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (jump state plumbing, constant edits, socket listener).
+- **Human Modifications:** Decision by Trương Công Bình (2026-12-08): apply all audit recommendations in full.
+- **Verification Method:** Mobile `tsc --noEmit` shows only the 4 pre-existing missing-native-module type errors; `check-agent-map.sh` and `check-secrets.sh` PASS. Behaviour verified by code inspection against the web implementation (same endpoint, same payload fields, same ignore-own rule).
+- **Official Source Checked:** Web `ChannelChatView.tsx` around-window query and `CircleWheelView.tsx` `circle:wheel-spun` handler as the reference implementations.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** First version of the wheel listener treated mobile `getSocket()` as synchronous (web-style) and failed type-check.
+  - **Root Cause:** Mobile `getSocket()` returns `Promise<Socket | null>`; the codebase pattern is `getSocket().then(...)` with an `activeSocket` cleanup reference.
+  - **Resolution / Fix:** Rewrote the effect to the established mobile pattern; type-check back to the 4 pre-existing errors only.
+- **Commit:** `4dd260a`
+- **PR:** Pending
