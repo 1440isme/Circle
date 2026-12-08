@@ -30,6 +30,7 @@ import {
   UpdatePlanningSheetInput,
   AddSheetColumnInput,
   UpdateSheetColumnInput,
+  ReorderSheetColumnsInput,
   AddSheetRowInput,
   UpdateSheetCellInput,
   LiveLocationEntity,
@@ -665,6 +666,21 @@ export async function updateSheetColumnApi(
 ): Promise<PlanningSheetEntity> {
   const res = await mobileApiRequest<PlanningSheetEntity>(
     `/circles/${circleId}/planning-sheets/${sheetId}/columns/${columnId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+  return res.data;
+}
+
+export async function reorderSheetColumnsApi(
+  circleId: string,
+  sheetId: string,
+  input: ReorderSheetColumnsInput,
+): Promise<PlanningSheetEntity> {
+  const res = await mobileApiRequest<PlanningSheetEntity>(
+    `/circles/${circleId}/planning-sheets/${sheetId}/columns/reorder`,
     {
       method: 'PATCH',
       body: JSON.stringify(input),

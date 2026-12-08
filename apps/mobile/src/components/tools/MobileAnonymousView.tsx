@@ -488,7 +488,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
       <MobileUtilitySheetModal
         visible={isComposeModalOpen}
         title={t.collab.anonymousComposeTitle}
-        submitLabel={t.collab.anonymousComposeSubmit}
+        submitLabel={t.common.send}
         onClose={() => setIsComposeModalOpen(false)}
         onSubmit={handleCreatePost}
       >

@@ -29,6 +29,7 @@ import {
   UpdatePlanningSheetDto,
   AddSheetColumnDto,
   UpdateSheetColumnDto,
+  ReorderSheetColumnsDto,
   AddSheetRowDto,
   UpdateSheetCellDto,
   StartLiveLocationDto,
@@ -4076,6 +4077,76 @@ export class CircleToolsService {
 
     const updatedSheet = await this.getPlanningSheetById(circleId, sheetId, userId);
     this.chatGateway?.broadcastSheetStructureUpdated(circleId, updatedSheet);
+    return updatedSheet;
+  }
+
+  async reorderSheetColumns(
+    circleId: string,
+    sheetId: string,
+    userId: string,
+    dto: ReorderSheetColumnsDto,
+  ) {
+    const member = await this.getMemberOrThrow(circleId, userId);
+
+    const sheet = await this.prisma.planningSheet.findFirst({
+      where: { id: sheetId, circleId },
+      include: { columns: true },
+    });
+
+    if (!sheet) {
+      throw new NotFoundException('Không tìm thấy bảng kế hoạch');
+    }
+
+    const existingIds = sheet.columns.map((col) => col.id);
+    const requestedIds = dto.columnIds ?? [];
+    const isExactPermutation =
+      requestedIds.length === existingIds.length &&
+      new Set(requestedIds).size === existingIds.length &&
+      requestedIds.every((id) => existingIds.includes(id));
+    if (!isExactPermutation) {
+      throw new BadRequestException(
+        'Thứ tự cột không hợp lệ: phải gồm đúng toàn bộ cột của bảng, không trùng lặp',
+      );
+    }
+
+    const currentOrder = [...sheet.columns]
+      .sort((a, b) => a.columnIndex - b.columnIndex)
+      .map((col) => col.id);
+    const orderChanged = requestedIds.some((id, index) => id !== currentOrder[index]);
+
+    if (orderChanged) {
+      await this.prisma.$transaction(async (tx) => {
+        // (sheetId, columnIndex) is unique: park every column at a negative
+        // index first so the final assignment can never collide mid-swap.
+        for (let i = 0; i < requestedIds.length; i++) {
+          await tx.sheetColumn.update({
+            where: { id: requestedIds[i]! },
+            data: { columnIndex: -1 - i },
+          });
+        }
+        for (let i = 0; i < requestedIds.length; i++) {
+          await tx.sheetColumn.update({
+            where: { id: requestedIds[i]! },
+            data: { columnIndex: i },
+          });
+        }
+
+        await this.recordCollabActivity(tx, {
+          circleId,
+          entityType: 'PLANNING_SHEET',
+          entityId: sheetId,
+          actorUserId: userId,
+          actorName: this.collabActorName(member),
+          action: 'SHEET_COLUMNS_REORDERED',
+          detail: {},
+        });
+      });
+    }
+
+    const updatedSheet = await this.getPlanningSheetById(circleId, sheetId, userId);
+    if (orderChanged) {
+      this.chatGateway?.broadcastSheetStructureUpdated(circleId, updatedSheet);
+    }
     return updatedSheet;
   }
 

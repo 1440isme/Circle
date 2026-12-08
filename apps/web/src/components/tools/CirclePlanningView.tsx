@@ -10,6 +10,9 @@ import {
   Plus,
   Trash2,
   ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ChevronDown,
   Loader2,
   Table,
   Check,
@@ -43,6 +46,7 @@ import {
   useUpdatePlanningSheetMutation,
   useAddSheetColumnMutation,
   useUpdateSheetColumnMutation,
+  useReorderSheetColumnsMutation,
   useDeleteSheetColumnMutation,
   useAddSheetRowMutation,
   useDeleteSheetRowMutation,
@@ -78,7 +82,7 @@ import {
   PRESET_COLUMNS,
   ColumnPreset,
   PlanningTemplateType,
-  SheetColumnType, getUiExt } from '@circle/shared';
+  SheetColumnType, getUiExt, getPlanningTemplate } from '@circle/shared';
 
 interface CirclePlanningViewProps {
   circleId: string;
@@ -597,6 +601,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
   const updateSheetMutation = useUpdatePlanningSheetMutation(circleId, selectedSheetId || '');
   const addColumnMutation = useAddSheetColumnMutation(circleId, selectedSheetId || '');
   const updateColumnMutation = useUpdateSheetColumnMutation(circleId, selectedSheetId || '');
+  const reorderColumnsMutation = useReorderSheetColumnsMutation(circleId, selectedSheetId || '');
   const deleteColumnMutation = useDeleteSheetColumnMutation(circleId, selectedSheetId || '');
   const addRowMutation = useAddSheetRowMutation(circleId, selectedSheetId || '');
   const deleteRowMutation = useDeleteSheetRowMutation(circleId, selectedSheetId || '');
@@ -607,6 +612,8 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
   // Modals & form state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<PlanningTemplateType>('expense');
+  const [draftColumns, setDraftColumns] = useState<Array<{ title: string; type: SheetColumnType }>>([]);
+  const [columnsDirty, setColumnsDirty] = useState(false);
   const [newSheetTitle, setNewSheetTitle] = useState('');
   const [isCreatingTripFund, setIsCreatingTripFund] = useState(false);
   const [tripExpenseNavigation, setTripExpenseNavigation] = useState<{
@@ -849,6 +856,12 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
     return titles[templateType];
   };
 
+  useEffect(() => {
+    const tpl = getPlanningTemplate(selectedTemplate, locale === 'en' ? 'en' : 'vi');
+    setDraftColumns(tpl.columns.map((col) => ({ title: col.columnTitle, type: col.columnType })));
+    setColumnsDirty(false);
+  }, [selectedTemplate, locale]);
+
   const handleCreateSheet = async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError(null);
@@ -858,10 +871,14 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
       t.collab.createSheet;
 
     try {
+      const validDraftColumns = draftColumns
+        .map((col) => ({ columnTitle: col.title.trim(), columnType: col.type }))
+        .filter((col) => col.columnTitle.length > 0);
       const created = await createSheetMutation.mutateAsync({
         title: titleToUse,
         templateType: selectedTemplate,
         locale,
+        columns: columnsDirty && validDraftColumns.length > 0 ? validDraftColumns : undefined,
       });
       setNewSheetTitle('');
       setIsCreateModalOpen(false);
@@ -1506,7 +1523,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                       >
                         #
                       </th>
-                      {activeSheet.columns.map((col) => {
+                      {activeSheet.columns.map((col, colIdx) => {
                         return (
                           <th
                             key={col.id}
@@ -1516,6 +1533,34 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                             <div className="flex items-center justify-between gap-1">
                               <span className="min-w-0 truncate">{getColumnDisplayTitle(col)}</span>
                               <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={colIdx === 0 || reorderColumnsMutation.isPending}
+                                  onClick={() => {
+                                    const ids = activeSheet.columns.map((c) => c.id);
+                                    [ids[colIdx - 1], ids[colIdx]] = [ids[colIdx]!, ids[colIdx - 1]!];
+                                    reorderColumnsMutation.mutate({ columnIds: ids });
+                                  }}
+                                  className="p-1 rounded text-circle-slate hover:text-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-hover transition-colors disabled:opacity-30"
+                                  title={t.collab.moveColumnLeft}
+                                  aria-label={t.collab.moveColumnLeft}
+                                >
+                                  <ChevronLeft className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={colIdx === activeSheet.columns.length - 1 || reorderColumnsMutation.isPending}
+                                  onClick={() => {
+                                    const ids = activeSheet.columns.map((c) => c.id);
+                                    [ids[colIdx + 1], ids[colIdx]] = [ids[colIdx]!, ids[colIdx + 1]!];
+                                    reorderColumnsMutation.mutate({ columnIds: ids });
+                                  }}
+                                  className="p-1 rounded text-circle-slate hover:text-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-hover transition-colors disabled:opacity-30"
+                                  title={t.collab.moveColumnRight}
+                                  aria-label={t.collab.moveColumnRight}
+                                >
+                                  <ChevronRight className="w-3 h-3" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -2363,6 +2408,105 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                   placeholder={getTemplateDefaultTitle(selectedTemplate) || t.collab.sheetTitlePlaceholder}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
                 />
+              </div>
+
+              {/* Column builder: name + data type per column, reorderable (issue #246) */}
+              <div>
+                <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
+                  {t.collab.createSheetColumnsLabel}
+                </label>
+                <div className="space-y-2">
+                  {draftColumns.map((col, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={col.title}
+                        placeholder={t.collab.columnNamePlaceholder}
+                        onChange={(e) => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) =>
+                            prev.map((c, i) => (i === idx ? { ...c, title: e.target.value } : c)),
+                          );
+                        }}
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
+                      />
+                      <select
+                        value={col.type}
+                        aria-label={getUiExt(locale).columnDataType}
+                        onChange={(e) => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) =>
+                            prev.map((c, i) =>
+                              i === idx ? { ...c, type: e.target.value as SheetColumnType } : c,
+                            ),
+                          );
+                        }}
+                        className="px-2 py-2 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
+                      >
+                        <option value="text">{t.collab.columnTypeText}</option>
+                        <option value="member">{t.collab.columnTypeMember}</option>
+                        <option value="currency">{t.collab.columnTypeCurrency}</option>
+                        <option value="checkbox">{t.collab.columnTypeCheckbox}</option>
+                        <option value="status">{t.collab.columnTypeStatus}</option>
+                        <option value="date">{t.collab.columnTypeDate}</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        aria-label={t.collab.moveColumnUp}
+                        onClick={() => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) => {
+                            const next = [...prev];
+                            [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
+                            return next;
+                          });
+                        }}
+                        className="p-1.5 text-circle-slate dark:text-circle-dark-muted disabled:opacity-30"
+                      >
+                        <ChevronUp className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === draftColumns.length - 1}
+                        aria-label={t.collab.moveColumnDown}
+                        onClick={() => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) => {
+                            const next = [...prev];
+                            [next[idx + 1], next[idx]] = [next[idx]!, next[idx + 1]!];
+                            return next;
+                          });
+                        }}
+                        className="p-1.5 text-circle-slate dark:text-circle-dark-muted disabled:opacity-30"
+                      >
+                        <ChevronDown className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={draftColumns.length <= 1}
+                        aria-label={t.common.delete}
+                        onClick={() => {
+                          setColumnsDirty(true);
+                          setDraftColumns((prev) => prev.filter((_, i) => i !== idx));
+                        }}
+                        className="p-1.5 text-circle-slate hover:text-rose-500 dark:text-circle-dark-muted disabled:opacity-30"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setColumnsDirty(true);
+                    setDraftColumns((prev) => [...prev, { title: '', type: 'text' as SheetColumnType }]);
+                  }}
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-circle-sage dark:text-circle-dark-primary"
+                >
+                  <Plus className="w-3.5 h-3.5" /> {t.collab.addColumnDraft}
+                </button>
               </div>
 
               {modalError && (

@@ -1321,6 +1321,11 @@ export interface UpdateSheetColumnInput {
   columnConfig?: Record<string, unknown>;
 }
 
+export interface ReorderSheetColumnsInput {
+  /** Column ids in their new order; must contain every column of the sheet exactly once. */
+  columnIds: string[];
+}
+
 export interface AddSheetRowInput {
   cellValues?: Record<string, string>; // columnId -> cellValue
 }

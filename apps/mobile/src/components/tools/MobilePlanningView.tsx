@@ -19,6 +19,10 @@ import * as Haptics from 'expo-haptics';
 import {
   FileSpreadsheet,
   Plus,
+  ChevronUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Trash2,
   X,
   Check,
@@ -49,6 +53,7 @@ import {
   updatePlanningSheetApi,
   addSheetColumnApi,
   updateSheetColumnApi,
+  reorderSheetColumnsApi,
   deleteSheetColumnApi,
   addSheetRowApi,
   deleteSheetRowApi,
@@ -81,7 +86,7 @@ import {
   ColumnPreset,
   PlanningTemplateType,
   SheetColumnType,
-  resolveExpenseMemberId, locales, getUiExt } from '@circle/shared';
+  resolveExpenseMemberId, locales, getUiExt, getPlanningTemplate } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useThemeStore } from '../../stores/theme.store';
@@ -189,6 +194,8 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
   // Modal: Create Sheet with Template Picker
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<PlanningTemplateType>('expense');
+  const [draftColumns, setDraftColumns] = useState<Array<{ title: string; type: SheetColumnType }>>([]);
+  const [columnsDirty, setColumnsDirty] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -207,7 +214,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
   const [isAddColumnModalOpen, setIsAddColumnModalOpen] = useState(false);
   const [activeDeleteColId, setActiveDeleteColId] = useState<string | null>(null);
   const [activeDeleteRowId, setActiveDeleteRowId] = useState<string | null>(null);
-  const [editingColumn, setEditingColumn] = useState<{ id: string; title: string } | null>(null);
+  const [editingColumn, setEditingColumn] = useState<{ id: string; title: string; type: SheetColumnType } | null>(null);
   const [isRenamingColumn, setIsRenamingColumn] = useState(false);
   const [newColumnTitle, setNewColumnTitle] = useState('');
   const [newColumnType, setNewColumnType] = useState<SheetColumnType>('text');
@@ -477,6 +484,12 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     return titles[templateType];
   };
 
+  useEffect(() => {
+    const tpl = getPlanningTemplate(selectedTemplate, locale === 'en' ? 'en' : 'vi');
+    setDraftColumns(tpl.columns.map((col) => ({ title: col.columnTitle, type: col.columnType })));
+    setColumnsDirty(false);
+  }, [selectedTemplate, locale]);
+
   const handleCreateSheet = async () => {
     const titleToUse =
       newTitle.trim() ||
@@ -486,10 +499,14 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     try {
       setIsCreating(true);
       setCreateError(null);
+      const validDraftColumns = draftColumns
+        .map((col) => ({ columnTitle: col.title.trim(), columnType: col.type }))
+        .filter((col) => col.columnTitle.length > 0);
       const created = await createPlanningSheetApi(circleId, {
         title: titleToUse,
         templateType: selectedTemplate,
         locale,
+        columns: columnsDirty && validDraftColumns.length > 0 ? validDraftColumns : undefined,
       });
       setNewTitle('');
       setIsCreateModalOpen(false);
@@ -664,6 +681,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     try {
       const updated = await updateSheetColumnApi(circleId, selectedSheet.id, editingColumn.id, {
         columnTitle: editingColumn.title.trim(),
+        columnType: editingColumn.type,
       });
       setSelectedSheet(updated);
       setEditingColumn(null);
@@ -673,6 +691,22 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       showNotice(err?.message || t.common.error, 'error');
     } finally {
       setIsRenamingColumn(false);
+    }
+  };
+
+  const handleMoveColumn = async (columnId: string, direction: -1 | 1) => {
+    if (!selectedSheet) return;
+    const ids = (selectedSheet.columns || []).map((col) => col.id);
+    const idx = ids.indexOf(columnId);
+    const swapIdx = idx + direction;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= ids.length) return;
+    [ids[swapIdx], ids[idx]] = [ids[idx]!, ids[swapIdx]!];
+    try {
+      const updated = await reorderSheetColumnsApi(circleId, selectedSheet.id, { columnIds: ids });
+      setSelectedSheet(updated);
+      loadSheets();
+    } catch (err: any) {
+      showNotice(err?.message || t.common.error, 'error');
     }
   };
 
@@ -1536,7 +1570,31 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                                 activeOpacity={0.7}
                                 onPress={() => {
                                   setActiveDeleteColId(null);
-                                  setEditingColumn({ id: col.id, title: getColumnDisplayTitle(col) });
+                                  handleMoveColumn(col.id, -1);
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel={t.collab.moveColumnLeft}
+                                style={styles.tableDeleteButton}
+                              >
+                                <ChevronLeft size={14} color={colors.primary} />
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => {
+                                  setActiveDeleteColId(null);
+                                  handleMoveColumn(col.id, 1);
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel={t.collab.moveColumnRight}
+                                style={styles.tableDeleteButton}
+                              >
+                                <ChevronRight size={14} color={colors.primary} />
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => {
+                                  setActiveDeleteColId(null);
+                                  setEditingColumn({ id: col.id, title: getColumnDisplayTitle(col), type: (col.columnType || 'text') as SheetColumnType });
                                 }}
                                 accessibilityRole="button"
                                 accessibilityLabel={`${t.collab.newColumnTitlePrompt}: ${getColumnDisplayTitle(col)}`}
@@ -2488,6 +2546,54 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                 },
               ]}
             />
+            <Text style={[styles.inputLabel, { color: colors.subtle, marginTop: 12 }]}>
+              {getUiExt(locale).columnDataType}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6 }}
+            >
+              {(
+                [
+                  ['text', t.collab.columnTypeText],
+                  ['member', t.collab.columnTypeMember],
+                  ['currency', t.collab.columnTypeCurrency],
+                  ['checkbox', t.collab.columnTypeCheckbox],
+                  ['status', t.collab.columnTypeStatus],
+                  ['date', t.collab.columnTypeDate],
+                ] as Array<[SheetColumnType, string]>
+              ).map(([typeValue, label]) => {
+                const isTypeSelected = editingColumn?.type === typeValue;
+                return (
+                  <TouchableOpacity
+                    key={typeValue}
+                    activeOpacity={0.7}
+                    onPress={() =>
+                      setEditingColumn((prev) => (prev ? { ...prev, type: typeValue } : null))
+                    }
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: isTypeSelected ? colors.primary : colors.hairline,
+                      backgroundColor: isTypeSelected ? colors.wash : colors.canvas,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: isTypeSelected ? '700' : '500',
+                        color: isTypeSelected ? colors.primary : colors.subtle,
+                      }}
+                    >
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           </View>
         </MobileUtilitySheetModal>
 
@@ -2645,7 +2751,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       <MobileUtilitySheetModal
         visible={isCreateModalOpen}
         title={t.collab.createSheet}
-        submitLabel={t.collab.createSheet}
+        submitLabel={t.common.create}
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleCreateSheet}
         isSubmitting={isCreating}
@@ -2742,6 +2848,140 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
               },
             ]}
           />
+
+          {/* Column builder: name + data type per column, reorderable (issue #246) */}
+          <Text style={[styles.inputLabel, { color: colors.subtle, marginTop: 12 }]}>
+            {t.collab.createSheetColumnsLabel}
+          </Text>
+          {draftColumns.map((col, idx) => (
+            <View key={idx} style={{ marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <TextInput
+                  value={col.title}
+                  placeholder={t.collab.columnNamePlaceholder}
+                  placeholderTextColor={colors.subtle}
+                  onChangeText={(text) => {
+                    setColumnsDirty(true);
+                    setDraftColumns((prev) =>
+                      prev.map((c, i) => (i === idx ? { ...c, title: text } : c)),
+                    );
+                  }}
+                  style={[
+                    styles.input,
+                    {
+                      flex: 1,
+                      color: colors.text,
+                      borderColor: colors.hairline,
+                      backgroundColor: colors.canvas,
+                    },
+                  ]}
+                />
+                <TouchableOpacity
+                  disabled={idx === 0}
+                  accessibilityLabel={t.collab.moveColumnUp}
+                  onPress={() => {
+                    setColumnsDirty(true);
+                    setDraftColumns((prev) => {
+                      const next = [...prev];
+                      [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
+                      return next;
+                    });
+                  }}
+                  style={{ opacity: idx === 0 ? 0.3 : 1, padding: 4 }}
+                >
+                  <ChevronUp size={16} color={colors.subtle} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={idx === draftColumns.length - 1}
+                  accessibilityLabel={t.collab.moveColumnDown}
+                  onPress={() => {
+                    setColumnsDirty(true);
+                    setDraftColumns((prev) => {
+                      const next = [...prev];
+                      [next[idx + 1], next[idx]] = [next[idx]!, next[idx + 1]!];
+                      return next;
+                    });
+                  }}
+                  style={{ opacity: idx === draftColumns.length - 1 ? 0.3 : 1, padding: 4 }}
+                >
+                  <ChevronDown size={16} color={colors.subtle} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={draftColumns.length <= 1}
+                  accessibilityLabel={t.common.delete}
+                  onPress={() => {
+                    setColumnsDirty(true);
+                    setDraftColumns((prev) => prev.filter((_, i) => i !== idx));
+                  }}
+                  style={{ opacity: draftColumns.length <= 1 ? 0.3 : 1, padding: 4 }}
+                >
+                  <Trash2 size={16} color={colors.danger} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginTop: 6 }}
+                contentContainerStyle={{ gap: 6 }}
+              >
+                {(
+                  [
+                    ['text', t.collab.columnTypeText],
+                    ['member', t.collab.columnTypeMember],
+                    ['currency', t.collab.columnTypeCurrency],
+                    ['checkbox', t.collab.columnTypeCheckbox],
+                    ['status', t.collab.columnTypeStatus],
+                    ['date', t.collab.columnTypeDate],
+                  ] as Array<[SheetColumnType, string]>
+                ).map(([typeValue, label]) => {
+                  const isTypeSelected = col.type === typeValue;
+                  return (
+                    <TouchableOpacity
+                      key={typeValue}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        setColumnsDirty(true);
+                        setDraftColumns((prev) =>
+                          prev.map((c, i) => (i === idx ? { ...c, type: typeValue } : c)),
+                        );
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: isTypeSelected ? colors.primary : colors.hairline,
+                        backgroundColor: isTypeSelected ? colors.wash : colors.canvas,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: isTypeSelected ? '700' : '500',
+                          color: isTypeSelected ? colors.primary : colors.subtle,
+                        }}
+                      >
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ))}
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => {
+              setColumnsDirty(true);
+              setDraftColumns((prev) => [...prev, { title: '', type: 'text' as SheetColumnType }]);
+            }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}
+          >
+            <Plus size={14} color={colors.primary} />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>
+              {t.collab.addColumnDraft}
+            </Text>
+          </TouchableOpacity>
 
           {createError && (
             <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
