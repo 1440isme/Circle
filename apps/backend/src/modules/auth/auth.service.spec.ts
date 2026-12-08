@@ -196,7 +196,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         globalRole: GlobalRole.ADMIN,
         passwordHash: await bcrypt.hash(password, 4),
       });
-      const session = { incr: jest.fn().mockResolvedValue(1), expire: jest.fn(), set: jest.fn() };
+      const session = { incr: jest.fn().mockResolvedValue(1), expire: jest.fn(), set: jest.fn(), sadd: jest.fn() };
       redis.getClient = jest.fn().mockReturnValue(session);
 
       await expect(service.login({ email: mockUser.email, password })).rejects.toBeInstanceOf(UnauthorizedException);
@@ -209,6 +209,9 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       );
       expect(session.set).toHaveBeenCalledWith(
         expect.stringMatching(/^admin:session:/), mockUser.id, 'EX', 900,
+      );
+      expect(session.sadd).toHaveBeenCalledWith(
+        `admin:sessions:${mockUser.id}`, expect.any(String),
       );
       expect(prisma.refreshToken.create).not.toHaveBeenCalled();
     });
