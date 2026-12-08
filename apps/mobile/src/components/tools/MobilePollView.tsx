@@ -1,4 +1,6 @@
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
+import { MobileDateTimePickerField } from '../common/MobileDateTimePickerField';
+import { MobilePollVoterStack, MobilePollVotersSheet } from './MobilePollVoters';
 import { MobilePill } from '../common/MobilePill';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { webUserRadius } from '../ui/control-styles';
@@ -77,6 +79,7 @@ interface PollCardRowProps {
   onCancelConfirm: () => void;
   onConfirmAction: () => void;
   onToggleDeadlineHistory: (pollId: string) => void;
+  onShowVoters: (poll: GroupPollEntity) => void;
 }
 
 const PollCardRow = React.memo(function PollCardRow({
@@ -98,6 +101,7 @@ const PollCardRow = React.memo(function PollCardRow({
   onCancelConfirm,
   onConfirmAction,
   onToggleDeadlineHistory,
+  onShowVoters,
 }: PollCardRowProps) {
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
@@ -326,6 +330,11 @@ const PollCardRow = React.memo(function PollCardRow({
                   </Text>
                 </View>
 
+                <MobilePollVoterStack
+                  option={opt}
+                  isAnonymous={poll.isAnonymous}
+                  onPress={() => onShowVoters(poll)}
+                />
                 <Text
                   style={[
                     styles.optionPercent,
@@ -467,6 +476,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
   const editEnded = liveEditingPoll !== null && hasPollEnded(liveEditingPoll, Math.max(Date.now(), pollClock));
   const [question, setQuestion] = useState('');
   const [deadline, setDeadline] = useState('');
+  const [votersPoll, setVotersPoll] = useState<GroupPollEntity | null>(null);
   const [options, setOptions] = useState<string[]>(['', '']);
   const [isMultipleChoice, setIsMultipleChoice] = useState(false);
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -780,6 +790,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
         onCancelConfirm={handleCancelConfirm}
         onConfirmAction={handleConfirmPollAction}
         onToggleDeadlineHistory={handleToggleDeadlineHistory}
+          onShowVoters={(p) => setVotersPoll(p)}
       />
     ),
     [
@@ -994,6 +1005,51 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
               editable={!editEnded && !editingPoll?.contentLocked}
             />
 
+            {/* Advanced Poll Toggles */}
+            <View style={{ paddingTop: 10, marginTop: 8, borderTopWidth: 1, borderTopColor: colors.hairline, gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
+                  {t.collab.pollIsMultipleChoice}
+                </Text>
+                <Switch
+                  value={isMultipleChoice}
+                  disabled={editEnded || editingPoll?.contentLocked}
+                  accessibilityLabel={t.collab.pollIsMultipleChoice}
+                  onValueChange={(val) => {
+                    Haptics.selectionAsync();
+                    setIsMultipleChoice(val);
+                  }}
+                  trackColor={{ false: colors.wash, true: colors.primary }}
+                  thumbColor={MOBILE_PALETTE.white}
+                />
+              </View>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Lock size={12} color={MOBILE_PALETTE.primary} />
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
+                      {t.collab.pollIsAnonymous}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 10, color: colors.subtle, marginTop: 2 }}>
+                    {editingPoll ? t.collab.pollPrivacyLocked : t.collab.pollAnonymousNotice}
+                  </Text>
+                </View>
+                <Switch
+                  value={isAnonymous}
+                  disabled={Boolean(editingPoll)}
+                  accessibilityLabel={t.collab.pollIsAnonymous}
+                  onValueChange={(val) => {
+                    Haptics.selectionAsync();
+                    setIsAnonymous(val);
+                  }}
+                  trackColor={{ false: colors.wash, true: colors.primary }}
+                  thumbColor={MOBILE_PALETTE.white}
+                />
+              </View>
+            </View>
+
             <Text style={[styles.inputSectionTitle, { color: colors.subtle, marginTop: 12 }]}>
               {t.collab.pollOptionsLabel}
             </Text>
@@ -1056,61 +1112,14 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
             <Text style={[styles.inputSectionTitle, { color: colors.subtle, marginTop: 12 }]}>
               {t.collab.pollDeadline}
             </Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.canvas, borderColor: colors.hairline, color: colors.text }]}
-              value={deadline}
-              editable={!editEnded}
-              onChangeText={setDeadline}
+            <MobileDateTimePickerField
+              value={parsePollDeadlineInput(deadline)}
+              onChange={(date) => setDeadline(formatPollDeadlineInput(date.toISOString()).replace('T', ' '))}
+              colors={colors}
+              locale={locale}
               placeholder={t.collab.pollDeadlinePlaceholder}
-              placeholderTextColor={colors.subtle}
-              accessibilityLabel={t.collab.pollDeadline}
-              autoCorrect={false}
+              disabled={editEnded}
             />
-
-            {/* Advanced Poll Toggles */}
-            <View style={{ paddingTop: 10, marginTop: 8, borderTopWidth: 1, borderTopColor: colors.hairline, gap: 10 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
-                  {t.collab.pollIsMultipleChoice}
-                </Text>
-                <Switch
-                  value={isMultipleChoice}
-                  disabled={editEnded || editingPoll?.contentLocked}
-                  accessibilityLabel={t.collab.pollIsMultipleChoice}
-                  onValueChange={(val) => {
-                    Haptics.selectionAsync();
-                    setIsMultipleChoice(val);
-                  }}
-                  trackColor={{ false: colors.wash, true: colors.primary }}
-                  thumbColor={MOBILE_PALETTE.white}
-                />
-              </View>
-
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Lock size={12} color={MOBILE_PALETTE.primary} />
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
-                      {t.collab.pollIsAnonymous}
-                    </Text>
-                  </View>
-                  <Text style={{ fontSize: 10, color: colors.subtle, marginTop: 2 }}>
-                    {editingPoll ? t.collab.pollPrivacyLocked : t.collab.pollAnonymousNotice}
-                  </Text>
-                </View>
-                <Switch
-                  value={isAnonymous}
-                  disabled={Boolean(editingPoll)}
-                  accessibilityLabel={t.collab.pollIsAnonymous}
-                  onValueChange={(val) => {
-                    Haptics.selectionAsync();
-                    setIsAnonymous(val);
-                  }}
-                  trackColor={{ false: colors.wash, true: colors.primary }}
-                  thumbColor={MOBILE_PALETTE.white}
-                />
-              </View>
-            </View>
 
             {formError ? (
               <Text style={[styles.inlineErrorText, { color: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerDark }]}>
@@ -1119,6 +1128,8 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
             ) : null}
         </View>
       </MobileUtilitySheetModal>
+
+      <MobilePollVotersSheet poll={votersPoll} onClose={() => setVotersPoll(null)} />
     </View>
   );
 };

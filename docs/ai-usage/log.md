@@ -9950,3 +9950,65 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `1c2e7b9`
 - **PR:** #253
+
+---
+
+## AI-0298: Poll consistency and UX — deadline picker, voter avatars, toggle placement, tools-to-chat parity (#244)
+
+- **Date:** 2026-12-08 17:30:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #244
+- **Purpose:** Close four poll gaps reported by the developer. (1) Deadline picker: mobile chat create-poll had no deadline field (hard-coded +7 days) and the mobile Tools form used a free-text input — add a self-contained `MobileDateTimePickerField` (month grid + time chips, following the event modal pattern, no new native module) and wire it into both mobile forms with future-date validation; web keeps `datetime-local` but now opens the picker on any click via `showPicker()`. (2) Voter avatars: new `PollVoters` (web) and `MobilePollVoters` components render an overlapping avatar stack at the end of each option and a voters sheet grouped by option, using the votes the API already returns; anonymous polls render nothing (COL-14). (3) Move the multiple-choice and anonymous toggles directly under the question field in all four create/edit forms. (4) Web Tools parity: `CirclePollView` now resolves the default channel and posts the `[GROUP_POLL]` chat message after creation, with the same `pollChatUnavailable` / `pollCreatedChatShareFailed` errors as mobile.
+- **Prompt Summary:** Add a poll deadline picker on web and mobile, show voter avatars with a voter list sheet like Zalo, move the multiple-choice/anonymous toggles under the poll question, and make polls created from web Tools appear in chat like the other surfaces.
+- **Files Affected:**
+  - `apps/mobile/src/components/common/MobileDateTimePickerField.tsx`
+  - `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`
+  - `apps/mobile/src/components/chat/MobileChatPollCard.tsx`
+  - `apps/mobile/src/components/tools/MobilePollView.tsx`
+  - `apps/mobile/src/components/tools/MobilePollVoters.tsx`
+  - `apps/web/src/components/chat/CreatePollChatModal.tsx`
+  - `apps/web/src/components/chat/ChatPollCard.tsx`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/src/components/tools/PollVoters.tsx`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (picker component, voter stack/sheet components, form reordering, web chat-share wiring, locale keys).
+- **Human Modifications:** Requirements and references (Zalo voter sheet) set by Trương Công Bình.
+- **Verification Method:** Shared package suite (22/22, includes locale build); web `tsc --noEmit` clean; mobile `tsc --noEmit` shows only the 4 pre-existing missing-native-module type errors (react-native-pager-view / reanimated, files untouched by this change); `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` on the branch tree.
+- **Official Source Checked:** MDN `HTMLInputElement.showPicker()` for opening the web datetime picker programmatically.
+- **Security & License Check:** No secrets; no new dependencies; anonymous polls expose no voter identity in either new component.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** A first scripted edit of `MobileCreatePollModal.tsx` sliced the form at the wrong `</ScrollView>` (the quick-template horizontal scroller) and duplicated the question/options sections.
+  - **Root Cause:** Non-unique anchor text in a scripted text edit.
+  - **Resolution / Fix:** Restored the file from git and redid the move by exact line range with unique anchors; verified section order (Question → Toggles → Options → Deadline) afterwards.
+- **Commit:** `868aae5`
+- **PR:** Pending
+
+---
+
+## AI-0314: Poll share retry after partial failure — PR #254 review fix (#244)
+
+- **Date:** 2026-12-08 20:15:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #244
+- **Purpose:** Address Hạnh's P2 review on PR #254: web Tools poll creation and the chat-card share were two sequential mutations; when the share failed, the poll existed but the modal closed with only a page-level error, and the only recovery was creating a duplicate poll. The create+share orchestration is now extracted to `apps/web/src/lib/poll-chat-share.ts` (`createPollAndShare` / `retryPollShare`); on share failure the poll is kept as share-pending, the modal stays open, and the submit button becomes "Retry sharing to chat", re-sending only the `[GROUP_POLL]` card. Closing the modal with a pending share still surfaces the failure at page level.
+- **Prompt Summary:** Fix the PR #254 review findings for the whole stacked chain, per Bình's instruction to address every point.
+- **Files Affected:**
+  - `apps/web/src/lib/poll-chat-share.ts`
+  - `apps/web/src/lib/poll-chat-share.test.cjs`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/package.json` (test script)
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts` (`collab.pollShareRetry`)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** New node test suite for the orchestration (5/5: payload shape, create-ok/share-fail keeps one create, retry re-sends only the card, both-ok, create-fail propagates); shared suite 25/25; web `tsc --noEmit` clean.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `f796ab3`
+- **PR:** #254
