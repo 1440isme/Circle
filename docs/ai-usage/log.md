@@ -9988,3 +9988,66 @@
   - **Resolution / Fix:** Two-phase assignment (negative parking indices, then finals) with a regression test asserting the exact update sequence; handler now derives ids from `selectedSheet.columns`.
 - **Commit:** `1417917`
 - **PR:** Pending
+## AI-0305
+
+- **Date:** 2026-12-08
+- **Actor:** Muse (Muse Spark 1.3)
+- **Task:** Review fix for PR #253 (issue #245): normalise activity order at the read site in the calendar event chat embeds.
+- **Scope:** `sortCollabActivityNewestFirst` helper in @circle/shared with unit tests (legacy oldest-first payload, already-sorted input, stability/no-mutation); both web and mobile `CalendarEventChatEmbed` sort the detail-or-payload entries before the first-match RSVP dedupe, so saved cards written before the ordering change render correctly.
+- **Verification:** Shared suite 25/25 (3 new); web tsc clean; mobile tsc only the 4 pre-existing native-module type errors.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** #253
+
+---
+
+## AI-0306: Poll share retry after partial failure — PR #254 review fix (#244)
+
+- **Date:** 2026-12-08 20:15:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #244
+- **Purpose:** Address Hạnh's P2 review on PR #254: web Tools poll creation and the chat-card share were two sequential mutations; when the share failed, the poll existed but the modal closed with only a page-level error, and the only recovery was creating a duplicate poll. The create+share orchestration is now extracted to `apps/web/src/lib/poll-chat-share.ts` (`createPollAndShare` / `retryPollShare`); on share failure the poll is kept as share-pending, the modal stays open, and the submit button becomes "Retry sharing to chat", re-sending only the `[GROUP_POLL]` card. Closing the modal with a pending share still surfaces the failure at page level.
+- **Prompt Summary:** Fix the PR #254 review findings for the whole stacked chain, per Bình's instruction to address every point.
+- **Files Affected:**
+  - `apps/web/src/lib/poll-chat-share.ts`
+  - `apps/web/src/lib/poll-chat-share.test.cjs`
+  - `apps/web/src/components/tools/CirclePollView.tsx`
+  - `apps/web/package.json` (test script)
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts` (`collab.pollShareRetry`)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** New node test suite for the orchestration (5/5: payload shape, create-ok/share-fail keeps one create, retry re-sends only the card, both-ok, create-fail propagates); shared suite 25/25; web `tsc --noEmit` clean.
+- **Official Source Checked:** None required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** #254
+
+---
+
+## AI-0307: Column reorder transactional validation — PR #255 review fix (#246)
+
+- **Date:** 2026-12-08 20:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #246
+- **Purpose:** Address Hạnh's P2 review on PR #255: `reorderSheetColumns` read the sheet and validated the exact-permutation outside the write transaction, so a concurrent column add/remove could make the reorder validate against a stale column set. The read, permutation validation, two-phase index rewrite and activity entry now run inside one serializable transaction via a new `runSheetTransaction` helper mirroring the existing poll pattern; a Prisma P2034 serialization conflict surfaces as a retryable ConflictException.
+- **Prompt Summary:** Fix the PR #255 review findings as part of the full stacked-chain review round.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** Backend Jest circle-tools module 154/154, including 2 new tests (validation against the in-transaction column set after a simulated concurrent add; P2034 mapped to ConflictException) and the pre-existing reorder tests adapted to the transactional read.
+- **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** #255

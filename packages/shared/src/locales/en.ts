@@ -1537,6 +1537,7 @@ export const en: TranslationDictionary = {
     pollDeadline: 'Poll deadline (optional)',
     pollCreatedSuccess: 'Poll created successfully',
     pollCreatedChatShareFailed: 'Poll created, but it could not be shared in chat.',
+    pollShareRetry: 'Retry sharing to chat',
     pollClosedSuccess: 'Poll closed successfully',
     pollDeletedSuccess: 'Poll deleted successfully',
     pollVoteAction: 'Vote',
