@@ -1076,3 +1076,17 @@ model AdminAuditLog {
   @@index([action, createdAt])
   @@index([targetType, targetId, createdAt])
 }
+
+/// Apple App Attest key registered by the official mobile app
+/// (issue #251). One row per device key id; stores the COSE public key
+/// extracted from the verified attestation object plus the highest
+/// assertion sign counter seen, for replay/clone detection.
+model AppAttestKey {
+  keyId           String   @id
+  publicKeySpki   String
+  signCount       Int      @default(0)
+  createdAt       DateTime @default(now())
+  lastUsedAt      DateTime @default(now())
+
+  @@map("app_attest_keys")
+}

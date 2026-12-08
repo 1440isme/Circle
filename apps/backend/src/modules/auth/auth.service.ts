@@ -30,6 +30,10 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthResponseData, AuthTokens, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
 import { Locale, locales } from '@circle/shared';
 import { TurnstileService } from './turnstile.service';
+import {
+  AttestationService,
+  type MobileAttestationInput,
+} from './attestation/attestation.service';
 import { markUserRevoked } from './strategies/jwt.strategy';
 
 @Injectable()
@@ -43,7 +47,38 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly turnstileService: TurnstileService,
+    private readonly attestationService: AttestationService,
   ) {}
+
+  /**
+   * Bot protection for the public auth endpoints (issue #251, PR #260
+   * review fix). Web requests must pass Turnstile. A mobile request is
+   * exempt ONLY when it carries a server-verified app attestation
+   * (Play Integrity / App Attest) bound to a single-use challenge — the
+   * self-declared `x-client-platform` header on its own proves nothing
+   * and never skips the check.
+   */
+  private async assertBotProtection(params: {
+    turnstileToken?: string;
+    ipAddress?: string;
+    clientPlatform?: string;
+    attestation?: MobileAttestationInput;
+    t: (typeof locales)['vi'];
+  }): Promise<void> {
+    if (!this.turnstileService.isEnabled()) {
+      return;
+    }
+    if (params.clientPlatform === 'mobile' && params.attestation) {
+      const verified = await this.attestationService.verifyMobileAttestation(params.attestation);
+      if (verified) {
+        return;
+      }
+    }
+    const isHuman = await this.turnstileService.validateToken(params.turnstileToken, params.ipAddress);
+    if (!isHuman) {
+      throw new BadRequestException(params.t.auth.turnstileFailed);
+    }
+  }
 
   /**
    * Hashes a password using Bcrypt with cost 12.
@@ -165,21 +200,20 @@ export class AuthService {
     ipAddress?: string,
     locale: Locale = 'vi',
     clientPlatform?: string,
+    attestation?: MobileAttestationInput,
   ): Promise<AuthResponseData> {
     const t = locales[locale] || locales.vi;
     if (!this.mailService.isConfigured()) {
       throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
     }
 
-    // Issue #251: native mobile clients cannot run the web Turnstile widget,
-    // so the challenge applies to web only; the global rate-limit guard and
-    // per-flow OTP/account protections still cover mobile auth.
-    if (this.turnstileService.isEnabled() && clientPlatform !== 'mobile') {
-      const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
-      if (!isHuman) {
-        throw new BadRequestException(t.auth.turnstileFailed);
-      }
-    }
+    await this.assertBotProtection({
+      turnstileToken: dto.turnstileToken,
+      ipAddress,
+      clientPlatform,
+      attestation,
+      t,
+    });
 
     const existingUser = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
@@ -244,7 +278,7 @@ export class AuthService {
   /**
    * US-AUTH-002: Login with email & password, issuance of Dual-token JWT.
    */
-  login(dto: LoginDto, userAgent?: string, ipAddress?: string, locale?: Locale, mode?: undefined, clientPlatform?: string): Promise<AuthResponseData>;
+  login(dto: LoginDto, userAgent?: string, ipAddress?: string, locale?: Locale, mode?: undefined, clientPlatform?: string, attestation?: MobileAttestationInput): Promise<AuthResponseData>;
   login(dto: LoginDto, userAgent: string | undefined, ipAddress: string | undefined, locale: Locale, mode: 'web'):
     Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }>;
   async login(
@@ -254,6 +288,7 @@ export class AuthService {
     locale: Locale = 'vi',
     mode?: 'web',
     clientPlatform?: string,
+    attestation?: MobileAttestationInput,
   ): Promise<AuthResponseData | { admin: true; accessToken: string; expiresIn: number }> {
     const t = locales[locale] || locales.vi;
 
@@ -267,15 +302,13 @@ export class AuthService {
       if (attempts > 12) throw new HttpException(t.admin.limited, HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    // Issue #251: native mobile clients cannot run the web Turnstile widget,
-    // so the challenge applies to web only; the global rate-limit guard and
-    // per-flow OTP/account protections still cover mobile auth.
-    if (this.turnstileService.isEnabled() && clientPlatform !== 'mobile') {
-      const isHuman = await this.turnstileService.validateToken(dto.turnstileToken, ipAddress);
-      if (!isHuman) {
-        throw new BadRequestException(t.auth.turnstileFailed);
-      }
-    }
+    await this.assertBotProtection({
+      turnstileToken: dto.turnstileToken,
+      ipAddress,
+      clientPlatform,
+      attestation,
+      t,
+    });
 
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
@@ -520,18 +553,19 @@ export class AuthService {
     dto: ForgotPasswordDto,
     locale: Locale = 'vi',
     clientPlatform?: string,
+    attestation?: MobileAttestationInput,
   ): Promise<{ message: string }> {
     const t = locales[locale] || locales.vi;
     if (!this.mailService.isConfigured()) {
       throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
     }
 
-    if (this.turnstileService.isEnabled() && clientPlatform !== 'mobile') {
-      const isHuman = await this.turnstileService.validateToken(dto.turnstileToken);
-      if (!isHuman) {
-        throw new BadRequestException(t.auth.turnstileFailed);
-      }
-    }
+    await this.assertBotProtection({
+      turnstileToken: dto.turnstileToken,
+      clientPlatform,
+      attestation,
+      t,
+    });
 
     const email = dto.email.toLowerCase();
     const user = await this.prisma.user.findUnique({
@@ -636,36 +670,54 @@ export class AuthService {
     };
   }
 
-  private async verifyPasswordOtp(
+  /**
+   * Single-use OTP consumption (PR #256 review): the read, attempt check,
+   * compare and delete happen in ONE Lua script, so two concurrent
+   * requests carrying the same code cannot both pass — the first consume
+   * deletes the code and the second sees it as missing. The previous
+   * read-verify-then-delete-later flow left exactly that race open.
+   */
+  private static readonly CONSUME_PASSWORD_OTP_SCRIPT = `
+local stored = redis.call('GET', KEYS[1])
+if not stored then return 'missing' end
+local attempts = tonumber(redis.call('GET', KEYS[2]) or '0')
+if attempts >= tonumber(ARGV[2]) then
+  redis.call('DEL', KEYS[1])
+  redis.call('DEL', KEYS[2])
+  return 'maxed'
+end
+if stored ~= ARGV[1] then
+  redis.call('INCR', KEYS[2])
+  redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
+  return 'incorrect'
+end
+redis.call('DEL', KEYS[1])
+redis.call('DEL', KEYS[2])
+return 'ok'`;
+
+  private async consumePasswordOtp(
     email: string,
     otpCode: string,
     t: (typeof locales)['vi'],
   ): Promise<void> {
     const { otpKey, attemptKey } = this.passwordOtpKeys(email);
-
-    const storedOtp = await this.redis.get(otpKey);
-    if (!storedOtp) {
-      throw new BadRequestException(t.auth.otpExpiredOrNotFound);
+    const result = String(
+      await this.redis.eval(AuthService.CONSUME_PASSWORD_OTP_SCRIPT, [otpKey, attemptKey], [
+        otpCode,
+        '5',
+        '300',
+      ]),
+    );
+    switch (result) {
+      case 'ok':
+        return;
+      case 'missing':
+        throw new BadRequestException(t.auth.otpExpiredOrNotFound);
+      case 'maxed':
+        throw new BadRequestException(t.auth.otpMaxAttemptsExceeded);
+      default:
+        throw new BadRequestException(t.auth.otpIncorrect);
     }
-
-    const attempts = Number(await this.redis.get(attemptKey)) || 0;
-    if (attempts >= 5) {
-      await this.redis.del(otpKey);
-      await this.redis.del(attemptKey);
-      throw new BadRequestException(t.auth.otpMaxAttemptsExceeded);
-    }
-
-    if (storedOtp !== otpCode) {
-      await this.redis.incr(attemptKey);
-      await this.redis.expire(attemptKey, 300);
-      throw new BadRequestException(t.auth.otpIncorrect);
-    }
-  }
-
-  private async clearPasswordOtp(email: string): Promise<void> {
-    const { otpKey, attemptKey } = this.passwordOtpKeys(email);
-    await this.redis.del(otpKey);
-    await this.redis.del(attemptKey);
   }
 
   /**
@@ -738,16 +790,24 @@ export class AuthService {
       throw new BadRequestException(t.auth.passwordAlreadySet);
     }
 
-    await this.verifyPasswordOtp(user.email, dto.otpCode, t);
+    await this.consumePasswordOtp(user.email, dto.otpCode, t);
 
     const newPasswordHash = await this.hashPassword(dto.newPassword);
     const currentHash = currentRefreshToken ? this.hashToken(currentRefreshToken) : null;
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: userId },
+      // The "no password yet" condition is enforced again at write time
+      // inside the transaction (PR #256 review): the conditional update
+      // only matches while passwordHash is still null, so a concurrent
+      // request that set a password first makes this write a no-op and
+      // the whole transaction rolls back instead of overwriting it.
+      const updated = await tx.user.updateMany({
+        where: { id: userId, passwordHash: null },
         data: { passwordHash: newPasswordHash },
       });
+      if (updated.count !== 1) {
+        throw new BadRequestException(t.auth.passwordAlreadySet);
+      }
 
       await tx.refreshToken.updateMany({
         where: {
@@ -759,7 +819,6 @@ export class AuthService {
       });
     });
 
-    await this.clearPasswordOtp(user.email);
     await markUserRevoked(this.redis, userId, Date.now());
 
     return {
@@ -793,8 +852,10 @@ export class AuthService {
     }
 
     // OTP step-up first (issue #247): a wrong/expired code must not leak
-    // whether the current password was correct.
-    await this.verifyPasswordOtp(user.email, dto.otpCode, t);
+    // whether the current password was correct. The code is consumed
+    // atomically here (PR #256 review), so a mistyped current password
+    // means requesting a fresh code — each password guess costs an OTP.
+    await this.consumePasswordOtp(user.email, dto.otpCode, t);
 
     const isCurrentPasswordValid = await this.comparePassword(
       dto.currentPassword,
@@ -829,7 +890,6 @@ export class AuthService {
       });
     });
 
-    await this.clearPasswordOtp(user.email);
     await markUserRevoked(this.redis, userId, Date.now());
 
     return {

@@ -20,6 +20,10 @@ import { createHash, timingSafeEqual } from 'crypto';
 import { isIP } from 'net';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
+import {
+  AttestationService,
+  type MobileAttestationInput,
+} from './attestation/attestation.service';
 import { PrismaService } from '../../database/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -38,13 +42,44 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { ApiResponse, AuthResponseData, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
 import { createAuthSchemas, resolveLocale } from '@circle/shared';
 
+function attestationFromHeaders(
+  platform: string | undefined,
+  token: string | undefined,
+  nonce: string | undefined,
+  keyId: string | undefined,
+  kind: string | undefined,
+): MobileAttestationInput | undefined {
+  if (!token || !nonce) return undefined;
+  return { platform, token, nonce, keyId, kind };
+}
+
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly configService?: ConfigService,
+    @Optional() private readonly attestationService?: AttestationService,
   ) {}
+
+  /**
+   * Issue #251: issues the single-use challenge a mobile attestation
+   * proof must bind to. Public by necessity (it precedes login), and
+   * covered by the global rate-limit guard.
+   */
+  @Public()
+  @Post('attestation/challenge')
+  @HttpCode(HttpStatus.OK)
+  async attestationChallenge(): Promise<ApiResponse<{ nonce: string }>> {
+    const data = await this.attestationService!.issueChallenge();
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: 'Challenge issued',
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
 
   @Public()
   @Post('register')
@@ -55,10 +90,21 @@ export class AuthController {
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
     @Headers('x-client-platform') clientPlatform?: string,
+    @Headers('x-attestation-token') attestationToken?: string,
+    @Headers('x-attestation-nonce') attestationNonce?: string,
+    @Headers('x-attestation-key-id') attestationKeyId?: string,
+    @Headers('x-attestation-kind') attestationKind?: string,
     @Ip() ipAddress?: string,
   ): Promise<ApiResponse<AuthResponseData>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    const data = await this.authService.register(dto, userAgent, ipAddress, locale, clientPlatform);
+    const data = await this.authService.register(
+      dto,
+      userAgent,
+      ipAddress,
+      locale,
+      clientPlatform,
+      attestationFromHeaders(clientPlatform, attestationToken, attestationNonce, attestationKeyId, attestationKind),
+    );
     return {
       success: true,
       statusCode: HttpStatus.CREATED,
@@ -77,10 +123,22 @@ export class AuthController {
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
     @Headers('x-client-platform') clientPlatform?: string,
+    @Headers('x-attestation-token') attestationToken?: string,
+    @Headers('x-attestation-nonce') attestationNonce?: string,
+    @Headers('x-attestation-key-id') attestationKeyId?: string,
+    @Headers('x-attestation-kind') attestationKind?: string,
     @Ip() ipAddress?: string,
   ): Promise<ApiResponse<AuthResponseData>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    const data = await this.authService.login(dto, userAgent, ipAddress, locale, undefined, clientPlatform);
+    const data = await this.authService.login(
+      dto,
+      userAgent,
+      ipAddress,
+      locale,
+      undefined,
+      clientPlatform,
+      attestationFromHeaders(clientPlatform, attestationToken, attestationNonce, attestationKeyId, attestationKind),
+    );
     return {
       success: true,
       statusCode: HttpStatus.OK,
@@ -188,9 +246,18 @@ export class AuthController {
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
     @Headers('x-client-platform') clientPlatform?: string,
+    @Headers('x-attestation-token') attestationToken?: string,
+    @Headers('x-attestation-nonce') attestationNonce?: string,
+    @Headers('x-attestation-key-id') attestationKeyId?: string,
+    @Headers('x-attestation-kind') attestationKind?: string,
   ): Promise<ApiResponse<{ message: string }>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    const data = await this.authService.forgotPassword(dto, locale, clientPlatform);
+    const data = await this.authService.forgotPassword(
+      dto,
+      locale,
+      clientPlatform,
+      attestationFromHeaders(clientPlatform, attestationToken, attestationNonce, attestationKeyId, attestationKind),
+    );
     return {
       success: true,
       statusCode: HttpStatus.OK,

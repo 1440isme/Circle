@@ -1,0 +1,1 @@
+{"android":{"modules":["expo.modules.appattestation.ExpoAppAttestationModule"]},"apple":{"modules":["ExpoAppAttestationModule"]},"platforms":["apple","android"]}

@@ -7,7 +7,10 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "circle",
-    "platforms": ["ios", "android"],
+    "platforms": [
+      "ios",
+      "android"
+    ],
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
@@ -69,7 +72,8 @@
       "router": {},
       "eas": {
         "projectId": "bd92a382-d3d4-43d9-b20c-73bfff4a0076"
-      }
+      },
+      "googleCloudProjectNumber": 0
     },
     "owner": "iam1440"
   }

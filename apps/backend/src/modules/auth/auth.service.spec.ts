@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { TurnstileService } from './turnstile.service';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
+import { AttestationService } from './attestation/attestation.service';
 import { MailService } from '../mail/mail.service';
 import { GlobalRole } from '@circle/types';
 
@@ -35,6 +36,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
   let jwtService: any;
   let configService: any;
   let turnstileService: any;
+  let attestationService: any;
 
   const mockUser = {
     id: 'user-cuid-1',
@@ -62,6 +64,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       refreshToken: {
         create: jest.fn(),
@@ -87,6 +90,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       del: jest.fn(),
       incr: jest.fn(),
       expire: jest.fn(),
+      eval: jest.fn(),
     };
 
     mailService = {
@@ -122,6 +126,11 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       validateToken: jest.fn().mockResolvedValue(true),
     };
 
+    attestationService = {
+      verifyMobileAttestation: jest.fn().mockResolvedValue(false),
+      issueChallenge: jest.fn().mockResolvedValue({ nonce: 'test-nonce' }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -131,6 +140,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         { provide: JwtService, useValue: jwtService },
         { provide: ConfigService, useValue: configService },
         { provide: TurnstileService, useValue: turnstileService },
+        { provide: AttestationService, useValue: attestationService },
       ],
     }).compile();
 
@@ -475,10 +485,24 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
   });
 
   describe('ACC-10: Change Password in Settings (TC-AUTH-010)', () => {
+    // Simulates the atomic Lua consume (PR #256 review): the stored code
+    // is deleted by the first successful consume, so a second consume of
+    // the same code reports 'missing' — exactly like real Redis.
     const stubValidPasswordOtp = () => {
-      redis.get.mockImplementation((key: string) => {
-        if (key.startsWith('otp:password:')) return Promise.resolve('123456');
-        return Promise.resolve(null);
+      let stored: string | null = '123456';
+      let attempts = 0;
+      redis.eval.mockImplementation((_script: string, _keys: string[], args: string[]) => {
+        if (stored === null) return Promise.resolve('missing');
+        if (attempts >= 5) {
+          stored = null;
+          return Promise.resolve('maxed');
+        }
+        if (stored !== args[0]) {
+          attempts += 1;
+          return Promise.resolve('incorrect');
+        }
+        stored = null;
+        return Promise.resolve('ok');
       });
     };
 
@@ -551,10 +575,21 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
   });
 
   describe('Issue #247: Password OTP step-up and set-password', () => {
-    const stubOtp = (stored: string | null) => {
-      redis.get.mockImplementation((key: string) => {
-        if (key.startsWith('otp:password:')) return Promise.resolve(stored);
-        return Promise.resolve(null);
+    const stubOtp = (initial: string | null) => {
+      let stored: string | null = initial;
+      let attempts = 0;
+      redis.eval.mockImplementation((_script: string, _keys: string[], args: string[]) => {
+        if (stored === null) return Promise.resolve('missing');
+        if (attempts >= 5) {
+          stored = null;
+          return Promise.resolve('maxed');
+        }
+        if (stored !== args[0]) {
+          attempts += 1;
+          return Promise.resolve('incorrect');
+        }
+        stored = null;
+        return Promise.resolve('ok');
       });
     };
 
@@ -572,7 +607,11 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         }),
       ).rejects.toThrow(BadRequestException);
       expect(compareSpy).not.toHaveBeenCalled();
-      expect(redis.incr).toHaveBeenCalledWith('otp:attempts:password:test@example.com');
+      expect(redis.eval).toHaveBeenCalledWith(
+        expect.any(String),
+        ['otp:password:test@example.com', 'otp:attempts:password:test@example.com'],
+        ['654321', '5', '300'],
+      );
     });
 
     it('changePassword rejects when no OTP was requested', async () => {
@@ -594,7 +633,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       prisma.user.findUnique.mockResolvedValue(googleUser);
       stubOtp('123456');
       jest.spyOn(service, 'hashPassword').mockResolvedValue('$2a$12$firstHashedPassword');
-      prisma.user.update.mockResolvedValue({ ...googleUser, passwordHash: '$2a$12$firstHashedPassword' });
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
       prisma.refreshToken.updateMany.mockResolvedValue({ count: 2 });
 
       const result = await service.setPassword(
@@ -607,9 +646,9 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         'current-refresh-token',
       );
 
-      expect(prisma.user.update).toHaveBeenCalledWith(
+      expect(prisma.user.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: mockUser.id },
+          where: { id: mockUser.id, passwordHash: null },
           data: { passwordHash: '$2a$12$firstHashedPassword' },
         }),
       );
@@ -619,7 +658,11 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
           data: { isRevoked: true },
         }),
       );
-      expect(redis.del).toHaveBeenCalledWith('otp:password:test@example.com');
+      expect(redis.eval).toHaveBeenCalledWith(
+        expect.any(String),
+        ['otp:password:test@example.com', 'otp:attempts:password:test@example.com'],
+        ['123456', '5', '300'],
+      );
       expect(result.message).toBeDefined();
     });
 
@@ -634,7 +677,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
           otpCode: '123456',
         }),
       ).rejects.toThrow(BadRequestException);
-      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
     });
 
     it('setPassword rejects a wrong OTP without touching the password', async () => {
@@ -649,7 +692,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
           otpCode: '000000',
         }),
       ).rejects.toThrow(BadRequestException);
-      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
     });
 
     it('requestPasswordOtp stores the code under the password namespace and emails it', async () => {
@@ -681,6 +724,61 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
 
       await expect(service.requestPasswordOtp(mockUser.id)).rejects.toThrow(BadRequestException);
       expect(mailService.sendPasswordResetOtp).not.toHaveBeenCalled();
+    });
+
+    it('two concurrent setPassword calls with the same OTP: exactly one succeeds (PR #256 review)', async () => {
+      const googleUser = { ...mockUser, passwordHash: null, googleSubject: 'google-sub-1' };
+      prisma.user.findUnique.mockResolvedValue(googleUser);
+      stubOtp('123456');
+      jest.spyOn(service, 'hashPassword').mockResolvedValue('$2a$12$firstHashedPassword');
+      // The conditional write matches only while no password exists; the
+      // second transaction observes the first one's write.
+      let writes = 0;
+      prisma.user.updateMany.mockImplementation(() => {
+        writes += 1;
+        return Promise.resolve({ count: writes === 1 ? 1 : 0 });
+      });
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+      const dto = {
+        newPassword: 'BrandNewSecurePassword123!',
+        confirmPassword: 'BrandNewSecurePassword123!',
+        otpCode: '123456',
+      };
+      const results = await Promise.allSettled([
+        service.setPassword(mockUser.id, dto),
+        service.setPassword(mockUser.id, dto),
+      ]);
+
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(BadRequestException);
+    });
+
+    it('two concurrent changePassword calls with the same OTP: exactly one succeeds (PR #256 review)', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+      stubOtp('123456');
+      jest.spyOn(service, 'comparePassword').mockResolvedValue(true);
+      jest.spyOn(service, 'hashPassword').mockResolvedValue('$2a$12$newHashedPassword');
+      prisma.user.update.mockResolvedValue(mockUser);
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+      const dto = {
+        currentPassword: 'OldValidPassword123!',
+        newPassword: 'BrandNewSecurePassword123!',
+        confirmPassword: 'BrandNewSecurePassword123!',
+        otpCode: '123456',
+      };
+      const results = await Promise.allSettled([
+        service.changePassword(mockUser.id, dto),
+        service.changePassword(mockUser.id, dto),
+      ]);
+
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+      expect(prisma.user.update).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -832,9 +930,31 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       expect(turnstileService.validateToken).toHaveBeenCalledWith('valid-turnstile-token', '127.0.0.1');
     });
 
-    it('TC-AUTH-TURNSTILE-003 (issue #251): mobile platform skips Turnstile without calling validateToken', async () => {
+    it('TC-AUTH-TURNSTILE-003 (issue #251, PR #260 review): a self-declared mobile header alone does NOT skip Turnstile', async () => {
       turnstileService.isEnabled.mockReturnValue(true);
       turnstileService.validateToken.mockResolvedValue(false);
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      const dto = {
+        email: 'spoofed@example.com',
+        password: 'Pass' + 'word123!',
+        displayName: 'Spoofed User',
+      };
+
+      // The x-client-platform header is a client claim: without a
+      // verified attestation the request must face Turnstile like web.
+      await expect(
+        service.register(dto as any, undefined, '127.0.0.1', 'vi', 'mobile'),
+      ).rejects.toThrow(BadRequestException);
+      expect(attestationService.verifyMobileAttestation).not.toHaveBeenCalled();
+      expect(turnstileService.validateToken).toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('TC-AUTH-TURNSTILE-004 (issue #251): mobile with a verified attestation skips Turnstile', async () => {
+      turnstileService.isEnabled.mockReturnValue(true);
+      turnstileService.validateToken.mockResolvedValue(false);
+      attestationService.verifyMobileAttestation.mockResolvedValue(true);
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.user.create.mockResolvedValue({ ...mockUser, isActivated: false });
 
@@ -843,10 +963,43 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         password: 'Pass' + 'word123!',
         displayName: 'Mobile User',
       };
+      const attestation = {
+        platform: 'mobile',
+        token: 'integrity-token',
+        nonce: 'server-nonce',
+        kind: 'play-integrity',
+      };
 
-      const result = await service.register(dto as any, undefined, '127.0.0.1', 'vi', 'mobile');
+      const result = await service.register(dto as any, undefined, '127.0.0.1', 'vi', 'mobile', attestation);
       expect(result).toBeDefined();
+      expect(attestationService.verifyMobileAttestation).toHaveBeenCalledWith(attestation);
       expect(turnstileService.validateToken).not.toHaveBeenCalled();
+    });
+
+    it('TC-AUTH-TURNSTILE-005 (issue #251): mobile with an attestation that fails verification falls back to Turnstile', async () => {
+      turnstileService.isEnabled.mockReturnValue(true);
+      turnstileService.validateToken.mockResolvedValue(false);
+      attestationService.verifyMobileAttestation.mockResolvedValue(false);
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      const dto = {
+        email: 'forged@example.com',
+        password: 'Pass' + 'word123!',
+        displayName: 'Forged User',
+      };
+      const attestation = {
+        platform: 'mobile',
+        token: 'forged-token',
+        nonce: 'server-nonce',
+        kind: 'play-integrity',
+      };
+
+      await expect(
+        service.register(dto as any, undefined, '127.0.0.1', 'vi', 'mobile', attestation),
+      ).rejects.toThrow(BadRequestException);
+      expect(attestationService.verifyMobileAttestation).toHaveBeenCalledWith(attestation);
+      expect(turnstileService.validateToken).toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
     });
   });
 
