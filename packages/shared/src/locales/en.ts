@@ -2373,6 +2373,7 @@ export const en: TranslationDictionary = {
     pollValidationErrorTitle: 'Check inputs',
     albumCreatedSuccess: 'Album created!',
     albumUploadSuccess: 'Photos added to album!',
+    albumUploadFailedCount: '{count} photos failed to upload. Tap Retry to try again.',
     anonymousSentSuccess: 'Anonymous note sent!',
     planningColumnAdded: 'Column added',
     planningColumnDeleted: 'Column deleted',

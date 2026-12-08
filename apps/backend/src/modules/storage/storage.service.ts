@@ -15,7 +15,7 @@ import {
   PresignedUploadResponse,
   DirectUploadResponse,
 } from '@circle/types';
-import { Locale, locales, MAX_STORAGE_FILE_BYTES } from '@circle/shared';
+import { Locale, locales, maxStorageBytesForContentType } from '@circle/shared';
 
 @Injectable()
 export class StorageService {
@@ -258,7 +258,7 @@ export class StorageService {
   ): Promise<DirectUploadResponse> {
     const t = locales[locale].storage;
     if (buffer.length === 0) throw new BadRequestException(t.invalidFileType);
-    if (buffer.length > MAX_STORAGE_FILE_BYTES) throw new BadRequestException(t.fileTooLarge);
+    if (buffer.length > maxStorageBytesForContentType(contentType)) throw new BadRequestException(t.fileTooLarge);
 
     // A client may reuse the key issued to it, while writes to existing objects are rejected.
     const suggestedKey = customKey?.split('/').at(-1);

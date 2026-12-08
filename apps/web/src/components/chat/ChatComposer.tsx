@@ -27,7 +27,7 @@ import {
   Camera,
 } from 'lucide-react';
 import { MessageEntity, MessageType } from '@circle/types';
-import { getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, AS_FILE_FRAGMENT } from '@circle/shared';
+import { getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, maxStorageBytesForContentType, AS_FILE_FRAGMENT } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useUploadMedia } from '../../hooks/use-upload-media';
@@ -564,7 +564,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > MAX_STORAGE_FILE_BYTES) {
+    if (file.size > maxStorageBytesForContentType(file.type)) {
       setComposerNotice(t.chat.fileSizeLimit);
       e.target.value = '';
       return;
