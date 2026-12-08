@@ -24,7 +24,7 @@ import { CloudinaryVideoService } from './cloudinary-video.service';
 import { PresignedUploadDto, DirectUploadDto } from './dto/storage.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { directUploadSchema, locales, MAX_STORAGE_FILE_BYTES, presignedUploadSchema, resolveLocale } from '@circle/shared';
+import { directUploadSchema, locales, maxStorageBytesForContentType, presignedUploadSchema, resolveLocale } from '@circle/shared';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { ApiResponse, PresignedUploadResponse, DirectUploadResponse, ResolveStorageMediaBatchResponse, StorageMediaVariant } from '@circle/types';
 
@@ -95,7 +95,11 @@ export class StorageController {
       throw new BadRequestException(t.storage.invalidFileType);
     }
 
-    if (buffer.length > MAX_STORAGE_FILE_BYTES) {
+    const isVideoByName = /\.(mp4|mov|webm|m4v)$/i.test(dto.fileName);
+    if (
+      buffer.length >
+      maxStorageBytesForContentType(isVideoByName ? 'video/mp4' : dto.contentType)
+    ) {
       throw new BadRequestException(t.storage.fileTooLarge);
     }
 

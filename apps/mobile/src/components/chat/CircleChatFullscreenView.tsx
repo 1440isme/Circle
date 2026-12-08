@@ -155,7 +155,7 @@ import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview, getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, isMomentVideoUrl, locales, getUiExt } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview, getRichReplyPreviewData, maxStorageBytesForContentType, isMomentVideoUrl, locales, getUiExt } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
@@ -2790,7 +2790,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
       if (res.canceled) return;
       const asset = res.assets[0];
-      if (asset.fileSize && asset.fileSize > MAX_STORAGE_FILE_BYTES) {
+      if (
+        asset.fileSize &&
+        asset.fileSize >
+          maxStorageBytesForContentType(asset.mimeType ?? (asset.type === 'video' ? 'video/mp4' : undefined))
+      ) {
         showChatNotice(t.storage.fileTooLarge, 'error');
         return;
       }
@@ -2811,7 +2815,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       const result = await getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
       if (result.canceled) return;
       const asset = result.assets[0];
-      if (asset.size && asset.size > MAX_STORAGE_FILE_BYTES) {
+      if (asset.size && asset.size > maxStorageBytesForContentType(asset.mimeType)) {
         showChatNotice(t.storage.fileTooLarge, 'error');
         return;
       }

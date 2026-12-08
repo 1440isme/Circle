@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { MAX_STORAGE_FILE_BYTES } from '@circle/shared';
+import { maxStorageBytesForContentType } from '@circle/shared';
 import { apiRequest } from '../lib/api';
 import { getStoredTokens } from '../lib/auth-storage';
 import { useLanguageStore } from '../stores/language.store';
@@ -76,7 +76,7 @@ export function useUploadMedia() {
 
         const fileSize = uploadFile.size;
         if (fileSize === 0) throw new Error(t.storage.invalidFileType);
-        if (fileSize > MAX_STORAGE_FILE_BYTES) throw new Error(t.storage.fileTooLarge);
+        if (fileSize > maxStorageBytesForContentType(contentType)) throw new Error(t.storage.fileTooLarge);
 
         const uploadViaBase64Fallback = async (
           targetUrl?: string,

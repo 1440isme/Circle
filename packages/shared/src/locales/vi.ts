@@ -2370,6 +2370,7 @@ export const vi = {
     pollValidationErrorTitle: 'Kiểm tra lại thông tin',
     albumCreatedSuccess: 'Đã tạo album mới!',
     albumUploadSuccess: 'Đã thêm ảnh vào album!',
+    albumUploadFailedCount: 'Có {count} ảnh tải lên thất bại. Nhấn Thử lại để tải lại.',
     anonymousSentSuccess: 'Đã gửi thiệp ẩn danh!',
     planningColumnAdded: 'Đã thêm cột mới',
     planningColumnDeleted: 'Đã xóa cột',

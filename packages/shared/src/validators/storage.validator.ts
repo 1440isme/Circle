@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { MAX_STORAGE_FILE_BYTES, MAX_STORAGE_FILE_MB } from '../constants/storage';
+import { MAX_STORAGE_FILE_BYTES, MAX_STORAGE_FILE_MB, MAX_VIDEO_STORAGE_FILE_BYTES, MAX_VIDEO_STORAGE_FILE_MB } from '../constants/storage';
 
 export const storageFolderSchema = z.enum([
   'moments',
@@ -26,8 +26,21 @@ export const presignedUploadSchema = z.object({
     .number()
     .int()
     .positive('Kích thước tệp phải lớn hơn 0 / File size must be positive')
-    .max(MAX_STORAGE_FILE_BYTES, `Kích thước tệp tối đa ${MAX_STORAGE_FILE_MB} MB / Max file size is ${MAX_STORAGE_FILE_MB} MB`)
+    .max(MAX_VIDEO_STORAGE_FILE_BYTES, `Kích thước tệp tối đa ${MAX_VIDEO_STORAGE_FILE_MB} MB / Max file size is ${MAX_VIDEO_STORAGE_FILE_MB} MB`)
     .optional(),
+}).superRefine((value, ctx) => {
+  // Issue #250: the 50 MB ceiling applies to videos only; other files stay at 8 MB.
+  if (
+    value.fileSize != null &&
+    !value.contentType.toLowerCase().startsWith('video/') &&
+    value.fileSize > MAX_STORAGE_FILE_BYTES
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['fileSize'],
+      message: `Kích thước tệp tối đa ${MAX_STORAGE_FILE_MB} MB / Max file size is ${MAX_STORAGE_FILE_MB} MB`,
+    });
+  }
 });
 
 export type PresignedUploadInput = z.infer<typeof presignedUploadSchema>;

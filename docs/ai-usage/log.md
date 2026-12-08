@@ -10082,3 +10082,39 @@
   - **Resolution / Fix:** Rewrote the effect to the established mobile pattern; type-check back to the 4 pre-existing errors only.
 - **Commit:** `4dd260a`
 - **PR:** Pending
+
+---
+
+## AI-0303: Media parity — 50 MB video uploads, mobile album upload parity, dual-camera platform note (#250)
+
+- **Date:** 2026-12-08 20:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #250
+- **Purpose:** Close parity audit points B4, B6, B8. B4: shared already declared a 50 MB video ceiling (`MAX_VIDEO_STORAGE_FILE_BYTES`) but every check used the flat 8 MB cap. A single helper `maxStorageBytesForContentType()` in shared constants now drives all size checks: backend `saveDirectUpload` and the direct-upload controller (with a video-extension fallback mirroring its existing detection), the presigned-upload Zod schema (50 MB max only for `video/*`, superRefine keeps 8 MB for everything else), web chat file picker and `use-upload-media`, mobile chat image/document pickers and both mobile storage-upload paths. Voice/audio uploads intentionally keep the 8 MB cap. B6: mobile album upload rewritten to the web model — picker quality 1 (original), a pool of 3 parallel workers, per-file progress bar, progressive commit (each photo is added to the album as soon as its upload finishes), and failed assets kept in state with a Retry bar (new locale key `albumUploadFailedCount`) instead of silent drops. B8: playbook 04 (MOM-01) now records the accepted platform exception: dual-camera capture is mobile-only because browsers cannot reliably record two cameras at once; the rest of the capture flow must stay identical.
+- **Prompt Summary:** Raise video uploads to the declared 50 MB ceiling everywhere via one shared helper, bring mobile album uploads up to the web model, and document the dual-camera platform exception.
+- **Files Affected:**
+  - `packages/shared/src/constants/storage.ts`
+  - `packages/shared/src/validators/storage.validator.ts`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `apps/backend/src/modules/storage/storage.service.ts`
+  - `apps/backend/src/modules/storage/storage.controller.ts`
+  - `apps/web/src/components/chat/ChatComposer.tsx`
+  - `apps/web/src/hooks/use-upload-media.ts`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+  - `apps/mobile/src/services/storage-upload.service.ts`
+  - `agentic/playbooks/04-realtime-sharing.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (helper + call-site updates, album upload rewrite, playbook note).
+- **Human Modifications:** Decision by Trương Công Bình (2026-12-08): apply all audit recommendations in full.
+- **Verification Method:** Shared suite 22/22 (includes the dist rebuild the backend resolves); backend Jest storage suites 33/33; web `tsc --noEmit` clean; mobile `tsc --noEmit` shows only the 4 pre-existing missing-native-module type errors; `check-agent-map.sh` and `check-secrets.sh` PASS. A live >8 MB video upload was not performed in the sandbox.
+- **Official Source Checked:** Web `CircleAlbumsView.tsx` upload pool (3 workers, progressive commit, failed-file retry) as the reference implementation for B6.
+- **Security & License Check:** No secrets; no new dependencies; non-video files keep the 8 MB cap on every path, enforced client- and server-side.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** The new album progress/retry bar first referenced style names that do not exist in the mobile stylesheet (`inlineConfirmBtn`).
+  - **Root Cause:** Assumed style naming instead of reading the existing inline-confirm styles.
+  - **Resolution / Fix:** Reused the existing `inlineCancelBtn` / `inlineCancelText` / `inlineDangerText` styles; type-check passes.
+- **Commit:** `1684fd6`
+- **PR:** Pending

@@ -27,6 +27,7 @@
   - [ ] Đổi được camera trước/sau và flash ngay trong màn hình chụp
   - [ ] Ảnh hiển thị đúng chiều trên cả web và mobile sau khi gửi
 - **Platform:** Mobile: camera native toàn màn hình. Web: getUserMedia trong trình duyệt (yêu cầu HTTPS), giao diện gọn trong trang — trải nghiệm có thể kém hơn mobile nhưng luồng bước phải giống hệt.
+- **Ngoại lệ nền tảng (chốt 2026-12-08, issue #250):** chế độ chụp 2 camera đồng thời (dual camera — camera chính + PiP camera trước) chỉ có trên mobile. Trình duyệt không cấp quyền ghi hình 2 camera cùng lúc một cách đáng tin cậy, nên web không có chế độ này; đây là khác biệt nền tảng đã được chấp nhận, không phải lỗi parity. Mọi bước còn lại của luồng chụp (review, audience, gửi) vẫn phải giống hệt giữa 2 nền.
 - **Scope:** Đã đăng ký §2.2
 
 ### MOM-02 — Chọn audience theo Circle trước khi gửi

@@ -1,4 +1,4 @@
-import { MAX_STORAGE_FILE_BYTES } from '@circle/shared';
+import { maxStorageBytesForContentType } from '@circle/shared';
 import { File } from 'expo-file-system';
 import { StorageFolder, DirectUploadResponse, PresignedUploadResponse } from '@circle/types';
 import { mobileApiRequest, getApiBaseUrl, ApiError, DEFAULT_REQUEST_TIMEOUT_MS } from './api';
@@ -92,7 +92,7 @@ async function tryPresignedDirectUpload(params: {
   }
 
   if (blob.size <= 0) return null;
-  if (blob.size > MAX_STORAGE_FILE_BYTES) {
+  if (blob.size > maxStorageBytesForContentType(contentType)) {
     throw new Error(fileTooLargeMessage);
   }
 
@@ -218,7 +218,7 @@ export async function uploadMobileMedia({
     try {
       if (localFileUri?.startsWith('file://')) {
         const file = new File(localFileUri);
-        if (file.size > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
+        if (file.size > maxStorageBytesForContentType(contentType)) throw new Error(t.fileTooLarge);
         base64Payload = await file.base64();
       } else {
         const response = await fetch(uri);
@@ -226,7 +226,7 @@ export async function uploadMobileMedia({
           throw new Error(t.invalidFileType);
         }
         const blob = await response.blob();
-        if (blob.size > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
+        if (blob.size > maxStorageBytesForContentType(contentType)) throw new Error(t.fileTooLarge);
         base64Payload = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onloadend = () => {
@@ -252,7 +252,7 @@ export async function uploadMobileMedia({
   const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0;
   const byteLength = Math.floor(encoded.length * 3 / 4) - padding;
   if (byteLength <= 0) throw new Error(t.invalidFileType);
-  if (byteLength > MAX_STORAGE_FILE_BYTES) throw new Error(t.fileTooLarge);
+  if (byteLength > maxStorageBytesForContentType(contentType)) throw new Error(t.fileTooLarge);
 
   const serializeStartedAt = performance.now();
   const body = JSON.stringify({

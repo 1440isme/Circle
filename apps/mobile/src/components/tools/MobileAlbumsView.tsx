@@ -536,6 +536,8 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [selectedAlbum, setSelectedAlbum] = useState<SharedAlbumEntity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [failedUploadAssets, setFailedUploadAssets] = useState<any[]>([]);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
 
   // 3 Bottom Tabs: 'media' | 'links' | 'files'
@@ -1051,7 +1053,60 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     }
   };
 
-  // Add photos to album
+  // Add photos to album — parity with web (issue #250): pool of 3 parallel
+  // uploads, original quality, per-file progress, progressive commit, and
+  // failed files kept for retry instead of being silently dropped.
+  const uploadAlbumAssets = async (assets: any[]) => {
+    if (!selectedAlbum || assets.length === 0) return;
+
+    setIsUploading(true);
+    setUploadProgress({ completed: 0, total: assets.length });
+    const failed: any[] = [];
+    let completedCount = 0;
+    let cursor = 0;
+    const poolLimit = 3;
+
+    const runWorker = async () => {
+      while (cursor < assets.length) {
+        const index = cursor++;
+        const asset = assets[index];
+        if (!asset) continue;
+        try {
+          const uploadedRes = await uploadMobileMedia({
+            folder: 'albums',
+            circleId,
+            uri: asset.uri,
+            fileName: asset.fileName ?? undefined,
+            contentType: asset.mimeType ?? undefined,
+          });
+          // Progressive commit: the photo appears in the album right away.
+          await addPhotosApi(circleId, selectedAlbum.id, {
+            photos: [{ fileUrl: uploadedRes.publicUrl }],
+          });
+        } catch (uploadErr) {
+          console.error('Failed to upload image:', uploadErr);
+          failed.push(asset);
+        } finally {
+          completedCount++;
+          setUploadProgress({ completed: completedCount, total: assets.length });
+        }
+      }
+    };
+
+    await Promise.allSettled(
+      Array.from({ length: Math.min(poolLimit, assets.length) }, () => runWorker()),
+    );
+
+    setFailedUploadAssets(failed);
+    setIsUploading(false);
+    setUploadProgress(null);
+    await loadAlbumDetail(selectedAlbum.id);
+    loadAlbums();
+    if (failed.length === 0) {
+      showNotice(t.collab.albumUploadSuccess || (getUiExt(locale).photosAddedToAlbum), 'success');
+    }
+  };
+
   const handlePickAndUploadPhotos = async () => {
     if (!selectedAlbum) return;
     try {
@@ -1064,37 +1119,21 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsMultipleSelection: true,
-        quality: 0.8,
+        quality: 1,
       });
 
       if (result.canceled || !result.assets?.length) return;
-
-      setIsUploading(true);
-      const uploadedPhotos: { fileUrl: string; caption?: string }[] = [];
-
-      for (const asset of result.assets) {
-        try {
-          const uploadedRes = await uploadMobileMedia({ folder: 'albums', circleId, uri: asset.uri, fileName: asset.fileName ?? undefined, contentType: asset.mimeType ?? undefined });
-          uploadedPhotos.push({ fileUrl: uploadedRes.publicUrl });
-        } catch (uploadErr) {
-          console.error('Failed to upload image:', uploadErr);
-        }
-      }
-
-      if (uploadedPhotos.length === 0) {
-        showNotice(t.collab.uploadPhotoAlbumError, 'error');
-        return;
-      }
-
-      await addPhotosApi(circleId, selectedAlbum.id, { photos: uploadedPhotos });
-      await loadAlbumDetail(selectedAlbum.id);
-      showNotice(t.collab.albumUploadSuccess || (getUiExt(locale).photosAddedToAlbum), 'success');
-      loadAlbums();
+      await uploadAlbumAssets(result.assets);
     } catch (err: any) {
       showNotice(err?.message || t.collab.uploadPhotoAlbumError, 'error');
-    } finally {
-      setIsUploading(false);
     }
+  };
+
+  const handleRetryFailedUploads = async () => {
+    if (failedUploadAssets.length === 0 || isUploading) return;
+    const retryAssets = [...failedUploadAssets];
+    setFailedUploadAssets([]);
+    await uploadAlbumAssets(retryAssets);
   };
 
   const confirmHideItem = (photo: PreviewPhoto | HubListItem, close?: () => void) => {
@@ -1680,6 +1719,57 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             </MobileUtilityIconButton>
           </MobileUtilityHeader>
         </View>
+
+        {/* Upload progress + failed-retry bar (issue #250, parity with web) */}
+        {uploadProgress && (
+          <View
+            style={[
+              styles.inlineConfirmCard,
+              {
+                top: topHeaderTop + 48,
+                backgroundColor: colors.surface,
+                borderColor: colors.hairline,
+              },
+            ]}
+          >
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
+              {`${t.common.uploading} (${uploadProgress.completed}/${uploadProgress.total})`}
+            </Text>
+          </View>
+        )}
+        {!uploadProgress && failedUploadAssets.length > 0 && (
+          <View
+            style={[
+              styles.inlineConfirmCard,
+              {
+                top: topHeaderTop + 48,
+                backgroundColor: colors.surface,
+                borderColor: MOBILE_PALETTE.dangerDark,
+              },
+            ]}
+          >
+            <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
+              {t.collab.albumUploadFailedCount.replace('{count}', String(failedUploadAssets.length))}
+            </Text>
+            <View style={styles.inlineConfirmActions}>
+              <TouchableOpacity
+                onPress={handleRetryFailedUploads}
+                style={[styles.inlineCancelBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+              >
+                <Text style={styles.inlineDangerText}>{t.common.retry}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setFailedUploadAssets([])}
+                style={[styles.inlineCancelBtn, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
+              >
+                <Text style={[styles.inlineCancelText, { color: colors.text }]}>
+                  {t.common.cancel}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {/* Inline 2-step Confirm Bar for Deleting Album */}
         {isConfirmingDeleteAlbum && (
