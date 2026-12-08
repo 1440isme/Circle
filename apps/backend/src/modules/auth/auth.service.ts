@@ -25,6 +25,7 @@ import { ResendOtpDto } from './dto/resend-otp.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthResponseData, AuthTokens, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
 import { Locale, locales } from '@circle/shared';
@@ -223,6 +224,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         globalRole: user.globalRole as GlobalRole,
+        hasPassword: Boolean((user as User).passwordHash),
         profile: user.profile
           ? {
               ...user.profile,
@@ -356,6 +358,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         globalRole: user.globalRole as GlobalRole,
+        hasPassword: Boolean((user as User).passwordHash),
         profile: user.profile
           ? {
               ...user.profile,
@@ -610,9 +613,180 @@ export class AuthService {
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // Password OTP step-up (issue #247): a 6-digit code emailed to the account
+  // address, in its own Redis namespace (otp:password:*) with the same TTL,
+  // attempt cap and resend cooldown as the registration / forgot flows.
+  // ---------------------------------------------------------------------------
+  private passwordOtpKeys(email: string) {
+    const normalized = email.toLowerCase();
+    return {
+      otpKey: `otp:password:${normalized}`,
+      attemptKey: `otp:attempts:password:${normalized}`,
+      cooldownKey: `otp:cooldown:PASSWORD_CHANGE:${normalized}`,
+    };
+  }
+
+  /**
+   * Single-use OTP consumption (PR #256 review): the read, attempt check,
+   * compare and delete happen in ONE Lua script, so two concurrent
+   * requests carrying the same code cannot both pass — the first consume
+   * deletes the code and the second sees it as missing. The previous
+   * read-verify-then-delete-later flow left exactly that race open.
+   */
+  private static readonly CONSUME_PASSWORD_OTP_SCRIPT = `
+local stored = redis.call('GET', KEYS[1])
+if not stored then return 'missing' end
+local attempts = tonumber(redis.call('GET', KEYS[2]) or '0')
+if attempts >= tonumber(ARGV[2]) then
+  redis.call('DEL', KEYS[1])
+  redis.call('DEL', KEYS[2])
+  return 'maxed'
+end
+if stored ~= ARGV[1] then
+  redis.call('INCR', KEYS[2])
+  redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
+  return 'incorrect'
+end
+redis.call('DEL', KEYS[1])
+redis.call('DEL', KEYS[2])
+return 'ok'`;
+
+  private async consumePasswordOtp(
+    email: string,
+    otpCode: string,
+    t: (typeof locales)['vi'],
+  ): Promise<void> {
+    const { otpKey, attemptKey } = this.passwordOtpKeys(email);
+    const result = String(
+      await this.redis.eval(AuthService.CONSUME_PASSWORD_OTP_SCRIPT, [otpKey, attemptKey], [
+        otpCode,
+        '5',
+        '300',
+      ]),
+    );
+    switch (result) {
+      case 'ok':
+        return;
+      case 'missing':
+        throw new BadRequestException(t.auth.otpExpiredOrNotFound);
+      case 'maxed':
+        throw new BadRequestException(t.auth.otpMaxAttemptsExceeded);
+      default:
+        throw new BadRequestException(t.auth.otpIncorrect);
+    }
+  }
+
+  /**
+   * Issue #247: sends the password step-up OTP to the signed-in user's email.
+   * Authenticated by definition, so no anti-enumeration handling is needed.
+   */
+  async requestPasswordOtp(
+    userId: string,
+    locale: Locale = 'vi',
+  ): Promise<{ message: string }> {
+    const t = locales[locale] || locales.vi;
+    if (!this.mailService.isConfigured()) {
+      throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true },
+    });
+
+    if (!user || user.deletedAt) {
+      throw new BadRequestException(t.auth.userNotFound);
+    }
+
+    const { otpKey, attemptKey, cooldownKey } = this.passwordOtpKeys(user.email);
+    if (await this.redis.get(cooldownKey)) {
+      throw new BadRequestException(t.auth.resendCooldown);
+    }
+
+    const otp = this.generateNumericOtp();
+    await this.redis.set(otpKey, otp, 300); // 5 mins
+    await this.redis.del(attemptKey); // Reset attempts
+    await this.redis.set(cooldownKey, '1', 60); // 60s cooldown
+
+    const delivered = await this.mailService.sendPasswordResetOtp(
+      user.email,
+      otp,
+      user.profile?.displayName,
+      locale,
+    );
+    if (!delivered) {
+      throw new ServiceUnavailableException(t.auth.emailDeliveryUnavailable);
+    }
+
+    return { message: t.auth.passwordOtpSent };
+  }
+
+  /**
+   * Issue #247: sets a first password for an account that has none (Google
+   * sign-in). Gated by the email OTP step-up; revokes other sessions like
+   * changePassword does.
+   */
+  async setPassword(
+    userId: string,
+    dto: SetPasswordDto,
+    currentRefreshToken?: string,
+    locale: Locale = 'vi',
+  ): Promise<{ message: string }> {
+    const t = locales[locale] || locales.vi;
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user || user.deletedAt) {
+      throw new BadRequestException(t.auth.userNotFound);
+    }
+
+    if (user.passwordHash) {
+      throw new BadRequestException(t.auth.passwordAlreadySet);
+    }
+
+    await this.consumePasswordOtp(user.email, dto.otpCode, t);
+
+    const newPasswordHash = await this.hashPassword(dto.newPassword);
+    const currentHash = currentRefreshToken ? this.hashToken(currentRefreshToken) : null;
+
+    await this.prisma.$transaction(async (tx) => {
+      // The "no password yet" condition is enforced again at write time
+      // inside the transaction (PR #256 review): the conditional update
+      // only matches while passwordHash is still null, so a concurrent
+      // request that set a password first makes this write a no-op and
+      // the whole transaction rolls back instead of overwriting it.
+      const updated = await tx.user.updateMany({
+        where: { id: userId, passwordHash: null },
+        data: { passwordHash: newPasswordHash },
+      });
+      if (updated.count !== 1) {
+        throw new BadRequestException(t.auth.passwordAlreadySet);
+      }
+
+      await tx.refreshToken.updateMany({
+        where: {
+          userId,
+          isRevoked: false,
+          ...(currentHash ? { tokenHash: { not: currentHash } } : {}),
+        },
+        data: { isRevoked: true },
+      });
+    });
+
+    await markUserRevoked(this.redis, userId, Date.now());
+
+    return {
+      message: t.auth.setPasswordSuccess,
+    };
+  }
+
   /**
    * ACC-10: Đổi mật khẩu khi đã đăng nhập (Change password in Settings).
-   * Verifies current password, updates passwordHash, and revokes all other active sessions.
+   * Verifies current password plus the email OTP step-up (issue #247),
+   * updates passwordHash, and revokes all other active sessions.
    */
   async changePassword(
     userId: string,
@@ -633,6 +807,12 @@ export class AuthService {
     if (!user.passwordHash) {
       throw new BadRequestException(t.auth.invalidCredentials);
     }
+
+    // OTP step-up first (issue #247): a wrong/expired code must not leak
+    // whether the current password was correct. The code is consumed
+    // atomically here (PR #256 review), so a mistyped current password
+    // means requesting a fresh code — each password guess costs an OTP.
+    await this.consumePasswordOtp(user.email, dto.otpCode, t);
 
     const isCurrentPasswordValid = await this.comparePassword(
       dto.currentPassword,
@@ -741,6 +921,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         globalRole: user.globalRole as GlobalRole,
+        hasPassword: Boolean(user.passwordHash),
         profile: user.profile
           ? {
               ...user.profile,

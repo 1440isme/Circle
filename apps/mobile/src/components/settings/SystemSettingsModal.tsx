@@ -46,6 +46,8 @@ import {
   useRevokeSessionMutation,
   useRevokeOtherSessionsMutation,
   useChangePasswordMutation,
+  useRequestPasswordOtpMutation,
+  useSetPasswordMutation,
 } from '../../hooks/use-session-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 
@@ -354,6 +356,14 @@ export function SystemSettingsSubViewContent({
 
   // Password & Security state
   const changePasswordMutation = useChangePasswordMutation();
+  const setPasswordMutation = useSetPasswordMutation();
+  const requestPasswordOtpMutation = useRequestPasswordOtpMutation();
+  const authUser = useAuthStore((s) => s.user);
+  const refreshProfile = useAuthStore((s) => s.refreshProfile);
+  // Issue #247: Google accounts have no password yet -> set-password form.
+  const hasPassword = authUser?.hasPassword !== false;
+  const [passwordOtpCode, setPasswordOtpCode] = useState('');
+  const [passwordOtpSent, setPasswordOtpSent] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -371,10 +381,60 @@ export function SystemSettingsSubViewContent({
 
   const passwordReqs = checkPasswordRequirements(newPassword);
   const isPasswordFormValid =
-    currentPassword.trim().length > 0 &&
+    (hasPassword
+      ? currentPassword.trim().length > 0 && newPassword !== currentPassword
+      : true) &&
     passwordReqs.isValid &&
     newPassword === confirmPassword &&
-    newPassword !== currentPassword;
+    /^\d{6}$/.test(passwordOtpCode.trim());
+
+  const handleSendPasswordOtp = async () => {
+    setPasswordErrorNotice(null);
+    setPasswordSuccessNotice(null);
+    try {
+      const res = await requestPasswordOtpMutation.mutateAsync();
+      setPasswordOtpSent(true);
+      setPasswordSuccessNotice(res.message || t.auth.passwordOtpSent);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || t.common.error;
+      setPasswordErrorNotice(msg);
+    }
+  };
+
+  const handleSetPassword = async () => {
+    setPasswordErrorNotice(null);
+    setPasswordSuccessNotice(null);
+
+    if (!passwordReqs.isValid) {
+      setPasswordErrorNotice(t.validation.passwordComplexity);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordErrorNotice(t.validation.passwordMismatch);
+      return;
+    }
+    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
+      setPasswordErrorNotice(t.auth.passwordOtpRequired);
+      return;
+    }
+
+    try {
+      const res = await setPasswordMutation.mutateAsync({
+        newPassword,
+        confirmPassword,
+        otpCode: passwordOtpCode.trim(),
+      });
+      setPasswordSuccessNotice(res.message || t.auth.setPasswordSuccess);
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordOtpCode('');
+      setPasswordOtpSent(false);
+      refreshProfile().catch(() => {});
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || t.common.error;
+      setPasswordErrorNotice(msg);
+    }
+  };
 
   const handleChangePassword = async () => {
     setPasswordErrorNotice(null);
@@ -396,17 +456,24 @@ export function SystemSettingsSubViewContent({
       setPasswordErrorNotice(t.validation.newPasswordSameAsCurrent);
       return;
     }
+    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
+      setPasswordErrorNotice(t.auth.passwordOtpRequired);
+      return;
+    }
 
     try {
       const res = await changePasswordMutation.mutateAsync({
         currentPassword,
         newPassword,
         confirmPassword,
+        otpCode: passwordOtpCode.trim(),
       });
       setPasswordSuccessNotice(res.message || t.auth.changePasswordSuccess);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPasswordOtpCode('');
+      setPasswordOtpSent(false);
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || t.auth.currentPasswordIncorrect;
       setPasswordErrorNotice(msg);
@@ -586,8 +653,18 @@ export function SystemSettingsSubViewContent({
             </View>
           )}
 
+          <View style={{ paddingHorizontal: 4, marginBottom: 10 }}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>
+              {hasPassword ? t.auth.changePasswordTitle : t.auth.setPasswordTitle}
+            </Text>
+            <Text style={{ fontSize: 12, color: colors.subtle, marginTop: 2 }}>
+              {hasPassword ? t.auth.changePasswordDesc : t.auth.setPasswordDesc}
+            </Text>
+          </View>
+
           <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-            {/* Current Password Field */}
+            {/* Current Password Field (hidden for set-password mode, issue #247) */}
+            {hasPassword && (
             <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 }}>
               <Text style={[styles.inputLabel, { color: colors.text }]}>
                 {t.auth.currentPassword}
@@ -616,7 +693,10 @@ export function SystemSettingsSubViewContent({
               </View>
             </View>
 
-            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline }} />
+            )}
+            {hasPassword && (
+              <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline }} />
+            )}
 
             {/* New Password Field */}
             <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 }}>
@@ -715,11 +795,62 @@ export function SystemSettingsSubViewContent({
             </View>
           </View>
 
+          {/* Email OTP step-up (issue #247) */}
+          <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.hairline, marginTop: 12 }]}>
+            <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14 }}>
+              <Text style={[styles.inputLabel, { color: colors.text }]}>
+                {t.auth.passwordOtpLabel}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={[styles.inputWrapper, { backgroundColor: colors.wash, borderColor: colors.hairline, flex: 1 }]}>
+                  <TextInput
+                    value={passwordOtpCode}
+                    onChangeText={(text) => setPasswordOtpCode(text.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="••••••"
+                    placeholderTextColor={colors.subtle}
+                    style={[styles.textInputField, { color: colors.text, letterSpacing: 4 }]}
+                    keyboardType="number-pad"
+                    autoComplete="sms-otp"
+                    maxLength={6}
+                  />
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  disabled={requestPasswordOtpMutation.isPending}
+                  onPress={handleSendPasswordOtp}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: colors.primary,
+                    opacity: requestPasswordOtpMutation.isPending ? 0.5 : 1,
+                  }}
+                >
+                  {requestPasswordOtpMutation.isPending ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>
+                      {t.auth.sendPasswordOtp}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+              <Text style={{ fontSize: 11, color: colors.subtle, marginTop: 6 }}>
+                {passwordOtpSent ? t.auth.passwordOtpSent : t.auth.passwordOtpHint}
+              </Text>
+            </View>
+          </View>
+
           {/* Submit Button */}
           <TouchableOpacity
             activeOpacity={0.8}
-            disabled={!isPasswordFormValid || changePasswordMutation.isPending}
-            onPress={handleChangePassword}
+            disabled={
+              !isPasswordFormValid ||
+              changePasswordMutation.isPending ||
+              setPasswordMutation.isPending
+            }
+            onPress={hasPassword ? handleChangePassword : handleSetPassword}
             style={[
               styles.actionSubmitBtn,
               {
@@ -727,7 +858,7 @@ export function SystemSettingsSubViewContent({
               },
             ]}
           >
-            {changePasswordMutation.isPending ? (
+            {changePasswordMutation.isPending || setPasswordMutation.isPending ? (
               <ActivityIndicator size="small" color={isPasswordFormValid ? colors.onPrimary : colors.subtle} />
             ) : (
               <Lock size={18} color={isPasswordFormValid ? colors.onPrimary : colors.subtle} />
@@ -738,7 +869,13 @@ export function SystemSettingsSubViewContent({
                 { color: isPasswordFormValid ? colors.onPrimary : colors.subtle },
               ]}
             >
-              {changePasswordMutation.isPending ? t.auth.updatingPassword : t.auth.updatePasswordButton}
+              {changePasswordMutation.isPending
+                ? t.auth.updatingPassword
+                : setPasswordMutation.isPending
+                  ? t.auth.settingPassword
+                  : hasPassword
+                    ? t.auth.updatePasswordButton
+                    : t.auth.setPasswordButton}
             </Text>
           </TouchableOpacity>
         </ScrollView>

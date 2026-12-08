@@ -246,6 +246,43 @@ export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
+  otpCode: string;
+}
+
+export interface SetPasswordPayload {
+  newPassword: string;
+  confirmPassword: string;
+  otpCode: string;
+}
+
+/**
+ * Issue #247: request the email OTP step-up for set/change password.
+ */
+export async function requestPasswordOtpApi(): Promise<{ message: string }> {
+  const res = await apiRequest<{ message: string }>('/auth/password/otp', {
+    method: 'POST',
+  });
+  return res.data;
+}
+
+/**
+ * Issue #247: set a first password for accounts without one (Google sign-in).
+ */
+export async function setPasswordApi(
+  payload: SetPasswordPayload,
+): Promise<{ message: string }> {
+  const { refreshToken } = getStoredTokens();
+  const headers: Record<string, string> = {};
+  if (refreshToken) {
+    headers['x-refresh-token'] = refreshToken;
+  }
+
+  const res = await apiRequest<{ message: string }>('/auth/set-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    headers,
+  });
+  return res.data;
 }
 
 /**

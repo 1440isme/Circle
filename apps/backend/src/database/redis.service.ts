@@ -106,4 +106,19 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(`Error expiring key ${key} in Redis: ${err.message}`);
     }
   }
+
+  /**
+   * Runs a Lua script atomically. Unlike the helpers above, errors are
+   * rethrown after logging: callers (e.g. single-use OTP consumption)
+   * make security decisions from the result and must never treat a
+   * Redis failure as a successful check.
+   */
+  async eval(script: string, keys: string[], args: string[]): Promise<unknown> {
+    try {
+      return await this.client.eval(script, keys.length, ...keys, ...args);
+    } catch (err: any) {
+      this.logger.error(`Error running Redis script: ${err.message}`);
+      throw err;
+    }
+  }
 }

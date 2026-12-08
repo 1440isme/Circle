@@ -48,6 +48,8 @@ import {
   useRevokeOtherSessionsMutation,
   useLogoutMutation,
   useChangePasswordMutation,
+  useRequestPasswordOtpMutation,
+  useSetPasswordMutation,
 } from '../../hooks/use-auth-mutations';
 
 import { SupportPanel } from '../support/SupportPanel';
@@ -116,6 +118,13 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
 
   // Security & Password state
   const changePasswordMutation = useChangePasswordMutation();
+  const setPasswordMutation = useSetPasswordMutation();
+  const requestPasswordOtpMutation = useRequestPasswordOtpMutation();
+  const setUser = useAuthStore((s) => s.setUser);
+  // Issue #247: Google accounts have no password yet -> set-password form.
+  const hasPassword = user?.hasPassword !== false;
+  const [passwordOtpCode, setPasswordOtpCode] = useState('');
+  const [passwordOtpSent, setPasswordOtpSent] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -127,10 +136,61 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
 
   const passwordReqs = checkPasswordRequirements(newPassword);
   const isPasswordFormValid =
-    currentPassword.trim().length > 0 &&
+    (hasPassword
+      ? currentPassword.trim().length > 0 && newPassword !== currentPassword
+      : true) &&
     passwordReqs.isValid &&
     newPassword === confirmPassword &&
-    newPassword !== currentPassword;
+    /^\d{6}$/.test(passwordOtpCode.trim());
+
+  const handleSendPasswordOtp = async () => {
+    setPasswordErrorNotice(null);
+    setPasswordSuccessNotice(null);
+    try {
+      const res = await requestPasswordOtpMutation.mutateAsync();
+      setPasswordOtpSent(true);
+      setPasswordSuccessNotice(res.message || t.auth.passwordOtpSent);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || t.common.error;
+      setPasswordErrorNotice(msg);
+    }
+  };
+
+  const handleSetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordErrorNotice(null);
+    setPasswordSuccessNotice(null);
+
+    if (!passwordReqs.isValid) {
+      setPasswordErrorNotice(t.validation.passwordComplexity);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordErrorNotice(t.validation.passwordMismatch);
+      return;
+    }
+    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
+      setPasswordErrorNotice(t.auth.passwordOtpRequired);
+      return;
+    }
+
+    try {
+      const res = await setPasswordMutation.mutateAsync({
+        newPassword,
+        confirmPassword,
+        otpCode: passwordOtpCode.trim(),
+      });
+      setPasswordSuccessNotice(res.message || t.auth.setPasswordSuccess);
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordOtpCode('');
+      setPasswordOtpSent(false);
+      if (user) setUser({ ...user, hasPassword: true });
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || t.common.error;
+      setPasswordErrorNotice(msg);
+    }
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,17 +213,24 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
       setPasswordErrorNotice(t.validation.newPasswordSameAsCurrent);
       return;
     }
+    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
+      setPasswordErrorNotice(t.auth.passwordOtpRequired);
+      return;
+    }
 
     try {
       const res = await changePasswordMutation.mutateAsync({
         currentPassword,
         newPassword,
         confirmPassword,
+        otpCode: passwordOtpCode.trim(),
       });
       setPasswordSuccessNotice(res.message || t.auth.changePasswordSuccess);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPasswordOtpCode('');
+      setPasswordOtpSent(false);
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || t.auth.currentPasswordIncorrect;
       setPasswordErrorNotice(msg);
@@ -429,8 +496,18 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   </div>
                 )}
 
-                <form onSubmit={handleChangePassword} className="space-y-4">
-                  {/* Current Password */}
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-circle-charcoal dark:text-white">
+                    {hasPassword ? t.auth.changePasswordTitle : t.auth.setPasswordTitle}
+                  </h4>
+                  <p className="text-xs text-circle-slate dark:text-white/50">
+                    {hasPassword ? t.auth.changePasswordDesc : t.auth.setPasswordDesc}
+                  </p>
+                </div>
+
+                <form onSubmit={hasPassword ? handleChangePassword : handleSetPassword} className="space-y-4">
+                  {/* Current Password (hidden for set-password mode, issue #247) */}
+                  {hasPassword && (
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-circle-charcoal dark:text-white">
                       {t.auth.currentPassword}
@@ -453,6 +530,8 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       </button>
                     </div>
                   </div>
+
+                  )}
 
                   {/* New Password */}
                   <div className="space-y-1.5">
@@ -533,22 +612,60 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     )}
                   </div>
 
+                  {/* Email OTP step-up (issue #247) */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-circle-charcoal dark:text-white">
+                      {t.auth.passwordOtpLabel}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={passwordOtpCode}
+                        onChange={(e) => setPasswordOtpCode(e.target.value.replace(/\D/g, ''))}
+                        placeholder="••••••"
+                        className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas text-xs sm:text-sm tracking-[0.3em] text-circle-charcoal dark:text-white placeholder:text-circle-slate/50 dark:placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-circle-sage/30 dark:focus:ring-circle-primary/30 transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSendPasswordOtp}
+                        disabled={requestPasswordOtpMutation.isPending}
+                        className="shrink-0 px-3.5 py-2.5 rounded-xl border border-circle-sage/50 text-circle-sage dark:border-circle-primary/50 dark:text-circle-primary text-xs font-semibold hover:bg-circle-wash dark:hover:bg-circle-primary/10 transition-all disabled:opacity-40"
+                      >
+                        {requestPasswordOtpMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          t.auth.sendPasswordOtp
+                        )}
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-circle-slate dark:text-white/40">
+                      {passwordOtpSent ? t.auth.passwordOtpSent : t.auth.passwordOtpHint}
+                    </p>
+                  </div>
+
                   {/* Submit Button */}
                   <div className="pt-2">
                     <button
                       type="submit"
-                      disabled={!isPasswordFormValid || changePasswordMutation.isPending}
+                      disabled={
+                        !isPasswordFormValid ||
+                        changePasswordMutation.isPending ||
+                        setPasswordMutation.isPending
+                      }
                       className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-circle-sage hover:bg-circle-sage/90 dark:bg-circle-primary dark:hover:bg-circle-primary/90 text-white dark:text-circle-charcoal font-medium text-xs sm:text-sm shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      {changePasswordMutation.isPending ? (
+                      {changePasswordMutation.isPending || setPasswordMutation.isPending ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>{t.auth.updatingPassword}</span>
+                          <span>{hasPassword ? t.auth.updatingPassword : t.auth.settingPassword}</span>
                         </>
                       ) : (
                         <>
                           <Lock className="h-4 w-4" />
-                          <span>{t.auth.updatePasswordButton}</span>
+                          <span>{hasPassword ? t.auth.updatePasswordButton : t.auth.setPasswordButton}</span>
                         </>
                       )}
                     </button>

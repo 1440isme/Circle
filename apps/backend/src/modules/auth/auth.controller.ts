@@ -29,6 +29,7 @@ import { ResendOtpDto } from './dto/resend-otp.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -275,6 +276,7 @@ export class AuthController {
         id: dbUser.id,
         email: dbUser.email,
         globalRole: dbUser.globalRole as GlobalRole,
+        hasPassword: Boolean(dbUser.passwordHash),
         profile: dbUser.profile
           ? {
               ...dbUser.profile,
@@ -325,6 +327,46 @@ export class AuthController {
   ): Promise<ApiResponse<{ message: string }>> {
     const locale = resolveLocale(circleLocale, acceptLanguage);
     const data = await this.authService.changePassword(userId, dto, currentRefreshToken, locale);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: data.message,
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('password/otp')
+  @HttpCode(HttpStatus.OK)
+  async requestPasswordOtp(
+    @CurrentUser('id') userId: string,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<ApiResponse<{ message: string }>> {
+    const locale = resolveLocale(circleLocale, acceptLanguage);
+    const data = await this.authService.requestPasswordOtp(userId, locale);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      message: data.message,
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('set-password')
+  @HttpCode(HttpStatus.OK)
+  async setPassword(
+    @CurrentUser('id') userId: string,
+    @Body(new ZodValidationPipe((locale) => createAuthSchemas(locale).setPasswordDtoSchema)) dto: SetPasswordDto,
+    @Headers('x-refresh-token') currentRefreshToken?: string,
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<ApiResponse<{ message: string }>> {
+    const locale = resolveLocale(circleLocale, acceptLanguage);
+    const data = await this.authService.setPassword(userId, dto, currentRefreshToken, locale);
     return {
       success: true,
       statusCode: HttpStatus.OK,

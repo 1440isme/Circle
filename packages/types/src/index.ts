@@ -91,6 +91,8 @@ export interface AuthUserData {
   email: string;
   globalRole: GlobalRole;
   profile?: UserProfileEntity | null;
+  /** False for accounts created via Google that have not set a password yet (issue #247). */
+  hasPassword?: boolean;
 }
 
 export type GoogleLoginPlatform = 'web' | 'mobile';

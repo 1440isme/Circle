@@ -10075,3 +10075,67 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `c1740fd`
 - **PR:** #255
+
+---
+
+## AI-0300: Set password for Google accounts + OTP step-up for set/change password (#247)
+
+- **Date:** 2026-12-08 19:05:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #247
+- **Purpose:** Google sign-in accounts previously had `passwordHash = null` and the settings change-password form could never work for them (backend threw a generic invalid-credentials error). Now: (1) `AuthUserData.hasPassword` is returned by `/auth/me`, login, register and refresh payloads so clients can pick the right form. (2) New authenticated endpoint `POST /auth/password/otp` issues a 6-digit email OTP in its own Redis namespace (`otp:password:{email}`, 5-minute TTL, 5-attempt cap, 60-second resend cooldown — same parameters as the registration and forgot-password flows). (3) New `POST /auth/set-password` sets a first password only when the account has none, gated by that OTP. (4) `POST /auth/change-password` now also requires the OTP, verified before the current password so a wrong code leaks nothing about password correctness. Both set and change revoke all other sessions and bump the revocation timestamp exactly like the previous change-password transaction. Web and mobile settings security tabs render a set-password form (no current-password field) for passwordless accounts and an OTP field with a send-code button in both modes. Shared Zod schemas: `changePasswordDtoSchema` gains `otpCode`, new `setPasswordDtoSchema`.
+- **Prompt Summary:** Give Google-login accounts a set-password form protected by email OTP verification, and add the same OTP step-up to the existing change-password form, on backend, web and mobile.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/auth.controller.ts`
+  - `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/backend/src/modules/auth/auth.service.spec.ts`
+  - `apps/backend/src/modules/auth/dto/change-password.dto.ts`
+  - `apps/backend/src/modules/auth/dto/set-password.dto.ts`
+  - `apps/mobile/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/mobile/src/hooks/use-session-queries.ts`
+  - `apps/mobile/src/services/api.ts`
+  - `apps/web/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/web/src/hooks/use-auth-mutations.ts`
+  - `apps/web/src/lib/auth.ts`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `packages/shared/src/validators/auth.validator.ts`
+  - `packages/types/src/index.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (OTP namespace + endpoints + service logic + tests, both settings forms, API clients, schemas, locale keys).
+- **Human Modifications:** Product decision by Trương Công Bình: set-password form for Google accounts with OTP verification, OTP step-up added to change-password as well.
+- **Verification Method:** Backend Jest auth suites 81/81 (7 new tests: wrong-OTP rejection before password check, missing-OTP rejection, set-password success + session revocation + OTP cleanup, already-has-password rejection, wrong-OTP set rejection, OTP issuance under the password namespace, cooldown enforcement; the 3 pre-existing change-password tests were updated to the OTP contract); shared suite 22/22; web `tsc --noEmit` clean; mobile `tsc --noEmit` shows only the 4 pre-existing missing-native-module type errors; backend `tsc` shows only pre-existing sandbox module-resolution errors; `check-agent-map.sh`, `check-secrets.sh`, `verify-ai-log.sh` on the branch tree.
+- **Official Source Checked:** Existing in-repo OTP flows (`otp:verify:*`, `otp:forgot:*`) in `auth.service.ts` — TTL, attempt and cooldown parameters mirrored deliberately.
+- **Security & License Check:** No secrets; no new dependencies; OTP codes never leave the mail channel; set/change revoke other sessions; OTP verified before the current-password check to avoid an oracle.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Two new service tests initially failed with an undefined success message.
+  - **Root Cause:** Backend Jest resolves `@circle/shared` to the built `dist`, which was stale after the new locale keys were added to `src`.
+  - **Resolution / Fix:** Rebuilt the shared package (`npm test` in `packages/shared` runs build + tests) and re-ran — all green; no production code change was needed.
+- **Commit:** `1a93d43`
+- **PR:** Pending
+
+---
+
+## AI-0316: Atomic single-use password OTP — PR #256 review fix (#247)
+
+- **Date:** 2026-12-08 21:05:00
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #247
+- **Purpose:** Address Hạnh's P1 review on PR #256: the password OTP was read and verified, then deleted only after the password transaction, so two concurrent requests could both verify the same code; and the set-password "no password yet" check sat outside the write transaction, letting a later request overwrite. The OTP is now consumed by a single Lua script (new `RedisService.eval`, which rethrows errors instead of swallowing them): read, attempt cap, compare and delete are atomic, so a code can be consumed exactly once. `setPassword` additionally enforces the condition at write time with a conditional `updateMany` on `passwordHash: null` inside the transaction. Behaviour note: in `changePassword` the OTP is consumed before the current-password check (unchanged ordering, kept so a wrong code cannot leak password correctness), so a mistyped current password now requires requesting a fresh code — each password guess costs one OTP.
+- **Prompt Summary:** Fix the PR #256 review findings as part of the full stacked-chain review round; Bình approved the plan.
+- **Files Affected:**
+  - `apps/backend/src/modules/auth/auth.service.ts`
+  - `apps/backend/src/modules/auth/auth.service.spec.ts`
+  - `apps/backend/src/database/redis.service.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Review findings by Ninh Thị Mỹ Hạnh; go-ahead by Trương Công Bình.
+- **Verification Method:** Backend Jest auth + database suites 85/85, including 2 new concurrency regression tests (two simultaneous setPassword / changePassword calls with the same OTP: exactly one succeeds) driven by a single-use OTP simulation of the Lua script. Two unrelated test failures seen mid-work were traced to a stale shared `dist` build in the sandbox and disappeared after rebuilding @circle/shared from this branch.
+- **Official Source Checked:** Redis Lua scripting semantics (atomic execution) — prior knowledge, no external source required.
+- **Security & License Check:** No secrets; no new dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `6458ae8`
+- **PR:** #256
