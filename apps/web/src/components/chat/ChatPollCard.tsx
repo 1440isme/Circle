@@ -11,6 +11,7 @@ import { getSocket } from '../../lib/socket';
 import { ApiError } from '../../lib/api';
 import { formatCollabActivityLog } from '@circle/shared';
 import { ChatActivityCard } from './ChatActivityCard';
+import { PollVoterStack, PollVotersModal } from '../tools/PollVoters';
 
 interface ChatPollCardProps {
   circleId: string;
@@ -95,6 +96,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
 
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
   const [voteError, setVoteError] = useState(false);
+  const [showVoters, setShowVoters] = useState(false);
 
   useEffect(() => {
     if (!poll?.options || poll.isAnonymous) return;
@@ -239,6 +241,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   ) : undefined;
 
   return (
+    <>
     <ChatActivityCard
       id={`message-poll-${pollId}`}
       title={question}
@@ -333,6 +336,12 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                 <span className="truncate">{option.optionText}</span>
               </div>
 
+              <PollVoterStack
+                option={option}
+                isAnonymous={poll?.isAnonymous}
+                onPress={() => setShowVoters(true)}
+              />
+
               <div className="relative z-10 flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80">
                 <span>{percentage}%</span>
                 <span className="text-[10px]">({voteCount})</span>
@@ -350,5 +359,9 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
       )}
       </div>
     </ChatActivityCard>
+    {showVoters && poll && (
+      <PollVotersModal poll={poll} onClose={() => setShowVoters(false)} />
+    )}
+    </>
   );
 };

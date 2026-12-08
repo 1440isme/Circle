@@ -1544,6 +1544,8 @@ export const en: TranslationDictionary = {
     pollOpenBadge: 'Active',
     liveBadge: 'Live',
     pollTotalVotes: '{count} votes',
+    pollVotersTitle: 'Who voted',
+    pollNoVoters: 'No one has voted for this option yet',
     pollSingleVote: '1 vote',
     pollEmptyVotes: 'No votes yet',
     pollCardHeader: 'Group Poll',

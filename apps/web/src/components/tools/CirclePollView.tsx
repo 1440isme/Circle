@@ -1,6 +1,7 @@
 'use client';
 
 import { LoadingIndicator } from '../ui/LoadingIndicator';
+import { PollVoterStack, PollVotersModal } from './PollVoters';
 import { Pill } from '../ui/Pill';
 import React, { useState, useEffect } from 'react';
 import {
@@ -28,7 +29,9 @@ import {
 } from '../../hooks/use-circle-tools';
 import { useCircleStore } from '../../stores/circle.store';
 import { getSocket } from '../../lib/socket';
-import { GroupPollEntity, UpdatePollInput } from '@circle/types';
+import { useCircleDetailQuery } from '../../hooks/use-circle-queries';
+import { useSendMessageMutation } from '../../hooks/use-chat-queries';
+import { GroupPollEntity, MessageType, UpdatePollInput } from '@circle/types';
 import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
 
 interface CirclePollViewProps {
@@ -46,6 +49,12 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     contentLocked: boolean;
     initialDeadline: string;
   } | null>(null);
+  // Chat parity (issue #244): a poll created here must also land in the
+  // Circle chat, exactly like mobile Tools and the chat composer do.
+  const { data: circleDetail } = useCircleDetailQuery(circleId);
+  const defaultChannel = circleDetail?.channels?.[0];
+  const sendMessageMutation = useSendMessageMutation(defaultChannel?.id ?? null);
+
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
   const [deadline, setDeadline] = useState('');
@@ -57,6 +66,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     pollId: string;
     type: 'close' | 'delete';
   } | null>(null);
+  const [votersPoll, setVotersPoll] = useState<GroupPollEntity | null>(null);
 
   const { data: polls = [], isLoading: isLoadingPolls } = usePollsQuery(circleId);
   const [pollClock, setPollClock] = useState(Date.now);
@@ -202,6 +212,10 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
       setCreateError(t.collab.pollInvalidDeadline);
       return;
     }
+    if (!editingPoll && !defaultChannel) {
+      setCreateError(t.collab.pollChatUnavailable);
+      return;
+    }
     try {
       if (editingPoll) {
         const input: UpdatePollInput = {};
@@ -223,13 +237,29 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
         }
         await updatePollMutation.mutateAsync({ pollId: editingPoll.poll.id, input });
       } else {
-        await createPollMutation.mutateAsync({
+        const createdPoll = await createPollMutation.mutateAsync({
           question: question.trim(),
           options: validOptions,
           deadline: parsedDeadline?.toISOString(),
           isMultipleChoice,
           isAnonymous,
         });
+        // Post the poll card into the Circle chat (issue #244), mirroring
+        // mobile Tools: a failed share is reported, never silent.
+        try {
+          await sendMessageMutation.mutateAsync({
+            content: `[GROUP_POLL]:${JSON.stringify({
+              pollId: createdPoll.id,
+              question: createdPoll.question,
+              options: (createdPoll.options || []).map((option) => option.optionText),
+            })}`,
+            type: MessageType.TEXT,
+          });
+        } catch {
+          setIsCreateModalOpen(false);
+          setPollError(t.collab.pollCreatedChatShareFailed);
+          return;
+        }
       }
       setIsCreateModalOpen(false);
     } catch (err: any) {
@@ -507,6 +537,8 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                                 </span>
                               </div>
 
+                              <PollVoterStack option={opt} isAnonymous={poll.isAnonymous} onPress={() => setVotersPoll(poll)} />
+
                               <div className="flex items-center gap-1.5 text-xs font-medium text-circle-charcoal dark:text-circle-dark-text shrink-0">
                                 <span>{t.collab.pollVoteUnit.replace('{count}', String(opt.voteCount))}</span>
                                 <span className="text-circle-slate dark:text-circle-dark-muted font-normal">
@@ -668,6 +700,42 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                 />
               </div>
 
+              {/* Advanced Poll Options */}
+              <div className="space-y-2.5 pt-2 border-t border-circle-hairline dark:border-circle-dark-border">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={isMultipleChoice}
+                    disabled={editEnded || editingPoll?.contentLocked}
+                    onChange={(e) => setIsMultipleChoice(e.target.checked)}
+                    className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary cursor-pointer"
+                  />
+                  <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
+                    {t.collab.pollIsMultipleChoice}
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={isAnonymous}
+                    disabled={Boolean(editingPoll)}
+                    onChange={(e) => setIsAnonymous(e.target.checked)}
+                    className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary mt-0.5 cursor-pointer"
+                  />
+                  <div>
+                    <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text flex items-center gap-1.5">
+                      <Lock className="w-3 h-3 text-emerald-500" />
+                      {t.collab.pollIsAnonymous}
+                    </span>
+                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
+                      {editingPoll ? t.collab.pollPrivacyLocked : t.collab.pollAnonymousNotice}
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+
               <div>
                 <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
                   {t.collab.pollOptionsLabel}
@@ -717,44 +785,10 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                   type="datetime-local"
                   value={deadline}
                   disabled={editEnded}
+                  onClick={(e) => (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()}
                   onChange={(e) => setDeadline(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-xs outline-none focus:border-circle-primary [color-scheme:light] dark:[color-scheme:dark]"
                 />
-              </div>
-
-              {/* Advanced Poll Options */}
-              <div className="space-y-2.5 pt-2 border-t border-circle-hairline dark:border-circle-dark-border">
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={isMultipleChoice}
-                    disabled={editEnded || editingPoll?.contentLocked}
-                    onChange={(e) => setIsMultipleChoice(e.target.checked)}
-                    className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary cursor-pointer"
-                  />
-                  <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
-                    {t.collab.pollIsMultipleChoice}
-                  </span>
-                </label>
-
-                <label className="flex items-start gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={isAnonymous}
-                    disabled={Boolean(editingPoll)}
-                    onChange={(e) => setIsAnonymous(e.target.checked)}
-                    className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary mt-0.5 cursor-pointer"
-                  />
-                  <div>
-                    <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text flex items-center gap-1.5">
-                      <Lock className="w-3 h-3 text-emerald-500" />
-                      {t.collab.pollIsAnonymous}
-                    </span>
-                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                      {editingPoll ? t.collab.pollPrivacyLocked : t.collab.pollAnonymousNotice}
-                    </p>
-                  </div>
-                </label>
               </div>
 
               {createError && (
@@ -783,6 +817,9 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
             </form>
           </div>
         </div>
+      )}
+      {votersPoll && (
+        <PollVotersModal poll={votersPoll} onClose={() => setVotersPoll(null)} />
       )}
     </div>
   );

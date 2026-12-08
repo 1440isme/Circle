@@ -1542,6 +1542,8 @@ export const vi = {
     pollOpenBadge: 'Đang diễn ra',
     liveBadge: 'Trực tiếp',
     pollTotalVotes: '{count} lượt bình chọn',
+    pollVotersTitle: 'Ai đã bình chọn',
+    pollNoVoters: 'Chưa có ai bình chọn phương án này',
     pollSingleVote: '1 lượt bình chọn',
     pollEmptyVotes: 'Chưa có lượt bình chọn nào',
     pollCardHeader: 'Bình chọn nhóm',

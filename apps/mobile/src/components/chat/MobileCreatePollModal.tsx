@@ -21,6 +21,7 @@ import { useLanguageStore } from '../../stores/language.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { createPollApi } from '../../services/circle-tools.service';
 import { getDefaultPollDeadlineIso, locales, getUiExt } from '@circle/shared';
+import { MobileDateTimePickerField } from '../common/MobileDateTimePickerField';
 import { GroupPollEntity } from '@circle/types';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
@@ -48,6 +49,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   const [options, setOptions] = useState<string[]>(['', '']);
   const [isMultipleChoice, setIsMultipleChoice] = useState(false);
   const [isAnonymous, setIsAnonymous] = useState(false);
+  const [deadline, setDeadline] = useState<Date>(() => new Date(getDefaultPollDeadlineIso()));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -94,6 +96,11 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
       return;
     }
 
+    if (deadline.getTime() <= Date.now()) {
+      setFormError(t.collab.pollInvalidDeadline);
+      return;
+    }
+
     const validOptions = options.map((o) => o.trim()).filter((o) => o.length > 0);
     if (validOptions.length < 2) {
       setFormError(t.collab.pollValidationOptions);
@@ -105,7 +112,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
       const created = await createPollApi(circleId, {
         question: trimmedQuestion,
         options: validOptions,
-        deadline: getDefaultPollDeadlineIso(),
+        deadline: deadline.toISOString(),
         isMultipleChoice,
         isAnonymous,
       });
@@ -114,6 +121,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
       await onPollCreated(created);
       setQuestion('');
       setOptions(['', '']);
+      setDeadline(new Date(getDefaultPollDeadlineIso()));
       setFormError(null);
       onClose();
     } catch (err: any) {
@@ -238,6 +246,49 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
           />
         </View>
 
+        {/* Advanced Poll Toggles */}
+        <View style={{ paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.hairline, gap: 14, marginBottom: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
+                {t.collab.pollIsMultipleChoice || (getUiExt(locale).allowMultipleChoices)}
+              </Text>
+            </View>
+            <Switch
+              value={isMultipleChoice}
+              onValueChange={(val) => {
+                Haptics.selectionAsync();
+                setIsMultipleChoice(val);
+              }}
+              trackColor={{ false: colors.wash, true: colors.primary }}
+              thumbColor={MOBILE_PALETTE.white}
+            />
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Lock size={14} color={MOBILE_PALETTE.primary} />
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
+                  {t.collab.pollIsAnonymous || (getUiExt(locale).anonymousVoting)}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 11, color: colors.subtle, marginTop: 2 }}>
+                {t.collab.pollAnonymousNotice || (getUiExt(locale).voterIdentitiesAreKeptPrivate)}
+              </Text>
+            </View>
+            <Switch
+              value={isAnonymous}
+              onValueChange={(val) => {
+                Haptics.selectionAsync();
+                setIsAnonymous(val);
+              }}
+              trackColor={{ false: colors.wash, true: colors.primary }}
+              thumbColor={MOBILE_PALETTE.white}
+            />
+          </View>
+        </View>
+
         {/* Options */}
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: colors.text }]}>
@@ -287,47 +338,19 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
           )}
         </View>
 
-        {/* Advanced Poll Toggles */}
-        <View style={{ paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.hairline, gap: 14, marginBottom: 16 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
-                {t.collab.pollIsMultipleChoice || (getUiExt(locale).allowMultipleChoices)}
-              </Text>
-            </View>
-            <Switch
-              value={isMultipleChoice}
-              onValueChange={(val) => {
-                Haptics.selectionAsync();
-                setIsMultipleChoice(val);
-              }}
-              trackColor={{ false: colors.wash, true: colors.primary }}
-              thumbColor={MOBILE_PALETTE.white}
-            />
-          </View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Lock size={14} color={MOBILE_PALETTE.primary} />
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
-                  {t.collab.pollIsAnonymous || (getUiExt(locale).anonymousVoting)}
-                </Text>
-              </View>
-              <Text style={{ fontSize: 11, color: colors.subtle, marginTop: 2 }}>
-                {t.collab.pollAnonymousNotice || (getUiExt(locale).voterIdentitiesAreKeptPrivate)}
-              </Text>
-            </View>
-            <Switch
-              value={isAnonymous}
-              onValueChange={(val) => {
-                Haptics.selectionAsync();
-                setIsAnonymous(val);
-              }}
-              trackColor={{ false: colors.wash, true: colors.primary }}
-              thumbColor={MOBILE_PALETTE.white}
-            />
-          </View>
+        {/* Deadline picker (issue #244) */}
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: colors.text }]}>
+            {t.collab.pollDeadline}
+          </Text>
+          <MobileDateTimePickerField
+            value={deadline}
+            onChange={setDeadline}
+            colors={colors}
+            locale={locale}
+            placeholder={t.collab.pollDeadline}
+          />
         </View>
       </ScrollView>
 
