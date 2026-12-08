@@ -62,6 +62,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       refreshToken: {
         create: jest.fn(),
@@ -87,6 +88,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       del: jest.fn(),
       incr: jest.fn(),
       expire: jest.fn(),
+      eval: jest.fn(),
     };
 
     mailService = {
@@ -475,10 +477,24 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
   });
 
   describe('ACC-10: Change Password in Settings (TC-AUTH-010)', () => {
+    // Simulates the atomic Lua consume (PR #256 review): the stored code
+    // is deleted by the first successful consume, so a second consume of
+    // the same code reports 'missing' — exactly like real Redis.
     const stubValidPasswordOtp = () => {
-      redis.get.mockImplementation((key: string) => {
-        if (key.startsWith('otp:password:')) return Promise.resolve('123456');
-        return Promise.resolve(null);
+      let stored: string | null = '123456';
+      let attempts = 0;
+      redis.eval.mockImplementation((_script: string, _keys: string[], args: string[]) => {
+        if (stored === null) return Promise.resolve('missing');
+        if (attempts >= 5) {
+          stored = null;
+          return Promise.resolve('maxed');
+        }
+        if (stored !== args[0]) {
+          attempts += 1;
+          return Promise.resolve('incorrect');
+        }
+        stored = null;
+        return Promise.resolve('ok');
       });
     };
 
@@ -551,10 +567,21 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
   });
 
   describe('Issue #247: Password OTP step-up and set-password', () => {
-    const stubOtp = (stored: string | null) => {
-      redis.get.mockImplementation((key: string) => {
-        if (key.startsWith('otp:password:')) return Promise.resolve(stored);
-        return Promise.resolve(null);
+    const stubOtp = (initial: string | null) => {
+      let stored: string | null = initial;
+      let attempts = 0;
+      redis.eval.mockImplementation((_script: string, _keys: string[], args: string[]) => {
+        if (stored === null) return Promise.resolve('missing');
+        if (attempts >= 5) {
+          stored = null;
+          return Promise.resolve('maxed');
+        }
+        if (stored !== args[0]) {
+          attempts += 1;
+          return Promise.resolve('incorrect');
+        }
+        stored = null;
+        return Promise.resolve('ok');
       });
     };
 
@@ -572,7 +599,11 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         }),
       ).rejects.toThrow(BadRequestException);
       expect(compareSpy).not.toHaveBeenCalled();
-      expect(redis.incr).toHaveBeenCalledWith('otp:attempts:password:test@example.com');
+      expect(redis.eval).toHaveBeenCalledWith(
+        expect.any(String),
+        ['otp:password:test@example.com', 'otp:attempts:password:test@example.com'],
+        ['654321', '5', '300'],
+      );
     });
 
     it('changePassword rejects when no OTP was requested', async () => {
@@ -594,7 +625,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
       prisma.user.findUnique.mockResolvedValue(googleUser);
       stubOtp('123456');
       jest.spyOn(service, 'hashPassword').mockResolvedValue('$2a$12$firstHashedPassword');
-      prisma.user.update.mockResolvedValue({ ...googleUser, passwordHash: '$2a$12$firstHashedPassword' });
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
       prisma.refreshToken.updateMany.mockResolvedValue({ count: 2 });
 
       const result = await service.setPassword(
@@ -607,9 +638,9 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
         'current-refresh-token',
       );
 
-      expect(prisma.user.update).toHaveBeenCalledWith(
+      expect(prisma.user.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: mockUser.id },
+          where: { id: mockUser.id, passwordHash: null },
           data: { passwordHash: '$2a$12$firstHashedPassword' },
         }),
       );
@@ -619,7 +650,11 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
           data: { isRevoked: true },
         }),
       );
-      expect(redis.del).toHaveBeenCalledWith('otp:password:test@example.com');
+      expect(redis.eval).toHaveBeenCalledWith(
+        expect.any(String),
+        ['otp:password:test@example.com', 'otp:attempts:password:test@example.com'],
+        ['123456', '5', '300'],
+      );
       expect(result.message).toBeDefined();
     });
 
@@ -634,7 +669,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
           otpCode: '123456',
         }),
       ).rejects.toThrow(BadRequestException);
-      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
     });
 
     it('setPassword rejects a wrong OTP without touching the password', async () => {
@@ -649,7 +684,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
           otpCode: '000000',
         }),
       ).rejects.toThrow(BadRequestException);
-      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
     });
 
     it('requestPasswordOtp stores the code under the password namespace and emails it', async () => {
@@ -681,6 +716,61 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
 
       await expect(service.requestPasswordOtp(mockUser.id)).rejects.toThrow(BadRequestException);
       expect(mailService.sendPasswordResetOtp).not.toHaveBeenCalled();
+    });
+
+    it('two concurrent setPassword calls with the same OTP: exactly one succeeds (PR #256 review)', async () => {
+      const googleUser = { ...mockUser, passwordHash: null, googleSubject: 'google-sub-1' };
+      prisma.user.findUnique.mockResolvedValue(googleUser);
+      stubOtp('123456');
+      jest.spyOn(service, 'hashPassword').mockResolvedValue('$2a$12$firstHashedPassword');
+      // The conditional write matches only while no password exists; the
+      // second transaction observes the first one's write.
+      let writes = 0;
+      prisma.user.updateMany.mockImplementation(() => {
+        writes += 1;
+        return Promise.resolve({ count: writes === 1 ? 1 : 0 });
+      });
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+      const dto = {
+        newPassword: 'BrandNewSecurePassword123!',
+        confirmPassword: 'BrandNewSecurePassword123!',
+        otpCode: '123456',
+      };
+      const results = await Promise.allSettled([
+        service.setPassword(mockUser.id, dto),
+        service.setPassword(mockUser.id, dto),
+      ]);
+
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(BadRequestException);
+    });
+
+    it('two concurrent changePassword calls with the same OTP: exactly one succeeds (PR #256 review)', async () => {
+      prisma.user.findUnique.mockResolvedValue(mockUser);
+      stubOtp('123456');
+      jest.spyOn(service, 'comparePassword').mockResolvedValue(true);
+      jest.spyOn(service, 'hashPassword').mockResolvedValue('$2a$12$newHashedPassword');
+      prisma.user.update.mockResolvedValue(mockUser);
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+      const dto = {
+        currentPassword: 'OldValidPassword123!',
+        newPassword: 'BrandNewSecurePassword123!',
+        confirmPassword: 'BrandNewSecurePassword123!',
+        otpCode: '123456',
+      };
+      const results = await Promise.allSettled([
+        service.changePassword(mockUser.id, dto),
+        service.changePassword(mockUser.id, dto),
+      ]);
+
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+      expect(prisma.user.update).toHaveBeenCalledTimes(1);
     });
   });
 
