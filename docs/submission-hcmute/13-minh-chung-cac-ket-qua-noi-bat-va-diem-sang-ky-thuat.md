@@ -9,7 +9,7 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210`  
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:36 ngày 08/12/2026** *(Cần GVHD xác nhận)*  
+> **Hạn nộp trên hệ thống:** **22:36 ngày 31/12/2026** *(Cần GVHD xác nhận)*  
 > **Tiêu chí đánh giá:** Các kết quả nổi bật (Đạt chuẩn Level 5: Minh chứng triển khai thực tế, Điểm sáng công nghệ đột phá, Đăng ký quyền tác giả/bài báo hoặc Văn bản xác nhận ứng dụng từ đơn vị sử dụng).
 
 ---

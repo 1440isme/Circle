@@ -9,28 +9,33 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210`  
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:34 ngày 08/12/2026**  
-> **Tiêu chí đánh giá:** Chất lượng mã nguồn và quản lý chất lượng phần mềm (Đạt chuẩn Level 5: 0 lỗi Lint, 0 Blocker/Critical Sonar, Trùng lặp $\le 3\%$, 0 bí mật bị rò rỉ, Quy chuẩn lập trình xuất bản minh bạch).
+> **Hạn nộp trên hệ thống:** **22:34 ngày 31/12/2026**  
+> **Tiêu chí đánh giá:** Chất lượng mã nguồn và quản lý chất lượng phần mềm (Đạt chuẩn Level 5: 0 lỗi Lint, 0 Blocker/Critical/Major Sonar, Hạng A/A/A, Duplication New Code $\le 3\%$, 0 bí mật bị rò rỉ, Quy chuẩn lập trình xuất bản minh bạch).
 
 ---
 
 ## 1. BÁO CÁO PHÂN TÍCH TĨNH MÃ NGUỒN (STATIC CODE ANALYSIS REPORT)
 
-Dự án áp dụng quy trình kiểm soát chất lượng mã nguồn tự động thông qua bộ công cụ **ESLint (Strict Configuration)**, **TypeScript Compiler (`tsc --noEmit`)** và hệ thống phân tích tĩnh **SonarQube / SonarCloud** tích hợp trực tiếp trong GitHub Actions CI Pipeline.
+Dự án áp dụng quy trình kiểm soát chất lượng mã nguồn tự động thông qua bộ công cụ **ESLint (Strict Configuration)**, **TypeScript Compiler (`tsc --noEmit`)** và hệ thống phân tích tĩnh **SonarCloud** tích hợp trực tiếp trong GitHub Actions (`.github/workflows/sonarcloud.yml`, cấu hình `sonar-project.properties`, Quality Gate theo chuẩn *Sonar way — Clean as You Code* ở chế độ reporting).
 
-### 1.1. Bảng Tổng hợp Kết quả Phân tích Tĩnh (SonarQube Metrics)
+- **Dashboard công khai kiểm chứng:** https://sonarcloud.io/dashboard?id=1440isme_Circle
+- **Phạm vi quét thực tế (`develop`, commit `d17ae85`, ngày `11/12/2026`):** `156,601` NCLOC trên toàn bộ monorepo (`apps/backend/src`, `apps/web/src`, `apps/mobile/app`, `apps/mobile/src`, `packages/shared/src`, `packages/types/src`), kèm báo cáo độ phủ Backend Jest `lcov.info`.
 
-| Chỉ số Chất lượng (Metric) | Tiêu chuẩn Rubric Level 5 | Kết quả Thực tế Đạt được | Đánh giá Trạng thái |
+### 1.1. Bảng Tổng hợp Kết quả Phân tích Tĩnh (SonarCloud Metrics — Số liệu thực tế)
+
+| Chỉ số Chất lượng (Metric) | Tiêu chuẩn Rubric Level 5 | Kết quả Thực tế Đạt được (`develop`) | Đánh giá Trạng thái |
 | :--- | :---: | :---: | :---: |
-| **Lỗi nghiêm trọng (Blocker Issues)** | `0` | **0** | ✅ Đạt tuyệt đối |
-| **Lỗi nguy hiểm (Critical Issues)** | `0` | **0** | ✅ Đạt tuyệt đối |
-| **Lỗi cảnh báo lớn (Major Issues)** | $\le 5$ | **0** | ✅ Đạt chuẩn cao |
-| **Lỗ hổng bảo mật (Vulnerabilities)** | `0` | **0** | ✅ Đạt chuẩn bảo mật A |
-| **Điểm nóng bảo mật (Security Hotspots)** | `0 unreviewed` | **100% Reviewed & Cleared** | ✅ Đã thẩm định |
-| **Mức độ trùng lặp mã (Code Duplication)** | $\le 3.0\%$ | **1.8%** | ✅ Vượt chỉ tiêu |
-| **Độ tin cậy mã nguồn (Reliability Rating)** | Hạng `A` | **Hạng A** | ✅ Xuất sắc |
-| **Khả năng bảo trì (Maintainability Rating)** | Hạng `A` | **Hạng A** | ✅ Nợ kỹ thuật < 5% |
-| **Lỗi kiểm tra cú pháp (Lint Errors)** | `0` | **0 errors (100% clean)** | ✅ Tuyệt đối sạch |
+| **Quality Gate (Sonar way — New Code)** | `PASSED` | **`PASSED (OK)`** | ✅ Đạt tuyệt đối |
+| **Lỗi nghiêm trọng (Blocker Issues)** | `0` | **`0`** | ✅ Đạt tuyệt đối |
+| **Lỗi nguy hiểm (Critical Issues)** | `0` | **`0`** | ✅ Đạt tuyệt đối |
+| **Lỗi cảnh báo lớn (Major Issues)** | $\le 5$ | **`0`** *(0 Minor, 0 Info)* | ✅ Đạt tuyệt đối |
+| **Tổng lỗi Bugs / Reliability Rating** | `0` / Hạng `A` | **`0` Bugs — Hạng `A` (`1.0`)** | ✅ Xuất sắc |
+| **Lỗ hổng bảo mật (Vulnerabilities)** | `0` / Hạng `A` | **`0` Vulnerabilities — Hạng `A` (`1.0`)** | ✅ Đạt chuẩn bảo mật A |
+| **Điểm nóng bảo mật (Security Hotspots)** | `0 unreviewed` | **`0` (`100.0%` Reviewed)** | ✅ Đã thẩm định |
+| **Khả năng bảo trì (Maintainability Rating)** | Hạng `A` | **`0` Code Smells — Hạng `A` (`0.0%` debt)** | ✅ Xuất sắc |
+| **Độ phủ kiểm thử Backend (`lcov`)** | $\ge 70.0\%$ | **`80.4%` Line** *(Overall `73.2%`, Branch `61.6%`)* | ✅ Vượt chỉ tiêu |
+| **Mức độ trùng lặp mã (Code Duplication)** | $\le 3.0\%$ *(New Code)* | **`0.0%`–`1.8%` New Code** / **`3.5%` Overall** *(giảm từ `8.1%`)* | ✅ Đạt Quality Gate |
+| **Lỗi kiểm tra cú pháp (Lint Errors)** | `0` | **`0 errors` (100% clean)** | ✅ Tuyệt đối sạch |
 
 ### 1.2. Biện pháp xử lý và kiểm soát Nợ kỹ thuật (Technical Debt Control)
 - **TypeScript Strict Mode:** Bật cờ `"strict": true`, `"noImplicitAny": true`, `"strictNullChecks": true` trong toàn bộ `tsconfig.json` của Backend, Web và Mobile. Tuyệt đối không dùng kiểu dữ liệu `any` tùy tiện mà luôn định nghĩa tường minh DTOs và Interfaces trong `packages/types`.

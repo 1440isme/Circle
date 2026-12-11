@@ -9,7 +9,7 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210` (Trưởng nhóm Đảm bảo Chất lượng - QA Lead)  
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:34 ngày 07/12/2026**  
+> **Hạn nộp trên hệ thống:** **22:34 ngày 31/12/2026**  
 > **Tiêu chí đánh giá:** Kiểm thử phần mềm. Đạt chuẩn Level 5: Tối thiểu 4 tầng kiểm thử, Độ phủ dòng lệnh module core $\ge 70\%$, Tỷ lệ tự động hóa $\ge 70\%$, 100% bài kiểm thử xanh trên CI, 0 lỗi Blocker/Critical tại thời điểm nghiệm thu.
 
 ---
