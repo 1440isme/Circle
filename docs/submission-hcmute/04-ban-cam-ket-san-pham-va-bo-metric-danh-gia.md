@@ -3,10 +3,10 @@
 Nhóm cam kết bàn giao sản phẩm nền tảng mạng xã hội kết nối và tương tác nhóm CIRCLE hoạt động thực tế khi nghiệm thu, bao gồm các thành phần sau:
 
 – Ứng dụng Web (Next.js 14, React 18, Tailwind CSS): hỗ trợ bố cục Responsive trên máy tính và thiết bị di động, song ngữ Việt – Anh và chế độ sáng/tối.
-– Ứng dụng Di động (React Native, Expo): chạy độc lập trên Android (APK) và iOS, đồng bộ chức năng với nền tảng Web, hỗ trợ thông báo đẩy, chia sẻ khoảnh khắc, vị trí và cuộc gọi thoại/video.
+– Ứng dụng Di động (React Native, Expo): chạy độc lập trên Android (APK) và iOS, đồng bộ chức năng với nền tảng Web, hỗ trợ thông báo đẩy (Expo Push), chia sẻ khoảnh khắc (bao gồm camera kép), vị trí và cuộc gọi thoại/video.
 – Cổng quản trị tập trung (`/admin`): tích hợp trên ứng dụng Web, phục vụ quản lý tài khoản, giám sát Circle, kiểm duyệt báo cáo vi phạm, xử lý yêu cầu hỗ trợ, theo dõi số liệu thống kê và nhật ký quản trị.
-– Hệ thống Backend và hạ tầng triển khai: máy chủ NestJS 10 + Prisma ORM 5 + PostgreSQL 16 + Redis 7 theo kiến trúc Modular Monolith (13 phân hệ), giao tiếp thời gian thực qua Socket.IO, lưu trữ tệp qua Cloudflare R2 (Presigned URL), máy chủ STUN/TURN Coturn cho WebRTC, đóng gói bằng Docker Compose kết hợp Traefik v3 và tự động hóa kiểm tra, triển khai qua GitHub Actions.
-– Tính trung thực dữ liệu và khả năng kiểm chứng: không sử dụng dữ liệu giả lập cố định hoặc video dựng sẵn khi trình bày; toàn bộ dữ liệu được lưu trữ và đồng bộ trực tiếp trên PostgreSQL và Cloudflare R2; kho mã nguồn có đầy đủ lịch sử commit trên GitHub và hệ thống được triển khai công khai để hội đồng trực tiếp kiểm chứng.
+– Hệ thống Backend và hạ tầng triển khai: máy chủ NestJS 10 + Prisma ORM 5 + PostgreSQL 16 + Redis 7 theo kiến trúc Modular Monolith (13 phân hệ), giao tiếp thời gian thực qua Socket.IO, lưu trữ đa phương tiện bằng ImageKit (hình ảnh), Cloudinary (video) và vùng lưu trữ cục bộ bền vững trên máy chủ (tệp tài liệu, tin nhắn thoại), máy chủ STUN/TURN Coturn cho WebRTC, đóng gói bằng Docker Compose kết hợp Traefik v3 và tự động hóa kiểm tra, triển khai qua GitHub Actions.
+– Tính trung thực dữ liệu và khả năng kiểm chứng: không sử dụng dữ liệu giả lập cố định hoặc video dựng sẵn khi trình bày; toàn bộ dữ liệu được lưu trữ và đồng bộ trực tiếp trên PostgreSQL cùng các dịch vụ lưu trữ đa phương tiện thực tế (ImageKit, Cloudinary và volume lưu trữ trên máy chủ); kho mã nguồn có đầy đủ lịch sử commit trên GitHub và hệ thống được triển khai công khai để hội đồng trực tiếp kiểm chứng.
 
 2. Bộ metric đánh giá định lượng
 

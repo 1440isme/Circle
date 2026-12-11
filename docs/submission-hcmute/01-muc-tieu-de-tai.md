@@ -20,7 +20,7 @@ Module dành cho Người dùng (End-User):
 – Quản lý tài khoản và hồ sơ cá nhân: hỗ trợ đăng ký, đăng nhập (tài khoản nội bộ và Google OAuth), xác thực OTP qua email, bảo vệ bằng Cloudflare Turnstile và xác thực thiết bị di động (Apple App Attest, Google Play Integrity), cập nhật thông tin cá nhân và quản lý các thiết lập tài khoản (song ngữ Việt – Anh, giao diện sáng/tối).
 – Kết nối và quản lý nhóm: hỗ trợ tìm kiếm người dùng để gửi và xử lý lời mời tham gia nhóm trực tiếp; tạo nhóm, tham gia nhóm qua mã mời/liên kết mời hoặc phê duyệt, quản lý thành viên và phân quyền Owner/Member trong từng không gian nhóm.
 – Giao tiếp nhóm thời gian thực: hỗ trợ gửi và nhận tin nhắn văn bản, hình ảnh, video, tệp tin và tin nhắn thoại; đồng thời cung cấp các thao tác trích dẫn, phản hồi, chỉnh sửa tin nhắn kèm lịch sử chỉnh sửa, biểu cảm cảm xúc, trạng thái đã xem và ghim tin nhắn quan trọng.
-– Chia sẻ khoảnh khắc: cho phép người dùng chụp, chia sẻ hình ảnh kèm nội dung ngắn và tương tác nhanh với khoảnh khắc của các thành viên trong phạm vi một hoặc nhiều nhóm được chỉ định.
+– Chia sẻ khoảnh khắc: cho phép người dùng chụp (bao gồm chụp camera kép trên thiết bị di động), chia sẻ hình ảnh kèm nội dung ngắn và tương tác nhanh với khoảnh khắc của các thành viên trong phạm vi một hoặc nhiều nhóm được chỉ định.
 – Giao tiếp trực tuyến: hỗ trợ cuộc gọi thoại và cuộc gọi video nhóm thông qua công nghệ WebRTC, phục vụ nhu cầu trao đổi trực tiếp giữa các thành viên.
 – Tiện ích quản lý sinh hoạt nhóm: hỗ trợ quản lý album hình ảnh theo chủ đề, chia sẻ vị trí trực tiếp và điểm hẹn trên bản đồ, lập lịch sự kiện có lặp lại kèm xác nhận tham gia (RSVP) và nhắc nhở, tạo bình chọn gắn với khung trò chuyện, sử dụng vòng quay lựa chọn ngẫu nhiên theo thư mục và bảng kế hoạch cộng tác (bao gồm ngân sách và chia chi phí).
 – Không gian “Điều muốn nói”: hỗ trợ thành viên chia sẻ tâm tư hoặc thông điệp ẩn danh và bày tỏ cảm xúc trong phạm vi nhóm theo các quy tắc và quyền riêng tư của hệ thống.
@@ -42,9 +42,9 @@ Về mặt phi chức năng:
 
 Về mặt công nghệ:
 – Nghiên cứu và áp dụng mô hình kiến trúc Modular Monolith kết hợp mô hình Client–Server trong cấu trúc Monorepo nhằm tổ chức mã nguồn hợp lý, phân tách ranh giới các module nghiệp vụ, thuận tiện cho việc kiểm thử, bảo trì và mở rộng.
-– Xây dựng hệ thống Backend và RESTful API bằng NestJS 10 kết hợp TypeScript; sử dụng Prisma ORM 5 để quản lý truy cập dữ liệu và PostgreSQL 16 làm hệ quản trị cơ sở dữ liệu quan hệ. Redis 7 được sử dụng cho bộ nhớ đệm và cơ chế pub/sub phù hợp.
+– Xây dựng hệ thống Backend và RESTful API bằng NestJS 10 kết hợp TypeScript; sử dụng Prisma ORM 5 để quản lý truy cập dữ liệu và PostgreSQL 16 làm hệ quản trị cơ sở dữ liệu quan hệ. Redis 7 được sử dụng cho bộ nhớ đệm và cơ chế pub/sub (kết hợp `@socket.io/redis-adapter`).
 – Phát triển ứng dụng Web và cổng quản trị bằng Next.js 14 và React 18; xây dựng ứng dụng di động đa nền tảng bằng React Native và Expo; sử dụng Tailwind CSS để hỗ trợ xây dựng giao diện.
-– Ứng dụng WebSocket và Socket.IO để truyền tải dữ liệu và giao tiếp thời gian thực hai chiều giữa máy chủ và các ứng dụng khách.
-– Nghiên cứu và tích hợp WebRTC cho chức năng gọi thoại, gọi video nhóm; triển khai máy chủ STUN/TURN bằng Coturn nhằm hỗ trợ thiết lập kết nối trong các môi trường mạng khác nhau.
-– Tích hợp dịch vụ lưu trữ tệp tin tương thích S3 sử dụng Cloudflare R2 và cơ chế Presigned URL để hỗ trợ tải lên và truy xuất tệp tin.
+– Ứng dụng WebSocket và Socket.IO để truyền tải dữ liệu và giao tiếp thời gian thực hai chiều giữa máy chủ và các ứng dụng khách; sử dụng Expo Push Service cho thông báo đẩy trên thiết bị di động và SMTP (Nodemailer) cho gửi email xác thực.
+– Nghiên cứu và tích hợp WebRTC (mô hình mesh tối đa 6 thành viên) cho chức năng gọi thoại, gọi video nhóm; cấu hình máy chủ STUN/TURN với Coturn nhằm hỗ trợ thiết lập kết nối trong các môi trường mạng khác nhau.
+– Tích hợp lưu trữ và phân phối đa phương tiện theo từng loại nội dung: sử dụng ImageKit để lưu trữ và tối ưu hóa hình ảnh (khoảnh khắc, album, ảnh đính kèm), Cloudinary để lưu trữ và xử lý video, kết hợp vùng lưu trữ cục bộ bền vững trên máy chủ (Docker volume) cho tệp tài liệu và tin nhắn thoại.
 – Sử dụng Docker Compose kết hợp Traefik v3 để đóng gói, định tuyến và cấp chứng chỉ HTTPS; sử dụng GitHub Actions để tự động hóa quy trình kiểm tra mã nguồn, phân tích tĩnh (SonarCloud), quét bí mật (Gitleaks), kiểm thử, xây dựng và triển khai liên tục (CI/CD).
