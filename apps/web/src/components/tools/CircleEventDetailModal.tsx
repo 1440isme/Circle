@@ -233,7 +233,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
     setIsUpdatingReminder(true);
 
     try {
-      const diffMins = newVal !== 'none' ? parseInt(newVal, 10) : null;
+      const diffMins = newVal !== 'none' ? Number.parseInt(newVal, 10) : null;
 
       if (isRecurring && scope === 'this') {
         const occKey = formatDateKey(currentOccDate);

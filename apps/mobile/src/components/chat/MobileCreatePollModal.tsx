@@ -1,3 +1,4 @@
+import { chatCreateModalBaseStyleDefs } from './chat-create-modal.styles';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -54,7 +55,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
 
   const handleApplyQuickTemplate = (tpl: { question: string; options: string[] }) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setFormError(null);
     setQuestion(tpl.question);
     setOptions([...tpl.options]);
@@ -67,7 +68,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
 
   const handleAddOption = () => {
     if (options.length < 8) {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       setFormError(null);
       setOptions([...options, '']);
     }
@@ -75,7 +76,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
 
   const handleRemoveOption = (index: number) => {
     if (options.length > 2) {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       setFormError(null);
       setOptions(options.filter((_, i) => i !== index));
     }
@@ -117,7 +118,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
         isAnonymous,
       });
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await onPollCreated(created);
       setQuestion('');
       setOptions(['', '']);
@@ -257,7 +258,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
             <Switch
               value={isMultipleChoice}
               onValueChange={(val) => {
-                Haptics.selectionAsync();
+                void Haptics.selectionAsync();
                 setIsMultipleChoice(val);
               }}
               trackColor={{ false: colors.wash, true: colors.primary }}
@@ -280,7 +281,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
             <Switch
               value={isAnonymous}
               onValueChange={(val) => {
-                Haptics.selectionAsync();
+                void Haptics.selectionAsync();
                 setIsAnonymous(val);
               }}
               trackColor={{ false: colors.wash, true: colors.primary }}
@@ -405,76 +406,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  backdropTouch: {
-    flex: 1,
-  },
-  modalSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    maxHeight: '85%',
-    overflow: 'hidden',
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 16,
-    marginTop: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  errorBannerText: {
-    fontSize: 12,
-    fontWeight: '600',
-    flex: 1,
-  },
-  formScroll: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  formScrollContent: {
-    paddingBottom: 12,
-  },
-  fieldGroup: {
-    marginBottom: 14,
-  },
-  fieldLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
+  ...chatCreateModalBaseStyleDefs,
   input: {
     height: 44,
     borderRadius: 12,

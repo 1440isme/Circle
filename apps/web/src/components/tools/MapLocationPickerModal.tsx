@@ -31,9 +31,9 @@ export function extractCoordsFromQuery(str: string): { lat: number; lng: number 
   if (!str) return null;
   const m = str.match(/(?:query=|q=|@)(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
   if (m) {
-    const lat = parseFloat(m[1]);
-    const lng = parseFloat(m[2]);
-    if (!isNaN(lat) && !isNaN(lng)) {
+    const lat = Number.parseFloat(m[1]);
+    const lng = Number.parseFloat(m[2]);
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
       return { lat, lng };
     }
   }
@@ -43,10 +43,9 @@ export function extractCoordsFromQuery(str: string): { lat: number; lng: number 
 // Helper to extract clean query text for the search box
 export function extractCleanQuery(str: string): string {
   if (!str) return '';
-  return str
+  return __stripEdgeChars(str
     .replace(/https?:\/\/[^\s]+/g, '')
-    .trim()
-    .replace(/\s*[-–—:]+\s*$/g, '')
+    .trim(), '-–—: \t\r\n')
     .trim();
 }
 
@@ -268,7 +267,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
       if (existingCoords) {
         map.setView([existingCoords.lat, existingCoords.lng], 16);
         updateMarker(existingCoords.lat, existingCoords.lng);
-        reverseGeocode(existingCoords.lat, existingCoords.lng, cleanName || undefined);
+        void reverseGeocode(existingCoords.lat, existingCoords.lng, cleanName || undefined);
       } else if (cleanName && cleanName.length >= 2) {
         setIsSearching(true);
         try {
@@ -277,33 +276,33 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
             const data = await res.json();
             if (Array.isArray(data) && data.length > 0) {
               const top = data[0];
-              const lat = typeof top.lat === 'string' ? parseFloat(top.lat) : Number(top.lat);
+              const lat = typeof top.lat === 'string' ? Number.parseFloat(top.lat) : Number(top.lat);
               const rawLon = top.lon ?? top.lng;
-              const lng = typeof rawLon === 'string' ? parseFloat(rawLon) : Number(rawLon);
+              const lng = typeof rawLon === 'string' ? Number.parseFloat(rawLon) : Number(rawLon);
               const name = top.name || top.display_name?.split(',')?.[0] || cleanName;
-              if (!isNaN(lat) && !isNaN(lng)) {
+              if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
                 map.flyTo([lat, lng], 16);
                 updateMarker(lat, lng);
                 setSelectedPlace({ name, address: top.display_name || name, lat, lng });
               }
             } else {
               updateMarker(defaultLat, defaultLng);
-              reverseGeocode(defaultLat, defaultLng);
+              void reverseGeocode(defaultLat, defaultLng);
             }
           } else {
             updateMarker(defaultLat, defaultLng);
-            reverseGeocode(defaultLat, defaultLng);
+            void reverseGeocode(defaultLat, defaultLng);
           }
         } catch {
           updateMarker(defaultLat, defaultLng);
-          reverseGeocode(defaultLat, defaultLng);
+          void reverseGeocode(defaultLat, defaultLng);
         } finally {
           setIsSearching(false);
           setShowResultsDropdown(false);
         }
       } else {
         updateMarker(defaultLat, defaultLng);
-        reverseGeocode(defaultLat, defaultLng);
+        void reverseGeocode(defaultLat, defaultLng);
       }
     }, 150);
 
@@ -361,14 +360,13 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
   const handleSelectSearchResult = (item: any) => {
     const rawLat = item.lat;
     const rawLon = item.lon ?? item.lng;
-    const lat = typeof rawLat === 'string' ? parseFloat(rawLat) : Number(rawLat);
-    const lng = typeof rawLon === 'string' ? parseFloat(rawLon) : Number(rawLon);
+    const lat = typeof rawLat === 'string' ? Number.parseFloat(rawLat) : Number(rawLat);
+    const lng = typeof rawLon === 'string' ? Number.parseFloat(rawLon) : Number(rawLon);
 
     const rawName = item.name || item.display_name?.split(',')?.[0] || searchQuery;
-    const cleanName = rawName
+    const cleanName = __stripEdgeChars(rawName
       .replace(/https?:\/\/[^\s]+/g, '')
-      .trim()
-      .replace(/\s*[-–—:]+\s*$/g, '')
+      .trim(), '-–—: \t\r\n')
       .trim();
     const address = item.display_name || cleanName;
 
@@ -377,7 +375,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
     isSelectingResultRef.current = true;
     setSearchQuery(cleanName);
 
-    if (mapRef.current && !isNaN(lat) && !isNaN(lng)) {
+    if (mapRef.current && !Number.isNaN(lat) && !Number.isNaN(lng)) {
       mapRef.current.flyTo([lat, lng], 16, { duration: 1 });
       updateMarker(lat, lng);
     }
@@ -430,10 +428,9 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
       cleanLocation = 'Vị trí hiện tại';
     }
 
-    cleanLocation = cleanLocation
+    cleanLocation = __stripEdgeChars(cleanLocation
       .replace(/https?:\/\/[^\s]+/g, '')
-      .trim()
-      .replace(/\s*[-–—:]+\s*$/g, '')
+      .trim(), '-–—: \t\r\n')
       .trim();
 
     onSelect({
@@ -628,3 +625,10 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
     document.body
   );
 };
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
+}

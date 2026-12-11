@@ -69,7 +69,7 @@ export const MobileRsvpScopeModal: React.FC<MobileRsvpScopeModalProps> = ({
   const { t } = useLanguageStore();
 
   const handleSelect = (scope: RsvpRecurrenceScope) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     onSelectScope(scope);
   };
 

@@ -257,7 +257,7 @@ export function parseMomentPhotos(rawUrl?: string | null): { mainUrl: string; pi
 export function formatMomentRelativeTime(dateInput?: string | Date | null, locale: string = 'vi'): string {
   if (!dateInput) return '';
   const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-  if (isNaN(date.getTime())) return '';
+  if (Number.isNaN(date.getTime())) return '';
 
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -920,7 +920,7 @@ export function MomentsView({
     let sockInstance: any = null;
     const handleMomentRealtime = () => {
       if (isMounted) {
-        queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+        void queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
       }
     };
 
@@ -943,7 +943,7 @@ export function MomentsView({
       });
     };
 
-    getMobileSocket().then((sock) => {
+    void getMobileSocket().then((sock) => {
       if (!isMounted || !sock) return;
       sockInstance = sock;
       sock.on('moment:new', handleMomentRealtime);
@@ -1142,7 +1142,7 @@ export function MomentsView({
   const [hiddenMomentIds, setHiddenMomentIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const stored = await getItem('circle_hidden_moments');
         if (stored) {
@@ -1536,7 +1536,7 @@ export function MomentsView({
   useEffect(() => {
     if (capturedPhotoUrl) {
       capturedLocationRef.current = null;
-      fetchCurrentLocationSilently();
+      void fetchCurrentLocationSilently();
     } else {
       momentSendInProgress.current = false;
       momentDraftId.current = null;
@@ -1977,8 +1977,9 @@ export function MomentsView({
             }
           : undefined;
 
+        const initialFacing = cameraFacing;
         const pair = await captureDualMoment(captureNative, async (part) => {
-          const facing = part === 'main' ? cameraFacing : cameraFacing === 'front' ? 'back' : 'front';
+          const facing = part === 'main' ? initialFacing : initialFacing === 'front' ? 'back' : 'front';
           let camera = part === 'main' && cameraRef.current === readyPhotoCamera.current
             ? cameraRef.current
             : null;
@@ -2006,7 +2007,7 @@ export function MomentsView({
           }
         });
 
-        setCameraFacing(cameraFacing);
+        setCameraFacing(initialFacing);
         if (!pair.mainUri || !pair.pipUri) {
           setDualCaptureFailure({ mainUri: pair.mainUri });
           return;
@@ -2784,9 +2785,7 @@ export function MomentsView({
   };
 
   const handleOpenActionMenuForMoment = useCallback((momentItem?: any) => {
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    } catch {}
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     if (momentItem) {
       setSelectedMomentForAction(momentItem);
     }
@@ -3350,7 +3349,7 @@ export function MomentsView({
                         }
                         return;
                       }
-                      handleSnapPhoto();
+                      void handleSnapPhoto();
                     }}
                     style={({ pressed }) => [
                       styles.momentMainShutterOuter,
@@ -3851,7 +3850,7 @@ export function MomentsView({
               onLoad={() => onCompositeImageFinished(exportingCompositeData.id, 'main', true)}
               onError={() => onCompositeImageFinished(exportingCompositeData.id, 'main', false)}
             />
-            {exportingCompositeData.pipUri && (
+            {Boolean(exportingCompositeData.pipUri) && (
               <View
                 style={[
                   styles.compositePipContainer,
@@ -4515,7 +4514,7 @@ export function MomentsView({
                     </Text>
                   </View>
                 </TouchableOpacity>
-                {circleId && targetActionMoment && (targetActionMoment.authorId || targetActionMoment.author?.id || targetActionMoment.userId) !== user?.id && (
+                {Boolean(circleId) && targetActionMoment && (targetActionMoment.authorId || targetActionMoment.author?.id || targetActionMoment.userId) !== user?.id && (
                   <TouchableOpacity accessibilityRole="button" style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.hairline }]} onPress={() => {
                     setReportMomentId(targetActionMoment.id);
                     setIsActionMenuOpen(false);
@@ -4546,7 +4545,7 @@ export function MomentsView({
       ) : null}
 
       {/* MOMENT REACTORS MODAL (Reusing unified MobileReactionListModal) */}
-      {circleId && reportMomentId && <MobileReportDialog key={reportMomentId} target={{ kind: 'MOMENT', circleId, targetId: reportMomentId }} onClose={() => setReportMomentId(undefined)} onReported={() => { void hideMomentLocally(reportMomentId); }} />}
+      {Boolean(circleId && reportMomentId) && <MobileReportDialog key={reportMomentId} target={{ kind: 'MOMENT', circleId: circleId!, targetId: reportMomentId! }} onClose={() => setReportMomentId(undefined)} onReported={() => { void hideMomentLocally(reportMomentId!); }} />}
       <MobileReactionListModal
         visible={Boolean(selectedMomentForReactors)}
         onClose={() => setSelectedMomentForReactors(null)}

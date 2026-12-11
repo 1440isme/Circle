@@ -290,13 +290,13 @@ export const CircleManagementModal: React.FC = () => {
   const createReportMutation = useCreateReportMutation(circleId);
 
   const handleCopyCode = (code: string) => {
-    navigator.clipboard.writeText(code);
+    void navigator.clipboard.writeText(code);
     setCopiedCode(code);
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(inviteLink);
+    void navigator.clipboard.writeText(inviteLink);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
@@ -391,8 +391,8 @@ export const CircleManagementModal: React.FC = () => {
 
   const handleCustomCapacityChange = (val: string) => {
     setCapacityInput(val);
-    const parsed = parseInt(val, 10);
-    if (!isNaN(parsed)) {
+    const parsed = Number.parseInt(val, 10);
+    if (!Number.isNaN(parsed)) {
       setFormMaxMembers(parsed);
     }
   };
@@ -401,8 +401,8 @@ export const CircleManagementModal: React.FC = () => {
     if (!isOwner) return;
     setErrorMessage(null);
     const minAllowed = Math.max(CIRCLE_MIN_MEMBERS, members.length);
-    const parsed = parseInt(capacityInput.trim(), 10);
-    const clamped = isNaN(parsed)
+    const parsed = Number.parseInt(capacityInput.trim(), 10);
+    const clamped = Number.isNaN(parsed)
       ? Math.max(minAllowed, formMaxMembers)
       : Math.min(Math.max(parsed, minAllowed), CIRCLE_MAX_MEMBERS);
 
@@ -777,7 +777,7 @@ export const CircleManagementModal: React.FC = () => {
 
   return (
     <>
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && setManageModalOpen(false)}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
     >
@@ -1228,7 +1228,7 @@ export const CircleManagementModal: React.FC = () => {
                                         maxLength={50}
                                         autoFocus
                                         onKeyDown={(e) => {
-                                          if (e.key === 'Enter') handleSaveNickname(m.id);
+                                          if (e.key === 'Enter') void handleSaveNickname(m.id);
                                           if (e.key === 'Escape') setEditingMemberId(null);
                                         }}
                                         className="rounded-lg border border-circle-primary bg-white dark:bg-circle-dark-canvas px-2.5 py-1 text-xs text-circle-charcoal dark:text-circle-dark-text focus:outline-none focus:ring-1 focus:ring-circle-primary w-40 sm:w-52 shadow-sm"
@@ -2163,7 +2163,7 @@ export const CircleManagementModal: React.FC = () => {
         isOpen={!!confirmKickMemberId}
         onClose={() => setConfirmKickMemberId(null)}
         onConfirm={() => {
-          if (confirmKickMemberId) handleKickMember(confirmKickMemberId);
+          if (confirmKickMemberId) void handleKickMember(confirmKickMemberId);
         }}
         title={t.circle.confirmKickTitle}
         description={t.circle.confirmKickWarning}
@@ -2176,7 +2176,7 @@ export const CircleManagementModal: React.FC = () => {
         isOpen={!!confirmTransferMemberId}
         onClose={() => setConfirmTransferMemberId(null)}
         onConfirm={() => {
-          if (confirmTransferMemberId) handleTransferOwnership(confirmTransferMemberId);
+          if (confirmTransferMemberId) void handleTransferOwnership(confirmTransferMemberId);
         }}
         title={t.circle.confirmTransferTitle}
         description={t.circle.confirmTransferWarning}

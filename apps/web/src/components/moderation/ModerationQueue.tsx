@@ -76,14 +76,14 @@ export function ModerationQueue({ caseId = '', showAllStatuses = false }: { case
               {['MESSAGE','MOMENT'].includes(item.kind) && <option value="REMOVE">{labels.REMOVE}</option>}
             </select>
             <label className="grid gap-1 text-xs font-medium">{labels.reason}<textarea className={`${field} py-2`} value={reason} required maxLength={decision === 'SUSPEND' ? 400 : 1000} onChange={(event) => setReason(event.target.value)} /></label>
-            <button className="h-10 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-[13px] font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 transition-colors cursor-pointer" disabled={mutate.isPending || !reason.trim()}>{t.common.confirm}</button>
+            <button type="submit" className="h-10 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-[13px] font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 transition-colors cursor-pointer" disabled={mutate.isPending || !reason.trim()}>{t.common.confirm}</button>
           </form>
           {item.subjectUserId && <Link href={`/admin/users/${encodeURIComponent(item.subjectUserId)}`} className="inline-block py-2 text-sm underline">{labels.lockAccount}</Link>}
         </>}
         {['RESOLVED','DISMISSED'].includes(item.status) && (!item.evidenceExpiresAt || Date.parse(item.evidenceExpiresAt) > Date.now()) && (
           <form className="grid max-w-xl gap-2" onSubmit={(event) => { event.preventDefault(); mutate.mutate(item.evidenceExpiresAt ? 'HOLD' : 'RELEASE'); }}>
             <label className="grid gap-1 text-xs font-medium">{labels.reason}<textarea className={`${field} py-2`} value={reason} required maxLength={1000} onChange={(event) => setReason(event.target.value)} /></label>
-            <button className={adminButton} disabled={mutate.isPending || !reason.trim()}>{item.evidenceExpiresAt ? labels.HOLD : labels.RELEASE}</button>
+            <button type="submit" className={adminButton} disabled={mutate.isPending || !reason.trim()}>{item.evidenceExpiresAt ? labels.HOLD : labels.RELEASE}</button>
           </form>
         )}
         {mutate.isError && <p role="alert" className="text-circle-coral">{labels.error}</p>}

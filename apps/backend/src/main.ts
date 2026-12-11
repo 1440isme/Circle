@@ -52,4 +52,4 @@ async function bootstrap() {
   console.log(`🚀 CIRCLE Backend Modular Monolith running on http://localhost:${port}/api/v1`);
 }
 
-bootstrap();
+void bootstrap();

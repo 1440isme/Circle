@@ -255,12 +255,12 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
         : null;
 
   return createPortal(
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/88 backdrop-blur-sm p-4 sm:p-6 animate-in fade-in duration-150"
       onClick={onClose}
     >
       {/* Top Bar: Custom headerContent or Sender Avatar + Name + Time/Date (2 rows) + Actions + Download + Close */}
-      <div
+      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
         className={`w-full ${contentMaxWidthClass} flex items-center justify-between gap-3 mb-3 z-10`}
         style={contentStyle}
         onClick={(e) => e.stopPropagation()}
@@ -326,7 +326,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
 
       {/* Optional SubHeader (inline confirmation / error banner) */}
       {subHeader && (
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           className={`w-full ${contentMaxWidthClass} z-10`}
           style={contentStyle}
           onClick={(e) => e.stopPropagation()}
@@ -336,7 +336,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
       )}
 
       {/* Embedded Preview Body */}
-      <div
+      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
         className={`relative flex-1 w-full ${contentMaxWidthClass} flex items-center justify-center min-h-0`}
         style={contentStyle}
         onClick={(e) => e.stopPropagation()}
@@ -482,7 +482,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
 
       {/* Optional Footer (file name for files, or custom footer e.g. Location pill) */}
       {resolvedFooter && (
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           className={`w-full ${contentMaxWidthClass} mt-3 z-10`}
           style={contentStyle}
           onClick={(e) => e.stopPropagation()}

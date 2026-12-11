@@ -446,7 +446,7 @@ export const Sidebar: React.FC = () => {
       {/* Responsive Mobile Navigation Drawer (< 768px) */}
       {isMobileDrawerOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex animate-fadeIn">
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setMobileDrawerOpen(false)}
           />

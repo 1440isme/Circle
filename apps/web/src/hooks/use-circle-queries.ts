@@ -86,7 +86,7 @@ export function useCreateCircleMutation() {
       return res.data;
     },
     onSuccess: (newCircle) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       setActiveCircle(newCircle);
       setCreateModalOpen(false);
     },
@@ -106,8 +106,8 @@ export function useUpdateCircleMutation(circleId: string) {
       return res.data;
     },
     onSuccess: (updatedCircle) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       setActiveCircle(updatedCircle);
     },
   });
@@ -127,9 +127,9 @@ export function useJoinCircleMutation() {
       return res.data;
     },
     onSuccess: (joinedCircle) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       if (joinedCircle?.id) {
-        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(joinedCircle.id) });
+        void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(joinedCircle.id) });
       }
       if (!joinedCircle?.isPending) {
         setActiveCircle(joinedCircle);
@@ -189,9 +189,9 @@ export function useRemoveMemberMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
     },
   });
 }
@@ -211,7 +211,7 @@ export function useLeaveCircleMutation(circleId: string) {
       setActiveCircle(null);
       queryClient.removeQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
       queryClient.removeQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
     },
   });
 }
@@ -228,9 +228,9 @@ export function useTransferOwnershipMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       const current = useCircleStore.getState().activeCircle;
       if (current && current.id === circleId) {
         useCircleStore.getState().setActiveCircle({ ...current, role: MemberRole.MEMBER });
@@ -251,9 +251,9 @@ export function useReviewJoinRequestMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
     },
   });
 }
@@ -273,8 +273,8 @@ export function useUpdateMemberNicknameMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
     },
   });
 }
@@ -294,10 +294,10 @@ export function useAddCircleMembersMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.friends() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.friends() });
     },
   });
 }
@@ -318,7 +318,7 @@ export function useDeleteCircleMutation(circleId: string) {
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
       queryClient.removeQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       useCircleStore.getState().setActiveCircle(null);
       useCircleStore.getState().setManageModalOpen(false);
     },
@@ -348,21 +348,21 @@ export function useCircleMembershipRealtime() {
 
     const handleMembersUpdated = (payload: { circleId?: string; reason?: string }) => {
       if (!payload?.circleId) {
-        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+        void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
         return;
       }
       if (
         payload.reason === 'JOIN_REQUEST_CREATED' ||
         payload.reason === 'JOIN_REQUEST_REJECTED'
       ) {
-        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
+        void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
         return;
       }
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(payload.circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(payload.circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(payload.circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(payload.circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       if (payload.reason === 'JOIN_REQUEST_APPROVED') {
-        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
+        void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
       }
     };
 
@@ -371,7 +371,7 @@ export function useCircleMembershipRealtime() {
       reason?: 'REMOVED' | 'LEFT';
       circleName?: string;
     }) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       if (payload?.circleId) {
         queryClient.removeQueries({ queryKey: CIRCLE_KEYS.detail(payload.circleId) });
         queryClient.removeQueries({ queryKey: CIRCLE_KEYS.members(payload.circleId) });
@@ -396,7 +396,7 @@ export function useCircleMembershipRealtime() {
     };
 
     const handleMembershipGranted = () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
     };
 
     const attach = () => {

@@ -40,7 +40,7 @@ export const Emoji: React.FC<EmojiProps> = ({
 }) => {
   const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>('loading');
   const src = `https://emojicdn.elk.sh/${encodeURIComponent(emoji)}?style=apple`;
-  const numericSize = typeof size === 'number' ? size : parseFloat(String(size)) || 18;
+  const numericSize = typeof size === 'number' ? size : Number.parseFloat(String(size)) || 18;
   const pixelSize = typeof size === 'number' ? `${size}px` : size;
 
   return (

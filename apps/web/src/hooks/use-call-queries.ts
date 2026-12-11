@@ -68,25 +68,25 @@ export function useActiveCallQuery(
 
     const handleIncoming = (payload: any) => {
       if (payload.circleId === circleId) {
-        queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
+        void queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
       }
     };
 
     const handleEnded = (payload: any) => {
       if (!payload || !payload.circleId || payload.circleId === circleId || (query.data && query.data.id === payload.callSessionId)) {
         queryClient.setQueryData(CALL_KEYS.active(circleId), null);
-        queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
+        void queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
       }
     };
 
     const handleParticipantChange = () => {
-      queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
     };
 
     const handleChatMessage = (msg: any) => {
       if (msg?.content?.startsWith('[CALL_SUMMARY]:')) {
         queryClient.setQueryData(CALL_KEYS.active(circleId), null);
-        queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
+        void queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
       }
     };
 
@@ -160,7 +160,7 @@ export function useJoinCallMutation() {
       return (res as any)?.data || res;
     },
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: variables.circleId
           ? CALL_KEYS.active(variables.circleId)
           : [...CALL_KEYS.all, 'active'],
@@ -192,7 +192,7 @@ export function useLeaveCallMutation() {
       if (data?.isCallEnded) {
         queryClient.setQueriesData({ queryKey: targetKey }, null);
       }
-      queryClient.invalidateQueries({ queryKey: targetKey });
+      void queryClient.invalidateQueries({ queryKey: targetKey });
     },
   });
 }
@@ -218,7 +218,7 @@ export function useEndCallMutation() {
         ? CALL_KEYS.active(variables.circleId)
         : [...CALL_KEYS.all, 'active'];
       queryClient.setQueriesData({ queryKey: targetKey }, null);
-      queryClient.invalidateQueries({ queryKey: targetKey });
+      void queryClient.invalidateQueries({ queryKey: targetKey });
     },
   });
 }

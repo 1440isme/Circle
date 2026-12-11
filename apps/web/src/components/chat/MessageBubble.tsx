@@ -140,7 +140,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
   const handleCopyMessage = () => {
     if (message.content) {
-      navigator.clipboard.writeText(message.content);
+      void navigator.clipboard.writeText(message.content);
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
       setIsMenuOpen(false);
@@ -348,7 +348,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     }
     const match = message.content.match(/(?:https?:\/\/|www\.)[^\s<]+/i);
     if (!match?.[0]) return null;
-    const cleaned = match[0].replace(/[.,;:!?'"\]]+$/, '');
+    const cleaned = __stripEdgeChars(match[0], ".,;:!?'\"]");
     return cleaned.startsWith('http') ? cleaned : `https://${cleaned}`;
   }, [
     message.type,
@@ -421,7 +421,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     return parts.map((part, i) => {
       if (!part) return null;
       if (/^(?:https?:\/\/|www\.)/i.test(part)) {
-        const cleanUrl = part.replace(/[.,;:!?'"\]]+$/, '');
+        const cleanUrl = __stripEdgeChars(part, ".,;:!?'\"]");
         const trailing = part.slice(cleanUrl.length);
         const href = cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`;
         return (
@@ -603,7 +603,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
         {/* Messenger-style faded previous message box stacked ABOVE current bubble */}
         {isEdited && showOriginal && message.previousContent && (
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             data-testid={`message-previous-bubble-${message.id}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -619,7 +619,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
         {/* Message Bubble Container - w-fit ensures it hugs only the content width and NEVER stretches */}
         <div className={`relative inline-block w-fit max-w-full ${hasReactions ? 'mb-2.5' : ''}`}>
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           onClick={() => setShowTimestamp((prev) => !prev)}
           className={`relative cursor-pointer select-text transition-all w-fit max-w-full ${getBubbleRadius()} ${
             isBorderlessMessage
@@ -633,7 +633,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
           {hasValidReply && replyTarget && (() => {
             const preview = getRichReplyPreviewData(replyTarget, t);
             return (
-              <div
+              <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (replyTargetId && onJumpToMessage) {
@@ -688,7 +688,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
           {/* Moment Card Chat Embed (Đồng bộ chuẩn vuông 1:1, PiP, góc trên phải với app) */}
           {isMomentReply && attachment.url && (
-            <div className={`rounded-2xl ${message.content ? 'mb-1.5' : ''} ${highlightClass}`} onClick={(e) => e.stopPropagation()}>
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} className={`rounded-2xl ${message.content ? 'mb-1.5' : ''} ${highlightClass}`} onClick={(e) => e.stopPropagation()}>
               <MomentCardChatEmbed
                 fileUrl={attachment.url}
                 metadata={momentMeta}
@@ -855,7 +855,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
           )}
           {/* Attachment: Image (Standard Non-Moment Image) */}
           {!isMomentReply && isImageAttachment && attachment.url && (
-            <div className={message.content ? 'mt-1.5' : ''} onClick={(e) => e.stopPropagation()}>
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} className={message.content ? 'mt-1.5' : ''} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
                 onClick={handleOpenPreview}
@@ -874,7 +874,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
           {/* Attachment: Video (Standard Non-Moment Video) */}
           {!isMomentReply && isVideoAttachment && attachment.url && (
-            <div
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
               className={`${message.content ? 'mt-1.5 ' : ''}relative group/vid inline-block`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -902,7 +902,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
             <div
               onClick={(e) => {
                 e.stopPropagation();
-                handleOpenPreview();
+                void handleOpenPreview();
               }}
               role="button"
               tabIndex={0}
@@ -910,7 +910,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   e.stopPropagation();
-                  handleOpenPreview();
+                  void handleOpenPreview();
                 }
               }}
               className={`${message.content ? 'mt-1.5' : ''} inline-flex items-center gap-3 rounded-2xl p-3 max-w-sm shadow-sm bg-white dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-border text-circle-charcoal dark:text-circle-dark-text hover:border-circle-primary/50 transition-all cursor-pointer text-left active:scale-[0.99] ${highlightClass}`}
@@ -1046,7 +1046,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
               {isMenuOpen && (
                 <>
-                  <div
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                     className="fixed inset-0 z-30"
                     onClick={() => setIsMenuOpen(false)}
                   />
@@ -1075,7 +1075,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                           type="button"
                           onClick={() => {
                             const coordStr = `${locationPinData!.lat.toFixed(5)}, ${locationPinData!.lng.toFixed(5)}`;
-                            navigator.clipboard.writeText(coordStr);
+                            void navigator.clipboard.writeText(coordStr);
                             setIsCopied(true);
                             setTimeout(() => setIsCopied(false), 2000);
                             setIsMenuOpen(false);
@@ -1109,7 +1109,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                             } catch {}
                           }
                           if (navigator.clipboard) {
-                            navigator.clipboard.writeText(imageUrl);
+                            void navigator.clipboard.writeText(imageUrl);
                             setIsCopied(true);
                             setTimeout(() => setIsCopied(false), 2000);
                           }
@@ -1371,3 +1371,10 @@ function areMessageBubblePropsEqual(
 }
 
 export const MessageBubble = React.memo(MessageBubbleInner, areMessageBubblePropsEqual);
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
+}

@@ -9,6 +9,7 @@ import {
   forwardRef,
   Logger,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { MemberStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
@@ -691,7 +692,7 @@ export class CircleToolsService {
           const urls = message.content.match(query ? /https?:\/\/[^\s<]+/gi : /https?:\/\/[^\s<]+/g) ?? [];
           for (const [linkIndex, candidate] of urls.entries()) {
             if (seek?.id === message.id && linkIndex <= seek.linkIndex) continue;
-            const url = candidate.replace(/[.,;:)\]}"']+$/, '');
+            const url = __stripEdgeChars(candidate, '.,;:)\]}"\'');
             let domain: string;
             try {
               domain = new URL(url).hostname.replace(/^www\./, '');
@@ -1486,7 +1487,7 @@ export class CircleToolsService {
       },
     ];
 
-    const sessionId = `live-wheel-stage-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const sessionId = `live-wheel-stage-${Date.now()}-${randomUUID().slice(0, 8)}`;
     let messageId: string | undefined = undefined;
 
     // Gửi 1 tin nhắn thông báo dạng Interactive Card vào channel để mọi người ấn vào tham gia
@@ -2736,7 +2737,7 @@ export class CircleToolsService {
     const ex = recurrenceConfig?.exceptions?.[occurrenceDate];
     if (ex?.startTime) {
       const exTime = new Date(ex.startTime).getTime();
-      if (!isNaN(exTime)) return exTime;
+      if (!Number.isNaN(exTime)) return exTime;
     }
     const baseVn = new Date(event.startTime.getTime() + 7 * 60 * 60 * 1000);
     const [y = 1970, m = 1, d = 1] = occurrenceDate.split('-').map(Number);
@@ -2762,7 +2763,7 @@ export class CircleToolsService {
     const ex = recurrenceConfig?.exceptions?.[occurrenceDate];
     if (ex?.endTime) {
       const exEnd = new Date(ex.endTime).getTime();
-      if (!isNaN(exEnd)) return exEnd;
+      if (!Number.isNaN(exEnd)) return exEnd;
     }
     const occStartMs = this.getOccurrenceStartMs(event, occurrenceDate);
     if (!event.endTime) {
@@ -2777,7 +2778,7 @@ export class CircleToolsService {
     const eventType = (dto.eventType || 'EVENT') as 'EVENT' | 'REMINDER' | 'ANNIVERSARY';
 
     const start = new Date(dto.startTime);
-    if (isNaN(start.getTime())) {
+    if (Number.isNaN(start.getTime())) {
       throw new BadRequestException('Thời gian bắt đầu không hợp lệ');
     }
 
@@ -2797,7 +2798,7 @@ export class CircleToolsService {
       finalIsAllDay = dto.isAllDay !== undefined ? Boolean(dto.isAllDay) : true;
       if (dto.endTime) {
         end = new Date(dto.endTime);
-        if (isNaN(end.getTime())) {
+        if (Number.isNaN(end.getTime())) {
           throw new BadRequestException('Thời gian kết thúc không hợp lệ');
         }
         if (end.getTime() <= finalStart.getTime()) {
@@ -2810,7 +2811,7 @@ export class CircleToolsService {
       }
       if (dto.endTime) {
         end = new Date(dto.endTime);
-        if (isNaN(end.getTime())) {
+        if (Number.isNaN(end.getTime())) {
           throw new BadRequestException('Thời gian kết thúc không hợp lệ');
         }
         if (end.getTime() <= finalStart.getTime()) {
@@ -2887,7 +2888,7 @@ export class CircleToolsService {
 
     if (dto.startTime) {
       const start = new Date(dto.startTime);
-      if (isNaN(start.getTime())) {
+      if (Number.isNaN(start.getTime())) {
         throw new BadRequestException('Thời gian bắt đầu không hợp lệ');
       }
     }
@@ -2918,7 +2919,7 @@ export class CircleToolsService {
     } else if (eventType === 'ANNIVERSARY') {
       effectiveIsAllDay = dto.isAllDay !== undefined ? Boolean(dto.isAllDay) : Boolean((event as any).isAllDay);
       if (effectiveEnd) {
-        if (isNaN(effectiveEnd.getTime())) {
+        if (Number.isNaN(effectiveEnd.getTime())) {
           throw new BadRequestException('Thời gian kết thúc không hợp lệ');
         }
         if (effectiveEnd.getTime() <= effectiveStart.getTime()) {
@@ -2942,7 +2943,7 @@ export class CircleToolsService {
       }
 
       if (effectiveEnd) {
-        if (isNaN(effectiveEnd.getTime())) {
+        if (Number.isNaN(effectiveEnd.getTime())) {
           throw new BadRequestException('Thời gian kết thúc không hợp lệ');
         }
         if (effectiveEnd.getTime() <= effectiveStart.getTime()) {
@@ -5277,3 +5278,9 @@ export class CircleToolsService {
   }
 }
 
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
+}

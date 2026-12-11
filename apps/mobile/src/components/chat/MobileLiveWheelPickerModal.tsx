@@ -159,7 +159,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
 
   useEffect(() => {
     if (visible) {
-      loadWheels();
+      void loadWheels();
     }
   }, [visible]);
 
@@ -353,9 +353,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
         );
       }
       DeviceEventEmitter.emit('circle:open-live-wheel', { circleId, session: liveSession });
-      try {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch {}
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onClose();
     } catch (err: any) {
       Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotCreateWheelStage));

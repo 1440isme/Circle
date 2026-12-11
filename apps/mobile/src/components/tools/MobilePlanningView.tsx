@@ -331,28 +331,28 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     setConfirmModal(null);
     setMembers([]);
     setMembersLoadError(null);
-    loadSheets();
-    loadMembers();
+    void loadSheets();
+    void loadMembers();
   }, [circleId]);
 
   // Real-time Socket Synchronization
   useEffect(() => {
     let isSubscribed = true;
-    getSocket().then((socket) => {
+    void getSocket().then((socket) => {
       if (!socket || !isSubscribed) return;
 
       const handleUpdate = (payload: any) => {
-        loadSheets();
+        void loadSheets();
         if (
           selectedSheetRef.current &&
           (payload?.sheetId === selectedSheetRef.current.id || !payload?.sheetId)
         ) {
-          loadSheetDetail(selectedSheetRef.current.id, true);
+          void loadSheetDetail(selectedSheetRef.current.id, true);
         }
       };
 
       const handleDeleted = (payload: any) => {
-        loadSheets();
+        void loadSheets();
         if (selectedSheetRef.current?.id === payload?.sheetId) {
           setSelectedSheet(null);
         }
@@ -377,7 +377,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     let isSubscribed = true;
     let activeSocket: Awaited<ReturnType<typeof getSocket>> | null = null;
     const ids = sheetIdsKey.split(',');
-    getSocket().then((socket) => {
+    void getSocket().then((socket) => {
       if (!socket || !isSubscribed) return;
       activeSocket = socket;
       ids.forEach((id) =>
@@ -510,9 +510,9 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       });
       setNewTitle('');
       setIsCreateModalOpen(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showNotice(t.collab.planningSheetCreated, 'success');
-      loadSheets();
+      void loadSheets();
       setSelectedSheet(created);
       setConfirmModal(null);
     } catch (err: any) {
@@ -560,7 +560,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       setTripExpenseNavigation({ itineraryId: selectedSheet.id, expenseSheetId: created.id });
       setSelectedSheet(created);
       await loadSheetDetail(created.id, true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showNotice(t.collab.planningSheetCreated, 'success');
     } catch (error: any) {
       showNotice(error?.message || t.collab.createSheetError, 'error');
@@ -577,11 +577,11 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       const updated = await updatePlanningSheetApi(circleId, selectedSheet.id, {
         title: renameDraft.trim(),
       });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
       setSelectedSheet(updated);
       setIsRenameSheetModalOpen(false);
-      loadSheets();
+      void loadSheets();
     } catch (err: any) {
       showNotice(err?.message || t.collab.createSheetError, 'error');
     } finally {
@@ -620,10 +620,10 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       });
       setNewColumnTitle('');
       setIsAddColumnModalOpen(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showNotice(t.collab.planningColumnAdded, 'success');
       setSelectedSheet(updated);
-      loadSheets();
+      void loadSheets();
     } catch (err: any) {
       setAddColError(err?.message || t.collab.addColumnError);
     } finally {
@@ -637,10 +637,10 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     try {
       setIsAddingRow(true);
       const updated = await addSheetRowApi(circleId, selectedSheet.id, {});
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       showNotice(t.collab.planningRowAdded, 'success');
       setSelectedSheet(updated);
-      loadSheets();
+      void loadSheets();
     } catch (err: any) {
       showNotice(err?.message || t.collab.addRowError, 'error');
     } finally {
@@ -652,9 +652,9 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     if (!selectedSheet) return;
     try {
       const updated = await deleteSheetRowApi(circleId, selectedSheet.id, rowId);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setSelectedSheet(updated);
-      loadSheets();
+      void loadSheets();
     } catch (err: any) {
       showNotice(err?.message || t.collab.deleteRow, 'error');
     }
@@ -666,10 +666,10 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       const updated = await deleteSheetColumnApi(circleId, selectedSheet.id, columnId);
       setEditingCell(null);
       setMemberPickerCell(null);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       showNotice(t.collab.planningColumnDeleted, 'success');
       setSelectedSheet(updated);
-      loadSheets();
+      void loadSheets();
     } catch (err: any) {
       showNotice(err?.message || t.collab.deleteColumn, 'error');
     }
@@ -685,8 +685,8 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       });
       setSelectedSheet(updated);
       setEditingColumn(null);
-      loadSheets();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void loadSheets();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err: any) {
       showNotice(err?.message || t.common.error, 'error');
     } finally {
@@ -704,7 +704,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     try {
       const updated = await reorderSheetColumnsApi(circleId, selectedSheet.id, { columnIds: ids });
       setSelectedSheet(updated);
-      loadSheets();
+      void loadSheets();
     } catch (err: any) {
       showNotice(err?.message || t.common.error, 'error');
     }
@@ -713,13 +713,13 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
   // Instant Checkbox Toggle (1-tap, no modal, auto-save)
   const handleToggleCheckbox = async (cell: SheetCellEntity) => {
     if (!selectedSheet) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const nextVal = cell.cellValue === 'true' ? '' : 'true';
     try {
       await updateSheetCellApi(circleId, selectedSheet.id, cell.id, {
         cellValue: nextVal,
       });
-      loadSheetDetail(selectedSheet.id, true);
+      void loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
       showNotice(err?.message || t.collab.updateCellError, 'error');
     }
@@ -728,14 +728,14 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
   // Instant Status Cycle (1-tap, no modal, auto-save)
   const handleCycleStatus = async (cell: SheetCellEntity) => {
     if (!selectedSheet) return;
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     const current = cell.cellValue || 'todo';
     const nextStatus = current === 'todo' ? 'in_progress' : current === 'in_progress' ? 'done' : 'todo';
     try {
       await updateSheetCellApi(circleId, selectedSheet.id, cell.id, {
         cellValue: nextStatus,
       });
-      loadSheetDetail(selectedSheet.id, true);
+      void loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
       showNotice(err?.message || t.collab.updateCellError, 'error');
     }
@@ -778,7 +778,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
 
   const handleSelectMember = async (memberIdOrValue: string) => {
     if (!memberPickerCell || !selectedSheet) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const cellId = memberPickerCell.cellId;
     const selectedMember = expenseMembers.find((member) => member.id === memberIdOrValue);
     const cellValue =
@@ -791,7 +791,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         cellValue,
       });
       showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
-      loadSheetDetail(selectedSheet.id, true);
+      void loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
       showNotice(err?.message || t.collab.updateCellError, 'error');
     }
@@ -829,9 +829,9 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     setMemberPickerCell(null);
     try {
       await updateSheetCellApi(circleId, selectedSheet.id, cellId, { cellValue });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showNotice(t.collab.autoSaved, 'success');
-      loadSheetDetail(selectedSheet.id, true);
+      void loadSheetDetail(selectedSheet.id, true);
     } catch (error: any) {
       showNotice(error?.message || t.collab.updateCellError, 'error');
     }
@@ -934,9 +934,9 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       });
       setSelectedSheet(updated);
       setIsExpenseParticipantsOpen(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showNotice(t.collab.autoSaved, 'success');
-      loadSheets();
+      void loadSheets();
     } catch (error: any) {
       showNotice(error?.message || t.collab.updateCellError, 'error');
     } finally {
@@ -955,7 +955,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         await updateSheetCellApi(circleId, selectedSheet.id, editingCell.cellId, {
           cellValue: text,
         });
-        loadSheetDetail(selectedSheet.id, true);
+        void loadSheetDetail(selectedSheet.id, true);
       } catch {
         // silent fail on debounce
       }
@@ -972,10 +972,10 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       await updateSheetCellApi(circleId, selectedSheet.id, editingCell.cellId, {
         cellValue: editingCell.value,
       });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showNotice(t.collab.autoSaved || (getUiExt(locale).saved), 'success');
       setEditingCell(null);
-      loadSheetDetail(selectedSheet.id, true);
+      void loadSheetDetail(selectedSheet.id, true);
     } catch (err: any) {
       setEditCellError(err?.message || t.collab.updateCellError);
     } finally {
@@ -988,10 +988,10 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     try {
       setIsDeletingSheet(true);
       await deletePlanningSheetApi(circleId, selectedSheet.id);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setSelectedSheet(null);
       showNotice(t.collab.planningSheetDeleted, 'success');
-      loadSheets();
+      void loadSheets();
     } catch (err: any) {
       showNotice(err?.message || t.collab.deleteSheetError, 'error');
     } finally {
@@ -1023,7 +1023,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     try {
       setIsSharingSheet(true);
       await sharePlanningSheetApi(circleId, selectedSheet.id);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showNotice(t.collab.sharedSheetSuccess, 'success');
     } catch (err: any) {
       showNotice(err?.message || t.collab.shareSheetToChat, 'error');
@@ -1195,7 +1195,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
               <TouchableOpacity
                 activeOpacity={0.75}
                 onPress={() => {
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                   setViewMode((prev) => (prev === 'cards' ? 'table' : 'cards'));
                   setIsActionsMenuOpen(false);
                 }}
@@ -1570,7 +1570,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                                 activeOpacity={0.7}
                                 onPress={() => {
                                   setActiveDeleteColId(null);
-                                  handleMoveColumn(col.id, -1);
+                                  void handleMoveColumn(col.id, -1);
                                 }}
                                 accessibilityRole="button"
                                 accessibilityLabel={t.collab.moveColumnLeft}
@@ -1582,7 +1582,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                                 activeOpacity={0.7}
                                 onPress={() => {
                                   setActiveDeleteColId(null);
-                                  handleMoveColumn(col.id, 1);
+                                  void handleMoveColumn(col.id, 1);
                                 }}
                                 accessibilityRole="button"
                                 accessibilityLabel={t.collab.moveColumnRight}
@@ -1714,9 +1714,9 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
                             onPress={() => {
                               if (!cell) return;
                               if (colType === 'checkbox') {
-                                handleToggleCheckbox(cell);
+                                void handleToggleCheckbox(cell);
                               } else if (colType === 'status') {
-                                handleCycleStatus(cell);
+                                void handleCycleStatus(cell);
                               } else if (isMemberCol) {
                                 openMemberPicker(cell.id, cell.cellValue || '', col);
                               } else {

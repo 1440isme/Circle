@@ -55,9 +55,9 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
   const handleConfirmPress = async () => {
     if (isLoading || confirmDisabled) return;
     if (variant === 'danger') {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     } else {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     }
     await onConfirm();
   };

@@ -93,8 +93,8 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
 
   // Wheel state (24h: 00 - 23, 00 - 59)
   const [hStr, mStr] = (timePart || '00:00').split(':');
-  const [activeHour, setActiveHour] = useState(parseInt(hStr || '0', 10));
-  const [activeMinute, setActiveMinute] = useState(parseInt(mStr || '0', 10));
+  const [activeHour, setActiveHour] = useState(Number.parseInt(hStr || '0', 10));
+  const [activeMinute, setActiveMinute] = useState(Number.parseInt(mStr || '0', 10));
 
   const hoursScrollRef = useRef<HTMLDivElement>(null);
   const minutesScrollRef = useRef<HTMLDivElement>(null);
@@ -114,10 +114,10 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
       }
     }
     const [h, m] = (timePart || '00:00').split(':');
-    const nh = parseInt(h || '0', 10);
-    const nm = parseInt(m || '0', 10);
-    if (!isNaN(nh)) setActiveHour(nh);
-    if (!isNaN(nm)) setActiveMinute(nm);
+    const nh = Number.parseInt(h || '0', 10);
+    const nm = Number.parseInt(m || '0', 10);
+    if (!Number.isNaN(nh)) setActiveHour(nh);
+    if (!Number.isNaN(nm)) setActiveMinute(nm);
   }, [datePart, timePart]);
 
   // Dọn dẹp timers khi unmount
@@ -192,7 +192,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
 
   const handleMonthYearChange = (nextYear: number, nextMonth: number) => {
     const daysInTargetMonth = new Date(nextYear, nextMonth, 0).getDate();
-    const currentDay = datePart ? parseInt(datePart.split('-')[2], 10) : 1;
+    const currentDay = datePart ? Number.parseInt(datePart.split('-')[2], 10) : 1;
     const targetDay = Math.min(currentDay, daysInTargetMonth);
     setCurrentViewDate(new Date(nextYear, nextMonth - 1, targetDay));
 
@@ -275,7 +275,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
   return (
     <div ref={containerRef} className="relative w-full">
       {/* Input box trigger hiển thị dd/mm/yyyy HH:mm */}
-      <div
+      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
         onClick={() => setIsOpen(!isOpen)}
         className={`w-full flex items-center justify-between rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-2.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text focus:outline-none cursor-pointer select-none transition-all ${
           isOpen ? 'border-circle-primary/70 ring-1 ring-circle-primary/20' : 'hover:border-circle-primary/50'
@@ -476,7 +476,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
                       {HOURS.map((h, idx) => {
                         const isSelected = idx === activeHour;
                         return (
-                          <div
+                          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                             key={h}
                             onClick={() => handleSelectHour(idx)}
                             className={`h-10 flex items-center justify-center snap-center text-sm font-bold transition-all cursor-pointer ${
@@ -507,7 +507,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
                       {MINUTES.map((m, idx) => {
                         const isSelected = idx === activeMinute;
                         return (
-                          <div
+                          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                             key={m}
                             onClick={() => handleSelectMinute(idx)}
                             className={`h-10 flex items-center justify-center snap-center text-sm font-bold transition-all cursor-pointer ${

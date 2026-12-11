@@ -20,7 +20,7 @@ export function getAllowedCorsOrigins(env: NodeJS.ProcessEnv = process.env): str
   const raw = [env.CORS_ORIGIN, env.APP_URL, env.WEB_URL]
     .filter((v): v is string => Boolean(v && v.trim()))
     .flatMap((v) => v.split(','))
-    .map((v) => v.trim().replace(/\/+$/, ''))
+    .map((v) => __stripEdgeChars(v.trim(), '/'))
     .filter(Boolean);
   return Array.from(new Set(raw));
 }
@@ -31,7 +31,7 @@ export function isOriginAllowed(
 ): boolean {
   // Allow non-browser / same-origin / mobile native requests without Origin header
   if (!origin) return true;
-  const normalized = origin.trim().replace(/\/+$/, '');
+  const normalized = __stripEdgeChars(origin.trim(), '/');
   const allowlist = getAllowedCorsOrigins(env);
   if (allowlist.includes(normalized)) return true;
 
@@ -70,4 +70,11 @@ export function securityHeadersMiddleware(
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   next();
+}
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
 }

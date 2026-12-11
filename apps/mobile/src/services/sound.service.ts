@@ -6,9 +6,7 @@ import { useMobileSoundStore } from '../stores/sound.store';
  */
 export function triggerSendHaptic(): void {
   if (!useMobileSoundStore.getState().hapticsEnabled) return;
-  try {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  } catch {}
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
 /**
@@ -16,9 +14,7 @@ export function triggerSendHaptic(): void {
  */
 export function triggerSelectionHaptic(): void {
   if (!useMobileSoundStore.getState().hapticsEnabled) return;
-  try {
-    Haptics.selectionAsync();
-  } catch {}
+  void Haptics.selectionAsync().catch(() => {});
 }
 
 /**
@@ -26,9 +22,7 @@ export function triggerSelectionHaptic(): void {
  */
 export function triggerMediumHaptic(): void {
   if (!useMobileSoundStore.getState().hapticsEnabled) return;
-  try {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  } catch {}
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 }
 
 /**
@@ -36,9 +30,7 @@ export function triggerMediumHaptic(): void {
  */
 export function triggerSuccessHaptic(): void {
   if (!useMobileSoundStore.getState().hapticsEnabled) return;
-  try {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  } catch {}
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 }
 
 /**
@@ -46,7 +38,5 @@ export function triggerSuccessHaptic(): void {
  */
 export function triggerWarningHaptic(): void {
   if (!useMobileSoundStore.getState().hapticsEnabled) return;
-  try {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-  } catch {}
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
 }

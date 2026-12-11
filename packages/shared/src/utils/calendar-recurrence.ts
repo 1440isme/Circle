@@ -276,14 +276,37 @@ export const formatDateOnly = (d: Date) => {
   return `${day}/${month}/${year}`;
 };
 
+const LEAKED_RECURRENCE_KEYS = [
+  '"monthlyType":', '"frequency":', '"interval":', '"weeklyDays":', '"endType":',
+  '"yearlyType":', '"yearlyMonth":', '"yearlyDay":', '"monthlyDay":', '"monthlyNthOrder":',
+  '"monthlyNthWeekday":', '"yearlyNthOrder":', '"yearlyNthWeekday":', '"yearlyNthMonth":',
+  '"endDate":', '"isCustom":', '"excludedDates":', '"cancelledDates":', '"exceptions":', '"stages":',
+];
+
+function stripLeakedRecurrenceJson(input: string): string {
+  let result = input;
+  for (const token of LEAKED_RECURRENCE_KEYS) {
+    let idx = result.indexOf(token);
+    while (idx !== -1) {
+      let start = idx;
+      while (start > 0 && (result[start - 1] === ' ' || result[start - 1] === '\t' || result[start - 1] === '\n')) {
+        start--;
+      }
+      if (start > 0 && result[start - 1] === ',') start--;
+      const closeIdx = result.indexOf('}]', idx);
+      result = closeIdx !== -1 ? result.slice(0, start) + result.slice(closeIdx + 2) : result.slice(0, start);
+      idx = result.indexOf(token);
+    }
+  }
+  return result;
+}
+
 export const serializeRecurrence = (config: RecurrenceConfig, baseDesc?: string): string => {
-  const clean = (baseDesc || '')
+  const withoutTags = (baseDesc || '')
     .replace(/\[RECURRENCE:(\{[\s\S]*?\}|[^\]]*?)\]/g, '')
     .replace(/\[Lặp lại:[^\]]*?\]/g, '')
-    .replace(/\[RECURRENCE:[\s\S]*?\]/g, '')
-    .replace(/,?\s*\"(?:monthlyType|frequency|interval|weeklyDays|endType|yearlyType|yearlyMonth|yearlyDay|monthlyDay|monthlyNthOrder|monthlyNthWeekday|yearlyNthOrder|yearlyNthWeekday|yearlyNthMonth|endDate|isCustom|excludedDates|cancelledDates|exceptions|stages)\":[\s\S]*?\}\]/g, '')
-    .replace(/,?\s*\"(?:monthlyType|frequency|interval|weeklyDays|endType|yearlyType|yearlyMonth|yearlyDay|monthlyDay|monthlyNthOrder|monthlyNthWeekday|yearlyNthOrder|yearlyNthWeekday|yearlyNthMonth|endDate|isCustom|excludedDates|cancelledDates|exceptions|stages)\":[\s\S]*?$/g, '')
-    .trim();
+    .replace(/\[RECURRENCE:[\s\S]*?\]/g, '');
+  const clean = stripLeakedRecurrenceJson(withoutTags).trim();
   const normalizedClean = clean.toLowerCase() === 'body' || clean === 'null' ? '' : clean;
 
   const hasStages = Boolean(config?.stages && config.stages.length > 0);
@@ -373,7 +396,7 @@ export const parseEventRecurrence = (desc?: string | null): {
 
   // Fallback: parse from [Lặp lại: ...] tag if [RECURRENCE:...] is not present
   if (!recurrenceConfig) {
-    const repeatTagMatch = desc.match(/\[Lặp lại:\s*([^\]]+)\]/);
+    const repeatTagMatch = desc.match(/\[Lặp lại:([^\]]+)\]/);
     if (repeatTagMatch) {
       const txt = (repeatTagMatch[1] ?? '').trim();
       let freq: RecurrenceFrequency = 'none';
@@ -1871,3 +1894,292 @@ export function buildMonthEventsMap<T extends CalendarEventLike = CalendarEventL
   return map;
 }
 
+
+export interface GroupedScheduleSection<T> {
+  dateObj: Date;
+  dateKey: string;
+  dateLabel: string;
+  isPast: boolean;
+  isToday: boolean;
+  isFuture: boolean;
+  list: T[];
+}
+
+export function buildGroupedSchedule<T extends { id: string; eventTitle?: string | null; location?: string | null; description?: string | null; startTime: string | Date; endTime?: string | Date | null }>(params: {
+  items: { event: T; recurrence?: RecurrenceConfig | null }[];
+  searchQuery: string;
+  schedulePastLimit: number;
+  scheduleFutureLimit: number;
+  locale?: string;
+}): {
+  groupedScheduleByDate: GroupedScheduleSection<T>[];
+  hasMorePast: boolean;
+  hasMoreFuture: boolean;
+} {
+  const { items, searchQuery, schedulePastLimit, scheduleFutureLimit, locale = 'vi' } = params;
+  const now = new Date();
+  const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const query = searchQuery.trim().toLowerCase();
+
+  interface OccItem {
+    dateObj: Date;
+    dateKey: string;
+    dateLabel: string;
+    isPast: boolean;
+    isToday: boolean;
+    isFuture: boolean;
+    event: T;
+    instanceId: string;
+  }
+
+  const pastOccurrences: OccItem[] = [];
+  const upcomingOccurrences: OccItem[] = [];
+
+  const formatHeaderDate = (d: Date) => {
+    if (locale === 'en') {
+      return d.toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
+    const rawWeekday = d.toLocaleDateString('vi-VN', { weekday: 'long' });
+    const weekday = rawWeekday
+      .split(' ')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+    return `${weekday}, ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${d.getFullYear()}`;
+  };
+
+  const addRawOccurrence = (d: Date, ev: T) => {
+    const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const gDateOnly = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const isToday = gDateOnly === todayDateOnly;
+    const isPast = gDateOnly < todayDateOnly;
+    const isFuture = gDateOnly > todayDateOnly;
+    const instanceId = (ev as any).occurrenceInstanceId || `${ev.id}-${dateKey}`;
+    const entry: OccItem = {
+      dateObj: d,
+      dateKey,
+      dateLabel: formatHeaderDate(d),
+      isPast,
+      isToday,
+      isFuture,
+      event: ev,
+      instanceId,
+    };
+    if (isPast) pastOccurrences.push(entry);
+    else upcomingOccurrences.push(entry);
+  };
+
+  const filtered = query
+    ? items.filter(
+        ({ event: ev }) =>
+          ev.eventTitle?.toLowerCase().includes(query) ||
+          (ev.location && ev.location.toLowerCase().includes(query)),
+      )
+    : items;
+
+  for (const { event: ev, recurrence: providedRecurrence } of filtered) {
+    const recurrence = providedRecurrence !== undefined ? providedRecurrence : parseEventRecurrence(ev.description).recurrenceConfig;
+    const hasStages = Boolean(recurrence?.stages && recurrence.stages.length > 0);
+    const isRecurring = Boolean(recurrence && (recurrence.frequency !== 'none' || hasStages));
+    const masterStartTime = (ev as any).masterStartTime || ev.startTime;
+    const masterEndTime = (ev as any).masterEndTime !== undefined ? (ev as any).masterEndTime : ev.endTime;
+    const evStart = new Date(masterStartTime);
+    const evEnd = masterEndTime ? new Date(masterEndTime) : evStart;
+
+    if (!isRecurring) {
+      const cur = new Date(evStart.getFullYear(), evStart.getMonth(), evStart.getDate());
+      const endLimit =
+        evEnd.getTime() >= evStart.getTime()
+          ? new Date(evEnd.getFullYear(), evEnd.getMonth(), evEnd.getDate())
+          : cur;
+      while (cur.getTime() <= endLimit.getTime()) {
+        const occ = {
+          ...ev,
+          masterStartTime,
+          masterEndTime,
+          originalOccurrenceDate: evStart,
+          isException: false,
+          isShifted: false,
+        } as T;
+        addRawOccurrence(new Date(cur), occ);
+        cur.setDate(cur.getDate() + 1);
+      }
+    } else {
+      const recStart = new Date(evStart.getFullYear(), evStart.getMonth(), evStart.getDate(), 0, 0, 0, 0);
+      const minPast = new Date(now.getFullYear() - 10, 0, 1, 0, 0, 0, 0);
+      const scanStart = new Date(Math.max(recStart.getTime(), minPast.getTime()));
+      const maxFuture = new Date(now.getFullYear() + 5, 11, 31, 23, 59, 59, 999);
+      const scanEnd =
+        recurrence?.endType === 'on_date' && recurrence.endDate
+          ? new Date(Math.min(new Date(recurrence.endDate).getTime(), maxFuture.getTime()))
+          : maxFuture;
+
+      const cur = new Date(scanStart);
+      while (cur.getTime() <= scanEnd.getTime()) {
+        const occEvents = resolveEventOccurrencesForDate(ev as any, cur, recurrence) as T[];
+        for (const occEvent of occEvents) {
+          addRawOccurrence(new Date(cur), occEvent);
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+    }
+  }
+
+  pastOccurrences.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
+  upcomingOccurrences.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
+
+  const dedupe = (list: OccItem[]) => {
+    const out: OccItem[] = [];
+    const seen = new Set<string>();
+    for (const item of list) {
+      const key = `${item.dateKey}-${item.instanceId}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(item);
+      }
+    }
+    return out;
+  };
+
+  const uniquePast = dedupe(pastOccurrences);
+  const uniqueUpcoming = dedupe(upcomingOccurrences);
+  const isSearching = Boolean(query);
+  const visiblePast = isSearching ? uniquePast : uniquePast.slice(-schedulePastLimit);
+  const visibleUpcoming = isSearching ? uniqueUpcoming : uniqueUpcoming.slice(0, scheduleFutureLimit);
+  const hasMorePast = isSearching ? false : uniquePast.length > schedulePastLimit;
+  const hasMoreFuture = isSearching ? false : uniqueUpcoming.length > scheduleFutureLimit;
+
+  const map = new Map<string, GroupedScheduleSection<T>>();
+  for (const item of [...visiblePast, ...visibleUpcoming]) {
+    if (!map.has(item.dateKey)) {
+      map.set(item.dateKey, {
+        dateObj: item.dateObj,
+        dateKey: item.dateKey,
+        dateLabel: item.dateLabel,
+        isPast: item.isPast,
+        isToday: item.isToday,
+        isFuture: item.isFuture,
+        list: [],
+      });
+    }
+    map.get(item.dateKey)!.list.push(item.event);
+  }
+
+  return {
+    groupedScheduleByDate: Array.from(map.values()).sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime()),
+    hasMorePast,
+    hasMoreFuture,
+  };
+}
+
+export function buildRecurringFuturePatch(params: {
+  editingEvent: {
+    eventTitle: string;
+    location?: string | null;
+    description?: string | null;
+    startTime: string | Date;
+    endTime?: string | Date | null;
+  };
+  splitDate: Date;
+  newEndTime: Date | null;
+  recurrenceConfig: RecurrenceConfig;
+  title: string;
+  location: string;
+  description: string;
+  hasRecurrenceRuleChanged: boolean;
+}): Record<string, any> {
+  const { editingEvent, splitDate, newEndTime, recurrenceConfig, title, location, description, hasRecurrenceRuleChanged } = params;
+  const rawMasterStartTime = (editingEvent as any).masterStartTime || editingEvent.startTime;
+  const rawMasterEndTime = (editingEvent as any).masterEndTime !== undefined ? (editingEvent as any).masterEndTime : editingEvent.endTime;
+  const evOriginalStartKey = formatDateKey(new Date(rawMasterStartTime));
+  const splitDateKey = formatDateKey(splitDate);
+  const { recurrenceConfig: parentConfig, cleanDesc: parentCleanDesc } = parseEventRecurrence(editingEvent.description);
+
+  const { nextStages, nextExceptions } = buildThisAndFollowingEventStages({
+    splitDate,
+    rawMasterStartTime,
+    rawMasterEndTime,
+    parentRecurrenceConfig: parentConfig,
+    parentCleanDesc,
+    currentEventTitle: editingEvent.eventTitle,
+    currentLocation: editingEvent.location || undefined,
+    newRecurrenceConfig: recurrenceConfig,
+    newTitle: title,
+    newStartTime: splitDate,
+    newEndTime,
+    newLocation: location,
+    newDescription: description,
+    isRuleChanged: hasRecurrenceRuleChanged,
+  });
+
+  const activeNewStage = nextStages.length > 0 ? nextStages[nextStages.length - 1]! : null;
+  const updatedParentRecurrence: RecurrenceConfig = {
+    ...(parentConfig || recurrenceConfig),
+    frequency: activeNewStage ? activeNewStage.frequency : (parentConfig?.frequency || recurrenceConfig.frequency),
+    interval: activeNewStage ? activeNewStage.interval : (parentConfig?.interval || recurrenceConfig.interval),
+    weeklyDays: activeNewStage ? (activeNewStage.weeklyDays || []) : (parentConfig?.weeklyDays || recurrenceConfig.weeklyDays),
+    monthlyType: activeNewStage ? (activeNewStage.monthlyType || 'day_of_month') : (parentConfig?.monthlyType || recurrenceConfig.monthlyType),
+    monthlyDay: activeNewStage ? (activeNewStage.monthlyDay || 1) : (parentConfig?.monthlyDay || recurrenceConfig.monthlyDay),
+    monthlyNthOrder: activeNewStage ? (activeNewStage.monthlyNthOrder || 'first') : (parentConfig?.monthlyNthOrder || recurrenceConfig.monthlyNthOrder),
+    monthlyNthWeekday: activeNewStage ? (activeNewStage.monthlyNthWeekday || 1) : (parentConfig?.monthlyNthWeekday || recurrenceConfig.monthlyNthWeekday),
+    yearlyType: activeNewStage ? (activeNewStage.yearlyType || 'specific_date') : (parentConfig?.yearlyType || recurrenceConfig.yearlyType),
+    yearlyDay: activeNewStage ? (activeNewStage.yearlyDay || 1) : (parentConfig?.yearlyDay || recurrenceConfig.yearlyDay),
+    yearlyMonth: activeNewStage ? (activeNewStage.yearlyMonth || 1) : (parentConfig?.yearlyMonth || recurrenceConfig.yearlyMonth),
+    yearlyNthOrder: activeNewStage ? (activeNewStage.yearlyNthOrder || 'first') : (parentConfig?.yearlyNthOrder || recurrenceConfig.yearlyNthOrder),
+    yearlyNthWeekday: activeNewStage ? (activeNewStage.yearlyNthWeekday || 1) : (parentConfig?.yearlyNthWeekday || recurrenceConfig.yearlyNthWeekday),
+    yearlyNthMonth: activeNewStage ? (activeNewStage.yearlyNthMonth || 1) : (parentConfig?.yearlyNthMonth || recurrenceConfig.yearlyNthMonth),
+    isCustom: activeNewStage ? activeNewStage.isCustom : (parentConfig?.isCustom ?? recurrenceConfig.isCustom),
+    stages: nextStages,
+    exceptions: nextExceptions,
+  };
+
+  const patchInput: Record<string, any> = {
+    description: serializeRecurrence(updatedParentRecurrence, parentCleanDesc),
+  };
+  if (splitDateKey <= evOriginalStartKey || !hasRecurrenceRuleChanged) {
+    patchInput.eventTitle = title.trim();
+    patchInput.location = location.trim() || undefined;
+  }
+  return patchInput;
+}
+
+export function buildRecurringAllDescription(params: {
+  editingEventDescription?: string | null;
+  recurrenceConfig: RecurrenceConfig;
+  title: string;
+  location: string;
+  description: string;
+  hasRecurrenceRuleChanged: boolean;
+}): string {
+  const { editingEventDescription, recurrenceConfig, title, location, description, hasRecurrenceRuleChanged } = params;
+  const { recurrenceConfig: parentConfig } = parseEventRecurrence(editingEventDescription);
+  const preservedExceptions = { ...(parentConfig?.exceptions || {}) };
+  for (const [k, ex] of Object.entries(preservedExceptions)) {
+    preservedExceptions[k] = { ...ex, eventTitle: title.trim() };
+  }
+
+  let updatedParentRecurrence: RecurrenceConfig;
+  if (!hasRecurrenceRuleChanged && parentConfig?.stages && parentConfig.stages.length > 0) {
+    updatedParentRecurrence = {
+      ...parentConfig,
+      stages: parentConfig.stages.map((st) => ({
+        ...st,
+        eventTitle: title.trim(),
+        location: location.trim() || undefined,
+        description: description.trim() || undefined,
+      })),
+      exceptions: preservedExceptions,
+    };
+  } else {
+    updatedParentRecurrence = {
+      ...recurrenceConfig,
+      stages: [],
+      exceptions: preservedExceptions,
+    };
+  }
+  return serializeRecurrence(updatedParentRecurrence, description);
+}

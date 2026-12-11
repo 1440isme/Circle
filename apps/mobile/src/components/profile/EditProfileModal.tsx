@@ -100,7 +100,7 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
     if (dateOfBirth.trim()) {
       const parsed = new Date(dateOfBirth.trim());
       if (Number.isNaN(parsed.getTime())) {
-        setFormError(t.validation.circleAvatarInvalid ? t.common.unknownError : t.common.unknownError);
+        setFormError(t.common.unknownError);
         return;
       }
       parsedDobIso = parsed.toISOString();

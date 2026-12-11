@@ -139,7 +139,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       client.data.avatarUrl = user.profile?.avatarUrl || null;
 
       // Join personal room
-      client.join(`user:${userId}`);
+      void client.join(`user:${userId}`);
 
       // Track active socket in presence map and detect offline -> online transition
       const wasOffline = !this.userSockets.has(userId) || this.userSockets.get(userId)!.size === 0;
@@ -157,7 +157,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       client.data.circleIds = circleIds;
 
       for (const circleId of circleIds) {
-        client.join(`circle:${circleId}`);
+        void client.join(`circle:${circleId}`);
         if (wasOffline) {
           client.to(`circle:${circleId}`).emit('presence:user-status', {
             userId,
@@ -314,7 +314,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     });
 
     if (channel && channel.circle.members.length > 0) {
-      client.join(`channel:${data.channelId}`);
+      void client.join(`channel:${data.channelId}`);
       this.logger.debug(`User ${userId} joined room channel:${data.channelId}`);
       return { success: true, channelId: data.channelId };
     }
@@ -328,7 +328,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     @MessageBody() data: { channelId: string },
   ) {
     if (data?.channelId) {
-      client.leave(`channel:${data.channelId}`);
+      void client.leave(`channel:${data.channelId}`);
       this.logger.debug(`User ${client.data.userId || client.id} left room channel:${data.channelId}`);
       return { success: true, channelId: data.channelId };
     }
@@ -621,7 +621,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     }
 
     const room = this.getFeatureRoom(data.circleId, data.feature);
-    client.join(room);
+    void client.join(room);
     this.featureSubscribersActive = true;
     return { success: true, room };
   }
@@ -635,7 +635,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       return { success: false, error: 'Invalid circleId or feature' };
     }
     const room = this.getFeatureRoom(data.circleId, data.feature);
-    client.leave(room);
+    void client.leave(room);
     return { success: true, room };
   }
 

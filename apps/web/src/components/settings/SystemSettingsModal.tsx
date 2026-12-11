@@ -334,7 +334,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   ];
 
   return (
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -920,7 +920,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
 
         {/* Modal: Confirm Revoke All Sessions */}
         {showConfirmRevokeAll && (
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowConfirmRevokeAll(false);
@@ -960,7 +960,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
 
         {/* Modal: Confirm Logout */}
         {showLogoutConfirm && (
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowLogoutConfirm(false);

@@ -86,6 +86,9 @@ import {
   formatEventTimeForDate,
   isRecurrenceRuleChanged,
   buildMonthEventsMap,
+  buildGroupedSchedule,
+  buildRecurringFuturePatch,
+  buildRecurringAllDescription,
   type CalendarEventOccurrence, locales, getUiExt } from '@circle/shared';
 
 interface CircleCalendarViewProps {
@@ -314,8 +317,8 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     if (!socket) return;
 
     const handleRsvpUpdated = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendar(circleId) });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.upcomingCalendar(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendar(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.upcomingCalendar(circleId) });
     };
 
     socket.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
@@ -464,195 +467,20 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     if (viewMode !== 'upcoming') {
       return { groupedScheduleByDate: [], hasMorePast: false, hasMoreFuture: false };
     }
-
-    const now = new Date();
-    const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
-
-
-    const query = debouncedSearchQuery.trim().toLowerCase();
-
-    interface OccItem {
-      dateObj: Date;
-      dateKey: string;
-      dateLabel: string;
-      isPast: boolean;
-      isToday: boolean;
-      isFuture: boolean;
-      event: CalendarEventEntity;
-      instanceId: string;
-    }
-
-    const pastOccurrences: OccItem[] = [];
-    const upcomingOccurrences: OccItem[] = [];
-
-    const formatHeaderDate = (d: Date) => {
-      const rawWeekday = d.toLocaleDateString('vi-VN', { weekday: 'long' });
-      const weekday = rawWeekday
-        .split(' ')
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' ');
-      const day = d.getDate();
-      const monthNum = d.getMonth() + 1;
-      const yearNum = d.getFullYear();
-      return `${weekday}, ngày ${day} tháng ${monthNum} năm ${yearNum}`;
-    };
-
-    const addRawOccurrence = (d: Date, ev: CalendarEventEntity) => {
-      const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const gDateOnly = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-      const isToday = gDateOnly === todayDateOnly;
-      const isPast = gDateOnly < todayDateOnly;
-      const isFuture = gDateOnly > todayDateOnly;
-      const instanceId = (ev as any).occurrenceInstanceId || `${ev.id}-${dateKey}`;
-
-      const entry: OccItem = {
-        dateObj: d,
-        dateKey,
-        dateLabel: formatHeaderDate(d),
-        isPast,
-        isToday,
-        isFuture,
-        event: ev,
-        instanceId,
-      };
-
-      if (isPast) {
-        pastOccurrences.push(entry);
-      } else {
-        upcomingOccurrences.push(entry);
-      }
-    };
-
-    // Filter events if search query is active
-    const baseList = parsedAllEvents.length > 0
-      ? parsedAllEvents
-      : events.map((ev) => ({
-          event: ev,
-          recurrence: parseEventRecurrence(ev.description).recurrenceConfig,
-        }));
-
-    const filtered = query
-      ? baseList.filter(
-          ({ event: ev }) =>
-            ev.eventTitle?.toLowerCase().includes(query) ||
-            (ev.location && ev.location.toLowerCase().includes(query)),
-        )
-      : baseList;
-
-    for (const { event: ev, recurrence } of filtered) {
-      const hasStages = Boolean(recurrence?.stages && recurrence.stages.length > 0);
-      const isRecurring = Boolean(recurrence && (recurrence.frequency !== 'none' || hasStages));
-      const masterStartTime = (ev as any).masterStartTime || ev.startTime;
-      const masterEndTime = (ev as any).masterEndTime !== undefined ? (ev as any).masterEndTime : ev.endTime;
-      const evStart = new Date(masterStartTime);
-      const evEnd = masterEndTime ? new Date(masterEndTime) : evStart;
-
-      if (!isRecurring) {
-        const cur = new Date(evStart.getFullYear(), evStart.getMonth(), evStart.getDate());
-        const endLimit = evEnd.getTime() >= evStart.getTime()
-          ? new Date(evEnd.getFullYear(), evEnd.getMonth(), evEnd.getDate())
-          : cur;
-        while (cur.getTime() <= endLimit.getTime()) {
-          const occ: CalendarEventEntity = {
-            ...ev,
-            masterStartTime,
-            masterEndTime,
-            originalOccurrenceDate: evStart,
-            isException: false,
-            isShifted: false,
-          } as any;
-          addRawOccurrence(new Date(cur), occ);
-          cur.setDate(cur.getDate() + 1);
-        }
-      } else {
-        const recStart = new Date(evStart.getFullYear(), evStart.getMonth(), evStart.getDate(), 0, 0, 0, 0);
-        const minPast = new Date(now.getFullYear() - 10, 0, 1, 0, 0, 0, 0);
-        const scanStart = new Date(Math.max(recStart.getTime(), minPast.getTime()));
-        const maxFuture = new Date(now.getFullYear() + 5, 11, 31, 23, 59, 59, 999);
-        const scanEnd = (recurrence?.endType === 'on_date' && recurrence.endDate)
-          ? new Date(Math.min(new Date(recurrence.endDate).getTime(), maxFuture.getTime()))
-          : maxFuture;
-
-        const cur = new Date(scanStart);
-        while (cur.getTime() <= scanEnd.getTime()) {
-          const occEvents = resolveEventOccurrencesForDate(ev, cur, recurrence);
-          for (const occEvent of occEvents) {
-            addRawOccurrence(new Date(cur), occEvent);
-          }
-          cur.setDate(cur.getDate() + 1);
-        }
-      }
-    }
-
-    // Sort past occurrences ascending by time
-    pastOccurrences.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
-    // Sort upcoming occurrences ascending by time
-    upcomingOccurrences.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
-
-    // Deduplicate exact duplicate on the same date for the same occurrence instance
-    const uniquePast: OccItem[] = [];
-    const seenPast = new Set<string>();
-    for (const p of pastOccurrences) {
-      const key = `${p.dateKey}-${p.instanceId}`;
-      if (!seenPast.has(key)) {
-        seenPast.add(key);
-        uniquePast.push(p);
-      }
-    }
-
-    const uniqueUpcoming: OccItem[] = [];
-    const seenUpcoming = new Set<string>();
-    for (const u of upcomingOccurrences) {
-      const key = `${u.dateKey}-${u.instanceId}`;
-      if (!seenUpcoming.has(key)) {
-        seenUpcoming.add(key);
-        uniqueUpcoming.push(u);
-      }
-    }
-
-    // Slice 5 past + 15 upcoming (or all if active search query)
-    const isSearching = Boolean(query);
-    const visiblePast = isSearching ? uniquePast : uniquePast.slice(-schedulePastLimit);
-    const visibleUpcoming = isSearching ? uniqueUpcoming : uniqueUpcoming.slice(0, scheduleFutureLimit);
-    const hasMorePast = isSearching ? false : uniquePast.length > schedulePastLimit;
-    const hasMoreFuture = isSearching ? false : uniqueUpcoming.length > scheduleFutureLimit;
-    const allVisible = [...visiblePast, ...visibleUpcoming];
-
-    // Group items into date sections
-    const map = new Map<
-      string,
-      {
-        dateObj: Date;
-        dateLabel: string;
-        isPast: boolean;
-        isToday: boolean;
-        isFuture: boolean;
-        list: CalendarEventEntity[];
-      }
-    >();
-
-    for (const item of allVisible) {
-      if (!map.has(item.dateKey)) {
-        map.set(item.dateKey, {
-          dateObj: item.dateObj,
-          dateLabel: item.dateLabel,
-          isPast: item.isPast,
-          isToday: item.isToday,
-          isFuture: item.isFuture,
-          list: [],
-        });
-      }
-      map.get(item.dateKey)!.list.push(item.event);
-    }
-
-    const grouped = Array.from(map.values()).sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
-
-    return {
-      groupedScheduleByDate: grouped,
-      hasMorePast,
-      hasMoreFuture,
-    };
+    const baseList =
+      parsedAllEvents.length > 0
+        ? parsedAllEvents
+        : events.map((ev) => ({
+            event: ev,
+            recurrence: parseEventRecurrence(ev.description).recurrenceConfig,
+          }));
+    return buildGroupedSchedule({
+      items: baseList,
+      searchQuery: debouncedSearchQuery,
+      schedulePastLimit,
+      scheduleFutureLimit,
+      locale: 'vi',
+    });
   }, [
     viewMode,
     parsedAllEvents,
@@ -1055,7 +883,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   useEffect(() => {
     if (targetCalendarDate) {
       const d = new Date(targetCalendarDate);
-      if (!isNaN(d.getTime())) {
+      if (!Number.isNaN(d.getTime())) {
         setCurrentDate(d);
         setSelectedDate(d);
       }
@@ -1106,7 +934,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     }
 
     let start = new Date(startTime);
-    if (isNaN(start.getTime())) {
+    if (Number.isNaN(start.getTime())) {
       setSubmitError(t.collab.calendarStartInvalidError);
       return;
     }
@@ -1127,7 +955,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         setSubmitError(t.collab.eventMustBeFutureError);
         return;
       }
-      if (!endTime || isNaN(end.getTime())) {
+      if (!endTime || Number.isNaN(end.getTime())) {
         setSubmitError(t.collab.calendarEndInvalidError);
         return;
       }
@@ -1141,7 +969,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
     let reminderIso: string | undefined = undefined;
     if (reminderMinutes && reminderMinutes !== 'none') {
-      const mins = parseInt(reminderMinutes, 10);
+      const mins = Number.parseInt(reminderMinutes, 10);
       reminderIso = new Date(start.getTime() - mins * 60 * 1000).toISOString();
     }
 
@@ -1199,66 +1027,16 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
             });
           }
         } else if (isRecurring && scope === 'future' && (editingOccurrenceDate || startTime)) {
-          const splitDate = start;
-          const rawMasterStartTime = (editingEvent as any).masterStartTime || editingEvent.startTime;
-          const rawMasterEndTime = (editingEvent as any).masterEndTime !== undefined ? (editingEvent as any).masterEndTime : editingEvent.endTime;
-          const evOriginalStart = new Date(rawMasterStartTime);
-          const evOriginalStartKey = formatDateKey(evOriginalStart);
-          const splitDateKey = formatDateKey(splitDate);
-
-          const { recurrenceConfig: parentConfig, cleanDesc: parentCleanDesc } =
-            parseEventRecurrence(editingEvent.description);
-          const ruleChanged = hasRecurrenceRuleChanged;
-
-          const { nextStages, nextExceptions } = buildThisAndFollowingEventStages({
-            splitDate,
-            rawMasterStartTime,
-            rawMasterEndTime,
-            parentRecurrenceConfig: parentConfig,
-            parentCleanDesc,
-            currentEventTitle: editingEvent.eventTitle,
-            currentLocation: editingEvent.location || undefined,
-            newRecurrenceConfig: recurrenceConfig,
-            newTitle: title,
-            newStartTime: start,
+          const patchInput = buildRecurringFuturePatch({
+            editingEvent,
+            splitDate: start,
             newEndTime: end,
-            newLocation: location,
-            newDescription: description,
-            isRuleChanged: ruleChanged,
+            recurrenceConfig,
+            title,
+            location,
+            description,
+            hasRecurrenceRuleChanged,
           });
-
-          const activeNewStage = nextStages.length > 0 ? nextStages[nextStages.length - 1]! : null;
-          const updatedParentRecurrence: RecurrenceConfig = {
-            ...(parentConfig || recurrenceConfig),
-            frequency: activeNewStage ? activeNewStage.frequency : (parentConfig?.frequency || recurrenceConfig.frequency),
-            interval: activeNewStage ? activeNewStage.interval : (parentConfig?.interval || recurrenceConfig.interval),
-            weeklyDays: activeNewStage ? (activeNewStage.weeklyDays || []) : (parentConfig?.weeklyDays || recurrenceConfig.weeklyDays),
-            monthlyType: activeNewStage ? (activeNewStage.monthlyType || 'day_of_month') : (parentConfig?.monthlyType || recurrenceConfig.monthlyType),
-            monthlyDay: activeNewStage ? (activeNewStage.monthlyDay || 1) : (parentConfig?.monthlyDay || recurrenceConfig.monthlyDay),
-            monthlyNthOrder: activeNewStage ? (activeNewStage.monthlyNthOrder || 'first') : (parentConfig?.monthlyNthOrder || recurrenceConfig.monthlyNthOrder),
-            monthlyNthWeekday: activeNewStage ? (activeNewStage.monthlyNthWeekday || 1) : (parentConfig?.monthlyNthWeekday || recurrenceConfig.monthlyNthWeekday),
-            yearlyType: activeNewStage ? (activeNewStage.yearlyType || 'specific_date') : (parentConfig?.yearlyType || recurrenceConfig.yearlyType),
-            yearlyDay: activeNewStage ? (activeNewStage.yearlyDay || 1) : (parentConfig?.yearlyDay || recurrenceConfig.yearlyDay),
-            yearlyMonth: activeNewStage ? (activeNewStage.yearlyMonth || 1) : (parentConfig?.yearlyMonth || recurrenceConfig.yearlyMonth),
-            yearlyNthOrder: activeNewStage ? (activeNewStage.yearlyNthOrder || 'first') : (parentConfig?.yearlyNthOrder || recurrenceConfig.yearlyNthOrder),
-            yearlyNthWeekday: activeNewStage ? (activeNewStage.yearlyNthWeekday || 1) : (parentConfig?.yearlyNthWeekday || recurrenceConfig.yearlyNthWeekday),
-            yearlyNthMonth: activeNewStage ? (activeNewStage.yearlyNthMonth || 1) : (parentConfig?.yearlyNthMonth || recurrenceConfig.yearlyNthMonth),
-            isCustom: activeNewStage ? activeNewStage.isCustom : (parentConfig?.isCustom ?? recurrenceConfig.isCustom),
-            stages: nextStages,
-            exceptions: nextExceptions,
-          };
-          const updatedParentDesc = serializeRecurrence(
-            updatedParentRecurrence,
-            parentCleanDesc,
-          );
-
-          const patchInput: any = {
-            description: updatedParentDesc,
-          };
-          if (splitDateKey <= evOriginalStartKey || !ruleChanged) {
-            patchInput.eventTitle = title.trim();
-            patchInput.location = location.trim() || undefined;
-          }
 
           const updated = await updateMutation.mutateAsync({
             eventId: editingEvent.id,
@@ -1275,44 +1053,14 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           }
         } else {
           // scope === 'all'
-          const { recurrenceConfig: parentConfig } = parseEventRecurrence(editingEvent.description);
-          const preservedExceptions = { ...(parentConfig?.exceptions || {}) };
-          for (const [k, ex] of Object.entries(preservedExceptions)) {
-            preservedExceptions[k] = {
-              ...ex,
-              eventTitle: title.trim(),
-            };
-          }
-
-          const ruleChanged = hasRecurrenceRuleChanged;
-
-          let updatedStages: RecurrenceStage[] = [];
-          let updatedParentRecurrence: RecurrenceConfig;
-
-          if (!ruleChanged && parentConfig?.stages && parentConfig.stages.length > 0) {
-            // Recurrence rule did NOT change (e.g. title/description/location edit for 'all')
-            // Preserve ALL stages and update their metadata!
-            updatedStages = parentConfig.stages.map((st) => ({
-              ...st,
-              eventTitle: title.trim(),
-              location: location.trim() || undefined,
-              description: description.trim() || undefined,
-            }));
-            updatedParentRecurrence = {
-              ...parentConfig,
-              stages: updatedStages,
-              exceptions: preservedExceptions,
-            };
-          } else {
-            // Rule actually changed for entire series
-            updatedParentRecurrence = {
-              ...recurrenceConfig,
-              stages: [],
-              exceptions: preservedExceptions,
-            };
-          }
-
-          const updatedDesc = serializeRecurrence(updatedParentRecurrence, description);
+          const updatedDesc = buildRecurringAllDescription({
+            editingEventDescription: editingEvent.description,
+            recurrenceConfig,
+            title,
+            location,
+            description,
+            hasRecurrenceRuleChanged,
+          });
 
           const updated = await updateMutation.mutateAsync({
             eventId: editingEvent.id,
@@ -1371,7 +1119,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         return;
       }
     }
-    handleCreateOrUpdateEvent('all');
+    void handleCreateOrUpdateEvent('all');
   };
 
   // Execution handler for Deleting events with 3 options
@@ -1601,7 +1349,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     const myRsvp = ev.rsvps?.find((r) => r.userId === user?.id && (r.occurrenceDate === occKey || !r.occurrenceDate))?.status;
 
     return (
-      <div
+      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
         key={`${(ev as any).occurrenceInstanceId || ev.id}-${dateLabel}-${evIdx}`}
         onClick={() =>
           setDetailModalState({
@@ -1641,7 +1389,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
           {/* 3 Nút phản hồi nhanh (Chỉ cho Sự kiện) */}
           {evType === CalendarEventType.EVENT && (
-          <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
             {[
               {
                 status: EventRsvpStatus.YES,
@@ -2296,7 +2044,6 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                       }}
                       placeholder={getUiExt(locale).searchEvents}
                       className="h-9 w-52 sm:w-72 md:w-80 lg:w-96 pl-8 pr-7 rounded-full backdrop-blur-xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-primary ring-2 ring-circle-primary/20 shadow-xs text-xs sm:text-sm text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 focus:outline-none transition-all"
-                      autoFocus
                     />
                     {searchQuery ? (
                       <button
@@ -2679,7 +2426,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   const occKey = formatDateKey(selectedDate);
 
                   return (
-                    <div
+                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                       key={`${(ev as any).occurrenceInstanceId || ev.id}-${evIdx}`}
                       id={`calendar-event-${ev.id}-${evIdx}`}
                       onClick={() => {
@@ -2738,7 +2485,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         const myVote = rsvps.find((r) => r.userId === user?.id && (r.occurrenceDate === occKey || !r.occurrenceDate))?.status;
 
                         return (
-                          <div
+                          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                             className="pt-2 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60 flex items-center justify-end gap-1.5"
                             onClick={(e) => e.stopPropagation()}
                           >
@@ -2990,7 +2737,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   type="button"
                   onClick={() => {
                     setShowScopeModal(false);
-                    handleCreateOrUpdateEvent('this');
+                    void handleCreateOrUpdateEvent('this');
                   }}
                   className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all"
                 >
@@ -3007,7 +2754,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 type="button"
                 onClick={() => {
                   setShowScopeModal(false);
-                  handleCreateOrUpdateEvent('future');
+                  void handleCreateOrUpdateEvent('future');
                 }}
                 className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all"
               >
@@ -3025,7 +2772,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 type="button"
                 onClick={() => {
                   setShowScopeModal(false);
-                  handleCreateOrUpdateEvent('all');
+                  void handleCreateOrUpdateEvent('all');
                 }}
                 className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all"
               >

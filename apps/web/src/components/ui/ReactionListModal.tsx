@@ -96,7 +96,7 @@ export const ReactionListModal: React.FC<ReactionListModalProps> = ({
   const headerTitle = title || t.chat?.reactorsListTitle || 'Người thả cảm xúc';
 
   return (
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
     >

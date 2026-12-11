@@ -473,13 +473,13 @@ export function CircleManagementModal() {
       setEditingMember(null);
 
       if (circle?.id) {
-        getStorageItem(`circle_${circle.id}_read_receipts`).then((v) => {
+        void getStorageItem(`circle_${circle.id}_read_receipts`).then((v) => {
           if (v !== null) setReadReceipts(v === 'true');
         });
-        getStorageItem(`circle_${circle.id}_typing_indicator`).then((v) => {
+        void getStorageItem(`circle_${circle.id}_typing_indicator`).then((v) => {
           if (v !== null) setShowTypingIndicator(v === 'true');
         });
-        getStorageItem(`circle_${circle.id}_ai_processing`).then((v) => {
+        void getStorageItem(`circle_${circle.id}_ai_processing`).then((v) => {
           if (v !== null) setAllowAiProcessing(v === 'true');
         });
       }
@@ -521,7 +521,7 @@ export function CircleManagementModal() {
   const inviteCode = circle?.inviteCode || '';
   const webOrigin = (() => {
     const envWeb = process.env.EXPO_PUBLIC_WEB_URL?.trim();
-    if (envWeb) return envWeb.replace(/\/+$/, '');
+    if (envWeb) return __stripEdgeChars(envWeb, '/');
     const apiUrl = getApiBaseUrl();
     if (/localhost|127\.0\.0\.1|^https?:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(apiUrl)) {
       return apiUrl.replace(/\/api\/v1\/?$/, '').replace(/:4000$/, ':3000');
@@ -719,7 +719,7 @@ export function CircleManagementModal() {
   const handleThemeColorChange = async (color: MessageTheme) => {
     setFormThemeColor(color);
     if (circleId) {
-      sendMobileCircleThemeUpdate(circleId, color);
+      void sendMobileCircleThemeUpdate(circleId, color);
     }
     try {
       await updateCircleMutation.mutateAsync({
@@ -870,21 +870,21 @@ export function CircleManagementModal() {
   const handleToggleReadReceipts = (val: boolean) => {
     setReadReceipts(val);
     if (circleId) {
-      setStorageItem(`circle_${circleId}_read_receipts`, String(val));
+      void setStorageItem(`circle_${circleId}_read_receipts`, String(val));
     }
   };
 
   const handleToggleTypingIndicator = (val: boolean) => {
     setShowTypingIndicator(val);
     if (circleId) {
-      setStorageItem(`circle_${circleId}_typing_indicator`, String(val));
+      void setStorageItem(`circle_${circleId}_typing_indicator`, String(val));
     }
   };
 
   const handleToggleAiProcessing = (val: boolean) => {
     setAllowAiProcessing(val);
     if (circleId) {
-      setStorageItem(`circle_${circleId}_ai_processing`, String(val));
+      void setStorageItem(`circle_${circleId}_ai_processing`, String(val));
     }
   };
 
@@ -1130,7 +1130,7 @@ export function CircleManagementModal() {
                 </View>
 
                 {/* Quick Invite Code Pill */}
-                {circle.inviteCode && (
+                {Boolean(circle.inviteCode) && (
                   <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={handleShareInvite}
@@ -1760,11 +1760,11 @@ export function CircleManagementModal() {
                         onChangeText={setTempCapacityInput}
                         onEndEditing={() => {
                           const minAllowed = Math.max(CIRCLE_MIN_MEMBERS, members.length);
-                          const parsed = parseInt(tempCapacityInput.trim(), 10);
-                          const clamped = isNaN(parsed)
+                          const parsed = Number.parseInt(tempCapacityInput.trim(), 10);
+                          const clamped = Number.isNaN(parsed)
                             ? Math.max(minAllowed, formMaxMembers)
                             : Math.min(Math.max(parsed, minAllowed), CIRCLE_MAX_MEMBERS);
-                          handleApplyCapacity(clamped);
+                          void handleApplyCapacity(clamped);
                         }}
                         placeholder={t.circle.maxMembersPlaceholder}
                         placeholderTextColor={colors.subtle}
@@ -3246,3 +3246,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
+}

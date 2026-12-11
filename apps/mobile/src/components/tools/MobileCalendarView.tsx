@@ -103,6 +103,9 @@ import {
   getActiveStageForDate,
   isRecurrenceRuleChanged,
   buildMonthEventsMap,
+  buildGroupedSchedule,
+  buildRecurringFuturePatch,
+  buildRecurringAllDescription,
   type CalendarEventOccurrence, locales, getUiExt } from '@circle/shared';
 
 export type {
@@ -146,7 +149,7 @@ const extractLocationUrl = (loc?: string | null): string | null => {
 
 const cleanLocationText = (loc?: string | null, locale: 'vi' | 'en' = 'vi'): string => {
   if (!loc) return '';
-  const cleaned = loc.replace(/https?:\/\/[^\s]+/g, '').trim().replace(/\s*[-–—:]+\s*$/g, '').trim();
+  const cleaned = __stripEdgeChars(loc.replace(/https?:\/\/[^\s]+/g, '').trim(), '-–—: \t\r\n').trim();
   if (!cleaned) {
     if (/meet\.google\.com/i.test(loc)) return 'Google Meet';
     if (/zoom\.us/i.test(loc)) return 'Zoom Meeting';
@@ -739,7 +742,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     async (eventId: string) => {
       try {
         setIsSharingToChat(eventId);
-        Haptics.selectionAsync();
+        void Haptics.selectionAsync();
         await shareCalendarEventToChatApi(circleId, eventId);
         Alert.alert(t.collab.shareToChatSuccess);
       } catch (err: any) {
@@ -862,7 +865,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
           item.month !== currentDate.getMonth() + 1)
       ) {
         setCurrentDate(new Date(item.year, item.month - 1, 1));
-        Haptics.selectionAsync();
+        void Haptics.selectionAsync();
       }
     },
     [MONTHS_RANGE, currentDate],
@@ -978,7 +981,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   };
 
   useEffect(() => {
-    loadEvents();
+    void loadEvents();
   }, [circleId, month, year]);
 
   const loadAllSearchEvents = useCallback(async () => {
@@ -1001,8 +1004,8 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     setIsYearView(false);
     setCalendarTab('upcoming');
     setIsSearchActive(true);
-    loadAllSearchEvents();
-    Haptics.selectionAsync();
+    void loadAllSearchEvents();
+    void Haptics.selectionAsync();
     searchSlideAnim.setValue(-20);
     Animated.spring(searchSlideAnim, {
       toValue: 0,
@@ -1045,7 +1048,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
 
   useEffect(() => {
     if (calendarTab === 'upcoming' || isSearchActive) {
-      loadAllSearchEvents();
+      void loadAllSearchEvents();
     }
   }, [calendarTab, isSearchActive, loadAllSearchEvents]);
 
@@ -1058,7 +1061,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   // Realtime Socket listener cho toàn bộ sự kiện trong Calendar
   useEffect(() => {
     let activeSocket: any = null;
-    getSocket().then((s) => {
+    void getSocket().then((s) => {
       if (!s) return;
       activeSocket = s;
       s.on('circle:calendar-event-rsvp-updated', (payload: any) => {
@@ -1358,7 +1361,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     setLocation(displayName);
     setShowLocationSuggestions(false);
     Keyboard.dismiss();
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
   };
 
   // Hàm kiểm tra tính hợp lệ khi người dùng nhấn "Thêm"
@@ -1521,7 +1524,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   const handleCreateOrUpdateEvent = async (scope: 'this' | 'future' | 'all' = 'all') => {
     const validationError = validateForm();
     if (validationError) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       Alert.alert(getUiExt(locale).invalidInput, validationError);
       return;
     }
@@ -1539,7 +1542,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
       let reminderTime: string | undefined = undefined;
       if (reminderMinutes !== 'none') {
-        const mins = parseInt(reminderMinutes, 10);
+        const mins = Number.parseInt(reminderMinutes, 10);
         reminderTime = new Date(evStart.getTime() - mins * 60 * 1000).toISOString();
       }
 
@@ -1593,66 +1596,16 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           setDetailEvent(resolved);
           setDetailOccurrenceDate(new Date(evStart));
         } else if (isOldRecurring && scope === 'future') {
-          const splitDate = evStart;
-          const rawMasterStartTime = (editingEvent as any).masterStartTime || editingEvent.startTime;
-          const rawMasterEndTime = (editingEvent as any).masterEndTime !== undefined ? (editingEvent as any).masterEndTime : editingEvent.endTime;
-          const evOriginalStart = new Date(rawMasterStartTime);
-          const evOriginalStartKey = formatDateKey(evOriginalStart);
-          const splitDateKey = formatDateKey(splitDate);
-
-          const { recurrenceConfig: parentConfig, cleanDesc: parentCleanDesc } =
-            parseEventRecurrence(editingEvent.description);
-          const ruleChanged = hasRecurrenceRuleChanged;
-
-          const { nextStages, nextExceptions } = buildThisAndFollowingEventStages({
-            splitDate,
-            rawMasterStartTime,
-            rawMasterEndTime,
-            parentRecurrenceConfig: parentConfig,
-            parentCleanDesc,
-            currentEventTitle: editingEvent.eventTitle,
-            currentLocation: editingEvent.location || undefined,
-            newRecurrenceConfig: recurrenceConfig,
-            newTitle: title,
-            newStartTime: evStart,
+          const patchInput = buildRecurringFuturePatch({
+            editingEvent,
+            splitDate: evStart,
             newEndTime: evEnd ? evEnd : null,
-            newLocation: location,
-            newDescription: description,
-            isRuleChanged: ruleChanged,
+            recurrenceConfig,
+            title,
+            location,
+            description,
+            hasRecurrenceRuleChanged,
           });
-
-          const activeNewStage = nextStages.length > 0 ? nextStages[nextStages.length - 1]! : null;
-          const updatedParentRecurrence: RecurrenceConfig = {
-            ...(parentConfig || recurrenceConfig),
-            frequency: activeNewStage ? activeNewStage.frequency : (parentConfig?.frequency || recurrenceConfig.frequency),
-            interval: activeNewStage ? activeNewStage.interval : (parentConfig?.interval || recurrenceConfig.interval),
-            weeklyDays: activeNewStage ? (activeNewStage.weeklyDays || []) : (parentConfig?.weeklyDays || recurrenceConfig.weeklyDays),
-            monthlyType: activeNewStage ? (activeNewStage.monthlyType || 'day_of_month') : (parentConfig?.monthlyType || recurrenceConfig.monthlyType),
-            monthlyDay: activeNewStage ? (activeNewStage.monthlyDay || 1) : (parentConfig?.monthlyDay || recurrenceConfig.monthlyDay),
-            monthlyNthOrder: activeNewStage ? (activeNewStage.monthlyNthOrder || 'first') : (parentConfig?.monthlyNthOrder || recurrenceConfig.monthlyNthOrder),
-            monthlyNthWeekday: activeNewStage ? (activeNewStage.monthlyNthWeekday || 1) : (parentConfig?.monthlyNthWeekday || recurrenceConfig.monthlyNthWeekday),
-            yearlyType: activeNewStage ? (activeNewStage.yearlyType || 'specific_date') : (parentConfig?.yearlyType || recurrenceConfig.yearlyType),
-            yearlyDay: activeNewStage ? (activeNewStage.yearlyDay || 1) : (parentConfig?.yearlyDay || recurrenceConfig.yearlyDay),
-            yearlyMonth: activeNewStage ? (activeNewStage.yearlyMonth || 1) : (parentConfig?.yearlyMonth || recurrenceConfig.yearlyMonth),
-            yearlyNthOrder: activeNewStage ? (activeNewStage.yearlyNthOrder || 'first') : (parentConfig?.yearlyNthOrder || recurrenceConfig.yearlyNthOrder),
-            yearlyNthWeekday: activeNewStage ? (activeNewStage.yearlyNthWeekday || 1) : (parentConfig?.yearlyNthWeekday || recurrenceConfig.yearlyNthWeekday),
-            yearlyNthMonth: activeNewStage ? (activeNewStage.yearlyNthMonth || 1) : (parentConfig?.yearlyNthMonth || recurrenceConfig.yearlyNthMonth),
-            isCustom: activeNewStage ? activeNewStage.isCustom : (parentConfig?.isCustom ?? recurrenceConfig.isCustom),
-            stages: nextStages,
-            exceptions: nextExceptions,
-          };
-          const updatedParentDesc = serializeRecurrence(
-            updatedParentRecurrence,
-            parentCleanDesc,
-          );
-
-          const patchInput: any = {
-            description: updatedParentDesc,
-          };
-          if (splitDateKey <= evOriginalStartKey || !ruleChanged) {
-            patchInput.eventTitle = title.trim();
-            patchInput.location = location.trim() || undefined;
-          }
 
           const updatedEv = await updateCalendarEventApi(circleId, editingEvent.id, patchInput);
 
@@ -1660,44 +1613,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           setDetailEvent(resolved);
           setDetailOccurrenceDate(new Date(evStart));
         } else {
-          const { recurrenceConfig: parentConfig } = parseEventRecurrence(editingEvent.description);
-          const preservedExceptions = { ...(parentConfig?.exceptions || {}) };
-          for (const [k, ex] of Object.entries(preservedExceptions)) {
-            preservedExceptions[k] = {
-              ...ex,
-              eventTitle: title.trim(),
-            };
-          }
-
-          const ruleChanged = hasRecurrenceRuleChanged;
-
-          let updatedStages: RecurrenceStage[] = [];
-          let updatedParentRecurrence: RecurrenceConfig;
-
-          if (!ruleChanged && parentConfig?.stages && parentConfig.stages.length > 0) {
-            // Recurrence rule did NOT change (e.g. title/description/location edit for 'all')
-            // Preserve ALL stages and update their metadata!
-            updatedStages = parentConfig.stages.map((st) => ({
-              ...st,
-              eventTitle: title.trim(),
-              location: location.trim() || undefined,
-              description: description.trim() || undefined,
-            }));
-            updatedParentRecurrence = {
-              ...parentConfig,
-              stages: updatedStages,
-              exceptions: preservedExceptions,
-            };
-          } else {
-            // Rule actually changed for entire series
-            updatedParentRecurrence = {
-              ...recurrenceConfig,
-              stages: [],
-              exceptions: preservedExceptions,
-            };
-          }
-
-          const updatedDesc = serializeRecurrence(updatedParentRecurrence, description);
+          const updatedDesc = buildRecurringAllDescription({
+            editingEventDescription: editingEvent.description,
+            recurrenceConfig,
+            title,
+            location,
+            description,
+            hasRecurrenceRuleChanged,
+          });
 
           const updatedEv = await updateCalendarEventApi(circleId, editingEvent.id, {
             eventTitle: title.trim(),
@@ -1726,9 +1649,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       setIsAddModalOpen(false);
       setEditingEvent(null);
       setEditingOccurrenceDate(null);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      loadEvents();
-      loadAllSearchEvents();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void loadEvents();
+      void loadAllSearchEvents();
     } catch (err: any) {
       Alert.alert(
         t.common.error,
@@ -1790,15 +1713,15 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         await deleteCalendarEventApi(circleId, ev.id);
       }
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setDeleteModalState({ isOpen: false, event: null, occDate: null });
       if (detailEvent?.id === ev.id) {
         setDetailEvent(null);
         setDetailOccurrenceDate(null);
       }
       setIsDetailMenuOpen(false);
-      loadEvents();
-      loadAllSearchEvents();
+      void loadEvents();
+      void loadAllSearchEvents();
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotDeleteEvent));
     }
@@ -1859,11 +1782,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         }
       }
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setCancelModalState({ isOpen: false, event: null, occDate: null });
       setIsDetailMenuOpen(false);
-      loadEvents();
-      loadAllSearchEvents();
+      void loadEvents();
+      void loadAllSearchEvents();
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotCancelEvent));
     }
@@ -1921,11 +1844,11 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         }
       }
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setRestoreModalState({ isOpen: false, event: null, occDate: null });
       setIsDetailMenuOpen(false);
-      loadEvents();
-      loadAllSearchEvents();
+      void loadEvents();
+      void loadAllSearchEvents();
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotRestoreEvent));
     }
@@ -1964,7 +1887,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => {
                   setShowScopeModal(false);
-                  handleCreateOrUpdateEvent('this');
+                  void handleCreateOrUpdateEvent('this');
                 }}
               >
                 <Text style={styles.scopeOptionTitle}>
@@ -1983,7 +1906,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               activeOpacity={0.7}
               onPress={() => {
                 setShowScopeModal(false);
-                handleCreateOrUpdateEvent('future');
+                void handleCreateOrUpdateEvent('future');
               }}
             >
               <Text style={styles.scopeOptionTitle}>
@@ -2005,7 +1928,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               activeOpacity={0.7}
               onPress={() => {
                 setShowScopeModal(false);
-                handleCreateOrUpdateEvent('all');
+                void handleCreateOrUpdateEvent('all');
               }}
             >
               <Text style={styles.scopeOptionTitle}>
@@ -2353,7 +2276,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     target: 'start_date' | 'start_time' | 'end_date' | 'end_time',
   ) => {
     Keyboard.dismiss();
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     if (activePickerTarget === target) {
       setActivePickerTarget(null);
       setIsPickerMonthYearOpen(false);
@@ -2451,7 +2374,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           <TouchableOpacity
             onPress={() => {
               setIsPickerMonthYearOpen((prev) => !prev);
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
             }}
             style={styles.applePickerMonthBtn}
             activeOpacity={0.7}
@@ -2505,7 +2428,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   const y = e.nativeEvent.contentOffset.y;
                   const idx = Math.min(11, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
                   setPickerMonthDate(new Date(pickerYear, idx, 1));
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                 }}
               >
                 {monthNames.map((mName, idx) => {
@@ -2517,7 +2440,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       onPress={() => {
                         pickerMonthScrollRef.current?.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: true });
                         setPickerMonthDate(new Date(pickerYear, idx, 1));
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                       }}
                     >
                       <Text style={[styles.wheelItemText, isDark && { color: colors.subtle }, isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }]]}>
@@ -2544,7 +2467,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   const y = e.nativeEvent.contentOffset.y;
                   const idx = Math.min(YEARS.length - 1, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
                   setPickerMonthDate(new Date(YEARS[idx], pickerMonth - 1, 1));
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                 }}
               >
                 {YEARS.map((y, idx) => {
@@ -2602,7 +2525,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       onPress={() => {
                         const newD = new Date(pickerYear, pickerMonth - 1, dayNum);
                         setTargetDate(newD);
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                       }}
                       activeOpacity={0.6}
                     >
@@ -2660,7 +2583,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               const y = e.nativeEvent.contentOffset.y;
               const idx = Math.min(23, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
               setHour(idx);
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
             }}
           >
             {HOURS.map((h) => {
@@ -2672,7 +2595,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   onPress={() => {
                     pickerHoursScrollRef.current?.scrollTo({ y: h * WHEEL_ITEM_HEIGHT, animated: true });
                     setHour(h);
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                   }}
                 >
                   <Text style={[styles.wheelItemText, isDark && { color: colors.subtle }, isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }]]}>
@@ -2700,7 +2623,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               const y = e.nativeEvent.contentOffset.y;
               const idx = Math.min(59, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
               setMinute(idx);
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
             }}
           >
             {MINUTES.map((m) => {
@@ -2712,7 +2635,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   onPress={() => {
                     pickerMinutesScrollRef.current?.scrollTo({ y: m * WHEEL_ITEM_HEIGHT, animated: true });
                     setMinute(m);
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                   }}
                 >
                   <Text style={[styles.wheelItemText, isDark && { color: colors.subtle }, isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }]]}>
@@ -2742,7 +2665,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   ).getDay();
 
   const handleEndRepeatPickerPrev = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setEndRepeatPickerMonthDate(
       new Date(endRepeatPickerYear, endRepeatPickerMonth - 2, 1),
     );
@@ -2786,7 +2709,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           <TouchableOpacity
             onPress={() => {
               setIsEndRepeatMonthYearOpen((prev) => !prev);
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
             }}
             style={styles.applePickerMonthBtn}
             activeOpacity={0.7}
@@ -2838,7 +2761,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   const y = e.nativeEvent.contentOffset.y;
                   const idx = Math.min(11, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
                   setEndRepeatPickerMonthDate(new Date(endRepeatPickerYear, idx, 1));
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                 }}
               >
                 {monthNames.map((mName, idx) => {
@@ -2890,7 +2813,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   setEndRepeatPickerMonthDate(
                     new Date(YEARS[idx], endRepeatPickerMonth - 1, 1),
                   );
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                 }}
               >
                 {YEARS.map((y, idx) => {
@@ -2965,7 +2888,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           endDate: newD,
                         }));
                         setIsRecurrenceModified(true);
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                       }}
                       activeOpacity={0.6}
                     >
@@ -3013,7 +2936,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           </Text>
           <TouchableOpacity
             onPress={() => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               setIsRecurrenceModified(true);
               setRecurrenceConfig((prev) => ({
                 ...prev,
@@ -3056,7 +2979,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
           <TouchableOpacity
             onPress={() => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               setIsRecurrenceModified(true);
               setRecurrenceConfig({
                 ...customRecConfig,
@@ -3092,7 +3015,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         isSel && styles.appleSegmentBtnActive,
                       ]}
                       onPress={() => {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setCustomRecConfig((prev) => ({
                           ...prev,
                           frequency: seg.key as RecurrenceFrequency,
@@ -3123,7 +3046,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <TouchableOpacity
                   style={styles.appleStepperMinusBtn}
                   onPress={() => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     setCustomRecConfig((prev) => ({
                       ...prev,
                       interval: Math.max(1, prev.interval - 1),
@@ -3139,10 +3062,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   keyboardType="number-pad"
                   value={String(customRecConfig.interval || 1)}
                   onChangeText={(val) => {
-                    const num = parseInt(val.replace(/[^0-9]/g, ''), 10);
+                    const num = Number.parseInt(val.replace(/[^0-9]/g, ''), 10);
                     setCustomRecConfig((prev) => ({
                       ...prev,
-                      interval: isNaN(num) ? 1 : Math.min(99, Math.max(1, num)),
+                      interval: Number.isNaN(num) ? 1 : Math.min(99, Math.max(1, num)),
                     }));
                   }}
                   selectTextOnFocus
@@ -3201,7 +3124,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         isSelected && styles.appleWeekdayPillActive,
                       ]}
                       onPress={() => {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setCustomRecConfig((prev) => {
                           const exists = prev.weeklyDays.includes(w);
                           if (exists && prev.weeklyDays.length === 1) return prev;
@@ -3241,7 +3164,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         styles.appleSegmentBtnActive,
                     ]}
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       setCustomRecConfig((prev) => ({
                         ...prev,
                         monthlyType: 'day_of_month',
@@ -3267,7 +3190,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         styles.appleSegmentBtnActive,
                     ]}
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       setCustomRecConfig((prev) => ({
                         ...prev,
                         monthlyType: 'nth_weekday',
@@ -3354,7 +3277,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               isSel && styles.applePillActive,
                             ]}
                             onPress={() => {
-                              Haptics.selectionAsync();
+                              void Haptics.selectionAsync();
                               setCustomRecConfig((prev) => ({
                                 ...prev,
                                 monthlyNthOrder: item.key,
@@ -3404,7 +3327,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               isSel && styles.applePillActive,
                             ]}
                             onPress={() => {
-                              Haptics.selectionAsync();
+                              void Haptics.selectionAsync();
                               setCustomRecConfig((prev) => ({
                                 ...prev,
                                 monthlyNthWeekday: w,
@@ -3443,7 +3366,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         styles.appleSegmentBtnActive,
                     ]}
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       setCustomRecConfig((prev) => ({
                         ...prev,
                         yearlyType: 'specific_date',
@@ -3512,7 +3435,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               isSel && styles.applePillActive,
                             ]}
                             onPress={() => {
-                              Haptics.selectionAsync();
+                              void Haptics.selectionAsync();
                               setCustomRecConfig((prev) => ({
                                 ...prev,
                                 yearlyMonth: m,
@@ -3600,7 +3523,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               isSel && styles.applePillActive,
                             ]}
                             onPress={() => {
-                              Haptics.selectionAsync();
+                              void Haptics.selectionAsync();
                               setCustomRecConfig((prev) => ({
                                 ...prev,
                                 yearlyNthOrder: item.key,
@@ -3650,7 +3573,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               isSel && styles.applePillActive,
                             ]}
                             onPress={() => {
-                              Haptics.selectionAsync();
+                              void Haptics.selectionAsync();
                               setCustomRecConfig((prev) => ({
                                 ...prev,
                                 yearlyNthWeekday: w,
@@ -3692,7 +3615,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               isSel && styles.applePillActive,
                             ]}
                             onPress={() => {
-                              Haptics.selectionAsync();
+                              void Haptics.selectionAsync();
                               setCustomRecConfig((prev) => ({
                                 ...prev,
                                 yearlyNthMonth: m,
@@ -3744,7 +3667,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       setPendingPollStatus(status);
       setShowPollScopeModal(true);
     } else {
-      executeVote(status, 'all');
+      void executeVote(status, 'all');
     }
   };
 
@@ -3756,7 +3679,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       : pendingPollTarget?.occDate || new Date(targetEvent.startTime);
 
     try {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
 
       const occKey = formatDateKey(currentOccDate);
       await respondCalendarEventRsvpApi(circleId, targetEvent.id, { status, occurrenceDate: occKey });
@@ -3807,9 +3730,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         ),
       );
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      loadEvents();
-      loadAllSearchEvents();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void loadEvents();
+      void loadAllSearchEvents();
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotSubmitRsvp));
     } finally {
@@ -3847,7 +3770,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     setShowReminderConfirmModal(false);
 
     try {
-      const diffMins = newVal !== 'none' ? parseInt(newVal, 10) : null;
+      const diffMins = newVal !== 'none' ? Number.parseInt(newVal, 10) : null;
       const evStart = new Date(detailEvent.startTime);
       const occStartDate = new Date(
         currentOccDate.getFullYear(),
@@ -3888,7 +3811,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         // Cập nhật tất cả các lần (hoặc sự kiện đơn)
         let newReminderTime: string | null = null;
         if (newVal !== 'none') {
-          const minutes = parseInt(newVal, 10);
+          const minutes = Number.parseInt(newVal, 10);
           const startMs = new Date(detailEvent.startTime).getTime();
           newReminderTime = new Date(startMs - minutes * 60 * 1000).toISOString();
         }
@@ -3904,9 +3827,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         );
       }
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      loadEvents();
-      loadAllSearchEvents();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void loadEvents();
+      void loadAllSearchEvents();
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotUpdateReminder));
     } finally {
@@ -4209,7 +4132,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           : `Lặp lại ${summary.charAt(0).toLowerCase() + summary.slice(1)}`;
       }
     } else if (detailEvent.description) {
-      const match = detailEvent.description.match(/\[Lặp lại:\s*([^\]]+)\]/);
+      const match = detailEvent.description.match(/\[Lặp lại:([^\]]+)\]/);
       if (match) {
         const rawTxt = match[1].trim();
         if (locale === 'en') {
@@ -4341,7 +4264,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       setTimeout(() => {
         scrollToMonth(targetD.getFullYear(), targetD.getMonth() + 1, true);
       }, 60);
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
     };
 
     return (
@@ -4510,7 +4433,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   disabled={!hasRecurrence}
                   onPress={() => {
                     if (hasRecurrence) {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       setIsRecurrenceNavModalOpen(true);
                     }
                   }}
@@ -4565,7 +4488,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 style={styles.detailCleanAttendeesBtn}
                 activeOpacity={0.7}
                 onPress={() => {
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                   setIsAttendeesModalOpen(true);
                 }}
               >
@@ -4626,7 +4549,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               disabled={!canManageDetailEvent || isThisOccurrenceCancelled || isUpdatingReminder}
               onPress={() => {
                 if (!canManageDetailEvent || isThisOccurrenceCancelled || isUpdatingReminder) return;
-                Haptics.selectionAsync();
+                void Haptics.selectionAsync();
                 setIsQuickReminderModalOpen(true);
               }}
             >
@@ -4698,7 +4621,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               }
               setDetailEvent(null);
               setDetailOccurrenceDate(null);
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
             }}
           >
             <ChevronLeft size={19} color={colors.primary} />
@@ -4727,7 +4650,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 style={[styles.detailFloatingPillBtn, styles.detailFloatingCirclePill, isDark && { backgroundColor: 'rgba(30, 41, 59, 0.95)', borderColor: colors.hairline }]}
                 activeOpacity={0.7}
                 onPress={() => {
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                   setIsDetailMenuOpen(true);
                 }}
               >
@@ -4913,8 +4836,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       ? getUiExt(locale).closedEventCancelled
                       : isEnded
                       ? getUiExt(locale).closedEventEnded
-                      : isHappeningNow
-                      ? getUiExt(locale).open
                       : getUiExt(locale).open}
                   </Text>
                 </View>
@@ -4960,7 +4881,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       key={status}
                       active={selectedAttendeeTab === status}
                       onPress={() => {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setSelectedAttendeeTab(status);
                       }}
                     >
@@ -5273,200 +5194,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     if (calendarTab !== 'upcoming' && !isSearchActive) {
       return { groupedScheduleByDate: [], hasMorePast: false, hasMoreFuture: false };
     }
-
-    const now = new Date();
-    const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
-
-
-    const query = debouncedSearchQuery.trim().toLowerCase();
-
-    interface OccItem {
-      dateObj: Date;
-      dateKey: string;
-      dateLabel: string;
-      isPast: boolean;
-      isToday: boolean;
-      isFuture: boolean;
-      event: CalendarEventEntity;
-      instanceId: string;
-    }
-
-    const pastOccurrences: OccItem[] = [];
-    const upcomingOccurrences: OccItem[] = [];
-
-    const formatHeaderDate = (d: Date) => {
-      if (locale === 'en') {
-        return d.toLocaleDateString('en-US', {
-          weekday: 'long',
-          month: 'long',
-          day: 'numeric',
-          year: 'numeric',
-        });
-      }
-      const rawWeekday = d.toLocaleDateString('vi-VN', { weekday: 'long' });
-      const weekday = rawWeekday
-        .split(' ')
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' ');
-      const day = d.getDate();
-      const monthNum = d.getMonth() + 1;
-      const yearNum = d.getFullYear();
-      return `${weekday}, ngày ${day} tháng ${monthNum} năm ${yearNum}`;
-    };
-
-    const addRawOccurrence = (d: Date, ev: CalendarEventEntity) => {
-      const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const gDateOnly = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-      const isToday = gDateOnly === todayDateOnly;
-      const isPast = gDateOnly < todayDateOnly;
-      const isFuture = gDateOnly > todayDateOnly;
-      const instanceId = (ev as any).occurrenceInstanceId || `${ev.id}-${dateKey}`;
-
-      const entry: OccItem = {
-        dateObj: d,
-        dateKey,
-        dateLabel: formatHeaderDate(d),
-        isPast,
-        isToday,
-        isFuture,
-        event: ev,
-        instanceId,
-      };
-
-      if (isPast) {
-        pastOccurrences.push(entry);
-      } else {
-        upcomingOccurrences.push(entry);
-      }
-    };
-
     const baseList = allSearchEvents.length > 0 ? allSearchEvents : events;
-    const filtered = query
-      ? baseList.filter(
-          (ev) =>
-            ev.eventTitle?.toLowerCase().includes(query) ||
-            (ev.location && ev.location.toLowerCase().includes(query)),
-        )
-      : baseList;
-
-    for (const ev of filtered) {
-      const { recurrenceConfig } = parseEventRecurrence(ev.description);
-      const hasStages = Boolean(recurrenceConfig?.stages && recurrenceConfig.stages.length > 0);
-      const isRecurring = Boolean(recurrenceConfig && (recurrenceConfig.frequency !== 'none' || hasStages));
-
-      const masterStartTime = (ev as any).masterStartTime || ev.startTime;
-      const masterEndTime = (ev as any).masterEndTime !== undefined ? (ev as any).masterEndTime : ev.endTime;
-      const evStart = new Date(masterStartTime);
-      const evEnd = masterEndTime ? new Date(masterEndTime) : evStart;
-
-      if (!isRecurring) {
-        const cur = new Date(evStart.getFullYear(), evStart.getMonth(), evStart.getDate());
-        const endLimit = evEnd.getTime() >= evStart.getTime()
-          ? new Date(evEnd.getFullYear(), evEnd.getMonth(), evEnd.getDate())
-          : cur;
-        while (cur.getTime() <= endLimit.getTime()) {
-          const occ: CalendarEventEntity = {
-            ...ev,
-            masterStartTime,
-            masterEndTime,
-            originalOccurrenceDate: evStart,
-            isException: false,
-            isShifted: false,
-          } as any;
-          addRawOccurrence(new Date(cur), occ);
-          cur.setDate(cur.getDate() + 1);
-        }
-      } else {
-        const recStart = new Date(evStart.getFullYear(), evStart.getMonth(), evStart.getDate(), 0, 0, 0, 0);
-        const minPast = new Date(now.getFullYear() - 10, 0, 1, 0, 0, 0, 0);
-        const scanStart = new Date(Math.max(recStart.getTime(), minPast.getTime()));
-        const maxFuture = new Date(now.getFullYear() + 5, 11, 31, 23, 59, 59, 999);
-        const scanEnd = (recurrenceConfig?.endType === 'on_date' && recurrenceConfig.endDate)
-          ? new Date(Math.min(new Date(recurrenceConfig.endDate).getTime(), maxFuture.getTime()))
-          : maxFuture;
-
-        const cur = new Date(scanStart);
-        while (cur.getTime() <= scanEnd.getTime()) {
-          const occEvents = resolveEventOccurrencesForDate(ev, cur, recurrenceConfig);
-          for (const occEvent of occEvents) {
-            addRawOccurrence(new Date(cur), occEvent);
-          }
-          cur.setDate(cur.getDate() + 1);
-        }
-      }
-    }
-
-    // Sort past occurrences ascending by time
-    pastOccurrences.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
-    // Sort upcoming occurrences ascending by time
-    upcomingOccurrences.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
-
-    // Deduplicate
-    const uniquePast: OccItem[] = [];
-    const seenPast = new Set<string>();
-    for (const p of pastOccurrences) {
-      const key = `${p.dateKey}-${p.instanceId}`;
-      if (!seenPast.has(key)) {
-        seenPast.add(key);
-        uniquePast.push(p);
-      }
-    }
-
-    const uniqueUpcoming: OccItem[] = [];
-    const seenUpcoming = new Set<string>();
-    for (const u of upcomingOccurrences) {
-      const key = `${u.dateKey}-${u.instanceId}`;
-      if (!seenUpcoming.has(key)) {
-        seenUpcoming.add(key);
-        uniqueUpcoming.push(u);
-      }
-    }
-
-    // Slice 5 past + 15 upcoming (or all if active search query)
-    const isSearching = Boolean(query);
-    const visiblePast = isSearching ? uniquePast : uniquePast.slice(-schedulePastLimit);
-    const visibleUpcoming = isSearching ? uniqueUpcoming : uniqueUpcoming.slice(0, scheduleFutureLimit);
-    const hasMorePast = isSearching ? false : uniquePast.length > schedulePastLimit;
-    const hasMoreFuture = isSearching ? false : uniqueUpcoming.length > scheduleFutureLimit;
-    const allVisible = [...visiblePast, ...visibleUpcoming];
-
-    // Group items into date sections
-    const map = new Map<
-      string,
-      {
-        dateObj: Date;
-        dateKey: string;
-        dateLabel: string;
-        isPast: boolean;
-        isToday: boolean;
-        isFuture: boolean;
-        list: CalendarEventEntity[];
-      }
-    >();
-
-    for (const item of allVisible) {
-      if (!map.has(item.dateKey)) {
-        map.set(item.dateKey, {
-          dateObj: item.dateObj,
-          dateKey: item.dateKey,
-          dateLabel: item.dateLabel,
-          isPast: item.isPast,
-          isToday: item.isToday,
-          isFuture: item.isFuture,
-          list: [],
-        });
-      }
-      map.get(item.dateKey)!.list.push(item.event);
-    }
-
-    const grouped = Array.from(map.values()).sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
-
-    return {
-      groupedScheduleByDate: grouped,
-      hasMorePast,
-      hasMoreFuture,
-    };
+    return buildGroupedSchedule({
+      items: baseList.map((event) => ({ event })),
+      searchQuery: debouncedSearchQuery,
+      schedulePastLimit,
+      scheduleFutureLimit,
+      locale,
+    });
   }, [calendarTab, isSearchActive, allSearchEvents, events, debouncedSearchQuery, schedulePastLimit, scheduleFutureLimit, locale]);
 
   const currentTargetDateKey = useMemo(() => {
@@ -5511,7 +5246,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
   const handleScheduleCardRsvp = useCallback(
     async (ev: CalendarEventEntity, status: EventRsvpStatus, occDate?: Date) => {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       const { recurrenceConfig: rec } = parseEventRecurrence(ev.description);
       const isRecurring = Boolean(rec && rec.frequency !== 'none');
       if (isRecurring) {
@@ -5556,7 +5291,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         await respondCalendarEventRsvpApi(circleId, ev.id, { status });
       } catch (err: any) {
         Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotUpdateVote));
-        loadAllSearchEvents();
+        void loadAllSearchEvents();
       }
     },
     [circleId, user, loadAllSearchEvents],
@@ -5581,7 +5316,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           onBack={() => {
             if (isYearView) {
               setIsYearView(false);
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
             } else {
               onBack?.();
             }
@@ -5645,7 +5380,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     animated: true,
                   });
                 }
-                Haptics.selectionAsync();
+                void Haptics.selectionAsync();
               }}
               accessibilityLabel={t.collab.today}
             >
@@ -5757,7 +5492,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         onConfirm={(selectedId) => {
           setCalendarTab(selectedId as 'month' | 'upcoming');
           setIsViewModeModalOpen(false);
-          Haptics.selectionAsync();
+          void Haptics.selectionAsync();
         }}
       />
     );
@@ -6088,7 +5823,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       setCurrentDate(new Date(selectedYear, selectedMonth - 1, 1));
       setIsYearView(false);
       setTimeout(() => scrollToMonth(selectedYear, selectedMonth, false), 80);
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
     },
     [scrollToMonth],
   );
@@ -6175,7 +5910,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 activeOpacity={0.7}
                 onPress={() => {
                   setIsYearView(true);
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                 }}
               >
                 <Text style={styles.appleYearBtnText}>{year}</Text>
@@ -6291,7 +6026,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       ]}
                       activeOpacity={0.7}
                       onPress={() => {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setDetailOccurrenceDate(new Date(selectedDate));
                         setDetailEvent(ev);
                       }}
@@ -6394,7 +6129,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       return;
                     }
                   }
-                  handleCreateOrUpdateEvent('all');
+                  void handleCreateOrUpdateEvent('all');
                 }}
                 disabled={isSubmitting}
                 style={styles.appleNavBtn}
@@ -6598,7 +6333,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   onPress={() => {
                     closeAllPickers();
                     setIsRepeatModalOpen(true);
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                   }}
                   activeOpacity={0.7}
                 >
@@ -6649,7 +6384,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                             isEndRepeatPickerOpen && styles.applePillActive,
                           ]}
                           onPress={() => {
-                            Haptics.selectionAsync();
+                            void Haptics.selectionAsync();
                             const baseD = recurrenceConfig.endDate || startDate;
                             setEndRepeatPickerMonthDate(
                               new Date(
@@ -6679,7 +6414,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           <TouchableOpacity
                             style={{ padding: 4 }}
                             onPress={() => {
-                              Haptics.selectionAsync();
+                              void Haptics.selectionAsync();
                               setIsRecurrenceModified(true);
                               setRecurrenceConfig((prev) => ({
                                 ...prev,
@@ -6709,7 +6444,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   onPress={() => {
                     closeAllPickers();
                     setIsReminderModalOpen(true);
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                   }}
                   activeOpacity={0.7}
                 >
@@ -6782,7 +6517,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                             idx < repeatOptions.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
                           ]}
                           onPress={() => {
-                            Haptics.selectionAsync();
+                            void Haptics.selectionAsync();
                             setIsRepeatModalOpen(false);
 
                             if (item.value === 'custom') {
@@ -6901,7 +6636,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           ]}
                           onPress={() => {
                             setReminderMinutes(item.value);
-                            Haptics.selectionAsync();
+                            void Haptics.selectionAsync();
                             setIsReminderModalOpen(false);
                           }}
                           activeOpacity={0.6}
@@ -10368,3 +10103,10 @@ appleYearBtn: {
     color: CircleColors.dark.subtle,
   },
 });
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
+}

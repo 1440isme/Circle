@@ -214,7 +214,7 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
           };
         },
       );
-      queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
     };
 
     const handleUnpin = (payload: { messageId: string }) => {
@@ -233,7 +233,7 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
           };
         },
       );
-      queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
     };
 
     const handleUserRead = (payload: {
@@ -678,7 +678,7 @@ export function usePinMessageMutation(channelId: string | null) {
           };
         },
       );
-      queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
     },
   });
 }
@@ -982,7 +982,7 @@ export function useClearChatMutation(channelId: string) {
           pageParams: [undefined],
         }),
       );
-      queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
     },
   });
 }

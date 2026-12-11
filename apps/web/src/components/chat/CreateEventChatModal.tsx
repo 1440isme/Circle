@@ -183,7 +183,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
     }
 
     let start = new Date(startTime);
-    if (isNaN(start.getTime())) {
+    if (Number.isNaN(start.getTime())) {
       setSubmitError(t.collab.calendarStartInvalidError);
       return;
     }
@@ -204,7 +204,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
         setSubmitError(t.collab.eventMustBeFutureError);
         return;
       }
-      if (!endTime || isNaN(end.getTime())) {
+      if (!endTime || Number.isNaN(end.getTime())) {
         setSubmitError(t.collab.calendarEndInvalidError);
         return;
       }
@@ -218,7 +218,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
 
     let reminderIso: string | undefined = undefined;
     if (reminderMinutes && reminderMinutes !== 'none') {
-      const mins = parseInt(reminderMinutes, 10);
+      const mins = Number.parseInt(reminderMinutes, 10);
       reminderIso = new Date(start.getTime() - mins * 60 * 1000).toISOString();
     }
 
@@ -248,7 +248,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
   if (!isOpen || !mounted) return null;
 
   return createPortal(
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && !isSubmitting && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
     >
@@ -499,9 +499,9 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
 
           {/* 4. Cấu hình Lặp lại (Repeat) */}
           <div>
-            <label className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
+            <span className="block text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text mb-1.5">
               Lặp lại
-            </label>
+            </span>
             <div className="space-y-2">
               <div ref={repeatDropdownRef} className="relative">
                 <button

@@ -665,7 +665,7 @@ export class CircleToolsController {
     const data = await this.toolsService.getUpcomingCalendarEvents(
       circleId,
       userId,
-      limit ? parseInt(limit, 10) : 20,
+      limit ? Number.parseInt(limit, 10) : 20,
     );
     return {
       success: true,
@@ -683,8 +683,8 @@ export class CircleToolsController {
     @Query('month') month?: string,
     @Query('year') year?: string,
   ): Promise<ApiResponse<any>> {
-    const monthNum = month ? parseInt(month, 10) : undefined;
-    const yearNum = year ? parseInt(year, 10) : undefined;
+    const monthNum = month ? Number.parseInt(month, 10) : undefined;
+    const yearNum = year ? Number.parseInt(year, 10) : undefined;
     const data = await this.toolsService.getCalendarEvents(circleId, userId, monthNum, yearNum);
     return {
       success: true,
@@ -827,8 +827,8 @@ export class CircleToolsController {
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ): Promise<ApiResponse<any>> {
-    const parsedLimit = limit ? parseInt(limit, 10) : undefined;
-    const parsedOffset = offset ? parseInt(offset, 10) : undefined;
+    const parsedLimit = limit ? Number.parseInt(limit, 10) : undefined;
+    const parsedOffset = offset ? Number.parseInt(offset, 10) : undefined;
     const pagination = Number.isFinite(parsedLimit) || Number.isFinite(parsedOffset)
       ? {
           limit: Number.isFinite(parsedLimit) ? parsedLimit : undefined,

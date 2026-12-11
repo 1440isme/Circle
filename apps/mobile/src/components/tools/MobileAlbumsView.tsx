@@ -765,7 +765,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           setIsSelectionMode(false);
           setSelectedPhotoIds(new Set());
           setSelectedAlbum(null);
-          loadAlbums();
+          void loadAlbums();
           return true;
         });
       } else {
@@ -1015,7 +1015,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       setAlbumTitle('');
       setIsCreateModalOpen(false);
       showNotice(t.collab.albumCreatedSuccess || (getUiExt(locale).newAlbumCreated), 'success');
-      loadAlbums();
+      void loadAlbums();
     } catch (err: any) {
       setFormError(err?.message || t.collab.createAlbumError);
     } finally {
@@ -1039,7 +1039,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       setSelectedAlbum((prev) => (prev ? { ...prev, albumTitle: trimmed } : null));
       setIsRenameModalOpen(false);
       showNotice(t.collab.editAlbumSave || (getUiExt(locale).changesSaved), 'success');
-      loadAlbums();
+      void loadAlbums();
     } catch (err: any) {
       showNotice(err?.message || (t.collab.renameAlbumError || (getUiExt(locale).couldNotRenameAlbum)), 'error');
     }
@@ -1055,7 +1055,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       setSelectedAlbum(null);
       setIsConfirmingDeleteAlbum(false);
       showNotice(t.common.deleteSuccess || (getUiExt(locale).albumDeleted), 'success');
-      loadAlbums();
+      void loadAlbums();
     } catch (err: any) {
       showNotice(err?.message || t.collab.deleteAlbumError, 'error');
     } finally {
@@ -1111,7 +1111,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     setIsUploading(false);
     setUploadProgress(null);
     await loadAlbumDetail(targetAlbumId);
-    loadAlbums();
+    void loadAlbums();
     if (failed.length === 0) {
       showNotice(t.collab.albumUploadSuccess || (getUiExt(locale).photosAddedToAlbum), 'success');
     }
@@ -1243,7 +1243,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   };
 
   const handleToggleSelectPhoto = (photoId: string) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setSelectedPhotoIds((prev) => {
       const next = new Set(prev);
       if (next.has(photoId)) next.delete(photoId);
@@ -1315,7 +1315,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
 
   // Visual Image Search (ScanSearch icon) -> thông báo tính năng đang được hoàn thiện luôn
   const handleImageSearch = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     showNotice(t.collab.imageSearchComingSoon || (getUiExt(locale).imageSearchIsComingSoon), 'success');
   };
 
@@ -1325,7 +1325,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       showNotice(t.common.error, 'error');
       return;
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     showNotice(t.collab.copyLinkSuccess);
   };
 
@@ -1426,6 +1426,115 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   };
 
   // Render Calendar Sub-component for Filter Modals
+  const renderSplitFilterHeader = (onClose: () => void, onReset: () => void) => (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingTop: 16,
+        paddingBottom: 12,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colors.hairline,
+      }}
+    >
+      <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
+        {t.common.filter || getUiExt(locale).filter}
+      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <TouchableOpacity onPress={onReset}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>
+            {t.collab.resetFilter || getUiExt(locale).reset}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <X size={18} color={colors.subtle} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const renderSplitFilterSidebar = <TKey extends string>(
+    tabs: { key: TKey; label: string; icon: React.ComponentType<{ size?: number; color?: string }>; hasFilter: boolean }[],
+    activeKey: TKey,
+    onSelect: (key: TKey) => void,
+  ) => (
+    <View
+      style={{
+        width: 105,
+        backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : colors.canvas,
+        borderRightWidth: StyleSheet.hairlineWidth,
+        borderRightColor: colors.hairline,
+        paddingVertical: 8,
+      }}
+    >
+      {tabs.map((tab) => {
+        const isActive = activeKey === tab.key;
+        const IconComp = tab.icon;
+        return (
+          <TouchableOpacity
+            key={tab.key}
+            onPress={() => onSelect(tab.key)}
+            activeOpacity={0.7}
+            style={{
+              paddingVertical: 14,
+              paddingHorizontal: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: isActive ? colors.surface : 'transparent',
+              borderLeftWidth: 3,
+              borderLeftColor: isActive ? colors.primary : 'transparent',
+              gap: 7,
+            }}
+          >
+            <IconComp size={15} color={isActive ? colors.primary : colors.subtle} />
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: isActive ? '700' : '500',
+                color: isActive ? colors.primary : colors.text,
+                flex: 1,
+              }}
+              numberOfLines={1}
+            >
+              {tab.label}
+            </Text>
+            {tab.hasFilter && (
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary }} />
+            )}
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
+  const renderSenderSearchInput = (value: string, onChange: (text: string) => void) => (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.canvas,
+        borderRadius: 10,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.hairline,
+        paddingHorizontal: 8,
+        height: 34,
+        marginBottom: 8,
+        gap: 6,
+      }}
+    >
+      <Search size={13} color={colors.subtle} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={t.collab.searchSendersPlaceholder}
+        placeholderTextColor={colors.subtle}
+        style={{ flex: 1, fontSize: 12, color: colors.text, paddingVertical: 0 }}
+      />
+    </View>
+  );
+
   const renderCalendarPicker = (
     dFrom: string,
     setDFrom: (s: string) => void,
@@ -1683,7 +1792,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               setIsSelectionMode(false);
               setSelectedPhotoIds(new Set());
               setSelectedAlbum(null);
-              loadAlbums();
+              void loadAlbums();
             }}
           >
             {/* ScanSearch Icon: Tìm kiếm bằng hình ảnh trong album */}
@@ -2079,107 +2188,28 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                 },
               ]}
             >
-              {/* Header */}
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingHorizontal: 16,
-                  paddingTop: 16,
-                  paddingBottom: 12,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderBottomColor: colors.hairline,
-                }}
-              >
-                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-                  {t.common.filter || (getUiExt(locale).filter)}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                  <TouchableOpacity onPress={handleResetAlbumFilters}>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>
-                      {t.collab.resetFilter || (getUiExt(locale).reset)}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setIsAlbumFilterModalOpen(false)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <X size={18} color={colors.subtle} />
-                  </TouchableOpacity>
-                </View>
-              </View>
+              {renderSplitFilterHeader(() => setIsAlbumFilterModalOpen(false), handleResetAlbumFilters)}
 
               {/* Split Body */}
               <View style={{ flexDirection: 'row', minHeight: 330, maxHeight: 420 }}>
-                {/* Left Sidebar Tabs */}
-                <View
-                  style={{
-                    width: 105,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : colors.canvas,
-                    borderRightWidth: StyleSheet.hairlineWidth,
-                    borderRightColor: colors.hairline,
-                    paddingVertical: 8,
-                  }}
-                >
-                  {[
+                {renderSplitFilterSidebar(
+                  [
                     {
                       key: 'date' as const,
-                      label: t.collab.filterDateBtn || (getUiExt(locale).dateSent),
+                      label: t.collab.filterDateBtn || getUiExt(locale).dateSent,
                       icon: Calendar,
                       hasFilter: Boolean(albumDraftFrom || albumDraftTo),
                     },
                     {
                       key: 'sender' as const,
-                      label: t.collab.filterBySender || (getUiExt(locale).sender),
+                      label: t.collab.filterBySender || getUiExt(locale).sender,
                       icon: User,
                       hasFilter: draftAlbumSenderId !== 'ALL',
                     },
-                  ].map((tab) => {
-                    const isActive = albumFilterTab === tab.key;
-                    const IconComp = tab.icon;
-                    return (
-                      <TouchableOpacity
-                        key={tab.key}
-                        onPress={() => setAlbumFilterTab(tab.key)}
-                        activeOpacity={0.7}
-                        style={{
-                          paddingVertical: 14,
-                          paddingHorizontal: 10,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          backgroundColor: isActive ? colors.surface : 'transparent',
-                          borderLeftWidth: 3,
-                          borderLeftColor: isActive ? colors.primary : 'transparent',
-                          gap: 7,
-                        }}
-                      >
-                        <IconComp size={15} color={isActive ? colors.primary : colors.subtle} />
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: isActive ? '700' : '500',
-                            color: isActive ? colors.primary : colors.text,
-                            flex: 1,
-                          }}
-                          numberOfLines={1}
-                        >
-                          {tab.label}
-                        </Text>
-                        {tab.hasFilter && (
-                          <View
-                            style={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: 3,
-                              backgroundColor: colors.primary,
-                            }}
-                          />
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                  ],
+                  albumFilterTab,
+                  setAlbumFilterTab,
+                )}
 
                 {/* Right Content Pane */}
                 <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 10 }}>
@@ -2207,30 +2237,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                         {t.collab.filterBySender}
                       </Text>
 
-                      {/* Search Sender */}
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          backgroundColor: colors.canvas,
-                          borderRadius: 10,
-                          borderWidth: StyleSheet.hairlineWidth,
-                          borderColor: colors.hairline,
-                          paddingHorizontal: 8,
-                          height: 34,
-                          marginBottom: 8,
-                          gap: 6,
-                        }}
-                      >
-                        <Search size={13} color={colors.subtle} />
-                        <TextInput
-                          value={albumSenderSearchQuery}
-                          onChangeText={setAlbumSenderSearchQuery}
-                          placeholder={t.collab.searchSendersPlaceholder}
-                          placeholderTextColor={colors.subtle}
-                          style={{ flex: 1, fontSize: 12, color: colors.text, paddingVertical: 0 }}
-                        />
-                      </View>
+                      {renderSenderSearchInput(albumSenderSearchQuery, setAlbumSenderSearchQuery)}
 
                       {/* ALL Option */}
                       <TouchableOpacity
@@ -2921,59 +2928,21 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               },
             ]}
           >
-            {/* Header */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingHorizontal: 16,
-                paddingTop: 16,
-                paddingBottom: 12,
-                borderBottomWidth: StyleSheet.hairlineWidth,
-                borderBottomColor: colors.hairline,
-              }}
-            >
-              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-                {t.common.filter || (getUiExt(locale).filter)}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                <TouchableOpacity onPress={handleResetUnifiedFilters}>
-                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>
-                    {t.collab.resetFilter || (getUiExt(locale).reset)}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setIsUnifiedFilterModalOpen(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <X size={18} color={colors.subtle} />
-                </TouchableOpacity>
-              </View>
-            </View>
+            {renderSplitFilterHeader(() => setIsUnifiedFilterModalOpen(false), handleResetUnifiedFilters)}
 
             {/* Split Body */}
             <View style={{ flexDirection: 'row', minHeight: 330, maxHeight: 420 }}>
-              {/* Left Sidebar Tabs */}
-              <View
-                style={{
-                  width: 105,
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : colors.canvas,
-                  borderRightWidth: StyleSheet.hairlineWidth,
-                  borderRightColor: colors.hairline,
-                  paddingVertical: 8,
-                }}
-              >
-                {[
+              {renderSplitFilterSidebar(
+                [
                   {
                     key: 'date' as const,
-                    label: t.collab.filterDateBtn || (getUiExt(locale).dateSent),
+                    label: t.collab.filterDateBtn || getUiExt(locale).dateSent,
                     icon: Calendar,
                     hasFilter: Boolean(draftFrom || draftTo),
                   },
                   {
                     key: 'sender' as const,
-                    label: t.collab.filterBySender || (getUiExt(locale).sender),
+                    label: t.collab.filterBySender || getUiExt(locale).sender,
                     icon: User,
                     hasFilter: draftSenderId !== 'ALL',
                   },
@@ -2981,57 +2950,16 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                     ? [
                         {
                           key: 'fileType' as const,
-                          label: t.collab.filterFileType || (getUiExt(locale).fileType),
+                          label: t.collab.filterFileType || getUiExt(locale).fileType,
                           icon: FileText,
                           hasFilter: draftFileType !== 'ALL',
                         },
                       ]
                     : []),
-                ].map((tab) => {
-                  const isActive = unifiedFilterTab === tab.key;
-                  const IconComp = tab.icon;
-                  return (
-                    <TouchableOpacity
-                      key={tab.key}
-                      onPress={() => setUnifiedFilterTab(tab.key)}
-                      activeOpacity={0.7}
-                      style={{
-                        paddingVertical: 14,
-                        paddingHorizontal: 10,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        backgroundColor: isActive ? colors.surface : 'transparent',
-                        borderLeftWidth: 3,
-                        borderLeftColor: isActive ? colors.primary : 'transparent',
-                        gap: 7,
-                      }}
-                    >
-                      <IconComp size={15} color={isActive ? colors.primary : colors.subtle} />
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          fontWeight: isActive ? '700' : '500',
-                          color: isActive ? colors.primary : colors.text,
-                          flex: 1,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {tab.label}
-                      </Text>
-                      {tab.hasFilter && (
-                        <View
-                          style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: 3,
-                            backgroundColor: colors.primary,
-                          }}
-                        />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                ],
+                unifiedFilterTab,
+                setUnifiedFilterTab,
+              )}
 
               {/* Right Content Pane */}
               <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 10 }}>
@@ -3059,30 +2987,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                       {t.collab.filterBySender}
                     </Text>
 
-                    {/* Search Sender */}
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        backgroundColor: colors.canvas,
-                        borderRadius: 10,
-                        borderWidth: StyleSheet.hairlineWidth,
-                        borderColor: colors.hairline,
-                        paddingHorizontal: 8,
-                        height: 34,
-                        marginBottom: 8,
-                        gap: 6,
-                      }}
-                    >
-                      <Search size={13} color={colors.subtle} />
-                      <TextInput
-                        value={senderSearchQuery}
-                        onChangeText={setSenderSearchQuery}
-                        placeholder={t.collab.searchSendersPlaceholder}
-                        placeholderTextColor={colors.subtle}
-                        style={{ flex: 1, fontSize: 12, color: colors.text, paddingVertical: 0 }}
-                      />
-                    </View>
+                    {renderSenderSearchInput(senderSearchQuery, setSenderSearchQuery)}
 
                     {/* ALL Option */}
                     <TouchableOpacity

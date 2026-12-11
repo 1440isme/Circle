@@ -85,7 +85,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   }, [circleId]);
 
   useEffect(() => {
-    fetchUpcoming();
+    void fetchUpcoming();
   }, [fetchUpcoming]);
 
   // Realtime Socket listener
@@ -122,7 +122,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
     };
 
     let activeSocket: any = null;
-    getSocket().then((s) => {
+    void getSocket().then((s) => {
       if (!s) return;
       activeSocket = s;
       s.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
@@ -138,7 +138,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   const handleShareToChat = async (eventId: string) => {
     if (sharingEventId) return;
     setSharingEventId(eventId);
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
 
     try {
       await shareCalendarEventToChatApi(circleId, eventId);
@@ -170,7 +170,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   };
 
   const handleRsvp = async (eventId: string, status: EventRsvpStatus) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     const targetEvent = events.find((ev) => ev.id === eventId);
     if (targetEvent && isRecurringCalendarEvent(targetEvent.description)) {
       setPendingRsvp({ event: targetEvent, status });
@@ -192,7 +192,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
           payload: { status, occurrenceDate: occDate },
         }).catch(() => {});
       } else {
-        fetchUpcoming();
+        void fetchUpcoming();
       }
     }
   };
@@ -212,7 +212,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
         occDate: new Date(pending.event.startTime),
       });
     } catch {
-      fetchUpcoming();
+      void fetchUpcoming();
     }
   };
 

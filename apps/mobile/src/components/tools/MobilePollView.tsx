@@ -513,13 +513,13 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     let isMounted = true;
     let sockInstance: any = null;
     const refresh = () => {
-      if (isMounted) loadPolls(true);
+      if (isMounted) void loadPolls(true);
     };
 
     setConfirmAction(null);
-    loadPolls();
+    void loadPolls();
 
-    getMobileSocket().then((sock) => {
+    void getMobileSocket().then((sock) => {
       if (!isMounted || !sock) return;
       sockInstance = sock;
 
@@ -666,9 +666,9 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
         }
       }
       setIsCreateModalOpen(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showNotice(editingPoll ? t.collab.pollUpdatedSuccess : t.collab.pollCreatedSuccess, 'success');
-      loadPolls(true);
+      void loadPolls(true);
     } catch (err: any) {
       setFormError(err?.message || (editingPoll ? t.collab.pollUpdateError : t.collab.createPollError));
     } finally {
@@ -678,7 +678,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
 
   const handleVote = useCallback(async (pollId: string, optionIds: string[]) => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       setIsVoting(true);
       const updated = await votePollApi(circleId, pollId, { optionIds });
       setPolls((current) => current.map((poll) => poll.id === pollId ? updated : poll));
@@ -688,7 +688,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
         return next;
       });
       showNotice(t.collab.pollVoteSubmitted, 'success');
-      loadPolls(true);
+      void loadPolls(true);
     } catch (err: any) {
       if (isNetworkOrOfflineError(err)) {
         void enqueueOfflineMutation({
@@ -756,9 +756,9 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
         await deletePollApi(circleId, pollId);
         showNotice(t.collab.pollDeletedSuccess, 'success');
       }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setConfirmAction(null);
-      loadPolls(true);
+      void loadPolls(true);
     } catch (err: any) {
       showNotice(
         err?.message || (type === 'close' ? t.collab.closePollError : t.collab.deletePollError),
@@ -957,7 +957,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                     key={i}
                     activeOpacity={0.7}
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       if (formError) setFormError(null);
                       setQuestion(tpl.question);
                       setOptions([...tpl.options]);
@@ -1016,7 +1016,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                   disabled={editEnded || editingPoll?.contentLocked}
                   accessibilityLabel={t.collab.pollIsMultipleChoice}
                   onValueChange={(val) => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     setIsMultipleChoice(val);
                   }}
                   trackColor={{ false: colors.wash, true: colors.primary }}
@@ -1041,7 +1041,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
                   disabled={Boolean(editingPoll)}
                   accessibilityLabel={t.collab.pollIsAnonymous}
                   onValueChange={(val) => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     setIsAnonymous(val);
                   }}
                   trackColor={{ false: colors.wash, true: colors.primary }}

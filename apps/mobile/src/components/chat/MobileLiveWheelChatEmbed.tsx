@@ -48,7 +48,7 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
     }
 
     let cleanup: (() => void) | undefined;
-    getSocket().then((socket) => {
+    void getSocket().then((socket) => {
       if (!socket) return;
       const handleStageClosed = (data?: any) => {
         if (!data || !data.circleId || data.circleId === circleId) {

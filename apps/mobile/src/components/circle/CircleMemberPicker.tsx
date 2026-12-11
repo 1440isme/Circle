@@ -1,3 +1,4 @@
+import { circleMemberPickerStyleDefs } from './circle-member-picker.styles';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -52,7 +53,7 @@ export function CircleMemberPicker({
 
   useEffect(() => {
     if (isOpen) {
-      getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
+      void getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
         if (raw) {
           try {
             setRecentUsers(JSON.parse(raw));
@@ -110,7 +111,7 @@ export function CircleMemberPicker({
       onLimitReached?.();
       return;
     }
-    getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
+    void getStorageItem(getRecentSearchesKey(user?.id)).then((raw) => {
       let list: PublicUserEntity[] = [];
       if (raw) {
         try {
@@ -118,7 +119,7 @@ export function CircleMemberPicker({
         } catch {}
       }
       const updated = [targetUser, ...list.filter((u) => u.id !== targetUser.id)].slice(0, 8);
-      setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
+      void setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
       setRecentUsers(updated);
     });
     onChange([...selectedUsers, targetUser]);
@@ -131,12 +132,12 @@ export function CircleMemberPicker({
   const handleRemoveRecent = (userId: string) => {
     const updated = recentUsers.filter((u) => u.id !== userId);
     setRecentUsers(updated);
-    setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
+    void setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));
   };
 
   const handleClearAllRecent = () => {
     setRecentUsers([]);
-    setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify([]));
+    void setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify([]));
   };
 
   return (
@@ -373,120 +374,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  friendSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  counterBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  counterText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 42,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-    height: '100%',
-  },
-  emptyFriendsBox: {
-    padding: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  emptyFriendsText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  friendListContainer: {
-    gap: 8,
-  },
-  friendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  friendLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  friendInfo: {
-    flex: 1,
-  },
-  friendName: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  friendHandle: {
-    fontSize: 11,
-    fontWeight: '600',
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-    marginTop: 1,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  selectedChipsScroll: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 2,
-  },
-  selectedChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  selectedChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  recentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    paddingTop: 2,
-  },
-  recentHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  recentHeaderText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  recentClearText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  removeRecentBtn: {
-    padding: 4,
-  },
+  ...circleMemberPickerStyleDefs,
 });

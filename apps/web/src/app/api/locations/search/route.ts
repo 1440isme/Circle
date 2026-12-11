@@ -109,8 +109,8 @@ export async function GET(req: NextRequest) {
           nData.map((item: any) => ({
             name: item.name || item.display_name?.split(',')?.[0] || q,
             display_name: item.display_name || item.name || q,
-            lat: parseFloat(item.lat),
-            lon: parseFloat(item.lon),
+            lat: Number.parseFloat(item.lat),
+            lon: Number.parseFloat(item.lon),
           }))
         );
       }

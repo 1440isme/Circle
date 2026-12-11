@@ -77,7 +77,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
     confirmVariant === 'danger' || isCurrentDanger ? 'danger' : 'default';
 
   return (
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && !isLoading && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
     >
@@ -122,10 +122,11 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
             {options.map((option) => {
               const isSelected = selectedId === option.id;
               const isDanger = option.variant === 'danger';
+              const optionInputId = `action-choice-${option.id}`;
               return (
                 <label
                   key={option.id}
-                  onClick={() => !isLoading && setSelectedId(option.id)}
+                  htmlFor={optionInputId}
                   className={`flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition-all ${
                     isSelected
                       ? isDanger
@@ -135,6 +136,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
                   }`}
                 >
                   <input
+                    id={optionInputId}
                     type="radio"
                     name="actionChoice"
                     value={option.id}

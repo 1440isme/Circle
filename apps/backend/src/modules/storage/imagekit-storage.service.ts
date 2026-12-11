@@ -76,7 +76,7 @@ export class ImageKitStorageService {
 
   constructor(config: ConfigService, private readonly prisma: PrismaService) {
     this.enabled = config.get('IMAGEKIT_CIRCLE_ATTACHMENTS_ENABLED') === 'true';
-    this.endpoint = config.get<string>('IMAGEKIT_URL_ENDPOINT', '').trim().replace(/\/+$/, '');
+    this.endpoint = __stripEdgeChars(config.get<string>('IMAGEKIT_URL_ENDPOINT', '').trim(), '/');
     this.privateKey = config.get<string>('IMAGEKIT_PRIVATE_KEY', '').trim();
     if (this.enabled && (!/^https:\/\/ik\.imagekit\.io\/[\w-]+$/.test(this.endpoint) ||
       !this.privateKey.startsWith('private_'))) {
@@ -604,4 +604,11 @@ export class ImageKitStorageService {
     const signature = createHmac('sha1', this.privateKey).update(path + expiry).digest('hex');
     return `${this.endpoint}/${path}?ik-t=${expiry}&ik-s=${signature}`;
   }
+}
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
 }

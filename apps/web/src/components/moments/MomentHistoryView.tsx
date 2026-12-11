@@ -122,7 +122,7 @@ function normalizeMoment(raw: any) {
 
   const rawDate = it.createdAt || it.capturedAt || it.created_at || raw.createdAt || raw.capturedAt;
   const dateObj = rawDate ? new Date(rawDate) : new Date();
-  const validDate = isNaN(dateObj.getTime()) ? new Date() : dateObj;
+  const validDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj;
 
   const { mainUrl, pipUrl, cornerIndex } = parseMomentPhotos(photoUrl);
   const isVideo = isMomentVideoUrl(photoUrl, it.mediaType);
@@ -223,12 +223,12 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       if (month) month.push(moment);
       else momentsByMonth.set(key, [moment]);
     }
-    const sortedMonthKeys = [...momentsByMonth.keys()].sort();
+    const sortedMonthKeys = [...momentsByMonth.keys()].sort((a, b) => a.localeCompare(b));
 
     return sortedMonthKeys.map((key) => {
       const [yStr, mStr] = key.split('-');
-      const year = parseInt(yStr!, 10);
-      const month = parseInt(mStr!, 10);
+      const year = Number.parseInt(yStr!, 10);
+      const month = Number.parseInt(mStr!, 10);
       const label = t.moments.monthYearFormat
         .replace('{month}', String(month))
         .replace('{year}', String(year));
@@ -339,7 +339,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
       calendar.scrollTop = calendar.scrollHeight;
 
       const todayCell = calendar.querySelector('[aria-current="date"]');
-      const topPadding = parseFloat(getComputedStyle(calendar).paddingTop);
+      const topPadding = Number.parseFloat(getComputedStyle(calendar).paddingTop);
       const visibleTop = calendar.getBoundingClientRect().top + topPadding;
       if (todayCell && todayCell.getBoundingClientRect().top < visibleTop) {
         calendar.scrollTop -= visibleTop - todayCell.getBoundingClientRect().top;

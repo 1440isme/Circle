@@ -81,7 +81,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     };
 
     void fetchPoll();
-    getMobileSocket().then((connectedSocket) => {
+    void getMobileSocket().then((connectedSocket) => {
       if (!isMounted || !connectedSocket) return;
       socket = connectedSocket;
       socket.on('circle:poll-updated', onPollUpdated);
@@ -265,13 +265,13 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     try {
       setNotice(null);
       setIsVoting(true);
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       const updated = await votePollApi(circleId, pollId, { optionIds: ballot });
       setPoll(updated);
       setDraftVotes(null);
     } catch {
       setNotice(t.collab.votePollError);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsVoting(false);
     }
@@ -281,9 +281,9 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     const clean = hex.replace('#', '');
     if (clean.length !== 6 && clean.length !== 3) return isDark;
     const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
-    const r = parseInt(full.slice(0, 2), 16);
-    const g = parseInt(full.slice(2, 4), 16);
-    const b = parseInt(full.slice(4, 6), 16);
+    const r = Number.parseInt(full.slice(0, 2), 16);
+    const g = Number.parseInt(full.slice(2, 4), 16);
+    const b = Number.parseInt(full.slice(4, 6), 16);
     if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return isDark;
     return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
   };
@@ -320,7 +320,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               setIsExpandedLogs(!isExpandedLogs);
             }}
             style={[

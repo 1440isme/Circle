@@ -378,7 +378,7 @@ export default function HomeScreen() {
 
   // Open Circle Workspace: always enters at Home hub per Brief Mục 4.3 & 9
   const handleOpenCircle = (circle: CircleListItem) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setActiveCircle(circle);
     router.push({
       pathname: '/circle/[id]' as any,
@@ -388,7 +388,7 @@ export default function HomeScreen() {
 
   // Open Event context directly in circle calendar
   const handleOpenEventContext = (circleId: string, eventId: string, eventStart?: string) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     const target = myCircles.find((c) => c.id === circleId);
     if (target) {
       setActiveCircle(target);
@@ -406,7 +406,7 @@ export default function HomeScreen() {
   };
 
   const handleOpenActivity = (activity: HomeOpenActivity) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     const circle = myCircles.find((item) => item.id === activity.circleId);
     if (circle) setActiveCircle(circle);
     router.push({
@@ -425,7 +425,7 @@ export default function HomeScreen() {
   };
 
   const onRefresh = async () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     await Promise.allSettled([refetch(), refetchHomeSummary()]);
   };
 
@@ -462,7 +462,7 @@ export default function HomeScreen() {
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               router.push('/notifications' as any);
             }}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -639,7 +639,7 @@ export default function HomeScreen() {
                       key={day.key}
                       activeOpacity={0.75}
                       onPress={() => {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setSelectedEventDateKey(day.key);
                       }}
                       accessibilityRole="button"
@@ -931,7 +931,7 @@ export default function HomeScreen() {
                         activeOpacity={0.7}
                         onPress={(e) => {
                           e.stopPropagation();
-                          Haptics.selectionAsync();
+                          void Haptics.selectionAsync();
                           setActiveCircle(circle);
                           router.push({
                             pathname: '/circle/[id]' as any,
@@ -954,7 +954,7 @@ export default function HomeScreen() {
                         activeOpacity={0.7}
                         onPress={(e) => {
                           e.stopPropagation();
-                          Haptics.selectionAsync();
+                          void Haptics.selectionAsync();
                           setActiveCircle(circle);
                           router.push({
                             pathname: '/circle/[id]' as any,
@@ -977,7 +977,7 @@ export default function HomeScreen() {
                         activeOpacity={0.7}
                         onPress={(e) => {
                           e.stopPropagation();
-                          Haptics.selectionAsync();
+                          void Haptics.selectionAsync();
                           setActiveCircle(circle);
                           router.push({
                             pathname: '/circle/[id]' as any,
