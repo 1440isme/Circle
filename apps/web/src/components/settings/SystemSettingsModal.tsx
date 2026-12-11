@@ -35,7 +35,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { SessionEntity } from '@circle/types';
-import { checkPasswordRequirements, getUiExt } from '@circle/shared';
+import { checkPasswordRequirements, executePasswordUpdate, getUiExt } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
 import {
   useThemeStore,
@@ -156,85 +156,40 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
     }
   };
 
-  const handleSetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPasswordErrorNotice(null);
-    setPasswordSuccessNotice(null);
-
-    if (!passwordReqs.isValid) {
-      setPasswordErrorNotice(t.validation.passwordComplexity);
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordErrorNotice(t.validation.passwordMismatch);
-      return;
-    }
-    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
-      setPasswordErrorNotice(t.auth.passwordOtpRequired);
-      return;
-    }
-
-    try {
-      const res = await setPasswordMutation.mutateAsync({
-        newPassword,
-        confirmPassword,
-        otpCode: passwordOtpCode.trim(),
-      });
-      setPasswordSuccessNotice(res.message || t.auth.setPasswordSuccess);
-      setNewPassword('');
-      setConfirmPassword('');
-      setPasswordOtpCode('');
-      setPasswordOtpSent(false);
-      if (user) setUser({ ...user, hasPassword: true });
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || t.common.error;
-      setPasswordErrorNotice(msg);
-    }
+  const resetPasswordFields = (msg: string, markHasPassword: boolean) => {
+    setPasswordSuccessNotice(msg);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordOtpCode('');
+    setPasswordOtpSent(false);
+    if (markHasPassword && user) setUser({ ...user, hasPassword: true });
   };
 
-  const handleChangePassword = async (e: React.FormEvent) => {
+  const handleSetPassword = (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordErrorNotice(null);
     setPasswordSuccessNotice(null);
+    return executePasswordUpdate({
+      mode: 'set', newPassword, confirmPassword, otpCode: passwordOtpCode, isPasswordComplex: passwordReqs.isValid,
+      messages: { ...t.validation, passwordOtpRequired: t.auth.passwordOtpRequired, successFallback: t.auth.setPasswordSuccess, errorFallback: t.common.error },
+      submit: (p) => setPasswordMutation.mutateAsync({ newPassword: p.newPassword, confirmPassword: p.confirmPassword, otpCode: p.otpCode }),
+      onSuccess: (msg) => resetPasswordFields(msg, true),
+      onError: setPasswordErrorNotice,
+    });
+  };
 
-    if (!currentPassword) {
-      setPasswordErrorNotice(t.validation.currentPasswordRequired);
-      return;
-    }
-    if (!passwordReqs.isValid) {
-      setPasswordErrorNotice(t.validation.passwordComplexity);
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordErrorNotice(t.validation.passwordMismatch);
-      return;
-    }
-    if (newPassword === currentPassword) {
-      setPasswordErrorNotice(t.validation.newPasswordSameAsCurrent);
-      return;
-    }
-    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
-      setPasswordErrorNotice(t.auth.passwordOtpRequired);
-      return;
-    }
-
-    try {
-      const res = await changePasswordMutation.mutateAsync({
-        currentPassword,
-        newPassword,
-        confirmPassword,
-        otpCode: passwordOtpCode.trim(),
-      });
-      setPasswordSuccessNotice(res.message || t.auth.changePasswordSuccess);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setPasswordOtpCode('');
-      setPasswordOtpSent(false);
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || t.auth.currentPasswordIncorrect;
-      setPasswordErrorNotice(msg);
-    }
+  const handleChangePassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordErrorNotice(null);
+    setPasswordSuccessNotice(null);
+    return executePasswordUpdate({
+      mode: 'change', currentPassword, newPassword, confirmPassword, otpCode: passwordOtpCode, isPasswordComplex: passwordReqs.isValid,
+      messages: { ...t.validation, passwordOtpRequired: t.auth.passwordOtpRequired, successFallback: t.auth.changePasswordSuccess, errorFallback: t.auth.currentPasswordIncorrect },
+      submit: (p) => changePasswordMutation.mutateAsync({ currentPassword: p.currentPassword!, newPassword: p.newPassword, confirmPassword: p.confirmPassword, otpCode: p.otpCode }),
+      onSuccess: (msg) => resetPasswordFields(msg, false),
+      onError: setPasswordErrorNotice,
+    });
   };
 
   if (!isOpen) return null;

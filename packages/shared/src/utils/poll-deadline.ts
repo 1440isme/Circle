@@ -35,7 +35,7 @@ export function nextPollDeadlineDelay(
 ): number | null {
   let next = Infinity;
   for (const poll of polls) {
-    const deadline = poll.deadline ? Date.parse(poll.deadline) : NaN;
+    const deadline = poll.deadline ? Date.parse(poll.deadline) : Number.NaN;
     if (!poll.isClosed && deadline > now) next = Math.min(next, deadline);
   }
   return Number.isFinite(next) ? Math.max(0, Math.min(next - Date.now(), 2_147_483_647)) : null;

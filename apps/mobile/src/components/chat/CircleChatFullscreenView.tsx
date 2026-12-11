@@ -2093,7 +2093,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             pageParams: [undefined],
           }),
         );
-        queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
+        void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
       }
     };
 

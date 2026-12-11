@@ -2183,3 +2183,30 @@ export function buildRecurringAllDescription(params: {
   }
   return serializeRecurrence(updatedParentRecurrence, description);
 }
+
+export function applyRecurrenceFrequencyPreset(
+  prev: RecurrenceConfig,
+  freq: RecurrenceFrequency,
+  startTime?: string | Date | null,
+  endTime?: string | Date | null,
+): RecurrenceConfig {
+  if (freq === 'none') {
+    return { ...prev, frequency: 'none', isCustom: false };
+  }
+  const sDate = startTime ? new Date(startTime) : new Date();
+  const eDate = endTime ? new Date(endTime) : sDate;
+  return {
+    ...prev,
+    frequency: freq,
+    interval: 1,
+    weeklyDays: getDefaultWeeklyDays(sDate, eDate),
+    monthlyType: 'day_of_month',
+    monthlyDay: sDate.getDate(),
+    monthlyNthWeekday: getWeekdayNumber(sDate),
+    monthlyNthOrder: getNthOrderFromDate(sDate),
+    yearlyType: 'specific_date',
+    yearlyDay: sDate.getDate(),
+    yearlyMonth: sDate.getMonth() + 1,
+    isCustom: false,
+  };
+}

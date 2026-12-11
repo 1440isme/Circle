@@ -878,7 +878,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
       if (itemMonth !== (currentDate.getMonth() + 1) || itemYear !== currentDate.getFullYear()) {
         setCurrentDate(new Date(itemYear, itemMonth - 1, 1));
       }
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
     },
     [currentDate],
   );
@@ -1017,7 +1017,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
 
   const handleCloseSearch = useCallback(() => {
     Keyboard.dismiss();
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     Animated.timing(searchSlideAnim, {
       toValue: -20,
       duration: 150,
@@ -1054,7 +1054,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
 
   useEffect(() => {
     if (circleId) {
-      loadAllSearchEvents();
+      void loadAllSearchEvents();
     }
   }, [circleId, loadAllSearchEvents]);
 
@@ -2292,12 +2292,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   };
 
   const handlePickerPrev = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setPickerMonthDate(new Date(pickerYear, pickerMonth - 2, 1));
   };
 
   const handlePickerNext = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setPickerMonthDate(new Date(pickerYear, pickerMonth, 1));
   };
 
@@ -2479,7 +2479,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       onPress={() => {
                         pickerYearScrollRef.current?.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: true });
                         setPickerMonthDate(new Date(y, pickerMonth - 1, 1));
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                       }}
                     >
                       <Text style={[styles.wheelItemText, isDark && { color: colors.subtle }, isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }]]}>
@@ -2672,7 +2672,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   };
 
   const handleEndRepeatPickerNext = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setEndRepeatPickerMonthDate(
       new Date(endRepeatPickerYear, endRepeatPickerMonth, 1),
     );
@@ -2776,7 +2776,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           animated: true,
                         });
                         setEndRepeatPickerMonthDate(new Date(endRepeatPickerYear, idx, 1));
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                       }}
                     >
                       <Text
@@ -2830,7 +2830,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         setEndRepeatPickerMonthDate(
                           new Date(y, endRepeatPickerMonth - 1, 1),
                         );
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                       }}
                     >
                       <Text
@@ -3075,7 +3075,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 <TouchableOpacity
                   style={styles.appleStepperPlusBtn}
                   onPress={() => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     setCustomRecConfig((prev) => ({
                       ...prev,
                       interval: Math.min(99, prev.interval + 1),
@@ -3220,7 +3220,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         key={`c-m-day-${d}`}
                         style={styles.appleDayCellContainer}
                         onPress={() => {
-                          Haptics.selectionAsync();
+                          void Haptics.selectionAsync();
                           setCustomRecConfig((prev) => ({
                             ...prev,
                             monthlyDay: d,
@@ -3392,7 +3392,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         styles.appleSegmentBtnActive,
                     ]}
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       setCustomRecConfig((prev) => ({
                         ...prev,
                         yearlyType: 'nth_weekday',
@@ -3465,7 +3465,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           key={`c-yr-day-${d}`}
                           style={styles.appleDayCellContainer}
                           onPress={() => {
-                            Haptics.selectionAsync();
+                            void Haptics.selectionAsync();
                             setCustomRecConfig((prev) => ({
                               ...prev,
                               yearlyDay: d,
@@ -4675,7 +4675,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             style={[styles.detailFloatingPollPillBtn, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline }]}
             activeOpacity={0.85}
             onPress={() => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               setIsDetailPollModalOpen(true);
             }}
           >
@@ -5330,7 +5330,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1));
                 setSelectedDate(now);
                 scrollToYear(now.getFullYear(), true);
-                Haptics.selectionAsync();
+                void Haptics.selectionAsync();
               }}
               accessibilityLabel={t.collab.today}
             >
@@ -5343,7 +5343,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             <MobileUtilityIconButton
               onPress={() => {
                 setIsViewModeModalOpen(true);
-                Haptics.selectionAsync();
+                void Haptics.selectionAsync();
               }}
               accessibilityLabel={calendarTab === 'month' ? t.collab.monthView : t.collab.upcomingView}
             >
@@ -5396,7 +5396,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 setIsYearView(false);
               }
               handleOpenCreateModal();
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
             }}
             accessibilityLabel={t.collab.createEvent}
           >
@@ -5929,7 +5929,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1));
                   setSelectedDate(now);
                   scrollToMonth(now.getFullYear(), now.getMonth() + 1, true);
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                 }}
               >
                 <Text style={[styles.appleMonthTodayBtnText, isDark && styles.appleMonthTodayBtnTextDark]}>

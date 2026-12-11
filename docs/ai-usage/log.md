@@ -10512,7 +10512,7 @@
 - **Developer:** Trương Công Bình
 - **Tool:** Antigravity IDE
 - **Model:** Gemini 4 Neon (Medium)
-- **Related Issue:** #271
+- **Related Issue:** #273
 - **Purpose:** After the first real SonarCloud scan on `develop` (commit `3e269fa`) reported 1 Blocker, 4 Critical, 6 Vulnerabilities, 639 Bugs, 252 Code Smells, and 5.1% duplication, Bình instructed fixing the backlog to meet the HCMUTE Rubric Level 5 static analysis targets (0 Blocker, 0 Critical, 0 Vulnerabilities, Reliability/Security/Maintainability Rating A, Code Duplication <= 3.0%).
 - **Prompt Summary:** Pull the unfinished SonarCloud setup PR, complete the scan workflow, run the first real scan, and fix the reported SonarCloud issues and duplication to reach the target metrics.
 - **Files Affected:**
@@ -10527,5 +10527,30 @@
 - **Official Source Checked:** SonarCloud Web API (`measures/component`, `issues/search`, `duplications/show`), Cloudinary Upload API (`signature_algorithm=sha256`), WAI-ARIA keyboard interaction guidelines.
 - **Security & License Check:** Replaced weak SHA-1 and `Math.random()` calls with SHA-256 and `node:crypto`/`crypto.getRandomValues`; zero secrets leaked.
 - **AI Errors / Hallucinations Found:** Initial `WheelCanvas.tsx` import path used `../../store/language-store` instead of `../../stores/language.store` and `__stripEdgeChars` used TS `!` assertion which broke a CJS regex-stripping test; both caught by local build/test verification and fixed immediately.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0327: Eliminate final 26 SonarCloud issues (0 total open issues) and further reduce duplication
+
+- **Date:** 2026-12-12
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Neon (Medium)
+- **Related Issue:** #273
+- **Purpose:** After PR #272 brought total open SonarCloud issues down from 897 to 26 (0 Blocker, 0 Critical, 0 Vulnerabilities, Security A, Maintainability A, Line Coverage 80.4%), this follow-up resolves the remaining 26 issues (19 `S9383` floating promises, 6 `S7773` `Number.NaN`, 1 `S6853` accessible label) to achieve 0 open issues and A/A/A ratings across the monorepo, while extracting shared `RecurrenceSelectorDropdown`, `applyRecurrenceFrequencyPreset`, `executePasswordUpdate`, and wheel card renderer to cut additional duplication.
+- **Prompt Summary:** Finish clearing the remaining 26 SonarCloud issues and reduce overall duplication further toward <= 3.0%.
+- **Files Affected:**
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`, `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx` (19 `S9383` fixes)
+  - `apps/web/src/components/admin/AdminAuditLogs.tsx`, `apps/web/src/components/admin/AdminWorkspace.tsx`, `apps/backend/src/modules/circle-tools/circle-tools.service.ts`, `packages/shared/src/utils/poll-deadline.ts` (6 `S7773` `Number.NaN` fixes)
+  - `apps/web/src/components/ui/ActionChoiceModal.tsx` (1 `S6853` label fix)
+  - `apps/web/src/components/tools/RecurrenceSelectorDropdown.tsx` (new shared dropdown), `apps/web/src/components/chat/CreateEventChatModal.tsx`, `apps/web/src/components/tools/CircleCalendarView.tsx`, `apps/web/src/components/tools/CircleWheelView.tsx`, `apps/web/src/components/settings/SystemSettingsModal.tsx`, `apps/mobile/src/components/settings/SystemSettingsModal.tsx`, `packages/shared/src/utils/calendar-recurrence.ts`, `packages/shared/src/validators/auth.validator.ts`
+- **AI-Generated Portion:** ~90%.
+- **Human Modifications:** Quality target approval by Trương Công Bình.
+- **Verification Method:** `@circle/types` & `@circle/shared` build + tests, `@circle/web` Next.js production build & ESLint, `@circle/backend` Jest unit tests, `check-agent-map.sh`, `check-secrets.sh --all`.
+- **Official Source Checked:** SonarCloud Web API (`issues/search`, `duplications/show`).
+- **Security & License Check:** Zero secrets leaked; no new third-party dependencies.
+- **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** Pending

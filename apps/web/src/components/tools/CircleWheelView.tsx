@@ -729,173 +729,75 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
                 </div>
               )}
 
-              {/* 2 VÒNG: Hàng trên 2 vòng đặt cạnh nhau */}
-              {wheels.length === 2 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-3xl justify-items-center">
-                  {wheels.map((wheel) => {
-                    const local = wheelsState[wheel.id];
-                    const parsed = parseOptions(local?.optionsText || '');
-                    return (
-                      <div
-                        key={wheel.id}
-                        className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all"
-                      >
-                        {/* Tên vòng quay ghi trên vòng: ấn vào tên mới mở bảng setup */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveWheelId(wheel.id);
-                            setActiveTab(wheel.id);
-                            setIsPanelCollapsed(false);
-                          }}
-                          className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
-                            activeWheelId === wheel.id
-                              ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
-                              : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
-                          }`}
-                          title={wheel.title}
-                        >
-                          <Compass className={`w-3.5 h-3.5 shrink-0 ${activeWheelId === wheel.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'}`} />
-                          <span className="truncate">{wheel.title}</span>
-                        </button>
-
-                        <WheelCanvas
-                          options={parsed}
-                          rotation={local?.rotation || 0}
-                          size={wheelSize}
-                          onClick={() => {
-                            handleSpinSingle(wheel);
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* 3 VÒNG: Hàng trên 2 vòng, Hàng dưới 1 vòng ở giữa */}
-              {wheels.length === 3 && (
-                <div className="flex flex-col items-center gap-8 w-full max-w-3xl">
-                  {/* Top row: 2 wheels */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 w-full justify-items-center">
-                    {wheels.slice(0, 2).map((wheel) => {
-                      const local = wheelsState[wheel.id];
-                      const parsed = parseOptions(local?.optionsText || '');
-                      return (
-                        <div
-                          key={wheel.id}
-                          className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all"
-                        >
-                          {/* Tên vòng quay ghi trên vòng: ấn vào tên mới mở bảng setup */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveWheelId(wheel.id);
-                              setActiveTab(wheel.id);
-                              setIsPanelCollapsed(false);
-                            }}
-                            className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
-                              activeWheelId === wheel.id
-                                ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
-                              : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
-                            }`}
-                            title={wheel.title}
-                          >
-                            <Compass className={`w-3.5 h-3.5 shrink-0 ${activeWheelId === wheel.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'}`} />
-                            <span className="truncate">{wheel.title}</span>
-                          </button>
-
-                          <WheelCanvas
-                            options={parsed}
-                            rotation={local?.rotation || 0}
-                            size={wheelSize}
-                            onClick={() => {
-                              handleSpinSingle(wheel);
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Bottom row: 1 wheel centered */}
-                  {wheels[2] && (
-                    <div className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all">
-                      {/* Tên vòng quay ghi trên vòng: ấn vào tên mới mở bảng setup */}
+              {(() => {
+                const renderWheelCard = (wheel: DecisionWheelEntity) => {
+                  const local = wheelsState[wheel.id];
+                  const parsed = parseOptions(local?.optionsText || '');
+                  return (
+                    <div
+                      key={wheel.id}
+                      className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all"
+                    >
                       <button
                         type="button"
                         onClick={() => {
-                          setActiveWheelId(wheels[2]!.id);
-                          setActiveTab(wheels[2]!.id);
+                          setActiveWheelId(wheel.id);
+                          setActiveTab(wheel.id);
                           setIsPanelCollapsed(false);
                         }}
                         className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
-                          activeWheelId === wheels[2]!.id
+                          activeWheelId === wheel.id
                             ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
                             : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
                         }`}
-                        title={wheels[2]!.title}
+                        title={wheel.title}
                       >
-                        <Compass className={`w-3.5 h-3.5 shrink-0 ${activeWheelId === wheels[2]!.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'}`} />
-                        <span className="truncate">{wheels[2]!.title}</span>
+                        <Compass
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            activeWheelId === wheel.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'
+                          }`}
+                        />
+                        <span className="truncate">{wheel.title}</span>
                       </button>
 
                       <WheelCanvas
-                        options={parseOptions(wheelsState[wheels[2]!.id]?.optionsText || '')}
-                        rotation={wheelsState[wheels[2]!.id]?.rotation || 0}
+                        options={parsed}
+                        rotation={local?.rotation || 0}
                         size={wheelSize}
                         onClick={() => {
-                          handleSpinSingle(wheels[2]!);
+                          handleSpinSingle(wheel);
                         }}
                       />
                     </div>
-                  )}
-                </div>
-              )}
+                  );
+                };
 
-              {/* 4 VÒNG: LƯỚI 2x2 (2 vòng hàng trên, 2 vòng hàng dưới) */}
-              {wheels.length === 4 && (
-                <div className="grid grid-cols-2 gap-4 sm:gap-8 w-full max-w-3xl justify-items-center">
-                  {wheels.map((wheel) => {
-                    const local = wheelsState[wheel.id];
-                    const parsed = parseOptions(local?.optionsText || '');
-                    return (
-                      <div
-                        key={wheel.id}
-                        className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all"
-                      >
-                        {/* Tên vòng quay ghi trên vòng: ấn vào tên mới mở bảng setup */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveWheelId(wheel.id);
-                            setActiveTab(wheel.id);
-                            setIsPanelCollapsed(false);
-                          }}
-                          className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
-                            activeWheelId === wheel.id
-                              ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
-                              : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
-                          }`}
-                          title={wheel.title}
-                        >
-                          <Compass className={`w-3.5 h-3.5 shrink-0 ${activeWheelId === wheel.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'}`} />
-                          <span className="truncate">{wheel.title}</span>
-                        </button>
-
-                        <WheelCanvas
-                          options={parsed}
-                          rotation={local?.rotation || 0}
-                          size={wheelSize}
-                          onClick={() => {
-                            handleSpinSingle(wheel);
-                          }}
-                        />
+                if (wheels.length === 2) {
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-3xl justify-items-center">
+                      {wheels.map(renderWheelCard)}
+                    </div>
+                  );
+                }
+                if (wheels.length === 3) {
+                  return (
+                    <div className="flex flex-col items-center gap-8 w-full max-w-3xl">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 w-full justify-items-center">
+                        {wheels.slice(0, 2).map(renderWheelCard)}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                      {wheels[2] && renderWheelCard(wheels[2])}
+                    </div>
+                  );
+                }
+                if (wheels.length === 4) {
+                  return (
+                    <div className="grid grid-cols-2 gap-4 sm:gap-8 w-full max-w-3xl justify-items-center">
+                      {wheels.map(renderWheelCard)}
+                    </div>
+                  );
+                }
+                return null;
+              })()}
             </div>
           )}
         </div>
