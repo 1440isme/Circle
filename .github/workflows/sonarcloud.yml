@@ -1,0 +1,81 @@
+name: SonarCloud
+
+# Static analysis reporting (issue #269). This workflow only reports; it
+# does not gate merges. The quality gate decision (new code first) is made
+# after the first real scan numbers exist.
+#
+# Required repository configuration (Settings > Secrets and variables >
+# Actions): secret SONAR_TOKEN, variables SONAR_ORGANIZATION and
+# SONAR_PROJECT_KEY. Until all three exist the scan step is skipped with a
+# notice and the workflow stays green, so CI is never red just because the
+# SonarCloud project has not been imported yet.
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  sonar:
+    name: SonarCloud scan
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+      SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+    steps:
+      # Full history: Sonar needs blame data for new-code detection.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: SonarCloud not configured yet
+        if: ${{ env.SONAR_TOKEN == '' || env.SONAR_ORGANIZATION == '' || env.SONAR_PROJECT_KEY == '' }}
+        run: |
+          echo "::notice::SonarCloud scan skipped: set the SONAR_TOKEN secret and the SONAR_ORGANIZATION / SONAR_PROJECT_KEY variables (issue #269) to enable it."
+
+      - uses: actions/setup-node@v4
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_ORGANIZATION != '' && env.SONAR_PROJECT_KEY != '' }}
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_ORGANIZATION != '' && env.SONAR_PROJECT_KEY != '' }}
+        run: npm ci
+
+      - name: Build shared packages & generate Prisma client
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_ORGANIZATION != '' && env.SONAR_PROJECT_KEY != '' }}
+        run: |
+          npm run build -w @circle/types
+          npm run build -w @circle/shared
+          npx prisma generate --schema=apps/backend/prisma/schema.prisma
+
+      # Backend coverage for Sonar (lcov). Test failures are already gated
+      # by the CI/CD pipeline; here a failure must not block the scan, it
+      # only means the coverage report may be partial.
+      - name: Backend tests with coverage (lcov for Sonar)
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_ORGANIZATION != '' && env.SONAR_PROJECT_KEY != '' }}
+        continue-on-error: true
+        run: |
+          npm test -w @circle/backend -- --runInBand --coverage --coverageReporters=lcov
+          if [ -f apps/backend/coverage/lcov.info ]; then
+            sed -i 's|^SF:src/|SF:apps/backend/src/|' apps/backend/coverage/lcov.info
+          fi
+
+      - name: SonarCloud scan
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_ORGANIZATION != '' && env.SONAR_PROJECT_KEY != '' }}
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
