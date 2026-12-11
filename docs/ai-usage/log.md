@@ -10427,7 +10427,34 @@
 
 ---
 
-## AI-0323: Native iOS 26+ Liquid Glass Pill Navigation for Home & Moments, Theme Sync, and On-Demand Dual Camera
+## AI-0323: Fix production Dockerfile postinstall, ModerationModule circular DI, and add v1.1.0 changelog (#265)
+
+- **Date:** 2026-12-08 22:50:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Gemini
+- **Related Issue:** #265
+- **Purpose:** Fix two production deployment blockers encountered during `v1.1.0` VPS deployment (`npm ci` missing root `postinstall` Expo patch scripts in `apps/backend/Dockerfile` and `apps/web/Dockerfile`; NestJS circular dependency startup crash in `ModerationModule -> ChatModule`) and add the `[1.1.0]` release entry to `CHANGELOG.md`.
+- **Prompt Summary:** Sync the two production deployment hotfixes and `v1.1.0` changelog entry back to `develop` via a clean PR.
+- **Files Affected:**
+  - `apps/backend/Dockerfile`
+  - `apps/web/Dockerfile`
+  - `apps/backend/src/modules/moderation/moderation.module.ts`
+  - `apps/backend/src/modules/moderation/moderation.service.ts`
+  - `CHANGELOG.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (root cause diagnosis on VPS, Dockerfile & `forwardRef` patches, changelog entry, and verification).
+- **Human Modifications:** Approved VPS redeployment, TURN enablement, and syncing hotfixes + changelog via PR.
+- **Verification Method:** Live production Docker rebuild & healthcheck (`https://api.joincircle.live/api/v1/health` HTTP 200), `npm run build -w @circle/backend`, `npm test -w @circle/backend -- moderation` (2/2 suites, 8/8 tests passed), and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** NestJS Circular Dependency (`forwardRef`) documentation and Docker multi-stage build layer caching best practices.
+- **Security & License Check:** No secrets or new dependencies added.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending commit on `fix/265-prod-boot-and-v1-1-changelog`
+- **PR:** https://github.com/1440isme/Circle/pull/267
+
+---
+
+## AI-0324: Native iOS 26+ Liquid Glass Pill Navigation for Home & Moments, Theme Sync, and On-Demand Dual Camera
 
 - **Date:** 2026-12-11 01:17:00
 - **Developer:** Trương Công Bình
@@ -10451,4 +10478,4 @@
 - **Security & License Check:** First-party Swift/TS code; zero secrets leaked; no third-party dependencies added.
 - **AI Errors / Hallucinations Found:** Initial Moment pill used `UISegmentedControl` and forced `pointSize: 20` plus `startTransition` around `FlatList` switches (which triggered a React 19 `VirtualizedList` `length` TypeError); corrected to native `UITabBar` with default system symbol sizing and synchronous tab state updates with `hasOpenedHistory` keep-alive.
 - **Commit:** pending
-- **PR:** pending
+- **PR:** https://github.com/1440isme/Circle/pull/268
