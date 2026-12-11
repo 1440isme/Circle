@@ -2790,6 +2790,55 @@ it('should throw BadRequestException if event has already started when respondin
       expect(page.links[0].url).toBe('https://joincircle.live/docs');
       expect(page.links[1].url).toBe('https://example.com/a');
     });
+
+    it('rejects invalid startTime and endTime on createCalendarEvent and updateCalendarEvent', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        role: 'OWNER',
+        status: 'ACTIVE',
+      });
+      const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', { eventTitle: 'Bad', startTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', { eventTitle: 'Bad', eventType: 'EVENT', startTime: futureIso, endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', { eventTitle: 'Bad', eventType: 'ANNIVERSARY', startTime: futureIso, endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'ev-1',
+        circleId: 'circle-1',
+        createdById: 'user-1',
+        eventType: 'EVENT',
+        startTime: new Date(futureIso),
+        endTime: null,
+        isAllDay: false,
+      });
+      await expect(
+        service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', { startTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', { endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'ev-2',
+        circleId: 'circle-1',
+        createdById: 'user-1',
+        eventType: 'ANNIVERSARY',
+        startTime: new Date(futureIso),
+        endTime: null,
+        isAllDay: true,
+      });
+      await expect(
+        service.updateCalendarEvent('circle-1', 'ev-2', 'user-1', { endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 });
 

@@ -606,9 +606,8 @@ export class ImageKitStorageService {
   }
 }
 
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
+function __stripEdgeChars(value: string, chars: string): string {
+  let e = value.length;
+  while (e > 0 && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(0, e);
 }
