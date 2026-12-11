@@ -614,7 +614,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   }, [circleId, queryClient]);
 
   const handleRefresh = useCallback(async () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setIsRefreshing(true);
     try {
       await Promise.allSettled([
@@ -683,7 +683,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   // Inline RSVP handler (realtime optimistic update, no pull-to-refresh flash)
   const handleInlineRsvp = async (eventId: string, status: EventRsvpStatus) => {
     if (rsvpingEventId) return;
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     const targetEvent = upcomingEvents.find((ev) => ev.id === eventId);
     if (targetEvent && isRecurringCalendarEvent(targetEvent.description)) {
       setPendingRsvp({ event: targetEvent, status });
@@ -702,7 +702,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   // Inline Poll vote handler (realtime update without pull-to-refresh flash)
   const handleInlineVote = async (pollId: string, optionId: string) => {
     if (votingPollId) return;
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setVotingPollId(pollId);
     try {
       const updated = await votePollApi(circleId, pollId, { optionId });
@@ -729,7 +729,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
 
   // Inline Anonymous reaction handler (matches MobileAnonymousView)
   const handleToggleAnonReaction = async (postId: string, emoji: string) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setActiveQuickReactionPostId(null);
     try {
       const { myReactions, reactors } = await reactAnonymousPostApi(circleId, postId, emoji);
@@ -813,7 +813,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   );
 
   const handlePinnedTap = (messageId: string) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     if (onJumpToMessage) {
       onJumpToMessage(messageId);
     } else {
@@ -841,7 +841,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             textStyle={{ color: colors.subtle, fontSize: 12 }}
             trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
             onPress={() => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               setIsPinnedModalOpen(true);
             }}
           />
@@ -904,7 +904,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             key={key}
             activeOpacity={0.7}
             onPress={() => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               onOpenTool(key);
             }}
             accessibilityRole="button"
@@ -942,7 +942,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           textStyle={{ color: colors.subtle, fontSize: 12 }}
           trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
           onPress={() => {
-            Haptics.selectionAsync();
+            void Haptics.selectionAsync();
             onOpenMoments();
           }}
         />
@@ -960,7 +960,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         <TouchableOpacity
           activeOpacity={0.82}
           onPress={() => {
-            Haptics.selectionAsync();
+            void Haptics.selectionAsync();
             onOpenMoments();
           }}
           accessibilityRole="button"
@@ -992,7 +992,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 key={moment.id}
                 activeOpacity={0.85}
                 onPress={() => {
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                   onOpenMoments();
                 }}
                 accessibilityRole="button"
@@ -1070,7 +1070,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           textStyle={{ color: colors.subtle, fontSize: 12 }}
           trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
           onPress={() => {
-            Haptics.selectionAsync();
+            void Haptics.selectionAsync();
             onOpenTool('calendar');
           }}
         />
@@ -1132,7 +1132,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 <TouchableOpacity
                   activeOpacity={0.82}
                   onPress={() => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     if (onOpenEventContext) {
                       onOpenEventContext(event.id, event.startTime);
                     } else {
@@ -1305,7 +1305,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 <TouchableOpacity
                   activeOpacity={0.78}
                   onPress={() => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     onOpenTool('poll', poll.id);
                   }}
                   style={styles.pollCardHeader}
@@ -1391,7 +1391,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             <TouchableOpacity
               activeOpacity={0.88}
               onPress={() => {
-                Haptics.selectionAsync();
+                void Haptics.selectionAsync();
                 onOpenTool('location');
               }}
               accessibilityRole="button"
@@ -1458,7 +1458,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                     key={`planning:${sheet.id}`}
                     activeOpacity={0.78}
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       onOpenTool('planning', sheet.id);
                     }}
                     accessibilityRole="button"
@@ -1512,7 +1512,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           textStyle={{ color: colors.subtle, fontSize: 12 }}
           trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
           onPress={() => {
-            Haptics.selectionAsync();
+            void Haptics.selectionAsync();
             onOpenTool('anonymous');
           }}
         />
@@ -1543,7 +1543,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     onOpenTool('anonymous');
                   }}
                   style={styles.anonCardBodyTap}

@@ -258,7 +258,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
             pages: [{ messages: [], nextCursor: null }],
             pageParams: [undefined],
           }));
-          queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
+          void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
         }
       };
 
@@ -731,7 +731,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
 
               {isHeaderMenuOpen && (
                 <>
-                  <div
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                     className="fixed inset-0 z-20"
                     onClick={() => setIsHeaderMenuOpen(false)}
                   />
@@ -785,7 +785,6 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.chat.searchPlaceholder}
-                autoFocus
                 className="w-full rounded-xl bg-circle-canvas dark:bg-circle-dark-canvas pl-9 pr-9 py-1.5 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate dark:placeholder:text-circle-dark-muted border border-circle-hairline dark:border-circle-dark-hairline focus:outline-none focus:ring-1 focus:ring-circle-primary"
               />
               {searchQuery && (

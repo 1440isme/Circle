@@ -2718,5 +2718,127 @@ it('should throw BadRequestException if event has already started when respondin
       );
     });
   });
+
+  describe('Sonar coverage for wheel randomness and media hub link trimming', () => {
+    it('spins all active wheels using crypto randomInt', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        status: 'ACTIVE',
+        user: { id: 'user-1', profile: { displayName: 'Binh', avatarUrl: null } },
+      });
+      mockPrisma.decisionWheel.findMany.mockResolvedValue([
+        {
+          id: 'w1',
+          circleId: 'circle-1',
+          title: 'Lunch',
+          options: [
+            { id: 'o1', optionLabel: 'Pho', color: '#fff', sortOrder: 0 },
+            { id: 'o2', optionLabel: 'Bun', color: '#eee', sortOrder: 1 },
+          ],
+        },
+      ]);
+      mockPrisma.decisionWheel.update.mockResolvedValue({ id: 'w1', lastResult: 'Pho' });
+
+      const results = await service.spinAllWheels('circle-1', 'user-1');
+      expect(results).toHaveLength(1);
+      expect(mockChatGateway.broadcastWheelSpun).toHaveBeenCalledTimes(1);
+    });
+
+    it('creates a live wheel stage session with crypto UUID sessionId', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        status: 'ACTIVE',
+        user: { id: 'user-1', profile: { displayName: 'Binh', avatarUrl: null } },
+      });
+      mockPrisma.channel.findFirst.mockResolvedValue({ id: 'ch-1' });
+      mockPrisma.message.create.mockResolvedValue({
+        id: 'msg-lw-1',
+        channelId: 'ch-1',
+        content: '[]',
+        sentAt: new Date(),
+        sender: { id: 'mem-1', userId: 'user-1', user: { id: 'user-1', profile: { displayName: 'Binh' } } },
+      });
+
+      const session = await service.createLiveWheelStage('circle-1', 'user-1');
+      expect(session.id).toMatch(/^live-wheel-stage-/);
+      expect(mockChatGateway.broadcastLiveWheelStageCreated).toHaveBeenCalledTimes(1);
+    });
+
+    it('strips trailing punctuation from chat links in paginated media hub', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        status: 'ACTIVE',
+      });
+      mockPrisma.message.findMany.mockResolvedValue([
+        {
+          id: 'm-link-1',
+          channelId: 'ch-1',
+          content: 'Check https://joincircle.live/docs... and (https://example.com/a).',
+          fileUrl: null,
+          fileName: null,
+          fileSize: null,
+          sentAt: new Date('2026-12-11T10:00:00.000Z'),
+          sender: { id: 'mem-1', userId: 'user-1', user: { id: 'user-1', profile: { displayName: 'Binh' } } },
+        },
+      ]);
+
+      const page: any = await service.getMediaHub('circle-1', 'user-1', { tab: 'links' });
+      expect(page.links).toHaveLength(2);
+      expect(page.links[0].url).toBe('https://joincircle.live/docs');
+      expect(page.links[1].url).toBe('https://example.com/a');
+    });
+
+    it('rejects invalid startTime and endTime on createCalendarEvent and updateCalendarEvent', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        role: 'OWNER',
+        status: 'ACTIVE',
+      });
+      const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', { eventTitle: 'Bad', startTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', { eventTitle: 'Bad', eventType: 'EVENT', startTime: futureIso, endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', { eventTitle: 'Bad', eventType: 'ANNIVERSARY', startTime: futureIso, endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'ev-1',
+        circleId: 'circle-1',
+        createdById: 'user-1',
+        eventType: 'EVENT',
+        startTime: new Date(futureIso),
+        endTime: null,
+        isAllDay: false,
+      });
+      await expect(
+        service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', { startTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', { endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'ev-2',
+        circleId: 'circle-1',
+        createdById: 'user-1',
+        eventType: 'ANNIVERSARY',
+        startTime: new Date(futureIso),
+        endTime: null,
+        isAllDay: true,
+      });
+      await expect(
+        service.updateCalendarEvent('circle-1', 'ev-2', 'user-1', { endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
 });
 

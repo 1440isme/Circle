@@ -55,7 +55,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
   // Khi modal mở lên, luôn refetch để đồng bộ danh sách mới nhất từ server
   useEffect(() => {
     if (isOpen) {
-      refetchWheels();
+      void refetchWheels();
     }
   }, [isOpen, refetchWheels]);
 
@@ -336,7 +336,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
       }
 
       const created = await createStageMutation.mutateAsync({ channelId });
-      queryClient.invalidateQueries({ queryKey: ['wheels', circleId] });
+      void queryClient.invalidateQueries({ queryKey: ['wheels', circleId] });
 
       if (created?.creatorId && user?.id && created.creatorId !== user.id) {
         alert(
@@ -436,7 +436,6 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
                         onChange={(e) => setEditingTitleText(e.target.value)}
                         onBlur={saveEditTitle}
                         onKeyDown={(e) => e.key === 'Enter' && saveEditTitle()}
-                        autoFocus
                         className="flex-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-circle-primary bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text focus:outline-none"
                       />
                       <button

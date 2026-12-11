@@ -116,7 +116,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
   };
 
   return createPortal(
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && !isSubmitting && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
     >
@@ -227,8 +227,13 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
               </span>
             </label>
 
-            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+            <label
+              htmlFor="create-poll-anonymous"
+              aria-label={t.collab.pollIsAnonymous}
+              className="flex items-start gap-2.5 cursor-pointer select-none"
+            >
               <input
+                id="create-poll-anonymous"
                 type="checkbox"
                 checked={isAnonymous}
                 onChange={(e) => setIsAnonymous(e.target.checked)}

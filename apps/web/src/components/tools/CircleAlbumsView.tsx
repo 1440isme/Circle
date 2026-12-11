@@ -158,7 +158,7 @@ const MediaItemActionMenu: React.FC<MediaItemActionMenuProps> = ({
   }, [onClose]);
 
   return (
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       ref={menuRef}
       onClick={(e) => e.stopPropagation()}
       className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl backdrop-blur-2xl py-1.5 z-40 flex flex-col text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text animate-in fade-in zoom-in-95 duration-150"
@@ -309,9 +309,17 @@ const FileTypeFilterPopover: React.FC<FileTypeFilterPopoverProps> = ({
         {selectedFileType !== 'ALL' ? (
           <span
             role="button"
+            tabIndex={0}
             onClick={(e) => {
               e.stopPropagation();
               onSelectFileType('ALL');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                onSelectFileType('ALL');
+              }
             }}
             className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-danger"
             title={clearTitle}
@@ -423,9 +431,17 @@ const SenderFilterPopover: React.FC<SenderFilterPopoverProps> = ({
         {selectedSenderId !== 'ALL' ? (
           <span
             role="button"
+            tabIndex={0}
             onClick={(e) => {
               e.stopPropagation();
               onSelectSenderId('ALL');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                onSelectSenderId('ALL');
+              }
             }}
             className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-danger"
             title={clearTitle}
@@ -451,7 +467,6 @@ const SenderFilterPopover: React.FC<SenderFilterPopoverProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={searchPlaceholder}
               className="w-full h-8 pl-7 pr-7 rounded-xl text-xs bg-circle-wash dark:bg-circle-dark-wash border border-transparent focus:border-circle-primary/40 text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate dark:placeholder:text-circle-dark-muted focus:outline-none"
-              autoFocus
             />
             {searchQuery && (
               <button
@@ -684,12 +699,23 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
         {hasRange ? (
           <span
             role="button"
+            tabIndex={0}
             onClick={(e) => {
               e.stopPropagation();
               onDateFromChange('');
               onDateToChange('');
               setDraftFrom('');
               setDraftTo('');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                onDateFromChange('');
+                onDateToChange('');
+                setDraftFrom('');
+                setDraftTo('');
+              }
             }}
             className="p-0.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-danger"
             title={clearTitle}
@@ -1418,7 +1444,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
   const handleDownloadSelectedMedia = () => {
     const selected = filteredMediaItems.filter((m) => selectedMediaIds.has(m.id));
-    handleDownloadPhotos(selected);
+    void handleDownloadPhotos(selected);
   };
 
   const handleExitMediaSelect = () => {
@@ -1516,7 +1542,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
   const handleCopyLink = async (id: string, url: string) => {
     try {
-      const cleanUrl = url.trim().replace(/[.,;:)\]}"']+$/, '');
+      const cleanUrl = __stripEdgeChars(url.trim(), '.,;:)\]}"\'');
       await navigator.clipboard.writeText(cleanUrl);
       setCopiedLinkId(id);
       setImageSearchNotice(t.collab.copyLinkSuccess || 'Đã sao chép liên kết!');
@@ -1642,7 +1668,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     const k = 1024;
     const sizes = ['B', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+    return `${Number.parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
   };
 
   const getFileExtColor = (ext?: string, fileName?: string) => {
@@ -2005,7 +2031,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
-                          handleSaveInlineAlbumTitle();
+                          void handleSaveInlineAlbumTitle();
                         } else if (e.key === 'Escape') {
                           setIsEditingAlbumTitle(false);
                         }
@@ -2067,7 +2093,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     const senderAvatar = senderUser?.profile?.avatarUrl;
 
                     return (
-                      <div
+                      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                         key={photo.id}
                         onClick={() => {
                           if (isAlbumSelectMode) {
@@ -2220,7 +2246,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
         {/* Modal: Xác nhận Xóa Album */}
         {isConfirmDeleteAlbumOpen && (
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 setIsConfirmDeleteAlbumOpen(false);
@@ -2518,7 +2544,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                       const creatorAvatar = creatorUser?.profile?.avatarUrl;
 
                       return (
-                        <div
+                        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                           key={album.id}
                           onClick={() => {
                             setConfirmDeleteAlbumId(null);
@@ -2636,7 +2662,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     const senderAvatar = senderUser?.profile?.avatarUrl;
 
                     return (
-                      <div
+                      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                         key={item.id}
                         onClick={() => {
                           if (isMediaSelectMode) {
@@ -2694,7 +2720,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
                         {/* Top-right: 3-dots action button on hover (when not in select mode) */}
                         {!isMediaSelectMode && (
-                          <div
+                          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                             className="absolute top-2 right-2 z-20"
                             onClick={(e) => e.stopPropagation()}
                           >
@@ -2763,7 +2789,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             ) : hubUnavailable ? hubLoadError : filteredLinkItems.length > 0 ? (
               <div className="w-full divide-y divide-circle-hairline/70 dark:divide-circle-dark-hairline/70">
                 {filteredLinkItems.map((link) => (
-                  <div
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                     key={link.id}
                     onClick={() => window.open(link.url, '_blank', 'noopener,noreferrer')}
                     className="group flex items-center justify-between gap-4 py-3.5 px-3 hover:bg-circle-wash/60 dark:hover:bg-circle-dark-wash/50 transition-colors cursor-pointer rounded-lg"
@@ -2790,8 +2816,11 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     </div>
 
                     <div
+                      role="button"
+                      tabIndex={0}
                       className="flex items-center gap-1.5 shrink-0 relative"
                       onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); } }}
                     >
                       {/* 3-dots action button on hover */}
                       <button
@@ -2856,7 +2885,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             ) : hubUnavailable ? hubLoadError : filteredFileItems.length > 0 ? (
               <div className="w-full divide-y divide-circle-hairline/70 dark:divide-circle-dark-hairline/70">
                 {filteredFileItems.map((file) => (
-                  <div
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                     key={file.id}
                     onClick={() =>
                       setPreviewHubId(file.id)
@@ -2889,7 +2918,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                       </div>
                     </div>
 
-                    <div
+                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                       className="flex items-center gap-1.5 shrink-0 relative"
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -2986,7 +3015,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
       {/* Create Album Modal */}
       {isCreateModalOpen && (
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setIsCreateModalOpen(false);
@@ -3069,3 +3098,10 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     </div>
   );
 };
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
+}

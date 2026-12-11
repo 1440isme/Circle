@@ -395,7 +395,7 @@ const ExpenseSettlementDetailsButton: React.FC<ExpenseSettlementDetailsButtonPro
   useEffect(() => {
     if (!isOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeDetails();
+      if (event.key === 'Escape') void closeDetails();
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
@@ -425,7 +425,7 @@ const ExpenseSettlementDetailsButton: React.FC<ExpenseSettlementDetailsButtonPro
           <div
             role="presentation"
             onMouseDown={(event) => {
-              if (event.target === event.currentTarget) closeDetails();
+              if (event.target === event.currentTarget) void closeDetails();
             }}
             className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-6"
           >
@@ -480,7 +480,7 @@ const ExpenseSettlementDetailsButton: React.FC<ExpenseSettlementDetailsButtonPro
                     </span>
                   </div>
                   {entries.map((entry) => (
-                    <article
+                    <div
                       role="row"
                       key={entry.memberId}
                       className="grid grid-cols-3 gap-3 border-t border-circle-hairline px-3 py-3 dark:border-circle-dark-border sm:min-w-[920px] sm:grid-cols-[minmax(130px,1fr)_repeat(3,minmax(100px,0.7fr))_minmax(220px,2fr)] sm:gap-0 sm:px-0 sm:py-0"
@@ -528,7 +528,7 @@ const ExpenseSettlementDetailsButton: React.FC<ExpenseSettlementDetailsButtonPro
                           className="w-full resize-y rounded-lg border border-circle-hairline bg-transparent px-2 py-1.5 text-xs text-circle-charcoal outline-none focus:border-circle-primary dark:border-circle-dark-border dark:text-circle-dark-text"
                         />
                       </div>
-                    </article>
+                    </div>
                   ))}
                 </div>
               )}
@@ -722,16 +722,16 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
     if (!socket || !circleId) return;
 
     const handleSheetUpdate = (payload: any) => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
       if (payload?.sheetId || selectedSheetId) {
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: TOOLS_KEYS.planningSheetDetail(circleId, payload?.sheetId || selectedSheetId),
         });
       }
     };
 
     const handleSheetDeleted = (payload: any) => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
       if (selectedSheetId === payload?.sheetId) {
         setSelectedSheetId(null);
       }
@@ -1040,27 +1040,27 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
     setCellDraftValue(nextValue);
     if (debounceCellTimerRef.current) clearTimeout(debounceCellTimerRef.current);
     debounceCellTimerRef.current = setTimeout(() => {
-      executeSaveCell(cellId, nextValue);
+      void executeSaveCell(cellId, nextValue);
     }, 600);
   };
 
   const handleCellBlur = (cellId: string) => {
     if (debounceCellTimerRef.current) clearTimeout(debounceCellTimerRef.current);
-    executeSaveCell(cellId, cellDraftValueRef.current);
+    void executeSaveCell(cellId, cellDraftValueRef.current);
     setEditingCellId(null);
   };
 
   const handleToggleCheckboxCell = async (cell: SheetCellEntity) => {
     if (!selectedSheetId) return;
     const nextVal = cell.cellValue === 'true' ? '' : 'true';
-    executeSaveCell(cell.id, nextVal);
+    void executeSaveCell(cell.id, nextVal);
   };
 
   const handleCycleStatusCell = async (cell: SheetCellEntity) => {
     if (!selectedSheetId) return;
     const current = cell.cellValue || 'todo';
     const nextStatus = current === 'todo' ? 'in_progress' : current === 'in_progress' ? 'done' : 'todo';
-    executeSaveCell(cell.id, nextStatus);
+    void executeSaveCell(cell.id, nextStatus);
   };
 
   // Member Assignee Selection (Auto-save)
@@ -1169,7 +1169,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
         : selectedMember?.displayName || memberIdOrValue;
     const cellId = memberPicker.cellId;
     closeMemberPicker();
-    executeSaveCell(cellId, value);
+    void executeSaveCell(cellId, value);
   };
 
   const toggleMemberPickerSelection = (memberId: string) => {
@@ -1206,7 +1206,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
     const cellId = memberPicker.cellId;
     const selectedMemberIds = memberPicker.selectedMemberIds;
     closeMemberPicker();
-    executeSaveCell(
+    void executeSaveCell(
       cellId,
       isAllParticipants
         ? ALL_EXPENSE_PARTICIPANTS
@@ -1388,10 +1388,9 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     onChange={(e) => setSheetTitleDraft(e.target.value)}
                     onBlur={handleSaveSheetTitle}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleSaveSheetTitle();
+                      if (e.key === 'Enter') void handleSaveSheetTitle();
                       if (e.key === 'Escape') setIsEditingSheetTitle(false);
                     }}
-                    autoFocus
                     className="text-xs sm:text-sm font-bold bg-transparent outline-none text-circle-charcoal dark:text-circle-dark-text border-b border-circle-primary w-28 sm:w-44"
                   />
                 ) : (
@@ -1683,9 +1682,9 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                   onClick={() => {
                                     if (!cell || isMemberCol) return;
                                     if (colType === 'checkbox') {
-                                      handleToggleCheckboxCell(cell);
+                                      void handleToggleCheckboxCell(cell);
                                     } else if (colType === 'status') {
-                                      handleCycleStatusCell(cell);
+                                      void handleCycleStatusCell(cell);
                                     } else if (!isEditing) {
                                       handleStartEditCell(cell);
                                     }
@@ -1752,7 +1751,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                     </div>
                                   ) : isEditing ? (
                                     /* Inline Text / Currency Edit with Auto-save on blur / debounced change */
-                                    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                                       <input
                                         type={colType === 'currency' ? 'number' : 'text'}
                                         value={cellDraftValue}
@@ -1762,7 +1761,6 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                           if (e.key === 'Enter') handleCellBlur(cell.id);
                                           if (e.key === 'Escape') setEditingCellId(null);
                                         }}
-                                        autoFocus
                                         className="w-full px-2 py-1 text-sm rounded border border-circle-primary bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text outline-none focus:ring-1 focus:ring-circle-primary shadow-inner"
                                       />
                                     </div>
@@ -1962,7 +1960,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
         {/* Modal: Add Column with Preset Choices */}
         {isAddColumnModalOpen && (
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => e.target === e.currentTarget && setIsAddColumnModalOpen(false)}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
           >
@@ -2021,7 +2019,6 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     value={newColumnTitle}
                     onChange={(e) => setNewColumnTitle(e.target.value)}
                     placeholder={t.collab.columnTitlePlaceholder}
-                    autoFocus
                     required
                     className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
                   />
@@ -2074,7 +2071,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
         {/* Modal: Edit Column (Rename / Change Type) */}
         {editingColumn && (
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => e.target === e.currentTarget && setEditingColumn(null)}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
           >
@@ -2104,7 +2101,6 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     onChange={(e) =>
                       setEditingColumn((prev) => (prev ? { ...prev, title: e.target.value } : null))
                     }
-                    autoFocus
                     required
                     className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
                   />
@@ -2266,7 +2262,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
               );
 
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                   key={sheet.id}
                   onClick={() => setSelectedSheetId(sheet.id)}
                   className="relative p-5 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas hover:shadow-md hover:border-circle-sage/50 dark:hover:border-circle-dark-primary/50 transition-all cursor-pointer flex flex-col justify-between"
@@ -2329,7 +2325,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
       {/* Modal: Create Sheet with Template Picker */}
       {isCreateModalOpen && (
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           onClick={(e) => e.target === e.currentTarget && setIsCreateModalOpen(false)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
         >

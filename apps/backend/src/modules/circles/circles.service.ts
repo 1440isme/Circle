@@ -110,7 +110,7 @@ export class CirclesService {
   }
 
   private withJitter(baseSeconds: number, maxJitterSeconds: number): number {
-    return baseSeconds + Math.floor(Math.random() * maxJitterSeconds);
+    return baseSeconds + (maxJitterSeconds > 0 ? crypto.randomInt(maxJitterSeconds) : 0);
   }
 
   /**
@@ -209,15 +209,14 @@ export class CirclesService {
    * Generates an automatic, clean, URL-friendly unique handle based on Circle name
    */
   private async generateUniqueHandle(baseName: string): Promise<string> {
-    const rawSlug = baseName
+    const rawSlug = __stripEdgeChars(baseName
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/đ/g, 'd')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+      .replace(/[^a-z0-9]+/g, '-'), '-', true);
 
-    const baseSlug = (rawSlug.length >= 2 ? rawSlug : 'circle').slice(0, 20).replace(/-+$/, '');
+    const baseSlug = __stripEdgeChars((rawSlug.length >= 2 ? rawSlug : 'circle').slice(0, 20), '-');
 
     for (let attempts = 0; attempts < 5; attempts++) {
       const suffix = crypto.randomBytes(2).toString('hex'); // 4 hex chars e.g. 4a8b
@@ -2069,4 +2068,11 @@ export class CirclesService {
       data,
     };
   }
+}
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
 }

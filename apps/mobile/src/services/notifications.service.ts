@@ -30,10 +30,18 @@ export async function getDeviceId(): Promise<string> {
     if (stored) {
       return stored;
     }
+    const randomSuffix = (() => {
+      if (typeof globalThis.crypto?.getRandomValues === 'function') {
+        const bytes = new Uint32Array(2);
+        globalThis.crypto.getRandomValues(bytes);
+        return Array.from(bytes, (b) => b.toString(36)).join('');
+      }
+      return Date.now().toString(36);
+    })();
     const generated =
       Device.osBuildId ||
       Constants.installationId ||
-      `device-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      `device-${Date.now()}-${randomSuffix}`;
     await SecureStore.setItemAsync(DEVICE_ID_KEY, generated);
     return generated;
   } catch {

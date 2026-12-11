@@ -65,7 +65,7 @@ export function SupportCaseDetail({ id }: { id: string }) {
             {!reopening ? <button className={`${adminButton} w-full`} onClick={() => setReopening(true)}>{labels.reopen}</button> :
               <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); caseAction.mutate('REOPEN'); }}>
                 <label className="grid gap-2 text-xs">{labels.reopenReason}<textarea required maxLength={1000} rows={3} value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} className="rounded-lg border border-circle-hairline bg-circle-canvas p-2 text-sm dark:border-circle-dark-hairline dark:bg-circle-dark-canvas" /></label>
-                <button className={`${adminButton} w-full`} disabled={caseAction.isPending || !reopenReason.trim()}>{labels.reopen}</button>
+                <button type="submit" className={`${adminButton} w-full`} disabled={caseAction.isPending || !reopenReason.trim()}>{labels.reopen}</button>
                 <button type="button" className={`${adminButton} w-full`} onClick={() => setReopening(false)}>{t.common.cancel}</button>
               </form>}
           </div>}
@@ -104,8 +104,8 @@ export function SupportCaseDetail({ id }: { id: string }) {
               <label className="mb-2 block text-sm font-medium" htmlFor="support-response">{labels.reply}</label>
               <textarea id="support-response" required maxLength={3000} rows={5} className="w-full resize-y rounded-xl border border-circle-hairline bg-circle-canvas p-4 text-sm leading-6 outline-none focus-visible:ring-2 focus-visible:ring-circle-primary/40 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas" value={body} onChange={(event) => setBody(event.target.value)} />
               <div className="mt-3 flex flex-wrap justify-end gap-2">
-                <button className={adminButton} disabled={otherAssignee || action.isPending || !body.trim()} value="resolve"><CheckCheck size={16} aria-hidden="true" />{labels.resolve}</button>
-                <button className={`${adminButton} border-circle-primary bg-circle-primary text-circle-charcoal hover:bg-circle-primary/90 dark:border-circle-primary dark:bg-circle-primary dark:text-circle-charcoal`} disabled={otherAssignee || action.isPending || !body.trim()}><Send size={15} aria-hidden="true" />{labels.send}</button>
+                <button type="submit" className={adminButton} disabled={otherAssignee || action.isPending || !body.trim()} value="resolve"><CheckCheck size={16} aria-hidden="true" />{labels.resolve}</button>
+                <button type="submit" className={`${adminButton} border-circle-primary bg-circle-primary text-circle-charcoal hover:bg-circle-primary/90 dark:border-circle-primary dark:bg-circle-primary dark:text-circle-charcoal`} disabled={otherAssignee || action.isPending || !body.trim()}><Send size={15} aria-hidden="true" />{labels.send}</button>
               </div>
               {action.isError && <p role="alert" className="mt-3 text-sm text-circle-coral">{labels.error}</p>}
             </form>}

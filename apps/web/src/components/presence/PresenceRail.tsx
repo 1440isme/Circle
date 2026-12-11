@@ -100,7 +100,7 @@ export const PresenceRail: React.FC = () => {
     if (!socket) return;
 
     const handlePollUpdate = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(activeCircle.id) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(activeCircle.id) });
     };
 
     socket.on('circle:poll-created', handlePollUpdate);
@@ -262,7 +262,9 @@ export const PresenceRail: React.FC = () => {
             {displayMembers.map((m) => {
               const rawName =
                 m.user?.profile?.displayName || m.user?.email?.split('@')[0] || t.auth.member;
-              const cleanName = rawName.replace(/\s*\(\(?[^)]*\)?\)\s*$/, '').trim() || rawName;
+              const trimmedName = rawName.trimEnd();
+              const openParenIdx = trimmedName.endsWith(')') ? trimmedName.lastIndexOf('(') : -1;
+              const cleanName = (openParenIdx > 0 ? trimmedName.slice(0, openParenIdx).trim() : trimmedName) || rawName;
               const isOnline = isUserOnline(m.userId) || m.userId === user?.id;
               const isMe = m.userId === user?.id;
 
@@ -500,7 +502,7 @@ export const PresenceRail: React.FC = () => {
                 ? ev.rsvps?.filter((r: any) => r.status === 'YES').length || 0
                 : 0;
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                   key={ev.id}
                   onClick={() => {
                     setActiveCircleView('calendar');
@@ -583,7 +585,7 @@ export const PresenceRail: React.FC = () => {
               const avatar = loc.member?.user?.profile?.avatarUrl;
 
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                   key={loc.id}
                   onClick={() => {
                     setActiveCircleView('location');
@@ -643,7 +645,7 @@ export const PresenceRail: React.FC = () => {
             {activePolls.map((poll) => {
               const hasVoted = Boolean(poll.userVotedOptionId);
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                   key={poll.id}
                   onClick={() => handleJumpToPoll(poll.id)}
                   className="rounded-xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 p-2.5 hover:border-circle-primary/50 transition-all cursor-pointer group flex items-start gap-2.5"

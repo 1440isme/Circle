@@ -9,7 +9,7 @@ export function parseVnd(value: string | number | null | undefined): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   if (!value) return 0;
   const cleaned = String(value).replace(/[^0-9-]/g, '');
-  const parsed = parseInt(cleaned, 10);
+  const parsed = Number.parseInt(cleaned, 10);
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 

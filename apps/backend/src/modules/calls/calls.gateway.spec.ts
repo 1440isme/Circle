@@ -149,13 +149,98 @@ describe('CallsGateway', () => {
   });
 
   describe('broadcastCallEnded (H1)', () => {
-    it('emits call:ended strictly to call and circle rooms without global broadcast', () => {
-      gateway.broadcastCallEnded('circle_1', 'call_1', '2026-12-07T00:00:00.000Z');
+    it('emits call:ended strictly to call and circle rooms and forwards summary message when present', () => {
+      gateway.broadcastCallEnded('circle_1', 'call_1', '2026-12-07T00:00:00.000Z', { id: 'm1', channelId: 'ch1' });
 
       expect(mockServer.to).toHaveBeenCalledWith('call:call_1');
       expect(mockServer.to).toHaveBeenCalledWith('circle:circle_1');
-      expect(mockServer.to).toHaveBeenCalledTimes(2);
-      expect(mockServer.emit).toHaveBeenCalledTimes(2);
+      expect(mockServer.to).toHaveBeenCalledWith('channel:ch1');
+      expect(mockServer.emit).toHaveBeenCalledWith('chat:message', { id: 'm1', channelId: 'ch1' });
+    });
+
+    it('is a no-op when server is not initialized', () => {
+      gateway.server = undefined as any;
+      expect(() => gateway.broadcastCallEnded('c1', 'call1', '2026-12-07T00:00:00.000Z')).not.toThrow();
+      expect(() => gateway.broadcastIncomingCall('c1', {} as any)).not.toThrow();
+    });
+  });
+
+  describe('lifecycle, join, mesh-ready, broadcastIncomingCall, and end', () => {
+    it('tracks connection and cleans up active call sessions on disconnect', async () => {
+      const mockBroadcast = { emit: jest.fn() };
+      const client: any = {
+        id: 'sock-1',
+        data: { userId: 'u1' },
+        join: jest.fn(),
+        leave: jest.fn(),
+        to: jest.fn().mockReturnValue(mockBroadcast),
+      };
+      gateway.handleConnection(client);
+
+      mockCallsService.joinCall.mockResolvedValue({ id: 'p1' });
+      const joinRes = await gateway.handleJoinCall(client, { callSessionId: 'call_1' });
+      expect(joinRes.success).toBe(true);
+
+      mockCallsService.leaveCall.mockResolvedValue({
+        isCallEnded: true,
+        circleId: 'c1',
+        endedAt: '2026-12-11T10:00:00.000Z',
+        summaryMessage: null,
+      });
+      await gateway.handleDisconnect(client);
+      expect(mockCallsService.leaveCall).toHaveBeenCalledWith('u1', 'call_1');
+      expect(mockBroadcast.emit).toHaveBeenCalledWith('call:participant-left', { callSessionId: 'call_1', userId: 'u1' });
+    });
+
+    it('handles disconnect gracefully when unauthenticated or leaveCall throws', async () => {
+      const emptyClient: any = { id: 'sock-empty', data: {} };
+      gateway.handleConnection(emptyClient);
+      await expect(gateway.handleDisconnect(emptyClient)).resolves.toBeUndefined();
+
+      const errClient: any = { id: 'sock-err', data: { userId: 'u1' }, join: jest.fn(), to: jest.fn().mockReturnValue({ emit: jest.fn() }) };
+      gateway.handleConnection(errClient);
+      mockCallsService.joinCall.mockResolvedValue({ id: 'p2' });
+      await gateway.handleJoinCall(errClient, { callSessionId: 'call_err' });
+      mockCallsService.leaveCall.mockRejectedValue(new Error('db fail'));
+      await expect(gateway.handleDisconnect(errClient)).resolves.toBeUndefined();
+    });
+
+    it('broadcasts incoming call with and without excluded socket', () => {
+      const exceptEmit = { emit: jest.fn() };
+      (mockServer as any).except = jest.fn().mockReturnValue(exceptEmit);
+      const payload: any = { callSessionId: 'call_1', circleId: 'c1' };
+
+      gateway.broadcastIncomingCall('c1', payload);
+      expect(mockServer.emit).toHaveBeenCalledWith('call:incoming', payload);
+
+      gateway.broadcastIncomingCall('c1', payload, 'sock-9');
+      expect((mockServer as any).except).toHaveBeenCalledWith('sock-9');
+      expect(exceptEmit.emit).toHaveBeenCalledWith('call:incoming', payload);
+    });
+
+    it('handles error branches in initiate, join, signal, mesh-ready, leave, and end', async () => {
+      const client: any = { id: 's1', data: { userId: 'u1' }, join: jest.fn(), leave: jest.fn(), to: jest.fn().mockReturnValue({ emit: jest.fn() }) };
+
+      mockCallsService.initiateCall.mockRejectedValueOnce(new Error('boom'));
+      expect((await gateway.handleInitiateCall(client, { circleId: 'c1' })).success).toBe(false);
+
+      expect((await gateway.handleJoinCall({ data: {} } as any, { callSessionId: '' })).success).toBe(false);
+      mockCallsService.joinCall.mockRejectedValueOnce(new Error('full'));
+      expect((await gateway.handleJoinCall(client, { callSessionId: 'call_1' })).success).toBe(false);
+
+      expect(gateway.handleWebRtcSignal({ data: {} } as any, { callSessionId: '', signal: null }).success).toBe(false);
+      expect(gateway.handleMeshReady(client, { callSessionId: '', userId: 'u1' }).success).toBe(false);
+      expect(gateway.handleMeshReady(client, { callSessionId: 'call_1', userId: '' }).success).toBe(true);
+
+      expect((await gateway.handleLeaveCall({ data: {} } as any, { callSessionId: '' })).success).toBe(false);
+      mockCallsService.leaveCall.mockRejectedValueOnce(new Error('leave fail'));
+      expect((await gateway.handleLeaveCall(client, { callSessionId: 'call_1' })).success).toBe(false);
+
+      expect((await gateway.handleEndCall({ data: {} } as any, { callSessionId: '' })).success).toBe(false);
+      mockCallsService.endCall.mockResolvedValueOnce({ circleId: 'c1', endedAt: '2026-12-11T10:00:00.000Z' });
+      expect((await gateway.handleEndCall(client, { callSessionId: 'call_1' })).success).toBe(true);
+      mockCallsService.endCall.mockRejectedValueOnce(new Error('end fail'));
+      expect((await gateway.handleEndCall(client, { callSessionId: 'call_1' })).success).toBe(false);
     });
   });
 });

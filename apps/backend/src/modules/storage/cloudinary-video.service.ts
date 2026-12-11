@@ -39,7 +39,7 @@ export class CloudinaryVideoService {
     const publicId = randomUUID();
     const timestamp = Math.floor(Date.now() / 1000);
     const paramsToSign = `folder=${folder}&public_id=${publicId}&timestamp=${timestamp}${this.apiSecret}`;
-    const signature = createHash('sha1').update(paramsToSign).digest('hex');
+    const signature = createHash('sha256').update(paramsToSign).digest('hex');
 
     const ext = extname(fileName).toLowerCase() || '.mp4';
     const form = new FormData();
@@ -49,6 +49,7 @@ export class CloudinaryVideoService {
     form.set('folder', folder);
     form.set('public_id', publicId);
     form.set('signature', signature);
+    form.set('signature_algorithm', 'sha256');
 
     try {
       const response = await fetch(`https://api.cloudinary.com/v1_1/${this.cloudName}/video/upload`, {

@@ -112,12 +112,11 @@ export class AuthService {
    * Generates a unique default user handle identifier (e.g. user_e7b1a2).
    */
   async generateDefaultHandle(displayName: string): Promise<string> {
-    const baseSlug = displayName
+    const baseSlug = __stripEdgeChars(displayName
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
-      .replace(/[^a-z0-9]/g, '_')
-      .replace(/^_+|_+$/g, '')
+      .replace(/[^a-z0-9]/g, '_'), '_', true)
       .slice(0, 15);
 
     const prefix = baseSlug.length >= 2 ? baseSlug : 'user';
@@ -1277,4 +1276,11 @@ return 'ok'`;
 
     return { message: t.auth.revokeAllOtherSuccess };
   }
+}
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
 }

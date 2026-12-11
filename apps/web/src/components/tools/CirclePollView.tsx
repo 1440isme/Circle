@@ -103,7 +103,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     if (!socket || !circleId) return;
 
     const onPollUpdated = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
     };
 
     socket.on('circle:poll-created', onPollUpdated);
@@ -656,7 +656,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
 
       {/* Modal: Create Poll */}
       {isCreateModalOpen && (
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           onClick={(e) => e.target === e.currentTarget && handleCloseCreateModal()}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
         >
@@ -725,7 +725,6 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   placeholder={t.collab.pollQuestionExample}
-                  autoFocus={!editEnded && !editingPoll?.contentLocked}
                   disabled={editEnded || editingPoll?.contentLocked}
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
@@ -747,8 +746,13 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                   </span>
                 </label>
 
-                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <label
+                  htmlFor="circle-poll-anonymous"
+                  aria-label={t.collab.pollIsAnonymous}
+                  className="flex items-start gap-2.5 cursor-pointer select-none"
+                >
                   <input
+                    id="circle-poll-anonymous"
                     type="checkbox"
                     checked={isAnonymous}
                     disabled={Boolean(editingPoll)}

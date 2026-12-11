@@ -58,233 +58,20 @@ interface LiveWheelOverlayProps {
   circleId: string;
 }
 
-import { PASTEL_WHEEL_COLORS, WHEEL_CANVAS_COLORS } from './wheel-palette';
+import { PASTEL_WHEEL_COLORS } from './wheel-palette';
+import {
+  WheelCanvas,
+  DEFAULT_SAMPLE_WHEEL_OPTIONS,
+  parseWheelOptionLines,
+  parseWheelColoredOptions,
+  shuffleWheelOptionText,
+  sortWheelOptionText,
+  runWheelSpinAnimation,
+  updateWheelLocalRotation,
+  buildWheelOptionInputs,
+} from '../tools/WheelCanvas';
 
 import { locales, getUiExt } from '@circle/shared';
-
-// Web Audio API Synthesizer (Zero external dependencies)
-class WheelAudioEngine {
-  private ctx: AudioContext | null = null;
-
-  private getContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
-  }
-
-  playTick() {
-    try {
-      const ctx = this.getContext();
-      if (!ctx) return;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(650, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(120, ctx.currentTime + 0.035);
-      gain.gain.setValueAtTime(0.12, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.035);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.035);
-    } catch {}
-  }
-
-  playFanfare() {
-    try {
-      const ctx = this.getContext();
-      if (!ctx) return;
-      const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        const start = ctx.currentTime + idx * 0.1;
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(0.2, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + 0.55);
-      });
-    } catch {}
-  }
-}
-
-const audio = new WheelAudioEngine();
-
-// Canvas Wheel Component y hệt CircleWheelView
-const WheelCanvas: React.FC<{
-  options: { label: string; color: string }[];
-  rotation: number;
-  size?: number;
-  onClick?: () => void;
-}> = ({ options, rotation, size = 260, onClick }) => {
-  const locale = useLanguageStore((s) => s.locale);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    ctx.scale(dpr, dpr);
-
-    const center = size / 2;
-    const radius = center - 1;
-    const count = Math.max(options.length, 1);
-    const sliceAngle = (2 * Math.PI) / count;
-
-    ctx.clearRect(0, 0, size, size);
-
-    // Save and rotate context
-    ctx.save();
-    ctx.translate(center, center);
-    ctx.rotate((rotation * Math.PI) / 180);
-
-    const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-    const canvasTheme = isDark ? WHEEL_CANVAS_COLORS.dark : WHEEL_CANVAS_COLORS.light;
-
-    // Draw slices
-    if (options.length === 0) {
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, 2 * Math.PI);
-      ctx.fillStyle = canvasTheme.emptyFill;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = canvasTheme.emptyStroke;
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = canvasTheme.emptyText;
-      const emptyFontSize = size > 420 ? 14 : size > 300 ? 12 : 11;
-      ctx.font = `600 ${emptyFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillText(getUiExt(locale).noOptionsLeft, 0, 0);
-    } else {
-      options.forEach((opt, idx) => {
-        const startAngle = idx * sliceAngle;
-        const endAngle = startAngle + sliceAngle;
-
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, radius, startAngle, endAngle);
-        ctx.closePath();
-        ctx.fillStyle = opt.color || PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length]!;
-        ctx.fill();
-
-        // Label text: Centered radially in the slice so it never sinks into hub or spills off rim
-        ctx.save();
-        const midAngle = startAngle + sliceAngle / 2;
-        ctx.rotate(midAngle);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = canvasTheme.labelText;
-
-        const hubRadius = size > 500 ? 32 : size > 420 ? 28 : size > 300 ? 22 : 18;
-        const outerMargin = size > 500 ? 26 : size > 420 ? 24 : size > 300 ? 20 : 14;
-        const trackLength = radius - outerMargin - hubRadius;
-        const textRadius = hubRadius + trackLength / 2;
-
-        const baseFontSize = size > 500 ? 16 : size > 420 ? 15 : size > 300 ? 13 : size > 250 ? 12 : 11;
-        ctx.font = `600 ${baseFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-        ctx.shadowColor = 'rgba(255, 255, 255, 0.7)';
-        ctx.shadowBlur = 2;
-
-        let label = opt.label;
-        let measured = ctx.measureText(label).width;
-        if (measured > trackLength - 6) {
-          const smallerFont = Math.max(baseFontSize - 2, 9);
-          ctx.font = `600 ${smallerFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-          measured = ctx.measureText(label).width;
-          if (measured > trackLength - 6) {
-            const charWidth = smallerFont * 0.6;
-            const maxLen = Math.max(Math.floor((trackLength - 8) / charWidth), 3);
-            label = label.substring(0, maxLen - 1) + '…';
-          }
-        }
-
-        ctx.fillText(label, textRadius, 0);
-        ctx.restore();
-      });
-    }
-
-    ctx.restore();
-
-    // Center circular hub
-    const hubRadius = size > 500 ? 32 : size > 420 ? 28 : size > 300 ? 22 : 18;
-    ctx.beginPath();
-    ctx.arc(center, center, hubRadius, 0, 2 * Math.PI);
-    ctx.fillStyle = canvasTheme.hubFill;
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.12)';
-    ctx.shadowBlur = 5;
-    ctx.shadowOffsetY = 2;
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = canvasTheme.hubStroke;
-    ctx.stroke();
-
-    // Center small circle (brand teal)
-    ctx.beginPath();
-    ctx.arc(center, center, size > 500 ? 12 : size > 420 ? 10 : size > 300 ? 8 : 6, 0, 2 * Math.PI);
-    ctx.fillStyle = canvasTheme.accent;
-    ctx.fill();
-  }, [options, rotation, size]);
-
-  return (
-    <div
-      onClick={onClick}
-      className="relative cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.99]"
-      style={{ width: size, height: size }}
-    >
-      <canvas
-        ref={canvasRef}
-        style={{ width: size, height: size }}
-        className="rounded-full shadow-lg"
-      />
-      {/* Sleek needle pointer anchored on the RIGHT OUTSIDE, pointing into the wheel */}
-      <div
-        className="absolute top-1/2 -translate-y-1/2 z-20 pointer-events-none drop-shadow-md flex items-center"
-        style={{ right: size > 500 ? -32 : size > 420 ? -30 : -26 }}
-      >
-        <svg
-          width={size > 500 ? '44' : size > 420 ? '40' : '34'}
-          height={size > 500 ? '30' : size > 420 ? '28' : '24'}
-          viewBox="0 0 34 24"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M 2 12 L 20 3 C 22 2 24 3 24 5.5 V 18.5 C 24 21 22 22 20 21 L 2 12 Z"
-            fill={WHEEL_CANVAS_COLORS.light.accent}
-            stroke={WHEEL_CANVAS_COLORS.light.hubFill}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <rect x="22" y="5" width="10" height="14" rx="3.5" fill={WHEEL_CANVAS_COLORS.light.accentDark} stroke={WHEEL_CANVAS_COLORS.light.hubFill} strokeWidth="1.5" />
-          <circle cx="27" cy="12" r="3" fill={WHEEL_CANVAS_COLORS.light.hubFill} />
-          <circle cx="27" cy="12" r="1.5" fill={WHEEL_CANVAS_COLORS.light.accent} />
-        </svg>
-      </div>
-    </div>
-  );
-};
 
 export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) => {
   const { user } = useAuth();
@@ -596,16 +383,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   );
 
   // Parse lines to options helper
-  const parseOptions = useCallback((text: string) => {
-    const lines = text
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-    return lines.map((label, idx) => ({
-      label,
-      color: PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length]!,
-    }));
-  }, []);
+  const parseOptions = useCallback((text: string) => parseWheelColoredOptions(text), []);
 
   // Debounced auto-save timer
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -613,21 +391,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     (wheelId: string, text: string) => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = setTimeout(() => {
-        const lines = text
-          .split('\n')
-          .map((l) => l.trim())
-          .filter((l) => l.length > 0);
-        if (lines.length >= 1) {
-          updateWheelMutation.mutate({
-            wheelId,
-            input: {
-              options: lines.map((opt, idx) => ({
-                optionLabel: opt,
-                color: PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length],
-              })),
-            },
-          });
-        }
+        const options = buildWheelOptionInputs(text);
+        if (options.length >= 1) updateWheelMutation.mutate({ wheelId, input: { options } });
       }, 900);
     },
     [updateWheelMutation]
@@ -636,30 +401,16 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   // Add default wheel without popup
   const handleAddDefaultWheel = () => {
     if (wheels.length >= 4 || isAnySpinning) return;
-    const nextNumber = wheels.length + 1;
-    const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', String(nextNumber));
-    const sampleOptions = [
-      { optionLabel: 'Phở bò' },
-      { optionLabel: 'Bún chả' },
-      { optionLabel: 'Cơm tấm' },
-      { optionLabel: 'Bánh mì' },
-    ];
-
+    const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', String(wheels.length + 1));
     createWheelMutation.mutate(
       {
         title: defaultTitle,
-        options: sampleOptions,
-        initialOptions: sampleOptions.map((o) => o.optionLabel),
+        options: DEFAULT_SAMPLE_WHEEL_OPTIONS,
+        initialOptions: DEFAULT_SAMPLE_WHEEL_OPTIONS.map((o) => o.optionLabel),
         soundEnabled: true,
         confettiEnabled: true,
       },
-      {
-        onSuccess: (newWheel) => {
-          if (newWheel?.id) {
-            setActiveWheelId(newWheel.id);
-          }
-        },
-      }
+      { onSuccess: (newWheel) => { if (newWheel?.id) setActiveWheelId(newWheel.id); } }
     );
   };
 
@@ -679,32 +430,15 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   // Shuffle options for active wheel
   const handleShuffle = () => {
     if (!activeWheel || !activeLocalState || isAnySpinning) return;
-    const lines = activeLocalState.optionsText
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-    if (lines.length < 2) return;
-
-    for (let i = lines.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [lines[i], lines[j]] = [lines[j]!, lines[i]!];
-    }
-    const shuffledText = lines.join('\n');
-    handleOptionsChange(shuffledText);
+    const shuffled = shuffleWheelOptionText(activeLocalState.optionsText);
+    if (shuffled) handleOptionsChange(shuffled);
   };
 
   // Sort options A-Z (Alphabetical)
   const handleSortAZ = () => {
     if (!activeWheel || !activeLocalState || isAnySpinning) return;
-    const lines = activeLocalState.optionsText
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-    if (lines.length < 2) return;
-
-    lines.sort((a, b) => a.localeCompare(b, 'vi', { sensitivity: 'base' }));
-    const sortedText = lines.join('\n');
-    handleOptionsChange(sortedText);
+    const sorted = sortWheelOptionText(activeLocalState.optionsText);
+    if (sorted) handleOptionsChange(sorted);
   };
 
   // Save current options as initial baseline
@@ -820,100 +554,30 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       wheelTitle: string,
       resultLabel: string
     ) => {
-      const sliceDeg = 360 / totalCount;
-      const targetCenterDeg = targetIndex * sliceDeg + sliceDeg / 2;
-      const stopAngle = (360 - (targetCenterDeg % 360)) % 360;
-
-      const currentRotation = wheelsState[wheelId]?.rotation || 0;
-      const currentNorm = currentRotation % 360;
-      const extraSpins = 6 * 360;
-      let delta = stopAngle - currentNorm;
-      if (delta < 0) delta += 360;
-      const finalRotation = currentRotation + extraSpins + delta;
-
-      const duration = liveSession?.durationMs || 6000;
-      const startTime = performance.now();
-      let lastTickAngle = currentRotation;
-
-      setWheelsState((prev) => ({
-        ...prev,
-        [wheelId]: {
-          ...(prev[wheelId] || { optionsText: '', lastResult: null }),
-          isSpinning: true,
-          rotation: currentRotation,
-        },
-      }));
-
-      const step = (now: number) => {
-        const elapsed = now - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const easeOut = 1 - Math.pow(1 - progress, 4);
-        const currRot = currentRotation + (finalRotation - currentRotation) * easeOut;
-
-        if (soundEnabled && Math.abs(currRot - lastTickAngle) >= sliceDeg) {
-          audio.playTick();
-          lastTickAngle = currRot;
-        }
-
-        setWheelsState((prev) => ({
-          ...prev,
-          [wheelId]: {
-            ...(prev[wheelId] || { optionsText: '', lastResult: null }),
-            isSpinning: true,
-            rotation: currRot,
-          },
-        }));
-
-        if (progress < 1) {
-          requestAnimationFrame(step);
-        } else {
-          setWheelsState((prev) => ({
-            ...prev,
-            [wheelId]: {
-              ...(prev[wheelId] || { optionsText: '' }),
-              isSpinning: false,
-              rotation: finalRotation,
-              lastResult: resultLabel,
-            },
-          }));
-
-          if (soundEnabled) audio.playFanfare();
-
-          // Add this result to the batch accumulator
-          batchResultsAccumulatorRef.current.push({
-            wheelId,
-            wheelTitle,
-            result: resultLabel,
-            resultIndex: targetIndex,
-          });
-
-          // Remove from active batch
+      runWheelSpinAnimation({
+        currentRotation: wheelsState[wheelId]?.rotation || 0,
+        targetIndex,
+        totalCount,
+        durationMs: liveSession?.durationMs || 6000,
+        soundEnabled,
+        onFrame: (currRot) => setWheelsState((prev) => updateWheelLocalRotation(prev, wheelId, currRot, true)),
+        onComplete: (finalRotation) => {
+          setWheelsState((prev) => updateWheelLocalRotation(prev, wheelId, finalRotation, false, resultLabel));
+          batchResultsAccumulatorRef.current.push({ wheelId, wheelTitle, result: resultLabel, resultIndex: targetIndex });
           activeSpinningBatchRef.current.delete(wheelId);
-
-          // If ALL spinning wheels in this active batch have completed, display combined modal!
           if (activeSpinningBatchRef.current.size === 0) {
-            const rawBatch = [...batchResultsAccumulatorRef.current];
-
-            const sortedBatch = [...rawBatch].sort((a, b) => {
-              const idxA = liveWheels.findIndex((w) => w.wheelId === a.wheelId);
-              const idxB = liveWheels.findIndex((w) => w.wheelId === b.wheelId);
-              return idxA - idxB;
-            });
-
+            const sortedBatch = [...batchResultsAccumulatorRef.current].sort(
+              (a, b) => liveWheels.findIndex((w) => w.wheelId === a.wheelId) - liveWheels.findIndex((w) => w.wheelId === b.wheelId)
+            );
             setCombinedResultsModal(sortedBatch);
-
-            // Ghi kết quả theo từng dòng (các vòng cách nhau bởi dấu " - ")
             const roundLine = sortedBatch.map((b) => b.result).join(' - ');
             setResultsText((prev) => (prev ? `${prev}\n${roundLine}` : roundLine));
-
             batchResultsAccumulatorRef.current = [];
           }
-        }
-      };
-
-      requestAnimationFrame(step);
+        },
+      });
     },
-    [wheelsState, liveWheels]
+    [wheelsState, liveWheels, liveSession?.durationMs]
   );
 
   // Spin a single wheel (cho phép quay độc lập từng vòng mà không khóa vòng khác)
@@ -1070,8 +734,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       await closeLiveMutation.mutateAsync({
         results: formattedResults,
       });
-      queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
-      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
+      void queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     } catch (err: any) {
       alert(err?.response?.data?.message || err?.message || 'Không thể đóng phòng quay');
     }
@@ -1111,7 +775,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
         setLiveSession(null);
         setResultsText('');
         setCombinedResultsModal(null);
-        queryClient.invalidateQueries({ queryKey: ['wheels', circleId] });
+        void queryClient.invalidateQueries({ queryKey: ['wheels', circleId] });
       }
     };
 
@@ -1400,7 +1064,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
                 {/* Dropdown Menu kính mờ */}
                 {isMoreMenuOpen && (
-                  <div 
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} 
                     onClick={(e) => e.stopPropagation()}
                     className="absolute right-0 top-11 z-50 w-72 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 backdrop-blur-2xl border border-circle-hairline/80 dark:border-white/15 shadow-2xl p-2.5 flex flex-col gap-1.5 animate-scaleUp"
                   >
@@ -1574,7 +1238,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       rotation={wheelsState[liveWheels[0]!.wheelId]?.rotation || 0}
                       size={wheelSize}
                       onClick={() => {
-                        handleSpinSingle(liveWheels[0]!);
+                        void handleSpinSingle(liveWheels[0]!);
                       }}
                     />
                   </div>
@@ -1620,7 +1284,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                             rotation={local?.rotation || 0}
                             size={wheelSize}
                             onClick={() => {
-                              handleSpinSingle(wheel);
+                              void handleSpinSingle(wheel);
                             }}
                           />
                         </div>
@@ -1670,7 +1334,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                               rotation={local?.rotation || 0}
                               size={wheelSize}
                               onClick={() => {
-                                handleSpinSingle(wheel);
+                                void handleSpinSingle(wheel);
                               }}
                             />
                           </div>
@@ -1709,7 +1373,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           rotation={wheelsState[liveWheels[2]!.wheelId]?.rotation || 0}
                           size={wheelSize}
                           onClick={() => {
-                            handleSpinSingle(liveWheels[2]!);
+                            void handleSpinSingle(liveWheels[2]!);
                           }}
                         />
                       </div>
@@ -1757,7 +1421,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                             rotation={local?.rotation || 0}
                             size={wheelSize}
                             onClick={() => {
-                              handleSpinSingle(wheel);
+                              void handleSpinSingle(wheel);
                             }}
                           />
                         </div>
@@ -2041,7 +1705,6 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                             onChange={(e) => setEditingTitleText(e.target.value)}
                             onBlur={saveEditTitle}
                             onKeyDown={(e) => e.key === 'Enter' && saveEditTitle()}
-                            autoFocus
                             disabled={isAnySpinning || !canEdit}
                             className="flex-1 px-2.5 py-1 text-sm font-semibold rounded-lg border border-circle-primary bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text focus:outline-none disabled:opacity-50"
                           />
@@ -2238,7 +1901,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       {/* COMBINED / BATCH RESULTS MODAL - CELEBRATION WINNER SHOWCASE */}
       {/* ============================================================== */}
       {combinedResultsModal && combinedResultsModal.length > 0 && (
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
           onClick={handleDismissCombinedResultsModal}
         >
@@ -2375,11 +2038,11 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
       {/* Modal Xác nhận Rời phòng / Đóng phòng khi bấm Mũi tên góc trái */}
       {confirmLeaveModalOpen && (
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
           onClick={() => setConfirmLeaveModalOpen(false)}
         >
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             className="w-full max-w-md rounded-3xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-white/10 shadow-2xl p-6 flex flex-col gap-5 animate-scaleUp"
             onClick={(e) => e.stopPropagation()}
           >

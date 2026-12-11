@@ -330,7 +330,7 @@ export const SearchMessagesModal: React.FC<SearchMessagesModalProps> = ({
 
   const handleSelectResult = useCallback(
     (messageId: string) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       onClose();
       onJumpToMessage(messageId);
     },

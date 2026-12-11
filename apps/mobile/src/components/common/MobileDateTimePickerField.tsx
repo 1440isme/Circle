@@ -64,14 +64,14 @@ export const MobileDateTimePickerField: React.FC<MobileDateTimePickerFieldProps>
     const next = value ? new Date(value) : new Date();
     next.setFullYear(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate());
     if (!value) next.setHours(23, 59, 0, 0);
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     onChange(next);
   };
 
   const applyTime = (hours: number, minutes: number) => {
     const next = value ? new Date(value) : new Date();
     next.setHours(hours, minutes, 0, 0);
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     onChange(next);
   };
 

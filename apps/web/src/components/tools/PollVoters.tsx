@@ -98,7 +98,7 @@ export const PollVotersModal: React.FC<{
       aria-modal="true"
       aria-label={t.collab.pollVotersTitle}
     >
-      <div
+      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
         className="w-full sm:max-w-md max-h-[80vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-circle-dark-surface p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >

@@ -91,7 +91,7 @@ export default function VerifyOtpScreen() {
     const cleaned = text.replace(/[^0-9]/g, '').slice(0, 6);
     setOtp(cleaned);
     if (cleaned.length === 6) {
-      handleVerify(cleaned);
+      void handleVerify(cleaned);
     }
   };
 

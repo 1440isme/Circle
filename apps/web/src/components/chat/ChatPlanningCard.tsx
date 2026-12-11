@@ -170,7 +170,7 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
   };
 
   return (
-    <div onClick={handleOpenSheet} className="w-full max-w-sm cursor-pointer">
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} onClick={handleOpenSheet} className="w-full max-w-sm cursor-pointer">
       <ChatActivityCard
         id={`message-planning-${sheetData.sheetId}`}
         title={title}

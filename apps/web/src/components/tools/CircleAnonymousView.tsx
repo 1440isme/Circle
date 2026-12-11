@@ -570,7 +570,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
         onClose={() => setFullEmojiTargetPostId(null)}
         onSelectEmoji={(emoji) => {
           if (fullEmojiTargetPostId) {
-            handleToggleReaction(fullEmojiTargetPostId, emoji);
+            void handleToggleReaction(fullEmojiTargetPostId, emoji);
             setFullEmojiTargetPostId(null);
           }
         }}

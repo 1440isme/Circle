@@ -14,10 +14,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Missing coordinates' }, { status: 400 });
   }
 
-  const lat = parseFloat(latStr);
-  const lng = parseFloat(lonStr);
+  const lat = Number.parseFloat(latStr);
+  const lng = Number.parseFloat(lonStr);
 
-  if (isNaN(lat) || isNaN(lng)) {
+  if (Number.isNaN(lat) || Number.isNaN(lng)) {
     return NextResponse.json({ error: 'Invalid coordinates' }, { status: 400 });
   }
 

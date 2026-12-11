@@ -60,7 +60,7 @@ export function parseMomentPhotos(rawUrl?: string | null): {
     if (pipPart.includes('#corner=')) {
       const pipSplit = pipPart.split('#corner=');
       pip = pipSplit[0] || '';
-      cornerIndex = parseInt(pipSplit[1] || '0', 10) || 0;
+      cornerIndex = Number.parseInt(pipSplit[1] || '0', 10) || 0;
     }
     return {
       mainUrl: main,
@@ -79,7 +79,7 @@ export function formatMomentRelativeTime(
 ): string {
   if (!dateInput) return '';
   const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-  if (isNaN(date.getTime())) return '';
+  if (Number.isNaN(date.getTime())) return '';
 
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -198,7 +198,7 @@ export const MomentCardChatEmbed: React.FC<MomentCardChatEmbedProps> = ({
 
   return (
     <>
-      <div
+      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
         onClick={(e) => {
           e.stopPropagation();
           setIsModalOpen(true);
@@ -290,7 +290,7 @@ export const MomentCardChatEmbed: React.FC<MomentCardChatEmbedProps> = ({
       {isModalOpen &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => {
               e.stopPropagation();
               setIsModalOpen(false);
@@ -298,7 +298,7 @@ export const MomentCardChatEmbed: React.FC<MomentCardChatEmbedProps> = ({
             className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/95 backdrop-blur-md p-4 animate-in fade-in duration-150 select-none cursor-default"
           >
             {/* Top Control Bar: Chỉ giữ nút xoay đổi góc và nút đóng X */}
-            <div
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-[480px] flex items-center justify-end gap-2 mb-3 px-1"
             >
@@ -335,7 +335,7 @@ export const MomentCardChatEmbed: React.FC<MomentCardChatEmbedProps> = ({
             </div>
 
             {/* Square 1:1 Large Frame (Ảnh vuông chuẩn 1:1, chỉ còn ảnh, KHÔNG có tag hay chữ) */}
-            <div
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
               onClick={(e) => e.stopPropagation()}
               className="relative w-[90vw] max-w-[480px] aspect-square rounded-[28px] overflow-hidden bg-stone-900 border border-white/20 shadow-2xl flex items-center justify-center"
             >

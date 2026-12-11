@@ -328,7 +328,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     };
 
     let activeSocket: any = null;
-    getSocket().then((s) => {
+    void getSocket().then((s) => {
       if (!s) return;
       activeSocket = s;
       s.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
@@ -388,7 +388,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   const sentTimeStr = useMemo(() => {
     if (!sentAt) return null;
     const d = new Date(sentAt);
-    if (isNaN(d.getTime())) return null;
+    if (Number.isNaN(d.getTime())) return null;
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }, [sentAt]);
 
@@ -471,12 +471,12 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
 
   const handleVoteOptionClick = (status: EventRsvpStatus) => {
     if (isLocked || isSubmitting) return;
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     if (isRecurring) {
       setPendingVoteStatus(status);
       setShowScopeModal(true);
     } else {
-      executeVote(status);
+      void executeVote(status);
     }
   };
 
@@ -514,7 +514,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   };
 
   const handleOpenCalendar = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     if (onOpenCalendar) {
       onOpenCalendar();
     } else if (onViewOnCalendar) {
@@ -1089,7 +1089,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           },
         ]}
         onConfirm={(selectedId) => {
-          handleApplyVoteScope(selectedId as 'this' | 'future' | 'all');
+          void handleApplyVoteScope(selectedId as 'this' | 'future' | 'all');
         }}
       />
     </View>

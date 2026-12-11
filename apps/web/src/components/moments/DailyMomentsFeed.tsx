@@ -203,7 +203,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
     if (!socket) return;
 
     const handleMomentRealtime = () => {
-      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     };
 
     const handleMomentReaction = (event: { userId: string; momentId: string; emoji: string; reacted: boolean }) => {
@@ -750,7 +750,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                               <form
                                 onSubmit={(e) => {
                                   e.preventDefault();
-                                  if (momentCircleId) handleSendFeedReply(moment.id, momentCircleId);
+                                  if (momentCircleId) void handleSendFeedReply(moment.id, momentCircleId);
                                 }}
                                 className="flex items-center gap-2 bg-circle-canvas/90 dark:bg-circle-dark-canvas/90 rounded-2xl p-1.5 border border-circle-hairline dark:border-circle-dark-hairline focus-within:border-circle-primary transition-colors"
                               >
@@ -918,7 +918,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
         onClose={() => setFullEmojiTargetMomentId(null)}
         onSelectEmoji={(emoji) => {
           if (fullEmojiTargetMomentId) {
-            handleReact(fullEmojiTargetMomentId, emoji);
+            void handleReact(fullEmojiTargetMomentId, emoji);
           }
         }}
       />

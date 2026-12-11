@@ -96,7 +96,7 @@ export class CallsController {
     @Param('circleId') circleId: string,
     @Query('limit') limit?: string,
   ) {
-    const parsedLimit = limit ? parseInt(limit, 10) : 20;
+    const parsedLimit = limit ? Number.parseInt(limit, 10) : 20;
     return this.callsService.getCallHistory(user.id, circleId, parsedLimit);
   }
 

@@ -10503,3 +10503,29 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** Pending
+
+---
+
+## AI-0326: Resolve SonarCloud static analysis backlog and reduce duplication across monorepo
+
+- **Date:** 2026-12-11
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Neon (Medium)
+- **Related Issue:** #271
+- **Purpose:** After the first real SonarCloud scan on `develop` (commit `3e269fa`) reported 1 Blocker, 4 Critical, 6 Vulnerabilities, 639 Bugs, 252 Code Smells, and 5.1% duplication, Bình instructed fixing the backlog to meet the HCMUTE Rubric Level 5 static analysis targets (0 Blocker, 0 Critical, 0 Vulnerabilities, Reliability/Security/Maintainability Rating A, Code Duplication <= 3.0%).
+- **Prompt Summary:** Pull the unfinished SonarCloud setup PR, complete the scan workflow, run the first real scan, and fix the reported SonarCloud issues and duplication to reach the target metrics.
+- **Files Affected:**
+  - `.github/workflows/sonarcloud.yml` (upgraded `SonarSource/sonarqube-scan-action@v6`)
+  - `apps/backend/src/common/interceptors/etag.interceptor.ts`, `apps/backend/src/modules/storage/cloudinary-video.service.ts`, `apps/backend/src/modules/storage/storage.service.ts`, `apps/backend/src/modules/circles/circles.service.ts`, `apps/backend/src/modules/circle-tools/circle-tools.service.ts`, `apps/backend/src/modules/notifications/calendar-reminder.service.spec.ts` (Blocker/Critical/Vulnerability fixes)
+  - `apps/mobile/src/services/notifications.service.ts`, `apps/mobile/src/services/api.ts`, `apps/mobile/src/services/sound.service.ts` (Vulnerability & Haptics Promise handling fixes)
+  - 69 files across `apps/web`, `apps/mobile`, `apps/backend`, `packages/shared` (fixed 608 floating promises `S9383`, 29 non-floating bugs, 97 `S7773` Number methods, 33 `S8786` regexes, 80 `S6848` keyboard accessibility handlers, 16 `S6853` labels, 12 `S9379` autoFocus, 3 `S6852`, 1 `S6671`, 1 `S6842`)
+  - Shared extractions for duplication reduction: `packages/shared/src/theme/colors.ts`, `packages/shared/src/utils/calendar-recurrence.ts`, `apps/web/src/components/tools/WheelCanvas.tsx`, `apps/mobile/src/components/auth/auth-wizard.styles.ts`, `apps/mobile/src/components/circle/circle-member-picker.styles.ts`, `apps/mobile/src/components/chat/chat-create-modal.styles.ts`, `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+- **AI-Generated Portion:** ~90%.
+- **Human Modifications:** Direction, SonarCloud configuration, and merge approval by Trương Công Bình & Ninh Thị Mỹ Hạnh.
+- **Verification Method:** `@circle/types` build, `@circle/shared` build & 31/31 tests, `circle-sync.test.cjs` 2/2 tests, `@circle/backend` Jest 46/46 suites (501/501 tests), `@circle/web` Next.js production build & ESLint (0 errors), `check-agent-map.sh`, `check-secrets.sh --all`.
+- **Official Source Checked:** SonarCloud Web API (`measures/component`, `issues/search`, `duplications/show`), Cloudinary Upload API (`signature_algorithm=sha256`), WAI-ARIA keyboard interaction guidelines.
+- **Security & License Check:** Replaced weak SHA-1 and `Math.random()` calls with SHA-256 and `node:crypto`/`crypto.getRandomValues`; zero secrets leaked.
+- **AI Errors / Hallucinations Found:** Initial `WheelCanvas.tsx` import path used `../../store/language-store` instead of `../../stores/language.store` and `__stripEdgeChars` used TS `!` assertion which broke a CJS regex-stripping test; both caught by local build/test verification and fixed immediately.
+- **Commit:** Pending
+- **PR:** Pending

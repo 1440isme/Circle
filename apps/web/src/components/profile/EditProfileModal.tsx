@@ -29,7 +29,7 @@ function formatDate(dateString?: string | null, locale: 'vi' | 'en' = 'vi'): str
   if (!dateString) return '';
   try {
     const d = new Date(dateString);
-    if (isNaN(d.getTime())) return '';
+    if (Number.isNaN(d.getTime())) return '';
     return d.toLocaleDateString(locale === 'vi' ? 'vi-VN' : 'en-US', {
       year: 'numeric',
       month: '2-digit',
@@ -204,7 +204,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
   };
 
   return (
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && handleClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fadeIn"
     >
@@ -267,7 +267,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
           <div className="mt-5 flex flex-col items-center text-center animate-fadeIn">
             {/* Avatar kèm nút Máy ảnh Camera để đổi avatar trực tiếp */}
             <div className="relative group">
-              <div
+              <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                 onClick={() => setMode('avatar')}
                 className="cursor-pointer relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-circle-primary/40 shadow-sm overflow-hidden transition-transform hover:scale-105"
                 title={t.auth.changeAvatar}

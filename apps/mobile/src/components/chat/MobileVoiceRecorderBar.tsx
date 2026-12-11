@@ -111,7 +111,7 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
   useEffect(() => {
     let cancelled = false;
 
-    (async () => {
+    void (async () => {
       try {
         await setAudioModeAsync({
           allowsRecording: true,

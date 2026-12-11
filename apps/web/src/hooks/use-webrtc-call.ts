@@ -412,7 +412,7 @@ export function useWebRTCCall({
     const timers = recoveryTimers.current;
     const peers = peerConnections.current;
 
-    initCall();
+    void initCall();
 
     return () => {
       isMounted = false;

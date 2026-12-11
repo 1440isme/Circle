@@ -36,7 +36,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     initLanguage();
     initTheme();
-    initAuth();
+    void initAuth();
 
     const handleUnauthorized = () => {
       useAuthStore.getState().setUser(null);
