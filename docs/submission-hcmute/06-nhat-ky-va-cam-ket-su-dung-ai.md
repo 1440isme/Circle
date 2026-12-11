@@ -9,7 +9,7 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210`  
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:32 ngày 08/12/2026**  
+> **Hạn nộp trên hệ thống:** **22:32 ngày 31/12/2026**  
 > **Tiêu chí đánh giá:** Làm chủ và kiểm soát việc sử dụng LLM / Agentic AI. Nhật ký đầy đủ các prompt đã sử dụng, chứng minh năng lực hiểu và giải thích 100% mã nguồn.
 
 ---

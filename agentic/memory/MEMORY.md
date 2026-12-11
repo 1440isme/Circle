@@ -36,6 +36,7 @@
 - **Mobile Circle Navigation:** Sau đăng nhập, người dùng đã có ít nhất 1 Circle được đưa thẳng vào Chat của Circle đầu tiên (web: /chat; mobile: /circle/[id]?tab=chat); người dùng chưa có Circle nào vào Overview/Home danh sách nhóm; bấm logo luôn về Home. (Phần điểm vào này thay thế ý “sau đăng nhập mở Overview” của chỉ đạo 2026-11-29 — xác nhận bởi Bình, 2026-12-06, PR #193.) Khi vào Circle, mặc định mở Home; header theo lịch sự kiện gồm control nổi tách rời: back, nút tên Circle dạng capsule có ellipsis (bấm mở full-screen Circle Settings modal), dropdown sát tên không có nền/vòng riêng, các nút Moments/Chat/Tools giãn cách và ghim phải. Khi vào Chat, ba nút chức năng dịch trái có animation để nhường chỗ menu ba chấm. Bỏ pill nav và 4 chấm; picker dùng chung hỗ trợ chuyển, tạo và tham gia Circle. — chỉ đạo mới nhất của Bình, 2026-11-29.
 - **Quy trình Kiểm thử UI/UX Thực tế & Peer Review Chéo (Brave + Coordinator):** Mọi tính năng mới áp dụng quy trình chuẩn: Coordinator đồng bộ Web + Mobile + Backend + Shared -> test click thật trên Brave DevTools (`127.0.0.1:9222`, KHÔNG dùng Playwright; đủ Desktop/Tablet/Mobile-Web, Dark/Light, Glass/Flat, VI/EN, 0 lỗi console/HTTP) -> Independent Peer Reviewer audit toàn bộ `git diff` -> chạy đủ build/typecheck/unit test/repo gates trước khi commit/push. Chi tiết ở `topics/ui-qa-teamwork-workflow.md`. — chốt bởi Bình, 2026-11-11.
 - **Đồng bộ hóa Git khi cập nhật nhánh:** Khi thực hiện pull code từ remote hoặc cập nhật tài liệu/tính năng, luôn chủ động merge nhánh `origin/develop` vào nhánh làm việc hiện tại để đảm bảo workspace luôn có mã nguồn và tài liệu mới nhất (chú ý kiểm tra và báo cáo xung đột trước khi áp dụng). — chốt bởi Hạnh, 2026-11-19.
+- **Văn phong & cấu trúc hồ sơ nộp HCMUTE (Core Content Only, No AI Slop):** Mỗi file trong `docs/submission-hcmute/` chỉ chứa duy nhất **nội dung core** để dán/nộp trực tiếp lên cổng Quản lý Đề tài — **bỏ hoàn toàn** phần header giới thiệu thông tin sinh viên/GVHD, tiêu đề mẫu "HỒ SƠ NỘP...", mục xác nhận/chữ ký cuối bài và các mục lan man lặp ý. Viết theo đúng văn phong học thuật của Bình: khách quan, súc tích, xưng "nhóm", dùng gạch đầu dòng en-dash (`– `), bám sát mã nguồn thực tế trên `develop`; tuyệt đối không dùng từ ngữ AI slop, không emoji, không sơ đồ ASCII. — chốt bởi Bình, 2026-12-12.
 
 ## Corrections & Lessons
 
@@ -56,6 +57,7 @@
 - [correction] **Menu mở rộng & Cài đặt Circle chuẩn mực:** Menu `(+)` thanh chat phải đồng bộ 1:1 giữa Web và Mobile (Đính kèm tệp, Bình chọn, Vị trí) và dùng icon đơn sắc đồng nhất (cấm mỗi nút một màu). Cài đặt Vòng tròn tổ chức theo cụm Card giống System Settings; hành động nguy hiểm (Giải tán/Rời nhóm) chỉ đặt trong Vùng nguy hiểm ở Tab 4; chọn màu chủ đề ở Tab 1 giữ nguyên tab, thông báo inline tại chỗ; nút Back/Close trong `EditProfileModal` tách biệt theo mode và bo tròn `rounded-full`. — chốt bởi Bình, 2026-11-24.
 - [correction] **Cấm tuyệt đối tiếng Việt trong GitHub PR/Issue & Tài liệu kỹ thuật (English-Only GitHub & Technical Artifacts):** Toàn bộ PR description, PR review, PR comment, Issue description/comment, commit message, code, và tài liệu kỹ thuật bắt buộc viết **100% bằng tiếng Anh**. Tuyệt đối không pha trộn hoặc dùng tiếng Việt trong các nội dung này. — chốt bởi Bình, 2026-12-05.
 - [correction] **Cấm tạo Issue/PR qua GitHub App AI (No AI App Attribution):** Tuyệt đối không tạo Issue/PR qua GitHub App AI (như `Meta Muse AI`, sẽ để lại nhãn bất biến `with Meta Muse AI` trên GitHub); luôn dùng `gh` CLI bằng token cá nhân của kỹ sư. Nơi duy nhất ghi nhận sử dụng AI là `docs/ai-usage/log.md`. — chốt bởi Bình, 2026-12-06.
+- [correction] **Xử lý triệt để mục tiêu định lượng trong 1 PR (No Dripping PRs):** Khi nhận nhiệm vụ kéo chỉ số chất lượng (SonarCloud issues, Duplication, Coverage), bắt buộc tính đủ biên an toàn và dọn triệt để trong **1 PR duy nhất** thay vì làm rón rén qua nhiều PR nối tiếp gây mất thời gian review/merge của kỹ sư. — phê bình và chốt bởi Bình, 2026-12-12.
 
 ## Decisions (chỉ mục — chi tiết ở ADR/topic)
 
@@ -75,6 +77,11 @@
 - Khởi động Giai đoạn Tuần 11 – 12 (Module 8 & Module 9):
   - Issue #128 (Bình): US-NOTIF-001 — Realtime In-App Notification Center & Mobile Push Notification Service (Web & Mobile Parity, đã bổ sung các nâng cấp UI/UX Command Center, Unified UI, Circle Settings & Composer Parity trong working tree, chờ review & commit).
   - Issue #120 (Hạnh) & #125 (Bình): Đã hoàn tất và merge vào develop (PR #126, #127).
+- **Lịch trình nộp hồ sơ HCMUTE chính thức (cập nhật 12/12/2026 từ cổng Quản Lý Đề Tài):**
+  - **12/12/2026:** Mục 01 Mục tiêu (`16:44`, đã nộp chờ GVHD), Mục 02 Phạm vi (`16:46`, đã nộp chờ GVHD), Mục 04 Bản cam kết & Metrics (`16:49`, chưa nộp — cần GVHD xác nhận).
+  - **Báo cáo tuần:** Tuần 1–10 đã duyệt, Tuần 11–13 chờ duyệt; BC Tuần 14 (`16/12/2026`), BC Tuần 15 (`23/12/2026`).
+  - **31/12/2026:** Báo cáo cuối cùng PDF (`09:54`, cần GVHD xác nhận), Mục 03 (`16:48`), Mục 05 (`16:50`), Mục 06 (`22:32`), Mục 07 (`22:33`), Mục 08–09 (`22:34`), Mục 10–11 (`22:35`), Mục 12–13 (`22:36`, Mục 13 cần GVHD xác nhận).
+  - **Bảo vệ:** Báo cáo phản biện (GVPB: TS. Huỳnh Xuân Phụng) `04/01/2027`; Báo cáo hội đồng `18/01/2027`.
 
 ## Core Reference Topics (Lớp 3 — bối cảnh sâu)
 

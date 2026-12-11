@@ -9,7 +9,7 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210` (Thành viên — Nghiệp vụ, Social Logic & QA Lead)
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **16:48 ngày 30/11/2026**  
+> **Hạn nộp trên hệ thống:** **16:48 ngày 31/12/2026**  
 > **Tiêu chí đánh giá:** Ghi rõ mỗi thành viên làm gì, kèm theo link tài liệu, kết quả thực hiện.
 
 ---
