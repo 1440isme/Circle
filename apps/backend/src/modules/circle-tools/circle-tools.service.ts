@@ -5088,7 +5088,7 @@ export class CircleToolsService {
 
   private parsePollDeadline(value: string | null, now = new Date()): Date | null {
     if (value === null) return null;
-    const deadline = typeof value === 'string' ? new Date(value) : new Date(NaN);
+    const deadline = typeof value === 'string' ? new Date(value) : new Date(Number.NaN);
     if (!Number.isFinite(deadline.getTime()) || deadline <= now) {
       throw new BadRequestException('Hạn bình chọn phải là thời điểm hợp lệ trong tương lai');
     }

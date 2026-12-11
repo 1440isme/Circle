@@ -315,7 +315,7 @@ function DirectoryView({ section }: { section: 'users' | 'circles' }) {
         { key: 'status', label: section === 'users' ? t.admin.status : t.admin.memberCount, render: (item) => 'email' in item ? <UserStatus item={item} /> : <span className="tabular-nums font-medium">{new Intl.NumberFormat(locale).format(item._count.members)}</span> },
         ...(section === 'circles' ? [{ key: 'circleStatus', label: t.admin.status, render: (item: DirectoryUser | DirectoryCircle) => !('email' in item) ? <AdminBadge tone={item.deletedAt ? 'danger' : 'active'}>{item.deletedAt ? t.admin.archived : t.admin.active}</AdminBadge> : null }] : []),
         { key: 'createdAt', label: t.admin.createdAt, render: (item) => {
-          const parsed = item.createdAt ? Date.parse(item.createdAt) : NaN;
+          const parsed = item.createdAt ? Date.parse(item.createdAt) : Number.NaN;
           return Number.isFinite(parsed)
             ? <time className="whitespace-nowrap text-xs text-circle-slate dark:text-circle-dark-muted" dateTime={item.createdAt}>{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(parsed)}</time>
             : <span className="text-xs text-circle-slate dark:text-circle-dark-muted">—</span>;
@@ -401,7 +401,7 @@ export function AdminUserDetails({ id }: { id: string }) {
     }
   }
 
-  const createdTimestamp = details?.profile.createdAt ? Date.parse(details.profile.createdAt) : NaN;
+  const createdTimestamp = details?.profile.createdAt ? Date.parse(details.profile.createdAt) : Number.NaN;
 
   return (
     <>
@@ -558,7 +558,7 @@ export function AdminCircleDetails({ id }: { id: string }) {
     try { await requestAdmin(`circles/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({archived,reason})});setConfirming(false);setReason('');setConfirmText('');setRevision(revision+1); }
     catch(e){if(!redirectExpired(e,pathname))setError(true)}finally{setBusy(false)}
   }
-  const circleCreated = circle?.createdAt ? Date.parse(circle.createdAt) : NaN;
+  const circleCreated = circle?.createdAt ? Date.parse(circle.createdAt) : Number.NaN;
   return !circle ? <LoadState error={state?.error} retry={()=>setRevision(revision+1)}/> : <AdminDetailLayout backHref="/admin/circles" backLabel={t.admin.circles} eyebrow={`@${circle.handle}`} title={circle.name} badges={<><AdminKindBadge>{circle.isPrivate?t.admin.privateCircle:t.admin.publicCircle}</AdminKindBadge><AdminBadge tone={circle.deletedAt?'danger':'active'}>{circle.deletedAt?t.admin.archived:t.admin.active}</AdminBadge></>} actions={<button type="button" className={`h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${circle.deletedAt ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal' : 'border border-circle-danger/30 bg-circle-danger/10 text-circle-danger hover:bg-circle-danger/20 dark:text-circle-dark-danger'}`} onClick={()=>{setConfirming(!confirming);setReason('');setConfirmText('')}}>{circle.deletedAt?t.admin.restoreCircle:t.admin.archiveCircle}</button>}>
 
     <div className="mt-5 grid gap-4 sm:grid-cols-3">

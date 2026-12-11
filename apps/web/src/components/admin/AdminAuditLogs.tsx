@@ -210,7 +210,7 @@ export function AdminAuditLogs() {
           key: 'createdAt',
           label: t.admin.auditTime,
           render: (item) => {
-            const parsed = item.createdAt ? Date.parse(item.createdAt) : NaN;
+            const parsed = item.createdAt ? Date.parse(item.createdAt) : Number.NaN;
             return Number.isFinite(parsed) ? (
               <time className="whitespace-nowrap text-xs text-circle-slate dark:text-circle-dark-muted" dateTime={item.createdAt}>
                 {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed)}

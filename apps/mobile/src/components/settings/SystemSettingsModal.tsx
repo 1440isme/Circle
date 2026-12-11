@@ -37,7 +37,7 @@ import {
   EyeOff,
 } from 'lucide-react-native';
 import { SessionEntity } from '@circle/types';
-import { checkPasswordRequirements } from '@circle/shared';
+import { checkPasswordRequirements, executePasswordUpdate } from '@circle/shared';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
@@ -401,83 +401,38 @@ export function SystemSettingsSubViewContent({
     }
   };
 
-  const handleSetPassword = async () => {
-    setPasswordErrorNotice(null);
-    setPasswordSuccessNotice(null);
-
-    if (!passwordReqs.isValid) {
-      setPasswordErrorNotice(t.validation.passwordComplexity);
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordErrorNotice(t.validation.passwordMismatch);
-      return;
-    }
-    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
-      setPasswordErrorNotice(t.auth.passwordOtpRequired);
-      return;
-    }
-
-    try {
-      const res = await setPasswordMutation.mutateAsync({
-        newPassword,
-        confirmPassword,
-        otpCode: passwordOtpCode.trim(),
-      });
-      setPasswordSuccessNotice(res.message || t.auth.setPasswordSuccess);
-      setNewPassword('');
-      setConfirmPassword('');
-      setPasswordOtpCode('');
-      setPasswordOtpSent(false);
-      refreshProfile().catch(() => {});
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || t.common.error;
-      setPasswordErrorNotice(msg);
-    }
+  const finishPasswordUpdate = (msg: string, shouldRefreshProfile: boolean) => {
+    setPasswordSuccessNotice(msg);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordOtpCode('');
+    setPasswordOtpSent(false);
+    if (shouldRefreshProfile) void refreshProfile().catch(() => {});
   };
 
-  const handleChangePassword = async () => {
+  const handleSetPassword = () => {
     setPasswordErrorNotice(null);
     setPasswordSuccessNotice(null);
+    return executePasswordUpdate({
+      mode: 'set', newPassword, confirmPassword, otpCode: passwordOtpCode, isPasswordComplex: passwordReqs.isValid,
+      messages: { ...t.validation, passwordOtpRequired: t.auth.passwordOtpRequired, successFallback: t.auth.setPasswordSuccess, errorFallback: t.common.error },
+      submit: (p) => setPasswordMutation.mutateAsync({ newPassword: p.newPassword, confirmPassword: p.confirmPassword, otpCode: p.otpCode }),
+      onSuccess: (msg) => finishPasswordUpdate(msg, true),
+      onError: setPasswordErrorNotice,
+    });
+  };
 
-    if (!currentPassword) {
-      setPasswordErrorNotice(t.validation.currentPasswordRequired);
-      return;
-    }
-    if (!passwordReqs.isValid) {
-      setPasswordErrorNotice(t.validation.passwordComplexity);
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordErrorNotice(t.validation.passwordMismatch);
-      return;
-    }
-    if (newPassword === currentPassword) {
-      setPasswordErrorNotice(t.validation.newPasswordSameAsCurrent);
-      return;
-    }
-    if (!/^\d{6}$/.test(passwordOtpCode.trim())) {
-      setPasswordErrorNotice(t.auth.passwordOtpRequired);
-      return;
-    }
-
-    try {
-      const res = await changePasswordMutation.mutateAsync({
-        currentPassword,
-        newPassword,
-        confirmPassword,
-        otpCode: passwordOtpCode.trim(),
-      });
-      setPasswordSuccessNotice(res.message || t.auth.changePasswordSuccess);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setPasswordOtpCode('');
-      setPasswordOtpSent(false);
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || t.auth.currentPasswordIncorrect;
-      setPasswordErrorNotice(msg);
-    }
+  const handleChangePassword = () => {
+    setPasswordErrorNotice(null);
+    setPasswordSuccessNotice(null);
+    return executePasswordUpdate({
+      mode: 'change', currentPassword, newPassword, confirmPassword, otpCode: passwordOtpCode, isPasswordComplex: passwordReqs.isValid,
+      messages: { ...t.validation, passwordOtpRequired: t.auth.passwordOtpRequired, successFallback: t.auth.changePasswordSuccess, errorFallback: t.auth.currentPasswordIncorrect },
+      submit: (p) => changePasswordMutation.mutateAsync({ currentPassword: p.currentPassword!, newPassword: p.newPassword, confirmPassword: p.confirmPassword, otpCode: p.otpCode }),
+      onSuccess: (msg) => finishPasswordUpdate(msg, false),
+      onError: setPasswordErrorNotice,
+    });
   };
 
   const otherSessions = sessions.filter((s) => !s.isCurrent);

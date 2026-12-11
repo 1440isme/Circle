@@ -127,6 +127,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
                 <label
                   key={option.id}
                   htmlFor={optionInputId}
+                  aria-label={option.title}
                   className={`flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition-all ${
                     isSelected
                       ? isDanger

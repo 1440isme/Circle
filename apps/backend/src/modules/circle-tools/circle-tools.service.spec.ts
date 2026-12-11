@@ -2838,6 +2838,14 @@ it('should throw BadRequestException if event has already started when respondin
       await expect(
         service.updateCalendarEvent('circle-1', 'ev-2', 'user-1', { endTime: 'not-a-date' } as any),
       ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.createPoll('circle-1', 'user-1', {
+          question: 'Lunch?',
+          options: ['Pho', 'Bun'],
+          deadline: 12345 as any,
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

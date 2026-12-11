@@ -21,6 +21,7 @@ import { useCreateCalendarEventMutation } from '../../hooks/use-circle-tools';
 import { playMessageSentSound } from '../../utils/sound-effects';
 import { LocationSearchInput } from '../tools/LocationSearchInput';
 import { CustomDateTimePicker } from '../tools/CustomDateTimePicker';
+import { RecurrenceSelectorDropdown } from '../tools/RecurrenceSelectorDropdown';
 import { CustomRecurrenceModal } from '../tools/CustomRecurrenceModal';
 import {
   RecurrenceConfig,
@@ -31,7 +32,7 @@ import {
   getNthOrderFromDate,
   formatRecurrenceSummary,
   formatDateKey,
-  serializeRecurrence, locales, getUiExt } from '@circle/shared';
+  serializeRecurrence, applyRecurrenceFrequencyPreset, locales, getUiExt } from '@circle/shared';
 
 interface CreateEventChatModalProps {
   isOpen: boolean;
@@ -141,31 +142,7 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
       setIsCustomRecurrenceOpen(true);
       return;
     }
-    if (freq === 'none') {
-      setRecurrenceConfig((prev) => ({
-        ...prev,
-        frequency: 'none',
-        isCustom: false,
-      }));
-    } else {
-      const sDate = startTime ? new Date(startTime) : new Date();
-      const eDate = endTime ? new Date(endTime) : sDate;
-      const baseWk = getDefaultWeeklyDays(sDate, eDate);
-      setRecurrenceConfig((prev) => ({
-        ...prev,
-        frequency: freq,
-        interval: 1,
-        weeklyDays: baseWk,
-        monthlyType: 'day_of_month',
-        monthlyDay: sDate.getDate(),
-        monthlyNthWeekday: getWeekdayNumber(sDate),
-        monthlyNthOrder: getNthOrderFromDate(sDate),
-        yearlyType: 'specific_date',
-        yearlyDay: sDate.getDate(),
-        yearlyMonth: sDate.getMonth() + 1,
-        isCustom: false,
-      }));
-    }
+    setRecurrenceConfig((prev) => applyRecurrenceFrequencyPreset(prev, freq, startTime, endTime));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -503,146 +480,13 @@ export const CreateEventChatModal: React.FC<CreateEventChatModalProps> = ({
               Lặp lại
             </span>
             <div className="space-y-2">
-              <div ref={repeatDropdownRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsRepeatDropdownOpen((prev) => !prev)}
-                  className="w-full flex items-center justify-between rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text hover:border-circle-primary/50 transition-colors text-left focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 cursor-pointer"
-                >
-                  <span className="truncate font-medium">
-                    {recurrenceConfig.frequency === 'none'
-                      ? 'Không lặp lại'
-                      : recurrenceConfig.isCustom
-                      ? formatRecurrenceSummary(recurrenceConfig, false)
-                      : recurrenceConfig.frequency === 'daily'
-                      ? 'Hằng ngày'
-                      : recurrenceConfig.frequency === 'weekly'
-                      ? 'Hằng tuần'
-                      : recurrenceConfig.frequency === 'monthly'
-                      ? 'Hằng tháng'
-                      : 'Hằng năm'}
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-circle-slate transition-transform duration-200 shrink-0 ml-2 ${
-                      isRepeatDropdownOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-
-                {isRepeatDropdownOpen && (
-                  <div className="absolute left-0 top-full mt-1.5 w-full bg-white dark:bg-circle-dark-surface rounded-xl border border-circle-hairline dark:border-circle-dark-hairline shadow-lg z-50 py-1 overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleRepeatOptionChange('none');
-                        setIsRepeatDropdownOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-circle-wash dark:hover:bg-circle-dark-wash cursor-pointer transition-colors ${
-                        recurrenceConfig.frequency === 'none'
-                          ? 'font-bold text-circle-sage dark:text-circle-dark-primary bg-circle-wash dark:bg-circle-dark-wash'
-                          : 'text-circle-charcoal dark:text-circle-dark-text'
-                      }`}
-                    >
-                      <span>Không lặp lại</span>
-                      {recurrenceConfig.frequency === 'none' && (
-                        <Check className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary shrink-0 ml-2" />
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleRepeatOptionChange('daily');
-                        setIsRepeatDropdownOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-circle-wash dark:hover:bg-circle-dark-wash cursor-pointer transition-colors ${
-                        !recurrenceConfig.isCustom && recurrenceConfig.frequency === 'daily'
-                          ? 'font-bold text-circle-sage dark:text-circle-dark-primary bg-circle-wash dark:bg-circle-dark-wash'
-                          : 'text-circle-charcoal dark:text-circle-dark-text'
-                      }`}
-                    >
-                      <span>Hằng ngày</span>
-                      {!recurrenceConfig.isCustom && recurrenceConfig.frequency === 'daily' && (
-                        <Check className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary shrink-0 ml-2" />
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleRepeatOptionChange('weekly');
-                        setIsRepeatDropdownOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-circle-wash dark:hover:bg-circle-dark-wash cursor-pointer transition-colors ${
-                        !recurrenceConfig.isCustom && recurrenceConfig.frequency === 'weekly'
-                          ? 'font-bold text-circle-sage dark:text-circle-dark-primary bg-circle-wash dark:bg-circle-dark-wash'
-                          : 'text-circle-charcoal dark:text-circle-dark-text'
-                      }`}
-                    >
-                      <span>Hằng tuần</span>
-                      {!recurrenceConfig.isCustom && recurrenceConfig.frequency === 'weekly' && (
-                        <Check className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary shrink-0 ml-2" />
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleRepeatOptionChange('monthly');
-                        setIsRepeatDropdownOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-circle-wash dark:hover:bg-circle-dark-wash cursor-pointer transition-colors ${
-                        !recurrenceConfig.isCustom && recurrenceConfig.frequency === 'monthly'
-                          ? 'font-bold text-circle-sage dark:text-circle-dark-primary bg-circle-wash dark:bg-circle-dark-wash'
-                          : 'text-circle-charcoal dark:text-circle-dark-text'
-                      }`}
-                    >
-                      <span>Hằng tháng</span>
-                      {!recurrenceConfig.isCustom && recurrenceConfig.frequency === 'monthly' && (
-                        <Check className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary shrink-0 ml-2" />
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleRepeatOptionChange('yearly');
-                        setIsRepeatDropdownOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-circle-wash dark:hover:bg-circle-dark-wash cursor-pointer transition-colors ${
-                        !recurrenceConfig.isCustom && recurrenceConfig.frequency === 'yearly'
-                          ? 'font-bold text-circle-sage dark:text-circle-dark-primary bg-circle-wash dark:bg-circle-dark-wash'
-                          : 'text-circle-charcoal dark:text-circle-dark-text'
-                      }`}
-                    >
-                      <span>Hằng năm</span>
-                      {!recurrenceConfig.isCustom && recurrenceConfig.frequency === 'yearly' && (
-                        <Check className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary shrink-0 ml-2" />
-                      )}
-                    </button>
-
-                    <div className="my-1 border-t border-circle-hairline dark:border-circle-dark-hairline" />
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsRepeatDropdownOpen(false);
-                        handleRepeatOptionChange('custom');
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left hover:bg-circle-wash dark:hover:bg-circle-dark-wash cursor-pointer transition-colors ${
-                        recurrenceConfig.isCustom
-                          ? 'font-bold text-circle-sage dark:text-circle-dark-primary bg-circle-wash dark:bg-circle-dark-wash'
-                          : 'text-circle-charcoal dark:text-circle-dark-text'
-                      }`}
-                    >
-                      <span>Tùy chỉnh...</span>
-                      {recurrenceConfig.isCustom && (
-                        <Check className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary shrink-0 ml-2" />
-                      )}
-                    </button>
-                  </div>
-                )}
-              </div>
+              <RecurrenceSelectorDropdown
+                dropdownRef={repeatDropdownRef}
+                isOpen={isRepeatDropdownOpen}
+                setIsOpen={setIsRepeatDropdownOpen}
+                recurrenceConfig={recurrenceConfig}
+                onSelectOption={handleRepeatOptionChange}
+              />
 
               {/* Kết thúc lặp lại nếu frequency !== 'none' */}
               {recurrenceConfig.frequency !== 'none' && (
