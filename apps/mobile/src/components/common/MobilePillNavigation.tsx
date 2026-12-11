@@ -16,10 +16,15 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
+import {
+  NativePillBarView,
+  type NativePillBarItem,
+} from '../../../modules/expo-native-pill-bar/src';
 import { useThemeStore } from '../../stores/theme.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 
 const PILL_NAVIGATION_HEIGHT = 64;
+const NATIVE_PILL_HEIGHT = 66;
 const PILL_WIDTH = 228;
 const ROW_PADDING_HORIZONTAL = 8;
 const INDICATOR_HEIGHT = 44;
@@ -62,8 +67,11 @@ export function getMobilePillNavigationClearance(bottomInset: number, bottomOffs
 
 type PillNavigationItem = {
   key: string;
+  label?: string;
   accessibilityLabel: string;
   Icon: LucideIcon;
+  sfSymbol?: string;
+  sfSelectedSymbol?: string;
   onPress: () => void;
   active?: boolean;
   primary?: boolean;
@@ -119,6 +127,47 @@ export function MobilePillNavigation({
       },
     ],
   }));
+
+  // iOS 26+ native Liquid Glass interactive pill bar (supports finger-drag scrubbing across items).
+  const NativePill = NativePillBarView;
+  const canUseNativePill =
+    NativePill !== null &&
+    items.length > 0 &&
+    items.every((item) => Boolean(item.sfSymbol) && !item.primary);
+
+  if (canUseNativePill && NativePill) {
+    const nativeItems: NativePillBarItem[] = items.map((item) => ({
+      key: item.key,
+      ...(item.label ? { title: item.label } : {}),
+      symbol: item.sfSymbol!,
+      selectedSymbol: item.sfSelectedSymbol,
+      accessibilityLabel: item.accessibilityLabel,
+    }));
+
+    return (
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.position,
+          { bottom: 0 },
+        ]}
+      >
+        <NativePill
+          items={nativeItems}
+          selectedIndex={activeIndex}
+          colorScheme={resolvedTheme}
+          tintColor={colors.primary}
+          onSelect={(event) => {
+            const index = event?.nativeEvent?.index;
+            if (typeof index === 'number') {
+              items[index]?.onPress();
+            }
+          }}
+          style={[styles.nativePill, { height: 49 + bottomInset }]}
+        />
+      </View>
+    );
+  }
 
   return (
     <View
@@ -225,6 +274,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    zIndex: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -237,6 +287,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 12,
     elevation: 8,
+  },
+  nativePill: {
+    width: '100%',
+    height: NATIVE_PILL_HEIGHT,
   },
   glassSurface: {
     borderRadius: 32,

@@ -693,6 +693,7 @@ export const en: TranslationDictionary = {
     circleMembersCount: '{count} members',
     circleLabel: 'Circle',
     homeNav: 'Home',
+    profileNav: 'Profile',
     myCirclesHeading: 'Your Circles',
     myCirclesSubheading: 'Intimate spaces for groups you participate in',
     enterCircleBtn: 'Enter Circle',

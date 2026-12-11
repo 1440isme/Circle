@@ -10450,4 +10450,32 @@
 - **Security & License Check:** No secrets or new dependencies added.
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending commit on `fix/265-prod-boot-and-v1-1-changelog`
-- **PR:** Pending PR targeting `develop`
+- **PR:** https://github.com/1440isme/Circle/pull/267
+
+---
+
+## AI-0324: Native iOS 26+ Liquid Glass Pill Navigation for Home & Moments, Theme Sync, and On-Demand Dual Camera
+
+- **Date:** 2026-12-11 01:17:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Gemini
+- **Related Issue:** N/A (UX polish & native iOS 26+ navigation upgrade)
+- **Purpose:** Adopt genuine iOS 26+ Liquid Glass interactive pill navigation on both Home (`expo-router/native-tabs` `UITabBarController`) and Moments (new local Expo module `expo-native-pill-bar` wrapping UIKit `UITabBar`), convert the Home `+` button into a normal `create` tab for seamless finger-drag scrubbing across all tabs, align Create header styling with Profile, synchronize native iOS Appearance on theme changes, keep Moment History mounted for smooth tab switches, and default Moments camera to single-camera mode with clean 180ms hardware handoff when toggling Dual Camera.
+- **Prompt Summary:** Implement native iOS 26/27 draggable Liquid Glass pill navigation for Home and Moments, unify the `+` tab on Home, fix Dark/Light native pill theme persistence, match icon-only sizing and tab-switching smoothness, and default Moments to single-camera mode with on-demand Dual Camera activation.
+- **Files Affected:**
+  - `apps/mobile/modules/expo-native-pill-bar/` (new local Expo module: `ExpoNativePillBarModule.swift`, `NativePillBarView.swift`, `ExpoNativePillBar.podspec`, `src/index.ts`, config files)
+  - `apps/mobile/app/(tabs)/_layout.tsx`, `apps/mobile/app/(tabs)/create.tsx`
+  - `apps/mobile/src/components/common/MobilePillNavigation.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `apps/mobile/src/stores/theme.store.ts`
+  - `packages/shared/src/locales/en.ts`, `packages/shared/src/locales/vi.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (Swift Expo module, NativeTabs integration, Create tab screen, Appearance sync, Moments camera handoff and History keep-alive optimization).
+- **Human Modifications:** Directed native iOS 26 Liquid Glass UX decisions (icon-only pill, unified `+` tab, fixed `camera` icon in Moments, on-demand Dual Camera default) and verified live on iOS 26.5 Simulator (`iPhone 17 Pro`).
+- **Verification Method:** Live testing on iOS 26.5 Simulator (`iPhone 17 Pro`), `xcrun -sdk iphonesimulator swiftc -parse`, `cd apps/mobile && npm test` (23/23 passed), and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** Expo Router `expo-router/native-tabs` SDK 58 types, Expo Modules Core (`ExpoView`, `requireNativeView`), UIKit `UITabBar` / `UITabBarDelegate`, and React Native `Appearance.setColorScheme`.
+- **Security & License Check:** First-party Swift/TS code; zero secrets leaked; no third-party dependencies added.
+- **AI Errors / Hallucinations Found:** Initial Moment pill used `UISegmentedControl` and forced `pointSize: 20` plus `startTransition` around `FlatList` switches (which triggered a React 19 `VirtualizedList` `length` TypeError); corrected to native `UITabBar` with default system symbol sizing and synchronous tab state updates with `hasOpenedHistory` keep-alive.
+- **Commit:** pending
+- **PR:** https://github.com/1440isme/Circle/pull/268

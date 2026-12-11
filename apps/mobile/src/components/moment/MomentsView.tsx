@@ -1223,6 +1223,12 @@ export function MomentsView({
   // History / Account Owner Moments Archive Modal & View Mode
   const [internalHistoryActive, setInternalHistoryActive] = useState<boolean>(false);
   const isHistoryViewActive = controlledHistoryActive !== undefined ? controlledHistoryActive : internalHistoryActive;
+  const [hasOpenedHistory, setHasOpenedHistory] = useState(false);
+  useEffect(() => {
+    if (isHistoryViewActive && !hasOpenedHistory) {
+      setHasOpenedHistory(true);
+    }
+  }, [isHistoryViewActive, hasOpenedHistory]);
   const setIsHistoryViewActive = onHistoryActiveChange || setInternalHistoryActive;
 
   const [internalHistoryViewMode, setInternalHistoryViewMode] = useState<'month' | 'map'>('month');
@@ -1238,9 +1244,13 @@ export function MomentsView({
   const [fullEmojiTargetMomentId, setFullEmojiTargetMomentId] = useState<string | null>(null);
 
   // Real Camera Viewfinder States (Moment UI & Dual View)
+  // Default to normal single-camera mode for instant startup and thermal/session stability;
+  // Dual Camera activates on demand when the user explicitly toggles Dual mode.
   const [cameraFacing, setCameraFacing] = useState<CameraType>('front');
   const [flashMode, setFlashMode] = useState<boolean>(false);
-  const [isDualMode, setIsDualMode] = useState<boolean>(true);
+  const [isDualMode, setIsDualMode] = useState<boolean>(false);
+  const [isCameraHandoffPending, setIsCameraHandoffPending] = useState<boolean>(false);
+  const cameraHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isHardwareConcurrentSupported, setIsHardwareConcurrentSupported] = useState<boolean>(false);
   const [isCheckingDualSupport, setIsCheckingDualSupport] = useState<boolean>(() => Boolean(checkDualCameraHardwareSupportedAsync));
   const [useSequentialDual, setUseSequentialDual] = useState(false);
@@ -1284,6 +1294,10 @@ export function MomentsView({
       if (dualRetryTimerRef.current) {
         clearTimeout(dualRetryTimerRef.current);
         dualRetryTimerRef.current = null;
+      }
+      if (cameraHandoffTimerRef.current) {
+        clearTimeout(cameraHandoffTimerRef.current);
+        cameraHandoffTimerRef.current = null;
       }
     };
   }, []);
@@ -1365,18 +1379,22 @@ export function MomentsView({
   // Khá»­ rung sai sá»‘ (deadband/smoothing) vÃ  giá»›i háº¡n Ä‘á»™ zoom tá»‘i Ä‘a an toÃ n [0, 0.90]
   const cameraPinchPanResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: (evt) => evt.nativeEvent.touches.length === 2,
-      onStartShouldSetPanResponderCapture: (evt) => evt.nativeEvent.touches.length === 2,
-      onMoveShouldSetPanResponder: (evt, gestureState) =>
-        evt.nativeEvent.touches.length === 2 ||
-        (evt.nativeEvent.touches.length === 1 &&
-          Math.abs(gestureState.dx) > 4 &&
-          Math.abs(gestureState.dx) > Math.abs(gestureState.dy)),
-      onMoveShouldSetPanResponderCapture: (evt) => evt.nativeEvent.touches.length === 2,
+      onStartShouldSetPanResponder: (evt) => (evt.nativeEvent?.touches?.length ?? 0) === 2,
+      onStartShouldSetPanResponderCapture: (evt) => (evt.nativeEvent?.touches?.length ?? 0) === 2,
+      onMoveShouldSetPanResponder: (evt, gestureState) => {
+        const touchCount = evt.nativeEvent?.touches?.length ?? 0;
+        return (
+          touchCount === 2 ||
+          (touchCount === 1 &&
+            Math.abs(gestureState.dx) > 4 &&
+            Math.abs(gestureState.dx) > Math.abs(gestureState.dy))
+        );
+      },
+      onMoveShouldSetPanResponderCapture: (evt) => (evt.nativeEvent?.touches?.length ?? 0) === 2,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (evt) => {
         acquireHorizontalLock('pinch');
-        const touches = evt.nativeEvent.touches;
+        const touches = evt.nativeEvent?.touches ?? [];
         if (touches.length === 2) {
           (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
           setIsPinchingCamera(true);
@@ -1387,7 +1405,7 @@ export function MomentsView({
         }
       },
       onPanResponderMove: (evt) => {
-        const touches = evt.nativeEvent.touches;
+        const touches = evt.nativeEvent?.touches ?? [];
         if (touches.length === 2) {
           const dx = touches[0].pageX - touches[1].pageX;
           const dy = touches[0].pageY - touches[1].pageY;
@@ -1800,9 +1818,11 @@ export function MomentsView({
   const shouldMountCamera = Boolean(
     isActive &&
     currentPageIndex === 0 &&
+    !isHistoryViewActive &&
     !isGridViewActive &&
     !swapping &&
     !capturedPhotoUrl &&
+    !isCameraHandoffPending &&
     permission?.granted
   );
   const shouldMountNativeDual =
@@ -2158,6 +2178,13 @@ export function MomentsView({
 
   const handleToggleDualMode = () => {
     triggerSelectionHaptic();
+    if (cameraHandoffTimerRef.current) {
+      clearTimeout(cameraHandoffTimerRef.current);
+      cameraHandoffTimerRef.current = null;
+    }
+    // Pause camera mount briefly so AVCaptureSession / AVCaptureMultiCamSession
+    // releases hardware cleanly before the target camera mode claims the sensors.
+    setIsCameraHandoffPending(true);
     setIsDualMode((prev) => {
       const next = !prev;
       if (next) {
@@ -2172,6 +2199,10 @@ export function MomentsView({
       }
       return next;
     });
+    cameraHandoffTimerRef.current = setTimeout(() => {
+      cameraHandoffTimerRef.current = null;
+      setIsCameraHandoffPending(false);
+    }, 180);
   };
 
   const handleRetake = () => {
@@ -2836,22 +2867,23 @@ export function MomentsView({
               {...cameraPinchPanResponder.panHandlers}
               onTouchStart={(evt) => {
                 acquireHorizontalLock('window');
-                if (evt.nativeEvent.touches.length >= 2) {
+                if ((evt.nativeEvent?.touches?.length ?? 0) >= 2) {
                   (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
                   setIsPinchingCamera(true);
                 }
               }}
               onTouchMove={(evt) => {
-                if (evt.nativeEvent.touches.length >= 2) {
+                if ((evt.nativeEvent?.touches?.length ?? 0) >= 2) {
                   (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
                 }
               }}
               onTouchEnd={(evt) => {
-                if (evt.nativeEvent.touches.length < 2) {
+                const touchCount = evt.nativeEvent?.touches?.length ?? 0;
+                if (touchCount < 2) {
                   (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
                   setIsPinchingCamera(false);
                 }
-                if (evt.nativeEvent.touches.length === 0) {
+                if (touchCount === 0) {
                   releaseHorizontalLock('window');
                 }
               }}
@@ -4003,16 +4035,29 @@ export function MomentsView({
         </View>
       )}
 
-      {!quickCaptureOnly && isHistoryViewActive && (
-        <MomentHistoryView
-          key={`${user?.id}:${circleId}`}
-          circleId={circleId}
-          joinedAt={members.find((member) => member.userId === user?.id)?.joinedAt}
-          bottomClearance={isKeyboardVisible ? insets.bottom : getMobilePillNavigationClearance(insets.bottom, 4)}
-          viewMode={historyViewMode}
-          onViewModeChange={setHistoryViewMode}
-          onSaveImage={handleSaveImage}
-        />
+      {!quickCaptureOnly && hasOpenedHistory && (
+        <View
+          pointerEvents={isHistoryViewActive ? 'auto' : 'none'}
+          accessibilityElementsHidden={!isHistoryViewActive}
+          importantForAccessibility={isHistoryViewActive ? 'auto' : 'no-hide-descendants'}
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              display: isHistoryViewActive ? 'flex' : 'none',
+              zIndex: isHistoryViewActive ? 1 : -1,
+            },
+          ]}
+        >
+          <MomentHistoryView
+            key={`${user?.id}:${circleId}`}
+            circleId={circleId}
+            joinedAt={members.find((member) => member.userId === user?.id)?.joinedAt}
+            bottomClearance={isKeyboardVisible ? insets.bottom : getMobilePillNavigationClearance(insets.bottom, 4)}
+            viewMode={historyViewMode}
+            onViewModeChange={setHistoryViewMode}
+            onSaveImage={handleSaveImage}
+          />
+        </View>
       )}
       {!quickCaptureOnly && !isHistoryViewActive && (isGridViewActive || incomingFeed) && (
         <Animated.View
@@ -4204,22 +4249,24 @@ export function MomentsView({
               key: 'history',
               accessibilityLabel: isHistoryViewActive ? t.moments.backToFeed : t.moments.myMomentsTitle,
               Icon: Calendar,
+              sfSymbol: 'calendar',
+              sfSelectedSymbol: 'calendar',
               active: isHistoryViewActive,
               onPress: () => {
-                if (transition) return;
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                if (transition || isHistoryViewActive) return;
                 if (isGridViewActive) setIsGridViewActive(false);
-                setIsHistoryViewActive(!isHistoryViewActive);
+                setIsHistoryViewActive(true);
               },
             },
             {
-              key: 'moment-home-camera',
+              key: 'moment-camera',
               accessibilityLabel: t.moments.cameraOrTopA11y,
-              Icon: isHistoryViewActive || isGridViewActive || currentPageIndex > 0 ? Camera : Home,
-              active: !isHistoryViewActive && !isGridViewActive && currentPageIndex === 0,
+              Icon: Camera,
+              sfSymbol: 'camera',
+              sfSelectedSymbol: 'camera.fill',
+              active: !isHistoryViewActive && !isGridViewActive,
               onPress: () => {
                 if (transition) return;
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 if (isHistoryViewActive || isGridViewActive) {
                   setIsHistoryViewActive(false);
                   setIsGridViewActive(false);
@@ -4233,10 +4280,11 @@ export function MomentsView({
               key: 'grid',
               accessibilityLabel: t.moments.gridModeA11y,
               Icon: LayoutGrid,
+              sfSymbol: 'square.grid.2x2',
+              sfSelectedSymbol: 'square.grid.2x2.fill',
               active: isGridViewActive,
               onPress: () => {
-                if (transition) return;
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                if (transition || isGridViewActive) return;
                 toggleGrid();
               },
             },

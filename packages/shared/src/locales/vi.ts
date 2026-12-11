@@ -691,6 +691,7 @@ export const vi = {
     circleMembersCount: '{count} thành viên',
     circleLabel: 'Vòng tròn',
     homeNav: 'Trang chủ',
+    profileNav: 'Hồ sơ',
     myCirclesHeading: 'Vòng tròn của bạn',
     myCirclesSubheading: 'Không gian thân mật của các nhóm bạn tham gia',
     enterCircleBtn: 'Truy cập Vòng tròn',
