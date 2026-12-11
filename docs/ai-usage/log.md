@@ -10479,3 +10479,27 @@
 - **AI Errors / Hallucinations Found:** Initial Moment pill used `UISegmentedControl` and forced `pointSize: 20` plus `startTransition` around `FlatList` switches (which triggered a React 19 `VirtualizedList` `length` TypeError); corrected to native `UITabBar` with default system symbol sizing and synchronous tab state updates with `hasOpenedHistory` keep-alive.
 - **Commit:** pending
 - **PR:** https://github.com/1440isme/Circle/pull/268
+
+---
+
+## AI-0325: SonarCloud setup for the monorepo — issue #269
+
+- **Date:** 2026-12-11
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #269
+- **Purpose:** The HCMUTE submission dossier already describes SonarQube/SonarCloud as integrated in GitHub Actions (section 08), commits to 0 Blocker/Critical (metric M-06, TC2.4) and cites 1.8% duplication in `docs/evidence/static-analysis/README.md`, but the repository had no Sonar configuration or scan step at all. Bình decided on 2026-12-11 to set up SonarCloud and run a first real scan so the dossier matches reality. This change adds `sonar-project.properties` scoped to the monorepo product trees (backend/web/mobile/shared/types; node_modules, .next, dist, coverage and declaration files excluded; spec/test files classified as tests; locale dictionaries excluded from duplication detection; coverage scoped to the backend, the only suite producing lcov today) and a `SonarCloud` GitHub Actions workflow that scans pushes and PRs to develop/main, generates backend lcov coverage first, and skips with a notice until the SONAR_TOKEN secret and SONAR_ORGANIZATION / SONAR_PROJECT_KEY variables exist, so CI never goes red merely because the SonarCloud project has not been imported yet. The workflow only reports; it does not gate merges. Quality-gate policy (new code first) and dossier number updates follow after the first scan, with Bình approving dossier wording before it is pushed.
+- **Prompt Summary:** Set up SonarCloud for CIRCLE and run a first scan; prepare everything that does not require Bình's SonarCloud account, and give him a checklist for the account/token steps only he can do.
+- **Files Affected:**
+  - `sonar-project.properties` (new)
+  - `.github/workflows/sonarcloud.yml` (new)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Setup decision and scope by Trương Công Bình; SonarCloud account import and token creation are his steps.
+- **Verification Method:** Workflow YAML parsed locally; properties checked against the real monorepo layout and the existing CI coverage setup (backend Jest, Node 20). NOT verified yet: the first SonarCloud scan itself — it needs Bình's SONAR_TOKEN and project import; real Blocker/Critical/duplication/coverage numbers will be reported from that run before any dossier figures are updated.
+- **Official Source Checked:** SonarCloud GitHub Actions integration (SonarSource/sonarqube-scan-action, SONAR_HOST_URL=https://sonarcloud.io, full-history checkout for new-code detection) — applied from documented behaviour.
+- **Security & License Check:** No secrets committed; the token is read from GitHub Actions secrets only. SonarCloud is free for this public repository.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
