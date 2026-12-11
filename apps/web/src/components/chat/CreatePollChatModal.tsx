@@ -227,7 +227,11 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
               </span>
             </label>
 
-            <label htmlFor="create-poll-anonymous" className="flex items-start gap-2.5 cursor-pointer select-none">
+            <label
+              htmlFor="create-poll-anonymous"
+              aria-label={t.collab.pollIsAnonymous}
+              className="flex items-start gap-2.5 cursor-pointer select-none"
+            >
               <input
                 id="create-poll-anonymous"
                 type="checkbox"

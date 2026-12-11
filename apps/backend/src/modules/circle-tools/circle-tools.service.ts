@@ -9,7 +9,7 @@ import {
   forwardRef,
   Logger,
 } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { MemberStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
@@ -192,7 +192,7 @@ export class CircleToolsService {
 
     if (this.redis) {
       try {
-        const ttl = 300 + Math.floor(Math.random() * 60);
+        const ttl = 300 + randomInt(60);
         await this.redis.set(
           metaKey,
           JSON.stringify({
@@ -922,7 +922,7 @@ export class CircleToolsService {
 
     for (const wheel of wheels) {
       if (wheel.options && wheel.options.length >= 1) {
-        const randomIndex = Math.floor(Math.random() * wheel.options.length);
+        const randomIndex = randomInt(wheel.options.length);
         const selected = wheel.options[randomIndex]!;
         await this.prisma.decisionWheel.update({
           where: { id: wheel.id },
@@ -973,7 +973,7 @@ export class CircleToolsService {
     }
 
     // Server-side unbiased pseudo-random selection
-    const randomIndex = Math.floor(Math.random() * wheel.options.length);
+    const randomIndex = randomInt(wheel.options.length);
     const selected = wheel.options[randomIndex]!;
     const now = new Date();
 
@@ -1889,7 +1889,7 @@ export class CircleToolsService {
       const opts = w.options || [];
 
       if ((isAll || w.wheelId === dto.wheelId) && opts.length > 0) {
-        const winningIdx = Math.floor(Math.random() * opts.length);
+        const winningIdx = randomInt(opts.length);
         return {
           ...w,
           wheelTitle: w.wheelTitle || `Vòng ${idx + 1}`,
@@ -1922,7 +1922,7 @@ export class CircleToolsService {
           optionLabel: label,
           color: PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length]!,
         }));
-      winningIndex = Math.floor(Math.random() * options.length);
+      winningIndex = randomInt(options.length);
     } else {
       const firstWithWinner = wheelsList.find((w) => w.winningOption);
       options = firstWithWinner?.options || wheelsList[0]?.options || [];
@@ -1974,7 +1974,7 @@ export class CircleToolsService {
     }
 
     const session: LiveWheelSession = {
-      id: previousSession?.id || `live-wheel-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: previousSession?.id || `live-wheel-${Date.now()}-${randomUUID().slice(0, 8)}`,
       circleId,
       creatorId: previousSession?.creatorId || userId,
       channelId: channel?.id,

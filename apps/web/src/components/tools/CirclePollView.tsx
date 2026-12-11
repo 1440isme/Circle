@@ -746,7 +746,11 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                   </span>
                 </label>
 
-                <label htmlFor="circle-poll-anonymous" className="flex items-start gap-2.5 cursor-pointer select-none">
+                <label
+                  htmlFor="circle-poll-anonymous"
+                  aria-label={t.collab.pollIsAnonymous}
+                  className="flex items-start gap-2.5 cursor-pointer select-none"
+                >
                   <input
                     id="circle-poll-anonymous"
                     type="checkbox"
