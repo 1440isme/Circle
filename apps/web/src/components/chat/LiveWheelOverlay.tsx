@@ -67,6 +67,8 @@ import {
   shuffleWheelOptionText,
   sortWheelOptionText,
   runWheelSpinAnimation,
+  updateWheelLocalRotation,
+  buildWheelOptionInputs,
 } from '../tools/WheelCanvas';
 
 import { locales, getUiExt } from '@circle/shared';
@@ -389,18 +391,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     (wheelId: string, text: string) => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = setTimeout(() => {
-        const lines = parseWheelOptionLines(text);
-        if (lines.length >= 1) {
-          updateWheelMutation.mutate({
-            wheelId,
-            input: {
-              options: lines.map((opt, idx) => ({
-                optionLabel: opt,
-                color: PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length],
-              })),
-            },
-          });
-        }
+        const options = buildWheelOptionInputs(text);
+        if (options.length >= 1) updateWheelMutation.mutate({ wheelId, input: { options } });
       }, 900);
     },
     [updateWheelMutation]
@@ -568,26 +560,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
         totalCount,
         durationMs: liveSession?.durationMs || 6000,
         soundEnabled,
-        onFrame: (currRot) => {
-          setWheelsState((prev) => ({
-            ...prev,
-            [wheelId]: {
-              ...(prev[wheelId] || { optionsText: '', lastResult: null }),
-              isSpinning: true,
-              rotation: currRot,
-            },
-          }));
-        },
+        onFrame: (currRot) => setWheelsState((prev) => updateWheelLocalRotation(prev, wheelId, currRot, true)),
         onComplete: (finalRotation) => {
-          setWheelsState((prev) => ({
-            ...prev,
-            [wheelId]: {
-              ...(prev[wheelId] || { optionsText: '' }),
-              isSpinning: false,
-              rotation: finalRotation,
-              lastResult: resultLabel,
-            },
-          }));
+          setWheelsState((prev) => updateWheelLocalRotation(prev, wheelId, finalRotation, false, resultLabel));
           batchResultsAccumulatorRef.current.push({ wheelId, wheelTitle, result: resultLabel, resultIndex: targetIndex });
           activeSpinningBatchRef.current.delete(wheelId);
           if (activeSpinningBatchRef.current.size === 0) {

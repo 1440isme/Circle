@@ -149,6 +149,32 @@ export function runWheelSpinAnimation(params: {
   requestAnimationFrame(step);
 }
 
+export function updateWheelLocalRotation<T extends { optionsText: string; rotation: number; isSpinning: boolean; lastResult: string | null }>(
+  prev: Record<string, T>,
+  wheelId: string,
+  rotation: number,
+  isSpinning: boolean,
+  lastResult?: string,
+): Record<string, T> {
+  const existing = prev[wheelId] || ({ optionsText: '', rotation: 0, isSpinning: false, lastResult: null } as T);
+  return {
+    ...prev,
+    [wheelId]: {
+      ...existing,
+      rotation,
+      isSpinning,
+      ...(lastResult !== undefined ? { lastResult } : {}),
+    },
+  };
+}
+
+export function buildWheelOptionInputs(text: string): { optionLabel: string; color: string | undefined }[] {
+  return parseWheelOptionLines(text).map((optionLabel, idx) => ({
+    optionLabel,
+    color: PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length],
+  }));
+}
+
 export function sortWheelsChronologically<T extends { createdAt?: string | Date; title: string }>(
   rawWheels: T[],
 ): T[] {
