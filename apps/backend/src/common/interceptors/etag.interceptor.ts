@@ -54,7 +54,7 @@ export class EtagInterceptor implements NestInterceptor {
         }
 
         if (matchesIfNoneMatch(request.headers['if-none-match'], etag)) {
-          response.status(HttpStatus.NOT_MODIFIED).end();
+          response.status(HttpStatus.NOT_MODIFIED);
           return of(undefined);
         }
 

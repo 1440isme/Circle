@@ -972,6 +972,7 @@ export interface LiveWheelSession {
   };
   messageId?: string;
   allowMembersToEdit?: boolean;
+  resultsHistory?: string[];
 }
 
 export interface UpdateLiveWheelSettingsInput {
@@ -1467,6 +1468,10 @@ export interface UpdatePollInput {
 export interface VotePollInput {
   optionId?: string;
   optionIds?: string[];
+}
+
+export interface AddPollOptionInput {
+  optionText: string;
 }
 
 export interface CircleMeetingPointEntity {

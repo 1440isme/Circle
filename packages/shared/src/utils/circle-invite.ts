@@ -1,4 +1,4 @@
-const DEFAULT_INVITE_ORIGIN = 'https://circle.app';
+const DEFAULT_INVITE_ORIGIN = 'https://joincircle.live';
 
 /**
  * Extracts and normalizes a Circle invite code from either a raw code

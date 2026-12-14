@@ -58,10 +58,10 @@ import { UIStyle } from '@circle/shared';
 export const lightGlass: GlassTheme = {
   dark: false,
   colors: {
-    // Content layer (neutral clean background)
-    surface: '#F5F5F6',
-    bg: '#FFFFFF',
-    border: '#E3E3E8',
+    // Content layer (Calendar soft slate canvas + bright white content cards)
+    surface: '#FFFFFF',
+    bg: '#F8FAFC',
+    border: '#E2E8F0',
     ink: '#17171A',
     inkMuted: 'rgba(23, 23, 26, 0.62)',
     accent: '#10B981', // Clean Circle primary green
@@ -70,7 +70,7 @@ export const lightGlass: GlassTheme = {
     glassBg: 'rgba(255, 255, 255, 0.88)',
     glassBgSheet: 'rgba(255, 255, 255, 0.96)',
     glassBgClear: 'rgba(255, 255, 255, 0.82)',
-    glassBorder: 'rgba(227, 227, 232, 0.80)',
+    glassBorder: 'rgba(226, 232, 240, 0.85)',
     glassHighlight: 'transparent',
     glassShadow: 'rgba(0, 0, 0, 0.04)',
     glassFg: '#17171A',

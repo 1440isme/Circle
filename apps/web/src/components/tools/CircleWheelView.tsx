@@ -2,6 +2,7 @@
 
 import { LoadingIndicator } from '../ui/LoadingIndicator';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Compass,
   Plus,
@@ -34,6 +35,7 @@ import {
   useDeleteWheelMutation,
   useDeleteAllWheelsMutation,
   useShareWheelResultsToChatMutation,
+  TOOLS_KEYS,
 } from '../../hooks/use-circle-tools';
 import { DecisionWheelEntity, SpinWheelResult } from '@circle/types';
 import { ConfirmModal } from '../ui/ConfirmModal';
@@ -234,6 +236,7 @@ const WheelCanvas: React.FC<{
 export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) => {
   const { user } = useAuth();
   const { t } = useLanguageStore();
+  const queryClient = useQueryClient();
 
   const { data: rawWheels = [], isLoading: isLoadingWheels } = useWheelsQuery(circleId);
 
@@ -341,16 +344,30 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
     if (wheels.length === 0) return;
 
     setWheelsState((prev) => {
-      const next = { ...prev };
+      const next: Record<string, WheelLocalState> = {};
+      const activeIds = new Set(wheels.map((w) => w.id));
       wheels.forEach((w) => {
-        if (!next[w.id]) {
-          const text = (w.options || []).map((o) => o.optionLabel).join('\n');
+        const serverText = (w.options || []).map((o) => o.optionLabel).join('\n');
+        const existing = prev[w.id];
+        if (!existing) {
           next[w.id] = {
-            optionsText: text,
+            optionsText: serverText,
             rotation: 0,
             isSpinning: false,
             lastResult: w.lastResult || null,
           };
+        } else {
+          const isPendingLocalEdit = pendingAutoSaveWheelIdRef.current === w.id;
+          next[w.id] = {
+            ...existing,
+            optionsText: isPendingLocalEdit || existing.isSpinning ? existing.optionsText : serverText,
+            lastResult: w.lastResult ?? existing.lastResult,
+          };
+        }
+      });
+      Object.keys(prev).forEach((id) => {
+        if (!activeIds.has(id)) {
+          delete next[id];
         }
       });
       return next;
@@ -403,10 +420,13 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
 
   // Debounced auto-save timer
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const pendingAutoSaveWheelIdRef = useRef<string | null>(null);
   const triggerAutoSave = useCallback(
     (wheelId: string, text: string) => {
+      pendingAutoSaveWheelIdRef.current = wheelId;
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = setTimeout(() => {
+        pendingAutoSaveWheelIdRef.current = null;
         const lines = text
           .split('\n')
           .map((l) => l.trim())
@@ -900,11 +920,20 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
       }
     };
 
+    const handleWheelsUpdated = (data: any) => {
+      if (data?.circleId === circleId) {
+        queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+        queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
+      }
+    };
+
     socket.on('circle:wheel-spun', handleWheelSpun);
+    socket.on('circle:wheels-updated', handleWheelsUpdated);
     return () => {
       socket.off('circle:wheel-spun', handleWheelSpun);
+      socket.off('circle:wheels-updated', handleWheelsUpdated);
     };
-  }, [wheels, wheelsState, user?.id, animateWheelRotation, parseOptions]);
+  }, [wheels, wheelsState, user?.id, animateWheelRotation, parseOptions, circleId, queryClient]);
 
   if (isLoadingWheels) {
     return (
@@ -1613,7 +1642,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
                         combinedResultsModal[0]!.resultIndex,
                       )
                     }
-                    className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-circle-danger hover:text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                    className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{t.luckyWheel.removeResult}</span>
@@ -1641,7 +1670,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
                       </div>
                       <button
                         onClick={() => handleRemoveResult(item.wheelId, item.resultIndex)}
-                        className="p-2 rounded-xl text-circle-slate hover:text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/30 border border-transparent hover:border-circle-danger dark:hover:border-circle-danger/40 transition-all shrink-0 active:scale-95 cursor-pointer"
+                        className="p-2 rounded-xl text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger dark:hover:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 border border-transparent hover:border-circle-danger/30 dark:hover:border-circle-dark-danger/35 transition-all shrink-0 active:scale-95 cursor-pointer"
                         title={t.luckyWheel.removeResult}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1662,7 +1691,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
                   <button
                     type="button"
                     onClick={handleRemoveAllBatchResults}
-                    className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-circle-danger hover:text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                    className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{t.luckyWheel.removeAllResults}</span>

@@ -27,6 +27,8 @@ export function EvidenceText({ evidence }: { evidence: ReportEvidence }) {
           <img
             src={safeUrl}
             alt={evidence.fileName || t.attachment}
+            loading="lazy"
+            decoding="async"
             className="max-h-56 w-auto rounded-xl border border-circle-hairline dark:border-circle-dark-hairline object-cover"
           />
         </a>

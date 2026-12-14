@@ -561,6 +561,8 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                                 key={displayMain}
                                 src={displayMain}
                                 alt={moment.caption || t.moments.momentWidgetTitle}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                               />
                             )
@@ -662,7 +664,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                                 title={t.moments.viewReactions}
                                 aria-label={t.moments.viewReactions}
                               >
-                                <div className="flex items-center -space-x-2 overflow-hidden py-0.5">
+                                <div className="flex items-center -space-x-2 overflow-visible py-1 pr-1.5">
                                   {moment.reactions.slice(0, 5).map((r, idx) => (
                                     <div
                                       key={r.id || idx}
@@ -862,7 +864,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
               setPhotoReplyCircleId(undefined);
               setIsCreateOpen(true);
             }}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-md hover:scale-110 active:scale-95 transition-transform"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-dark-primary text-white dark:text-circle-dark-canvas shadow-md hover:scale-110 active:scale-95 transition-transform"
             title={t.moments.sendMomentBtn}
             aria-label={t.moments.sendMomentBtn}
           >

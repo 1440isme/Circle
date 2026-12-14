@@ -2,8 +2,13 @@ import { isMediaHubAccessError } from '@circle/shared';
 import { useAuth } from '../context/AuthContext';
 import { useEffect } from 'react';
 import { getSocket } from '../lib/socket';
-import { removeRecalledMedia, mediaHubSearchParams, updateWordsUnsaidPages } from '@circle/shared';
-import { useMutation, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import {
+  removeRecalledMedia,
+  mediaHubSearchParams,
+  updateWordsUnsaidPages,
+  toggleWordsUnsaidReactionInPages,
+} from '@circle/shared';
+import { useMutation, useInfiniteQuery, useQuery, useQueryClient, keepPreviousData, type InfiniteData } from '@tanstack/react-query';
 import { apiRequest } from '../lib/api';
 import {
   SharedAlbumEntity,
@@ -47,6 +52,7 @@ import {
   CreatePollInput,
   UpdatePollInput,
   VotePollInput,
+  AddPollOptionInput,
   MediaHubChange,
   MediaHubPage,
   MediaHubQuery,
@@ -569,6 +575,22 @@ export function useLiveRemoveResultMutation(circleId: string) {
   });
 }
 
+export function useLiveClearResultsMutation(circleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest<LiveWheelSession>(`/circles/${circleId}/wheels/live-clear-results`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      return res.data;
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(['tools', 'wheels', 'live-active', circleId], data);
+    },
+  });
+}
+
 export function useUpdateLiveWheelSettingsMutation(circleId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -693,33 +715,9 @@ export function useReactAnonymousPostMutation(circleId: string) {
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<InfiniteData<AnonymousPostPage>>(queryKey);
 
-      queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (oldData) => {
-        if (!oldData) return oldData;
-        return {
-          ...oldData,
-          pages: oldData.pages.map((page) => ({
-            ...page,
-            items: page.items.map((post) => {
-              if (post.id !== postId) return post;
-              const current = post.reactions ? [...post.reactions] : [];
-              const idx = current.findIndex((r) => r.emoji === emoji);
-              if (idx >= 0) {
-                const existing = current[idx];
-                const wasMe = Boolean(existing.userReacted);
-                const nextCount = existing.count + (wasMe ? -1 : 1);
-                if (nextCount <= 0) {
-                  current.splice(idx, 1);
-                } else {
-                  current[idx] = { ...existing, count: nextCount, userReacted: !wasMe };
-                }
-              } else {
-                current.push({ emoji, count: 1, userReacted: true });
-              }
-              return { ...post, reactions: current };
-            }),
-          })),
-        };
-      });
+      queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (oldData) =>
+        toggleWordsUnsaidReactionInPages(oldData, postId, emoji),
+      );
 
       return { previous };
     },
@@ -798,6 +796,7 @@ export function useCalendarEventsQuery(
       return res.data;
     },
     enabled: !!circleId && (options?.enabled ?? true),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -898,6 +897,7 @@ export function useUpcomingCalendarEventsQuery(
       return res.data;
     },
     enabled: !!circleId && (options?.enabled ?? true),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -1516,6 +1516,7 @@ export function usePollsQuery(
       return res.data;
     },
     enabled: !!circleId && (options?.enabled ?? true),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -1556,6 +1557,23 @@ export function useUpdatePollMutation(circleId: string) {
     mutationFn: async ({ pollId, input }: { pollId: string; input: UpdatePollInput }) => {
       const res = await apiRequest<GroupPollEntity>(`/circles/${circleId}/polls/${pollId}`, {
         method: 'PUT',
+        body: JSON.stringify(input),
+      });
+      return res.data!;
+    },
+    onSuccess: (poll) => {
+      queryClient.setQueryData(TOOLS_KEYS.pollDetail(circleId, poll.id), poll);
+      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+    },
+  });
+}
+
+export function useAddPollOptionMutation(circleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ pollId, input }: { pollId: string; input: AddPollOptionInput }) => {
+      const res = await apiRequest<GroupPollEntity>(`/circles/${circleId}/polls/${pollId}/options`, {
+        method: 'POST',
         body: JSON.stringify(input),
       });
       return res.data!;
@@ -1785,7 +1803,7 @@ export function useShareWheelResultsToChatMutation(circleId: string) {
   return useMutation({
     mutationFn: async (results: { wheelTitle: string; winner: string }[]) => {
       const res = await apiRequest<{ success: boolean; messageId: string }>(
-        `/circles/${circleId}/tools/wheels/share-results`,
+        `/circles/${circleId}/wheels/share-results`,
         {
           method: 'POST',
           body: JSON.stringify({ results }),

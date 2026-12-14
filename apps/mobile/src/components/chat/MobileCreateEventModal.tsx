@@ -3,6 +3,7 @@ import {
   View,
   Text,
   StyleSheet,
+  Modal,
   TouchableOpacity,
   TextInput,
   ScrollView,
@@ -14,12 +15,16 @@ import {
   Switch,
 } from 'react-native';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { MobileReminderPickerPopup } from '../tools/MobileReminderPickerPopup';
+import { MobileRepeatPickerPopup } from '../tools/MobileRepeatPickerPopup';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   X,
   Calendar,
+  CalendarDays,
   Clock,
   MapPin,
   ChevronLeft,
@@ -30,6 +35,7 @@ import {
   Repeat,
   Bell,
   AlignLeft,
+  Sparkles,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
@@ -37,7 +43,7 @@ import { getGlassTheme } from '../../constants/glass-theme';
 import { createCalendarEventApi } from '../../services/circle-tools.service';
 import { CalendarEventEntity, CalendarEventType } from '@circle/types';
 import { MobileLocationSearchInput } from '../tools/MobileLocationSearchInput';
-import { MOBILE_PALETTE } from '../../constants/theme';
+import { MOBILE_PALETTE, CircleColors } from '../../constants/theme';
 
 import {
   createDefaultRecurrenceConfig,
@@ -53,6 +59,7 @@ interface MobileCreateEventModalProps {
   visible: boolean;
   onClose: () => void;
   circleId: string;
+  initialDate?: Date;
   onEventCreated?: (event: CalendarEventEntity) => void;
 }
 
@@ -103,6 +110,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   visible,
   onClose,
   circleId,
+  initialDate,
   onEventCreated,
 }) => {
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
@@ -173,7 +181,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   // Reset form when modal opens
   useEffect(() => {
     if (visible) {
-      const now = new Date();
+      const now = initialDate && !Number.isNaN(initialDate.getTime()) ? new Date(initialDate) : new Date();
+      setCalendarType(CalendarEventType.EVENT);
+      setIsAllDay(false);
       setTitle('');
       setLocation('');
       setDescription('');
@@ -196,27 +206,6 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       setFormError(null);
     }
   }, [visible]);
-
-  // Synchronize hours & minutes drumroll position
-  useEffect(() => {
-    if (activePickerTarget === 'start_time' || activePickerTarget === 'end_time') {
-      const isStart = activePickerTarget === 'start_time';
-      const activeH = isStart ? startHour : endHour;
-      const activeM = isStart ? startMinute : endMinute;
-
-      const timer = setTimeout(() => {
-        pickerHoursScrollRef.current?.scrollTo({
-          y: activeH * WHEEL_ITEM_HEIGHT,
-          animated: false,
-        });
-        pickerMinutesScrollRef.current?.scrollTo({
-          y: activeM * WHEEL_ITEM_HEIGHT,
-          animated: false,
-        });
-      }, 70);
-      return () => clearTimeout(timer);
-    }
-  }, [activePickerTarget, startHour, startMinute, endHour, endMinute]);
 
   const dismissKeyboardAndPickers = () => {
     Keyboard.dismiss();
@@ -391,16 +380,44 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
     }
   };
 
-  // Render Date Picker inline
+  // Render Date Picker using @react-native-community/datetimepicker
   const renderDatePicker = (target: 'start' | 'end') => {
     const isStart = target === 'start';
     const targetDate = isStart ? startDate : endDate;
-    const setTargetDate = isStart ? setStartDate : setEndDate;
+    const minDate = isStart
+      ? calendarType !== CalendarEventType.ANNIVERSARY
+        ? new Date()
+        : undefined
+      : startDate;
 
-    const daysInMonth = new Date(pickerYear, pickerMonth, 0).getDate();
-    const firstDay = new Date(pickerYear, pickerMonth - 1, 1).getDay();
-    const leadingEmpty = firstDay === 0 ? 6 : firstDay - 1;
-    const todayObj = new Date();
+    const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
+      if (Platform.OS === 'android') {
+        setActivePickerTarget(null);
+      }
+      if (event.type === 'set' && selected) {
+        Haptics.selectionAsync();
+        if (isStart) {
+          setStartDate(selected);
+          if (endDate.getTime() < selected.getTime()) {
+            setEndDate(selected);
+          }
+        } else {
+          setEndDate(selected);
+        }
+      }
+    };
+
+    if (Platform.OS === 'android') {
+      return (
+        <DateTimePicker
+          value={targetDate}
+          mode="date"
+          display="default"
+          minimumDate={minDate}
+          onChange={handleChange}
+        />
+      );
+    }
 
     return (
       <View
@@ -412,219 +429,52 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           },
         ]}
       >
-        <View style={styles.pickerMonthNav}>
-          <TouchableOpacity
-            onPress={() => {
-              setIsPickerMonthYearOpen((prev) => !prev);
-              Haptics.selectionAsync();
-            }}
-            style={styles.pickerMonthBtn}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.pickerMonthText, { color: colors.text }]}>
-              {locale === 'en'
-                ? `${MONTH_NAMES_EN[pickerMonth - 1]} ${pickerYear}`
-                : `Tháng ${pickerMonth} ${pickerYear}`}
-            </Text>
-            {isPickerMonthYearOpen ? (
-              <ChevronDown size={15} color={colors.primary} />
-            ) : (
-              <ChevronRight size={15} color={colors.primary} />
-            )}
-          </TouchableOpacity>
-
-          {!isPickerMonthYearOpen && (
-            <View style={styles.pickerArrows}>
-              <TouchableOpacity onPress={handlePickerPrev} style={styles.pickerArrowBtn}>
-                <ChevronLeft size={18} color={colors.primary} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handlePickerNext} style={styles.pickerArrowBtn}>
-                <ChevronRight size={18} color={colors.primary} />
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.pickerBodyContainer}>
-          {isPickerMonthYearOpen ? (
-            <View style={styles.wheelStage}>
-              <View
-                style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.borderIos }]}
-                pointerEvents="none"
-              />
-              <ScrollView
-                ref={pickerMonthScrollRef}
-                showsVerticalScrollIndicator={false}
-                snapToInterval={WHEEL_ITEM_HEIGHT}
-                decelerationRate="fast"
-                contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-                style={styles.wheelColumn}
-                onMomentumScrollEnd={(e) => {
-                  const y = e.nativeEvent.contentOffset.y;
-                  const idx = Math.min(
-                    MONTHS.length - 1,
-                    Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT))
-                  );
-                  setPickerMonthDate(new Date(pickerYear, MONTHS[idx] - 1, 1));
-                  Haptics.selectionAsync();
-                }}
-              >
-                {MONTHS.map((m, idx) => {
-                  const isSelected = m === pickerMonth;
-                  return (
-                    <TouchableOpacity
-                      key={m}
-                      style={styles.wheelItem}
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        pickerMonthScrollRef.current?.scrollTo({
-                          y: idx * WHEEL_ITEM_HEIGHT,
-                          animated: true,
-                        });
-                        setPickerMonthDate(new Date(pickerYear, m - 1, 1));
-                        Haptics.selectionAsync();
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          { color: colors.subtle },
-                          isSelected && [styles.wheelItemTextSelected, { color: colors.text }],
-                        ]}
-                      >
-                        {locale === 'en' ? MONTH_NAMES_EN[m - 1] : `Tháng ${m}`}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              <ScrollView
-                ref={pickerYearScrollRef}
-                showsVerticalScrollIndicator={false}
-                snapToInterval={WHEEL_ITEM_HEIGHT}
-                decelerationRate="fast"
-                contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-                style={styles.wheelColumn}
-                onMomentumScrollEnd={(e) => {
-                  const y = e.nativeEvent.contentOffset.y;
-                  const idx = Math.min(
-                    YEARS.length - 1,
-                    Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT))
-                  );
-                  setPickerMonthDate(new Date(YEARS[idx], pickerMonth - 1, 1));
-                  Haptics.selectionAsync();
-                }}
-              >
-                {YEARS.map((y, idx) => {
-                  const isSelected = y === pickerYear;
-                  return (
-                    <TouchableOpacity
-                      key={y}
-                      style={styles.wheelItem}
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        pickerYearScrollRef.current?.scrollTo({
-                          y: idx * WHEEL_ITEM_HEIGHT,
-                          animated: true,
-                        });
-                        setPickerMonthDate(new Date(y, pickerMonth - 1, 1));
-                        Haptics.selectionAsync();
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          { color: colors.subtle },
-                          isSelected && [styles.wheelItemTextSelected, { color: colors.text }],
-                        ]}
-                      >
-                        {y}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : (
-            <View style={styles.calendarGrid}>
-              <View style={styles.weekdaysRow}>
-                {(locale === 'en' ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_VI).map((wd, i) => (
-                  <Text key={i} style={[styles.weekdayText, { color: colors.subtle }]}>
-                    {wd}
-                  </Text>
-                ))}
-              </View>
-
-              <View style={styles.daysGrid}>
-                {Array.from({ length: leadingEmpty }).map((_, i) => (
-                  <View key={`lead-${i}`} style={styles.dayCell} />
-                ))}
-
-                {Array.from({ length: daysInMonth }).map((_, i) => {
-                  const dayNum = i + 1;
-                  const cellMidnight = new Date(pickerYear, pickerMonth - 1, dayNum).getTime();
-                  const todayMidnight = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate()).getTime();
-                  const isPastDay = calendarType !== CalendarEventType.ANNIVERSARY && cellMidnight < todayMidnight;
-                  const isSelected =
-                    targetDate.getDate() === dayNum &&
-                    targetDate.getMonth() + 1 === pickerMonth &&
-                    targetDate.getFullYear() === pickerYear;
-                  const isToday =
-                    todayObj.getDate() === dayNum &&
-                    todayObj.getMonth() + 1 === pickerMonth &&
-                    todayObj.getFullYear() === pickerYear;
-
-                  return (
-                    <TouchableOpacity
-                      key={`day-${dayNum}`}
-                      style={[
-                        styles.dayCell,
-                        isSelected && [styles.daySelected, { backgroundColor: colors.primary }],
-                        isPastDay && { opacity: 0.3 },
-                      ]}
-                      disabled={isPastDay}
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        const newD = new Date(pickerYear, pickerMonth - 1, dayNum);
-                        setTargetDate(newD);
-
-                        if (isStart) {
-                          if (endDate.getTime() < newD.getTime()) {
-                            setEndDate(newD);
-                          }
-                        }
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.dayText,
-                          { color: colors.text },
-                          isToday && !isSelected && { color: colors.primary, fontWeight: '700' },
-                          isSelected && styles.dayTextSelected,
-                        ]}
-                      >
-                        {dayNum}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          )}
-        </View>
+        <DateTimePicker
+          value={targetDate}
+          mode="date"
+          display="spinner"
+          minimumDate={minDate}
+          themeVariant={isDark ? 'dark' : 'light'}
+          locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+          onChange={handleChange}
+        />
       </View>
     );
   };
 
-  // Render Time Picker Drum-roll
+  // Render Time Picker using @react-native-community/datetimepicker
   const renderTimePicker = (target: 'start' | 'end') => {
     const isStart = target === 'start';
-    const activeHour = isStart ? startHour : endHour;
-    const activeMinute = isStart ? startMinute : endMinute;
-    const setHour = isStart ? setStartHour : setEndHour;
-    const setMinute = isStart ? setStartMinute : setEndMinute;
+    const timeValue = new Date();
+    timeValue.setHours(isStart ? startHour : endHour, isStart ? startMinute : endMinute, 0, 0);
+
+    const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
+      if (Platform.OS === 'android') {
+        setActivePickerTarget(null);
+      }
+      if (event.type === 'set' && selected) {
+        Haptics.selectionAsync();
+        if (isStart) {
+          setStartHour(selected.getHours());
+          setStartMinute(selected.getMinutes());
+        } else {
+          setEndHour(selected.getHours());
+          setEndMinute(selected.getMinutes());
+        }
+      }
+    };
+
+    if (Platform.OS === 'android') {
+      return (
+        <DateTimePicker
+          value={timeValue}
+          mode="time"
+          is24Hour
+          display="default"
+          onChange={handleChange}
+        />
+      );
+    }
 
     return (
       <View
@@ -636,122 +486,46 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           },
         ]}
       >
-        <View style={styles.wheelStage}>
-          <View
-            style={[styles.wheelCenterPill, { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.borderIos }]}
-            pointerEvents="none"
-          />
-
-          {/* Giờ (00-23) */}
-          <ScrollView
-            ref={pickerHoursScrollRef}
-            showsVerticalScrollIndicator={false}
-            snapToInterval={WHEEL_ITEM_HEIGHT}
-            decelerationRate="fast"
-            contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-            style={styles.wheelColumn}
-            onMomentumScrollEnd={(e) => {
-              const y = e.nativeEvent.contentOffset.y;
-              const idx = Math.min(
-                HOURS.length - 1,
-                Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT))
-              );
-              setHour(HOURS[idx]);
-              Haptics.selectionAsync();
-            }}
-          >
-            {HOURS.map((h, idx) => {
-              const isSelected = h === activeHour;
-              return (
-                <TouchableOpacity
-                  key={h}
-                  style={styles.wheelItem}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    pickerHoursScrollRef.current?.scrollTo({
-                      y: idx * WHEEL_ITEM_HEIGHT,
-                      animated: true,
-                    });
-                    setHour(h);
-                    Haptics.selectionAsync();
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.wheelItemText,
-                      { color: colors.subtle },
-                      isSelected && [styles.wheelItemTextSelected, { color: colors.text }],
-                    ]}
-                  >
-                    {pad2(h)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          <View style={styles.wheelDivider}>
-            <Text style={[styles.wheelDividerText, { color: colors.text }]}>:</Text>
-          </View>
-
-          {/* Phút (00-59) */}
-          <ScrollView
-            ref={pickerMinutesScrollRef}
-            showsVerticalScrollIndicator={false}
-            snapToInterval={WHEEL_ITEM_HEIGHT}
-            decelerationRate="fast"
-            contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-            style={styles.wheelColumn}
-            onMomentumScrollEnd={(e) => {
-              const y = e.nativeEvent.contentOffset.y;
-              const idx = Math.min(
-                MINUTES.length - 1,
-                Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT))
-              );
-              setMinute(MINUTES[idx]);
-              Haptics.selectionAsync();
-            }}
-          >
-            {MINUTES.map((m, idx) => {
-              const isSelected = m === activeMinute;
-              return (
-                <TouchableOpacity
-                  key={m}
-                  style={styles.wheelItem}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    pickerMinutesScrollRef.current?.scrollTo({
-                      y: idx * WHEEL_ITEM_HEIGHT,
-                      animated: true,
-                    });
-                    setMinute(m);
-                    Haptics.selectionAsync();
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.wheelItemText,
-                      { color: colors.subtle },
-                      isSelected && [styles.wheelItemTextSelected, { color: colors.text }],
-                    ]}
-                  >
-                    {pad2(m)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
+        <DateTimePicker
+          value={timeValue}
+          mode="time"
+          display="spinner"
+          themeVariant={isDark ? 'dark' : 'light'}
+          locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+          onChange={handleChange}
+        />
       </View>
     );
   };
 
-  // Render End Repeat Picker
+  // Render End Repeat Picker using @react-native-community/datetimepicker
   const renderEndRepeatDatePicker = () => {
-    const daysInMonth = new Date(endRepeatPickerYear, endRepeatPickerMonth, 0).getDate();
-    const firstDay = new Date(endRepeatPickerYear, endRepeatPickerMonth - 1, 1).getDay();
-    const leadingEmpty = firstDay === 0 ? 6 : firstDay - 1;
-    const selectedEndD = recurrenceConfig.endDate;
+    const value = recurrenceConfig.endDate ?? startDate;
+    const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
+      if (Platform.OS === 'android') {
+        setIsEndRepeatPickerOpen(false);
+      }
+      if (event.type === 'set' && selected) {
+        Haptics.selectionAsync();
+        setRecurrenceConfig((prev) => ({
+          ...prev,
+          endType: 'on_date',
+          endDate: selected,
+        }));
+      }
+    };
+
+    if (Platform.OS === 'android') {
+      return (
+        <DateTimePicker
+          value={value}
+          mode="date"
+          display="default"
+          minimumDate={startDate}
+          onChange={handleChange}
+        />
+      );
+    }
 
     return (
       <View
@@ -764,113 +538,50 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           },
         ]}
       >
-        <View style={styles.pickerMonthNav}>
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.selectionAsync();
-              setEndRepeatPickerMonthDate(
-                (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
-              );
-            }}
-            style={styles.pickerArrowBtn}
-          >
-            <ChevronLeft size={18} color={colors.primary} />
-          </TouchableOpacity>
-
-          <Text style={[styles.pickerMonthText, { color: colors.text }]}>
-            {locale === 'en'
-              ? `${MONTH_NAMES_EN[endRepeatPickerMonth - 1]} ${endRepeatPickerYear}`
-              : `Tháng ${endRepeatPickerMonth} ${endRepeatPickerYear}`}
-          </Text>
-
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.selectionAsync();
-              setEndRepeatPickerMonthDate(
-                (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
-              );
-            }}
-            style={styles.pickerArrowBtn}
-          >
-            <ChevronRight size={18} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.calendarGrid}>
-          <View style={styles.weekdaysRow}>
-            {(locale === 'en' ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_VI).map((wd, i) => (
-              <Text key={i} style={[styles.weekdayText, { color: colors.subtle }]}>
-                {wd}
-              </Text>
-            ))}
-          </View>
-
-          <View style={styles.daysGrid}>
-            {Array.from({ length: leadingEmpty }).map((_, i) => (
-              <View key={`end-lead-${i}`} style={styles.dayCell} />
-            ))}
-
-            {Array.from({ length: daysInMonth }).map((_, i) => {
-              const dayNum = i + 1;
-              const isSelected =
-                Boolean(selectedEndD) &&
-                selectedEndD?.getDate() === dayNum &&
-                selectedEndD?.getMonth() + 1 === endRepeatPickerMonth &&
-                selectedEndD?.getFullYear() === endRepeatPickerYear;
-
-              return (
-                <TouchableOpacity
-                  key={`end-day-${dayNum}`}
-                  style={[
-                    styles.dayCell,
-                    isSelected && [styles.daySelected, { backgroundColor: colors.primary }],
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    const targetD = new Date(endRepeatPickerYear, endRepeatPickerMonth - 1, dayNum);
-                    setRecurrenceConfig((prev) => ({
-                      ...prev,
-                      endType: 'on_date',
-                      endDate: targetD,
-                    }));
-                    setIsEndRepeatPickerOpen(false);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.dayText,
-                      { color: colors.text },
-                      isSelected && styles.dayTextSelected,
-                    ]}
-                  >
-                    {dayNum}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
+        <DateTimePicker
+          value={value}
+          mode="date"
+          display="spinner"
+          minimumDate={startDate}
+          accentColor={colors.primary}
+          themeVariant={isDark ? 'dark' : 'light'}
+          locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+          onChange={handleChange}
+        />
       </View>
     );
   };
 
   const sheetBody = (
     <>
-      {/* Header - Chuẩn MobileCreatePollModal */}
-      <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
-        <View style={styles.headerLeft}>
-          <Calendar size={18} color={colors.sage} />
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {t.collab.createEventTitle || (getUiExt(locale).createNewEvent)}
-          </Text>
-        </View>
+      {/* Apple Navigation Bar - 100% matching MobileCalendarView */}
+      <View style={[styles.appleNavBar, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
         <TouchableOpacity
           onPress={handleClose}
-          style={[styles.closeBtn, { backgroundColor: colors.wash }]}
-          accessibilityLabel={t.common.close}
+          disabled={isSubmitting}
+          style={styles.appleNavBtn}
         >
-          <X size={16} color={colors.text} />
+          <Text style={[styles.appleCancelText, { color: colors.primary }]}>{t.common.cancel}</Text>
+        </TouchableOpacity>
+        <Text style={[styles.appleNavTitle, isDark && { color: colors.text }]} numberOfLines={1}>
+          {calendarType === CalendarEventType.REMINDER
+            ? t.collab.createReminderTitle
+            : calendarType === CalendarEventType.ANNIVERSARY
+              ? t.collab.createAnniversaryTitle
+              : t.collab.createEventTitle || getUiExt(locale).createNewEvent}
+        </Text>
+        <TouchableOpacity
+          onPress={handleSubmit}
+          disabled={isSubmitting}
+          style={styles.appleNavBtn}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Text style={[styles.appleAddText, { color: colors.primary }]}>
+              {t.common.create}
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -892,22 +603,21 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
       {/* Scrollable Form Content */}
       <ScrollView
-        style={styles.formScroll}
-        contentContainerStyle={styles.formScrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         onScrollBeginDrag={dismissKeyboardAndPickers}
+        contentContainerStyle={styles.appleScrollView}
       >
-        {/* Type Selector (Event / Reminder / Anniversary) */}
+        {/* Type Selector Bar (Event / Reminder / Anniversary) */}
         <View
           style={{
             flexDirection: 'row',
             gap: 6,
             padding: 4,
             borderRadius: 12,
-            backgroundColor: isDark ? colors.canvas : colors.wash,
-            borderWidth: 1,
+            backgroundColor: isDark ? colors.surface : colors.wash,
+            borderWidth: StyleSheet.hairlineWidth,
             borderColor: colors.hairline,
             marginBottom: 14,
           }}
@@ -948,13 +658,13 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                   paddingVertical: 7,
                   borderRadius: 9,
                   alignItems: 'center',
-                  backgroundColor: active ? (isDark ? colors.surface : MOBILE_PALETTE.white) : 'transparent',
+                  backgroundColor: active ? (isDark ? colors.elevated : MOBILE_PALETTE.white) : 'transparent',
                 }}
                 activeOpacity={0.7}
               >
                 <Text
                   style={{
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: active ? '700' : '500',
                     color: active ? colors.primary : colors.subtle,
                   }}
@@ -966,11 +676,8 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           })}
         </View>
 
-        {/* 1. Tiêu đề */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            {getUiExt(locale).eventTitle}
-          </Text>
+        {/* Group 1: Tiêu đề & Vị trí (Apple Settings style matching MobileCalendarView) */}
+        <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
           <TextInput
             value={title}
             onChangeText={setTitle}
@@ -979,205 +686,259 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                 ? t.collab.reminderTitlePlaceholder
                 : calendarType === CalendarEventType.ANNIVERSARY
                 ? t.collab.anniversaryTitlePlaceholder
-                : getUiExt(locale).enterEventTitle
+                : getUiExt(locale).title
             }
-            placeholderTextColor={colors.subtle}
-            style={[
-              styles.input,
-              {
-                backgroundColor: isDark ? colors.canvas : colors.wash,
-                borderColor: colors.hairline,
-                color: colors.text,
-              },
-            ]}
+            placeholderTextColor={MOBILE_PALETTE.textIosMuted}
+            style={[styles.appleTitleInput, isDark && { color: colors.text }]}
           />
-        </View>
-
-        {/* 2. Địa điểm / Online */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            {getUiExt(locale).location}
-          </Text>
+          <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
           <MobileLocationSearchInput
+            variant="inline"
             value={location}
             onChange={setLocation}
-            placeholder={getUiExt(locale).addLocation}
+            placeholder={t.collab.eventLocationPlaceholder || getUiExt(locale).locationOrMeetingLink}
           />
         </View>
 
-        {/* 3. Thời gian */}
-        <View style={styles.fieldGroup}>
+        {/* Group 2: Thời gian (Cả ngày, Bắt đầu, Kết thúc) */}
+        <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
           {(calendarType === CalendarEventType.EVENT || calendarType === CalendarEventType.ANNIVERSARY) && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <Text style={[styles.fieldLabel, { color: colors.text, marginBottom: 0 }]}>
-              {getUiExt(locale).dateTime}
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontSize: 12, color: colors.subtle }}>{t.collab.allDay}</Text>
-              <Switch
-                value={isAllDay}
-                onValueChange={(val) => {
-                  setIsAllDay(val);
-                  dismissKeyboardAndPickers();
-                }}
-                trackColor={{ false: colors.hairline, true: colors.primary }}
-              />
-            </View>
-          </View>
+            <>
+              <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
+                <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>{t.collab.allDay}</Text>
+                <Switch
+                  value={isAllDay}
+                  onValueChange={(val) => {
+                    setIsAllDay(val);
+                    dismissKeyboardAndPickers();
+                  }}
+                  trackColor={{ false: colors.hairline, true: colors.primary }}
+                />
+              </View>
+              <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
+            </>
           )}
 
           {/* Hàng Bắt đầu */}
-          <View
-            style={[
-              styles.timeRowContainer,
-              {
-                backgroundColor: isDark ? colors.canvas : colors.wash,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>
+          <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
+            <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
               {calendarType === CalendarEventType.REMINDER ? getUiExt(locale).day : getUiExt(locale).starts}
             </Text>
             <View style={styles.timePillsRow}>
-              <TouchableOpacity
-                style={[
-                  styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
-                  activePickerTarget === 'start_date' && [
-                    styles.pillBtnActive,
-                    { backgroundColor: colors.wash, borderColor: colors.primary },
-                  ],
-                ]}
-                onPress={() => togglePickerTarget('start_date')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.pillBtnText,
-                    { color: colors.text },
-                    activePickerTarget === 'start_date' && { color: colors.primary, fontWeight: '700' },
-                  ]}
-                >
-                  {formatDateOnly(startDate)}
-                </Text>
-              </TouchableOpacity>
+              {Platform.OS === 'ios' ? (
+                <>
+                  <DateTimePicker
+                    value={startDate}
+                    mode="date"
+                    display="compact"
+                    accentColor={colors.primary}
+                    minimumDate={calendarType !== CalendarEventType.ANNIVERSARY ? new Date() : undefined}
+                    themeVariant={isDark ? 'dark' : 'light'}
+                    locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                    onChange={(event, selected) => {
+                      if (event.type === 'set' && selected) {
+                        Haptics.selectionAsync();
+                        setStartDate(selected);
+                        if (endDate.getTime() < selected.getTime()) {
+                          setEndDate(selected);
+                        }
+                      }
+                    }}
+                  />
+                  {!(calendarType !== CalendarEventType.REMINDER && isAllDay) && (
+                    <DateTimePicker
+                      value={(() => {
+                        const d = new Date();
+                        d.setHours(startHour, startMinute, 0, 0);
+                        return d;
+                      })()}
+                      mode="time"
+                      display="compact"
+                      accentColor={colors.primary}
+                      themeVariant={isDark ? 'dark' : 'light'}
+                      locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                      onChange={(event, selected) => {
+                        if (event.type === 'set' && selected) {
+                          Haptics.selectionAsync();
+                          setStartHour(selected.getHours());
+                          setStartMinute(selected.getMinutes());
+                        }
+                      }}
+                    />
+                  )}
+                </>
+              ) : (
+                <>
+                  <TouchableOpacity
+                    style={[
+                      styles.pillBtn,
+                      { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
+                      activePickerTarget === 'start_date' && [
+                        styles.pillBtnActive,
+                        { backgroundColor: colors.wash, borderColor: colors.primary },
+                      ],
+                    ]}
+                    onPress={() => togglePickerTarget('start_date')}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.pillBtnText,
+                        { color: colors.text },
+                        activePickerTarget === 'start_date' && { color: colors.primary, fontWeight: '700' },
+                      ]}
+                    >
+                      {formatDateOnly(startDate)}
+                    </Text>
+                  </TouchableOpacity>
 
-              {!(calendarType !== CalendarEventType.REMINDER && isAllDay) && (
-              <TouchableOpacity
-                style={[
-                  styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
-                  activePickerTarget === 'start_time' && [
-                    styles.pillBtnActive,
-                    { backgroundColor: colors.wash, borderColor: colors.primary },
-                  ],
-                ]}
-                onPress={() => togglePickerTarget('start_time')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.pillBtnText,
-                    { color: colors.text },
-                    activePickerTarget === 'start_time' && { color: colors.primary, fontWeight: '700' },
-                  ]}
-                >
-                  {formatTimeOnly(startHour, startMinute)}
-                </Text>
-              </TouchableOpacity>
+                  {!(calendarType !== CalendarEventType.REMINDER && isAllDay) && (
+                  <TouchableOpacity
+                    style={[
+                      styles.pillBtn,
+                      { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
+                      activePickerTarget === 'start_time' && [
+                        styles.pillBtnActive,
+                        { backgroundColor: colors.wash, borderColor: colors.primary },
+                      ],
+                    ]}
+                    onPress={() => togglePickerTarget('start_time')}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.pillBtnText,
+                        { color: colors.text },
+                        activePickerTarget === 'start_time' && { color: colors.primary, fontWeight: '700' },
+                      ]}
+                    >
+                      {formatTimeOnly(startHour, startMinute)}
+                    </Text>
+                  </TouchableOpacity>
+                  )}
+                </>
               )}
             </View>
           </View>
 
-          {activePickerTarget === 'start_date' && renderDatePicker('start')}
-          {activePickerTarget === 'start_time' && renderTimePicker('start')}
+          {Platform.OS === 'android' && activePickerTarget === 'start_date' && renderDatePicker('start')}
+          {Platform.OS === 'android' && activePickerTarget === 'start_time' && renderTimePicker('start')}
 
           {/* Hàng Kết thúc (Sự kiện & Kỷ niệm) */}
           {(calendarType === CalendarEventType.EVENT || calendarType === CalendarEventType.ANNIVERSARY) && (
             <>
-          <View
-            style={[
-              styles.timeRowContainer,
-              {
-                backgroundColor: isDark ? colors.canvas : colors.wash,
-                borderColor: colors.hairline,
-                marginTop: 8,
-              },
-            ]}
-          >
-            <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>
+          <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
+          <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
+            <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
               {getUiExt(locale).ends}
             </Text>
             <View style={styles.timePillsRow}>
-              <TouchableOpacity
-                style={[
-                  styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
-                  activePickerTarget === 'end_date' && [
-                    styles.pillBtnActive,
-                    { backgroundColor: colors.wash, borderColor: colors.primary },
-                  ],
-                ]}
-                onPress={() => togglePickerTarget('end_date')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.pillBtnText,
-                    { color: colors.text },
-                    activePickerTarget === 'end_date' && { color: colors.primary, fontWeight: '700' },
-                  ]}
-                >
-                  {formatDateOnly(endDate)}
-                </Text>
-              </TouchableOpacity>
+              {Platform.OS === 'ios' ? (
+                <>
+                  <DateTimePicker
+                    value={endDate}
+                    mode="date"
+                    display="compact"
+                    accentColor={colors.primary}
+                    minimumDate={startDate}
+                    themeVariant={isDark ? 'dark' : 'light'}
+                    locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                    onChange={(event, selected) => {
+                      if (event.type === 'set' && selected) {
+                        Haptics.selectionAsync();
+                        setEndDate(selected);
+                      }
+                    }}
+                  />
+                  {!isAllDay && (
+                    <DateTimePicker
+                      value={(() => {
+                        const d = new Date();
+                        d.setHours(endHour, endMinute, 0, 0);
+                        return d;
+                      })()}
+                      mode="time"
+                      display="compact"
+                      accentColor={colors.primary}
+                      themeVariant={isDark ? 'dark' : 'light'}
+                      locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                      onChange={(event, selected) => {
+                        if (event.type === 'set' && selected) {
+                          Haptics.selectionAsync();
+                          setEndHour(selected.getHours());
+                          setEndMinute(selected.getMinutes());
+                        }
+                      }}
+                    />
+                  )}
+                </>
+              ) : (
+                <>
+                  <TouchableOpacity
+                    style={[
+                      styles.pillBtn,
+                      { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
+                      activePickerTarget === 'end_date' && [
+                        styles.pillBtnActive,
+                        { backgroundColor: colors.wash, borderColor: colors.primary },
+                      ],
+                    ]}
+                    onPress={() => togglePickerTarget('end_date')}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.pillBtnText,
+                        { color: colors.text },
+                        activePickerTarget === 'end_date' && { color: colors.primary, fontWeight: '700' },
+                      ]}
+                    >
+                      {formatDateOnly(endDate)}
+                    </Text>
+                  </TouchableOpacity>
 
-              {!isAllDay && (
-              <TouchableOpacity
-                style={[
-                  styles.pillBtn,
-                  { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
-                  activePickerTarget === 'end_time' && [
-                    styles.pillBtnActive,
-                    { backgroundColor: colors.wash, borderColor: colors.primary },
-                  ],
-                ]}
-                onPress={() => togglePickerTarget('end_time')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.pillBtnText,
-                    { color: colors.text },
-                    activePickerTarget === 'end_time' && { color: colors.primary, fontWeight: '700' },
-                  ]}
-                >
-                  {formatTimeOnly(endHour, endMinute)}
-                </Text>
-              </TouchableOpacity>
+                  {!isAllDay && (
+                  <TouchableOpacity
+                    style={[
+                      styles.pillBtn,
+                      { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
+                      activePickerTarget === 'end_time' && [
+                        styles.pillBtnActive,
+                        { backgroundColor: colors.wash, borderColor: colors.primary },
+                      ],
+                    ]}
+                    onPress={() => togglePickerTarget('end_time')}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.pillBtnText,
+                        { color: colors.text },
+                        activePickerTarget === 'end_time' && { color: colors.primary, fontWeight: '700' },
+                      ]}
+                    >
+                      {formatTimeOnly(endHour, endMinute)}
+                    </Text>
+                  </TouchableOpacity>
+                  )}
+                </>
               )}
             </View>
           </View>
 
-          {activePickerTarget === 'end_date' && renderDatePicker('end')}
-          {activePickerTarget === 'end_time' && renderTimePicker('end')}
+          {Platform.OS === 'android' && activePickerTarget === 'end_date' && renderDatePicker('end')}
+          {Platform.OS === 'android' && activePickerTarget === 'end_time' && renderTimePicker('end')}
             </>
           )}
         </View>
 
-        {/* 4. Cấu hình Lặp lại (Repeat) */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            {getUiExt(locale).repeat}
-          </Text>
+        {/* Group 3: Cấu hình Lặp lại (Repeat) */}
+        <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
           <TouchableOpacity
             style={[
-              styles.selectorInput,
-              {
-                backgroundColor: isDark ? colors.canvas : colors.wash,
-                borderColor: colors.hairline,
-              },
+              styles.appleRow,
+              isDark && { backgroundColor: colors.surface },
+              { minHeight: 44, paddingVertical: 11, alignItems: 'center' },
             ]}
             onPress={() => {
               dismissKeyboardAndPickers();
@@ -1186,59 +947,103 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
             }}
             activeOpacity={0.7}
           >
-            <Text style={[styles.selectorInputText, { color: colors.text }]}>
-              {currentRepeatLabel}
+            <Text style={[styles.appleRowLabel, isDark && { color: colors.text }, { minWidth: 70 }]}>
+              {getUiExt(locale).repeat}
             </Text>
-            <ChevronRight size={16} color={colors.subtle} />
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                flex: 1,
+                justifyContent: 'flex-end',
+                marginLeft: 36,
+              }}
+            >
+              <Text
+                style={[
+                  styles.appleRowValue,
+                  isDark && { color: colors.subtle },
+                  { textAlign: 'right', flexShrink: 1, lineHeight: 20 },
+                ]}
+                numberOfLines={2}
+              >
+                {currentRepeatLabel}
+              </Text>
+              <ChevronRight size={14} color={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.token_C7C7CC} style={{ flexShrink: 0 }} />
+            </View>
           </TouchableOpacity>
 
           {/* Kết thúc lặp (nếu có lặp) */}
           {recurrenceConfig.frequency !== 'none' && (
-            <View style={{ marginTop: 8 }}>
-              <View
-                style={[
-                  styles.timeRowContainer,
-                  {
-                    backgroundColor: isDark ? colors.canvas : colors.wash,
-                    borderColor: colors.hairline,
-                  },
-                ]}
-              >
-                <Text style={[styles.timeRowLabel, { color: colors.subtle }]}>
+            <>
+              <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
+              <View style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}>
+                <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
                   {getUiExt(locale).endRepeat}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <TouchableOpacity
-                    style={[
-                      styles.pillBtn,
-                      { backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white, borderColor: colors.hairline },
-                      isEndRepeatPickerOpen && [
-                        styles.pillBtnActive,
-                        { backgroundColor: colors.wash, borderColor: colors.primary },
-                      ],
-                    ]}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      const baseD = recurrenceConfig.endDate || startDate;
-                      setEndRepeatPickerMonthDate(
-                        new Date(baseD.getFullYear(), baseD.getMonth(), 1)
-                      );
-                      setIsEndRepeatPickerOpen((prev) => !prev);
-                    }}
-                  >
-                    <Text
+                  {Platform.OS === 'ios' && recurrenceConfig.endDate ? (
+                    <DateTimePicker
+                      value={recurrenceConfig.endDate}
+                      mode="date"
+                      display="compact"
+                      minimumDate={startDate}
+                      accentColor={colors.primary}
+                      themeVariant={isDark ? 'dark' : 'light'}
+                      locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                      onChange={(event, selected) => {
+                        if (event.type === 'set' && selected) {
+                          Haptics.selectionAsync();
+                          setRecurrenceConfig((prev) => ({
+                            ...prev,
+                            endType: 'on_date',
+                            endDate: selected,
+                          }));
+                        }
+                      }}
+                    />
+                  ) : (
+                    <TouchableOpacity
                       style={[
-                        styles.pillBtnText,
-                        { color: colors.text },
-                        isEndRepeatPickerOpen && { color: colors.primary, fontWeight: '700' },
-                        !recurrenceConfig.endDate && { color: colors.subtle },
+                        styles.pillBtn,
+                        { backgroundColor: isDark ? colors.elevated : colors.wash, borderColor: colors.hairline },
+                        isEndRepeatPickerOpen && [
+                          styles.pillBtnActive,
+                          { backgroundColor: colors.wash, borderColor: colors.primary },
+                        ],
                       ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        if (Platform.OS === 'ios') {
+                          setRecurrenceConfig((prev) => ({
+                            ...prev,
+                            endType: 'on_date',
+                            endDate: prev.endDate ?? startDate,
+                          }));
+                          return;
+                        }
+                        const baseD = recurrenceConfig.endDate || startDate;
+                        setEndRepeatPickerMonthDate(
+                          new Date(baseD.getFullYear(), baseD.getMonth(), 1)
+                        );
+                        setIsEndRepeatPickerOpen((prev) => !prev);
+                      }}
                     >
-                      {recurrenceConfig.endDate
-                        ? formatDateOnly(recurrenceConfig.endDate)
-                        : getUiExt(locale).never}
-                    </Text>
-                  </TouchableOpacity>
+                      <Text
+                        style={[
+                          styles.pillBtnText,
+                          { color: colors.text },
+                          isEndRepeatPickerOpen && { color: colors.primary, fontWeight: '700' },
+                          !recurrenceConfig.endDate && { color: MOBILE_PALETTE.textIosMuted, fontWeight: '400' },
+                        ]}
+                      >
+                        {recurrenceConfig.endDate
+                          ? formatDateOnly(recurrenceConfig.endDate)
+                          : getUiExt(locale).never}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
 
                   {Boolean(recurrenceConfig.endDate) && (
                     <TouchableOpacity
@@ -1253,30 +1058,21 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                         setIsEndRepeatPickerOpen(false);
                       }}
                     >
-                      <X size={15} color={colors.subtle} />
+                      <X size={15} color={MOBILE_PALETTE.textSubtle} />
                     </TouchableOpacity>
                   )}
                 </View>
               </View>
 
-              {isEndRepeatPickerOpen && renderEndRepeatDatePicker()}
-            </View>
+              {Platform.OS === 'android' && isEndRepeatPickerOpen && renderEndRepeatDatePicker()}
+            </>
           )}
         </View>
 
-        {/* 5. Nhắc nhở */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            {getUiExt(locale).reminder}
-          </Text>
+        {/* Group 4: Nhắc trước & Ghi chú (1 card chung giống MobileCalendarView) */}
+        <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
           <TouchableOpacity
-            style={[
-              styles.selectorInput,
-              {
-                backgroundColor: isDark ? colors.canvas : colors.wash,
-                borderColor: colors.hairline,
-              },
-            ]}
+            style={[styles.appleRow, isDark && { backgroundColor: colors.surface }]}
             onPress={() => {
               dismissKeyboardAndPickers();
               setIsReminderModalOpen(true);
@@ -1284,209 +1080,114 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
             }}
             activeOpacity={0.7}
           >
-            <Text style={[styles.selectorInputText, { color: colors.text }]}>
-              {currentReminderLabel}
+            <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
+              {getUiExt(locale).reminder}
             </Text>
-            <ChevronRight size={16} color={colors.subtle} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={[styles.appleRowValue, isDark && { color: colors.subtle }]}>
+                {currentReminderLabel}
+              </Text>
+              <ChevronRight size={16} color={MOBILE_PALETTE.textSubtle} />
+            </View>
           </TouchableOpacity>
-        </View>
 
-        {/* 6. Ghi chú */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            {getUiExt(locale).notes}
-          </Text>
-          <TextInput
-            value={description}
-            onChangeText={setDescription}
-            placeholder={getUiExt(locale).addNotesLinksOrPreparation}
-            placeholderTextColor={colors.subtle}
-            multiline
-            numberOfLines={3}
-            onFocus={dismissKeyboardAndPickers}
-            style={[
-              styles.input,
-              styles.textarea,
-              {
-                backgroundColor: isDark ? colors.canvas : colors.wash,
-                borderColor: colors.hairline,
-                color: colors.text,
-              },
-            ]}
-          />
+          <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
+
+          <View style={styles.appleNotesRow}>
+            <TextInput
+              value={description}
+              onChangeText={setDescription}
+              placeholder={getUiExt(locale).notes2}
+              placeholderTextColor={MOBILE_PALETTE.textIosMuted}
+              multiline
+              numberOfLines={3}
+              onFocus={dismissKeyboardAndPickers}
+              style={[styles.appleNotesInput, isDark && { color: colors.text }]}
+            />
+          </View>
         </View>
 
         <View style={{ height: 40 }} />
       </ScrollView>
-
-      {/* Footer Submit - Chuẩn MobileCreatePollModal */}
-      <View style={[styles.footerRow, { borderTopColor: colors.hairline }]}>
-        <TouchableOpacity
-          onPress={handleClose}
-          disabled={isSubmitting}
-          style={[styles.cancelBtn, { borderColor: colors.hairline, backgroundColor: colors.wash }]}
-        >
-          <Text style={[styles.cancelBtnText, { color: colors.text }]}>
-            {t.common.cancel}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={handleSubmit}
-          disabled={isSubmitting}
-          style={[styles.submitBtn, { backgroundColor: colors.primary }]}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator size="small" color={colors.onPrimary} />
-          ) : (
-            <Text style={[styles.submitBtnText, { color: colors.onPrimary }]}>
-              {getUiExt(locale).createEvent}
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
     </>
   );
 
   return (
-    <MobileUtilitySheetModal
-      visible={visible}
-      onClose={handleClose}
-      heightPreset="full"
-      hideNavBar
-      scrollable={false}
-    >
+      <MobileUtilitySheetModal
+        visible={visible}
+        onClose={handleClose}
+        heightPreset="full"
+        hideNavBar
+        scrollable={false}
+      >
       <View
         style={{
           flex: 1,
-          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
+          backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.groupedCanvas,
           paddingBottom: Math.max(insets.bottom, 20),
         }}
       >
         {sheetBody}
 
-        {/* In-Modal Overlay: Lặp lại */}
-        {isRepeatModalOpen && (
-          <View style={styles.inModalPopupBackdrop}>
-            <TouchableOpacity
-              style={StyleSheet.absoluteFill}
-              activeOpacity={1}
-              onPress={() => setIsRepeatModalOpen(false)}
-            />
-            <View
-              style={[
-                styles.popupCard,
-                {
-                  backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
-                  borderColor: colors.hairline,
-                },
-              ]}
-            >
-              <View style={[styles.popupHeader, { borderBottomColor: colors.hairline }]}>
-                <Text style={[styles.popupTitle, { color: colors.text }]}>
-                  {getUiExt(locale).repeat}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setIsRepeatModalOpen(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={[styles.popupCloseText, { color: colors.primary }]}>
-                    {getUiExt(locale).close}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView style={styles.popupList}>
-                {repeatOptions.map((item, idx) => {
-                  const isSelected =
-                    item.value === 'custom'
-                      ? Boolean(recurrenceConfig.isCustom)
-                      : !recurrenceConfig.isCustom &&
-                        recurrenceConfig.frequency === item.value;
-
-                  return (
-                    <TouchableOpacity
-                      key={item.value}
-                      style={[
-                        styles.popupItem,
-                        idx < repeatOptions.length - 1 && [
-                          styles.popupItemBorder,
-                          { borderBottomColor: colors.hairline },
-                        ],
-                      ]}
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        setIsRepeatModalOpen(false);
-
-                        if (item.value === 'custom') {
-                          const baseWk = getDefaultWeeklyDays(startDate, endDate);
-                          setCustomRecConfig({
-                            ...recurrenceConfig,
-                            frequency:
-                              recurrenceConfig.frequency === 'none'
-                                ? 'weekly'
-                                : recurrenceConfig.frequency,
-                            interval: Math.max(1, recurrenceConfig.interval || 1),
-                            weeklyDays:
-                              recurrenceConfig.weeklyDays.length > 0
-                                ? recurrenceConfig.weeklyDays
-                                : baseWk,
-                            isCustom: true,
-                          });
-                          setIsCustomRepeatOpen(true);
-                          return;
-                        }
-
-                        const nextFreq = item.value as RecurrenceFrequency;
-                        if (nextFreq === 'none') {
-                          setRecurrenceConfig((prev) => ({
-                            ...prev,
-                            frequency: 'none',
-                            isCustom: false,
-                          }));
-                        } else {
-                          const baseWk = getDefaultWeeklyDays(startDate, endDate);
-                          const baseDay = startDate.getDate();
-                          const baseMonth = startDate.getMonth() + 1;
-                          const baseOrder = getNthOrderFromDate(startDate);
-                          setRecurrenceConfig((prev) => ({
-                            ...prev,
-                            frequency: nextFreq,
-                            interval: 1,
-                            weeklyDays: baseWk,
-                            monthlyType: 'day_of_month',
-                            monthlyDay: baseDay,
-                            monthlyNthWeekday: getWeekdayNumber(startDate),
-                            monthlyNthOrder: baseOrder,
-                            yearlyType: 'specific_date',
-                            yearlyDay: baseDay,
-                            yearlyMonth: baseMonth,
-                            yearlyNthWeekday: getWeekdayNumber(startDate),
-                            yearlyNthOrder: baseOrder,
-                            yearlyNthMonth: baseMonth,
-                            isCustom: false,
-                          }));
-                        }
-                      }}
-                      activeOpacity={0.6}
-                    >
-                      <Text
-                        style={[
-                          styles.popupItemText,
-                          { color: colors.text },
-                          isSelected && { color: colors.primary, fontWeight: '700' },
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                      {isSelected && <Check size={18} color={colors.primary} />}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          </View>
-        )}
+        {/* In-Modal Overlay: Lặp lại (dùng chung MobileRepeatPickerPopup) */}
+        <MobileRepeatPickerPopup
+          visible={isRepeatModalOpen}
+          inModal
+          onClose={() => setIsRepeatModalOpen(false)}
+          title={getUiExt(locale).repeat}
+          closeLabel={getUiExt(locale).close}
+          options={repeatOptions}
+          isCustom={Boolean(recurrenceConfig.isCustom)}
+          frequency={recurrenceConfig.frequency}
+          onSelectCustom={() => {
+            const baseWk = getDefaultWeeklyDays(startDate, endDate);
+            setCustomRecConfig({
+              ...recurrenceConfig,
+              frequency:
+                recurrenceConfig.frequency === 'none'
+                  ? 'weekly'
+                  : recurrenceConfig.frequency,
+              interval: Math.max(1, recurrenceConfig.interval || 1),
+              weeklyDays:
+                recurrenceConfig.weeklyDays.length > 0
+                  ? recurrenceConfig.weeklyDays
+                  : baseWk,
+              isCustom: true,
+            });
+            setIsCustomRepeatOpen(true);
+          }}
+          onSelectFrequency={(nextFreq) => {
+            if (nextFreq === 'none') {
+              setRecurrenceConfig((prev) => ({
+                ...prev,
+                frequency: 'none',
+                isCustom: false,
+              }));
+            } else {
+              const baseWk = getDefaultWeeklyDays(startDate, endDate);
+              const baseDay = startDate.getDate();
+              const baseMonth = startDate.getMonth() + 1;
+              const baseOrder = getNthOrderFromDate(startDate);
+              setRecurrenceConfig((prev) => ({
+                ...prev,
+                frequency: nextFreq,
+                interval: 1,
+                weeklyDays: baseWk,
+                monthlyType: 'day_of_month',
+                monthlyDay: baseDay,
+                monthlyNthWeekday: getWeekdayNumber(startDate),
+                monthlyNthOrder: baseOrder,
+                yearlyType: 'specific_date',
+                yearlyDay: baseDay,
+                yearlyMonth: baseMonth,
+                yearlyNthWeekday: getWeekdayNumber(startDate),
+                yearlyNthOrder: baseOrder,
+                yearlyNthMonth: baseMonth,
+                isCustom: false,
+              }));
+            }
+          }}
+        />
 
         {/* In-Modal Overlay: Tùy chỉnh lặp lại */}
         {isCustomRepeatOpen && (
@@ -1712,74 +1413,20 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
           </View>
         )}
 
-        {/* In-Modal Overlay: Nhắc trước */}
-        {isReminderModalOpen && (
-          <View style={styles.inModalPopupBackdrop}>
-            <TouchableOpacity
-              style={StyleSheet.absoluteFill}
-              activeOpacity={1}
-              onPress={() => setIsReminderModalOpen(false)}
-            />
-            <View
-              style={[
-                styles.popupCard,
-                {
-                  backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.white,
-                  borderColor: colors.hairline,
-                },
-              ]}
-            >
-              <View style={[styles.popupHeader, { borderBottomColor: colors.hairline }]}>
-                <Text style={[styles.popupTitle, { color: colors.text }]}>
-                  {getUiExt(locale).reminder}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setIsReminderModalOpen(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={[styles.popupCloseText, { color: colors.primary }]}>
-                    {getUiExt(locale).close}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView style={styles.popupList}>
-                {reminderOptions.map((item, idx) => {
-                  const isSelected = item.value === reminderMinutes;
-                  return (
-                    <TouchableOpacity
-                      key={item.value}
-                      style={[
-                        styles.popupItem,
-                        idx < reminderOptions.length - 1 && [
-                          styles.popupItemBorder,
-                          { borderBottomColor: colors.hairline },
-                        ],
-                      ]}
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        setReminderMinutes(item.value);
-                        setIsReminderModalOpen(false);
-                      }}
-                      activeOpacity={0.6}
-                    >
-                      <Text
-                        style={[
-                          styles.popupItemText,
-                          { color: colors.text },
-                          isSelected && { color: colors.primary, fontWeight: '700' },
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                      {isSelected && <Check size={18} color={colors.primary} />}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          </View>
-        )}
+        {/* In-Modal Overlay: Nhắc trước (dùng chung MobileReminderPickerPopup) */}
+        <MobileReminderPickerPopup
+          visible={isReminderModalOpen}
+          inModal
+          onClose={() => setIsReminderModalOpen(false)}
+          title={getUiExt(locale).reminder}
+          closeLabel={getUiExt(locale).close}
+          options={reminderOptions}
+          selectedValue={reminderMinutes}
+          onSelect={(val) => {
+            setReminderMinutes(val);
+            setIsReminderModalOpen(false);
+          }}
+        />
       </View>
     </MobileUtilitySheetModal>
   );
@@ -1808,6 +1455,104 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  appleNavBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: MOBILE_PALETTE.white,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: MOBILE_PALETTE.token_C6C6C8,
+  },
+  appleNavBtn: {
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    minWidth: 44,
+  },
+  appleNavTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: MOBILE_PALETTE.black,
+    textAlign: 'center',
+  },
+  appleCancelText: {
+    fontSize: 16,
+    color: CircleColors.light.primary,
+    fontWeight: '400',
+  },
+  appleAddText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: CircleColors.light.primary,
+    textAlign: 'right',
+  },
+  appleScrollView: {
+    padding: 16,
+    paddingBottom: 36,
+  },
+  appleGroupCard: {
+    backgroundColor: MOBILE_PALETTE.white,
+    borderRadius: 12,
+    marginBottom: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  appleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minHeight: 48,
+  },
+  appleRowLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: MOBILE_PALETTE.black,
+  },
+  appleRowValue: {
+    fontSize: 15,
+    color: MOBILE_PALETTE.textIosMuted,
+    fontWeight: '400',
+  },
+  hairlineDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: MOBILE_PALETTE.borderIos,
+    marginLeft: 16,
+  },
+  appleTitleInput: {
+    fontSize: 16,
+    color: MOBILE_PALETTE.black,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    fontWeight: '500',
+  },
+  appleNotesRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  appleNotesInput: {
+    fontSize: 15,
+    color: MOBILE_PALETTE.black,
+    minHeight: 72,
+    textAlignVertical: 'top',
+  },
+  typePickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   headerLeft: {
     flexDirection: 'row',

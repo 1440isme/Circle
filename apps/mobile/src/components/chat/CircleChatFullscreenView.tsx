@@ -93,6 +93,7 @@ import {
 } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
+import { MobileInlineComposerBar } from '../common/MobileInlineComposerBar';
 import * as MediaLibrary from 'expo-media-library';
 import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
 import { editMessageApi, clearChannelHistoryApi } from '../../services/chat.service';
@@ -155,7 +156,7 @@ import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getPinnedMessagePreview, getRichReplyPreviewData, maxStorageBytesForContentType, isMomentVideoUrl, locales, getUiExt } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getPinnedMessagePreview, getRichReplyPreviewData, maxStorageBytesForContentType, isMomentVideoUrl, locales, getUiExt } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
@@ -524,7 +525,7 @@ function MobileChatCalendarCard({
 interface MobileSwipeMessageBubbleProps {
   circleId?: string;
   msg: any;
-  allMessages?: any[];
+  replyTarget?: any;
   isSenderMe: boolean;
   isFirst: boolean;
   isLast: boolean;
@@ -555,7 +556,7 @@ interface MobileSwipeMessageBubbleProps {
 const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
   circleId,
   msg,
-  allMessages,
+  replyTarget: propReplyTarget,
   isSenderMe,
   isFirst,
   isLast,
@@ -700,7 +701,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     (msg.replyTo.content || msg.replyTo.text || msg.replyTo.fileName || msg.replyTo.fileUrl)
       ? msg.replyTo
       : null) ||
-    (allMessages && rawReplyId ? allMessages.find((m: any) => m.id === rawReplyId) : null);
+    propReplyTarget ||
+    null;
 
   const replyAttachment = useCircleAttachment(getRichReplyPreviewData(replyTarget, t).thumbnailUrl, circleId);
   const hasValidReply = Boolean(
@@ -716,41 +718,41 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
   const hasImage = Boolean(msg.fileUrl) && msg.type !== MessageType.VOICE;
   const isMediaOnly = hasImage && !hasText && !hasValidReply;
 
-  let calendarEventData: any = null;
   const isCalendarEvent = Boolean(
     msg.content &&
       typeof msg.content === 'string' &&
       msg.content.startsWith('[CALENDAR_EVENT]:'),
   );
 
-  if (isCalendarEvent && msg.content) {
+  const calendarEventData = useMemo(() => {
+    if (!isCalendarEvent || !msg.content) return null;
     try {
       const rawJson = typeof msg.content === 'string'
         ? msg.content.replace('[CALENDAR_EVENT]:', '').trim()
         : msg.content;
-      calendarEventData = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+      return typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
     } catch {
-      calendarEventData = null;
+      return null;
     }
-  }
+  }, [isCalendarEvent, msg.content]);
 
-  let groupPollData: any = null;
   const isGroupPoll = Boolean(
     msg.content &&
       typeof msg.content === 'string' &&
       msg.content.startsWith('[GROUP_POLL]:'),
   );
 
-  if (isGroupPoll && msg.content) {
+  const groupPollData = useMemo(() => {
+    if (!isGroupPoll || !msg.content) return null;
     try {
       const rawJson = typeof msg.content === 'string'
         ? msg.content.replace('[GROUP_POLL]:', '').trim()
         : msg.content;
-      groupPollData = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+      return typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
     } catch {
-      groupPollData = null;
+      return null;
     }
-  }
+  }, [isGroupPoll, msg.content]);
 
   const isLiveWheel = Boolean(
     msg.content &&
@@ -758,41 +760,48 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
       msg.content.startsWith('[LIVE_WHEEL]:'),
   );
 
-  let planningSheetData: any = null;
   const isPlanningSheet = Boolean(
     msg.content &&
       typeof msg.content === 'string' &&
       msg.content.startsWith('[PLANNING_SHEET]:'),
   );
 
-  if (isPlanningSheet && msg.content) {
+  const planningSheetData = useMemo(() => {
+    if (!isPlanningSheet || !msg.content) return null;
     try {
       const rawJson = typeof msg.content === 'string'
         ? msg.content.replace('[PLANNING_SHEET]:', '').trim()
         : msg.content;
-      planningSheetData = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+      return typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
     } catch {
-      planningSheetData = null;
+      return null;
     }
-  }
+  }, [isPlanningSheet, msg.content]);
 
-  let callSummaryData: { callType?: 'AUDIO' | 'VIDEO'; durationSeconds?: number } | null = null;
   const isCallSummary = Boolean(
     msg.content &&
       (typeof msg.content === 'string' &&
         (msg.content.startsWith('[CALL_SUMMARY]:') || msg.content.includes('"callType"'))),
   );
 
-  if (isCallSummary && msg.content) {
+  const callSummaryData = useMemo<{ callType?: 'AUDIO' | 'VIDEO'; durationSeconds?: number } | null>(() => {
+    if (!isCallSummary || !msg.content) return null;
     try {
       const rawJson = typeof msg.content === 'string'
         ? msg.content.replace('[CALL_SUMMARY]:', '').trim()
         : msg.content;
-      callSummaryData = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+      return typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
     } catch {
-      callSummaryData = null;
+      return null;
     }
-  }
+  }, [isCallSummary, msg.content]);
+
+  const handlePressPlanningSheet = useCallback(
+    (sheetId: string) => {
+      onOpenPlanningSheet?.(sheetId);
+    },
+    [onOpenPlanningSheet],
+  );
 
   const formatDurationText = (sec = 0) => {
     if (sec <= 0) return t.calls.callEndedShort;
@@ -807,10 +816,10 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
       onStartShouldSetPanResponder: () => false,
       onStartShouldSetPanResponderCapture: () => false,
       onMoveShouldSetPanResponder: (_, gestureState) => {
-        return gestureState.dx > 25 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 2;
+        return gestureState.dx > 16 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.75;
       },
       onMoveShouldSetPanResponderCapture: () => false,
-      onPanResponderTerminationRequest: () => true,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, gestureState) => {
         if (gestureState.dx > 0) {
           const cappedDx = Math.min(gestureState.dx, 65);
@@ -924,9 +933,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           circleId={msg.circleId || circleId || ''}
           colors={colors}
           isDark={isDark}
-          onPressSheet={(sheetId) => {
-            onOpenPlanningSheet?.(sheetId);
-          }}
+          onPressSheet={handlePressPlanningSheet}
         />
       </View>
     );
@@ -2494,14 +2501,23 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           return displayedMessages.filter((m) => !hiddenSet.has(m.id));
         })();
 
-    // Preserve only the latest occurrence for any pollId
+    // Preserve only the latest renderable occurrence for interactive cards
+    // and drop non-renderable secondary embed activity messages so they never
+    // leave blank gaps or orphan date separators in chat.
     const seenPollIds = new Set<string>();
+    const seenCalendarEventIds = new Set<string>();
     const result: typeof displayedMessages = [];
     for (let i = unhidden.length - 1; i >= 0; i--) {
       const msg = unhidden[i];
-      if (msg.content?.startsWith('[GROUP_POLL]:')) {
+      const content = typeof msg.content === 'string' ? msg.content : '';
+
+      if (isHiddenChatEmbedMessage(msg)) {
+        continue; // Secondary RSVP/UPDATE/CANCEL/DELETE activity is shown inside the card footer
+      }
+
+      if (content.startsWith('[GROUP_POLL]:')) {
         try {
-          const data = JSON.parse(msg.content.replace('[GROUP_POLL]:', ''));
+          const data = JSON.parse(content.replace('[GROUP_POLL]:', ''));
           if (data?.pollId) {
             if (seenPollIds.has(data.pollId)) {
               continue; // Drop older duplicate
@@ -2509,7 +2525,29 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             seenPollIds.add(data.pollId);
           }
         } catch {}
+      } else if (content.startsWith('[CALENDAR_EVENT]:')) {
+        try {
+          const data = JSON.parse(content.replace('[CALENDAR_EVENT]:', '').trim());
+          const eventId = data?.eventId || data?.id;
+          if (!data || !eventId) {
+            continue;
+          }
+          if (seenCalendarEventIds.has(eventId)) {
+            continue; // Single-instance invariant: keep latest card only
+          }
+          seenCalendarEventIds.add(eventId);
+        } catch {
+          continue; // Malformed embed returns null
+        }
+      } else if (content.startsWith('[LIVE_WHEEL]:')) {
+        try {
+          const parsed = JSON.parse(content.replace('[LIVE_WHEEL]:', '').trim());
+          if (!parsed) continue;
+        } catch {
+          continue;
+        }
       }
+
       result.unshift(msg);
     }
     return result;
@@ -2559,29 +2597,35 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     };
   }, []);
 
-  const lastMessageId = messages.length > 0 ? messages[messages.length - 1].id : null;
-  const lastMsgInChat = messages.length > 0 ? messages[messages.length - 1] : null;
+  const lastMessageId = visibleMessages.length > 0 ? visibleMessages[visibleMessages.length - 1].id : null;
+  const lastMsgInChat = visibleMessages.length > 0 ? visibleMessages[visibleMessages.length - 1] : null;
   const lastMessageByMeId = useMemo(() => {
-    return [...messages]
-      .reverse()
-      .find((m) => {
-        const senderUserId =
-          m.sender?.user?.id || m.sender?.userId || m.memberId || '';
-        return Boolean(
-          (user?.id &&
-            (senderUserId === user.id ||
-              m.memberId === user.id ||
-              m.sender?.userId === user.id)) ||
-            (user?.email && m.sender?.user?.email === user.email) ||
-            m.memberId === 'optimistic_me' ||
-            m.status === 'SENDING' ||
-            m.tempId,
-        );
-      })?.id;
-  }, [messages, user?.id, user?.email]);
+    for (let i = visibleMessages.length - 1; i >= 0; i--) {
+      const m = visibleMessages[i];
+      const senderUserId =
+        m.sender?.user?.id || m.sender?.userId || m.memberId || '';
+      const isMe = Boolean(
+        (user?.id &&
+          (senderUserId === user.id ||
+            m.memberId === user.id ||
+            m.sender?.userId === user.id)) ||
+          (user?.email && m.sender?.user?.email === user.email) ||
+          m.memberId === 'optimistic_me' ||
+          m.status === 'SENDING' ||
+          m.tempId,
+      );
+      if (isMe) return m.id;
+    }
+    return undefined;
+  }, [visibleMessages, user?.id, user?.email]);
 
   // Flatten date sections & clusters into inverted FlatList items + O(1) jump index map
   const { invertedItems, messageIndexMap } = useMemo(() => {
+    const messagesById = new Map<string, any>();
+    displayedMessages.forEach((m) => {
+      if (m?.id) messagesById.set(m.id, m);
+    });
+
     const dateMap = new Map<string, any[]>();
     visibleMessages.forEach((msg) => {
       const dateLabel = getDateLabel(msg.sentAt || new Date().toISOString());
@@ -2624,6 +2668,12 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           const itemKey = msg.id
             ? `msg-${cluster.isSenderMe ? 'me' : 'other'}-${msg.id}`
             : `msg-temp-${msg.tempId || `${sectionIdx}-${msgIdx}`}`;
+          const rawReplyId =
+            typeof msg.replyTo === 'string'
+              ? msg.replyTo
+              : msg.replyTo?.id || msg.replyToId;
+          const resolvedReplyTarget =
+            rawReplyId ? messagesById.get(rawReplyId) : undefined;
 
           chronological.push({
             type: 'message',
@@ -2643,6 +2693,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               isLatestCluster && isLast && lastMsgInChat?.readers && lastMsgInChat.readers.length > 0,
             ),
             readers: isLatestCluster && isLast ? lastMsgInChat?.readers : undefined,
+            replyTarget: resolvedReplyTarget,
           });
         });
       });
@@ -2660,6 +2711,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
     return { invertedItems: reversed, messageIndexMap: indexMap };
   }, [
+    displayedMessages,
     visibleMessages,
     getDateLabel,
     user?.id,
@@ -3036,12 +3088,106 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
   const keyExtractor = useCallback((item: MobileChatListItem) => item.id, []);
 
+  const handleScrollBeginDrag = useCallback(() => {
+    if (Platform.OS === 'android') onHorizontalScrollLockChangeRef.current?.(true);
+  }, []);
+
+  const handleScrollEndDrag = useCallback(() => {
+    if (Platform.OS === 'android') onHorizontalScrollLockChangeRef.current?.(false);
+  }, []);
+
+  const handleMomentumScrollEnd = useCallback(() => {
+    if (Platform.OS === 'android') onHorizontalScrollLockChangeRef.current?.(false);
+  }, []);
+
+  const flatListContentContainerStyle = useMemo(
+    () => [
+      styles.messagesScrollContent,
+      {
+        // Inverted FlatList: paddingTop clears the floating composer (bottom); paddingBottom clears the floating header (top)
+        paddingTop: isKeyboardVisible ? 70 : insets.bottom > 0 ? insets.bottom + 75 : 85,
+        paddingBottom: headerHeight + (latestPinnedMessage ? 60 : 8),
+      },
+    ],
+    [isKeyboardVisible, insets.bottom, headerHeight, latestPinnedMessage],
+  );
+
+  const listFooterComponent = useMemo(
+    () => (
+      <>
+        {jumpCandidate && (needsHistory || hiddenMessageIds.includes(jumpCandidate)) && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
+            {history.isLoading && <ActivityIndicator color={colors.sage} />}
+            {(history.isError || hiddenMessageIds.includes(jumpCandidate)) && (
+              <Text accessibilityRole="alert" style={{ color: colors.subtle, flexShrink: 1 }}>
+                {t.chat.messageNotFound}
+              </Text>
+            )}
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => {
+                if (jumpTarget) setDismissedNotificationTarget(jumpTarget);
+                setPendingJumpId(null);
+              }}
+              style={{ minHeight: 44, justifyContent: 'center', marginLeft: 'auto' }}
+            >
+              <Text style={{ color: colors.sage, fontWeight: '700' }}>
+                {t.chat.backToLatestMessages}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {hasNextPage && !needsHistory && (
+          <View style={styles.loadEarlierContainer}>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => fetchNextPage()}
+              disabled={isFetchingNextPage}
+              style={[
+                styles.loadEarlierBtn,
+                { backgroundColor: colors.surface, borderColor: colors.hairline },
+              ]}
+            >
+              {isFetchingNextPage ? (
+                <ActivityIndicator size="small" color={colors.sage} />
+              ) : (
+                <>
+                  <ArrowUpCircle size={15} color={colors.subtle} style={{ marginRight: 6 }} />
+                  <Text style={[styles.loadEarlierText, { color: colors.subtle }]}>
+                    {t.chat.loadEarlierMessages}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
+      </>
+    ),
+    [
+      jumpCandidate,
+      needsHistory,
+      hiddenMessageIds,
+      history.isLoading,
+      history.isError,
+      colors.sage,
+      colors.subtle,
+      colors.surface,
+      colors.hairline,
+      t.chat.messageNotFound,
+      t.chat.backToLatestMessages,
+      t.chat.loadEarlierMessages,
+      jumpTarget,
+      hasNextPage,
+      fetchNextPage,
+      isFetchingNextPage,
+    ],
+  );
+
   const renderMessageRow = useCallback(
     ({ item }: { item: MobileChatListItem }) => (
       <MobileMessageRow
         item={item}
         circleId={circleId}
-        allMessages={messages}
         isHighlighted={item.type === 'message' && highlightedMessageId === item.msg.id}
         showTimestamp={item.type === 'message' && activeTimestampMessageId === item.msg.id}
         colors={colors}
@@ -3065,7 +3211,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     ),
     [
       circleId,
-      messages,
       highlightedMessageId,
       activeTimestampMessageId,
       colors,
@@ -3291,20 +3436,14 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 keyExtractor={keyExtractor}
                 renderItem={renderMessageRow}
                 style={styles.messagesList}
-                contentContainerStyle={[
-                  styles.messagesScrollContent,
-                  {
-                    // Inverted FlatList: paddingTop clears the floating composer (bottom); paddingBottom clears the floating header (top)
-                    paddingTop: isKeyboardVisible ? 70 : insets.bottom > 0 ? insets.bottom + 75 : 85,
-                    paddingBottom: headerHeight + (latestPinnedMessage ? 60 : 8),
-                  },
-                ]}
+                contentContainerStyle={flatListContentContainerStyle}
                 showsVerticalScrollIndicator={false}
                 onScroll={handleScroll}
                 scrollEventThrottle={32}
-                windowSize={7}
-                initialNumToRender={15}
-                maxToRenderPerBatch={10}
+                windowSize={5}
+                initialNumToRender={12}
+                maxToRenderPerBatch={8}
+                updateCellsBatchingPeriod={50}
                 removeClippedSubviews={Platform.OS === 'android' && !jumpCandidate}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="always"
@@ -3312,65 +3451,10 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 onEndReached={handleLoadEarlierOnEndReached}
                 onEndReachedThreshold={0.35}
                 onScrollToIndexFailed={handleScrollToIndexFailed}
-                onScrollBeginDrag={() => {
-                  if (Platform.OS === 'android') onHorizontalScrollLockChangeRef.current?.(true);
-                }}
-                onScrollEndDrag={() => {
-                  if (Platform.OS === 'android') onHorizontalScrollLockChangeRef.current?.(false);
-                }}
-                onMomentumScrollEnd={() => {
-                  if (Platform.OS === 'android') onHorizontalScrollLockChangeRef.current?.(false);
-                }}
-                ListFooterComponent={
-                  <>
-                    {jumpCandidate && (needsHistory || hiddenMessageIds.includes(jumpCandidate)) && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
-                        {history.isLoading && <ActivityIndicator color={colors.sage} />}
-                        {(history.isError || hiddenMessageIds.includes(jumpCandidate)) && (
-                          <Text accessibilityRole="alert" style={{ color: colors.subtle, flexShrink: 1 }}>
-                            {t.chat.messageNotFound}
-                          </Text>
-                        )}
-                        <TouchableOpacity
-                          accessibilityRole="button"
-                          onPress={() => {
-                            if (jumpTarget) setDismissedNotificationTarget(jumpTarget);
-                            setPendingJumpId(null);
-                          }}
-                          style={{ minHeight: 44, justifyContent: 'center', marginLeft: 'auto' }}
-                        >
-                          <Text style={{ color: colors.sage, fontWeight: '700' }}>
-                            {t.chat.backToLatestMessages}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                    {hasNextPage && !needsHistory && (
-                      <View style={styles.loadEarlierContainer}>
-                        <TouchableOpacity
-                          activeOpacity={0.7}
-                          onPress={() => fetchNextPage()}
-                          disabled={isFetchingNextPage}
-                          style={[
-                            styles.loadEarlierBtn,
-                            { backgroundColor: colors.surface, borderColor: colors.hairline },
-                          ]}
-                        >
-                          {isFetchingNextPage ? (
-                            <ActivityIndicator size="small" color={colors.sage} />
-                          ) : (
-                            <>
-                              <ArrowUpCircle size={15} color={colors.subtle} style={{ marginRight: 6 }} />
-                              <Text style={[styles.loadEarlierText, { color: colors.subtle }]}>
-                                {t.chat.loadEarlierMessages}
-                              </Text>
-                            </>
-                          )}
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                  </>
-                }
+                onScrollBeginDrag={handleScrollBeginDrag}
+                onScrollEndDrag={handleScrollEndDrag}
+                onMomentumScrollEnd={handleMomentumScrollEnd}
+                ListFooterComponent={listFooterComponent}
               />
             )}
 
@@ -3849,53 +3933,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   </TouchableOpacity>
                 </>
               ) : (
-                <>
-              {/* Left Input Capsule: (+) icon, Image icon, Text field, and Sticker/Emoji on far right */}
-              <View
-                style={[
-                  styles.composerInputCapsule,
-                  {
-                    backgroundColor: isGlass
-                      ? (isDark ? 'rgba(24,24,28,0.92)' : 'rgba(255,255,255,0.94)')
-                      : colors.surface,
-                    borderColor: isGlass
-                      ? (isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.10)')
-                      : colors.hairline,
-                  },
-                ]}
-              >
-                {/* Action 1: (+) Outline Neutral Plus Button */}
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 4 }}
-                  onPress={handleMobilePlusAction}
-                  style={[
-                    styles.plusOutlineCircle,
-                    { borderColor: isPlusMenuOpen ? colors.sage : colors.subtle },
-                  ]}
-                  accessibilityLabel={t.collab.groupTools}
-                >
-                  {isPlusMenuOpen ? (
-                    <X size={12} color={colors.sage} strokeWidth={2.4} />
-                  ) : (
-                    <Plus size={13} color={colors.subtle} strokeWidth={2.2} />
-                  )}
-                </TouchableOpacity>
-
-                {/* Action 2: Image / Photo Icon */}
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 6 }}
-                  onPress={handlePickImage}
-                  disabled={isUploadingMedia || sendMessageMutation.isPending}
-                  style={styles.capsuleIconBtn}
-                  accessibilityLabel={t.chat.attachImage}
-                >
-                  <ImageIcon size={19} color={colors.subtle} />
-                </TouchableOpacity>
-
-                {/* Text Input Field (Flex-1) */}
-                <TextInput
+                <MobileInlineComposerBar
+                  containerStyle={{ flex: 1 }}
                   value={messageInput}
                   onChangeText={(text) => {
                     setMessageInput(text);
@@ -3924,81 +3963,100 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     }
                   }}
                   placeholder={t.chat.composerPlaceholder.replace('#{channel}', currentChannel?.name || t.circle.generalChannelName)}
-                  placeholderTextColor={colors.subtle}
-                  style={[styles.composerInput, { color: colors.text }]}
                   multiline
+                  isGlass={isGlass}
+                  isDark={isDark}
+                  colors={colors}
+                  leftAccessory={
+                    <>
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 4 }}
+                        onPress={handleMobilePlusAction}
+                        style={[
+                          styles.plusOutlineCircle,
+                          { borderColor: isPlusMenuOpen ? colors.sage : colors.subtle },
+                        ]}
+                        accessibilityLabel={t.collab.groupTools}
+                      >
+                        {isPlusMenuOpen ? (
+                          <X size={12} color={colors.sage} strokeWidth={2.4} />
+                        ) : (
+                          <Plus size={13} color={colors.subtle} strokeWidth={2.2} />
+                        )}
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 4, right: 6 }}
+                        onPress={handlePickImage}
+                        disabled={isUploadingMedia || sendMessageMutation.isPending}
+                        style={styles.capsuleIconBtn}
+                        accessibilityLabel={t.chat.attachImage}
+                      >
+                        <ImageIcon size={19} color={colors.subtle} />
+                      </TouchableOpacity>
+                    </>
+                  }
+                  rightInsideAccessory={
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                      onPress={() => {
+                        setTargetReactMessageId(null);
+                        setIsFullEmojiModalVisible(true);
+                      }}
+                      style={styles.capsuleIconBtn}
+                      accessibilityLabel={t.emoji.title}
+                    >
+                      <Smile size={19} color={colors.subtle} />
+                    </TouchableOpacity>
+                  }
+                  onActionPress={
+                    (editingMessage || messageInput.trim() || selectedAttachment)
+                      ? handleSendMessage
+                      : () => void handleStartVoiceRecording()
+                  }
+                  actionDisabled={Boolean(
+                    editingMessage
+                      ? isEditingSubmitting
+                      : (messageInput.trim() || selectedAttachment) &&
+                          (sendMessageMutation.isPending || isUploadingMedia),
+                  )}
+                  isSubmitting={Boolean(
+                    editingMessage
+                      ? isEditingSubmitting
+                      : (messageInput.trim() || selectedAttachment) &&
+                          (sendMessageMutation.isPending || isUploadingMedia),
+                  )}
+                  spinnerColor={
+                    editingMessage
+                      ? MOBILE_PALETTE.token_131316
+                      : activeCircleBubbleTheme.sendBtnText
+                  }
+                  actionButtonStyle={
+                    editingMessage
+                      ? { backgroundColor: MOBILE_PALETTE.warning, borderWidth: 0 }
+                      : (messageInput.trim() || selectedAttachment)
+                      ? { backgroundColor: activeCircleBubbleTheme.sendBtnBg, borderWidth: 0 }
+                      : undefined
+                  }
+                  actionIcon={
+                    editingMessage ? (
+                      <Check size={18} color={MOBILE_PALETTE.token_131316} />
+                    ) : (messageInput.trim() || selectedAttachment) ? (
+                      <Send size={18} color={activeCircleBubbleTheme.sendBtnText} />
+                    ) : (
+                      <Mic size={20} color={colors.subtle} />
+                    )
+                  }
+                  actionAccessibilityLabel={
+                    editingMessage
+                      ? t.chat.saveEdit
+                      : (messageInput.trim() || selectedAttachment)
+                      ? t.chat.sendBtn
+                      : t.chat.recordVoiceMessage
+                  }
                 />
-
-                {/* Action 3: Emoji / Sticker Button (Far right inside capsule) */}
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                  onPress={() => {
-                    setTargetReactMessageId(null);
-                    setIsFullEmojiModalVisible(true);
-                  }}
-                  style={styles.capsuleIconBtn}
-                  accessibilityLabel={t.emoji.title}
-                >
-                  <Smile size={19} color={colors.subtle} />
-                </TouchableOpacity>
-              </View>
-
-              {/* Right Standalone Action Button: Mic (when empty) vs Send (when typing) vs Save (when editing) */}
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={
-                  (editingMessage || messageInput.trim() || selectedAttachment)
-                    ? handleSendMessage
-                    : () => void handleStartVoiceRecording()
-                }
-                disabled={Boolean(
-                  editingMessage
-                    ? isEditingSubmitting
-                    : (messageInput.trim() || selectedAttachment) &&
-                        (sendMessageMutation.isPending || isUploadingMedia),
-                )}
-                style={[
-                  styles.standaloneActionBtn,
-                  editingMessage
-                    ? { backgroundColor: MOBILE_PALETTE.warning }
-                    : (messageInput.trim() || selectedAttachment)
-                    ? { backgroundColor: activeCircleBubbleTheme.sendBtnBg }
-                    : {
-                        backgroundColor: isGlass
-                          ? (isDark ? 'rgba(24,24,28,0.92)' : 'rgba(255,255,255,0.94)')
-                          : colors.surface,
-                        borderColor: isGlass
-                          ? (isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.10)')
-                          : colors.hairline,
-                        borderWidth: 1.2,
-                      },
-                ]}
-                accessibilityLabel={
-                  editingMessage
-                    ? t.chat.saveEdit
-                    : (messageInput.trim() || selectedAttachment)
-                    ? t.chat.sendBtn
-                    : t.chat.recordVoiceMessage
-                }
-              >
-                {editingMessage ? (
-                  isEditingSubmitting ? (
-                    <ActivityIndicator size="small" color={MOBILE_PALETTE.token_131316} />
-                  ) : (
-                    <Check size={18} color={MOBILE_PALETTE.token_131316} />
-                  )
-                ) : (messageInput.trim() || selectedAttachment) ? (
-                  sendMessageMutation.isPending || isUploadingMedia ? (
-                    <ActivityIndicator size="small" color={activeCircleBubbleTheme.sendBtnText} />
-                  ) : (
-                    <Send size={18} color={activeCircleBubbleTheme.sendBtnText} />
-                  )
-                ) : (
-                  <Mic size={20} color={colors.subtle} />
-                )}
-              </TouchableOpacity>
-                </>
               )}
             </View>
           </View>
@@ -4036,7 +4094,17 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         >
           {Boolean(activeActionMessage) && (() => {
             const isSenderMe = Boolean(activeActionLayout?.isSenderMe);
-            const clampedY = Math.max(70, Math.min(screenHeight - 420, (activeActionLayout?.pageY || 280) - 70));
+            const hasMediaPreview = Boolean(
+              activeActionMessage.fileUrl &&
+                !isDocumentAttachment(activeActionMessage.fileUrl, activeActionMessage.fileName),
+            );
+            const estimatedMenuHeight = hasMediaPreview ? 480 : 380;
+            const minTop = Math.max(insets.top + 16, 70);
+            const maxTop = Math.max(minTop, screenHeight - insets.bottom - estimatedMenuHeight);
+            const clampedY = Math.max(
+              minTop,
+              Math.min(maxTop, (activeActionLayout?.pageY || 280) - 70),
+            );
             const rawContent = activeActionMessage.content || '';
             const previewText = rawContent.startsWith('[GROUP_POLL]:')
               ? t.chat.pollSharedLabel
@@ -4091,6 +4159,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         setActiveActionLayout(null);
                         setConfirmRecallId(null);
                       }}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       style={styles.actionEmojiBtn}
                     >
                       <Emoji emoji={emoji} size={24} />
@@ -4106,6 +4175,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       setConfirmRecallId(null);
                       setIsFullEmojiModalVisible(true);
                     }}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     style={[styles.actionEmojiMoreBtn, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
                     accessibilityLabel={t.emoji.addOtherEmoji}
                   >

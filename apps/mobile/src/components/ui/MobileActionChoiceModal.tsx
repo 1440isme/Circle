@@ -192,7 +192,19 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
                       )}
                     </View>
 
-                    {option.icon}
+                    {option.icon
+                      ? React.isValidElement(option.icon)
+                        ? option.icon
+                        : (() => {
+                            const IconComp = option.icon as React.ComponentType<{ size?: number; color?: string }>;
+                            return (
+                              <IconComp
+                                size={16}
+                                color={isSelected && isDanger ? colors.danger : colors.text}
+                              />
+                            );
+                          })()
+                      : null}
                     <Text
                       style={[
                         styles.optionTitle,

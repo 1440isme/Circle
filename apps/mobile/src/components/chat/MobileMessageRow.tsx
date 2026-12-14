@@ -26,12 +26,12 @@ export type MobileChatListItem =
       isLatestMessage: boolean;
       showBottomReaders: boolean;
       readers?: any[];
+      replyTarget?: any;
     };
 
 export interface MobileMessageRowProps {
   item: MobileChatListItem;
   circleId: string;
-  allMessages: any[];
   isHighlighted: boolean;
   showTimestamp: boolean;
   colors: any;
@@ -53,10 +53,64 @@ export interface MobileMessageRowProps {
   onNotice: (message: string, variant?: 'info' | 'error') => void;
 }
 
+function areMobileMessageRowPropsEqual(
+  prev: MobileMessageRowProps,
+  next: MobileMessageRowProps,
+): boolean {
+  if (
+    prev.circleId !== next.circleId ||
+    prev.isHighlighted !== next.isHighlighted ||
+    prev.showTimestamp !== next.showTimestamp ||
+    prev.colors !== next.colors ||
+    prev.t !== next.t ||
+    prev.locale !== next.locale ||
+    prev.circleTheme !== next.circleTheme ||
+    prev.BubbleComponent !== next.BubbleComponent ||
+    prev.onToggleTimestamp !== next.onToggleTimestamp ||
+    prev.onOpenActionMenu !== next.onOpenActionMenu ||
+    prev.onSwipeReply !== next.onSwipeReply ||
+    prev.onOpenReactions !== next.onOpenReactions ||
+    prev.onOpenPinnedModal !== next.onOpenPinnedModal ||
+    prev.onRetry !== next.onRetry ||
+    prev.onPreviewImage !== next.onPreviewImage ||
+    prev.onJumpToMessage !== next.onJumpToMessage ||
+    prev.onStartCall !== next.onStartCall ||
+    prev.onViewOnCalendar !== next.onViewOnCalendar ||
+    prev.onOpenPlanningSheet !== next.onOpenPlanningSheet ||
+    prev.onNotice !== next.onNotice
+  ) {
+    return false;
+  }
+
+  if (prev.item === next.item) return true;
+  if (prev.item.type !== next.item.type) return false;
+  if (prev.item.type === 'date' && next.item.type === 'date') {
+    return prev.item.id === next.item.id && prev.item.date === next.item.date;
+  }
+  if (prev.item.type === 'message' && next.item.type === 'message') {
+    return (
+      prev.item.id === next.item.id &&
+      prev.item.msg === next.item.msg &&
+      prev.item.isSenderMe === next.item.isSenderMe &&
+      prev.item.isFirst === next.item.isFirst &&
+      prev.item.isLast === next.item.isLast &&
+      prev.item.isSingle === next.item.isSingle &&
+      prev.item.isActivityCluster === next.item.isActivityCluster &&
+      prev.item.senderName === next.item.senderName &&
+      prev.item.senderAvatarUrl === next.item.senderAvatarUrl &&
+      prev.item.isLatestSentByMe === next.item.isLatestSentByMe &&
+      prev.item.isLatestMessage === next.item.isLatestMessage &&
+      prev.item.showBottomReaders === next.item.showBottomReaders &&
+      prev.item.readers === next.item.readers &&
+      prev.item.replyTarget === next.item.replyTarget
+    );
+  }
+  return false;
+}
+
 export const MobileMessageRow: React.FC<MobileMessageRowProps> = React.memo(({
   item,
   circleId,
-  allMessages,
   isHighlighted,
   showTimestamp,
   colors,
@@ -129,6 +183,7 @@ export const MobileMessageRow: React.FC<MobileMessageRowProps> = React.memo(({
     isLatestMessage,
     showBottomReaders,
     readers,
+    replyTarget,
   } = item;
 
   const hasReactions = Boolean(
@@ -150,16 +205,11 @@ export const MobileMessageRow: React.FC<MobileMessageRowProps> = React.memo(({
               ]
         }
       >
-        <View
-          style={{
-            width: '100%',
-            alignItems: isActivityCluster ? 'center' : 'flex-end',
-          }}
-        >
+        <View style={isActivityCluster ? styles.alignCenterFull : styles.alignEndFull}>
           <BubbleComponent
             circleId={circleId}
             msg={msg}
-            allMessages={allMessages}
+            replyTarget={replyTarget}
             isSenderMe={true}
             isFirst={isFirst}
             isLast={isLast}
@@ -207,7 +257,7 @@ export const MobileMessageRow: React.FC<MobileMessageRowProps> = React.memo(({
               name={senderName}
               src={senderAvatarUrl}
               size={32}
-              style={{ marginBottom: 2 }}
+              style={styles.senderAvatar}
             />
           ) : (
             <View style={styles.avatarSpacer} />
@@ -223,16 +273,11 @@ export const MobileMessageRow: React.FC<MobileMessageRowProps> = React.memo(({
             </View>
           )}
 
-          <View
-            style={{
-              width: '100%',
-              alignItems: isActivityCluster ? 'center' : 'flex-start',
-            }}
-          >
+          <View style={isActivityCluster ? styles.alignCenterFull : styles.alignStartFull}>
             <BubbleComponent
               circleId={circleId}
               msg={msg}
-              allMessages={allMessages}
+              replyTarget={replyTarget}
               isSenderMe={false}
               isFirst={isFirst}
               isLast={isLast}
@@ -267,9 +312,9 @@ export const MobileMessageRow: React.FC<MobileMessageRowProps> = React.memo(({
           <View style={styles.readersAvatarStack}>
             {readers.slice(0, 5).map((reader: any, rIdx: number) => (
               <Avatar
-                key={reader.userId || rIdx}
-                name={reader.displayName || reader.nickname || t.chat.defaultMemberName}
-                src={reader.avatarUrl}
+                key={reader?.userId ? `${reader.userId}-${rIdx}` : `reader-${rIdx}`}
+                name={reader?.displayName || reader?.nickname || t.chat.defaultMemberName}
+                src={reader?.avatarUrl}
                 size={16}
                 style={{
                   borderWidth: 1.5,
@@ -283,12 +328,27 @@ export const MobileMessageRow: React.FC<MobileMessageRowProps> = React.memo(({
       )}
     </View>
   );
-});
+}, areMobileMessageRowPropsEqual);
 MobileMessageRow.displayName = 'MobileMessageRow';
 
 const styles = StyleSheet.create({
   fullWidth: {
     width: '100%',
+  },
+  alignCenterFull: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  alignEndFull: {
+    width: '100%',
+    alignItems: 'flex-end',
+  },
+  alignStartFull: {
+    width: '100%',
+    alignItems: 'flex-start',
+  },
+  senderAvatar: {
+    marginBottom: 2,
   },
   activityClusterWrap: {
     width: '100%',

@@ -4,13 +4,13 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
-import { Text } from '../ui/UserTypography';
+import { Text, TextInput } from '../ui/UserTypography';
 import * as Haptics from 'expo-haptics';
-import { Check, Lock, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { Check, Lock, AlertCircle, ChevronDown, ChevronUp, Plus, X } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { getPollApi, votePollApi } from '../../services/circle-tools.service';
+import { getPollApi, votePollApi, addPollOptionApi } from '../../services/circle-tools.service';
 import { ApiError } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity } from '@circle/types';
@@ -130,6 +130,9 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   const totalVotes = options.reduce((sum, opt) => sum + (opt.votes?.length || 0), 0);
   const myVotes = poll?.userVotedOptionIds ?? (poll?.userVotedOptionId ? [poll.userVotedOptionId] : []);
   const [draftVotes, setDraftVotes] = useState<string[] | null>(null);
+  const [isAddingOption, setIsAddingOption] = useState(false);
+  const [newOptionText, setNewOptionText] = useState('');
+  const [isAddingPending, setIsAddingPending] = useState(false);
   const [changeLogs, setChangeLogs] = useState<Array<{ id: string; memberKey: string; text: string }>>([]);
   const prevVotesByMemberRef = useRef<Map<string, string> | null>(null);
   const ballot = (draftVotes ?? []).filter((id) => options.some((option) => option.id === id));
@@ -258,6 +261,32 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
       </MobileChatActivityCard>
     );
   }
+
+  const handleAddOption = async () => {
+    const trimmed = newOptionText.trim();
+    if (!trimmed) {
+      setNotice(t.collab.pollNewOptionPlaceholder);
+      return;
+    }
+    if (options.some((opt) => opt.optionText.trim().toLowerCase() === trimmed.toLowerCase())) {
+      setNotice(t.collab.pollOptionDuplicate);
+      return;
+    }
+    try {
+      setNotice(null);
+      setIsAddingPending(true);
+      Haptics.selectionAsync();
+      const updated = await addPollOptionApi(circleId, pollId, { optionText: trimmed });
+      setPoll(updated);
+      setNewOptionText('');
+      setIsAddingOption(false);
+    } catch (err: any) {
+      setNotice(err?.message || t.collab.pollUpdateError);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsAddingPending(false);
+    }
+  };
 
   const handleVote = async () => {
     if (!canVote || isVoting || !hasBallotChange) return;
@@ -493,6 +522,100 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
           );
         })}
       </View>
+
+      {canVote && options.length < 10 && (
+        isAddingOption ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 2 }}>
+            <TextInput
+              value={newOptionText}
+              onChangeText={(val) => {
+                setNewOptionText(val);
+                if (notice) setNotice(null);
+              }}
+              placeholder={t.collab.pollNewOptionPlaceholder}
+              placeholderTextColor={isSenderMe ? `${textColor}99` : colors.subtle}
+              maxLength={200}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={handleAddOption}
+              style={{
+                flex: 1,
+                minHeight: 40,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: isSenderMe ? 'rgba(255,255,255,0.3)' : colors.hairline,
+                backgroundColor: isSenderMe ? 'rgba(255,255,255,0.14)' : colors.canvas,
+                color: textColor,
+                paddingHorizontal: 10,
+                fontSize: 13,
+              }}
+            />
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t.common.save}
+              disabled={isAddingPending}
+              onPress={handleAddOption}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.primary,
+                opacity: isAddingPending ? 0.5 : 1,
+              }}
+            >
+              <Check size={16} color={colors.onPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t.common.cancel}
+              disabled={isAddingPending}
+              onPress={() => {
+                setIsAddingOption(false);
+                setNewOptionText('');
+                setNotice(null);
+              }}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderWidth: 1,
+                borderColor: isSenderMe ? 'rgba(255,255,255,0.22)' : colors.hairline,
+              }}
+            >
+              <X size={16} color={textColor} />
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => {
+              setIsAddingOption(true);
+              setNotice(null);
+            }}
+            style={{
+              minHeight: 38,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderStyle: 'dashed',
+              borderColor: isSenderMe ? 'rgba(255,255,255,0.32)' : colors.hairline,
+              paddingHorizontal: 10,
+            }}
+          >
+            <Plus size={14} color={subtleColor} />
+            <Text style={{ fontSize: 12, fontWeight: '600', color: subtleColor }}>
+              {t.collab.addOption}
+            </Text>
+          </TouchableOpacity>
+        )
+      )}
 
       {canVote && hasBallotChange && (
         <TouchableOpacity accessibilityRole="button" disabled={isVoting}

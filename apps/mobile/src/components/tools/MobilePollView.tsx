@@ -14,6 +14,7 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
   Switch,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
@@ -32,6 +33,7 @@ import {
   getPollsApi,
   createPollApi,
   updatePollApi,
+  addPollOptionApi,
   votePollApi,
   closePollApi,
   deletePollApi,
@@ -48,7 +50,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useSendMessageMutation } from '../../hooks/use-circle-queries';
 import { MobileUtilityHeader, MobileUtilityFab } from '../common/MobileUtilityHeader';
-import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { MobileCreatePollModal } from '../chat/MobileCreatePollModal';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
@@ -74,6 +76,7 @@ interface PollCardRowProps {
   styles: ReturnType<typeof createStyles>;
   onToggleOption: (poll: GroupPollEntity, optionId: string) => void;
   onVote: (pollId: string, optionIds: string[]) => void;
+  onAddOption: (pollId: string, optionText: string) => Promise<void>;
   onEdit: (poll: GroupPollEntity) => void;
   onToggleConfirm: (pollId: string, type: 'close' | 'delete') => void;
   onCancelConfirm: () => void;
@@ -96,6 +99,7 @@ const PollCardRow = React.memo(function PollCardRow({
   styles,
   onToggleOption,
   onVote,
+  onAddOption,
   onEdit,
   onToggleConfirm,
   onCancelConfirm,
@@ -105,6 +109,33 @@ const PollCardRow = React.memo(function PollCardRow({
 }: PollCardRowProps) {
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
+  const [isAddingOption, setIsAddingOption] = useState(false);
+  const [newOptionText, setNewOptionText] = useState('');
+  const [addOptionError, setAddOptionError] = useState<string | null>(null);
+  const [isAddingPending, setIsAddingPending] = useState(false);
+
+  const handleSubmitNewOption = async () => {
+    const trimmed = newOptionText.trim();
+    if (!trimmed) {
+      setAddOptionError(t.collab.pollNewOptionPlaceholder);
+      return;
+    }
+    if (poll.options.some((opt) => opt.optionText.trim().toLowerCase() === trimmed.toLowerCase())) {
+      setAddOptionError(t.collab.pollOptionDuplicate);
+      return;
+    }
+    try {
+      setAddOptionError(null);
+      setIsAddingPending(true);
+      await onAddOption(poll.id, trimmed);
+      setNewOptionText('');
+      setIsAddingOption(false);
+    } catch (err: any) {
+      setAddOptionError(err?.message || t.collab.pollUpdateError);
+    } finally {
+      setIsAddingPending(false);
+    }
+  };
 
   const isClosed = hasPollEnded(poll, Math.max(Date.now(), pollClock));
   const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
@@ -330,23 +361,126 @@ const PollCardRow = React.memo(function PollCardRow({
                   </Text>
                 </View>
 
-                <MobilePollVoterStack
-                  option={opt}
-                  isAnonymous={poll.isAnonymous}
-                  onPress={() => onShowVoters(poll)}
-                />
-                <Text
-                  style={[
-                    styles.optionPercent,
-                    { color: isSelected ? colors.sage : colors.subtle },
-                  ]}
-                >
-                  {opt.voteCount} ({opt.percentage}%)
-                </Text>
+                <View style={styles.optionRight}>
+                  <MobilePollVoterStack
+                    option={opt}
+                    isAnonymous={poll.isAnonymous}
+                    onPress={() => onShowVoters(poll)}
+                  />
+                  <Text
+                    style={[
+                      styles.optionPercent,
+                      { color: isSelected ? colors.sage : colors.subtle },
+                    ]}
+                  >
+                    {opt.voteCount} ({opt.percentage}%)
+                  </Text>
+                </View>
               </View>
             </TouchableOpacity>
           );
         })}
+        {canVote && poll.options.length < 10 && (
+          isAddingOption ? (
+            <View style={{ gap: 6, paddingTop: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TextInput
+                  value={newOptionText}
+                  onChangeText={(val) => {
+                    setNewOptionText(val);
+                    if (addOptionError) setAddOptionError(null);
+                  }}
+                  placeholder={t.collab.pollNewOptionPlaceholder}
+                  placeholderTextColor={colors.subtle}
+                  maxLength={200}
+                  autoFocus
+                  returnKeyType="done"
+                  onSubmitEditing={handleSubmitNewOption}
+                  style={{
+                    flex: 1,
+                    minHeight: 42,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: colors.hairline,
+                    backgroundColor: colors.canvas,
+                    color: colors.text,
+                    paddingHorizontal: 12,
+                    fontSize: 13,
+                  }}
+                />
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={t.common.save}
+                  disabled={isAddingPending}
+                  onPress={handleSubmitNewOption}
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: colors.primary,
+                    opacity: isAddingPending ? 0.5 : 1,
+                  }}
+                >
+                  <Check size={16} color={colors.onPrimary} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={t.common.cancel}
+                  disabled={isAddingPending}
+                  onPress={() => {
+                    setIsAddingOption(false);
+                    setNewOptionText('');
+                    setAddOptionError(null);
+                  }}
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: 1,
+                    borderColor: colors.hairline,
+                  }}
+                >
+                  <X size={16} color={colors.subtle} />
+                </TouchableOpacity>
+              </View>
+              {addOptionError ? (
+                <Text style={{ fontSize: 11, fontWeight: '600', color: colors.danger }}>
+                  {addOptionError}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => {
+                setIsAddingOption(true);
+                setAddOptionError(null);
+              }}
+              style={{
+                minHeight: 40,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderStyle: 'dashed',
+                borderColor: colors.hairline,
+                paddingHorizontal: 12,
+              }}
+            >
+              <Plus size={14} color={colors.subtle} />
+              <Text style={{ fontSize: 12, fontWeight: '600', color: colors.subtle }}>
+                {t.collab.addOption}
+              </Text>
+            </TouchableOpacity>
+          )
+        )}
+
         {canVote && hasBallotChange && (
           <TouchableOpacity
             accessibilityRole="button"
@@ -430,6 +564,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
   const scrolledNotificationId = useRef<string | null>(null);
   const [expandedDeadlinePollId, setExpandedDeadlinePollId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Inline feedback & per-poll 2-step confirm (zero Alert.alert)
   const [statusNotice, setStatusNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -676,6 +811,14 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     }
   };
 
+  const handleAddPollOption = useCallback(async (pollId: string, optionText: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const updated = await addPollOptionApi(circleId, pollId, { optionText });
+    setPolls((current) => current.map((poll) => (poll.id === pollId ? updated : poll)));
+    showNotice(t.collab.pollUpdatedSuccess, 'success');
+    loadPolls(true);
+  }, [circleId, t.collab.pollUpdatedSuccess]);
+
   const handleVote = useCallback(async (pollId: string, optionIds: string[]) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -785,6 +928,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
         styles={styles}
         onToggleOption={handleToggleOption}
         onVote={handleVote}
+        onAddOption={handleAddPollOption}
         onEdit={handleOpenEditModal}
         onToggleConfirm={handleToggleConfirm}
         onCancelConfirm={handleCancelConfirm}
@@ -895,6 +1039,16 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
           maxToRenderPerBatch={6}
           windowSize={5}
           removeClippedSubviews={Platform.OS !== 'web'}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => {
+                setIsRefreshing(true);
+                void loadPolls(true).finally(() => setIsRefreshing(false));
+              }}
+              tintColor={colors.primary}
+            />
+          }
         />
       )}
 
@@ -904,230 +1058,38 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
         bottom={bottomClearance}
       />
 
-      {/* Modal: Create Poll (Apple Sheet) */}
-      <MobileUtilitySheetModal
+      {/* Shared Create / Edit Poll Modal */}
+      <MobileCreatePollModal
         visible={isCreateModalOpen}
-        title={editingPoll ? t.collab.pollEditTitle : t.collab.pollCreateModalTitle}
-        submitLabel={editingPoll ? t.common.save : t.collab.pollCreateSubmit}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSubmit={handleSavePoll}
-        isSubmitting={isCreating}
-        submitDisabled={editEnded}
-      >
-        <View
-          style={{
-            backgroundColor: colors.surface,
-            borderColor: colors.hairline,
-            borderWidth: 1,
-            borderRadius: 16,
-            padding: 16,
-          }}
-        >
-            {/* Quick Template Chips */}
-            {!editingPoll && (
-            <View style={{ marginBottom: 12 }}>
-              <Text style={[styles.inputSectionTitle, { color: colors.subtle, marginBottom: 6 }]}>
-                {t.collab.pollQuickTemplates || (getUiExt(locale).quickPollTemplates)}
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                {[
-                  {
-                    label: t.collab.pollTemplateFood || (getUiExt(locale).food),
-                    question: getUiExt(locale).whatShouldWeEatFor,
-                    options: locale === 'en'
-                      ? ['Broken rice', 'Hue beef noodle soup', 'Beef pho', 'Milk tea']
-                      : ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
-                  },
-                  {
-                    label: t.collab.pollTemplateOuting || (getUiExt(locale).hangout),
-                    question: getUiExt(locale).whereShouldWeGoThis,
-                    options: locale === 'en'
-                      ? ['Chill cafe', 'Camping picnic', 'Watch a movie', 'Stay home and rest']
-                      : ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
-                  },
-                  {
-                    label: t.collab.pollTemplateTime || (getUiExt(locale).time),
-                    question: getUiExt(locale).whatTimeShouldWeMeet,
-                    options: locale === 'en'
-                      ? ['08:00 AM', '10:30 AM', '02:00 PM', '06:30 PM']
-                      : ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],
-                  },
-                ].map((tpl, i) => (
-                  <TouchableOpacity
-                    key={i}
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      if (formError) setFormError(null);
-                      setQuestion(tpl.question);
-                      setOptions([...tpl.options]);
-                    }}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: 14,
-                      backgroundColor: colors.wash,
-                      borderWidth: 1,
-                      borderColor: colors.hairline,
-                    }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: colors.text }}>
-                      {tpl.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-            )}
-
-            {(editEnded || editingPoll?.contentLocked) && (
-              <Text style={{ color: colors.subtle }}>{editEnded ? t.collab.pollEditEnded : t.collab.pollContentLocked}</Text>
-            )}
-            <Text style={[styles.inputSectionTitle, { color: colors.subtle }]}>
-              {t.collab.pollQuestionLabel}
-            </Text>
-            <TextInput
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.canvas,
-                  borderColor: colors.hairline,
-                  color: colors.text,
-                },
-              ]}
-              value={question}
-              onChangeText={(val) => {
-                setQuestion(val);
-                if (formError) setFormError(null);
-              }}
-              placeholder={t.collab.pollQuestionExample}
-              placeholderTextColor={colors.subtle}
-              editable={!editEnded && !editingPoll?.contentLocked}
-            />
-
-            {/* Advanced Poll Toggles */}
-            <View style={{ paddingTop: 10, marginTop: 8, borderTopWidth: 1, borderTopColor: colors.hairline, gap: 10 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
-                  {t.collab.pollIsMultipleChoice}
-                </Text>
-                <Switch
-                  value={isMultipleChoice}
-                  disabled={editEnded || editingPoll?.contentLocked}
-                  accessibilityLabel={t.collab.pollIsMultipleChoice}
-                  onValueChange={(val) => {
-                    Haptics.selectionAsync();
-                    setIsMultipleChoice(val);
-                  }}
-                  trackColor={{ false: colors.wash, true: colors.primary }}
-                  thumbColor={MOBILE_PALETTE.white}
-                />
-              </View>
-
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Lock size={12} color={MOBILE_PALETTE.primary} />
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
-                      {t.collab.pollIsAnonymous}
-                    </Text>
-                  </View>
-                  <Text style={{ fontSize: 10, color: colors.subtle, marginTop: 2 }}>
-                    {editingPoll ? t.collab.pollPrivacyLocked : t.collab.pollAnonymousNotice}
-                  </Text>
-                </View>
-                <Switch
-                  value={isAnonymous}
-                  disabled={Boolean(editingPoll)}
-                  accessibilityLabel={t.collab.pollIsAnonymous}
-                  onValueChange={(val) => {
-                    Haptics.selectionAsync();
-                    setIsAnonymous(val);
-                  }}
-                  trackColor={{ false: colors.wash, true: colors.primary }}
-                  thumbColor={MOBILE_PALETTE.white}
-                />
-              </View>
-            </View>
-
-            <Text style={[styles.inputSectionTitle, { color: colors.subtle, marginTop: 12 }]}>
-              {t.collab.pollOptionsLabel}
-            </Text>
-            <View>
-              <View style={styles.optionsInputGroup}>
-                {options.map((opt, idx) => {
-                  const isLockedOption = Boolean(
-                    editEnded || (editingPoll?.contentLocked && idx < (editingPoll?.poll?.options?.length ?? 0)),
-                  );
-                  return (
-                  <View key={idx} style={styles.optionInputRow}>
-                    <TextInput
-                      style={[
-                        styles.input,
-                        {
-                          flex: 1,
-                          backgroundColor: colors.canvas,
-                          borderColor: colors.hairline,
-                          color: colors.text,
-                          opacity: isLockedOption ? 0.65 : 1,
-                        },
-                      ]}
-                      value={opt}
-                      editable={!isLockedOption}
-                      onChangeText={(val) => handleOptionChange(idx, val)}
-                      placeholder={t.collab.pollOptionPlaceholder.replace(
-                        '{index}',
-                        String(idx + 1),
-                      )}
-                      placeholderTextColor={colors.subtle}
-                    />
-                    {!isLockedOption && options.length > 2 && (
-                      <TouchableOpacity
-                        onPress={() => handleRemoveOptionField(idx)}
-                        style={styles.removeOptionBtn}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        accessibilityLabel={t.collab.removeOption}
-                      >
-                        <X size={15} color={colors.danger} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                  );
-                })}
-              </View>
-            </View>
-
-            {!editEnded && options.length < 10 && (
-              <TouchableOpacity
-                onPress={handleAddOptionField}
-                style={styles.addOptionBtn}
-              >
-                <Plus size={13} color={colors.primary} />
-                <Text style={[styles.addOptionBtnText, { color: colors.primary }]}>
-                  {t.collab.addOption}
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            <Text style={[styles.inputSectionTitle, { color: colors.subtle, marginTop: 12 }]}>
-              {t.collab.pollDeadline}
-            </Text>
-            <MobileDateTimePickerField
-              value={parsePollDeadlineInput(deadline)}
-              onChange={(date) => setDeadline(formatPollDeadlineInput(date.toISOString()).replace('T', ' '))}
-              colors={colors}
-              locale={locale}
-              placeholder={t.collab.pollDeadlinePlaceholder}
-              disabled={editEnded}
-            />
-
-            {formError ? (
-              <Text style={[styles.inlineErrorText, { color: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerDark }]}>
-                {formError}
-              </Text>
-            ) : null}
-        </View>
-      </MobileUtilitySheetModal>
+        onClose={() => {
+          setIsCreateModalOpen(false);
+          setEditingPoll(null);
+        }}
+        circleId={circleId}
+        editingPoll={editingPoll}
+        onPollCreated={async (createdPoll) => {
+          setPolls((current) => [createdPoll, ...current.filter((poll) => poll.id !== createdPoll.id)]);
+          if (channelId) {
+            try {
+              await sendMessageMutation.mutateAsync({
+                content: `[GROUP_POLL]:${JSON.stringify({
+                  pollId: createdPoll.id,
+                  question: createdPoll.question,
+                  options: createdPoll.options.map((option) => option.optionText),
+                })}`,
+                type: MessageType.TEXT,
+              });
+            } catch {
+              showNotice(t.collab.pollCreatedChatShareFailed, 'error');
+            }
+          }
+          showNotice(t.collab.pollCreatedSuccess, 'success');
+        }}
+        onPollUpdated={(updated) => {
+          setPolls((current) => current.map((p) => (p.id === updated.id ? updated : p)));
+          showNotice(t.collab.pollUpdatedSuccess, 'success');
+        }}
+      />
 
       <MobilePollVotersSheet poll={votersPoll} onClose={() => setVotersPoll(null)} />
     </View>
@@ -1344,6 +1306,13 @@ const createStyles = (colors: ColorTheme, isDark: boolean) =>
       fontSize: 13,
       fontWeight: '500',
       flex: 1,
+    },
+    optionRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginLeft: 'auto',
+      flexShrink: 0,
     },
     optionPercent: {
       fontSize: 11,

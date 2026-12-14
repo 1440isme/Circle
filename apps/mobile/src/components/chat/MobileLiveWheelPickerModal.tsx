@@ -346,11 +346,12 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       const liveSession = await createLiveWheelStageApi(circleId, channelId);
       if (liveSession?.creatorId && user?.id && liveSession.creatorId !== user.id) {
         Alert.alert(
-          getUiExt(locale).joinedLiveWheel,
+          t.common.notice || 'Thông báo',
           locale === 'vi'
-            ? `Đã tham gia phòng quay trực tiếp do ${liveSession.spunBy?.displayName || 'thành viên'} vừa mở.`
-            : `Joined live wheel stage created by ${liveSession.spunBy?.displayName || 'member'}.`,
+            ? 'Không thể tạo. Đang có Vòng quay diễn ra.'
+            : 'Cannot create. A Lucky Wheel is already in progress.',
         );
+        return;
       }
       DeviceEventEmitter.emit('circle:open-live-wheel', { circleId, session: liveSession });
       try {

@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import * as ImagePicker from 'expo-image-picker';
 import {
+  Alert,
+  KeyboardAvoidingView,
   View,
   StyleSheet,
   TouchableOpacity,
@@ -9,6 +12,9 @@ import {
 } from 'react-native';
 import { Text } from '../../src/components/ui/UserTypography';
 import { Avatar } from '../../src/components/ui/Avatar';
+import { AvatarPreviewModal } from '../../src/components/ui/AvatarPreviewModal';
+import { SquareImageCropperModal } from '../../src/components/ui/SquareImageCropperModal';
+import { uploadMobileMedia } from '../../src/services/storage-upload.service';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -16,6 +22,7 @@ import {
   LogOut,
   Edit3,
   Camera,
+  X,
   Laptop,
   Globe,
   ChevronRight,
@@ -52,7 +59,8 @@ export default function ProfileTab() {
   const avatarUrl = user?.profile?.avatarUrl;
   const bio = user?.profile?.bio;
   const dateOfBirth = user?.profile?.dateOfBirth;
-  const [modalMode, setModalMode] = useState<'edit' | 'avatar'>('edit');
+  const [pendingCropUri, setPendingCropUri] = useState<string | null>(null);
+  const [previewAvatarVisible, setPreviewAvatarVisible] = useState(false);
   const [hasBiometrics, setHasBiometrics] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricError, setBiometricError] = useState<string | null>(null);
@@ -99,13 +107,37 @@ export default function ProfileTab() {
     }
   };
 
-  const handleOpenAvatar = () => {
-    setModalMode('avatar');
-    setIsEditModalVisible(true);
+  const handleOpenAvatar = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(t.common.error, t.storage.uploadFailed);
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 1,
+        allowsEditing: false,
+      });
+      if (!result.canceled && result.assets[0]?.uri) {
+        setPendingCropUri(result.assets[0].uri);
+      }
+    } catch {
+      Alert.alert(t.common.error, t.storage.uploadFailed);
+    }
+  };
+
+  const handleConfirmAvatarCrop = async (croppedUri: string) => {
+    try {
+      const uploaded = await uploadMobileMedia({ folder: 'avatars', uri: croppedUri });
+      await useAuthStore.getState().updateProfile({ avatarUrl: uploaded.publicUrl });
+      setPendingCropUri(null);
+    } catch (err: any) {
+      Alert.alert(t.common.error, err?.message || t.storage.uploadFailed);
+    }
   };
 
   const handleOpenEdit = () => {
-    setModalMode('edit');
     setIsEditModalVisible(true);
   };
 
@@ -133,7 +165,10 @@ export default function ProfileTab() {
   // If viewing a setting subview inline on the profile screen (NO POPUP MODAL)
   if (activeSettingsSubView !== null) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.canvas }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={[styles.container, { backgroundColor: colors.canvas }]}
+      >
         <View
           style={[
             styles.headerBar,
@@ -166,7 +201,7 @@ export default function ProfileTab() {
           subView={activeSettingsSubView}
           focusedCaseId={focusedModerationCaseId}
         />
-      </View>
+      </KeyboardAvoidingView>
     );
   }
 
@@ -200,27 +235,33 @@ export default function ProfileTab() {
           ]}
         >
           {/* Avatar with Edit Camera Overlay */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleOpenAvatar}
-            style={styles.avatarWrapper}
-          >
-            <Avatar
-              name={displayName}
-              src={avatarUrl}
-              size={80}
-              variant="user"
-              style={{ borderWidth: 2, borderColor: colors.primary }}
-            />
-            <View
+          <View style={styles.avatarWrapper}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                if (avatarUrl) setPreviewAvatarVisible(true);
+                else handleOpenAvatar();
+              }}
+            >
+              <Avatar
+                name={displayName}
+                src={avatarUrl}
+                size={80}
+                variant="user"
+                style={{ borderWidth: 2, borderColor: colors.primary }}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleOpenAvatar}
               style={[
                 styles.avatarEditBadge,
                 { backgroundColor: colors.primary, borderColor: colors.surface },
               ]}
             >
               <Camera size={12} color={colors.onPrimary} />
-            </View>
-          </TouchableOpacity>
+            </TouchableOpacity>
+          </View>
 
           <Text style={[styles.nameText, { color: colors.text }]}>
             {displayName}
@@ -469,8 +510,29 @@ export default function ProfileTab() {
       {/* Edit Profile Modal */}
       <EditProfileModal
         visible={isEditModalVisible}
-        initialMode={modalMode}
         onClose={() => setIsEditModalVisible(false)}
+      />
+      <SquareImageCropperModal
+        visible={Boolean(pendingCropUri)}
+        uri={pendingCropUri}
+        cropShape="circle"
+        onCancel={() => setPendingCropUri(null)}
+        onConfirm={handleConfirmAvatarCrop}
+      />
+      <AvatarPreviewModal
+        visible={Boolean(previewAvatarVisible && avatarUrl)}
+        onClose={() => setPreviewAvatarVisible(false)}
+        uri={avatarUrl}
+        name={displayName}
+        date={user?.profile?.updatedAt}
+        variant="user"
+        onRemoveAvatar={async () => {
+          try {
+            await useAuthStore.getState().updateProfile({ avatarUrl: null });
+          } catch (err: any) {
+            Alert.alert(t.common.error, err?.message || t.common.unknownError);
+          }
+        }}
       />
     </View>
   );

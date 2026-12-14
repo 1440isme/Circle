@@ -285,7 +285,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                   <div
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                       isSelected
-                        ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal'
+                        ? 'border-circle-sage dark:border-circle-dark-primary bg-circle-sage dark:bg-circle-dark-primary text-white dark:text-circle-dark-canvas'
                         : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface'
                     }`}
                   >
@@ -347,7 +347,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                     <div
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                         isSelected
-                          ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal'
+                          ? 'border-circle-sage dark:border-circle-dark-primary bg-circle-sage dark:bg-circle-dark-primary text-white dark:text-circle-dark-canvas'
                           : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface'
                       }`}
                     >

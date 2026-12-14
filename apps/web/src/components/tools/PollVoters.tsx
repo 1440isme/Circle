@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
-import { X } from 'lucide-react';
+import { Vote } from 'lucide-react';
+import { ReactionListModal, type ReactionListMember } from '../ui/ReactionListModal';
 import { useLanguageStore } from '../../stores/language.store';
+import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import type { GroupPollEntity, PollOptionEntity, PollVoteEntity } from '@circle/types';
 
 /** Identity helpers shared by the avatar stack and the voters sheet (issue #244). */
@@ -23,7 +25,7 @@ function VoterAvatar({ vote, fallback, sizeClass }: { vote: PollVoteEntity; fall
   const name = getPollVoterName(vote, fallback);
   if (avatar) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={avatar} alt={name} className={`${sizeClass} rounded-full object-cover shrink-0`} />;
+    return <img src={avatar} alt={name} loading="lazy" decoding="async" className={`${sizeClass} rounded-full object-cover shrink-0`} />;
   }
   return (
     <span
@@ -83,73 +85,70 @@ export const PollVoterStack: React.FC<{
   );
 };
 
-/** Voters sheet: every option with the members who picked it (issue #244). */
 export const PollVotersModal: React.FC<{
   poll: GroupPollEntity;
   onClose: () => void;
 }> = ({ poll, onClose }) => {
   const t = useLanguageStore((s) => s.t);
+  const membersQuery = useCircleMembersQuery(poll.isAnonymous ? null : poll.circleId);
   if (poll.isAnonymous) return null;
+
+  const unvotedKey = '__unvoted__';
+  const votedIds = new Set<string>();
+  const memberItems: ReactionListMember[] = [];
+  const filterTabs = poll.options.map((option) => {
+    const votes = option.votes ?? [];
+    for (const vote of votes) {
+      if (vote.memberId) votedIds.add(vote.memberId);
+      if (vote.member?.id) votedIds.add(vote.member.id);
+      if (vote.member?.userId) votedIds.add(vote.member.userId);
+      memberItems.push({
+        id: vote.id,
+        tabKey: option.id,
+        name: getPollVoterName(vote, t.collab.memberDefault),
+        avatarUrl: getPollVoterAvatar(vote),
+        badgeLabel: option.optionText,
+      });
+    }
+    return { key: option.id, label: option.optionText, count: votes.length };
+  });
+
+  const unvotedMembers = (membersQuery.data ?? []).filter(
+    (member) => ![member.id, member.userId, member.user?.id].some((id) => id && votedIds.has(id)),
+  );
+  for (const member of unvotedMembers) {
+    memberItems.push({
+      id: `unvoted-${member.id}`,
+      tabKey: unvotedKey,
+      name: member.user?.profile?.displayName || member.nickname || member.user?.email?.split('@')[0] || t.collab.memberDefault,
+      avatarUrl: member.user?.profile?.avatarUrl,
+      badgeLabel: t.collab.pollNotVotedYet,
+      includeInAll: false,
+    });
+  }
+
   return (
-    <div
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/45 p-0 sm:p-6"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.collab.pollVotersTitle}
-    >
-      <div
-        className="w-full sm:max-w-md max-h-[80vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-circle-dark-surface p-5 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-3 mb-1">
-          <h3 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-            {t.collab.pollVotersTitle}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.common.close}
-            className="p-1.5 rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <p className="text-xs text-circle-slate dark:text-circle-dark-muted mb-4">{poll.question}</p>
-        <div className="flex flex-col gap-4">
-          {poll.options.map((option) => {
-            const votes = option.votes || [];
-            return (
-              <div key={option.id}>
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
-                    {option.optionText}
-                  </span>
-                  <span className="text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted">
-                    {t.collab.pollTotalVotes.replace('{count}', String(votes.length))}
-                  </span>
-                </div>
-                {votes.length === 0 ? (
-                  <p className="text-[11px] italic text-circle-slate dark:text-circle-dark-muted">
-                    {t.collab.pollNoVoters}
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-1.5">
-                    {votes.map((vote) => (
-                      <li key={vote.id} className="flex items-center gap-2">
-                        <VoterAvatar vote={vote} fallback={t.collab.memberDefault} sizeClass="w-6 h-6" />
-                        <span className="text-xs text-circle-charcoal dark:text-circle-dark-text">
-                          {getPollVoterName(vote, t.collab.memberDefault)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
+    <ReactionListModal
+      isOpen
+      onClose={onClose}
+      title={t.collab.pollVotersTitle}
+      subtitle={poll.question}
+      headerIcon={<Vote className="h-4 w-4" />}
+      filterTabs={[
+        ...filterTabs,
+        {
+          key: unvotedKey,
+          label: t.collab.pollNotVotedYet,
+          count: membersQuery.data ? unvotedMembers.length : undefined,
+          emptyMessage: membersQuery.isPending ? t.common.loading : membersQuery.isError ? (
+            <button type="button" className="underline" onClick={() => void membersQuery.refetch()}>
+              {t.common.retry}
+            </button>
+          ) : t.collab.pollAllMembersVoted,
+        },
+      ]}
+      memberItems={memberItems}
+      emptyMessage={t.collab.pollNoVoters}
+    />
   );
 };

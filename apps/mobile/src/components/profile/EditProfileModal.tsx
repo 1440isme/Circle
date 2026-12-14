@@ -1,49 +1,60 @@
-import * as ImagePicker from 'expo-image-picker';
-import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
-import { uploadMobileMedia } from '../../services/storage-upload.service';
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-} from 'react-native';
-import { Avatar } from '../ui/Avatar';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Platform, View, StyleSheet, TouchableOpacity } from 'react-native';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Text, TextInput } from '../ui/UserTypography';
-import { BlurView } from 'expo-blur';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Camera, AlertCircle, CheckCircle2 } from 'lucide-react-native';
+import { AlertCircle, CalendarDays, CheckCircle2, X } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { getGlassTheme } from '../../constants/glass-theme';
-import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
+
+function formatDobDmy(d: Date): string {
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+function parseDobDmy(raw: string): Date | null {
+  const trimmed = raw.trim();
+  const dmyMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!dmyMatch) return null;
+  const day = Number(dmyMatch[1]);
+  const month = Number(dmyMatch[2]);
+  const year = Number(dmyMatch[3]);
+  const currentYear = new Date().getFullYear();
+  if (year < 1900 || year > currentYear || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const date = new Date(year, month - 1, day, 12, 0, 0, 0);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day ||
+    date.getTime() > Date.now()
+  ) {
+    return null;
+  }
+  return date;
+}
 
 interface EditProfileModalProps {
   visible: boolean;
-  initialMode?: 'edit' | 'avatar';
   onClose: () => void;
 }
 
-export function EditProfileModal({ visible, initialMode = 'edit', onClose }: EditProfileModalProps) {
-  const { colors, resolvedTheme, uiStyle } = useThemeStore();
+export function EditProfileModal({ visible, onClose }: EditProfileModalProps) {
+  const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-  const glassTheme = getGlassTheme(isDark, uiStyle);
-  const insets = useSafeAreaInsets();
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const { user, updateProfile } = useAuthStore();
-
-  const [mode, setMode] = useState<'edit' | 'avatar'>(initialMode);
-  const edgePan = useEdgeSwipeDismiss({ onDismiss: onClose });
   const [displayName, setDisplayName] = useState('');
   const [handle, setHandle] = useState('');
   const [bio, setBio] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
+  const [isDobPickerOpen, setIsDobPickerOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
@@ -53,23 +64,35 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
       setDisplayName(user.profile?.displayName || user.email?.split('@')[0] || '');
       setHandle(user.profile?.handle || '');
       setBio(user.profile?.bio || '');
-      setAvatarUrl(user.profile?.avatarUrl || '');
       setFormError(null);
       setSaveSuccess(null);
+      setIsDobPickerOpen(false);
       const rawDob = user.profile?.dateOfBirth;
       if (rawDob) {
-        try {
-          const d = new Date(rawDob);
-          setDateOfBirth(d.toISOString().split('T')[0]);
-        } catch {
+        const d = new Date(rawDob);
+        if (!Number.isNaN(d.getTime())) {
+          setDateOfBirth(formatDobDmy(d));
+        } else {
           setDateOfBirth('');
         }
       } else {
         setDateOfBirth('');
       }
-      setMode(initialMode);
     }
-  }, [user, visible, initialMode]);
+  }, [user, visible]);
+
+  const parsedSelectedDob = useMemo(() => parseDobDmy(dateOfBirth), [dateOfBirth]);
+
+  const handleDobPickerChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setIsDobPickerOpen(false);
+    }
+    if (event.type === 'set' && selectedDate) {
+      Haptics.selectionAsync();
+      setDateOfBirth(formatDobDmy(selectedDate));
+      if (formError) setFormError(null);
+    }
+  };
 
   const handleSaveProfile = async () => {
     setFormError(null);
@@ -98,9 +121,9 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
 
     let parsedDobIso: string | null = null;
     if (dateOfBirth.trim()) {
-      const parsed = new Date(dateOfBirth.trim());
-      if (Number.isNaN(parsed.getTime())) {
-        setFormError(t.validation.circleAvatarInvalid ? t.common.unknownError : t.common.unknownError);
+      const parsed = parseDobDmy(dateOfBirth);
+      if (!parsed) {
+        setFormError(t.common.unknownError);
         return;
       }
       parsedDobIso = parsed.toISOString();
@@ -126,58 +149,17 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
     }
   };
 
-  const pickAvatar = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsEditing: true, aspect: [1, 1] });
-      if (!result.canceled && result.assets[0]) setAvatarUrl(result.assets[0].uri);
-    } catch {
-      setFormError(t.storage.uploadFailed);
-    }
-  };
-
-  const handleSaveAvatar = async () => {
-    setFormError(null);
-    setSaveSuccess(null);
-    try {
-      setIsSubmitting(true);
-      const url = avatarUrl.trim();
-      const savedUrl = /^(file|content):/.test(url)
-        ? (await uploadMobileMedia({ folder: 'avatars', uri: url })).publicUrl : url;
-      await updateProfile({
-        avatarUrl: savedUrl || null,
-      });
-      setSaveSuccess(t.auth.avatarUpdatedSuccess);
-      setTimeout(() => {
-        setSaveSuccess(null);
-        onClose();
-      }, 650);
-    } catch (err: any) {
-      setFormError(err?.message || t.common.unknownError);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const sheetContent = (
-    <>
-      {/* Header */}
-      <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
-        <View style={styles.headerLeft}>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {mode === 'avatar' ? t.auth.changeAvatarTitle : t.auth.editProfile}
-          </Text>
-        </View>
-        <TouchableOpacity
-          onPress={onClose}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={mobileIconButtonStyle(colors)}
-          activeOpacity={0.7}
-          accessibilityLabel={t.common.close}
-        >
-          <X size={16} color={colors.subtle} />
-        </TouchableOpacity>
-      </View>
-
+  return (
+    <MobileUtilitySheetModal
+      visible={visible}
+      title={t.auth.editProfile}
+      submitLabel={t.common.save}
+      onClose={onClose}
+      onSubmit={handleSaveProfile}
+      isSubmitting={isSubmitting}
+      heightPreset="full"
+      scrollable
+    >
       {/* Inline Feedback Banners */}
       {formError && (
         <View
@@ -202,70 +184,7 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
         </View>
       )}
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* AVATAR MODE */}
-        {mode === 'avatar' ? (
-          <View style={styles.avatarSection}>
-            <View style={[styles.avatarBox, { borderColor: colors.sage }]}>
-              <Avatar
-                name={displayName || user?.email || t.auth.guest}
-                src={avatarUrl}
-                size={84}
-                variant="user"
-              />
-            </View>
-
-            <TouchableOpacity
-              accessibilityRole="button"
-              activeOpacity={0.8}
-              disabled={isSubmitting}
-              onPress={pickAvatar}
-              style={[
-                styles.uploadAvatarBtn,
-                {
-                  backgroundColor: colors.wash,
-                  borderColor: colors.hairline,
-                },
-              ]}
-            >
-              <Camera size={16} color={colors.text} />
-              <Text style={[styles.uploadAvatarBtnText, { color: colors.text }]}>
-                {t.auth.uploadAvatarBtn}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          /* EDIT PROFILE MODE */
-          <View style={{ gap: 14 }}>
-            {/* Display Name Input */}
-            <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: colors.text }]}>
-                {t.auth.displayName} <Text style={{ color: colors.coral }}>*</Text>
-              </Text>
-              <TextInput
-                value={displayName}
-                onChangeText={(val) => {
-                  if (formError) setFormError(null);
-                  setDisplayName(val);
-                }}
-                placeholder={t.auth.displayNamePlaceholder}
-                placeholderTextColor={colors.subtle}
-                maxLength={50}
-                style={[
-                  styles.textInput,
-                  {
-                    backgroundColor: colors.wash,
-                    borderColor: colors.hairline,
-                    color: colors.text,
-                  },
-                ]}
-              />
-            </View>
-
+      <View style={styles.formBody}>
             {/* Nickname / Handle Input */}
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
@@ -280,7 +199,7 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
                 style={[
                   styles.handleInputContainer,
                   {
-                    backgroundColor: colors.wash,
+                    backgroundColor: colors.surface,
                     borderColor: colors.hairline,
                   },
                 ]}
@@ -300,6 +219,31 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
                   style={[styles.handleTextInput, { color: colors.text }]}
                 />
               </View>
+            </View>
+
+            {/* Display Name Input */}
+            <View style={styles.inputGroup}>
+              <Text style={[styles.inputLabel, { color: colors.text }]}>
+                {t.auth.displayName} <Text style={{ color: colors.coral }}>*</Text>
+              </Text>
+              <TextInput
+                value={displayName}
+                onChangeText={(val) => {
+                  if (formError) setFormError(null);
+                  setDisplayName(val);
+                }}
+                placeholder={t.auth.displayNamePlaceholder}
+                placeholderTextColor={colors.subtle}
+                maxLength={50}
+                style={[
+                  styles.textInput,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.hairline,
+                    color: colors.text,
+                  },
+                ]}
+              />
             </View>
 
             {/* Bio Input */}
@@ -323,7 +267,7 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
                 style={[
                   styles.textAreaInput,
                   {
-                    backgroundColor: colors.wash,
+                    backgroundColor: colors.surface,
                     borderColor: colors.hairline,
                     color: colors.text,
                   },
@@ -331,164 +275,96 @@ export function EditProfileModal({ visible, initialMode = 'edit', onClose }: Edi
               />
             </View>
 
-            {/* Date of Birth Input */}
+            {/* Date of Birth Input (dd/mm/yyyy + native DateTimePicker) */}
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: colors.text }]}>
-                {t.auth.dateOfBirth} (YYYY-MM-DD)
+                {t.auth.dateOfBirth}
               </Text>
-              <TextInput
-                value={dateOfBirth}
-                onChangeText={(val) => {
-                  if (formError) setFormError(null);
-                  setDateOfBirth(val);
-                }}
-                placeholder="2002-08-15"
-                placeholderTextColor={colors.subtle}
-                maxLength={10}
+              <View
                 style={[
-                  styles.textInput,
+                  styles.dobInputRow,
                   {
-                    backgroundColor: colors.wash,
-                    borderColor: colors.hairline,
-                    color: colors.text,
+                    backgroundColor: colors.surface,
+                    borderColor: isDobPickerOpen ? colors.primary : colors.hairline,
                   },
                 ]}
-              />
+              >
+                <TextInput
+                  value={dateOfBirth}
+                  onChangeText={(val) => {
+                    if (formError) setFormError(null);
+                    const cleaned = val.replace(/[^0-9/]/g, '');
+                    setDateOfBirth(cleaned);
+                  }}
+                  placeholder="dd/mm/yyyy"
+                  placeholderTextColor={colors.subtle}
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={10}
+                  style={[styles.dobTextInput, { color: colors.text }]}
+                />
+                {dateOfBirth.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setDateOfBirth('');
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityLabel={t.common.close}
+                    style={styles.dobIconBtn}
+                  >
+                    <X size={15} color={colors.subtle} />
+                  </TouchableOpacity>
+                )}
+                {Platform.OS === 'ios' ? (
+                  <DateTimePicker
+                    value={parsedSelectedDob ?? new Date(2000, 0, 1)}
+                    mode="date"
+                    display="compact"
+                    minimumDate={new Date(1900, 0, 1)}
+                    maximumDate={new Date()}
+                    accentColor={colors.primary}
+                    themeVariant={isDark ? 'dark' : 'light'}
+                    locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                    onChange={handleDobPickerChange}
+                  />
+                ) : (
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setIsDobPickerOpen((prev) => !prev);
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.auth.dateOfBirth}
+                    style={styles.dobIconBtn}
+                  >
+                    <CalendarDays
+                      size={18}
+                      color={isDobPickerOpen ? colors.primary : colors.subtle}
+                    />
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              {isDobPickerOpen && Platform.OS === 'android' && (
+                <DateTimePicker
+                  value={parsedSelectedDob ?? new Date(2000, 0, 1)}
+                  mode="date"
+                  display="default"
+                  minimumDate={new Date(1900, 0, 1)}
+                  maximumDate={new Date()}
+                  onChange={handleDobPickerChange}
+                />
+              )}
             </View>
-          </View>
-        )}
-      </ScrollView>
-
-      {/* Action Buttons */}
-      <View style={[styles.footerRow, { borderTopColor: colors.hairline }]}>
-        <TouchableOpacity
-          onPress={onClose}
-          disabled={isSubmitting}
-          style={[styles.cancelBtn, { borderColor: colors.hairline }]}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.cancelBtnText, { color: colors.text }]}>
-            {t.common.cancel}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={mode === 'avatar' ? handleSaveAvatar : handleSaveProfile}
-          disabled={isSubmitting}
-          style={[styles.saveBtn, { backgroundColor: colors.primary }]}
-          activeOpacity={0.85}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator color={colors.onPrimary} size="small" />
-          ) : (
-            <Text style={[styles.saveBtnText, { color: colors.onPrimary }]}>
-              {t.auth.saveProfile}
-            </Text>
-          )}
-        </TouchableOpacity>
       </View>
-    </>
-  );
-
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.modalOverlay}
-      >
-        {uiStyle === 'glass' ? (
-          <BlurView
-            intensity={glassTheme.blur.intensity}
-            tint={glassTheme.blur.tint}
-            {...edgePan.panHandlers}
-            style={[
-              styles.sheetContainer,
-              {
-                backgroundColor: glassTheme.colors.glassBgSheet,
-                borderColor: glassTheme.colors.glassBorder,
-                paddingBottom: Math.max(insets.bottom, 20),
-              },
-            ]}
-          >
-            {sheetContent}
-          </BlurView>
-        ) : (
-          <View
-            {...edgePan.panHandlers}
-            style={[
-              styles.sheetContainer,
-              {
-                backgroundColor: glassTheme.colors.glassBgSheet,
-                borderColor: colors.hairline,
-                paddingBottom: Math.max(insets.bottom, 20),
-              },
-            ]}
-          >
-            {sheetContent}
-          </View>
-        )}
-      </KeyboardAvoidingView>
-    </Modal>
+    </MobileUtilitySheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-  },
-  sheetContainer: {
-    width: '100%',
-    maxWidth: 448,
-    borderRadius: webUserRadius.surface,
-    borderWidth: 1,
-    maxHeight: '90%',
-    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  headerIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 20,
-    gap: 16,
+  formBody: {
+    gap: 14,
   },
   avatarSection: {
     alignItems: 'center',
@@ -595,6 +471,41 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
     textAlignVertical: 'top',
+  },
+  dobInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingLeft: 14,
+    paddingRight: 8,
+    minHeight: 44,
+  },
+  dobTextInput: {
+    flex: 1,
+    fontSize: 14,
+    paddingVertical: 10,
+  },
+  dobIconBtn: {
+    padding: 6,
+  },
+  dobPickerCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 8,
+    marginTop: 4,
+    overflow: 'hidden',
+  },
+  dobDoneBtn: {
+    alignSelf: 'flex-end',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 10,
+    marginTop: 4,
+  },
+  dobDoneText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   footerRow: {
     flexDirection: 'row',

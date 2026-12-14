@@ -668,8 +668,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               onClick={() => handleVoteOptionClick(EventRsvpStatus.YES)}
               className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.YES
-                  ? 'bg-circle-primary text-circle-charcoal shadow-xs'
-                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline hover:bg-circle-success dark:hover:bg-circle-success/20'
+                  ? 'bg-circle-primary dark:bg-circle-dark-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-xs'
+                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-success/10 dark:hover:bg-circle-dark-success/15 hover:text-circle-success dark:hover:text-circle-dark-success'
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" />
@@ -682,8 +682,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               onClick={() => handleVoteOptionClick(EventRsvpStatus.MAYBE)}
               className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.MAYBE
-                  ? 'bg-circle-warning text-white shadow-xs'
-                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline hover:bg-circle-warning dark:hover:bg-circle-warning/20'
+                  ? 'bg-circle-warning dark:bg-circle-dark-warning text-white dark:text-circle-dark-canvas shadow-xs'
+                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-warning/10 dark:hover:bg-circle-dark-warning/15 hover:text-circle-warning dark:hover:text-circle-dark-warning'
               }`}
             >
               <HelpCircle className="h-3.5 w-3.5 shrink-0" />
@@ -696,8 +696,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               onClick={() => handleVoteOptionClick(EventRsvpStatus.NO)}
               className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.NO
-                  ? 'bg-circle-danger text-white shadow-xs'
-                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline hover:bg-circle-danger dark:hover:bg-circle-danger/20'
+                  ? 'bg-circle-danger dark:bg-circle-dark-danger text-white dark:text-circle-dark-canvas shadow-xs'
+                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 hover:text-circle-danger dark:hover:text-circle-dark-danger'
               }`}
             >
               <X className="h-3.5 w-3.5 shrink-0" />

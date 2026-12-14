@@ -41,6 +41,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import {
   FolderOpen,
   Plus,
@@ -60,10 +61,6 @@ import {
   Search,
   Filter,
   Pencil,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   CheckSquare,
   MoreVertical,
   ScanSearch,
@@ -543,6 +540,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<{ completed: number; total: number } | null>(null);
   // Failed uploads stay bound to the album they were uploading to
   // (PR #259 review): retrying must never land photos in whichever
   // album is selected later.
@@ -623,8 +621,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [dateTo, setDateTo] = useState('');
   const [draftFrom, setDraftFrom] = useState('');
   const [draftTo, setDraftTo] = useState('');
-  const [activeDateField, setActiveDateField] = useState<'from' | 'to'>('from');
-  const [pickerMonth, setPickerMonth] = useState(() => new Date());
+  const [androidDatePickerTarget, setAndroidDatePickerTarget] = useState<{
+    scope: 'unified' | 'album';
+    field: 'from' | 'to';
+  } | null>(null);
 
   const [selectedFileType, setSelectedFileType] = useState<FileTypeFilter>('ALL');
   const [draftFileType, setDraftFileType] = useState<FileTypeFilter>('ALL');
@@ -708,8 +708,6 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [albumDateTo, setAlbumDateTo] = useState('');
   const [albumDraftFrom, setAlbumDraftFrom] = useState('');
   const [albumDraftTo, setAlbumDraftTo] = useState('');
-  const [albumActiveDateField, setAlbumActiveDateField] = useState<'from' | 'to'>('from');
-  const [albumPickerMonth, setAlbumPickerMonth] = useState(() => new Date());
 
   const hasActiveAlbumFilters = useMemo(() => {
     return selectedAlbumSenderId !== 'ALL' || Boolean(albumDateFrom) || Boolean(albumDateTo);
@@ -1219,6 +1217,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     const selected = mediaItems.filter((item) => hubSelection.has(item.id));
     if (!selected.length) return;
     setIsSavingHubPhotos(true);
+    setDownloadProgress({ completed: 0, total: selected.length });
     try {
       const permitted = await savePreviewPhotos(selected.map((item) => ({
         id: item.id,
@@ -1228,6 +1227,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         setHubSelection((remaining) => remaining && new Set(
           [...remaining].filter((id) => id !== photo.id),
         ));
+        setDownloadProgress((prev) => (prev ? { ...prev, completed: prev.completed + 1 } : null));
       });
       if (!permitted) {
         Alert.alert(t.collab.permissionDenied);
@@ -1239,6 +1239,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       showNotice(t.chat.fileLoadError, 'error');
     } finally {
       setIsSavingHubPhotos(false);
+      setDownloadProgress(null);
     }
   };
 
@@ -1372,7 +1373,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     setDraftFrom(dateFrom);
     setDraftTo(dateTo);
     setDraftFileType(selectedFileType);
-    setActiveDateField('from');
+    setAndroidDatePickerTarget(null);
     setUnifiedFilterTab(
       activeTab === 'files' && selectedFileType !== 'ALL'
         ? 'fileType'
@@ -1405,7 +1406,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     setDraftAlbumSenderId(selectedAlbumSenderId);
     setAlbumDraftFrom(albumDateFrom);
     setAlbumDraftTo(albumDateTo);
-    setAlbumActiveDateField('from');
+    setAndroidDatePickerTarget(null);
     setAlbumFilterTab(selectedAlbumSenderId !== 'ALL' ? 'sender' : 'date');
     setIsAlbumFilterModalOpen(true);
   };
@@ -1425,32 +1426,33 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     setAlbumDraftTo('');
   };
 
-  // Render Calendar Sub-component for Filter Modals
+  // Render Date Range Picker using @react-native-community/datetimepicker (display="compact" on iOS)
   const renderCalendarPicker = (
     dFrom: string,
     setDFrom: (s: string) => void,
     dTo: string,
     setDTo: (s: string) => void,
-    actField: 'from' | 'to',
-    setActField: (f: 'from' | 'to') => void,
-    pMonth: Date,
-    setPMonth: React.Dispatch<React.SetStateAction<Date>>,
+    scope: 'unified' | 'album',
   ) => {
-    const year = pMonth.getFullYear();
-    const month = pMonth.getMonth(); // 0-11
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    let firstDayIndex = new Date(year, month, 1).getDay() - 1;
-    if (firstDayIndex < 0) firstDayIndex = 6;
+    const parseDayKey = (dayKey: string): Date => {
+      if (!dayKey) return new Date();
+      const parts = dayKey.split('-').map(Number);
+      if (parts.length === 3 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1]) && !Number.isNaN(parts[2])) {
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+      return new Date();
+    };
 
-    const weekdays = locale === 'vi'
-      ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-      : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+    const toDayKey = (d: Date): string =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-    const handleSelectDay = (day: number) => {
-      const dayKey = `${year}-${pad(month + 1)}-${pad(day)}`;
-      if (actField === 'from') {
+    const applyPickedDate = (field: 'from' | 'to', selected: Date) => {
+      const dayKey = toDayKey(selected);
+      if (field === 'from') {
         setDFrom(dayKey);
-        setActField('to');
+        if (dTo && dayKey > dTo) {
+          setDTo('');
+        }
       } else {
         if (dFrom && dayKey < dFrom) {
           setDFrom(dayKey);
@@ -1461,188 +1463,137 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       }
     };
 
-    return (
-      <View style={{ marginTop: 2 }}>
-        {/* From / To Date Selection Tabs */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setActField('from')}
-            style={[
-              {
-                flex: 1,
-                paddingVertical: 6,
-                paddingHorizontal: 6,
-                borderRadius: 8,
-                borderWidth: 1,
-                alignItems: 'center',
-              },
-              actField === 'from'
-                ? { borderColor: colors.primary, backgroundColor: isDark ? 'rgba(13,148,136,0.18)' : 'rgba(13,148,136,0.08)' }
-                : { borderColor: colors.hairline, backgroundColor: colors.canvas },
-            ]}
-          >
-            <Text style={{ fontSize: 10, color: colors.subtle, fontWeight: '600' }}>
-              {t.collab.filterDateFrom}:
-            </Text>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: dFrom ? colors.text : colors.subtle }} numberOfLines={1}>
-              {dFrom ? formatShortDate(dFrom) : '--/--/----'}
-            </Text>
-          </TouchableOpacity>
+    const renderFieldRow = (
+      field: 'from' | 'to',
+      label: string,
+      valueStr: string,
+      setValueStr: (s: string) => void,
+    ) => {
+      const minimumDate = field === 'to' && dFrom ? parseDayKey(dFrom) : undefined;
+      const maximumDate = field === 'from' && dTo ? parseDayKey(dTo) : undefined;
 
-          <Text style={{ fontSize: 11, color: colors.subtle, fontWeight: '700' }}>—</Text>
+      return (
+        <View
+          style={{
+            paddingVertical: 10,
+            paddingHorizontal: 10,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: colors.hairline,
+            backgroundColor: colors.canvas,
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.subtle }}>{label}</Text>
+            {Boolean(valueStr) && (
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setValueStr('');
+                }}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <X size={14} color={colors.subtle} />
+              </TouchableOpacity>
+            )}
+          </View>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setActField('to')}
-            style={[
-              {
-                flex: 1,
-                paddingVertical: 6,
-                paddingHorizontal: 6,
+          {Platform.OS === 'ios' && valueStr ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <DateTimePicker
+                value={parseDayKey(valueStr)}
+                mode="date"
+                display="compact"
+                minimumDate={minimumDate}
+                maximumDate={maximumDate}
+                accentColor={colors.primary}
+                themeVariant={isDark ? 'dark' : 'light'}
+                locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                onChange={(event: DateTimePickerEvent, selected?: Date) => {
+                  if (event.type === 'set' && selected) {
+                    Haptics.selectionAsync();
+                    applyPickedDate(field, selected);
+                  }
+                }}
+              />
+            </View>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                Haptics.selectionAsync();
+                if (Platform.OS === 'ios') {
+                  const defaultDate = field === 'to' && dFrom ? parseDayKey(dFrom) : new Date();
+                  applyPickedDate(field, defaultDate);
+                  return;
+                }
+                setAndroidDatePickerTarget({ scope, field });
+              }}
+              style={{
+                paddingVertical: 7,
+                paddingHorizontal: 10,
                 borderRadius: 8,
-                borderWidth: 1,
-                alignItems: 'center',
-              },
-              actField === 'to'
-                ? { borderColor: colors.primary, backgroundColor: isDark ? 'rgba(13,148,136,0.18)' : 'rgba(13,148,136,0.08)' }
-                : { borderColor: colors.hairline, backgroundColor: colors.canvas },
-            ]}
-          >
-            <Text style={{ fontSize: 10, color: colors.subtle, fontWeight: '600' }}>
-              {t.collab.filterDateTo}:
-            </Text>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: dTo ? colors.text : colors.subtle }} numberOfLines={1}>
-              {dTo ? formatShortDate(dTo) : '--/--/----'}
-            </Text>
-          </TouchableOpacity>
+                backgroundColor: colors.wash,
+                alignSelf: 'flex-start',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: '600',
+                  color: valueStr ? colors.text : colors.subtle,
+                }}
+              >
+                {valueStr ? formatShortDate(valueStr) : '--/--/----'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
+      );
+    };
+
+    const androidTarget =
+      Platform.OS === 'android' && androidDatePickerTarget?.scope === scope
+        ? androidDatePickerTarget.field
+        : null;
+
+    return (
+      <View style={{ marginTop: 2, gap: 10 }}>
+        {renderFieldRow('from', t.collab.filterDateFrom, dFrom, setDFrom)}
+        {renderFieldRow('to', t.collab.filterDateTo, dTo, setDTo)}
 
         {(dFrom || dTo) ? (
           <TouchableOpacity
             onPress={() => {
+              Haptics.selectionAsync();
               setDFrom('');
               setDTo('');
-              setActField('from');
             }}
-            style={{ alignSelf: 'flex-end', marginBottom: 6 }}
+            style={{ alignSelf: 'flex-end', marginTop: 2 }}
           >
-            <Text style={{ fontSize: 11, color: colors.danger, fontWeight: '600' }}>
-              {t.common.clear || (getUiExt(locale).clearDate)}
+            <Text style={{ fontSize: 12, color: colors.danger, fontWeight: '600' }}>
+              {t.common.clear || getUiExt(locale).clearDate}
             </Text>
           </TouchableOpacity>
         ) : null}
 
-        {/* Month & Year Navigation (hỗ trợ chuyển tháng và chuyển năm nhanh) */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, paddingHorizontal: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            <TouchableOpacity
-              onPress={() => setPMonth((p) => new Date(p.getFullYear() - 1, p.getMonth(), 1))}
-              style={{ padding: 4, borderRadius: 6, backgroundColor: colors.wash }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityLabel="-1 year"
-            >
-              <ChevronsLeft size={14} color={colors.text} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setPMonth((p) => new Date(p.getFullYear(), p.getMonth() - 1, 1))}
-              style={{ padding: 4, borderRadius: 6, backgroundColor: colors.wash }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityLabel="-1 month"
-            >
-              <ChevronLeft size={14} color={colors.text} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
-            {locale === 'vi' ? `Tháng ${pad(month + 1)}, ${year}` : `Month ${pad(month + 1)}, ${year}`}
-          </Text>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            <TouchableOpacity
-              onPress={() => setPMonth((p) => new Date(p.getFullYear(), p.getMonth() + 1, 1))}
-              style={{ padding: 4, borderRadius: 6, backgroundColor: colors.wash }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityLabel="+1 month"
-            >
-              <ChevronRight size={14} color={colors.text} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setPMonth((p) => new Date(p.getFullYear() + 1, p.getMonth(), 1))}
-              style={{ padding: 4, borderRadius: 6, backgroundColor: colors.wash }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityLabel="+1 year"
-            >
-              <ChevronsRight size={14} color={colors.text} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Weekdays Row */}
-        <View style={{ flexDirection: 'row', width: '100%', marginBottom: 4 }}>
-          {weekdays.map((w) => (
-            <View key={w} style={{ width: '14.28%', alignItems: 'center' }}>
-              <Text style={{ fontSize: 10, fontWeight: '700', color: colors.subtle }}>{w}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Days Grid */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: '100%' }}>
-          {Array.from({ length: firstDayIndex }).map((_, i) => (
-            <View key={`blank-${i}`} style={{ width: '14.28%', height: 28 }} />
-          ))}
-          {Array.from({ length: daysInMonth }).map((_, i) => {
-            const day = i + 1;
-            const dayKey = `${year}-${pad(month + 1)}-${pad(day)}`;
-            const isFrom = dayKey === dFrom;
-            const isTo = dayKey === dTo;
-            const isSelected = isFrom || isTo;
-            const isInRange = Boolean(dFrom && dTo && dayKey > dFrom && dayKey < dTo);
-
-            return (
-              <TouchableOpacity
-                key={dayKey}
-                activeOpacity={0.7}
-                onPress={() => handleSelectDay(day)}
-                style={{
-                  width: '14.28%',
-                  height: 28,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <View
-                  style={[
-                    {
-                      width: 24,
-                      height: 24,
-                      borderRadius: 12,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    },
-                    isSelected && { backgroundColor: colors.primary },
-                    isInRange && {
-                      backgroundColor: isDark ? 'rgba(13,148,136,0.25)' : 'rgba(13,148,136,0.15)',
-                      borderRadius: 0,
-                      width: '100%',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      { fontSize: 11, fontWeight: '600', color: colors.text },
-                      isSelected && { color: colors.onPrimary, fontWeight: '700' },
-                      isInRange && { color: colors.primary, fontWeight: '700' },
-                    ]}
-                  >
-                    {day}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        {androidTarget && (
+          <DateTimePicker
+            value={parseDayKey(androidTarget === 'from' ? dFrom : dTo)}
+            mode="date"
+            display="default"
+            minimumDate={androidTarget === 'to' && dFrom ? parseDayKey(dFrom) : undefined}
+            maximumDate={androidTarget === 'from' && dTo ? parseDayKey(dTo) : undefined}
+            onChange={(event: DateTimePickerEvent, selected?: Date) => {
+              setAndroidDatePickerTarget(null);
+              if (event.type === 'set' && selected) {
+                Haptics.selectionAsync();
+                applyPickedDate(androidTarget, selected);
+              }
+            }}
+          />
+        )}
       </View>
     );
   };
@@ -1745,6 +1696,23 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             <ActivityIndicator size="small" color={colors.primary} />
             <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
               {`${t.common.uploading} (${uploadProgress.completed}/${uploadProgress.total})`}
+            </Text>
+          </View>
+        )}
+        {downloadProgress && (
+          <View
+            style={[
+              styles.inlineConfirmCard,
+              {
+                top: topHeaderTop + (uploadProgress ? 96 : 48),
+                backgroundColor: colors.surface,
+                borderColor: colors.hairline,
+              },
+            ]}
+          >
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
+              {`${t.collab.savePhotosAction} (${downloadProgress.completed}/${downloadProgress.total})`}
             </Text>
           </View>
         )}
@@ -2193,10 +2161,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                         setAlbumDraftFrom,
                         albumDraftTo,
                         setAlbumDraftTo,
-                        albumActiveDateField,
-                        setAlbumActiveDateField,
-                        albumPickerMonth,
-                        setAlbumPickerMonth,
+                        'album',
                       )}
                     </ScrollView>
                   )}
@@ -2765,6 +2730,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           <FlatList<HubListItem>
             key={activeTab}
             showsVerticalScrollIndicator={false}
+            initialNumToRender={10}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            removeClippedSubviews={Platform.OS !== 'web'}
             contentContainerStyle={[
               styles.scrollContent,
               {
@@ -3045,10 +3014,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                       setDraftFrom,
                       draftTo,
                       setDraftTo,
-                      activeDateField,
-                      setActiveDateField,
-                      pickerMonth,
-                      setPickerMonth,
+                      'unified',
                     )}
                   </ScrollView>
                 )}

@@ -127,6 +127,10 @@ function CircleWorkspaceScreenContent() {
   const { data: activeCallSession, refetch: refetchActiveCall } = useActiveCallQuery(circleId);
   const initiateCallMutation = useInitiateCallMutation();
 
+  const [targetMomentId, setTargetMomentId] = useState<{
+    id: string;
+    request: number;
+  } | null>(null);
   const [toolMessageTarget, setToolMessageTarget] = useState<{ id: string; channelId?: string | null; request: number } | null>(null);
   const requestedChannelId = toolMessageTarget?.channelId ?? channelId;
   const currentChannelId = circle?.channels?.find((channel) => channel.id === requestedChannelId)?.id ?? circle?.channels?.[0]?.id ?? null;
@@ -555,7 +559,15 @@ function CircleWorkspaceScreenContent() {
               circleName={circle.name}
               defaultChannelId={currentChannelId}
               onOpenChat={() => handleSectionSelect('chat')}
-              onOpenMoments={() => handleSectionSelect('moments')}
+              onOpenMoments={(momentId) => {
+                if (momentId) {
+                  setTargetMomentId((previous) => ({
+                    id: momentId,
+                    request: (previous?.request ?? 0) + 1,
+                  }));
+                }
+                handleSectionSelect('moments');
+              }}
               onOpenTool={(toolKey, targetId) => {
                 setHubToolTarget(targetId ? { tool: toolKey, id: targetId } : null);
                 setSelectedTool(toolKey);
@@ -587,6 +599,7 @@ function CircleWorkspaceScreenContent() {
               circleId={circleId}
               circleName={circle.name}
               isActive={activeSection === 'moments'}
+              targetMomentId={targetMomentId}
               selectedMemberId={momentsMemberFilter}
               onSelectMemberId={setMomentsMemberFilter}
               isHistoryActive={isMomentsHistoryActive}

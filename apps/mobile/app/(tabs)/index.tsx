@@ -56,12 +56,13 @@ import * as Haptics from 'expo-haptics';
 
 type HomeOpenActivity = {
   id: string;
-  kind: 'poll' | 'call' | 'wheel';
+  kind: 'poll' | 'call' | 'wheel' | 'location';
   circleId: string;
   circleName: string;
   circleAvatarUrl?: string | null;
   title: string;
   callType?: CallType;
+  hasVoted?: boolean;
   sortTime: number;
 };
 
@@ -326,6 +327,10 @@ export default function HomeScreen() {
         circleName: poll.circleName ?? circle?.name ?? '',
         circleAvatarUrl: poll.circleAvatarUrl ?? circle?.avatarUrl,
         title: poll.question,
+        hasVoted: Boolean(
+          poll.userVotedOptionId ||
+            (poll.userVotedOptionIds && poll.userVotedOptionIds.length > 0),
+        ),
         sortTime: new Date(poll.createdAt).getTime(),
       });
     }
@@ -361,8 +366,39 @@ export default function HomeScreen() {
       });
     }
 
-    return activities.sort((a, b) => b.sortTime - a.sortTime).slice(0, 8);
-  }, [homeSummary, circleMetaById]);
+    for (const loc of homeSummary.activeLocations ?? []) {
+      const circle = circleMetaById.get(loc.circleId);
+      activities.push({
+        id: loc.id,
+        kind: 'location',
+        circleId: loc.circleId,
+        circleName: loc.circleName ?? circle?.name ?? '',
+        circleAvatarUrl: loc.circleAvatarUrl ?? circle?.avatarUrl,
+        title: t.collab.railSharingActive,
+        sortTime: new Date(loc.updatedAt).getTime() || nowMs,
+      });
+    }
+
+    return activities.sort((a, b) => b.sortTime - a.sortTime);
+  }, [homeSummary, circleMetaById, t.collab.railSharingActive]);
+
+  const pollActivities = useMemo(
+    () =>
+      openActivities
+        .filter((a) => a.kind === 'poll')
+        .sort((a, b) => {
+          const aVoted = a.hasVoted ? 1 : 0;
+          const bVoted = b.hasVoted ? 1 : 0;
+          if (aVoted !== bVoted) return aVoted - bVoted;
+          return b.sortTime - a.sortTime;
+        }),
+    [openActivities],
+  );
+
+  const liveActivities = useMemo(
+    () => openActivities.filter((a) => a.kind !== 'poll'),
+    [openActivities],
+  );
 
   // Circles sorted by most recent activity.
   const filteredCircles = useMemo(() => {
@@ -417,7 +453,12 @@ export default function HomeScreen() {
         ...(activity.kind === 'call'
           ? { joinCallId: activity.id }
           : {
-              tool: activity.kind === 'poll' ? 'poll' : 'wheel',
+              tool:
+                activity.kind === 'poll'
+                  ? 'poll'
+                  : activity.kind === 'location'
+                    ? 'location'
+                    : 'wheel',
               ...(activity.kind === 'poll' ? { toolTargetId: activity.id } : {}),
             }),
       },
@@ -533,71 +574,159 @@ export default function HomeScreen() {
               </Text>
             </View>
           ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.openActivitiesRail}
-            >
-              {openActivities.map((activity) => {
-                const activityLabel =
-                  activity.kind === 'poll'
-                    ? t.hub.activePoll
-                    : activity.kind === 'call'
-                    ? t.hub.activeCall
-                    : t.nav.luckyWheel;
-                const activityTitle =
-                  activity.kind === 'call'
-                    ? activity.callType === CallType.VIDEO
-                      ? t.calls.groupVideoCall
-                      : t.calls.voiceRoomTitle
-                    : activity.title;
-                return (
-                  <TouchableOpacity
-                    key={`${activity.kind}:${activity.id}`}
-                    activeOpacity={0.82}
-                    onPress={() => handleOpenActivity(activity)}
-                    accessibilityRole="button"
-                    style={[
-                      styles.openActivityCard,
-                      { backgroundColor: colors.surface, borderColor: colors.hairline },
-                    ]}
-                  >
-                    <View style={styles.activityCardTopRow}>
-                      <View style={[styles.activityTypePill, { backgroundColor: colors.wash }]}>
-                        {activity.kind === 'poll' ? (
-                          <Vote size={12} color={colors.text} />
-                        ) : activity.kind === 'call' ? (
-                          <PhoneCall size={12} color={colors.text} />
-                        ) : (
-                          <Sparkles size={12} color={colors.text} />
-                        )}
-                        <Text style={[styles.activityTypeText, { color: colors.text }]}>
-                          {activityLabel}
+            <View style={{ gap: 10 }}>
+              {pollActivities.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.openActivitiesRail}
+                >
+                  {pollActivities.map((activity) => {
+                    const activityLabel = `${t.collab.railOpenPolls} • ${
+                      activity.hasVoted ? t.collab.railVoted : t.collab.railNotVoted
+                    }`;
+                    const cardTheme = {
+                      cardBg: colors.surface,
+                      cardBorder: colors.hairline,
+                      pillBg: activity.hasVoted
+                        ? isDark
+                          ? 'rgba(16, 185, 129, 0.16)'
+                          : 'rgba(16, 185, 129, 0.12)'
+                        : colors.wash,
+                      accentColor: activity.hasVoted ? colors.success : colors.text,
+                    };
+                    return (
+                      <TouchableOpacity
+                        key={`${activity.kind}:${activity.id}`}
+                        activeOpacity={0.82}
+                        onPress={() => handleOpenActivity(activity)}
+                        accessibilityRole="button"
+                        style={[
+                          styles.openActivityCard,
+                          { backgroundColor: cardTheme.cardBg, borderColor: cardTheme.cardBorder },
+                        ]}
+                      >
+                        <View style={styles.activityCardTopRow}>
+                          <View style={[styles.activityTypePill, { backgroundColor: cardTheme.pillBg }]}>
+                            <Vote size={12} color={cardTheme.accentColor} />
+                            <Text style={[styles.activityTypeText, { color: cardTheme.accentColor }]}>
+                              {activityLabel}
+                            </Text>
+                          </View>
+                          <Avatar
+                            name={activity.circleName}
+                            src={activity.circleAvatarUrl}
+                            size={28}
+                            variant="circle"
+                          />
+                        </View>
+                        <Text
+                          style={[styles.openActivityTitle, { color: colors.text }]}
+                          numberOfLines={2}
+                        >
+                          {activity.title}
                         </Text>
-                      </View>
-                      <Avatar
-                        name={activity.circleName}
-                        src={activity.circleAvatarUrl}
-                        size={28}
-                        variant="circle"
-                      />
-                    </View>
-                    <Text
-                      style={[styles.openActivityTitle, { color: colors.text }]}
-                      numberOfLines={2}
-                    >
-                      {activityTitle}
-                    </Text>
-                    <Text
-                      style={[styles.openActivityCircleName, { color: colors.subtle }]}
-                      numberOfLines={1}
-                    >
-                      {activity.circleName}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                        <Text
+                          style={[styles.openActivityCircleName, { color: colors.subtle }]}
+                          numberOfLines={1}
+                        >
+                          {activity.circleName}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
+
+              {liveActivities.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.openActivitiesRail}
+                >
+                  {liveActivities.map((activity) => {
+                    const activityLabel =
+                      activity.kind === 'call'
+                        ? t.hub.activeCall
+                        : activity.kind === 'location'
+                        ? t.collab.railSharingActive
+                        : t.nav.luckyWheel;
+                    const activityTitle =
+                      activity.kind === 'call'
+                        ? activity.callType === CallType.VIDEO
+                          ? t.calls.groupVideoCall
+                          : t.calls.voiceRoomTitle
+                        : activity.title;
+                    const cardTheme =
+                      activity.kind === 'call'
+                        ? {
+                            cardBg: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(16, 185, 129, 0.08)',
+                            cardBorder: isDark ? 'rgba(16, 185, 129, 0.35)' : 'rgba(16, 185, 129, 0.28)',
+                            pillBg: isDark ? 'rgba(16, 185, 129, 0.22)' : 'rgba(16, 185, 129, 0.16)',
+                            accentColor: colors.success,
+                          }
+                        : activity.kind === 'location'
+                        ? {
+                            cardBg: isDark ? 'rgba(14, 165, 233, 0.14)' : 'rgba(14, 165, 233, 0.08)',
+                            cardBorder: isDark ? 'rgba(56, 189, 248, 0.38)' : 'rgba(14, 165, 233, 0.28)',
+                            pillBg: isDark ? 'rgba(14, 165, 233, 0.24)' : 'rgba(14, 165, 233, 0.16)',
+                            accentColor: isDark ? '#7DD3FC' : '#0284C7',
+                          }
+                        : {
+                            cardBg: isDark ? 'rgba(139, 92, 246, 0.14)' : 'rgba(139, 92, 246, 0.08)',
+                            cardBorder: isDark ? 'rgba(167, 139, 250, 0.38)' : 'rgba(139, 92, 246, 0.28)',
+                            pillBg: isDark ? 'rgba(139, 92, 246, 0.24)' : 'rgba(139, 92, 246, 0.16)',
+                            accentColor: isDark ? '#C4B5FD' : '#7C3AED',
+                          };
+                    return (
+                      <TouchableOpacity
+                        key={`${activity.kind}:${activity.id}`}
+                        activeOpacity={0.82}
+                        onPress={() => handleOpenActivity(activity)}
+                        accessibilityRole="button"
+                        style={[
+                          styles.openActivityCard,
+                          { backgroundColor: cardTheme.cardBg, borderColor: cardTheme.cardBorder },
+                        ]}
+                      >
+                        <View style={styles.activityCardTopRow}>
+                          <View style={[styles.activityTypePill, { backgroundColor: cardTheme.pillBg }]}>
+                            {activity.kind === 'call' ? (
+                              <PhoneCall size={12} color={cardTheme.accentColor} />
+                            ) : activity.kind === 'location' ? (
+                              <MapPin size={12} color={cardTheme.accentColor} />
+                            ) : (
+                              <Sparkles size={12} color={cardTheme.accentColor} />
+                            )}
+                            <Text style={[styles.activityTypeText, { color: cardTheme.accentColor }]}>
+                              {activityLabel}
+                            </Text>
+                          </View>
+                          <Avatar
+                            name={activity.circleName}
+                            src={activity.circleAvatarUrl}
+                            size={28}
+                            variant="circle"
+                          />
+                        </View>
+                        <Text
+                          style={[styles.openActivityTitle, { color: colors.text }]}
+                          numberOfLines={2}
+                        >
+                          {activityTitle}
+                        </Text>
+                        <Text
+                          style={[styles.openActivityCircleName, { color: colors.subtle }]}
+                          numberOfLines={1}
+                        >
+                          {activity.circleName}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
+            </View>
           )}
           {!isLoadingActivities && partialActivityLoadError && (
             <Text style={[styles.openActivitiesPartialNote, { color: colors.warning }]}>

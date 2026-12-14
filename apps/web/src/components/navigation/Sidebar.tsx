@@ -26,6 +26,8 @@ import { useCircleStore } from '../../stores/circle.store';
 import { useMyCirclesQuery, CIRCLE_KEYS, type CircleListItem } from '../../hooks/use-circle-queries';
 import { TOOLS_KEYS } from '../../hooks/use-circle-tools';
 import { CHAT_KEYS } from '../../hooks/use-chat-queries';
+import { MOMENT_KEYS } from '../../hooks/use-moment-queries';
+import { createMomentApi } from '@circle/shared';
 import { apiRequest } from '../../lib/api';
 import { Avatar } from '../ui/Avatar';
 
@@ -120,6 +122,31 @@ export const Sidebar: React.FC = () => {
       if (!circleId) return;
 
       switch (view) {
+        case 'chat': {
+          const firstChannelId = (activeCircle as any)?.channels?.[0]?.id;
+          if (firstChannelId) {
+            void queryClient.prefetchInfiniteQuery({
+              queryKey: CHAT_KEYS.messages(firstChannelId),
+              queryFn: async () => (await apiRequest(`/channels/${firstChannelId}/messages?limit=50`)).data,
+              initialPageParam: null as string | null,
+              staleTime: 30 * 1000,
+            });
+            void queryClient.prefetchQuery({
+              queryKey: CHAT_KEYS.pins(firstChannelId),
+              queryFn: async () => (await apiRequest(`/channels/${firstChannelId}/pins`)).data,
+              staleTime: 60 * 1000,
+            });
+          }
+          break;
+        }
+        case 'moments':
+          void queryClient.prefetchInfiniteQuery({
+            queryKey: MOMENT_KEYS.circle(circleId),
+            queryFn: async () => createMomentApi(apiRequest).circle(circleId),
+            initialPageParam: undefined as string | undefined,
+            staleTime: 30 * 1000,
+          });
+          break;
         case 'albums':
           void queryClient.prefetchQuery({
             queryKey: TOOLS_KEYS.albums(circleId),
@@ -135,6 +162,11 @@ export const Sidebar: React.FC = () => {
             queryKey: TOOLS_KEYS.calendar(circleId, month, year),
             queryFn: async () =>
               (await apiRequest(`/circles/${circleId}/calendar-events?month=${month}&year=${year}`)).data,
+            staleTime: 60 * 1000,
+          });
+          void queryClient.prefetchQuery({
+            queryKey: TOOLS_KEYS.upcomingCalendar(circleId),
+            queryFn: async () => (await apiRequest(`/circles/${circleId}/calendar-events/upcoming`)).data,
             staleTime: 60 * 1000,
           });
           break;
@@ -160,12 +192,43 @@ export const Sidebar: React.FC = () => {
             staleTime: 60 * 1000,
           });
           break;
+        case 'anonymous':
+          void queryClient.prefetchInfiniteQuery({
+            queryKey: TOOLS_KEYS.anonymous(circleId),
+            queryFn: async () => (await apiRequest(`/circles/${circleId}/anonymous-posts/page`)).data,
+            initialPageParam: '',
+            staleTime: 60 * 1000,
+          });
+          break;
         default:
           break;
       }
     },
-    [activeCircle?.id, queryClient, router],
+    [activeCircle, queryClient, router],
   );
+
+  // Idle-time route prefetching for instant tab switching on first click
+  useEffect(() => {
+    if (!activeCircle?.id) return;
+    const routes = ['/chat', '/moments', '/albums', '/calendar', '/planning', '/location', '/polls', '/anonymous'];
+    const prefetchRoutes = () => {
+      for (const route of routes) {
+        if (route !== pathname) {
+          router.prefetch(route);
+        }
+      }
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetchRoutes, { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetchRoutes, 400);
+    return () => window.clearTimeout(timer);
+  }, [activeCircle?.id, pathname, router]);
 
   useEffect(() => {
     if (!isMobileDrawerOpen) return;
@@ -334,7 +397,7 @@ export const Sidebar: React.FC = () => {
                 setMobileDrawerOpen(false);
                 setAddCircleModalOpen(true);
               }}
-              className="w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-1.5 text-xs font-medium text-circle-charcoal dark:text-circle-charcoal shadow-sm hover:bg-circle-sage hover:text-circle-charcoal dark:hover:text-circle-charcoal transition-all active:scale-98"
+              className="w-full rounded-lg bg-circle-charcoal dark:bg-circle-dark-primary py-1.5 text-xs font-medium text-white dark:text-circle-dark-canvas shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all active:scale-98"
             >
               {t.circle.addCircleTitle}
             </button>

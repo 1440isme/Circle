@@ -60,7 +60,7 @@ export function useUploadMedia() {
 
         // Step 1: Client-side Image Optimization & EXIF Stripping
         if (/^image\/(?:jpeg|png|webp)$/.test(contentType)) {
-          const maxDim = folder === 'avatars' ? 512 : 1920;
+          const maxDim = 1920;
           const optResult = await optimizeImage(file, {
             maxWidth: maxDim,
             maxHeight: maxDim,

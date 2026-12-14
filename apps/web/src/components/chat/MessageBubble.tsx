@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import { Avatar } from '../ui/Avatar';
 import {
@@ -38,11 +39,15 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api';
-import { MediaPreviewModal, downloadFileToDevice } from '../ui/MediaPreviewModal';
+import { downloadFileToDevice } from '../ui/MediaPreviewModal';
+const MediaPreviewModal = dynamic(
+  () => import('../ui/MediaPreviewModal').then((m) => m.MediaPreviewModal),
+  { ssr: false, loading: () => null },
+);
 import { MessageEntity, MessageType, CalendarEventMessagePayload } from '@circle/types';
 import { CalendarEventChatEmbed } from './CalendarEventChatEmbed';
 import { LiveWheelChatEmbed } from './LiveWheelChatEmbed';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, getRichReplyPreviewData, AS_FILE_FRAGMENT } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getRichReplyPreviewData, AS_FILE_FRAGMENT } from '@circle/shared';
 import { useCircleAttachment } from '../../hooks/use-circle-attachment';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -51,13 +56,26 @@ import {
   parseMomentReplyMetadata,
 } from './MomentCardChatEmbed';
 import { Emoji } from '../ui/Emoji';
-import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { ChatPollCard } from './ChatPollCard';
 import { ChatLocationCard } from './ChatLocationCard';
 import { ChatPlanningCard, PlanningSheetMessagePayload } from './ChatPlanningCard';
-import { ReportDialog } from '../moderation/ReportDialog';
-import { DeleteMessageModal } from './DeleteMessageModal';
-import { ReactionListModal } from './ReactionListModal';
+
+const FullEmojiPickerModal = dynamic(
+  () => import('../ui/FullEmojiPickerModal').then((m) => m.FullEmojiPickerModal),
+  { ssr: false, loading: () => null },
+);
+const ReportDialog = dynamic(
+  () => import('../moderation/ReportDialog').then((m) => m.ReportDialog),
+  { ssr: false, loading: () => null },
+);
+const DeleteMessageModal = dynamic(
+  () => import('./DeleteMessageModal').then((m) => m.DeleteMessageModal),
+  { ssr: false, loading: () => null },
+);
+const ReactionListModal = dynamic(
+  () => import('./ReactionListModal').then((m) => m.ReactionListModal),
+  { ssr: false, loading: () => null },
+);
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 import { getOptimizedMediaUrl } from './media-url';
 
@@ -122,6 +140,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   const [isReactionListOpen, setIsReactionListOpen] = useState(false);
   const [menuPlacement, setMenuPlacement] = useState<'top' | 'bottom'>('top');
   const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const menuContainerRef = React.useRef<HTMLDivElement | null>(null);
   const [isCopied, setIsCopied] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
 
@@ -134,8 +153,17 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
         setIsMenuOpen(false);
       }
     };
+    const handleMouseDown = (e: MouseEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleMouseDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleMouseDown);
+    };
   }, [isMenuOpen]);
 
   const handleCopyMessage = () => {
@@ -469,6 +497,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   const highlightAttachment = Boolean((isImageAttachment && attachment.url) || isFileMessage || hasLinkCard);
 
   if (isCalendarEvent && calendarEventData) {
+    if (isHiddenChatEmbedMessage(message)) {
+      return null;
+    }
     const senderName =
       message.sender?.nickname ||
       message.sender?.user?.profile?.displayName ||
@@ -821,6 +852,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                         src={linkPreview.image}
                         alt={linkPreview.title || linkPreview.domain}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-36 object-cover"
                       />
                     </div>
@@ -990,8 +1022,10 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
         {!isRecalled && !isSpecialSystem && (
           <div
             className={`absolute bottom-[calc(100%+4px)] ${
-              isMenuOpen || isFullEmojiOpen || showTimestamp ? 'flex' : 'hidden group-hover:flex'
-            } items-center gap-0.5 rounded-full glass p-1 shadow-circle-hover transition-all z-20 before:absolute before:-bottom-2 before:left-0 before:right-0 before:h-3 ${
+              isMenuOpen || isFullEmojiOpen || showTimestamp ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'
+            } items-center gap-0.5 rounded-full glass p-1 shadow-circle-hover transition-all ${
+              isMenuOpen ? 'z-20' : 'z-10'
+            } before:absolute before:-bottom-2 before:left-0 before:right-0 before:h-3 ${
               isSenderMe ? 'right-0' : 'left-0'
             }`}
           >
@@ -1004,6 +1038,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                   onClick={() => onReact(message.id, emoji)}
                   className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-transform hover:scale-125"
                   title={emoji}
+                  aria-label={emoji}
                 >
                   <Emoji emoji={emoji} size={16} />
                 </button>
@@ -1013,13 +1048,14 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 onClick={() => setIsFullEmojiOpen(true)}
                 className="flex h-6 w-6 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash hover:text-circle-charcoal dark:hover:text-white transition-colors"
                 title={t.emoji.addOtherEmoji}
+                aria-label={t.emoji.addOtherEmoji}
               >
                 <Smile className="h-3.5 w-3.5" />
               </button>
             </div>
 
             {/* 3-Dots Vertical Action Menu (Linear / Telegram standard) */}
-            <div className="relative">
+            <div ref={menuContainerRef} className="relative">
               <button
                 ref={menuButtonRef}
                 type="button"
@@ -1040,23 +1076,21 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     : 'text-circle-slate dark:text-circle-dark-muted hover:bg-circle-canvas dark:hover:bg-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-white'
                 }`}
                 title={t.chat.moreActions}
+                aria-label={t.chat.moreActions}
+                aria-expanded={isMenuOpen}
+                aria-haspopup="menu"
               >
                 <MoreVertical className="h-3.5 w-3.5" />
               </button>
 
               {isMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setIsMenuOpen(false)}
-                  />
-                  <div
-                    className={`absolute ${
-                      menuPlacement === 'bottom' ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
-                    } w-48 rounded-2xl glass p-1.5 shadow-2xl z-40 animate-scale-up text-xs ${
-                      isSenderMe ? 'right-0' : 'left-0'
-                    }`}
-                  >
+                <div
+                  className={`absolute ${
+                    menuPlacement === 'bottom' ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+                  } w-48 rounded-2xl bg-white/95 dark:bg-circle-dark-elevated/95 backdrop-blur-xl border border-circle-hairline dark:border-circle-dark-hairline p-1.5 shadow-2xl z-40 animate-scale-up text-xs ${
+                    isSenderMe ? 'right-0' : 'left-0'
+                  }`}
+                >
                     {/* Location Pin Specific Actions */}
                     {isLocationPin && locationPinData && (
                       <>
@@ -1210,7 +1244,6 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                       </button>
                     )}
                   </div>
-                </>
               )}
             </div>
           </div>
@@ -1318,28 +1351,34 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
       {reportOpen && activeCircleId && <ReportDialog key={message.id} target={{ kind: 'MESSAGE', circleId: activeCircleId, targetId: message.id }} onClose={() => setReportOpen(false)} />}
       {/* Full Emoji Picker Modal */}
-      <FullEmojiPickerModal
-        isOpen={isFullEmojiOpen}
-        onClose={() => setIsFullEmojiOpen(false)}
-        onSelectEmoji={(emoji) => onReact(message.id, emoji)}
-      />
+      {isFullEmojiOpen && (
+        <FullEmojiPickerModal
+          isOpen={isFullEmojiOpen}
+          onClose={() => setIsFullEmojiOpen(false)}
+          onSelectEmoji={(emoji) => onReact(message.id, emoji)}
+        />
+      )}
 
       {/* Delete / Unsend Modal */}
-      <DeleteMessageModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        canRecallForEveryone={Boolean(isSenderMe && onRecall && !isRecalled)}
-        onDeleteForMe={() => onDeleteForMe && onDeleteForMe(message.id)}
-        onRecallEveryone={() => onRecall && onRecall(message.id)}
-      />
+      {isDeleteModalOpen && (
+        <DeleteMessageModal
+          isOpen={isDeleteModalOpen}
+          onClose={() => setIsDeleteModalOpen(false)}
+          canRecallForEveryone={Boolean(isSenderMe && onRecall && !isRecalled)}
+          onDeleteForMe={() => onDeleteForMe && onDeleteForMe(message.id)}
+          onRecallEveryone={() => onRecall && onRecall(message.id)}
+        />
+      )}
 
       {/* Reaction List Modal */}
-      <ReactionListModal
-        isOpen={isReactionListOpen}
-        onClose={() => setIsReactionListOpen(false)}
-        reactions={message.reactions}
-        reactionCounts={message.reactionCounts}
-      />
+      {isReactionListOpen && (
+        <ReactionListModal
+          isOpen={isReactionListOpen}
+          onClose={() => setIsReactionListOpen(false)}
+          reactions={message.reactions}
+          reactionCounts={message.reactionCounts}
+        />
+      )}
     </div>
   );
 };

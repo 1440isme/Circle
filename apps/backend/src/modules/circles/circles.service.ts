@@ -527,7 +527,7 @@ export class CirclesService {
       };
     }
 
-    const [events, polls, activeCalls, unreadNotifications, totalUnreadExact] = await Promise.all([
+    const [events, polls, activeCalls, activeLocationShares, unreadNotifications, totalUnreadExact] = await Promise.all([
       this.prisma.calendarEvent?.findMany?.({
         where: {
           circleId: { in: circleIds },
@@ -599,7 +599,14 @@ export class CirclesService {
             select: { id: true, pollId: true, optionText: true, orderIndex: true },
           },
           votes: {
-            select: { id: true, pollId: true, optionId: true, memberId: true, votedAt: true },
+            select: {
+              id: true,
+              pollId: true,
+              optionId: true,
+              memberId: true,
+              votedAt: true,
+              member: { select: { userId: true } },
+            },
           },
         },
       }) ?? Promise.resolve([]),
@@ -608,6 +615,12 @@ export class CirclesService {
         take: 50,
         orderBy: { startedAt: 'desc' },
         select: { id: true, circleId: true, callType: true, status: true, startedAt: true, endedAt: true },
+      }) ?? Promise.resolve([]),
+      this.prisma.liveLocationShare?.findMany?.({
+        where: { circleId: { in: circleIds }, isActive: true, expiresAt: { gt: now } },
+        take: 100,
+        orderBy: { updatedAt: 'desc' },
+        select: { id: true, circleId: true, updatedAt: true },
       }) ?? Promise.resolve([]),
       this.prisma.notification?.findMany?.({
         where: { userId, isRead: false },
@@ -651,6 +664,9 @@ export class CirclesService {
           percentage: totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0,
         };
       });
+      const userVotedOptionIds = votes
+        .filter((v: any) => v.member?.userId === userId)
+        .map((v: any) => v.optionId as string);
       const list = pollsByCircle.get(poll.circleId) ?? [];
       list.push({
         id: poll.id,
@@ -664,6 +680,8 @@ export class CirclesService {
         createdAt: poll.createdAt instanceof Date ? poll.createdAt.toISOString() : poll.createdAt,
         options: formattedOptions,
         totalVotes,
+        userVotedOptionIds,
+        userVotedOptionId: userVotedOptionIds[0] ?? null,
       });
       pollsByCircle.set(poll.circleId, list);
     }
@@ -679,6 +697,26 @@ export class CirclesService {
           startedAt: call.startedAt instanceof Date ? call.startedAt.toISOString() : call.startedAt,
           endedAt: call.endedAt instanceof Date ? call.endedAt.toISOString() : call.endedAt ?? null,
         });
+      }
+    }
+
+    const activeLocationByCircle = new Map<
+      string,
+      { id: string; circleId: string; activeCount: number; updatedAt: string }
+    >();
+    for (const share of activeLocationShares as any[]) {
+      const existing = activeLocationByCircle.get(share.circleId);
+      const updatedAt =
+        share.updatedAt instanceof Date ? share.updatedAt.toISOString() : String(share.updatedAt);
+      if (!existing) {
+        activeLocationByCircle.set(share.circleId, {
+          id: share.id,
+          circleId: share.circleId,
+          activeCount: 1,
+          updatedAt,
+        });
+      } else {
+        existing.activeCount += 1;
       }
     }
 
@@ -703,6 +741,7 @@ export class CirclesService {
       activePolls: pollsByCircle.get(circle.id) ?? [],
       activeCall: activeCallByCircle.get(circle.id) ?? null,
       activeWheel: this.circleTools?.getActiveLiveWheelSnapshot?.(circle.id) ?? null,
+      activeLocationShare: activeLocationByCircle.get(circle.id) ?? null,
     }));
 
     return {

@@ -42,6 +42,7 @@ import {
   CreatePollInput,
   UpdatePollInput,
   VotePollInput,
+  AddPollOptionInput,
   MediaHubPage,
   MediaHubQuery,
 } from '@circle/types';
@@ -318,6 +319,18 @@ export async function liveRemoveResultApi(
     {
       method: 'POST',
       body: JSON.stringify(input || {}),
+    },
+  );
+  return res.data;
+}
+
+export async function clearLiveWheelResultsApi(
+  circleId: string,
+): Promise<LiveWheelSession> {
+  const res = await mobileApiRequest<LiveWheelSession>(
+    `/circles/${circleId}/wheels/live-clear-results`,
+    {
+      method: 'POST',
     },
   );
   return res.data;
@@ -855,6 +868,18 @@ export async function updatePollApi(
 ): Promise<GroupPollEntity> {
   const res = await mobileApiRequest<GroupPollEntity>(`/circles/${circleId}/polls/${pollId}`, {
     method: 'PUT',
+    body: JSON.stringify(input),
+  });
+  return res.data!;
+}
+
+export async function addPollOptionApi(
+  circleId: string,
+  pollId: string,
+  input: AddPollOptionInput,
+): Promise<GroupPollEntity> {
+  const res = await mobileApiRequest<GroupPollEntity>(`/circles/${circleId}/polls/${pollId}/options`, {
+    method: 'POST',
     body: JSON.stringify(input),
   });
   return res.data!;

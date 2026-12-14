@@ -41,6 +41,7 @@ import {
   Volume2,
   Trash2,
   Palette,
+  MoreVertical,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguageStore } from '@/stores/language.store';
@@ -63,6 +64,7 @@ import {
 } from '@/hooks/use-circle-queries';
 import { useClearChatMutation } from '@/hooks/use-chat-queries';
 import { useUploadMedia } from '@/hooks/use-upload-media';
+import { createPreviewUrl, revokePreviewUrl } from '@/lib/image-optimizer';
 import { apiRequest } from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -87,6 +89,8 @@ import { ConfirmModal } from '../ui/ConfirmModal';
 import { ClearChatModal } from '../chat/ClearChatModal';
 import { CircleMemberPicker } from './CircleMemberPicker';
 import { Avatar } from '../ui/Avatar';
+import { MediaPreviewModal } from '../ui/MediaPreviewModal';
+import { SquareImageCropper } from '../ui/SquareImageCropper';
 
 type TabType = 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports';
 type MembersSubTab = 'roster' | 'requests';
@@ -134,9 +138,15 @@ export const CircleManagementModal: React.FC = () => {
   const [isEditingChatInfo, setIsEditingChatInfo] = useState<boolean>(false);
   const [formName, setFormName] = useState('');
   const [formAvatar, setFormAvatar] = useState('');
+  const [previewCircleAvatarOpen, setPreviewCircleAvatarOpen] = useState(false);
+  const [previewCircleMenuOpen, setPreviewCircleMenuOpen] = useState(false);
+  const previewCircleMenuRef = useRef<HTMLDivElement>(null);
+  const [pendingAvatarCrop, setPendingAvatarCrop] = useState<{ file: File; url: string } | null>(null);
 
   // Nickname Editing State
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [viewingMember, setViewingMember] = useState<any | null>(null);
+  const [previewMemberAvatar, setPreviewMemberAvatar] = useState<{ url: string; name: string } | null>(null);
   const [nicknameInput, setNicknameInput] = useState<string>('');
 
   // Add Member State
@@ -275,7 +285,7 @@ export const CircleManagementModal: React.FC = () => {
   const currentInviteCode = activeCircle?.inviteCode || '';
   const webOrigin =
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://circle.app');
+    (typeof window !== 'undefined' ? window.location.origin : 'https://joincircle.live');
   const inviteLink = buildCircleInviteLink(currentInviteCode, webOrigin);
 
   // Mutations
@@ -319,30 +329,55 @@ export const CircleManagementModal: React.FC = () => {
     handleCopyLink();
   };
 
-  // Tab 1: Upload avatar from device via R2 Presigned URL
-  const handleAvatarFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setErrorMessage(null);
-      const res = await uploadMedia({
-        file,
-        folder: 'avatars',
-      });
-      if (res?.publicUrl) {
-        setFormAvatar(res.publicUrl);
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || t.circle.avatarUploadError);
-    } finally {
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+  const clearPendingAvatarCrop = () => {
+    if (pendingAvatarCrop) {
+      revokePreviewUrl(pendingAvatarCrop.url);
+      setPendingAvatarCrop(null);
     }
   };
 
-  // Tab 1: Save Chat Information (Name, Avatar)
+  // Tab 1: Select avatar file from device and open 1:1 square cropper
+  const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (pendingAvatarCrop) {
+      revokePreviewUrl(pendingAvatarCrop.url);
+    }
+
+    setErrorMessage(null);
+    setPendingAvatarCrop({
+      file,
+      url: createPreviewUrl(file),
+    });
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleConfirmAvatarCrop = async (croppedFile: File) => {
+    clearPendingAvatarCrop();
+    try {
+      setErrorMessage(null);
+      const res = await uploadMedia({
+        file: croppedFile,
+        folder: 'avatars',
+      });
+      if (res?.publicUrl) {
+        await updateCircleMutation.mutateAsync({
+          avatarUrl: res.publicUrl,
+        });
+        setFormAvatar(res.publicUrl);
+        setSuccessMessage(t.auth.avatarUpdatedSuccess);
+        setTimeout(() => setSuccessMessage(null), 2500);
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || t.circle.avatarUploadError);
+    }
+  };
+
+  // Tab 1: Save Chat Information (Name only)
   const handleSaveChatInfo = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -356,7 +391,6 @@ export const CircleManagementModal: React.FC = () => {
     try {
       await updateCircleMutation.mutateAsync({
         name: formName.trim(),
-        avatarUrl: formAvatar.trim() || undefined,
       });
       setIsEditingChatInfo(false);
       setSuccessMessage(t.circle.savedSuccess);
@@ -367,6 +401,7 @@ export const CircleManagementModal: React.FC = () => {
   };
 
   const handleCancelEditChatInfo = () => {
+    clearPendingAvatarCrop();
     setFormName(activeCircle?.name || '');
     setFormAvatar(activeCircle?.avatarUrl || '');
     setIsEditingChatInfo(false);
@@ -702,7 +737,18 @@ export const CircleManagementModal: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!isManageModalOpen) return;
+    if (!previewCircleMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (previewCircleMenuRef.current && !previewCircleMenuRef.current.contains(e.target as Node)) {
+        setPreviewCircleMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [previewCircleMenuOpen]);
+
+  useEffect(() => {
+    if (!isManageModalOpen || previewCircleAvatarOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (isClearChatModalOpen) {
@@ -725,6 +771,7 @@ export const CircleManagementModal: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     isManageModalOpen,
+    previewCircleAvatarOpen,
     isClearChatModalOpen,
     confirmDeleteCircle,
     confirmLeave,
@@ -791,7 +838,7 @@ export const CircleManagementModal: React.FC = () => {
         {/* =========================================================================
             LEFT COLUMN: Sidebar Navigation matching SystemSettingsModal
            ========================================================================= */}
-        <aside className="w-full md:w-64 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 sm:p-4">
+        <aside className="w-full md:w-72 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 sm:p-4">
           <div className="px-2 py-1 mb-3">
             <h2 className="text-lg sm:text-xl font-bold tracking-tight text-circle-charcoal dark:text-white">
               {t.nav.circleSettings}
@@ -820,15 +867,15 @@ export const CircleManagementModal: React.FC = () => {
                     setIsAddMemberOpen(false);
                     setSelectedAddUsers([]);
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-left ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-[13px] font-medium transition-all text-left ${
                     isActive
                       ? 'bg-circle-wash dark:bg-circle-dark-elevated text-circle-sage dark:text-white border border-circle-hairline dark:border-circle-dark-hairline shadow-xs font-semibold'
                       : 'text-circle-slate dark:text-white/70 hover:bg-circle-canvas dark:hover:bg-white/5 hover:text-circle-charcoal dark:hover:text-white border border-transparent'
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-circle-sage dark:text-white' : 'text-circle-slate dark:text-white/60'}`} />
-                    <span className="truncate">{item.label}</span>
+                    <span className="leading-snug">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
                     <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-circle-primary text-circle-charcoal">
@@ -862,13 +909,13 @@ export const CircleManagementModal: React.FC = () => {
 
           {/* Feedback Banners */}
           {errorMessage && (
-            <div className="mx-6 mt-4 p-3 rounded-xl bg-circle-danger dark:bg-circle-dark-danger/40 border border-circle-danger dark:border-circle-dark-danger/50 flex items-center gap-2 text-xs text-circle-danger dark:text-circle-dark-danger">
+            <div className="mx-6 mt-4 p-3 rounded-xl bg-circle-danger/10 dark:bg-circle-dark-danger/15 border border-circle-danger/30 dark:border-circle-dark-danger/35 flex items-center gap-2 text-xs text-circle-danger dark:text-circle-dark-danger">
               <AlertTriangle className="h-4 w-4 flex-shrink-0" />
               <span>{errorMessage}</span>
             </div>
           )}
           {successMessage && (
-            <div className="mx-6 mt-4 p-3 rounded-xl bg-circle-success dark:bg-circle-dark-success/40 border border-circle-success dark:border-circle-dark-success/50 flex items-center gap-2 text-xs text-circle-success dark:text-circle-dark-success">
+            <div className="mx-6 mt-4 p-3 rounded-xl bg-circle-success/10 dark:bg-circle-dark-success/15 border border-circle-success/30 dark:border-circle-dark-success/35 flex items-center gap-2 text-xs text-circle-success dark:text-circle-dark-success">
               <Check className="h-4 w-4 flex-shrink-0" />
               <span>{successMessage}</span>
             </div>
@@ -896,11 +943,45 @@ export const CircleManagementModal: React.FC = () => {
                     {t.circle.chatInfoTitle}
                   </span>
                   <div className="rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/30 dark:bg-circle-dark-surface p-4 sm:p-5">
-                    {!isEditingChatInfo ? (
+                    {pendingAvatarCrop ? (
+                      <div className="space-y-4 animate-fade-in">
+                        <h4 className="text-sm font-bold text-center text-circle-charcoal dark:text-white">
+                          {t.auth.cropAvatarTitle}
+                        </h4>
+                        <SquareImageCropper
+                          src={pendingAvatarCrop.url}
+                          fileName={pendingAvatarCrop.file.name}
+                          cropShape="circle"
+                          onCancel={clearPendingAvatarCrop}
+                          onConfirm={handleConfirmAvatarCrop}
+                        />
+                      </div>
+                    ) : !isEditingChatInfo ? (
                       /* VIEW MODE: Clean Profile Header */
                       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-                        {/* Avatar Display */}
-                        <Avatar name={activeCircle.name} src={formAvatar || activeCircle.avatarUrl} size={80} variant="circle" className="shadow-sm" />
+                        {/* Avatar Display + Camera Button */}
+                        <div className="relative group shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (activeCircle.avatarUrl) setPreviewCircleAvatarOpen(true);
+                              else fileInputRef.current?.click();
+                            }}
+                            title={activeCircle.avatarUrl ? t.auth.previewAvatar : t.auth.changeAvatar}
+                            className="cursor-pointer rounded-full transition-transform hover:scale-105 focus:outline-none block"
+                          >
+                            <Avatar name={activeCircle.name} src={formAvatar || activeCircle.avatarUrl} size={80} variant="circle" className="shadow-sm" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            title={t.auth.changeAvatar}
+                            aria-label={t.auth.changeAvatar}
+                            className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal shadow-sm hover:scale-110 transition-transform"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
 
                         {/* Info & Pencil Action */}
                         <div className="min-w-0 flex-1 text-center sm:text-left space-y-1">
@@ -928,37 +1009,8 @@ export const CircleManagementModal: React.FC = () => {
                         </div>
                       </div>
                     ) : (
-                      /* EDIT MODE: Form to update name and visual avatar */
+                      /* EDIT MODE: Form to update Circle name */
                       <form onSubmit={handleSaveChatInfo} className="space-y-4 animate-fade-in">
-                        {/* Visual Avatar Editor */}
-                        <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-white/60 dark:bg-circle-dark-canvas/60 border border-circle-hairline dark:border-circle-dark-hairline">
-                          <div className="relative group">
-                            <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-circle-primary/40 bg-circle-wash dark:bg-circle-dark-elevated shadow-md overflow-hidden">
-                              <Avatar name={formName || activeCircle.name} src={formAvatar} size={76} variant="circle" />
-
-                              {isUploadingMedia && (
-                                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                  <Loader2 className="h-5 w-5 animate-spin text-white" />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={isUploadingMedia}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface text-xs font-semibold text-circle-charcoal dark:text-white hover:bg-circle-wash/60 dark:hover:bg-circle-dark-elevated transition-all disabled:opacity-50"
-                          >
-                            {isUploadingMedia ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-sage dark:text-circle-dark-primary" />
-                            ) : (
-                              <Upload className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary" />
-                            )}
-                            <span>{t.circle.uploadFromDevice}</span>
-                          </button>
-                        </div>
-
                         {/* Circle Name Field */}
                         <div>
                           <label className="block text-xs font-semibold text-circle-charcoal dark:text-white mb-1.5">
@@ -1216,7 +1268,13 @@ export const CircleManagementModal: React.FC = () => {
                           <div key={m.id} className="py-3.5 flex flex-col gap-2">
                             <div className="flex items-center justify-between gap-3">
                               <div className="flex items-center gap-3 min-w-0">
-                                <Avatar name={realDisplayName} src={m.user?.profile?.avatarUrl} size={40} />
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingMember(m)}
+                                  className="shrink-0 rounded-full focus:outline-none hover:opacity-90 transition-opacity"
+                                >
+                                  <Avatar name={realDisplayName} src={m.user?.profile?.avatarUrl} size={40} />
+                                </button>
                                 <div className="min-w-0 flex-1">
                                   {isEditingThis ? (
                                     <div className="flex items-center gap-1.5 flex-wrap py-0.5">
@@ -1253,9 +1311,13 @@ export const CircleManagementModal: React.FC = () => {
                                     </div>
                                   ) : (
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                      <h4 className="text-sm font-semibold text-circle-charcoal dark:text-circle-dark-text truncate">
+                                      <button
+                                        type="button"
+                                        onClick={() => setViewingMember(m)}
+                                        className="text-left text-sm font-semibold text-circle-charcoal dark:text-circle-dark-text truncate hover:underline focus:outline-none"
+                                      >
                                         {displayTitle}
-                                      </h4>
+                                      </button>
                                       {hasNickname && (
                                         <span className="text-xs text-circle-slate dark:text-circle-dark-muted truncate">
                                           ({realDisplayName})
@@ -1310,7 +1372,7 @@ export const CircleManagementModal: React.FC = () => {
                                     <button
                                       onClick={() => setConfirmKickMemberId(m.id)}
                                       title={t.circle.kickMember}
-                                      className="p-1.5 rounded-lg border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-danger dark:hover:bg-circle-danger/40 text-circle-danger transition-colors"
+                                      className="p-1.5 rounded-lg border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 text-circle-danger dark:text-circle-dark-danger transition-colors"
                                     >
                                       <UserX className="h-4 w-4" />
                                     </button>
@@ -1368,7 +1430,7 @@ export const CircleManagementModal: React.FC = () => {
                                   type="button"
                                   onClick={() => handleReviewRequest(req.id, 'REJECTED')}
                                   disabled={reviewRequestMutation.isPending}
-                                  className="px-2.5 py-1 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/40 text-xs font-semibold transition-all"
+                                  className="px-2.5 py-1 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 text-xs font-semibold transition-all"
                                 >
                                   {t.circle.rejectJoinRequest}
                                 </button>
@@ -1764,7 +1826,7 @@ export const CircleManagementModal: React.FC = () => {
                           setConfirmLeave(true);
                         }
                       }}
-                      className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-circle-danger/70 dark:hover:bg-circle-danger/30 transition-colors"
+                      className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-colors"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-semibold text-circle-danger dark:text-circle-dark-danger">
                         <LogOut className="h-4 w-4 shrink-0" />
@@ -1852,7 +1914,7 @@ export const CircleManagementModal: React.FC = () => {
 
                 {/* Cụm 2: GIẢI TÁN VÒNG TRÒN (OWNER ONLY) */}
                 <div className="space-y-2">
-                  <div className="rounded-2xl border border-circle-danger dark:border-circle-dark-danger/40 bg-circle-danger/30 dark:bg-circle-dark-danger/20 p-4 sm:p-5">
+                  <div className="rounded-2xl border border-circle-danger/30 dark:border-circle-dark-danger/35 bg-circle-danger/10 dark:bg-circle-dark-danger/15 p-4 sm:p-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-circle-charcoal dark:text-white">
@@ -2213,6 +2275,145 @@ export const CircleManagementModal: React.FC = () => {
       onConfirm={handleClearChat}
       isLoading={clearChatMutation.isPending}
     />
+    {viewingMember && (
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+        onClick={() => setViewingMember(null)}
+      >
+        <div
+          className="relative w-full max-w-sm rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline p-6 shadow-xl flex flex-col items-center text-center gap-3"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => setViewingMember(null)}
+            aria-label={t.common.close}
+            className="absolute top-3 right-3 p-1.5 rounded-full bg-circle-canvas dark:bg-circle-dark-elevated text-circle-charcoal dark:text-circle-dark-text hover:opacity-80 transition-opacity"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (viewingMember.user?.profile?.avatarUrl) {
+                setPreviewMemberAvatar({
+                  url: viewingMember.user.profile.avatarUrl,
+                  name:
+                    viewingMember.user?.profile?.displayName ||
+                    viewingMember.user?.email?.split('@')[0] ||
+                    'avatar',
+                });
+              }
+            }}
+            className="rounded-full focus:outline-none hover:opacity-90 transition-opacity"
+          >
+            <Avatar
+              name={
+                viewingMember.user?.profile?.displayName ||
+                viewingMember.user?.email?.split('@')[0] ||
+                t.auth.member
+              }
+              src={viewingMember.user?.profile?.avatarUrl}
+              size={76}
+            />
+          </button>
+          <div>
+            <h3 className="text-lg font-bold text-circle-charcoal dark:text-circle-dark-text">
+              {viewingMember.user?.profile?.displayName ||
+                viewingMember.user?.email?.split('@')[0] ||
+                t.auth.member}
+            </h3>
+            {viewingMember.user?.profile?.handle && (
+              <p className="text-xs font-semibold text-circle-sage mt-1">
+                @{viewingMember.user.profile.handle}
+              </p>
+            )}
+          </div>
+          {viewingMember.user?.profile?.bio && (
+            <p className="text-xs text-circle-charcoal dark:text-circle-dark-text leading-relaxed">
+              {viewingMember.user.profile.bio}
+            </p>
+          )}
+        </div>
+      </div>
+    )}
+    {previewMemberAvatar && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={previewMemberAvatar.name}
+        className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4"
+        onClick={() => setPreviewMemberAvatar(null)}
+      >
+        <img
+          src={previewMemberAvatar.url}
+          alt={previewMemberAvatar.name}
+          loading="lazy"
+          decoding="async"
+          className="max-h-[85vh] max-w-[90vw] rounded-xl object-contain"
+        />
+      </div>
+    )}
+    {previewCircleAvatarOpen && activeCircle.avatarUrl && (
+      <MediaPreviewModal
+        isOpen={previewCircleAvatarOpen}
+        url={activeCircle.avatarUrl}
+        fileName={`${activeCircle.name || 'circle-avatar'}.jpg`}
+        mediaKind="image"
+        senderName={activeCircle.name}
+        senderAvatar={activeCircle.avatarUrl}
+        sentAt={circleDetail?.updatedAt || activeCircle.updatedAt || activeCircle.createdAt}
+        onClose={() => {
+          setPreviewCircleAvatarOpen(false);
+          setPreviewCircleMenuOpen(false);
+        }}
+        afterDownloadActions={
+          <div ref={previewCircleMenuRef} className="relative">
+            <button
+              type="button"
+              aria-label={t.collab.moreOptions}
+              aria-expanded={previewCircleMenuOpen}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => setPreviewCircleMenuOpen((prev) => !prev)}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer"
+            >
+              <MoreVertical className="h-5 w-5" />
+            </button>
+            {previewCircleMenuOpen && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl backdrop-blur-2xl py-1.5 z-40 flex flex-col text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text animate-in fade-in zoom-in-95 duration-150"
+              >
+                <button
+                  type="button"
+                  disabled={updateCircleMutation.isPending}
+                  onClick={async () => {
+                    try {
+                      await updateCircleMutation.mutateAsync({ avatarUrl: '' });
+                      setFormAvatar('');
+                      setPreviewCircleMenuOpen(false);
+                      setPreviewCircleAvatarOpen(false);
+                      setSuccessMessage(t.auth.avatarRemovedSuccess);
+                      setTimeout(() => {
+                        setSuccessMessage(null);
+                      }, 2000);
+                    } catch (err: any) {
+                      setPreviewCircleMenuOpen(false);
+                      setPreviewCircleAvatarOpen(false);
+                      setErrorMessage(err?.message || t.common.unknownError);
+                    }
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 text-circle-danger dark:text-circle-dark-danger text-left transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4 text-circle-danger shrink-0" />
+                  <span>{t.auth.removeAvatar}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        }
+      />
+    )}
     </>
   );
 };

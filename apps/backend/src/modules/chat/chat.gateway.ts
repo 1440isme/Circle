@@ -527,6 +527,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     }
   }
 
+  broadcastWheelsUpdated(
+    circleId: string,
+    payload?: { circleId: string; wheelId?: string; action?: string },
+  ) {
+    if (this.server) {
+      this.server.to('circle:' + circleId).emit('circle:wheels-updated', payload || { circleId });
+    }
+  }
+
   broadcastLiveWheel(circleId: string, payload: any) {
     if (this.server) {
       this.server.to('circle:' + circleId).emit('circle:live-wheel:started', payload);
@@ -571,6 +580,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
   broadcastCalendarEventRsvp(circleId: string, payload: any) {
     if (this.server) {
       this.server.to(`circle:${circleId}`).emit('circle:calendar-event-rsvp-updated', payload);
+    }
+  }
+
+  broadcastCalendarEventChanged(
+    circleId: string,
+    payload: { eventId: string; circleId: string; action: 'CREATED' | 'UPDATED' | 'CANCELLED' | 'DELETED' },
+  ) {
+    if (this.server) {
+      this.server.to(`circle:${circleId}`).emit('circle:calendar-event-updated', payload);
     }
   }
 

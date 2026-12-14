@@ -549,7 +549,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     <div className="relative isolate z-0 flex-1 flex flex-col h-full bg-white dark:bg-circle-dark-bg overflow-hidden">
       {/* Floating Controls Bar — trapped inside isolate z-0 above Leaflet (z-400) and strictly below page modals (z-50) */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-[450] flex flex-col items-center gap-2 px-4 md:px-6">
-        <div className="w-full flex items-center justify-between gap-2">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2">
           {/* Left: Active broadcasting or Meeting Point Info */}
           <div className="flex items-center gap-2">
             {activeLocations.length > 0 && (
@@ -590,9 +590,10 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
           </div>
 
           {/* Right: Floating Pill Buttons */}
-          <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 ml-auto max-w-full">
             {/* Set Meeting Point Button */}
             <Pill
+              title={meetingPoint ? t.collab.editMeetingPoint : t.collab.setMeetingPoint}
               onClick={() => {
                 setMeetingPointTitle(meetingPoint?.title || '');
                 setMeetingPointAddress(meetingPoint?.address || '');
@@ -602,7 +603,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
               }}
             >
               <Flag className="w-3.5 h-3.5 text-circle-primary dark:text-circle-dark-primary" />
-              <span className="hidden sm:inline">
+              <span className="hidden xl:inline">
                 {meetingPoint ? t.collab.editMeetingPoint : t.collab.setMeetingPoint}
               </span>
             </Pill>
@@ -732,6 +733,9 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
       {/* Modal: Set Meeting Point — portaled to body at z-50 so it sits cleanly above the isolated map stacking context */}
       {isMeetingPointModalOpen && typeof document !== 'undefined' && createPortal(
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={meetingPoint ? t.collab.editMeetingPoint : t.collab.setMeetingPoint}
           onClick={(e) => e.target === e.currentTarget && setIsMeetingPointModalOpen(false)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
         >

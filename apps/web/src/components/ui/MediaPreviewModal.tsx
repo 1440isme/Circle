@@ -256,7 +256,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/88 backdrop-blur-sm p-4 sm:p-6 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/88 backdrop-blur-sm p-4 sm:p-6 animate-in fade-in duration-150"
       onClick={onClose}
     >
       {/* Top Bar: Custom headerContent or Sender Avatar + Name + Time/Date (2 rows) + Actions + Download + Close */}
@@ -371,7 +371,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
           <img
             src={url}
             alt={fileName || 'Attachment'}
-            className="max-h-[82vh] max-w-full object-contain rounded-2xl shadow-2xl select-none"
+            className="max-h-[82vh] max-w-full min-h-[320px] sm:min-h-[420px] object-contain rounded-2xl shadow-2xl select-none"
           />
         )}
 

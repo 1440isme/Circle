@@ -82,7 +82,12 @@ import {
   PRESET_COLUMNS,
   ColumnPreset,
   PlanningTemplateType,
-  SheetColumnType, getUiExt, getPlanningTemplate } from '@circle/shared';
+  SheetColumnType,
+  SELECTABLE_PLANNING_TEMPLATE_TYPES,
+  SHEET_COLUMN_TYPES,
+  getUiExt,
+  getPlanningTemplate,
+} from '@circle/shared';
 
 interface CirclePlanningViewProps {
   circleId: string;
@@ -611,7 +616,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
   // Modals & form state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] = useState<PlanningTemplateType>('expense');
+  const [selectedTemplate, setSelectedTemplate] = useState<PlanningTemplateType>('custom');
   const [draftColumns, setDraftColumns] = useState<Array<{ title: string; type: SheetColumnType }>>([]);
   const [columnsDirty, setColumnsDirty] = useState(false);
   const [newSheetTitle, setNewSheetTitle] = useState('');
@@ -640,6 +645,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
   // Cell editing state
   const [editingCellId, setEditingCellId] = useState<string | null>(null);
+  const focusedCellIdRef = useRef<string | null>(null);
   const [cellDraftValue, setCellDraftValue] = useState<string>('');
   const cellDraftValueRef = useRef<string>('');
   cellDraftValueRef.current = cellDraftValue;
@@ -857,10 +863,11 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
   };
 
   useEffect(() => {
+    if (!isCreateModalOpen) return;
     const tpl = getPlanningTemplate(selectedTemplate, locale === 'en' ? 'en' : 'vi');
     setDraftColumns(tpl.columns.map((col) => ({ title: col.columnTitle, type: col.columnType })));
     setColumnsDirty(false);
-  }, [selectedTemplate, locale]);
+  }, [isCreateModalOpen, selectedTemplate, locale]);
 
   const handleCreateSheet = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1278,44 +1285,41 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
       ? t.collab.expenseNameColumn
       : col.columnTitle;
 
-  // Template cards definition
-  const templateCards: Array<{
-    type: PlanningTemplateType;
-    title: string;
-    desc: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }> = [
+  // Template cards definition (ordered by SELECTABLE_PLANNING_TEMPLATE_TYPES)
+  const templateCardMeta: Record<
+    (typeof SELECTABLE_PLANNING_TEMPLATE_TYPES)[number],
     {
-      type: 'expense',
+      title: string;
+      desc: string;
+      icon: React.ComponentType<{ className?: string }>;
+    }
+  > = {
+    expense: {
       title: t.collab.templateExpenseTitle,
       desc: t.collab.templateExpenseDesc,
       icon: Wallet,
     },
-    {
-      type: 'task',
+    task: {
       title: t.collab.templateTaskTitle,
       desc: t.collab.templateTaskDesc,
       icon: ListTodo,
     },
-    {
-      type: 'trip',
+    trip: {
       title: t.collab.templateTripTitle,
       desc: t.collab.templateTripDesc,
       icon: MapPin,
     },
-    {
-      type: 'packing',
+    packing: {
       title: t.collab.templatePackingTitle,
       desc: t.collab.templatePackingDesc,
       icon: Luggage,
     },
-    {
-      type: 'custom',
-      title: t.collab.templateCustomTitle,
-      desc: t.collab.templateCustomDesc,
-      icon: Sparkles,
-    },
-  ];
+  };
+
+  const templateCards = SELECTABLE_PLANNING_TEMPLATE_TYPES.map((type) => ({
+    type,
+    ...templateCardMeta[type],
+  }));
 
   // Helper for preset icons
   const getPresetIcon = (iconName: string) => {
@@ -1679,7 +1683,11 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                               return (
                                 <td
                                   key={col.id}
-                                  className="px-3 py-2 text-sm border-r border-circle-hairline dark:border-circle-dark-border relative group/cell"
+                                  className={`px-3 py-2 text-sm border-r border-circle-hairline dark:border-circle-dark-border relative group/cell align-top transition-colors ${
+                                    isEditing
+                                      ? 'ring-2 ring-inset ring-circle-primary bg-circle-primary/[0.05] dark:bg-circle-dark-primary/[0.08]'
+                                      : ''
+                                  }`}
                                   onClick={() => {
                                     if (!cell || isMemberCol) return;
                                     if (colType === 'checkbox') {
@@ -1752,19 +1760,75 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                     </div>
                                   ) : isEditing ? (
                                     /* Inline Text / Currency Edit with Auto-save on blur / debounced change */
-                                    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                                      <input
-                                        type={colType === 'currency' ? 'number' : 'text'}
-                                        value={cellDraftValue}
-                                        onChange={(e) => handleCellChange(cell.id, e.target.value)}
-                                        onBlur={() => handleCellBlur(cell.id)}
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Enter') handleCellBlur(cell.id);
-                                          if (e.key === 'Escape') setEditingCellId(null);
-                                        }}
-                                        autoFocus
-                                        className="w-full px-2 py-1 text-sm rounded border border-circle-primary bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text outline-none focus:ring-1 focus:ring-circle-primary shadow-inner"
-                                      />
+                                    <div className="min-h-[28px]" onClick={(e) => e.stopPropagation()}>
+                                      {colType === 'currency' ? (
+                                        <input
+                                          type="number"
+                                          value={cellDraftValue}
+                                          ref={(el) => {
+                                            if (el && focusedCellIdRef.current !== cell.id) {
+                                              focusedCellIdRef.current = cell.id;
+                                              const len = el.value.length;
+                                              try { el.setSelectionRange(len, len); } catch {}
+                                            }
+                                          }}
+                                          onChange={(e) => handleCellChange(cell.id, e.target.value)}
+                                          onBlur={() => {
+                                            focusedCellIdRef.current = null;
+                                            handleCellBlur(cell.id);
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                              focusedCellIdRef.current = null;
+                                              handleCellBlur(cell.id);
+                                            }
+                                            if (e.key === 'Escape') {
+                                              focusedCellIdRef.current = null;
+                                              setEditingCellId(null);
+                                            }
+                                          }}
+                                          autoFocus
+                                          className="block w-full p-0 m-0 border-0 bg-transparent text-sm leading-relaxed font-semibold font-mono tabular-nums text-circle-charcoal dark:text-circle-dark-text outline-none"
+                                        />
+                                      ) : (
+                                        <textarea
+                                          rows={1}
+                                          value={cellDraftValue}
+                                          ref={(el) => {
+                                            if (el) {
+                                              el.style.height = 'auto';
+                                              el.style.height = `${el.scrollHeight}px`;
+                                              if (focusedCellIdRef.current !== cell.id) {
+                                                focusedCellIdRef.current = cell.id;
+                                                const len = el.value.length;
+                                                el.setSelectionRange(len, len);
+                                              }
+                                            }
+                                          }}
+                                          onChange={(e) => {
+                                            e.currentTarget.style.height = 'auto';
+                                            e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
+                                            handleCellChange(cell.id, e.target.value);
+                                          }}
+                                          onBlur={() => {
+                                            focusedCellIdRef.current = null;
+                                            handleCellBlur(cell.id);
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter' && !e.shiftKey) {
+                                              e.preventDefault();
+                                              focusedCellIdRef.current = null;
+                                              handleCellBlur(cell.id);
+                                            }
+                                            if (e.key === 'Escape') {
+                                              focusedCellIdRef.current = null;
+                                              setEditingCellId(null);
+                                            }
+                                          }}
+                                          autoFocus
+                                          className="block w-full p-0 m-0 border-0 bg-transparent text-sm leading-relaxed font-normal text-circle-charcoal dark:text-circle-dark-text outline-none resize-none overflow-hidden whitespace-pre-wrap break-words"
+                                        />
+                                      )}
                                     </div>
                                   ) : colType === 'checkbox' ? (
                                     /* Checkbox toggle */
@@ -1807,10 +1871,10 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                       </span>
                                     </div>
                                   ) : (
-                                    /* Plain text / date */
-                                    <div className="flex items-center justify-between min-h-[28px] cursor-pointer">
+                                    /* Plain text */
+                                    <div className="min-h-[28px] cursor-pointer">
                                       <span
-                                        className={`text-sm ${
+                                        className={`block w-full text-sm leading-relaxed whitespace-pre-wrap break-words ${
                                           cell?.cellValue
                                             ? 'text-circle-charcoal dark:text-circle-dark-text font-normal'
                                             : 'text-circle-slate/40 dark:text-circle-dark-muted/40 italic text-xs'
@@ -1821,7 +1885,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
                                       {cell?.lastEditedBy && (
                                         <div
-                                          className="opacity-0 group-hover/cell:opacity-100 transition-opacity flex items-center gap-1 text-[10px] text-circle-slate dark:text-circle-dark-muted bg-circle-wash dark:bg-circle-dark-hover px-1.5 py-0.5 rounded-full ml-1"
+                                          className="pointer-events-none absolute right-2 top-1.5 opacity-0 group-hover/cell:opacity-100 transition-opacity flex items-center gap-1 text-[10px] text-circle-slate dark:text-circle-dark-muted bg-circle-wash/95 dark:bg-circle-dark-hover/95 px-1.5 py-0.5 rounded-full shadow-xs"
                                           title={`${t.collab.editCellHint} (${
                                             cell.lastEditedBy.user?.profile?.displayName ||
                                             t.collab.memberDefault
@@ -2041,7 +2105,6 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     <option value="currency">Số tiền (VND Currency)</option>
                     <option value="checkbox">Hộp kiểm (Checkbox)</option>
                     <option value="status">Trạng thái (Status)</option>
-                    <option value="date">Ngày tháng (Date)</option>
                   </select>
                 </div>
 
@@ -2128,7 +2191,6 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     <option value="currency">Số tiền (VND Currency)</option>
                     <option value="checkbox">Hộp kiểm (Checkbox)</option>
                     <option value="status">Trạng thái (Status)</option>
-                    <option value="date">Ngày tháng (Date)</option>
                   </select>
                 </div>
 
@@ -2200,7 +2262,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
             onClick={() => {
               setModalError(null);
               setNewSheetTitle('');
-              setSelectedTemplate('expense');
+              setSelectedTemplate('custom');
               setIsCreateModalOpen(true);
             }}
           >
@@ -2242,7 +2304,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
               onClick={() => {
                 setModalError(null);
                 setNewSheetTitle('');
-                setSelectedTemplate('expense');
+                setSelectedTemplate('custom');
                 setIsCreateModalOpen(true);
               }}
               className="inline-flex items-center gap-1.5 px-5 h-9 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal text-xs sm:text-sm font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
@@ -2330,28 +2392,50 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
       {/* Modal: Create Sheet with Template Picker */}
       {isCreateModalOpen && (
         <div
-          onClick={(e) => e.target === e.currentTarget && setIsCreateModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
+          onClick={(e) => e.target === e.currentTarget && !createSheetMutation.isPending && setIsCreateModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
         >
-          <div className="glass-sheet rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-lg font-bold text-circle-charcoal dark:text-circle-dark-text">
-                {t.collab.createSheet}
-              </h3>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="relative w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline mb-4 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <FileSpreadsheet className="w-5 h-5 text-circle-sage dark:text-circle-primary shrink-0" />
+                <div>
+                  <h3 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
+                    {t.collab.createSheet}
+                  </h3>
+                  <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted">
+                    {t.collab.selectTemplate}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="p-1 text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white"
+                disabled={createSheetMutation.isPending}
+                className="p-1 rounded-lg text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors cursor-pointer"
                 aria-label={t.common.close}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-circle-slate dark:text-circle-dark-muted mb-4">
-              {t.collab.selectTemplate}
-            </p>
 
-            <form onSubmit={handleCreateSheet} className="space-y-4">
+            {modalError && (
+              <div className="mb-3 flex items-center gap-1.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 px-3 py-2 text-xs font-medium text-circle-danger dark:text-circle-dark-danger shrink-0">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
+            <form
+              id="create-planning-sheet-form"
+              onSubmit={handleCreateSheet}
+              className="flex flex-col flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-3.5 pr-1 pb-2"
+            >
               {/* Template Picker Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {templateCards.map((card) => {
@@ -2362,7 +2446,15 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                       key={card.type}
                       type="button"
                       onClick={() => {
+                        if (modalError) setModalError(null);
                         const currentTitle = newSheetTitle.trim();
+                        if (isSelected) {
+                          setSelectedTemplate('custom');
+                          if (currentTitle === getTemplateDefaultTitle(card.type)) {
+                            setNewSheetTitle('');
+                          }
+                          return;
+                        }
                         setSelectedTemplate(card.type);
                         if (
                           !currentTitle ||
@@ -2371,7 +2463,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                           setNewSheetTitle(getTemplateDefaultTitle(card.type));
                         }
                       }}
-                      className={`p-3 rounded-xl border text-left transition-all active:scale-98 flex items-start gap-2.5 ${
+                      className={`p-3 rounded-xl border text-left transition-all active:scale-98 flex items-start gap-2.5 cursor-pointer ${
                         isSelected
                           ? 'border-circle-primary bg-circle-primary/10 shadow-xs'
                           : 'border-circle-hairline dark:border-circle-dark-border hover:bg-circle-wash dark:hover:bg-circle-dark-hover'
@@ -2397,38 +2489,46 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                 })}
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
-                  {t.collab.sheetTitlePlaceholder}
-                </label>
+              {/* Group 1: Sheet Title */}
+              <div className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 overflow-hidden">
                 <input
                   type="text"
                   value={newSheetTitle}
-                  onChange={(e) => setNewSheetTitle(e.target.value)}
-                  placeholder={getTemplateDefaultTitle(selectedTemplate) || t.collab.sheetTitlePlaceholder}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
+                  onChange={(e) => {
+                    if (modalError) setModalError(null);
+                    setNewSheetTitle(e.target.value);
+                  }}
+                  placeholder={
+                    selectedTemplate === 'custom'
+                      ? t.collab.sheetTitlePlaceholder
+                      : getTemplateDefaultTitle(selectedTemplate) || t.collab.sheetTitlePlaceholder
+                  }
+                  className="w-full px-3.5 py-3 bg-transparent text-circle-charcoal dark:text-circle-dark-text text-sm font-medium placeholder:text-circle-slate/60 outline-none"
                 />
               </div>
 
-              {/* Column builder: name + data type per column, reorderable (issue #246) */}
-              <div>
-                <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
-                  {t.collab.createSheetColumnsLabel}
-                </label>
-                <div className="space-y-2">
+              {/* Group 2: Column builder */}
+              <div className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 divide-y divide-circle-hairline dark:divide-circle-dark-hairline overflow-hidden">
+                <div className="px-3.5 py-2">
+                  <span className="text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted">
+                    {t.collab.createSheetColumnsLabel}
+                  </span>
+                </div>
+                <div className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline">
                   {draftColumns.map((col, idx) => (
-                    <div key={idx} className="flex items-center gap-1.5">
+                    <div key={idx} className="flex items-center gap-1.5 pr-2">
                       <input
                         type="text"
                         value={col.title}
                         placeholder={t.collab.columnNamePlaceholder}
                         onChange={(e) => {
+                          if (modalError) setModalError(null);
                           setColumnsDirty(true);
                           setDraftColumns((prev) =>
                             prev.map((c, i) => (i === idx ? { ...c, title: e.target.value } : c)),
                           );
                         }}
-                        className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
+                        className="flex-1 min-w-0 px-3.5 py-2.5 bg-transparent text-circle-charcoal dark:text-circle-dark-text text-xs placeholder:text-circle-slate/60 outline-none"
                       />
                       <select
                         value={col.type}
@@ -2441,14 +2541,22 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                             ),
                           );
                         }}
-                        className="px-2 py-2 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
+                        className="px-2 py-1 rounded-lg border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-xs outline-none focus:border-circle-primary"
                       >
-                        <option value="text">{t.collab.columnTypeText}</option>
-                        <option value="member">{t.collab.columnTypeMember}</option>
-                        <option value="currency">{t.collab.columnTypeCurrency}</option>
-                        <option value="checkbox">{t.collab.columnTypeCheckbox}</option>
-                        <option value="status">{t.collab.columnTypeStatus}</option>
-                        <option value="date">{t.collab.columnTypeDate}</option>
+                        {SHEET_COLUMN_TYPES.map((typeValue) => {
+                          const labelMap: Record<SheetColumnType, string> = {
+                            text: t.collab.columnTypeText,
+                            member: t.collab.columnTypeMember,
+                            currency: t.collab.columnTypeCurrency,
+                            checkbox: t.collab.columnTypeCheckbox,
+                            status: t.collab.columnTypeStatus,
+                          };
+                          return (
+                            <option key={typeValue} value={typeValue}>
+                              {labelMap[typeValue]}
+                            </option>
+                          );
+                        })}
                       </select>
                       <button
                         type="button"
@@ -2462,7 +2570,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                             return next;
                           });
                         }}
-                        className="p-1.5 text-circle-slate dark:text-circle-dark-muted disabled:opacity-30"
+                        className="p-1 text-circle-slate dark:text-circle-dark-muted disabled:opacity-30 cursor-pointer"
                       >
                         <ChevronUp className="w-4 h-4" />
                       </button>
@@ -2478,7 +2586,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                             return next;
                           });
                         }}
-                        className="p-1.5 text-circle-slate dark:text-circle-dark-muted disabled:opacity-30"
+                        className="p-1 text-circle-slate dark:text-circle-dark-muted disabled:opacity-30 cursor-pointer"
                       >
                         <ChevronDown className="w-4 h-4" />
                       </button>
@@ -2490,7 +2598,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                           setColumnsDirty(true);
                           setDraftColumns((prev) => prev.filter((_, i) => i !== idx));
                         }}
-                        className="p-1.5 text-circle-slate hover:text-circle-danger dark:text-circle-dark-muted disabled:opacity-30"
+                        className="p-1 text-circle-slate hover:text-circle-danger dark:text-circle-dark-muted disabled:opacity-30 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -2503,36 +2611,32 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                     setColumnsDirty(true);
                     setDraftColumns((prev) => [...prev, { title: '', type: 'text' as SheetColumnType }]);
                   }}
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-circle-sage dark:text-circle-dark-primary"
+                  className="w-full px-3.5 py-2.5 text-xs font-bold text-circle-sage dark:text-circle-dark-primary hover:bg-circle-wash/60 dark:hover:bg-circle-dark-wash/60 flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> {t.collab.addColumnDraft}
                 </button>
               </div>
-
-              {modalError && (
-                <div className="flex items-center gap-1.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 px-3 py-2 text-xs text-circle-danger dark:text-circle-dark-danger">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>{modalError}</span>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-hover rounded-full transition-all active:scale-95 cursor-pointer"
-                >
-                  {t.common.cancel}
-                </button>
-                <button
-                  type="submit"
-                  disabled={createSheetMutation.isPending}
-                  className="px-5 h-9 text-xs sm:text-sm font-bold bg-circle-primary hover:bg-circle-sage text-circle-charcoal rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-                >
-                  {createSheetMutation.isPending ? t.common.loading : t.collab.createSheet}
-                </button>
-              </div>
             </form>
+
+            {/* Footer */}
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline mt-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(false)}
+                disabled={createSheetMutation.isPending}
+                className="px-4 h-9 text-xs sm:text-sm font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-black/[0.04] dark:hover:bg-white/[0.06] rounded-full transition-all active:scale-95 cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="submit"
+                form="create-planning-sheet-form"
+                disabled={createSheetMutation.isPending}
+                className="px-5 h-9 text-xs sm:text-sm font-semibold bg-circle-primary hover:bg-circle-sage text-circle-charcoal rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+              >
+                {createSheetMutation.isPending ? t.common.loading : t.common.create}
+              </button>
+            </div>
           </div>
         </div>
       )}

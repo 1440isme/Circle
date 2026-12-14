@@ -1,9 +1,15 @@
-import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Modal, ScrollView, Image } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Text } from '../ui/UserTypography';
-import { X } from 'lucide-react-native';
+import { Vote } from 'lucide-react-native';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
+import {
+  MobileReactionListModal,
+  MobileSheetFilterTab,
+  MobileSheetMemberItem,
+} from '../ui/MobileReactionListModal';
 import type { GroupPollEntity, PollOptionEntity, PollVoteEntity } from '@circle/types';
 
 /** Identity helpers shared by the avatar stack and the voters sheet (issue #244). */
@@ -82,62 +88,93 @@ export const MobilePollVoterStack: React.FC<{
   );
 };
 
-/** Voters sheet: every option with the members who picked it (issue #244). */
+/** Voters sheet: reuses MobileReactionListModal layout and animation (issue #244). */
 export const MobilePollVotersSheet: React.FC<{
   poll: GroupPollEntity | null;
   onClose: () => void;
 }> = ({ poll, onClose }) => {
   const { t } = useLanguageStore();
-  const { colors } = useThemeStore();
-  if (!poll || poll.isAnonymous) return null;
+  const { colors, resolvedTheme } = useThemeStore();
+  const isDark = resolvedTheme === 'dark';
+  const { data: circleMembers = [] } = useCircleMembersQuery(
+    poll && !poll.isAnonymous ? poll.circleId : null,
+  );
+
+  const { filterTabs, customItems } = useMemo(() => {
+    if (!poll || poll.isAnonymous) {
+      return { filterTabs: [] as MobileSheetFilterTab[], customItems: [] as MobileSheetMemberItem[] };
+    }
+    const tabs: MobileSheetFilterTab[] = [];
+    const items: MobileSheetMemberItem[] = [];
+    const votedIds = new Set<string>();
+
+    for (const option of poll.options || []) {
+      const votes = option.votes || [];
+      tabs.push({
+        key: option.id,
+        label: option.optionText,
+        count: votes.length,
+      });
+      for (const vote of votes) {
+        if (vote.memberId) votedIds.add(vote.memberId);
+        if (vote.member?.id) votedIds.add(vote.member.id);
+        if (vote.member?.userId) votedIds.add(vote.member.userId);
+        items.push({
+          id: `${option.id}-${vote.id}`,
+          tabKey: option.id,
+          name: getPollVoterName(vote, t.collab.memberDefault),
+          avatarUrl: getPollVoterAvatar(vote),
+          badgeLabel: option.optionText,
+        });
+      }
+    }
+
+    const unvotedMembers = (Array.isArray(circleMembers) ? circleMembers : []).filter((m: any) => {
+      const ids = [m?.id, m?.userId, m?.user?.id].filter(Boolean);
+      return ids.length > 0 && !ids.some((id) => votedIds.has(id));
+    });
+
+    tabs.push({
+      key: '__unvoted__',
+      label: t.collab.pollNotVotedYet,
+      count: unvotedMembers.length,
+      emptyMessage: t.collab.pollAllMembersVoted,
+    });
+
+    for (const member of unvotedMembers) {
+      const displayName =
+        member?.user?.profile?.displayName ||
+        member?.nickname ||
+        member?.user?.email?.split('@')[0] ||
+        t.collab.memberDefault;
+      const avatarUrl = member?.user?.profile?.avatarUrl || null;
+      items.push({
+        id: `unvoted-${member?.id || member?.userId}`,
+        tabKey: '__unvoted__',
+        name: displayName,
+        avatarUrl,
+        badgeLabel: t.collab.pollNotVotedYet,
+        includeInAll: false,
+      });
+    }
+
+    return { filterTabs: tabs, customItems: items };
+  }, [poll, circleMembers, t.collab.memberDefault, t.collab.pollNotVotedYet]);
+
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <TouchableOpacity style={styles.overlayTouch} activeOpacity={1} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
-          <View style={styles.sheetHeader}>
-            <Text style={[styles.sheetTitle, { color: colors.text }]}>
-              {t.collab.pollVotersTitle}
-            </Text>
-            <TouchableOpacity onPress={onClose} accessibilityLabel={t.common.close} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <X size={18} color={colors.subtle} />
-            </TouchableOpacity>
-          </View>
-          <Text style={[styles.sheetQuestion, { color: colors.subtle }]} numberOfLines={2}>
-            {poll.question}
-          </Text>
-          <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
-            {poll.options.map((option) => {
-              const votes = option.votes || [];
-              return (
-                <View key={option.id} style={styles.optionGroup}>
-                  <View style={styles.optionHeader}>
-                    <Text style={[styles.optionTitle, { color: colors.text }]}>{option.optionText}</Text>
-                    <Text style={[styles.optionCount, { color: colors.subtle }]}>
-                      {t.collab.pollTotalVotes.replace('{count}', String(votes.length))}
-                    </Text>
-                  </View>
-                  {votes.length === 0 ? (
-                    <Text style={[styles.noVoters, { color: colors.subtle }]}>
-                      {t.collab.pollNoVoters}
-                    </Text>
-                  ) : (
-                    votes.map((vote) => (
-                      <View key={vote.id} style={styles.voterRow}>
-                        <VoterAvatar vote={vote} fallback={t.collab.memberDefault} size={26} />
-                        <Text style={[styles.voterName, { color: colors.text }]}>
-                          {getPollVoterName(vote, t.collab.memberDefault)}
-                        </Text>
-                      </View>
-                    ))
-                  )}
-                </View>
-              );
-            })}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    <MobileReactionListModal
+      visible={Boolean(poll && !poll.isAnonymous)}
+      onClose={onClose}
+      title={t.collab.pollVotersTitle}
+      subtitle={poll?.question}
+      headerIcon={<Vote size={16} color={colors.primary} />}
+      filterTabs={filterTabs}
+      customItems={customItems}
+      emptyMessage={t.collab.pollNoVoters}
+      colors={colors}
+      t={t}
+      isDark={isDark}
+    />
   );
 };
 
@@ -151,23 +188,4 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   stackExtra: { fontSize: 10, fontWeight: '700', opacity: 0.8 },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-  overlayTouch: { flex: 1 },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    maxHeight: '80%',
-  },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sheetTitle: { fontSize: 15, fontWeight: '800' },
-  sheetQuestion: { fontSize: 12, marginTop: 4, marginBottom: 12 },
-  sheetScroll: { flexGrow: 0 },
-  optionGroup: { marginBottom: 16 },
-  optionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  optionTitle: { fontSize: 13, fontWeight: '700', flex: 1, paddingRight: 8 },
-  optionCount: { fontSize: 11, fontWeight: '600' },
-  noVoters: { fontSize: 11, fontStyle: 'italic' },
-  voterRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
-  voterName: { fontSize: 13 },
 });

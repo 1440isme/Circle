@@ -1262,7 +1262,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                   <MomentVideoPlayer uri={displayMain} style={styles.detailMainImage} />
                 ) : (
                   <RNImage
-                    source={{ uri: displayMain }}
+                    source={{ uri: displayMain, cache: 'force-cache' }}
                     style={styles.detailMainImage}
                     resizeMode="cover"
                   />
@@ -1276,7 +1276,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                     style={styles.detailPipWindow}
                   >
                     <RNImage
-                      source={{ uri: displayPip }}
+                      source={{ uri: displayPip, cache: 'force-cache' }}
                       style={styles.detailPipImage}
                       resizeMode="cover"
                     />

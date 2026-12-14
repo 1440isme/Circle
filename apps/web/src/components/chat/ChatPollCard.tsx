@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Vote, Check, Clock, CheckCircle2, Lock, ChevronDown, ChevronUp } from 'lucide-react';
+import { Vote, Check, Clock, CheckCircle2, Lock, ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
-import { usePollDetailQuery, useVotePollMutation, TOOLS_KEYS } from '../../hooks/use-circle-tools';
+import { usePollDetailQuery, useVotePollMutation, useAddPollOptionMutation, TOOLS_KEYS } from '../../hooks/use-circle-tools';
 import { playReactionPopSound } from '../../utils/sound-effects';
 import { getSocket } from '../../lib/socket';
 import { ApiError } from '../../lib/api';
@@ -97,6 +97,30 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
   const [voteError, setVoteError] = useState(false);
   const [showVoters, setShowVoters] = useState(false);
+  const [isAddingOption, setIsAddingOption] = useState(false);
+  const [newOptionText, setNewOptionText] = useState('');
+  const [addOptionError, setAddOptionError] = useState<string | null>(null);
+  const addOptionMutation = useAddPollOptionMutation(circleId);
+
+  const handleAddOption = async () => {
+    const trimmed = newOptionText.trim();
+    if (!trimmed) {
+      setAddOptionError(t.collab.pollNewOptionPlaceholder);
+      return;
+    }
+    if (options.some((opt) => opt.optionText.trim().toLowerCase() === trimmed.toLowerCase())) {
+      setAddOptionError(t.collab.pollOptionDuplicate);
+      return;
+    }
+    setAddOptionError(null);
+    try {
+      await addOptionMutation.mutateAsync({ pollId, input: { optionText: trimmed } });
+      setNewOptionText('');
+      setIsAddingOption(false);
+    } catch (err) {
+      setAddOptionError(err instanceof Error ? err.message : t.collab.pollUpdateError);
+    }
+  };
 
   useEffect(() => {
     if (!poll?.options || poll.isAnonymous) return;
@@ -319,7 +343,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                 }`}
               />
 
-              <div className="relative z-10 flex items-center gap-2 truncate">
+              <div className="relative z-10 flex items-center gap-2 min-w-0 flex-1">
                 <div
                   className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                     isSelected
@@ -336,20 +360,111 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                 <span className="truncate">{option.optionText}</span>
               </div>
 
-              <PollVoterStack
-                option={option}
-                isAnonymous={poll?.isAnonymous}
-                onPress={() => setShowVoters(true)}
-              />
+              <div className="relative z-10 flex items-center gap-2 shrink-0 ml-auto">
+                <PollVoterStack
+                  option={option}
+                  isAnonymous={poll?.isAnonymous}
+                  onPress={() => setShowVoters(true)}
+                />
 
-              <div className="relative z-10 flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80">
-                <span>{percentage}%</span>
-                <span className="text-[10px]">({voteCount})</span>
+                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80">
+                  <span>{percentage}%</span>
+                  <span className="text-[10px]">({voteCount})</span>
+                </div>
               </div>
             </button>
           );
         })}
       </div>
+
+      {canVote && !isError && options.length < 10 && (
+        isAddingOption ? (
+          <div className="space-y-1.5 pt-0.5">
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={newOptionText}
+                onChange={(e) => {
+                  setNewOptionText(e.target.value);
+                  if (addOptionError) setAddOptionError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleAddOption();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setIsAddingOption(false);
+                    setNewOptionText('');
+                    setAddOptionError(null);
+                  }
+                }}
+                maxLength={200}
+                placeholder={t.collab.pollNewOptionPlaceholder}
+                autoFocus
+                className={`min-w-0 flex-1 h-9 rounded-xl border px-3 text-xs focus:outline-none focus:ring-1 ${
+                  isSenderMe
+                    ? 'border-white/30 bg-white/15 text-current placeholder:text-current/60 focus:ring-white/50'
+                    : 'border-circle-hairline dark:border-circle-dark-hairline bg-white/80 dark:bg-circle-dark-surface/80 text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 dark:placeholder:text-circle-dark-muted/60 focus:ring-circle-primary'
+                }`}
+              />
+              <button
+                type="button"
+                disabled={addOptionMutation.isPending}
+                onClick={() => void handleAddOption()}
+                aria-label={t.common.save}
+                title={t.common.save}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors disabled:opacity-50 ${
+                  isSenderMe
+                    ? 'bg-white/25 hover:bg-white/35 text-current'
+                    : 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal'
+                }`}
+              >
+                <Check className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                disabled={addOptionMutation.isPending}
+                onClick={() => {
+                  setIsAddingOption(false);
+                  setNewOptionText('');
+                  setAddOptionError(null);
+                }}
+                aria-label={t.common.cancel}
+                title={t.common.cancel}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                  isSenderMe
+                    ? 'border-white/20 hover:bg-white/15 text-current'
+                    : 'border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted'
+                }`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {addOptionError && (
+              <p className={`text-[11px] font-medium ${isSenderMe ? 'text-current opacity-90' : 'text-circle-danger dark:text-circle-dark-danger'}`}>
+                {addOptionError}
+              </p>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setIsAddingOption(true);
+              setAddOptionError(null);
+            }}
+            className={`w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed py-2 px-3 text-xs font-medium transition-colors ${
+              isSenderMe
+                ? 'border-white/25 hover:border-white/45 hover:bg-white/10 text-current/90'
+                : 'border-circle-hairline dark:border-circle-dark-hairline hover:border-circle-primary/50 hover:bg-circle-wash/60 dark:hover:bg-circle-dark-wash/60 text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text'
+            }`}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{t.collab.addOption}</span>
+          </button>
+        )
+      )}
 
       {canVote && !isError && (
         <button type="button" disabled={!hasBallotChange || voteMutation.isPending} onClick={handleVote}
