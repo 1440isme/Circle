@@ -8,7 +8,7 @@ import {
   type QueryClient,
   InfiniteData,
 } from '@tanstack/react-query';
-import { markMessageRecalled, removeRecalledMedia } from '@circle/shared';
+import { markMessageRecalled, removeRecalledMedia, isHiddenChatEmbedMessage } from '@circle/shared';
 import { apiRequest } from '../lib/api';
 import {
   getSocket,
@@ -106,6 +106,7 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
 
     const handleNewMessage = (newMessage: MessageEntity) => {
       if (newMessage.channelId !== channelId) return;
+      if (isHiddenChatEmbedMessage(newMessage)) return;
 
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
         CHAT_KEYS.messages(channelId),
@@ -214,7 +215,7 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
           };
         },
       );
-      queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
     };
 
     const handleUnpin = (payload: { messageId: string }) => {
@@ -233,7 +234,7 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
           };
         },
       );
-      queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
     };
 
     const handleUserRead = (payload: {
@@ -678,7 +679,7 @@ export function usePinMessageMutation(channelId: string | null) {
           };
         },
       );
-      queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.pins(channelId) });
     },
   });
 }
@@ -711,6 +712,7 @@ export function useChannelTyping(channelId: string | null) {
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const typingTimeoutsRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
   const myTypingTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const lastTypingSentAtRef = useRef<number>(0);
 
   useEffect(() => {
     if (!channelId) return;
@@ -762,6 +764,11 @@ export function useChannelTyping(channelId: string | null) {
       socket.off('chat:user-typing', handleUserTyping);
       timeoutsMap.forEach((t) => clearTimeout(t));
       timeoutsMap.clear();
+      if (myTypingTimerRef.current) {
+        clearTimeout(myTypingTimerRef.current);
+        myTypingTimerRef.current = null;
+      }
+      lastTypingSentAtRef.current = 0;
     };
   }, [channelId]);
 
@@ -769,17 +776,27 @@ export function useChannelTyping(channelId: string | null) {
     (isTyping: boolean, userName?: string) => {
       if (!channelId) return;
 
-      sendTypingStatus(channelId, isTyping, userName);
-
       if (myTypingTimerRef.current) {
         clearTimeout(myTypingTimerRef.current);
+        myTypingTimerRef.current = null;
       }
 
       if (isTyping) {
+        const now = Date.now();
+        if (now - lastTypingSentAtRef.current >= 1500) {
+          sendTypingStatus(channelId, true, userName);
+          lastTypingSentAtRef.current = now;
+        }
         myTypingTimerRef.current = setTimeout(() => {
           sendTypingStatus(channelId, false, userName);
+          lastTypingSentAtRef.current = 0;
           myTypingTimerRef.current = null;
         }, 2500);
+      } else {
+        if (lastTypingSentAtRef.current > 0) {
+          sendTypingStatus(channelId, false, userName);
+          lastTypingSentAtRef.current = 0;
+        }
       }
     },
     [channelId],
@@ -982,7 +999,7 @@ export function useClearChatMutation(channelId: string) {
           pageParams: [undefined],
         }),
       );
-      queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
+      void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
     },
   });
 }

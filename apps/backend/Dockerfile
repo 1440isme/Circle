@@ -8,6 +8,7 @@ COPY packages/config/package.json packages/config/
 COPY packages/types/package.json packages/types/
 COPY packages/shared/package.json packages/shared/
 COPY apps/backend/package.json apps/backend/
+COPY scripts/patch-expo-dual-camera.mjs scripts/patch-expo-camera.mjs scripts/
 
 RUN npm ci --legacy-peer-deps
 

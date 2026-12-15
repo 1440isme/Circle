@@ -39,11 +39,10 @@ interface DecodedTokenPayload {
 }
 
 function base64Url(input: Buffer | string): string {
-  return Buffer.from(input)
+  return __stripEdgeChars(Buffer.from(input)
     .toString('base64')
     .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+    .replace(/\//g, '_'), '=');
 }
 
 export class PlayIntegrityVerifier {
@@ -140,4 +139,10 @@ export class PlayIntegrityVerifier {
       throw new Error('Play Integrity: token outside the freshness window');
     }
   }
+}
+
+function __stripEdgeChars(value: string, chars: string): string {
+  let e = value.length;
+  while (e > 0 && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(0, e);
 }

@@ -8,7 +8,6 @@ import { Bell, LogOut, User as UserIcon, Sliders, AtSign, Menu, Users, CheckCirc
 import { useAuth } from '../../context/AuthContext';
 import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';
-import { useThemeStore } from '../../stores/theme.store';
 import { EditProfileModal } from '../profile/EditProfileModal';
 import { NotificationCenterPopover } from '../notifications/NotificationCenterPopover';
 
@@ -283,7 +282,7 @@ export const Header: React.FC = () => {
               </Link>
               <Link
                 href="/register"
-                className="rounded-full bg-circle-charcoal dark:bg-circle-primary px-4 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-circle-charcoal hover:bg-circle-charcoal/90 dark:hover:bg-circle-sage dark:hover:text-circle-charcoal transition-colors shadow-xs"
+                className="rounded-full bg-circle-charcoal dark:bg-circle-dark-primary px-4 py-1.5 text-xs font-semibold text-white dark:text-circle-dark-canvas hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-colors shadow-xs"
               >
                 {t.auth.register}
               </Link>

@@ -17,12 +17,35 @@ import { MOBILE_PALETTE } from '../../constants/theme';
 
 import { locales, getUiExt } from '@circle/shared';
 
+export interface MobileSheetFilterTab {
+  key: string;
+  label: string;
+  count: number;
+  emoji?: string;
+  emptyMessage?: string;
+}
+
+export interface MobileSheetMemberItem {
+  id: string;
+  tabKey: string;
+  name: string;
+  avatarUrl?: string | null;
+  emoji?: string;
+  badgeLabel?: string;
+  includeInAll?: boolean;
+}
+
 export interface MobileReactionListModalProps {
   visible: boolean;
   onClose: () => void;
   title?: string;
+  subtitle?: string;
+  headerIcon?: React.ReactElement | null;
   reactions?: any[];
   reactionCounts?: Record<string, number>;
+  filterTabs?: MobileSheetFilterTab[];
+  customItems?: MobileSheetMemberItem[];
+  emptyMessage?: string;
   colors: any;
   t: any;
   isDark?: boolean;
@@ -61,25 +84,29 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
   visible,
   onClose,
   title,
+  subtitle,
+  headerIcon,
   reactions = [],
   reactionCounts,
+  filterTabs,
+  customItems,
+  emptyMessage,
   colors,
   t,
   isDark = false,
 }) => {
   const insets = useSafeAreaInsets();
   const locale = useLanguageStore((s) => s.locale);
-  const [selectedEmojiFilter, setSelectedEmojiFilter] = useState<string | null>(null);
+  const [selectedFilterKey, setSelectedFilterKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
-    setSelectedEmojiFilter(null);
+    setSelectedFilterKey(null);
   }, [visible]);
 
-  if (!visible) return null;
-
+  const isCustomMode = Array.isArray(customItems);
   const defaultName = t?.chat?.defaultMemberName || t?.collab?.memberDefault || (getUiExt(locale).member);
-  const normalizedList = reactions.map((r) => normalizeMobileReactionItem(r, defaultName));
+  const normalizedList = isCustomMode ? [] : reactions.map((r) => normalizeMobileReactionItem(r, defaultName));
 
   const computedCounts: Record<string, number> = reactionCounts
     ? { ...reactionCounts }
@@ -91,11 +118,31 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
       }, {});
 
   const emojiTabs = Object.keys(computedCounts);
-  const totalCount = Object.values(computedCounts).reduce((acc, count) => acc + count, 0);
+  const allCustomItems = isCustomMode
+    ? customItems.filter((item) => item.includeInAll !== false)
+    : [];
+  const totalCount = isCustomMode
+    ? allCustomItems.length
+    : Object.values(computedCounts).reduce((acc, count) => acc + count, 0);
 
-  const filteredReactions = selectedEmojiFilter
-    ? normalizedList.filter((r) => r.emoji === selectedEmojiFilter)
+  const filteredReactions = selectedFilterKey
+    ? normalizedList.filter((r) => r.emoji === selectedFilterKey)
     : normalizedList;
+
+  const filteredCustomItems = isCustomMode
+    ? selectedFilterKey
+      ? customItems.filter((item) => item.tabKey === selectedFilterKey)
+      : allCustomItems
+    : [];
+
+  const resolvedTabs: MobileSheetFilterTab[] = isCustomMode
+    ? filterTabs ?? []
+    : emojiTabs.map((emoji) => ({
+        key: emoji,
+        label: String(computedCounts[emoji]),
+        count: computedCounts[emoji],
+        emoji,
+      }));
 
   const headerTitle = title || t?.chat?.reactorsListTitle || t?.moments?.reactionsTitle || (getUiExt(locale).reactions);
 
@@ -109,10 +156,9 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
     >
       <View
         style={[
-          styles.sheet,
+          styles.sheetBody,
           {
             backgroundColor: isDark ? colors.elevated : colors.surface,
-            paddingBottom: Math.max(insets.bottom, 20),
           },
         ]}
       >
@@ -122,8 +168,8 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
           {/* Header */}
           <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
             <View style={styles.headerTitleWrap}>
-              <Smile size={16} color={colors.primary} />
-              <Text style={[styles.headerTitle, { color: colors.text }]}>
+              {headerIcon ?? <Smile size={16} color={colors.primary} />}
+              <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
                 {headerTitle}
               </Text>
               <View style={[styles.badge, { backgroundColor: colors.wash }]}>
@@ -143,8 +189,14 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
             </TouchableOpacity>
           </View>
 
-          {/* Emoji Tabs Filter */}
-          {emojiTabs.length > 1 && (
+          {subtitle ? (
+            <Text style={[styles.subtitleText, { color: colors.subtle }]} numberOfLines={2}>
+              {subtitle}
+            </Text>
+          ) : null}
+
+          {/* Filter Tabs */}
+          {resolvedTabs.length > 1 && (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -153,12 +205,12 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
             >
               <TouchableOpacity
                 activeOpacity={0.75}
-                onPress={() => setSelectedEmojiFilter(null)}
+                onPress={() => setSelectedFilterKey(null)}
                 style={[
                   styles.tabPill,
                   {
                     backgroundColor:
-                      selectedEmojiFilter === null ? colors.primary : colors.wash,
+                      selectedFilterKey === null ? colors.primary : colors.wash,
                   },
                 ]}
               >
@@ -167,7 +219,7 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                     styles.tabPillText,
                     {
                       color:
-                        selectedEmojiFilter === null
+                        selectedFilterKey === null
                           ? colors.onPrimary || MOBILE_PALETTE.white
                           : colors.text,
                     },
@@ -176,45 +228,115 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
                   {t?.moments?.viewAll || t?.common?.all || (getUiExt(locale).all)} ({totalCount})
                 </Text>
               </TouchableOpacity>
-              {emojiTabs.map((emoji) => (
+              {resolvedTabs.map((tab) => (
                 <TouchableOpacity
-                  key={emoji}
+                  key={tab.key}
                   activeOpacity={0.75}
-                  onPress={() => setSelectedEmojiFilter(emoji)}
+                  onPress={() => setSelectedFilterKey(tab.key)}
                   style={[
                     styles.tabPill,
                     {
                       backgroundColor:
-                        selectedEmojiFilter === emoji ? colors.primary : colors.wash,
+                        selectedFilterKey === tab.key ? colors.primary : colors.wash,
                     },
                   ]}
                 >
-                  <Emoji emoji={emoji} size={14} />
+                  {tab.emoji ? <Emoji emoji={tab.emoji} size={14} /> : null}
                   <Text
+                    numberOfLines={1}
                     style={[
                       styles.tabPillText,
                       {
+                        maxWidth: 160,
                         color:
-                          selectedEmojiFilter === emoji
+                          selectedFilterKey === tab.key
                             ? colors.onPrimary || MOBILE_PALETTE.white
                             : colors.text,
                       },
                     ]}
                   >
-                    {computedCounts[emoji]}
+                    {tab.emoji ? tab.label : `${tab.label} (${tab.count})`}
                   </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
           )}
 
-          {/* Reactors List */}
+          {/* Member List */}
           <ScrollView
             style={styles.list}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[
+              styles.listContent,
+              { paddingBottom: Math.max(insets.bottom + 12, 24) },
+            ]}
             showsVerticalScrollIndicator={false}
           >
-            {filteredReactions.length > 0 ? (
+            {isCustomMode ? (
+              filteredCustomItems.length > 0 ? (
+                filteredCustomItems.map((item, idx) => (
+                  <View
+                    key={item.id || `member-${idx}`}
+                    style={[
+                      styles.reactorRow,
+                      {
+                        backgroundColor: colors.wash,
+                        borderColor: colors.hairline,
+                      },
+                    ]}
+                  >
+                    <Avatar name={item.name} src={item.avatarUrl} size={34} />
+
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.reactorName, { color: colors.text }]}
+                    >
+                      {item.name}
+                    </Text>
+
+                    {item.emoji ? (
+                      <View
+                        style={[
+                          styles.emojiBadge,
+                          {
+                            backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
+                            borderColor: colors.hairline,
+                          },
+                        ]}
+                      >
+                        <Emoji emoji={item.emoji} size={16} />
+                      </View>
+                    ) : item.badgeLabel ? (
+                      <View
+                        style={[
+                          styles.textBadge,
+                          {
+                            backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
+                            borderColor: colors.hairline,
+                          },
+                        ]}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.textBadgeLabel, { color: colors.subtle }]}
+                        >
+                          {item.badgeLabel}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ))
+              ) : (
+                <View style={styles.emptyWrap}>
+                  {headerIcon ?? <Smile size={32} color={colors.subtle} />}
+                  <Text style={[styles.emptyText, { color: colors.subtle }]}>
+                    {resolvedTabs.find((tab) => tab.key === selectedFilterKey)?.emptyMessage ||
+                      emptyMessage ||
+                      t?.chat?.noReactionsYet ||
+                      (getUiExt(locale).noReactionsYet)}
+                  </Text>
+                </View>
+              )
+            ) : filteredReactions.length > 0 ? (
               filteredReactions.map((r, idx) => {
                 const name = r.name;
                 const avatar = r.avatarUrl;
@@ -288,25 +410,25 @@ export const MobileReactionListModal: React.FC<MobileReactionListModalProps> = (
 };
 
 const styles = StyleSheet.create({
-  overlay: {
+  sheetBody: {
     flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+  subtitleText: {
+    fontSize: 12.5,
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 2,
   },
-  sheet: {
-    maxHeight: '75%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    overflow: 'hidden',
+  textBadge: {
+    maxWidth: 130,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  textBadgeLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   grabber: {
     width: 36,
@@ -369,7 +491,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   list: {
-    flexGrow: 0,
+    flex: 1,
     paddingHorizontal: 16,
   },
   listContent: {

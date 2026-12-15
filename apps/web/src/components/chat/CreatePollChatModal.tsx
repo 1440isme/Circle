@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Vote, Plus, Trash2, Clock, Loader2, Lock } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
-import { getDefaultPollDeadlineInput } from '@circle/shared';
+import { getDefaultPollDeadlineInput, MAX_POLL_OPTIONS, getPollQuickTemplates } from '@circle/shared';
 import { useCreatePollMutation } from '../../hooks/use-circle-tools';
 import { playMessageSentSound } from '../../utils/sound-effects';
 
@@ -22,6 +22,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
   onPollCreated,
 }) => {
   const t = useLanguageStore((s) => s.t);
+  const locale = useLanguageStore((s) => s.locale);
   const [mounted, setMounted] = useState(false);
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
@@ -30,6 +31,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedTemplateIndex, setSelectedTemplateIndex] = useState<number | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -43,6 +45,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
       setIsMultipleChoice(false);
       setIsAnonymous(false);
       setErrorMsg(null);
+      setSelectedTemplateIndex(null);
     }
   }, [isOpen]);
 
@@ -62,18 +65,21 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
   if (!isOpen || !mounted) return null;
 
   const handleAddOption = () => {
-    if (options.length < 8) {
+    if (options.length < MAX_POLL_OPTIONS) {
+      if (errorMsg) setErrorMsg(null);
       setOptions([...options, '']);
     }
   };
 
   const handleRemoveOption = (index: number) => {
     if (options.length > 2) {
+      if (errorMsg) setErrorMsg(null);
       setOptions(options.filter((_, i) => i !== index));
     }
   };
 
   const handleOptionChange = (index: number, val: string) => {
+    if (errorMsg) setErrorMsg(null);
     const next = [...options];
     next[index] = val;
     setOptions(next);
@@ -116,7 +122,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
   };
 
   return createPortal(
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && !isSubmitting && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
     >
@@ -165,36 +171,35 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
             <label className="block text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
               {t.collab.pollQuickTemplates || 'Mẫu bình chọn nhanh'}
             </label>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                {
-                  label: t.collab.pollTemplateFood || '🍜 Trưa nay ăn gì?',
-                  question: 'Trưa nay ăn gì cả nhà?',
-                  options: ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
-                },
-                {
-                  label: t.collab.pollTemplateOuting || '🏖️ Cuối tuần đi đâu?',
-                  question: 'Cuối tuần này đi đâu chơi?',
-                  options: ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
-                },
-                {
-                  label: t.collab.pollTemplateTime || '⏰ Giờ hẹn?',
-                  question: 'Mấy giờ hẹn gặp nhau?',
-                  options: ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],
-                },
-              ].map((tpl, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => {
-                    setQuestion(tpl.question);
-                    setOptions([...tpl.options]);
-                  }}
-                  className="px-3 py-1.5 rounded-full text-[11px] font-medium border border-transparent bg-white dark:bg-circle-dark-canvas hover:border-circle-primary hover:text-circle-primary hover:bg-circle-primary/5 transition-all active:scale-95 shadow-2xs text-circle-charcoal dark:text-circle-dark-text cursor-pointer"
-                >
-                  {tpl.label}
-                </button>
-              ))}
+            <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1">
+              {getPollQuickTemplates(locale, t.collab).map((tpl, i) => {
+                const isSelected = selectedTemplateIndex === i;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => {
+                      if (errorMsg) setErrorMsg(null);
+                      if (isSelected) {
+                        setSelectedTemplateIndex(null);
+                        setQuestion('');
+                        setOptions(['', '']);
+                        return;
+                      }
+                      setSelectedTemplateIndex(i);
+                      setQuestion(tpl.question);
+                      setOptions([...tpl.options]);
+                    }}
+                    className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] border transition-all active:scale-95 cursor-pointer ${
+                      isSelected
+                        ? 'border-circle-primary bg-circle-primary/10 text-circle-sage dark:text-circle-dark-primary font-bold shadow-xs'
+                        : 'border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-canvas font-medium text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-hover'
+                    }`}
+                  >
+                    {tpl.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -206,7 +211,10 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
             <input
               type="text"
               value={question}
-              onChange={(e) => setQuestion(e.target.value)}
+              onChange={(e) => {
+                if (errorMsg) setErrorMsg(null);
+                setQuestion(e.target.value);
+              }}
               placeholder={t.collab.pollQuestionPlaceholder}
               autoFocus
               className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 transition-all"
@@ -227,8 +235,13 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
               </span>
             </label>
 
-            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+            <label
+              htmlFor="create-poll-anonymous"
+              aria-label={t.collab.pollIsAnonymous}
+              className="flex items-start gap-2.5 cursor-pointer select-none"
+            >
               <input
+                id="create-poll-anonymous"
                 type="checkbox"
                 checked={isAnonymous}
                 onChange={(e) => setIsAnonymous(e.target.checked)}
@@ -275,7 +288,7 @@ export const CreatePollChatModal: React.FC<CreatePollChatModalProps> = ({
               ))}
             </div>
 
-            {options.length < 8 && (
+            {options.length < MAX_POLL_OPTIONS && (
               <button
                 type="button"
                 onClick={handleAddOption}

@@ -30,6 +30,7 @@ describe('CircleToolsService', () => {
       broadcastPollClosed: jest.fn(),
       broadcastPollDeleted: jest.fn(),
       broadcastWheelSpun: jest.fn(),
+      broadcastWheelsUpdated: jest.fn(),
       broadcastLiveWheel: jest.fn(),
       broadcastLiveWheelStageCreated: jest.fn(),
       broadcastLiveWheelParticipants: jest.fn(),
@@ -826,6 +827,159 @@ describe('CircleToolsService', () => {
       expect(mockChatGateway.broadcastLiveWheelUpdated).toHaveBeenCalledWith('circle-1', updated);
     });
 
+    it('should persist single result removal in DB and broadcast both live-wheel and tools wheel updates', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        circleId: 'circle-1',
+        userId: 'user-1',
+        role: 'MEMBER',
+        user: { profile: { displayName: 'Bình', avatarUrl: null } },
+      });
+      mockPrisma.decisionWheel.findMany.mockResolvedValue([
+        {
+          id: 'wheel-1',
+          circleId: 'circle-1',
+          title: 'Ăn gì',
+          initialOptions: ['Phở', 'Bún'],
+          options: [
+            { optionLabel: 'Phở', color: '#10B981' },
+            { optionLabel: 'Bún', color: '#3B82F6' },
+          ],
+        },
+      ]);
+      mockPrisma.wheelOption.deleteMany = jest.fn().mockResolvedValue({ count: 1 });
+
+      await service.createLiveWheelStage('circle-1', 'user-1');
+      const updated = await service.liveRemoveResult('circle-1', 'user-1', {
+        wheelId: 'wheel-1',
+        optionLabel: 'Phở',
+      });
+
+      expect(mockPrisma.wheelOption.deleteMany).toHaveBeenCalledWith({
+        where: { wheelId: 'wheel-1', optionLabel: 'Phở' },
+      });
+      expect(updated.wheels?.[0]?.options.some((o) => o.optionLabel === 'Phở')).toBe(false);
+      expect(mockChatGateway.broadcastLiveWheelUpdated).toHaveBeenCalledWith('circle-1', updated);
+      expect(mockChatGateway.broadcastWheelsUpdated).toHaveBeenCalledWith(
+        'circle-1',
+        expect.objectContaining({ circleId: 'circle-1', wheelId: 'wheel-1', action: 'UPDATED' }),
+      );
+    });
+
+    it('should forbid non-host participant from removing live wheel result when allowMembersToEdit is false', async () => {
+      mockPrisma.circleMember.findUnique.mockImplementation(({ where }: any) => {
+        if (where.circleId_userId?.userId === 'user-1') {
+          return Promise.resolve({
+            id: 'mem-1',
+            circleId: 'circle-1',
+            userId: 'user-1',
+            role: 'MEMBER',
+            user: { profile: { displayName: 'Host', avatarUrl: null } },
+          });
+        }
+        return Promise.resolve({
+          id: 'mem-2',
+          circleId: 'circle-1',
+          userId: 'user-2',
+          role: 'MEMBER',
+          user: { profile: { displayName: 'Participant', avatarUrl: null } },
+        });
+      });
+
+      await service.createLiveWheelStage('circle-1', 'user-1');
+      await service.joinLiveWheel('circle-1', 'user-2');
+
+      await expect(
+        service.liveRemoveResult('circle-1', 'user-2', { removeAll: true }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should allow participant to remove live wheel result when allowMembersToEdit is true', async () => {
+      mockPrisma.circleMember.findUnique.mockImplementation(({ where }: any) => {
+        if (where.circleId_userId?.userId === 'user-1') {
+          return Promise.resolve({
+            id: 'mem-1',
+            circleId: 'circle-1',
+            userId: 'user-1',
+            role: 'MEMBER',
+            user: { profile: { displayName: 'Host', avatarUrl: null } },
+          });
+        }
+        return Promise.resolve({
+          id: 'mem-2',
+          circleId: 'circle-1',
+          userId: 'user-2',
+          role: 'MEMBER',
+          user: { profile: { displayName: 'Participant', avatarUrl: null } },
+        });
+      });
+      mockPrisma.wheelOption.deleteMany = jest.fn().mockResolvedValue({ count: 1 });
+
+      await service.createLiveWheelStage('circle-1', 'user-1');
+      await service.joinLiveWheel('circle-1', 'user-2');
+      await service.updateLiveWheelSettings('circle-1', 'user-1', { allowMembersToEdit: true });
+
+      const updated = await service.liveRemoveResult('circle-1', 'user-2', { removeAll: true });
+      expect(updated.winningOption).toBeNull();
+    });
+
+    it('should accumulate resultsHistory on liveSpinWheel and clear it on liveClearResults with permission enforcement', async () => {
+      mockPrisma.circleMember.findUnique.mockImplementation(({ where }: any) => {
+        if (where.circleId_userId?.userId === 'user-1') {
+          return Promise.resolve({
+            id: 'mem-1',
+            circleId: 'circle-1',
+            userId: 'user-1',
+            role: 'MEMBER',
+            user: { profile: { displayName: 'Host', avatarUrl: null } },
+          });
+        }
+        return Promise.resolve({
+          id: 'mem-2',
+          circleId: 'circle-1',
+          userId: 'user-2',
+          role: 'MEMBER',
+          user: { profile: { displayName: 'Participant', avatarUrl: null } },
+        });
+      });
+      mockPrisma.decisionWheel.findMany.mockResolvedValue([
+        {
+          id: 'wheel-1',
+          circleId: 'circle-1',
+          title: 'Ăn gì',
+          initialOptions: ['Phở', 'Bún'],
+          options: [
+            { optionLabel: 'Phở', color: '#10B981' },
+            { optionLabel: 'Bún', color: '#3B82F6' },
+          ],
+        },
+      ]);
+
+      await service.createLiveWheelStage('circle-1', 'user-1');
+      const spun = await service.liveSpinWheel('circle-1', 'user-1', {
+        isAll: true,
+        title: 'Ăn gì',
+      });
+      expect(spun.resultsHistory?.length).toBe(1);
+      expect(mockChatGateway.broadcastLiveWheel).toHaveBeenCalledWith(
+        'circle-1',
+        expect.objectContaining({ resultsHistory: spun.resultsHistory }),
+      );
+
+      // Non-editor cannot clear results or restore wheel folder
+      await expect(service.liveClearResults('circle-1', 'user-2')).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(service.restoreWheelFolder('circle-1', 'folder-1', 'user-2')).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      // Host can clear results and broadcast update
+      const cleared = await service.liveClearResults('circle-1', 'user-1');
+      expect(cleared.resultsHistory).toEqual([]);
+      expect(mockChatGateway.broadcastLiveWheelUpdated).toHaveBeenCalledWith('circle-1', cleared);
+    });
+
     it('should allow host to update live wheel settings and broadcast update', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue({
         id: 'mem-1',
@@ -1479,14 +1633,15 @@ describe('CircleToolsService', () => {
       for (const [index, status] of ['YES', 'NO'].entries()) {
         expect(mockPrisma.message.update).toHaveBeenNthCalledWith(
           index + 1,
-          expect.objectContaining({ where: { id: original.id } }),
+          expect.objectContaining({
+            where: { id: original.id },
+            data: expect.objectContaining({
+              content: expect.stringContaining(`"lastRsvpStatus":"${status}"`),
+            }),
+          }),
         );
-        const [notice] = mockPrisma.message.create.mock.calls[index];
-        expect(JSON.parse(notice.data.content.slice(prefix.length))).toMatchObject({
-          action: 'RSVP_UPDATED',
-          lastRsvpStatus: status,
-        });
       }
+      expect(mockPrisma.message.create).not.toHaveBeenCalled();
     });
 
 it('should throw BadRequestException if event has already started when responding RSVP', async () => {
@@ -1753,6 +1908,7 @@ it('should throw BadRequestException if event has already started when respondin
 
     it('should update cell value and broadcast event', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.planningSheet.findFirst.mockResolvedValue({ id: 'sheet-1', circleId: 'circle-1' });
       mockPrisma.sheetCell.findUnique.mockResolvedValue({
         id: 'cell-1',
         row: { sheetId: 'sheet-1' },
@@ -1771,6 +1927,27 @@ it('should throw BadRequestException if event has already started when respondin
       expect(mockChatGateway.broadcastSheetCellUpdated).toHaveBeenCalledWith('circle-1', expect.objectContaining({
         cellValue: 'Đang triển khai',
       }));
+    });
+
+    it('should reject cross-circle planning sheet mutations with NotFoundException', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.planningSheet.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.updateSheetColumn('circle-1', 'other-circle-sheet', 'col-1', 'user-1', { columnTitle: 'Hacked' }),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.deleteSheetColumn('circle-1', 'other-circle-sheet', 'col-1', 'user-1'),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.deleteSheetRow('circle-1', 'other-circle-sheet', 'row-1', 'user-1'),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.updateSheetCell('circle-1', 'other-circle-sheet', 'cell-1', 'user-1', { cellValue: 'x' }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockPrisma.planningSheet.findFirst).toHaveBeenCalledTimes(4);
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('should reorder sheet columns with two-phase index assignment and log the action', async () => {
@@ -2322,6 +2499,64 @@ it('should throw BadRequestException if event has already started when respondin
       expect(mockChatGateway.broadcastPollUpdated).not.toHaveBeenCalled();
     });
 
+    it('rejects appending duplicate option text (case-insensitive) to a voted poll', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst.mockResolvedValue(votedPoll);
+
+      await expect(service.updatePoll('circle-1', 'poll-1', 'user-1', { options: ['A', 'B', 'a'] }))
+        .rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.pollOption.createMany).not.toHaveBeenCalled();
+      expect(mockChatGateway.broadcastPollUpdated).not.toHaveBeenCalled();
+    });
+
+    it('rejects appending options beyond the 10-option limit on a voted poll', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.groupPoll.findFirst.mockResolvedValue(votedPoll);
+
+      const elevenOptions = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+      await expect(service.updatePoll('circle-1', 'poll-1', 'user-1', { options: elevenOptions }))
+        .rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.pollOption.createMany).not.toHaveBeenCalled();
+      expect(mockChatGateway.broadcastPollUpdated).not.toHaveBeenCalled();
+    });
+
+    it('appends new options and updates deadline together on a voted poll', async () => {
+      const deadline = new Date(Date.now() + 120_000);
+      mockPrisma.circleMember.findUnique.mockResolvedValue({ ...member, id: 'admin-1', role: 'ADMIN' });
+      mockPrisma.groupPoll.findFirst
+        .mockResolvedValueOnce(votedPoll)
+        .mockResolvedValueOnce({
+          ...votedPoll,
+          deadline,
+          options: [
+            ...votedPoll.options.map((option) => ({ ...option, votes: [] })),
+            { id: 'opt-3', optionText: 'C', orderIndex: 2, votes: [] },
+            { id: 'opt-4', optionText: 'D', orderIndex: 3, votes: [] },
+          ],
+          votes: [],
+        });
+
+      await service.updatePoll('circle-1', 'poll-1', 'user-1', {
+        options: ['A', 'B', 'C', 'D'],
+        deadline: deadline.toISOString(),
+      });
+
+      expect(mockPrisma.groupPoll.update).toHaveBeenCalledWith({
+        where: { id: 'poll-1' },
+        data: {
+          deadline,
+          deadlineChanges: [{ changedAt: expect.any(String), deadline: deadline.toISOString() }],
+        },
+      });
+      expect(mockPrisma.pollOption.createMany).toHaveBeenCalledWith({
+        data: [
+          { pollId: 'poll-1', optionText: 'C', orderIndex: 2 },
+          { pollId: 'poll-1', optionText: 'D', orderIndex: 3 },
+        ],
+      });
+      expect(mockChatGateway.broadcastPollUpdated).toHaveBeenCalledWith('circle-1', 'poll-1');
+    });
+
     it('rejects concurrent poll writes that fail serialization', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
       mockPrisma.$transaction.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError('conflict', {
@@ -2408,6 +2643,107 @@ it('should throw BadRequestException if event has already started when respondin
       const res = await service.closePoll('circle-1', 'poll-1', 'user-1');
       expect(res.isClosed).toBe(true);
       expect(mockChatGateway.broadcastPollClosed).toHaveBeenCalledWith('circle-1', expect.any(Object));
+    });
+
+    it('allows any active circle member (non-creator, non-admin) to add a new option to an open poll', async () => {
+      const regularMember = { id: 'mem-regular', circleId: 'circle-1', userId: 'user-2', role: 'MEMBER' };
+      mockPrisma.circleMember.findUnique.mockResolvedValue(regularMember);
+      mockPrisma.groupPoll.findFirst
+        .mockResolvedValueOnce({
+          id: 'poll-1',
+          circleId: 'circle-1',
+          createdById: 'mem-1',
+          isClosed: false,
+          deadline: null,
+          options: [
+            { id: 'opt-1', optionText: 'Phở', orderIndex: 0 },
+            { id: 'opt-2', optionText: 'Bún bò', orderIndex: 1 },
+          ],
+        })
+        .mockResolvedValueOnce({
+          id: 'poll-1',
+          circleId: 'circle-1',
+          createdById: 'mem-1',
+          question: 'Ăn gì?',
+          isClosed: false,
+          options: [
+            { id: 'opt-1', optionText: 'Phở', orderIndex: 0, votes: [] },
+            { id: 'opt-2', optionText: 'Bún bò', orderIndex: 1, votes: [] },
+            { id: 'opt-3', optionText: 'Cơm tấm', orderIndex: 2, votes: [] },
+          ],
+        });
+      mockPrisma.pollOption.create.mockResolvedValue({ id: 'opt-3', optionText: 'Cơm tấm', orderIndex: 2 });
+
+      const res = await service.addPollOption('circle-1', 'poll-1', 'user-2', { optionText: '  Cơm tấm  ' });
+
+      expect(mockPrisma.pollOption.create).toHaveBeenCalledWith({
+        data: { pollId: 'poll-1', optionText: 'Cơm tấm', orderIndex: 2 },
+      });
+      expect(mockChatGateway.broadcastPollUpdated).toHaveBeenCalledWith('circle-1', 'poll-1');
+      expect(res.options).toHaveLength(3);
+    });
+
+    it('rejects duplicate option (case-insensitive) in addPollOption', async () => {
+      const regularMember = { id: 'mem-regular', circleId: 'circle-1', userId: 'user-2', role: 'MEMBER' };
+      mockPrisma.circleMember.findUnique.mockResolvedValue(regularMember);
+      mockPrisma.groupPoll.findFirst.mockResolvedValueOnce({
+        id: 'poll-1',
+        circleId: 'circle-1',
+        createdById: 'mem-1',
+        isClosed: false,
+        deadline: null,
+        options: [
+          { id: 'opt-1', optionText: 'Phở', orderIndex: 0 },
+          { id: 'opt-2', optionText: 'Bún bò', orderIndex: 1 },
+        ],
+      });
+
+      await expect(
+        service.addPollOption('circle-1', 'poll-1', 'user-2', { optionText: 'phở' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects addPollOption when poll is closed or reached max 10 options', async () => {
+      const regularMember = { id: 'mem-regular', circleId: 'circle-1', userId: 'user-2', role: 'MEMBER' };
+      mockPrisma.circleMember.findUnique.mockResolvedValue(regularMember);
+      mockPrisma.groupPoll.findFirst.mockResolvedValueOnce({
+        id: 'poll-1',
+        circleId: 'circle-1',
+        createdById: 'mem-1',
+        isClosed: true,
+        deadline: null,
+        options: [{ id: 'opt-1', optionText: 'A', orderIndex: 0 }],
+      });
+
+      await expect(
+        service.addPollOption('circle-1', 'poll-1', 'user-2', { optionText: 'B' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('rejects addPollOption when optionText is empty or poll already has 10 options', async () => {
+      const regularMember = { id: 'mem-regular', circleId: 'circle-1', userId: 'user-2', role: 'MEMBER' };
+      mockPrisma.circleMember.findUnique.mockResolvedValue(regularMember);
+
+      await expect(
+        service.addPollOption('circle-1', 'poll-1', 'user-2', { optionText: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.groupPoll.findFirst.mockResolvedValueOnce({
+        id: 'poll-1',
+        circleId: 'circle-1',
+        createdById: 'mem-1',
+        isClosed: false,
+        deadline: null,
+        options: Array.from({ length: 10 }, (_, idx) => ({
+          id: `opt-${idx}`,
+          optionText: `Opt ${idx}`,
+          orderIndex: idx,
+        })),
+      });
+
+      await expect(
+        service.addPollOption('circle-1', 'poll-1', 'user-2', { optionText: 'Opt 10' }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -2716,6 +3052,136 @@ it('should throw BadRequestException if event has already started when respondin
         'circle-1',
         expect.objectContaining({ latitude: 10.2, longitude: 106.2 }),
       );
+    });
+  });
+
+  describe('Sonar coverage for wheel randomness and media hub link trimming', () => {
+    it('spins all active wheels using crypto randomInt', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        status: 'ACTIVE',
+        user: { id: 'user-1', profile: { displayName: 'Binh', avatarUrl: null } },
+      });
+      mockPrisma.decisionWheel.findMany.mockResolvedValue([
+        {
+          id: 'w1',
+          circleId: 'circle-1',
+          title: 'Lunch',
+          options: [
+            { id: 'o1', optionLabel: 'Pho', color: '#fff', sortOrder: 0 },
+            { id: 'o2', optionLabel: 'Bun', color: '#eee', sortOrder: 1 },
+          ],
+        },
+      ]);
+      mockPrisma.decisionWheel.update.mockResolvedValue({ id: 'w1', lastResult: 'Pho' });
+
+      const results = await service.spinAllWheels('circle-1', 'user-1');
+      expect(results).toHaveLength(1);
+      expect(mockChatGateway.broadcastWheelSpun).toHaveBeenCalledTimes(1);
+    });
+
+    it('creates a live wheel stage session with crypto UUID sessionId', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        status: 'ACTIVE',
+        user: { id: 'user-1', profile: { displayName: 'Binh', avatarUrl: null } },
+      });
+      mockPrisma.channel.findFirst.mockResolvedValue({ id: 'ch-1' });
+      mockPrisma.message.create.mockResolvedValue({
+        id: 'msg-lw-1',
+        channelId: 'ch-1',
+        content: '[]',
+        sentAt: new Date(),
+        sender: { id: 'mem-1', userId: 'user-1', user: { id: 'user-1', profile: { displayName: 'Binh' } } },
+      });
+
+      const session = await service.createLiveWheelStage('circle-1', 'user-1');
+      expect(session.id).toMatch(/^live-wheel-stage-/);
+      expect(mockChatGateway.broadcastLiveWheelStageCreated).toHaveBeenCalledTimes(1);
+    });
+
+    it('strips trailing punctuation from chat links in paginated media hub', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        status: 'ACTIVE',
+      });
+      mockPrisma.message.findMany.mockResolvedValue([
+        {
+          id: 'm-link-1',
+          channelId: 'ch-1',
+          content: 'Check https://joincircle.live/docs... and (https://example.com/a).',
+          fileUrl: null,
+          fileName: null,
+          fileSize: null,
+          sentAt: new Date('2026-12-11T10:00:00.000Z'),
+          sender: { id: 'mem-1', userId: 'user-1', user: { id: 'user-1', profile: { displayName: 'Binh' } } },
+        },
+      ]);
+
+      const page: any = await service.getMediaHub('circle-1', 'user-1', { tab: 'links' });
+      expect(page.links).toHaveLength(2);
+      expect(page.links[0].url).toBe('https://joincircle.live/docs');
+      expect(page.links[1].url).toBe('https://example.com/a');
+    });
+
+    it('rejects invalid startTime and endTime on createCalendarEvent and updateCalendarEvent', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({
+        id: 'mem-1',
+        userId: 'user-1',
+        role: 'OWNER',
+        status: 'ACTIVE',
+      });
+      const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', { eventTitle: 'Bad', startTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', { eventTitle: 'Bad', eventType: 'EVENT', startTime: futureIso, endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.createCalendarEvent('circle-1', 'user-1', { eventTitle: 'Bad', eventType: 'ANNIVERSARY', startTime: futureIso, endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'ev-1',
+        circleId: 'circle-1',
+        createdById: 'user-1',
+        eventType: 'EVENT',
+        startTime: new Date(futureIso),
+        endTime: null,
+        isAllDay: false,
+      });
+      await expect(
+        service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', { startTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', { endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.calendarEvent.findFirst.mockResolvedValue({
+        id: 'ev-2',
+        circleId: 'circle-1',
+        createdById: 'user-1',
+        eventType: 'ANNIVERSARY',
+        startTime: new Date(futureIso),
+        endTime: null,
+        isAllDay: true,
+      });
+      await expect(
+        service.updateCalendarEvent('circle-1', 'ev-2', 'user-1', { endTime: 'not-a-date' } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.createPoll('circle-1', 'user-1', {
+          question: 'Lunch?',
+          options: ['Pho', 'Bun'],
+          deadline: 12345 as any,
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

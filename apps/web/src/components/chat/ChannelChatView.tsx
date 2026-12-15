@@ -9,7 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { useSoundStore } from '../../stores/sound.store';
-import { getPinnedMessagePreview, isSpecialSystemMessage } from '@circle/shared';
+import { getPinnedMessagePreview, isSpecialSystemMessage, isHiddenChatEmbedMessage } from '@circle/shared';
 import {
   playMessageSentSound,
   playReactionPopSound,
@@ -36,8 +36,15 @@ import { subscribeSocketConnection, subscribeSocketReconnect, sendMessageRead, g
 import { MessageList } from './MessageList';
 import { apiRequest } from '../../lib/api';
 import { ChatComposer } from './ChatComposer';
-import { PinnedMessagesModal } from './PinnedMessagesModal';
-import { ClearChatModal } from './ClearChatModal';
+
+const PinnedMessagesModal = dynamic(
+  () => import('./PinnedMessagesModal').then((m) => m.PinnedMessagesModal),
+  { ssr: false, loading: () => null },
+);
+const ClearChatModal = dynamic(
+  () => import('./ClearChatModal').then((m) => m.ClearChatModal),
+  { ssr: false, loading: () => null },
+);
 
 const LiveWheelOverlay = dynamic(
   () => import('./LiveWheelOverlay').then((m) => m.LiveWheelOverlay),
@@ -114,6 +121,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   const [isPinnedModalOpen, setIsPinnedModalOpen] = useState(false);
   const [isClearChatModalOpen, setIsClearChatModalOpen] = useState(false);
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
+  const headerMenuRef = useRef<HTMLDivElement | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -164,24 +172,6 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     useCircleStore.getState().setNotificationChannelId(null);
   }, [channelId, notificationMessageId, notificationChannelId]);
 
-  useEffect(() => {
-    if (!isHeaderMenuOpen && !isSearchOpen && !pendingRecallId) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsHeaderMenuOpen(false);
-        setIsSearchOpen(false);
-        setPendingRecallId(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isHeaderMenuOpen, isSearchOpen, pendingRecallId]);
-
-  useEffect(() => {
-    if (!chatError) return;
-    const timer = setTimeout(() => setChatError(null), 5000);
-    return () => clearTimeout(timer);
-  }, [chatError]);
   const [incomingCallAlert, setIncomingCallAlert] = useState<{
     callSessionId: string;
     circleId: string;
@@ -193,6 +183,35 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       avatarUrl: string | null;
     };
   } | null>(null);
+
+  useEffect(() => {
+    if (!isHeaderMenuOpen && !isSearchOpen && !pendingRecallId && !incomingCallAlert) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsHeaderMenuOpen(false);
+        setIsSearchOpen(false);
+        setPendingRecallId(null);
+        setIncomingCallAlert(null);
+      }
+    };
+    const handleMouseDown = (e: MouseEvent) => {
+      if (isHeaderMenuOpen && headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
+        setIsHeaderMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleMouseDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleMouseDown);
+    };
+  }, [isHeaderMenuOpen, isSearchOpen, pendingRecallId, incomingCallAlert]);
+
+  useEffect(() => {
+    if (!chatError) return;
+    const timer = setTimeout(() => setChatError(null), 5000);
+    return () => clearTimeout(timer);
+  }, [chatError]);
 
   const initiateCallMutation = useInitiateCallMutation();
   const joinCallMutation = useJoinCallMutation();
@@ -258,7 +277,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
             pages: [{ messages: [], nextCursor: null }],
             pageParams: [undefined],
           }));
-          queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
+          void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
         }
       };
 
@@ -386,6 +405,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     let latestUnread: MessageEntity | null = null;
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i];
+      if (isHiddenChatEmbedMessage(m)) continue;
       const senderUserId = m.sender?.user?.id || m.sender?.userId;
       if (senderUserId === user.id || m.memberId === 'optimistic_me') continue;
       const alreadyRead = (m.readers || []).some((r) => r.userId === user.id);
@@ -446,7 +466,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
         return { ...oldData, pages: nextPages };
       },
     );
-  }, [channelId, circleId, messages, user?.id, user?.profile?.displayName, user?.profile?.avatarUrl, user?.email, queryClient]);
+  }, [channelId, circleId, messages, user, queryClient]);
 
   const sendMessageMutation = useSendMessageMutation(channelId);
   const editMessageMutation = useEditMessageMutation(channelId);
@@ -620,7 +640,9 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   }, [hiddenMessagesKey, hideLocally, t.common.error]);
 
   const visibleMessages = React.useMemo(() => {
-    const unhidden = displayedMessages.filter((m) => !hiddenMessageIds.has(m.id));
+    const unhidden = displayedMessages.filter(
+      (m) => !hiddenMessageIds.has(m.id) && !isHiddenChatEmbedMessage(m),
+    );
     const seenPollIds = new Set<string>();
     const result: typeof messages = [];
 
@@ -650,11 +672,11 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       className="relative flex-1 flex flex-col h-full min-h-0 bg-white dark:bg-circle-dark-surface overflow-hidden transition-colors"
     >
       {/* Top Scroll Edge Fade (Apple Liquid Glass scroll edge effect) */}
-      <div className="pointer-events-none absolute top-0 left-0 right-0 h-24 lg:h-12 bg-gradient-to-b from-white/90 dark:from-circle-dark-surface/90 to-transparent z-10" />
+      <div className="pointer-events-none absolute top-0 left-0 right-0 h-24 lg:h-16 bg-gradient-to-b from-white via-white/85 dark:from-circle-dark-surface dark:via-circle-dark-surface/85 to-transparent z-10" />
 
       {/* Floating Channel Header Toolbar (Floating glass capsule with scroll-under content) */}
-      <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-20 flex flex-col items-center px-4 gap-2">
-        <div className="pointer-events-auto flex items-center justify-between px-4 py-2 rounded-full glass shadow-sm max-w-2xl w-full transition-all">
+      <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center px-4 gap-2">
+        <div className="pointer-events-auto relative z-30 flex items-center justify-between px-4 py-2 rounded-full glass shadow-sm max-w-2xl w-full transition-all">
           <div className="flex items-center gap-2 min-w-0">
             <Hash className="h-4 w-4 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
             <h3 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
@@ -671,6 +693,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                 disabled={initiateCallMutation.isPending}
                 className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80 transition-colors active:scale-95"
                 title={t.calls.startAudioCallTooltip}
+                aria-label={t.calls.startAudioCallTooltip}
               >
                 <Phone className="h-4 w-4" />
               </button>
@@ -680,6 +703,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                 disabled={initiateCallMutation.isPending}
                 className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80 transition-colors active:scale-95"
                 title={t.calls.startVideoCallTooltip}
+                aria-label={t.calls.startVideoCallTooltip}
               >
                 <Video className="h-4 w-4" />
               </button>
@@ -697,6 +721,8 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                   : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80'
               }`}
               title={t.chat.searchPlaceholder}
+              aria-label={t.chat.searchPlaceholder}
+              aria-expanded={isSearchOpen}
             >
               <Search className="h-4 w-4" />
             </button>
@@ -710,12 +736,13 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                   : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80'
               }`}
               title={pinnedMessages.length > 0 ? `${pinnedMessages.length} ${t.chat.pinnedBadge}` : t.chat.pinnedBadge}
+              aria-label={pinnedMessages.length > 0 ? `${pinnedMessages.length} ${t.chat.pinnedBadge}` : t.chat.pinnedBadge}
             >
               <Pin className={`h-4 w-4 ${pinnedMessages.length > 0 ? 'fill-current' : ''}`} />
             </button>
 
             {/* Header Options Menu (More options: Clear Chat, etc.) */}
-            <div className="relative">
+            <div ref={headerMenuRef} className="relative">
               <button
                 type="button"
                 onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
@@ -725,17 +752,20 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                     : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80'
                 }`}
                 title={t.chat.moreChatOptions}
+                aria-label={t.chat.moreChatOptions}
+                aria-expanded={isHeaderMenuOpen}
+                aria-haspopup="menu"
               >
                 <MoreVertical className="h-4 w-4" />
               </button>
 
               {isHeaderMenuOpen && (
                 <>
-                  <div
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                     className="fixed inset-0 z-20"
                     onClick={() => setIsHeaderMenuOpen(false)}
                   />
-                  <div className="absolute right-0 top-full mt-2 w-52 rounded-2xl glass p-1.5 shadow-xl z-30 animate-scaleUp">
+                  <div role="menu" className="absolute right-0 top-full mt-2 w-52 rounded-2xl bg-white/95 dark:bg-circle-dark-elevated/95 backdrop-blur-xl border border-circle-hairline dark:border-circle-dark-hairline p-1.5 shadow-xl z-40 animate-scaleUp">
                     <button
                       type="button"
                       onClick={() => {
@@ -760,7 +790,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
             onClick={() => setIsPinnedModalOpen(true)}
             aria-haspopup="dialog"
             aria-label={`${t.chat.pinnedMessagesTitle.replace('{count}', pinnedCount)}. ${pinnedPreview}`}
-            className="pointer-events-auto flex min-h-11 w-full max-w-2xl items-center gap-2 rounded-full glass px-3.5 text-left shadow-sm transition-shadow hover:shadow focus-visible:outline-2 focus-visible:outline-circle-primary"
+            className="pointer-events-auto relative z-20 flex min-h-11 w-full max-w-2xl items-center gap-2 rounded-full glass px-3.5 text-left shadow-sm transition-shadow hover:shadow focus-visible:outline-2 focus-visible:outline-circle-primary"
           >
             <Pin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-circle-sage dark:text-circle-dark-primary" />
             <span className="min-w-0 flex-1 truncate text-xs font-medium text-circle-charcoal dark:text-circle-dark-text">
@@ -777,7 +807,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
 
         {/* Floating Channel Message Search Bar (CHT-17) */}
         {isSearchOpen && (
-          <div className="pointer-events-auto w-full max-w-xl rounded-2xl glass p-2 shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
+          <div className="pointer-events-auto relative z-10 w-full max-w-xl rounded-2xl glass p-2 shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
             <div className="relative flex items-center">
               <Search className="absolute left-3 h-4 w-4 text-circle-slate dark:text-circle-dark-muted" />
               <input
@@ -785,7 +815,6 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.chat.searchPlaceholder}
-                autoFocus
                 className="w-full rounded-xl bg-circle-canvas dark:bg-circle-dark-canvas pl-9 pr-9 py-1.5 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate dark:placeholder:text-circle-dark-muted border border-circle-hairline dark:border-circle-dark-hairline focus:outline-none focus:ring-1 focus:ring-circle-primary"
               />
               {searchQuery && (
@@ -946,32 +975,36 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       </div>
 
       {/* Pinned Messages Modal */}
-      <PinnedMessagesModal
-        isOpen={isPinnedModalOpen}
-        onClose={() => setIsPinnedModalOpen(false)}
-        pinnedMessages={pinnedMessages}
-        isLoading={isLoadingPins}
-        onUnpin={(messageId) => handleTogglePin(messageId, true)}
-        onJumpToMessage={(messageId) => {
-          setIsPinnedModalOpen(false);
-          setJumpTarget({ channelId, messageId });
-        }}
-      />
+      {isPinnedModalOpen && (
+        <PinnedMessagesModal
+          isOpen={isPinnedModalOpen}
+          onClose={() => setIsPinnedModalOpen(false)}
+          pinnedMessages={pinnedMessages}
+          isLoading={isLoadingPins}
+          onUnpin={(messageId) => handleTogglePin(messageId, true)}
+          onJumpToMessage={(messageId) => {
+            setIsPinnedModalOpen(false);
+            setJumpTarget({ channelId, messageId });
+          }}
+        />
+      )}
 
       {/* Clear Chat History Modal */}
-      <ClearChatModal
-        isOpen={isClearChatModalOpen}
-        onClose={() => setIsClearChatModalOpen(false)}
-        onConfirm={handleClearChat}
-        isLoading={clearChatMutation.isPending}
-      />
+      {isClearChatModalOpen && (
+        <ClearChatModal
+          isOpen={isClearChatModalOpen}
+          onClose={() => setIsClearChatModalOpen(false)}
+          onConfirm={handleClearChat}
+          isLoading={clearChatMutation.isPending}
+        />
+      )}
 
       {/* Live Spin Wheel Group Activity Overlay */}
       <LiveWheelOverlay circleId={circleId} />
 
       {/* Realtime Incoming Call Ringing Dialog */}
       {incomingCallAlert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+        <div role="dialog" aria-modal="true" aria-label={incomingCallAlert.callType === CallType.VIDEO ? t.calls.incomingVideoCall : t.calls.incomingAudioCall} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
           <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-white/10 bg-circle-charcoal/95 p-6 text-white shadow-2xl animate-scaleUp">
             {/* Header with pulsating icon */}
             <div className="flex flex-col items-center text-center">

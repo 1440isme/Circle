@@ -14,6 +14,7 @@ import {
   Quote,
   Sparkles,
   Smile,
+  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
@@ -25,7 +26,7 @@ import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { ReactionListModal } from '../ui/ReactionListModal';
 import { ConfirmModal } from '../ui/ConfirmModal';
-import { PROMINENT_QUICK_EMOJIS } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, ANONYMOUS_THEME_IDS, type AnonymousThemeId } from '@circle/shared';
 import {
   useAnonymousPostsQuery,
   useCreateAnonymousPostMutation,
@@ -39,12 +40,44 @@ interface CircleAnonymousViewProps {
 }
 
 interface ThemeConfig {
-  id: string;
-  name: string;
+  id: AnonymousThemeId;
   bgGradient: string;
   textColor: string;
   tagColor: string;
 }
+
+const THEME_STYLE_MAP: Record<AnonymousThemeId, Omit<ThemeConfig, 'id'>> = {
+  sunset: {
+    bgGradient: 'bg-amber-100 border-amber-200 shadow-xs',
+    textColor: 'text-amber-900',
+    tagColor: 'bg-amber-200 text-amber-800',
+  },
+  ocean: {
+    bgGradient: 'bg-sky-100 border-sky-200 shadow-xs',
+    textColor: 'text-sky-900',
+    tagColor: 'bg-sky-200 text-sky-700',
+  },
+  lavender: {
+    bgGradient: 'bg-purple-100 border-purple-200 shadow-xs',
+    textColor: 'text-purple-900',
+    tagColor: 'bg-purple-200 text-purple-700',
+  },
+  rose: {
+    bgGradient: 'bg-rose-100 border-rose-200 shadow-xs',
+    textColor: 'text-rose-900',
+    tagColor: 'bg-rose-200 text-rose-700',
+  },
+  mint: {
+    bgGradient: 'bg-emerald-100 border-emerald-200 shadow-xs',
+    textColor: 'text-emerald-900',
+    tagColor: 'bg-emerald-200 text-emerald-700',
+  },
+};
+
+const THEMES: ThemeConfig[] = ANONYMOUS_THEME_IDS.map((id) => ({
+  id,
+  ...THEME_STYLE_MAP[id],
+}));
 
 const getThemeName = (id: string, t: any) => {
   switch (id) {
@@ -62,49 +95,6 @@ const getThemeName = (id: string, t: any) => {
       return id;
   }
 };
-
-const THEMES: ThemeConfig[] = [
-  {
-    id: 'sunset',
-    name: 'Hoàng hôn',
-    bgGradient:
-      'bg-gradient-to-br from-circle-warning via-orange-50 to-circle-warning border-circle-warning/90 shadow-xs',
-    textColor: 'text-circle-warning',
-    tagColor: 'bg-circle-warning/20 text-circle-warning',
-  },
-  {
-    id: 'ocean',
-    name: 'Đại dương',
-    bgGradient:
-      'bg-gradient-to-br from-circle-info via-cyan-50 to-circle-info border-circle-info/90 shadow-xs',
-    textColor: 'text-circle-info',
-    tagColor: 'bg-circle-info/20 text-circle-info',
-  },
-  {
-    id: 'lavender',
-    name: 'Oải hương',
-    bgGradient:
-      'bg-gradient-to-br from-purple-100 via-fuchsia-50 to-indigo-100 border-purple-200/90 shadow-xs',
-    textColor: 'text-purple-950',
-    tagColor: 'bg-purple-500/20 text-purple-900',
-  },
-  {
-    id: 'rose',
-    name: 'Hoa hồng',
-    bgGradient:
-      'bg-gradient-to-br from-pink-100 via-circle-danger to-circle-danger border-pink-200/90 shadow-xs',
-    textColor: 'text-pink-950',
-    tagColor: 'bg-pink-500/20 text-pink-900',
-  },
-  {
-    id: 'mint',
-    name: 'Bạc hà',
-    bgGradient:
-      'bg-gradient-to-br from-circle-success via-circle-primary to-circle-success border-circle-success/90 shadow-xs',
-    textColor: 'text-circle-success',
-    tagColor: 'bg-circle-success/20 text-circle-success',
-  },
-];
 
 const formatPostDate = (isoString: string) => {
   const d = new Date(isoString);
@@ -157,7 +147,8 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
 
   const [isComposeModalOpen, setIsComposeModalOpen] = useState(false);
   const [content, setContent] = useState('');
-  const [selectedTheme, setSelectedTheme] = useState('sunset');
+  const [selectedTheme, setSelectedTheme] = useState<AnonymousThemeId>('sunset');
+  const [formError, setFormError] = useState<string | null>(null);
   const [fullEmojiTargetPostId, setFullEmojiTargetPostId] = useState<string | null>(null);
   const [deletePostId, setDeletePostId] = useState<string | null>(null);
   const [reactorsPostId, setReactorsPostId] = useState<string | null>(null);
@@ -182,7 +173,10 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
     return () => observer.disconnect();
   }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError]);
 
-  const posts = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data]);
+  const posts = useMemo(
+    () => data?.pages.flatMap((page) => page?.items ?? []).filter(Boolean) ?? [],
+    [data],
+  );
   const createMutation = useCreateAnonymousPostMutation(circleId);
   const deleteMutation = useDeleteAnonymousPostMutation(circleId);
   const reactMutation = useReactAnonymousPostMutation(circleId);
@@ -194,8 +188,8 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
     queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (current) =>
       current && {
         ...current,
-        pages: current.pages.map((page) => page.items.some((post) => post.id === postId)
-          ? { ...page, items: page.items.map((post) => post.id === postId ? { ...post, ...changes } : post) }
+        pages: current.pages.map((page) => (page?.items ?? []).some((post) => post.id === postId)
+          ? { ...page, items: (page?.items ?? []).map((post) => post.id === postId ? { ...post, ...changes } : post) }
           : page),
       },
     );
@@ -262,15 +256,23 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim()) return;
+    if (!content.trim()) {
+      setFormError(t.collab.anonymousContentRequired);
+      return;
+    }
 
-    await createMutation.mutateAsync({
-      content: content.trim(),
-      cardTheme: selectedTheme,
-    });
+    setFormError(null);
+    try {
+      await createMutation.mutateAsync({
+        content: content.trim(),
+        cardTheme: selectedTheme,
+      });
 
-    setContent('');
-    setIsComposeModalOpen(false);
+      setContent('');
+      setIsComposeModalOpen(false);
+    } catch (err: any) {
+      setFormError(err?.message || t.collab.sendNoteError);
+    }
   };
 
   const handleToggleReaction = async (postId: string, emoji: string) => {
@@ -479,7 +481,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
 
       {/* Compose Modal */}
       {isComposeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+        <div role="dialog" aria-modal="true" aria-label={t.collab.createAnonymousNote} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-md rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline mb-4">
               <h3 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
@@ -487,12 +489,22 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
               </h3>
               <button
                 type="button"
-                onClick={() => setIsComposeModalOpen(false)}
+                onClick={() => {
+                  setFormError(null);
+                  setIsComposeModalOpen(false);
+                }}
                 className="p-1 text-circle-slate hover:text-circle-charcoal dark:hover:text-circle-dark-text"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
+
+            {formError && (
+              <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleCreatePost} className="space-y-4">
               {/* Theme selector */}
@@ -527,7 +539,10 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
                   rows={4}
                   maxLength={1000}
                   value={content}
-                  onChange={(e) => setContent(e.target.value)}
+                  onChange={(e) => {
+                    setContent(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
                   placeholder={t.collab.anonymousContentExample}
                   className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 text-xs text-circle-charcoal dark:text-circle-dark-text focus:outline-none focus:ring-1 focus:ring-circle-primary"
                 />
@@ -539,7 +554,10 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsComposeModalOpen(false)}
+                  onClick={() => {
+                    setFormError(null);
+                    setIsComposeModalOpen(false);
+                  }}
                   className="inline-flex items-center justify-center rounded-full px-4 h-9 text-xs sm:text-sm font-bold border border-circle-hairline dark:border-circle-dark-hairline text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all active:scale-95 cursor-pointer"
                 >
                   {t.common.cancel}
@@ -570,7 +588,7 @@ export const CircleAnonymousView: React.FC<CircleAnonymousViewProps> = ({ circle
         onClose={() => setFullEmojiTargetPostId(null)}
         onSelectEmoji={(emoji) => {
           if (fullEmojiTargetPostId) {
-            handleToggleReaction(fullEmojiTargetPostId, emoji);
+            void handleToggleReaction(fullEmojiTargetPostId, emoji);
             setFullEmojiTargetPostId(null);
           }
         }}

@@ -33,11 +33,11 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   ghost:
     'border border-transparent text-circle-charcoal hover:bg-circle-wash dark:text-circle-dark-text dark:hover:bg-circle-dark-wash',
   danger:
-    'border border-transparent bg-[color:var(--mk-danger)] text-white hover:opacity-90',
+    'border border-transparent bg-[color:var(--mk-danger)] text-white dark:text-circle-dark-canvas hover:opacity-90',
   dangerGhost:
     'border border-transparent text-[color:var(--mk-danger)] hover:bg-circle-coral/10 dark:hover:bg-circle-dark-wash',
   warning:
-    'border border-transparent bg-[color:var(--glass-warning)] text-circle-charcoal hover:opacity-90 dark:text-circle-dark-canvas',
+    'border border-transparent bg-[color:var(--glass-warning)] text-white hover:opacity-90 dark:text-circle-dark-canvas',
 };
 
 export function Button({

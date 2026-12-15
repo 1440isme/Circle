@@ -39,11 +39,17 @@ export function parseMomentPhotoParts(rawUrl?: string | null): ParsedMomentPhoto
   if (rawUrl.includes('#pip=')) {
     const parts = rawUrl.split('#pip=');
     mainRaw = parts[0] || '';
-    const pipSection = decodeURIComponent(parts[1] || '');
+    const rawPipSection = parts[1] || '';
+    let pipSection = rawPipSection;
+    try {
+      pipSection = decodeURIComponent(rawPipSection);
+    } catch {
+      pipSection = rawPipSection;
+    }
     if (pipSection.includes('#corner=')) {
       const pipSplit = pipSection.split('#corner=');
       pipRaw = pipSplit[0] || '';
-      cornerIndex = parseInt(pipSplit[1] || '0', 10) || 0;
+      cornerIndex = Number.parseInt(pipSplit[1] || '0', 10) || 0;
     } else {
       pipRaw = pipSection;
     }
@@ -118,8 +124,8 @@ export function resolveMomentLocationData(
   if (
     m.latitude != null &&
     m.longitude != null &&
-    !isNaN(Number(m.latitude)) &&
-    !isNaN(Number(m.longitude))
+    !Number.isNaN(Number(m.latitude)) &&
+    !Number.isNaN(Number(m.longitude))
   ) {
     const lat = Number(m.latitude);
     const lng = Number(m.longitude);
@@ -143,9 +149,9 @@ export function resolveMomentLocationData(
   const addrMatch = rawUrl.match(/#addr=([^#]+)/);
 
   if (latMatch && lngMatch) {
-    const lat = parseFloat(latMatch[1]!);
-    const lng = parseFloat(lngMatch[1]!);
-    if (!isNaN(lat) && !isNaN(lng)) {
+    const lat = Number.parseFloat(latMatch[1]!);
+    const lng = Number.parseFloat(lngMatch[1]!);
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
       const coordsLabel = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
       const name = locMatch ? decodeURIComponent(locMatch[1]!) : fallbackCapturedLabel || coordsLabel;
       const address = addrMatch ? decodeURIComponent(addrMatch[1]!) : coordsLabel;

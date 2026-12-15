@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   View,
   TouchableOpacity,
@@ -30,7 +31,8 @@ import { useThemeStore } from '../../stores/theme.store';
 import { getSocket } from '../../services/socket';
 import { useAuthStore } from '../../stores/auth.store';
 import { useLanguageStore } from '../../stores/language.store';
-import { MobileActionChoiceModal } from '../ui/MobileActionChoiceModal';
+import { MobileEventRsvpBar } from '../tools/MobileEventRsvpBar';
+import { MobileRsvpScopeModal, RsvpRecurrenceScope } from '../tools/MobileRsvpScopeModal';
 import {
   respondCalendarEventRsvpApi,
   updateCalendarEventApi,
@@ -123,7 +125,49 @@ export interface MobileCalendarEventChatEmbedProps {
   onViewOnCalendar?: (eventId?: string) => void;
 }
 
-export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbedProps> = ({
+interface NormalizedRsvpUser {
+  userId: string;
+  status: EventRsvpStatus;
+  displayName?: string;
+  avatarUrl?: string | null;
+}
+
+function dedupeUserRsvps(list: any[] | null | undefined): NormalizedRsvpUser[] {
+  if (!Array.isArray(list) || list.length === 0) return [];
+  const byUserId = new Map<string, NormalizedRsvpUser>();
+  const anonymous: NormalizedRsvpUser[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const normalized: NormalizedRsvpUser = {
+      userId: typeof item.userId === 'string' ? item.userId : '',
+      status: item.status,
+      displayName: typeof item.displayName === 'string' ? item.displayName : undefined,
+      avatarUrl: typeof item.avatarUrl === 'string' ? item.avatarUrl : null,
+    };
+    if (normalized.userId) {
+      byUserId.set(normalized.userId, normalized);
+    } else {
+      anonymous.push(normalized);
+    }
+  }
+  return [...byUserId.values(), ...anonymous];
+}
+
+function getRsvpSignature(r: {
+  yesCount: number;
+  noCount: number;
+  maybeCount: number;
+  userRsvps: NormalizedRsvpUser[];
+}): string {
+  const usersKey = r.userRsvps
+    .map((u) => `${u.userId}:${u.status}:${u.displayName ?? ''}:${u.avatarUrl ?? ''}`)
+    .join('|');
+  return `${r.yesCount},${r.maybeCount},${r.noCount}#${usersKey}`;
+}
+
+const EMPTY_COLORS: NonNullable<MobileCalendarEventChatEmbedProps['colors']> = {};
+
+export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbedProps> = React.memo(({
   content,
   data: propData,
   circleId,
@@ -133,13 +177,15 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   senderAvatarUrl,
   sentAt,
   senderTextColor = MOBILE_PALETTE.white,
-  colors = {},
+  colors = EMPTY_COLORS,
   onOpenCalendar,
   onViewOnCalendar,
 }) => {
-  const { resolvedTheme, colors: themeColors } = useThemeStore();
+  const queryClient = useQueryClient();
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
+  const themeColors = useThemeStore((s) => s.colors);
   const isDark = resolvedTheme === 'dark';
-  const effectiveColors = { ...themeColors, ...colors };
+  const effectiveColors = useMemo(() => ({ ...themeColors, ...colors }), [themeColors, colors]);
   const authUser = useAuthStore((s) => s.user);
   const authUserId = authUser?.id;
   const effectiveUserId = currentUserId || authUserId;
@@ -244,34 +290,38 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
 
   // Normalize initial RSVPs
   const initialNormalizedRsvps = useMemo(() => {
-    if (!data) return { yesCount: 0, noCount: 0, maybeCount: 0, userRsvps: [] };
+    if (!data) return { yesCount: 0, noCount: 0, maybeCount: 0, userRsvps: [] as NormalizedRsvpUser[] };
 
     if (data.rsvps && !Array.isArray(data.rsvps) && data.rsvps.userRsvps) {
+      const userRsvps = dedupeUserRsvps(data.rsvps.userRsvps);
       return {
         yesCount: data.rsvps.yesCount || 0,
         noCount: data.rsvps.noCount || 0,
         maybeCount: data.rsvps.maybeCount || 0,
-        userRsvps: data.rsvps.userRsvps || [],
+        userRsvps,
       };
     }
 
     if (Array.isArray(data.rsvps) && data.rsvps.length > 0) {
-      const yesUsers = data.rsvps.filter((r) => r.status === EventRsvpStatus.YES);
-      const maybeUsers = data.rsvps.filter((r) => r.status === EventRsvpStatus.MAYBE);
-      const noUsers = data.rsvps.filter((r) => r.status === EventRsvpStatus.NO);
+      const mapped = dedupeUserRsvps(
+        data.rsvps.map((r: any) => ({
+          userId: r?.userId,
+          status: r?.status,
+          displayName:
+            r?.user?.profile?.displayName ||
+            r?.displayName ||
+            (getUiExt(locale).member),
+          avatarUrl: r?.user?.profile?.avatarUrl || r?.avatarUrl || null,
+        })),
+      );
+      const yesUsers = mapped.filter((r) => r.status === EventRsvpStatus.YES);
+      const maybeUsers = mapped.filter((r) => r.status === EventRsvpStatus.MAYBE);
+      const noUsers = mapped.filter((r) => r.status === EventRsvpStatus.NO);
       return {
         yesCount: yesUsers.length,
         maybeCount: maybeUsers.length,
         noCount: noUsers.length,
-        userRsvps: data.rsvps.map((r: any) => ({
-          userId: r.userId,
-          status: r.status,
-          displayName:
-            r.user?.profile?.displayName ||
-            r.displayName ||
-            (getUiExt(locale).member),
-          avatarUrl: r.user?.profile?.avatarUrl || r.avatarUrl || null,
-        })),
+        userRsvps: mapped,
       };
     }
 
@@ -297,7 +347,11 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   const [rsvps, setRsvps] = useState(initialNormalizedRsvps);
 
   useEffect(() => {
-    setRsvps(initialNormalizedRsvps);
+    setRsvps((prev) =>
+      getRsvpSignature(prev) === getRsvpSignature(initialNormalizedRsvps)
+        ? prev
+        : initialNormalizedRsvps,
+    );
   }, [initialNormalizedRsvps]);
 
   // Realtime Socket.IO sync for RSVP updates
@@ -311,7 +365,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
             yesCount: payload.rsvps.yesCount || 0,
             noCount: payload.rsvps.noCount || 0,
             maybeCount: payload.rsvps.maybeCount || 0,
-            userRsvps: payload.rsvps.userRsvps || [],
+            userRsvps: dedupeUserRsvps(payload.rsvps.userRsvps),
           });
         }
         if (payload.rsvp) {
@@ -328,7 +382,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     };
 
     let activeSocket: any = null;
-    getSocket().then((s) => {
+    void getSocket().then((s) => {
       if (!s) return;
       activeSocket = s;
       s.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
@@ -342,8 +396,14 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   }, [circleId, eventId]);
 
   // Date and Time Calculations
-  const startDate = new Date(data?.startTime ?? '1970-01-01T00:00:00.000Z');
-  const endDate = data?.endTime ? new Date(data.endTime) : null;
+  const startDate = useMemo(
+    () => new Date(data?.startTime ?? '1970-01-01T00:00:00.000Z'),
+    [data?.startTime],
+  );
+  const endDate = useMemo(
+    () => (data?.endTime ? new Date(data.endTime) : null),
+    [data?.endTime],
+  );
 
   const isSameDay = useMemo(() => {
     if (!endDate) return true;
@@ -388,7 +448,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   const sentTimeStr = useMemo(() => {
     if (!sentAt) return null;
     const d = new Date(sentAt);
-    if (isNaN(d.getTime())) return null;
+    if (Number.isNaN(d.getTime())) return null;
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }, [sentAt]);
 
@@ -436,17 +496,18 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     // Optimistic update
     setRsvps((prev) => {
       const prevUsers = prev?.userRsvps || [];
-      const filtered = prevUsers.filter((u) => u.userId !== effectiveUserId);
+      const filtered = prevUsers.filter((u) => !effectiveUserId || u.userId !== effectiveUserId);
       filtered.push({
         userId: effectiveUserId || '',
         status,
         displayName: getUiExt(locale).you,
         avatarUrl: authUser?.profile?.avatarUrl || null,
       });
-      const yesCount = filtered.filter((u) => u.status === EventRsvpStatus.YES).length;
-      const maybeCount = filtered.filter((u) => u.status === EventRsvpStatus.MAYBE).length;
-      const noCount = filtered.filter((u) => u.status === EventRsvpStatus.NO).length;
-      return { yesCount, maybeCount, noCount, userRsvps: filtered };
+      const deduped = dedupeUserRsvps(filtered);
+      const yesCount = deduped.filter((u) => u.status === EventRsvpStatus.YES).length;
+      const maybeCount = deduped.filter((u) => u.status === EventRsvpStatus.MAYBE).length;
+      const noCount = deduped.filter((u) => u.status === EventRsvpStatus.NO).length;
+      return { yesCount, maybeCount, noCount, userRsvps: deduped };
     });
 
     // Cập nhật thông báo hệ thống phía trên thẻ
@@ -462,6 +523,8 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         status,
         occurrenceDate: formatDateKey(startDate),
       });
+      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err) {
       console.warn('Failed to update RSVP on mobile:', err);
     } finally {
@@ -471,12 +534,12 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
 
   const handleVoteOptionClick = (status: EventRsvpStatus) => {
     if (isLocked || isSubmitting) return;
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     if (isRecurring) {
       setPendingVoteStatus(status);
       setShowScopeModal(true);
     } else {
-      executeVote(status);
+      void executeVote(status);
     }
   };
 
@@ -514,7 +577,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   };
 
   const handleOpenCalendar = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     if (onOpenCalendar) {
       onOpenCalendar();
     } else if (onViewOnCalendar) {
@@ -783,6 +846,40 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     });
   }, [eventDetail?.activity, data?.activity, data?.eventTitle, eventTitle, lastAction, effectiveUserId, t, locale]);
 
+  const avatarStackItemStyle = useMemo(
+    () => ({
+      borderWidth: 2,
+      borderColor: isDark
+        ? effectiveColors.elevated || MOBILE_PALETTE.textHeading
+        : MOBILE_PALETTE.white,
+      marginRight: -6,
+    }),
+    [isDark, effectiveColors.elevated],
+  );
+
+  const rsvpLabels = useMemo(
+    () => ({
+      yes: getUiExt(locale).going,
+      maybe: getUiExt(locale).maybe,
+      no: getUiExt(locale).decline,
+    }),
+    [locale],
+  );
+
+  const rsvpCounts = useMemo(
+    () => ({
+      yes: rsvps?.yesCount || 0,
+      maybe: rsvps?.maybeCount || 0,
+      no: rsvps?.noCount || 0,
+    }),
+    [rsvps?.yesCount, rsvps?.maybeCount, rsvps?.noCount],
+  );
+
+  const handleCloseScopeModal = useCallback(() => {
+    setShowScopeModal(false);
+    setPendingVoteStatus(null);
+  }, []);
+
   const eventLogs = [
     { id: 'latest-event-activity', text: systemMessageText },
     ...(serverActivityLogs ?? visibleRsvpLogs),
@@ -944,15 +1041,11 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
           <View style={styles.avatarStackRow}>
             {yesUsers.slice(0, 5).map((p, idx) => (
               <Avatar
-                key={p.userId || idx}
-                name={p.displayName}
-                src={p.avatarUrl}
+                key={p.userId ? `${p.userId}-${idx}` : `yes-${idx}`}
+                name={p?.displayName}
+                src={p?.avatarUrl}
                 size={24}
-                style={{
-                  borderWidth: 2,
-                  borderColor: isDark ? (effectiveColors.elevated || MOBILE_PALETTE.textHeading) : MOBILE_PALETTE.white,
-                  marginRight: -6,
-                }}
+                style={avatarStackItemStyle}
               />
             ))}
             {yesUsers.length > 5 && (
@@ -965,61 +1058,14 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
 
         {/* Quick 3 RSVP Options Buttons (Only for EVENT) */}
         {(data?.eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && !isCancelled && !isEnded && (
-          <View style={styles.quickRsvpRow}>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              disabled={isLocked || isSubmitting}
-              onPress={() => handleVoteOptionClick(EventRsvpStatus.YES)}
-              style={[
-                styles.quickRsvpBtn,
-                {
-                  backgroundColor: myRsvp === EventRsvpStatus.YES ? (effectiveColors.primary || MOBILE_PALETTE.primary) : (effectiveColors.wash || MOBILE_PALETTE.surfaceLight),
-                  borderColor: myRsvp === EventRsvpStatus.YES ? (effectiveColors.primary || MOBILE_PALETTE.primary) : (effectiveColors.hairline || MOBILE_PALETTE.borderLight),
-                },
-              ]}
-            >
-              <Check size={11} color={myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.subtle || MOBILE_PALETTE.textMuted)} />
-              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.YES ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
-                {getUiExt(locale).going} ({rsvps?.yesCount || 0})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              disabled={isLocked || isSubmitting}
-              onPress={() => handleVoteOptionClick(EventRsvpStatus.MAYBE)}
-              style={[
-                styles.quickRsvpBtn,
-                {
-                  backgroundColor: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.primary || MOBILE_PALETTE.primary) : (effectiveColors.wash || MOBILE_PALETTE.surfaceLight),
-                  borderColor: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.primary || MOBILE_PALETTE.primary) : (effectiveColors.hairline || MOBILE_PALETTE.borderLight),
-                },
-              ]}
-            >
-              <HelpCircle size={11} color={myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.subtle || MOBILE_PALETTE.textMuted)} />
-              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.MAYBE ? (effectiveColors.onPrimary || MOBILE_PALETTE.white) : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
-                {getUiExt(locale).maybe} ({rsvps?.maybeCount || 0})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              disabled={isLocked || isSubmitting}
-              onPress={() => handleVoteOptionClick(EventRsvpStatus.NO)}
-              style={[
-                styles.quickRsvpBtn,
-                {
-                  backgroundColor: myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.dangerRose : (effectiveColors.wash || MOBILE_PALETTE.surfaceLight),
-                  borderColor: myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.dangerRose : (effectiveColors.hairline || MOBILE_PALETTE.borderLight),
-                },
-              ]}
-            >
-              <X size={11} color={myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.white : MOBILE_PALETTE.dangerRose} />
-              <Text style={[styles.quickRsvpBtnText, { color: myRsvp === EventRsvpStatus.NO ? MOBILE_PALETTE.white : (effectiveColors.text || MOBILE_PALETTE.textPrimary) }]}>
-                {getUiExt(locale).decline} ({rsvps?.noCount || 0})
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <MobileEventRsvpBar
+            selectedStatus={myRsvp}
+            disabled={isLocked || isSubmitting}
+            onSelect={handleVoteOptionClick}
+            labels={rsvpLabels}
+            counts={rsvpCounts}
+            containerStyle={styles.quickRsvpRow}
+          />
         )}
 
         {/* Action Button: Xem chi tiết lịch hẹn */}
@@ -1049,52 +1095,18 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
         )}
       </MobileChatActivityCard>
 
-      {/* 5. Scope Confirmation Modal for Recurring Events (unified via MobileActionChoiceModal) */}
-      <MobileActionChoiceModal
+      {/* 5. Scope Confirmation Modal for Recurring Events (unified via MobileRsvpScopeModal) */}
+      <MobileRsvpScopeModal
         visible={showScopeModal}
-        onClose={() => {
-          setShowScopeModal(false);
-          setPendingVoteStatus(null);
-        }}
-        title={getUiExt(locale).howWouldYouLikeTo}
-        confirmVariant="default"
-        confirmLabel={t.common.confirm}
-        cancelLabel={t.common.cancel}
-        defaultSelectedId="this"
-        colors={colors}
-        isDark={isDark}
-        t={t}
-        options={[
-          {
-            id: 'this',
-            title: getUiExt(locale).thisEventOnly,
-            description:
-              locale === 'en'
-                ? `Apply response only to this occurrence (${startDateStr}).`
-                : `Chỉ áp dụng phản hồi cho riêng lần diễn ra này (${startDateStr}).`,
-          },
-          {
-            id: 'future',
-            title: getUiExt(locale).thisAndFollowingEvents,
-            description:
-              locale === 'en'
-                ? `Apply response from ${startDateStr} onward.`
-                : `Áp dụng phản hồi từ ngày ${startDateStr} trở đi.`,
-          },
-          {
-            id: 'all',
-            title: getUiExt(locale).allEvents,
-            description:
-              getUiExt(locale).applyToAllOccurrencesIn,
-          },
-        ]}
-        onConfirm={(selectedId) => {
-          handleApplyVoteScope(selectedId as 'this' | 'future' | 'all');
+        onClose={handleCloseScopeModal}
+        onSelectScope={(scope: RsvpRecurrenceScope) => {
+          void handleApplyVoteScope(scope);
         }}
       />
     </View>
   );
-};
+});
+MobileCalendarEventChatEmbed.displayName = 'MobileCalendarEventChatEmbed';
 
 const styles = StyleSheet.create({
   outerContainer: {

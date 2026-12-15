@@ -27,7 +27,7 @@ export function createChatSchemas(locale: Locale = 'vi') {
             val.startsWith('http://') ||
             val.startsWith('https://') ||
             val.startsWith('/'),
-          'URL tệp không hợp lệ / Invalid file URL',
+          v.chatFileUrlInvalid,
         )
         .optional()
         .or(z.literal('')),
@@ -77,7 +77,7 @@ export function createChatSchemas(locale: Locale = 'vi') {
   });
 
   const searchMessagesSchema = z.object({
-    q: z.string().trim().min(1, 'Từ khóa tìm kiếm không được để trống / Search query cannot be empty').max(100),
+    q: z.string().trim().min(1, v.chatSearchQueryRequired).max(100),
     limit: z.coerce.number().int().min(1).max(50).optional().default(20),
   });
 

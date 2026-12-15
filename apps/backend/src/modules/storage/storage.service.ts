@@ -127,7 +127,7 @@ export class StorageService {
     // Canonical URI & Query
     const canonicalUri = `/${this.bucketName}/${key.split('/').map(encodeURIComponent).join('/')}`;
     const canonicalQueryString = Object.keys(queryParams)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map(
         (k) =>
           `${encodeURIComponent(k)}=${encodeURIComponent(queryParams[k] || '')}`,
@@ -179,7 +179,7 @@ export class StorageService {
   getPublicUrl(key: string): string {
     if (this.isR2Configured) {
       if (this.publicDomain) {
-        const base = this.publicDomain.replace(/\/+$/, '');
+        const base = __stripEdgeChars(this.publicDomain, '/');
         return `${base}/${key}`;
       }
       return `https://${this.bucketName}.${this.accountId}.r2.cloudflarestorage.com/${key}`;
@@ -362,4 +362,10 @@ export class StorageService {
       return null;
     }
   }
+}
+
+function __stripEdgeChars(value: string, chars: string): string {
+  let e = value.length;
+  while (e > 0 && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(0, e);
 }

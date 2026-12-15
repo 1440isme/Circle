@@ -27,7 +27,7 @@ describe('CalendarReminderService', () => {
 
   it('starts and stops background interval on bootstrap and destroy', async () => {
     service.onApplicationBootstrap();
-    await service.onModuleDestroy();
+    await expect(service.onModuleDestroy()).resolves.toBeUndefined();
   });
 
   it('delivers reminders for due events and respects deduplication and mute status', async () => {

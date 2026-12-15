@@ -261,7 +261,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
             availableSearchResults.map((candidate) => {
               const isSelected = selectedUsers.some((u) => u.id === candidate.id);
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                   key={candidate.id}
                   onClick={() => handleToggleUser(candidate)}
                   className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors ${
@@ -285,7 +285,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                   <div
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                       isSelected
-                        ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal'
+                        ? 'border-circle-sage dark:border-circle-dark-primary bg-circle-sage dark:bg-circle-dark-primary text-white dark:text-circle-dark-canvas'
                         : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface'
                     }`}
                   >
@@ -313,7 +313,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
             {availableRecentUsers.map((candidate) => {
               const isSelected = selectedUsers.some((u) => u.id === candidate.id);
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                   key={candidate.id}
                   onClick={() => handleToggleUser(candidate)}
                   className={`group flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors ${
@@ -347,7 +347,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
                     <div
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                         isSelected
-                          ? 'border-circle-sage dark:border-circle-primary bg-circle-sage dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal'
+                          ? 'border-circle-sage dark:border-circle-dark-primary bg-circle-sage dark:bg-circle-dark-primary text-white dark:text-circle-dark-canvas'
                           : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface'
                       }`}
                     >

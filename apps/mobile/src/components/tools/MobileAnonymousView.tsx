@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   Modal,
   Alert,
+  Platform,
+  RefreshControl,
 } from 'react-native';
 import { Avatar } from '../ui/Avatar';
 import { Text, TextInput } from '../ui/UserTypography';
@@ -23,6 +25,7 @@ import {
   Plus,
   Trash2,
   Smile,
+  AlertCircle,
 } from 'lucide-react-native';
 import {
   getAnonymousPostsApi,
@@ -39,7 +42,14 @@ import { useLanguageStore } from '../../stores/language.store';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
 import { Emoji } from '../ui/Emoji';
-import { PROMINENT_QUICK_EMOJIS, updateWordsUnsaidPages, locales, getUiExt } from '@circle/shared';
+import {
+  PROMINENT_QUICK_EMOJIS,
+  ANONYMOUS_THEME_IDS,
+  updateWordsUnsaidPages,
+  toggleWordsUnsaidReactionInPages,
+  locales,
+  getUiExt,
+} from '@circle/shared';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
@@ -95,7 +105,7 @@ const THEME_PRESETS: Record<string, MobileThemeColors> = {
   },
 };
 
-const THEME_IDS = ['sunset', 'ocean', 'lavender', 'rose', 'mint'];
+const THEME_IDS = ANONYMOUS_THEME_IDS;
 
 export const getMobileAnonymousTheme = (id?: string | null): MobileThemeColors => {
   return THEME_PRESETS[id || 'sunset'] || THEME_PRESETS.sunset!;
@@ -144,7 +154,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
   const queryKey = useMemo(() => ['words-unsaid', circleId] as const, [circleId]);
   const {
     data, isLoading, isError, hasNextPage, isFetching, isFetchingNextPage,
-    isFetchNextPageError, fetchNextPage, refetch,
+    isFetchNextPageError, isRefetching, fetchNextPage, refetch,
   } = useInfiniteQuery({
     queryKey,
     initialPageParam: '',
@@ -200,11 +210,21 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
     pendingReactions.current.add(postId);
     void Haptics.selectionAsync();
 
+    await queryClient.cancelQueries({ queryKey });
+    const previous = queryClient.getQueryData<InfiniteData<AnonymousPostPage>>(queryKey);
+    queryClient.setQueryData<InfiniteData<AnonymousPostPage>>(queryKey, (oldData) =>
+      toggleWordsUnsaidReactionInPages(oldData, postId, emoji),
+    );
+
     try {
       const { myReactions, reactors } = await reactAnonymousPostApi(circleId, postId, emoji);
       updatePost(postId, { reactions: myReactions, reactors });
     } catch {
-      void queryClient.invalidateQueries({ queryKey });
+      if (previous) {
+        queryClient.setQueryData(queryKey, previous);
+      } else {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     } finally {
       pendingReactions.current.delete(postId);
     }
@@ -218,12 +238,20 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
   const [isComposeModalOpen, setIsComposeModalOpen] = useState(false);
   const [content, setContent] = useState('');
   const [selectedTheme, setSelectedTheme] = useState('sunset');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const handleCloseCompose = useCallback(() => {
+    if (isSubmitting) return;
+    setFormError(null);
+    setIsComposeModalOpen(false);
+  }, [isSubmitting]);
 
   useEffect(() => {
     if (onRegisterBack) {
       if (isComposeModalOpen) {
         onRegisterBack(() => {
-          setIsComposeModalOpen(false);
+          handleCloseCompose();
           return true;
         });
       } else {
@@ -231,14 +259,18 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
       }
     }
     return () => onRegisterBack?.(null);
-  }, [isComposeModalOpen, onRegisterBack]);
+  }, [isComposeModalOpen, onRegisterBack, handleCloseCompose]);
 
   const handleCreatePost = async () => {
+    if (isSubmitting) return;
     if (!content.trim()) {
-      Alert.alert(t.common.notice, t.collab.anonymousContentRequired || (getUiExt(locale).pleaseEnterYourMessage));
+      setFormError(t.collab.anonymousContentRequired || getUiExt(locale).pleaseEnterYourMessage);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
+    setFormError(null);
+    setIsSubmitting(true);
     try {
       const created = await createAnonymousPostApi(circleId, {
         content: content.trim(),
@@ -252,9 +284,12 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
 
       setContent('');
       setIsComposeModalOpen(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err: any) {
-      Alert.alert(t.common.error, err.message || t.collab.sendNoteError);
+      setFormError(err?.message || t.collab.sendNoteError);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -311,6 +346,19 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
           },
         ]}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS !== 'web'}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching && !isFetchingNextPage}
+            onRefresh={() => {
+              void refetch();
+            }}
+            tintColor={colors.primary}
+          />
+        }
         renderItem={({ item: post }) => {
           const reactors = post.reactors ?? [];
           const myReaction = post.reactions?.find((reaction) => reaction.userReacted);
@@ -332,6 +380,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                 <TouchableOpacity
                   activeOpacity={0.7}
                   onPress={() => handleDeletePost(post.id)}
+                  hitSlop={12}
                   accessibilityLabel={t.collab.anonymousRemoveTooltip}
                 >
                   <Trash2 size={14} color={MOBILE_PALETTE.textMuted} />
@@ -452,7 +501,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                 activeOpacity={0.6}
                 onPress={() => {
                   if (activeQuickReactionPostId) {
-                    handleToggleReaction(activeQuickReactionPostId, em);
+                    void handleToggleReaction(activeQuickReactionPostId, em);
                     setActiveQuickReactionPostId(null);
                   }
                 }}
@@ -484,67 +533,99 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
         onPress={() => setIsComposeModalOpen(true)}
       />
 
-      {/* Compose Modal - Mở trượt lên chuẩn Apple Sheet */}
+      {/* Compose Modal - Apple Settings Grouped Sheet matching MobileCreateEventModal */}
       <MobileUtilitySheetModal
         visible={isComposeModalOpen}
         title={t.collab.anonymousComposeTitle}
         submitLabel={t.common.send}
-        onClose={() => setIsComposeModalOpen(false)}
+        onClose={handleCloseCompose}
         onSubmit={handleCreatePost}
+        isSubmitting={isSubmitting}
       >
-        {/* Group 1: Theme Picker */}
-        <View style={[styles.appleGroupCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-          <Text style={[styles.label, { color: colors.subtle }]}>{t.collab.anonymousThemeLabel}</Text>
-          <View style={styles.themesRow}>
-            {THEME_IDS.map((id) => {
-              const th = getMobileTheme(id);
-              const isSelected = selectedTheme === id;
-              return (
-                <TouchableOpacity
-                  key={id}
-                  activeOpacity={0.7}
-                  style={[
-                    styles.themeBtn,
-                    { backgroundColor: th.bg, borderColor: th.border },
-                    isSelected && {
-                      borderWidth: 2,
-                      borderColor: isDark ? MOBILE_PALETTE.white : MOBILE_PALETTE.textPrimary,
-                    },
-                  ]}
-                  onPress={() => setSelectedTheme(id)}
-                >
-                  <Text style={[styles.themeBtnText, { color: th.text }]}>
-                    {getThemeName(id, t, locale)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+        {/* Error Banner */}
+        {formError && (
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerBorder,
+                borderColor: isDark ? 'rgba(185, 28, 28, 0.3)' : MOBILE_PALETTE.token_FCA5A5,
+              },
+            ]}
+          >
+            <AlertCircle size={15} color={colors.danger} />
+            <Text style={[styles.errorBannerText, { color: colors.danger }]}>{formError}</Text>
+          </View>
+        )}
+
+        {/* Group 1: Theme Picker (Apple Settings grouped card) */}
+        <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
+          <View style={styles.appleMetaRow}>
+            <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
+              {t.collab.anonymousThemeLabel}
+            </Text>
+          </View>
+          <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
+          <View style={styles.themesContainer}>
+            <View style={styles.themesRow}>
+              {THEME_IDS.map((id) => {
+                const th = getMobileTheme(id);
+                const isSelected = selectedTheme === id;
+                return (
+                  <TouchableOpacity
+                    key={id}
+                    activeOpacity={0.75}
+                    disabled={isSubmitting}
+                    style={[
+                      styles.themeBtn,
+                      { backgroundColor: th.bg, borderColor: th.border },
+                      isSelected && {
+                        borderWidth: 2,
+                        borderColor: colors.primary,
+                      },
+                    ]}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setSelectedTheme(id);
+                    }}
+                  >
+                    <Text style={[styles.themeBtnText, { color: th.text }]} numberOfLines={1}>
+                      {getThemeName(id, t, locale)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         </View>
 
-        {/* Group 2: Content TextInput */}
-        <View style={[styles.appleGroupCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-          <Text style={[styles.label, { color: colors.subtle }]}>{t.collab.anonymousContentLabel}</Text>
-          <TextInput
-            style={[
-              styles.textArea,
-              {
-                backgroundColor: colors.canvas,
-                borderColor: colors.hairline,
-                color: colors.text,
-              },
-            ]}
-            placeholder={t.collab.anonymousContentExample}
-            placeholderTextColor={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle}
-            multiline
-            numberOfLines={5}
-            maxLength={1000}
-            value={content}
-            onChangeText={setContent}
-          />
-          <Text style={[styles.charCount, { color: colors.subtle }]}>
-            {t.collab.anonymousCharCount.replace('{count}', String(content.length))}
-          </Text>
+        {/* Group 2: Content Input (Apple Settings style matching MobileCreateEventModal) */}
+        <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
+          <View style={styles.appleNotesRow}>
+            <TextInput
+              style={[styles.appleNotesInput, isDark && { color: colors.text }]}
+              placeholder={t.collab.anonymousContentExample}
+              placeholderTextColor={MOBILE_PALETTE.textIosMuted}
+              multiline
+              numberOfLines={5}
+              maxLength={1000}
+              value={content}
+              onChangeText={(text) => {
+                setContent(text);
+                if (formError) setFormError(null);
+              }}
+              editable={!isSubmitting}
+            />
+          </View>
+          <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
+          <View style={styles.appleMetaRow}>
+            <Text style={[styles.appleMetaLabel, { color: colors.subtle }]}>
+              {t.collab.anonymousContentLabel}
+            </Text>
+            <Text style={[styles.charCount, { color: colors.subtle }]}>
+              {t.collab.anonymousCharCount.replace('{count}', String(content.length))}
+            </Text>
+          </View>
         </View>
       </MobileUtilitySheetModal>
 
@@ -563,7 +644,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
         onClose={() => setFullEmojiTargetPostId(null)}
         onSelectEmoji={(emoji) => {
           if (fullEmojiTargetPostId) {
-            handleToggleReaction(fullEmojiTargetPostId, emoji);
+            void handleToggleReaction(fullEmojiTargetPostId, emoji);
             setFullEmojiTargetPostId(null);
           }
         }}
@@ -647,22 +728,67 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  appleGroupCard: {
-    borderRadius: webUserRadius.surface,
-    padding: 16,
-    marginBottom: 16,
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: 1,
+  },
+  errorBannerText: {
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
+  },
+  appleGroupCard: {
+    backgroundColor: MOBILE_PALETTE.white,
+    borderRadius: 12,
+    marginBottom: 16,
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
     elevation: 1,
   },
-  label: {
+  hairlineDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: MOBILE_PALETTE.borderIos,
+    marginLeft: 16,
+  },
+  appleRowLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: MOBILE_PALETTE.black,
+  },
+  appleMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+  },
+  appleMetaLabel: {
     fontSize: 12,
-    fontWeight: '600',
-    color: colors.subtle,
-    marginBottom: 8,
+    fontWeight: '500',
+  },
+  appleNotesRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  appleNotesInput: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: MOBILE_PALETTE.black,
+    minHeight: 132,
+    textAlignVertical: 'top',
+  },
+  themesContainer: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   themesRow: {
     flexDirection: 'row',
@@ -670,33 +796,22 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   themeBtn: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: 8,
+    gap: 3,
+    paddingVertical: 9,
+    paddingHorizontal: 4,
+    borderRadius: 9,
     borderWidth: 1,
   },
   themeBtnText: {
     fontSize: 10,
     fontWeight: '700',
   },
-  textArea: {
-    backgroundColor: colors.canvas,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: colors.text,
-    minHeight: 120,
-    textAlignVertical: 'top',
-  },
   charCount: {
-    fontSize: 10,
-    color: colors.subtle,
-    textAlign: 'right',
-    marginTop: 6,
+    fontSize: 11,
+    fontWeight: '500',
   },
 
   reactionButton: {

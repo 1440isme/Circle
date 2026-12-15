@@ -24,7 +24,6 @@ import { CIRCLE_KEYS, type CircleListItem } from '@/hooks/use-circle-queries';
 import { useCircleStore } from '@/stores/circle.store';
 import { getSocket } from '@/lib/socket';
 import { useLanguageStore } from '@/stores/language.store';
-import { useThemeStore } from '@/stores/theme.store';
 
 interface NotificationCenterPopoverProps {
   isOpen: boolean;
@@ -370,7 +369,7 @@ export function NotificationCenterPopover({
   return (
     <div
       ref={popoverRef}
-      className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl p-2 animate-fadeIn z-50 flex flex-col max-h-[82vh] overflow-hidden backdrop-blur-md bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-lg"
+      className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-2xl p-2 animate-fadeIn z-50 flex flex-col max-h-[82vh] overflow-hidden backdrop-blur-md bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-lg"
     >
       {(navigationError || inviteError) && (
         <p role="status" className="px-4 py-2 text-xs text-circle-slate dark:text-circle-dark-muted">

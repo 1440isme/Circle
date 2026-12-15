@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -26,6 +26,8 @@ import { useCircleStore } from '../../stores/circle.store';
 import { useMyCirclesQuery, CIRCLE_KEYS, type CircleListItem } from '../../hooks/use-circle-queries';
 import { TOOLS_KEYS } from '../../hooks/use-circle-tools';
 import { CHAT_KEYS } from '../../hooks/use-chat-queries';
+import { MOMENT_KEYS } from '../../hooks/use-moment-queries';
+import { createMomentApi, buildCircleInviteLink } from '@circle/shared';
 import { apiRequest } from '../../lib/api';
 import { Avatar } from '../ui/Avatar';
 
@@ -86,8 +88,10 @@ export const Sidebar: React.FC = () => {
   const { data: circles = [], isLoading } = useMyCirclesQuery();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const navigateTo = (view: string) => {
+    setMobileDrawerOpen(false);
     setActiveCircleView(view);
     router.push(`/${view}`);
   };
@@ -120,6 +124,31 @@ export const Sidebar: React.FC = () => {
       if (!circleId) return;
 
       switch (view) {
+        case 'chat': {
+          const firstChannelId = (activeCircle as any)?.channels?.[0]?.id;
+          if (firstChannelId) {
+            void queryClient.prefetchInfiniteQuery({
+              queryKey: CHAT_KEYS.messages(firstChannelId),
+              queryFn: async () => (await apiRequest(`/channels/${firstChannelId}/messages?limit=50`)).data,
+              initialPageParam: null as string | null,
+              staleTime: 30 * 1000,
+            });
+            void queryClient.prefetchQuery({
+              queryKey: CHAT_KEYS.pins(firstChannelId),
+              queryFn: async () => (await apiRequest(`/channels/${firstChannelId}/pins`)).data,
+              staleTime: 60 * 1000,
+            });
+          }
+          break;
+        }
+        case 'moments':
+          void queryClient.prefetchInfiniteQuery({
+            queryKey: MOMENT_KEYS.circle(circleId),
+            queryFn: async () => createMomentApi(apiRequest).circle(circleId),
+            initialPageParam: undefined as string | undefined,
+            staleTime: 30 * 1000,
+          });
+          break;
         case 'albums':
           void queryClient.prefetchQuery({
             queryKey: TOOLS_KEYS.albums(circleId),
@@ -135,6 +164,11 @@ export const Sidebar: React.FC = () => {
             queryKey: TOOLS_KEYS.calendar(circleId, month, year),
             queryFn: async () =>
               (await apiRequest(`/circles/${circleId}/calendar-events?month=${month}&year=${year}`)).data,
+            staleTime: 60 * 1000,
+          });
+          void queryClient.prefetchQuery({
+            queryKey: TOOLS_KEYS.upcomingCalendar(circleId),
+            queryFn: async () => (await apiRequest(`/circles/${circleId}/calendar-events/upcoming`)).data,
             staleTime: 60 * 1000,
           });
           break;
@@ -160,12 +194,43 @@ export const Sidebar: React.FC = () => {
             staleTime: 60 * 1000,
           });
           break;
+        case 'anonymous':
+          void queryClient.prefetchInfiniteQuery({
+            queryKey: TOOLS_KEYS.anonymous(circleId),
+            queryFn: async () => (await apiRequest(`/circles/${circleId}/anonymous-posts/page`)).data,
+            initialPageParam: '',
+            staleTime: 60 * 1000,
+          });
+          break;
         default:
           break;
       }
     },
-    [activeCircle?.id, queryClient, router],
+    [activeCircle, queryClient, router],
   );
+
+  // Idle-time route prefetching for instant tab switching on first click
+  useEffect(() => {
+    if (!activeCircle?.id) return;
+    const routes = ['/chat', '/moments', '/albums', '/calendar', '/planning', '/location', '/polls', '/anonymous'];
+    const prefetchRoutes = () => {
+      for (const route of routes) {
+        if (route !== pathname) {
+          router.prefetch(route);
+        }
+      }
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetchRoutes, { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetchRoutes, 400);
+    return () => window.clearTimeout(timer);
+  }, [activeCircle?.id, pathname, router]);
 
   useEffect(() => {
     if (!isMobileDrawerOpen) return;
@@ -176,9 +241,27 @@ export const Sidebar: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isMobileDrawerOpen, setMobileDrawerOpen]);
 
+  useEffect(() => {
+    if (!isDropdownOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isDropdownOpen]);
+
   const handleCopyLink = async () => {
-    if (activeCircle) {
-      const url = `${window.location.origin}/@${activeCircle.handle}`;
+    if (activeCircle?.inviteCode) {
+      const url = buildCircleInviteLink(activeCircle.inviteCode, window.location.origin);
       try {
         await navigator.clipboard.writeText(url);
         setCopiedLink(true);
@@ -198,7 +281,7 @@ export const Sidebar: React.FC = () => {
             {t.nav.yourCircles}
           </span>
           <div className="flex items-center gap-1">
-            {activeCircle && (
+            {activeCircle?.inviteCode && (
               <button
                 type="button"
                 onClick={handleCopyLink}
@@ -233,7 +316,7 @@ export const Sidebar: React.FC = () => {
             {t.circle.loadingCircles}
           </div>
         ) : circles.length > 0 ? (
-          <div className="relative">
+          <div className="relative" ref={dropdownRef}>
             {/* Active Circle Button */}
             <button
               type="button"
@@ -334,7 +417,7 @@ export const Sidebar: React.FC = () => {
                 setMobileDrawerOpen(false);
                 setAddCircleModalOpen(true);
               }}
-              className="w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-1.5 text-xs font-medium text-circle-charcoal dark:text-circle-charcoal shadow-sm hover:bg-circle-sage hover:text-circle-charcoal dark:hover:text-circle-charcoal transition-all active:scale-98"
+              className="w-full rounded-lg bg-circle-charcoal dark:bg-circle-dark-primary py-1.5 text-xs font-medium text-white dark:text-circle-dark-canvas shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all active:scale-98"
             >
               {t.circle.addCircleTitle}
             </button>
@@ -427,6 +510,7 @@ export const Sidebar: React.FC = () => {
               label={t.nav.circleSettings}
               onClick={() => {
                 if (activeCircle) {
+                  setMobileDrawerOpen(false);
                   setManageModalOpen(true, 'chatInfo');
                 }
               }}
@@ -446,7 +530,7 @@ export const Sidebar: React.FC = () => {
       {/* Responsive Mobile Navigation Drawer (< 768px) */}
       {isMobileDrawerOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex animate-fadeIn">
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setMobileDrawerOpen(false)}
           />

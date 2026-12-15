@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
-import { Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text } from '../src/components/ui/UserTypography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MobileMyReports } from '../src/components/moderation/MobileMyReports';
@@ -22,9 +22,11 @@ export default function MobileSupport() {
       </Pressable>
       <Text style={{ color: colors.text, fontWeight: '600' }}>{t.support.title}</Text>
     </View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14 }}>
-      <MobileSupportPanel initialCaseId={caseId} />
-      <MobileMyReports />
-    </ScrollView>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ padding: 16, gap: 14 }}>
+        <MobileSupportPanel initialCaseId={caseId} />
+        <MobileMyReports />
+      </ScrollView>
+    </KeyboardAvoidingView>
   </SafeAreaView>;
 }

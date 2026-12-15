@@ -10423,3 +10423,195 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `b57eff8` (squashed cleanly into signed commit on `feat/brand-new-circle-logo` for PR #263)
 - **PR:** https://github.com/1440isme/Circle/pull/263
+
+
+---
+
+## AI-0323: Fix production Dockerfile postinstall, ModerationModule circular DI, and add v1.1.0 changelog (#265)
+
+- **Date:** 2026-12-08 22:50:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Gemini
+- **Related Issue:** #265
+- **Purpose:** Fix two production deployment blockers encountered during `v1.1.0` VPS deployment (`npm ci` missing root `postinstall` Expo patch scripts in `apps/backend/Dockerfile` and `apps/web/Dockerfile`; NestJS circular dependency startup crash in `ModerationModule -> ChatModule`) and add the `[1.1.0]` release entry to `CHANGELOG.md`.
+- **Prompt Summary:** Sync the two production deployment hotfixes and `v1.1.0` changelog entry back to `develop` via a clean PR.
+- **Files Affected:**
+  - `apps/backend/Dockerfile`
+  - `apps/web/Dockerfile`
+  - `apps/backend/src/modules/moderation/moderation.module.ts`
+  - `apps/backend/src/modules/moderation/moderation.service.ts`
+  - `CHANGELOG.md`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (root cause diagnosis on VPS, Dockerfile & `forwardRef` patches, changelog entry, and verification).
+- **Human Modifications:** Approved VPS redeployment, TURN enablement, and syncing hotfixes + changelog via PR.
+- **Verification Method:** Live production Docker rebuild & healthcheck (`https://api.joincircle.live/api/v1/health` HTTP 200), `npm run build -w @circle/backend`, `npm test -w @circle/backend -- moderation` (2/2 suites, 8/8 tests passed), and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** NestJS Circular Dependency (`forwardRef`) documentation and Docker multi-stage build layer caching best practices.
+- **Security & License Check:** No secrets or new dependencies added.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending commit on `fix/265-prod-boot-and-v1-1-changelog`
+- **PR:** https://github.com/1440isme/Circle/pull/267
+
+---
+
+## AI-0324: Native iOS 26+ Liquid Glass Pill Navigation for Home & Moments, Theme Sync, and On-Demand Dual Camera
+
+- **Date:** 2026-12-11 01:17:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Gemini
+- **Related Issue:** N/A (UX polish & native iOS 26+ navigation upgrade)
+- **Purpose:** Adopt genuine iOS 26+ Liquid Glass interactive pill navigation on both Home (`expo-router/native-tabs` `UITabBarController`) and Moments (new local Expo module `expo-native-pill-bar` wrapping UIKit `UITabBar`), convert the Home `+` button into a normal `create` tab for seamless finger-drag scrubbing across all tabs, align Create header styling with Profile, synchronize native iOS Appearance on theme changes, keep Moment History mounted for smooth tab switches, and default Moments camera to single-camera mode with clean 180ms hardware handoff when toggling Dual Camera.
+- **Prompt Summary:** Implement native iOS 26/27 draggable Liquid Glass pill navigation for Home and Moments, unify the `+` tab on Home, fix Dark/Light native pill theme persistence, match icon-only sizing and tab-switching smoothness, and default Moments to single-camera mode with on-demand Dual Camera activation.
+- **Files Affected:**
+  - `apps/mobile/modules/expo-native-pill-bar/` (new local Expo module: `ExpoNativePillBarModule.swift`, `NativePillBarView.swift`, `ExpoNativePillBar.podspec`, `src/index.ts`, config files)
+  - `apps/mobile/app/(tabs)/_layout.tsx`, `apps/mobile/app/(tabs)/create.tsx`
+  - `apps/mobile/src/components/common/MobilePillNavigation.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `apps/mobile/src/stores/theme.store.ts`
+  - `packages/shared/src/locales/en.ts`, `packages/shared/src/locales/vi.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (Swift Expo module, NativeTabs integration, Create tab screen, Appearance sync, Moments camera handoff and History keep-alive optimization).
+- **Human Modifications:** Directed native iOS 26 Liquid Glass UX decisions (icon-only pill, unified `+` tab, fixed `camera` icon in Moments, on-demand Dual Camera default) and verified live on iOS 26.5 Simulator (`iPhone 17 Pro`).
+- **Verification Method:** Live testing on iOS 26.5 Simulator (`iPhone 17 Pro`), `xcrun -sdk iphonesimulator swiftc -parse`, `cd apps/mobile && npm test` (23/23 passed), and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** Expo Router `expo-router/native-tabs` SDK 58 types, Expo Modules Core (`ExpoView`, `requireNativeView`), UIKit `UITabBar` / `UITabBarDelegate`, and React Native `Appearance.setColorScheme`.
+- **Security & License Check:** First-party Swift/TS code; zero secrets leaked; no third-party dependencies added.
+- **AI Errors / Hallucinations Found:** Initial Moment pill used `UISegmentedControl` and forced `pointSize: 20` plus `startTransition` around `FlatList` switches (which triggered a React 19 `VirtualizedList` `length` TypeError); corrected to native `UITabBar` with default system symbol sizing and synchronous tab state updates with `hasOpenedHistory` keep-alive.
+- **Commit:** pending
+- **PR:** https://github.com/1440isme/Circle/pull/268
+
+---
+
+## AI-0325: SonarCloud setup for the monorepo — issue #269
+
+- **Date:** 2026-12-11
+- **Developer:** Trương Công Bình
+- **Tool:** Muse
+- **Model:** Muse Spark 1.3
+- **Related Issue:** #269
+- **Purpose:** The HCMUTE submission dossier already describes SonarQube/SonarCloud as integrated in GitHub Actions (section 08), commits to 0 Blocker/Critical (metric M-06, TC2.4) and cites 1.8% duplication in `docs/evidence/static-analysis/README.md`, but the repository had no Sonar configuration or scan step at all. Bình decided on 2026-12-11 to set up SonarCloud and run a first real scan so the dossier matches reality. This change adds `sonar-project.properties` scoped to the monorepo product trees (backend/web/mobile/shared/types; node_modules, .next, dist, coverage and declaration files excluded; spec/test files classified as tests; locale dictionaries excluded from duplication detection; coverage scoped to the backend, the only suite producing lcov today) and a `SonarCloud` GitHub Actions workflow that scans pushes and PRs to develop/main, generates backend lcov coverage first, and skips with a notice until the SONAR_TOKEN secret and SONAR_ORGANIZATION / SONAR_PROJECT_KEY variables exist, so CI never goes red merely because the SonarCloud project has not been imported yet. The workflow only reports; it does not gate merges. Quality-gate policy (new code first) and dossier number updates follow after the first scan, with Bình approving dossier wording before it is pushed.
+- **Prompt Summary:** Set up SonarCloud for CIRCLE and run a first scan; prepare everything that does not require Bình's SonarCloud account, and give him a checklist for the account/token steps only he can do.
+- **Files Affected:**
+  - `sonar-project.properties` (new)
+  - `.github/workflows/sonarcloud.yml` (new)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95%.
+- **Human Modifications:** Setup decision and scope by Trương Công Bình; SonarCloud account import and token creation are his steps.
+- **Verification Method:** Workflow YAML parsed locally; properties checked against the real monorepo layout and the existing CI coverage setup (backend Jest, Node 20). NOT verified yet: the first SonarCloud scan itself — it needs Bình's SONAR_TOKEN and project import; real Blocker/Critical/duplication/coverage numbers will be reported from that run before any dossier figures are updated.
+- **Official Source Checked:** SonarCloud GitHub Actions integration (SonarSource/sonarqube-scan-action, SONAR_HOST_URL=https://sonarcloud.io, full-history checkout for new-code detection) — applied from documented behaviour.
+- **Security & License Check:** No secrets committed; the token is read from GitHub Actions secrets only. SonarCloud is free for this public repository.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0326: Resolve SonarCloud static analysis backlog and reduce duplication across monorepo
+
+- **Date:** 2026-12-11
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Neon (Medium)
+- **Related Issue:** #273
+- **Purpose:** After the first real SonarCloud scan on `develop` (commit `3e269fa`) reported 1 Blocker, 4 Critical, 6 Vulnerabilities, 639 Bugs, 252 Code Smells, and 5.1% duplication, Bình instructed fixing the backlog to meet the HCMUTE Rubric Level 5 static analysis targets (0 Blocker, 0 Critical, 0 Vulnerabilities, Reliability/Security/Maintainability Rating A, Code Duplication <= 3.0%).
+- **Prompt Summary:** Pull the unfinished SonarCloud setup PR, complete the scan workflow, run the first real scan, and fix the reported SonarCloud issues and duplication to reach the target metrics.
+- **Files Affected:**
+  - `.github/workflows/sonarcloud.yml` (upgraded `SonarSource/sonarqube-scan-action@v6`)
+  - `apps/backend/src/common/interceptors/etag.interceptor.ts`, `apps/backend/src/modules/storage/cloudinary-video.service.ts`, `apps/backend/src/modules/storage/storage.service.ts`, `apps/backend/src/modules/circles/circles.service.ts`, `apps/backend/src/modules/circle-tools/circle-tools.service.ts`, `apps/backend/src/modules/notifications/calendar-reminder.service.spec.ts` (Blocker/Critical/Vulnerability fixes)
+  - `apps/mobile/src/services/notifications.service.ts`, `apps/mobile/src/services/api.ts`, `apps/mobile/src/services/sound.service.ts` (Vulnerability & Haptics Promise handling fixes)
+  - 69 files across `apps/web`, `apps/mobile`, `apps/backend`, `packages/shared` (fixed 608 floating promises `S9383`, 29 non-floating bugs, 97 `S7773` Number methods, 33 `S8786` regexes, 80 `S6848` keyboard accessibility handlers, 16 `S6853` labels, 12 `S9379` autoFocus, 3 `S6852`, 1 `S6671`, 1 `S6842`)
+  - Shared extractions for duplication reduction: `packages/shared/src/theme/colors.ts`, `packages/shared/src/utils/calendar-recurrence.ts`, `apps/web/src/components/tools/WheelCanvas.tsx`, `apps/mobile/src/components/auth/auth-wizard.styles.ts`, `apps/mobile/src/components/circle/circle-member-picker.styles.ts`, `apps/mobile/src/components/chat/chat-create-modal.styles.ts`, `apps/mobile/src/components/tools/MobileAlbumsView.tsx`
+- **AI-Generated Portion:** ~90%.
+- **Human Modifications:** Direction, SonarCloud configuration, and merge approval by Trương Công Bình & Ninh Thị Mỹ Hạnh.
+- **Verification Method:** `@circle/types` build, `@circle/shared` build & 31/31 tests, `circle-sync.test.cjs` 2/2 tests, `@circle/backend` Jest 46/46 suites (501/501 tests), `@circle/web` Next.js production build & ESLint (0 errors), `check-agent-map.sh`, `check-secrets.sh --all`.
+- **Official Source Checked:** SonarCloud Web API (`measures/component`, `issues/search`, `duplications/show`), Cloudinary Upload API (`signature_algorithm=sha256`), WAI-ARIA keyboard interaction guidelines.
+- **Security & License Check:** Replaced weak SHA-1 and `Math.random()` calls with SHA-256 and `node:crypto`/`crypto.getRandomValues`; zero secrets leaked.
+- **AI Errors / Hallucinations Found:** Initial `WheelCanvas.tsx` import path used `../../store/language-store` instead of `../../stores/language.store` and `__stripEdgeChars` used TS `!` assertion which broke a CJS regex-stripping test; both caught by local build/test verification and fixed immediately.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0327: Eliminate final 26 SonarCloud issues (0 total open issues) and further reduce duplication
+
+- **Date:** 2026-12-12
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 4 Neon (Medium)
+- **Related Issue:** #273
+- **Purpose:** After PR #272 brought total open SonarCloud issues down from 897 to 26 (0 Blocker, 0 Critical, 0 Vulnerabilities, Security A, Maintainability A, Line Coverage 80.4%), this follow-up resolves the remaining 26 issues (19 `S9383` floating promises, 6 `S7773` `Number.NaN`, 1 `S6853` accessible label) to achieve 0 open issues and A/A/A ratings across the monorepo, while extracting shared `RecurrenceSelectorDropdown`, `applyRecurrenceFrequencyPreset`, `executePasswordUpdate`, and wheel card renderer to cut additional duplication.
+- **Prompt Summary:** Finish clearing the remaining 26 SonarCloud issues and reduce overall duplication further toward <= 3.0%.
+- **Files Affected:**
+  - `apps/mobile/src/components/tools/MobileCalendarView.tsx`, `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx` (19 `S9383` fixes)
+  - `apps/web/src/components/admin/AdminAuditLogs.tsx`, `apps/web/src/components/admin/AdminWorkspace.tsx`, `apps/backend/src/modules/circle-tools/circle-tools.service.ts`, `packages/shared/src/utils/poll-deadline.ts` (6 `S7773` `Number.NaN` fixes)
+  - `apps/web/src/components/ui/ActionChoiceModal.tsx` (1 `S6853` label fix)
+  - `apps/web/src/components/tools/RecurrenceSelectorDropdown.tsx` (new shared dropdown), `apps/web/src/components/chat/CreateEventChatModal.tsx`, `apps/web/src/components/tools/CircleCalendarView.tsx`, `apps/web/src/components/tools/CircleWheelView.tsx`, `apps/web/src/components/settings/SystemSettingsModal.tsx`, `apps/mobile/src/components/settings/SystemSettingsModal.tsx`, `packages/shared/src/utils/calendar-recurrence.ts`, `packages/shared/src/validators/auth.validator.ts`
+- **AI-Generated Portion:** ~90%.
+- **Human Modifications:** Quality target approval by Trương Công Bình.
+- **Verification Method:** `@circle/types` & `@circle/shared` build + tests, `@circle/web` Next.js production build & ESLint, `@circle/backend` Jest unit tests, `check-agent-map.sh`, `check-secrets.sh --all`.
+- **Official Source Checked:** SonarCloud Web API (`issues/search`, `duplications/show`).
+- **Security & License Check:** Zero secrets leaked; no new third-party dependencies.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0328: Polish Web/Mobile parity, live wheel persistence, planning sheet scoping & contrast (#277)
+
+- **Date:** 2026-12-15 16:08:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #277
+- **Purpose:** Deliver cross-platform UI/UX contrast & parity polish across Web and Mobile, add `addPollOption` (with `POLL_OPTION_ADDED` collab activity) and `liveClearResults`, cap `resultsHistory` to 50 rounds, remove `any` casts in `CirclesService.getHomeSummary`, and harden `updateSheetColumn`, `deleteSheetColumn`, `deleteSheetRow`, and `updateSheetCell` with `assertSheetInCircle` (`circleId` scoping + regression tests).
+- **Prompt Summary:** Address all peer review findings on PR #276, merge `origin/develop`, verify Backend/Web/Mobile builds and tests, and link Issue #277.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/circles/circles.service.ts`
+  - `apps/web/**`, `apps/mobile/**`, `packages/shared/**` (UI/UX parity & contrast polish + `origin/develop` SonarCloud merge)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (planning sheet circle-scoping hardening, regression tests, `POLL_OPTION_ADDED` activity, `resultsHistory` cap, `any` removal, and merge conflict resolution).
+- **Human Modifications:** Directed UX/contrast parity polish and peer review fix execution.
+- **Verification Method:**
+  - `npm test -w @circle/backend -- circle-tools.service.spec.ts --forceExit`
+  - `npm test -w @circle/backend -- etag.interceptor.spec.ts --forceExit`
+  - `npm test -w @circle/backend -- circles.service.spec.ts --forceExit`
+  - `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`)
+- **Official Source Checked:** NestJS / Prisma / React / React Native docs.
+- **Security & License Check:** Enforced `circleId` scoping on all planning sheet mutations (`NotFoundException` on cross-circle access), `canEditLiveWheel` on `liveClearResults`, and active-member checks on `addPollOption`; zero secret leaks.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/276
+
+---
+
+## AI-0329: System-wide audit, clean code, CircleToolsService modularization & mobile camera flash fixes (#278)
+
+- **Date:** 2026-12-15 21:03:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #278
+- **Purpose:** Conduct a full-system audit and clean-code refactor across Web, Mobile, Backend, and Shared packages, modularize `CircleToolsService` into 9 domain services, standardize validator i18n and theme tokens, consolidate Rule 9 modals, and fix Mobile camera flash behavior (back-camera video torch re-arming via `isTorchArmed`, hiding flash in front-camera video mode, and preserving capture mode/flash/zoom on retake).
+- **Prompt Summary:** Audit all interactive controls, logic, and clean code across Web and Mobile; execute architectural refactoring proposals; fix mobile camera flash transitions; and open a compliant PR.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.module.ts`, `circle-tools.service.ts`, `services/*.ts` (9 new domain services), `apps/backend/src/modules/chat/link-preview.util.ts`, `apps/backend/src/modules/auth/auth.service.spec.ts`
+  - `apps/web/src/components/**` (invite link route fix, Space/Enter backdrop guard, `<ConfirmModal>`/`<ActionChoiceModal>` consolidation, `CalendarScopeModals.tsx`, `LiveWheelModals.tsx`, `CircleMemberProfileModal.tsx`, ESLint `exhaustive-deps` fixes, dead modal removal)
+  - `apps/mobile/**` (`MomentsView.tsx` flash & retake state fixes, `CircleManagementModal.tsx` & `MobileAlbumsView.tsx` Rule 9 consolidation, dead `AddCircleModal.tsx` removal, `theme.ts` tokens, `(tabs)/_layout.tsx` duplicate modal removal)
+  - `packages/shared/src/**` (`vi.ts`/`en.ts` 2990/2990 key parity, validator i18n, `colors.ts` semantic tokens, `moment.ts` & `poll-deadline.ts` fixes)
+- **AI-Generated Portion:** ~85% (multi-agent audit, domain service extraction, modal consolidation, i18n migration, and camera flash state fixes).
+- **Human Modifications:** Real-device camera flash testing and behavior direction by Ninh Thị Mỹ Hạnh.
+- **Verification Method:**
+  - `npm --workspace=packages/types run build`
+  - `npm --workspace=packages/shared test` (31/31 passed)
+  - `apps/mobile`: `tsc --noEmit` (0 errors) & `npm test` (23/23 passed)
+  - `apps/web`: `npm run lint` (0 errors) & `npm run build` (32/32 pages)
+  - `apps/backend`: `tsc --noEmit` (0 errors) & `npm test` (54/54 non-skipped suites, 554 passed, 1 skipped)
+  - `git diff --check`, `./scripts/check-secrets.sh`, `./scripts/check-agent-map.sh`
+- **Official Source Checked:** NestJS, Expo Camera, Next.js, and Zod documentation.
+- **Security & License Check:** Zero secrets leaked; no new third-party dependencies.
+- **AI Errors / Hallucinations Found:** Initial `CircleToolsService` split omitted `@Inject(forwardRef(() => DecisionWheelService))` on `LiveWheelService` and reset `isMainCameraReady` on `captureMode` change; caught via NestJS runtime DI check and real-device testing, fixed and verified.
+- **Commit:** Pending
+- **PR:** Pending

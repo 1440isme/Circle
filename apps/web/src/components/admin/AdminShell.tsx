@@ -1,9 +1,10 @@
 'use client';
 
-import { LayoutDashboard, Users, Network, ShieldCheck, Flag, LifeBuoy, LogOut, Menu, ScrollText } from 'lucide-react';
+import { LayoutDashboard, Users, Network, Flag, LifeBuoy, LogOut, Menu, ScrollText, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { ThemeToggle } from '../common/ThemeToggle';
 import { useLanguageStore } from '../../stores/language.store';
@@ -28,27 +29,51 @@ export function AdminShell({ email, children }: { email: string; children: React
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
+  const queryClient = useQueryClient();
 
-  const [inbox, setInbox] = useState<{ pendingReports: number; supportOpen: number }>();
+  const { data: inbox } = useQuery<{ pendingReports: number; supportOpen: number }>({
+    queryKey: ['admin', 'metrics'],
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/admin/metrics', { cache: 'no-store', signal });
+      if (!response.ok) throw new Error();
+      return response.json();
+    },
+    staleTime: 10_000,
+    refetchInterval: 30_000,
+    retry: false,
+  });
+
   useEffect(() => {
-    const controller = new AbortController();
-    const refresh = async () => {
-      try {
-        const response = await fetch('/api/admin/metrics', { cache: 'no-store', signal: controller.signal });
-        if (response.ok) setInbox(await response.json());
-      } catch {
-        // Keep the last successful counts while the connection is unavailable.
-      }
-    };
-    void refresh();
-    const interval = window.setInterval(() => { if (!document.hidden) void refresh(); }, 30000);
-    window.addEventListener('focus', refresh);
-    return () => {
-      controller.abort();
-      window.clearInterval(interval);
-      window.removeEventListener('focus', refresh);
-    };
+    setOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
+  const prefetchTab = useCallback((href: string) => {
+    const fetchJson = async (url: string) => {
+      const response = await fetch(url, { cache: 'no-store' });
+      if (!response.ok) throw new Error();
+      return response.json();
+    };
+    if (href === '/admin/users') {
+      void queryClient.prefetchQuery({ queryKey: ['admin', 'users?search=&page=1'], queryFn: () => fetchJson('/api/admin/users?search=&page=1'), staleTime: 20_000 });
+    } else if (href === '/admin/circles') {
+      void queryClient.prefetchQuery({ queryKey: ['admin', 'circles?search=&page=1'], queryFn: () => fetchJson('/api/admin/circles?search=&page=1'), staleTime: 20_000 });
+    } else if (href === '/admin/audit-logs') {
+      void queryClient.prefetchQuery({ queryKey: ['admin', 'audit-logs', 'search=&action=all&page=1'], queryFn: () => fetchJson('/api/admin/audit-logs?search=&action=all&page=1'), staleTime: 20_000 });
+    } else if (href === '/admin/moderation') {
+      void queryClient.prefetchQuery({ queryKey: ['moderation', 'list', 'page=1&status=ACTIVE'], queryFn: () => fetchJson('/api/admin/moderation?page=1&status=ACTIVE'), staleTime: 20_000 });
+    } else if (href === '/admin/support') {
+      void queryClient.prefetchQuery({ queryKey: ['support', 'admin', 'list', 'page=1&status=OPEN'], queryFn: () => fetchJson('/api/admin/support?page=1&status=OPEN'), staleTime: 20_000 });
+    }
+  }, [queryClient]);
 
   async function logout() {
     setSigningOut(true);
@@ -65,7 +90,14 @@ export function AdminShell({ email, children }: { email: string; children: React
 
   return (
     <div className="min-h-screen bg-circle-canvas text-circle-charcoal dark:bg-circle-dark-canvas dark:text-circle-dark-text lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-      <aside className="relative z-20 border-b border-circle-hairline bg-white/90 backdrop-blur-md dark:border-circle-dark-hairline dark:bg-circle-dark-surface/90 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
+      {open && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-20 bg-black/25 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <aside className="relative z-30 border-b border-circle-hairline bg-white/90 backdrop-blur-md dark:border-circle-dark-hairline dark:bg-circle-dark-surface/90 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex min-h-16 items-center justify-between gap-3 px-4 lg:px-5">
           <Link href="/admin/dashboard" className="flex items-center gap-2.5 rounded-xl focus-visible:outline-circle-primary">
             <BrandLogo className="h-8 w-8" />
@@ -76,13 +108,13 @@ export function AdminShell({ email, children }: { email: string; children: React
           </Link>
           <button
             type="button"
-            className="grid h-10 w-10 place-items-center rounded-full border border-circle-hairline bg-white text-circle-charcoal hover:bg-black/[0.04] focus-visible:outline-circle-primary dark:border-circle-dark-hairline dark:bg-circle-dark-canvas dark:text-white dark:hover:bg-white/[0.06] lg:hidden"
+            className="grid h-10 w-10 place-items-center rounded-full border border-circle-hairline bg-white text-circle-charcoal hover:bg-black/[0.04] focus-visible:outline-circle-primary dark:border-circle-dark-hairline dark:bg-circle-dark-canvas dark:text-white dark:hover:bg-white/[0.06] lg:hidden cursor-pointer"
             aria-controls="admin-navigation"
             aria-expanded={open}
-            aria-label={t.admin.navigation}
+            aria-label={open ? t.common.close : t.admin.navigation}
             onClick={() => setOpen(!open)}
           >
-            <Menu size={18} aria-hidden="true" />
+            {open ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
           </button>
         </div>
         <div id="admin-navigation" className={`${open ? 'flex' : 'hidden'} flex-1 flex-col lg:flex`}>
@@ -94,6 +126,8 @@ export function AdminShell({ email, children }: { email: string; children: React
                 <Link
                   key={href}
                   href={href}
+                  onMouseEnter={() => prefetchTab(href)}
+                  onFocus={() => prefetchTab(href)}
                   onClick={() => setOpen(false)}
                   aria-current={active ? 'page' : undefined}
                   className={`flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-circle-primary ${
@@ -147,7 +181,7 @@ export function AdminShell({ email, children }: { email: string; children: React
           </h1>
           <div className="flex shrink-0 items-center gap-2"><ThemeToggle /><LanguageSwitcher /></div>
         </header>
-        {failed && <p role="alert" className="mx-auto w-full max-w-7xl px-4 pt-4 text-sm text-circle-coral sm:px-7">{t.admin.error}</p>}
+        {failed && <p role="alert" className="mx-auto w-full max-w-7xl px-4 pt-4 text-sm text-circle-danger dark:text-circle-dark-danger sm:px-7">{t.admin.error}</p>}
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-7 lg:px-8 lg:py-7">{children}</main>
       </div>
     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -99,6 +99,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
 
   const startMutation = useStartLiveLocationMutation(circleId);
   const updateMutation = useUpdateLiveLocationMutation(circleId);
+  const { mutate: updateLiveLocation } = updateMutation;
   const stopMutation = useStopLiveLocationMutation(circleId);
   const setMeetingPointMutation = useSetMeetingPointMutation(circleId);
   const deleteMeetingPointMutation = useDeleteMeetingPointMutation(circleId);
@@ -113,10 +114,10 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     if (!socket || !circleId) return;
 
     const handleLocationUpdate = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
     };
     const handleMeetingPointUpdate = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.meetingPoint(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.meetingPoint(circleId) });
     };
 
     socket.on('circle:location-updated', handleLocationUpdate);
@@ -174,7 +175,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         setCurrentCoords({ lat, lng });
-        updateMutation.mutate({ latitude: lat, longitude: lng });
+        updateLiveLocation({ latitude: lat, longitude: lng });
       },
       () => {
         setLocationError(t.collab.gpsDeniedMessage);
@@ -185,15 +186,23 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [myActiveShare]);
+  }, [myActiveShare, updateLiveLocation, t.collab.gpsDeniedMessage]);
 
-  const getRemainingTime = (expiresAtStr: string) => {
+  const getRemainingTime = useCallback((expiresAtStr: string) => {
     const diff = new Date(expiresAtStr).getTime() - Date.now();
     if (diff <= 0) return t.collab.sharingExpired;
     const mins = Math.floor(diff / 60000);
     const secs = Math.floor((diff % 60000) / 1000);
     return `${mins}m ${secs < 10 ? '0' : ''}${secs}s`;
-  };
+  }, [t.collab.sharingExpired]);
+
+  const initialMapConfigRef = useRef({
+    lat: currentCoords?.lat || meetingPoint?.latitude || 10.7828,
+    lng: currentCoords?.lng || meetingPoint?.longitude || 106.6958,
+    isDark,
+  });
+  const dropMeetingPointHereRef = useRef(t.collab.dropMeetingPointHere);
+  dropMeetingPointHereRef.current = t.collab.dropMeetingPointHere;
 
   // 1. Initialize Leaflet Map
   useEffect(() => {
@@ -205,8 +214,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     }
     container.innerHTML = '';
 
-    const initialLat = currentCoords?.lat || meetingPoint?.latitude || 10.7828;
-    const initialLng = currentCoords?.lng || meetingPoint?.longitude || 106.6958;
+    const { lat: initialLat, lng: initialLng, isDark: initialDark } = initialMapConfigRef.current;
 
     let map: L.Map;
     try {
@@ -230,7 +238,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
       tileLayerOptions.subdomains = 'abcd';
     }
 
-    const tileLayer = L.tileLayer(getLiveLocationTileUrl(isDark), tileLayerOptions).addTo(map);
+    const tileLayer = L.tileLayer(getLiveLocationTileUrl(initialDark), tileLayerOptions).addTo(map);
     tileLayerRef.current = tileLayer;
 
     const markersGroup = L.featureGroup().addTo(map);
@@ -242,7 +250,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
       const { lat, lng } = e.latlng;
       setMeetingPointLat(lat);
       setMeetingPointLng(lng);
-      setMeetingPointTitle(t.collab.dropMeetingPointHere || 'Điểm hẹn mới');
+      setMeetingPointTitle(dropMeetingPointHereRef.current || 'Điểm hẹn mới');
       setMeetingPointAddress(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
       setIsMeetingPointModalOpen(true);
 
@@ -411,7 +419,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
         }
       } catch {}
     }
-  }, [activeLocations, currentCoords, meetingPoint, t, user]);
+  }, [activeLocations, currentCoords, meetingPoint, t, user, getRemainingTime]);
 
   const handleRecenter = () => {
     if (!mapRef.current) return;
@@ -433,7 +441,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        startSharingWithCoords(pos.coords.latitude, pos.coords.longitude);
+        void startSharingWithCoords(pos.coords.latitude, pos.coords.longitude);
       },
       () => {
         setLocationError(t.collab.gpsDeniedMessage);
@@ -549,7 +557,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     <div className="relative isolate z-0 flex-1 flex flex-col h-full bg-white dark:bg-circle-dark-bg overflow-hidden">
       {/* Floating Controls Bar — trapped inside isolate z-0 above Leaflet (z-400) and strictly below page modals (z-50) */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-[450] flex flex-col items-center gap-2 px-4 md:px-6">
-        <div className="w-full flex items-center justify-between gap-2">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2">
           {/* Left: Active broadcasting or Meeting Point Info */}
           <div className="flex items-center gap-2">
             {activeLocations.length > 0 && (
@@ -590,9 +598,10 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
           </div>
 
           {/* Right: Floating Pill Buttons */}
-          <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 ml-auto max-w-full">
             {/* Set Meeting Point Button */}
             <Pill
+              title={meetingPoint ? t.collab.editMeetingPoint : t.collab.setMeetingPoint}
               onClick={() => {
                 setMeetingPointTitle(meetingPoint?.title || '');
                 setMeetingPointAddress(meetingPoint?.address || '');
@@ -602,7 +611,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
               }}
             >
               <Flag className="w-3.5 h-3.5 text-circle-primary dark:text-circle-dark-primary" />
-              <span className="hidden sm:inline">
+              <span className="hidden xl:inline">
                 {meetingPoint ? t.collab.editMeetingPoint : t.collab.setMeetingPoint}
               </span>
             </Pill>
@@ -732,6 +741,9 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
       {/* Modal: Set Meeting Point — portaled to body at z-50 so it sits cleanly above the isolated map stacking context */}
       {isMeetingPointModalOpen && typeof document !== 'undefined' && createPortal(
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={meetingPoint ? t.collab.editMeetingPoint : t.collab.setMeetingPoint}
           onClick={(e) => e.target === e.currentTarget && setIsMeetingPointModalOpen(false)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
         >
@@ -763,7 +775,6 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                   onChange={(e) => setMeetingPointTitle(e.target.value)}
                   placeholder={getUiExt(locale).eGMainGateCentral}
                   required
-                  autoFocus
                   className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
                 />
               </div>

@@ -28,6 +28,7 @@ import {
   CreatePollInput,
   UpdatePollInput,
   VotePollInput,
+  AddPollOptionInput,
   SetMeetingPointInput,
 } from '@circle/types';
 
@@ -227,5 +228,9 @@ export class UpdatePollDto implements UpdatePollInput {
 export class VotePollDto implements VotePollInput {
   optionId?: string;
   optionIds?: string[];
+}
+
+export class AddPollOptionDto implements AddPollOptionInput {
+  optionText: string;
 }
 

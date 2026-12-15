@@ -119,8 +119,8 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
     useState<GlobalIncomingCallPayload | null>(null);
 
   useEffect(() => {
-    initAuth();
-    initTheme();
+    void initAuth();
+    void initTheme();
   }, [initAuth, initTheme]);
 
   // Initialize Push Notifications (NOT-03, NOT-04, NOT-09)
@@ -129,7 +129,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
     let cleanup: (() => void) | null = null;
     let cancelled = false;
 
-    initPushNotifications((data) => {
+    void initPushNotifications((data) => {
       if (cancelled) return;
       if (typeof data.notificationId === 'string') {
         void markNotificationAsReadApi(data.notificationId).catch(() => {});
@@ -174,7 +174,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
       });
     };
 
-    getMobileSocket().then((socket) => {
+    void getMobileSocket().then((socket) => {
       if (!socket || isCancelled) return;
       activeSocket = socket;
       socket.on('call:incoming', handleIncomingCall);
@@ -208,7 +208,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
       }
     }
 
-    evaluateBiometrics();
+    void evaluateBiometrics();
   }, [isAuthenticated, isLoading, hasCheckedBiometrics, t.auth.biometricPrompt]);
 
   useEffect(() => {
@@ -559,22 +559,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
-  },
-  logoBadge: {
-    width: 60,
-    height: 60,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  logoBadgeText: {
-    fontSize: 28,
-    fontWeight: '800',
   },
   loadingInfo: {
     flexDirection: 'row',

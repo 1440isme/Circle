@@ -1,48 +1,48 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Modal,
   View,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
   Switch,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import * as Haptics from 'expo-haptics';
-import { BlurView } from 'expo-blur';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Vote, Plus, Trash2, AlertCircle, Lock, CheckSquare } from 'lucide-react-native';
+import { Plus, Trash2, AlertCircle, Lock } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
-import { getGlassTheme } from '../../constants/glass-theme';
-import { createPollApi } from '../../services/circle-tools.service';
-import { getDefaultPollDeadlineIso, locales, getUiExt } from '@circle/shared';
+import { createPollApi, updatePollApi } from '../../services/circle-tools.service';
+import { getDefaultPollDeadlineIso, hasPollEnded, getUiExt, MAX_POLL_OPTIONS, getPollQuickTemplates } from '@circle/shared';
 import { MobileDateTimePickerField } from '../common/MobileDateTimePickerField';
-import { GroupPollEntity } from '@circle/types';
+import { GroupPollEntity, UpdatePollInput } from '@circle/types';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
+
+export interface MobilePollEditorTarget {
+  poll: GroupPollEntity;
+  contentLocked: boolean;
+}
 
 interface MobileCreatePollModalProps {
   visible: boolean;
   onClose: () => void;
   circleId: string;
-  onPollCreated: (poll: GroupPollEntity) => Promise<void>;
+  editingPoll?: MobilePollEditorTarget | null;
+  onPollCreated?: (poll: GroupPollEntity) => Promise<void> | void;
+  onPollUpdated?: (poll: GroupPollEntity) => void;
 }
 
 export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   visible,
   onClose,
   circleId,
+  editingPoll = null,
   onPollCreated,
+  onPollUpdated,
 }) => {
-  const { colors, resolvedTheme, uiStyle } = useThemeStore();
+  const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-  const glassTheme = getGlassTheme(isDark, uiStyle);
-  const insets = useSafeAreaInsets();
   const { t, locale } = useLanguageStore();
 
   const [question, setQuestion] = useState('');
@@ -50,12 +50,49 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   const [isMultipleChoice, setIsMultipleChoice] = useState(false);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [deadline, setDeadline] = useState<Date>(() => new Date(getDefaultPollDeadlineIso()));
+  const [initialDeadlineMs, setInitialDeadlineMs] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [selectedTemplateIndex, setSelectedTemplateIndex] = useState<number | null>(null);
 
-  const handleApplyQuickTemplate = (tpl: { question: string; options: string[] }) => {
-    Haptics.selectionAsync();
+  useEffect(() => {
+    if (!visible) return;
     setFormError(null);
+    setSelectedTemplateIndex(null);
+    if (editingPoll) {
+      setQuestion(editingPoll.poll.question);
+      setOptions(editingPoll.poll.options.map((o) => o.optionText));
+      setIsMultipleChoice(Boolean(editingPoll.poll.isMultipleChoice));
+      setIsAnonymous(Boolean(editingPoll.poll.isAnonymous));
+      const d = editingPoll.poll.deadline
+        ? new Date(editingPoll.poll.deadline)
+        : new Date(getDefaultPollDeadlineIso());
+      setDeadline(d);
+      setInitialDeadlineMs(editingPoll.poll.deadline ? d.getTime() : null);
+    } else {
+      setQuestion('');
+      setOptions(['', '']);
+      setIsMultipleChoice(false);
+      setIsAnonymous(false);
+      setDeadline(new Date(getDefaultPollDeadlineIso()));
+      setInitialDeadlineMs(null);
+    }
+  }, [visible, editingPoll]);
+
+  const editEnded = Boolean(editingPoll && hasPollEnded(editingPoll.poll));
+  const contentLocked = Boolean(editingPoll?.contentLocked);
+  const lockedOptionCount = contentLocked && editingPoll ? editingPoll.poll.options.length : 0;
+
+  const handleApplyQuickTemplate = (tpl: { question: string; options: string[] }, idx: number) => {
+    void Haptics.selectionAsync();
+    setFormError(null);
+    if (selectedTemplateIndex === idx) {
+      setSelectedTemplateIndex(null);
+      setQuestion('');
+      setOptions(['', '']);
+      return;
+    }
+    setSelectedTemplateIndex(idx);
     setQuestion(tpl.question);
     setOptions([...tpl.options]);
   };
@@ -66,22 +103,31 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   };
 
   const handleAddOption = () => {
-    if (options.length < 8) {
-      Haptics.selectionAsync();
+    if (options.length < MAX_POLL_OPTIONS) {
+      void Haptics.selectionAsync();
       setFormError(null);
       setOptions([...options, '']);
     }
   };
 
   const handleRemoveOption = (index: number) => {
+    if (contentLocked) {
+      if (index >= lockedOptionCount) {
+        void Haptics.selectionAsync();
+        setFormError(null);
+        setOptions(options.filter((_, i) => i !== index));
+      }
+      return;
+    }
     if (options.length > 2) {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       setFormError(null);
       setOptions(options.filter((_, i) => i !== index));
     }
   };
 
   const handleOptionChange = (index: number, val: string) => {
+    if (contentLocked && index < lockedOptionCount) return;
     if (formError) setFormError(null);
     const next = [...options];
     next[index] = val;
@@ -89,43 +135,82 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
+    if (editEnded) {
+      setFormError(t.collab.pollEditEnded);
+      return;
+    }
     setFormError(null);
     const trimmedQuestion = question.trim();
-    if (!trimmedQuestion) {
-      setFormError(t.collab.pollValidationQuestion);
-      return;
-    }
-
-    if (deadline.getTime() <= Date.now()) {
-      setFormError(t.collab.pollInvalidDeadline);
-      return;
-    }
-
     const validOptions = options.map((o) => o.trim()).filter((o) => o.length > 0);
-    if (validOptions.length < 2) {
-      setFormError(t.collab.pollValidationOptions);
+    if (!contentLocked) {
+      if (!trimmedQuestion) {
+        setFormError(t.collab.pollValidationQuestion);
+        return;
+      }
+    }
+    if (
+      validOptions.length < 2 ||
+      validOptions.length > MAX_POLL_OPTIONS ||
+      new Set(validOptions.map((o) => o.toLowerCase())).size !== validOptions.length
+    ) {
+      setFormError(t.collab.pollDistinctOptions);
+      return;
+    }
+
+    const deadlineChanged = !editingPoll || deadline.getTime() !== initialDeadlineMs;
+    if (deadlineChanged && deadline.getTime() <= Date.now()) {
+      setFormError(t.collab.pollInvalidDeadline);
       return;
     }
 
     try {
       setIsSubmitting(true);
-      const created = await createPollApi(circleId, {
-        question: trimmedQuestion,
-        options: validOptions,
-        deadline: deadline.toISOString(),
-        isMultipleChoice,
-        isAnonymous,
-      });
+      if (editingPoll) {
+        const input: UpdatePollInput = {};
+        const prevOpts = editingPoll.poll.options.map((o) => o.optionText);
+        if (!contentLocked) {
+          if (trimmedQuestion !== editingPoll.poll.question) input.question = trimmedQuestion;
+          if (isMultipleChoice !== Boolean(editingPoll.poll.isMultipleChoice)) {
+            input.isMultipleChoice = isMultipleChoice;
+          }
+          if (
+            validOptions.length !== prevOpts.length ||
+            validOptions.some((o, i) => o !== prevOpts[i])
+          ) {
+            input.options = validOptions;
+          }
+        } else if (validOptions.length > prevOpts.length) {
+          input.options = validOptions;
+        }
+        if (deadlineChanged) input.deadline = deadline.toISOString();
+        if (Object.keys(input).length === 0) {
+          onClose();
+          return;
+        }
+        const updated = await updatePollApi(circleId, editingPoll.poll.id, input);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        onPollUpdated?.(updated);
+        onClose();
+      } else {
+        const created = await createPollApi(circleId, {
+          question: trimmedQuestion,
+          options: validOptions,
+          deadline: deadline.toISOString(),
+          isMultipleChoice,
+          isAnonymous,
+        });
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await onPollCreated(created);
-      setQuestion('');
-      setOptions(['', '']);
-      setDeadline(new Date(getDefaultPollDeadlineIso()));
-      setFormError(null);
-      onClose();
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        await onPollCreated?.(created);
+        setQuestion('');
+        setOptions(['', '']);
+        setDeadline(new Date(getDefaultPollDeadlineIso()));
+        setFormError(null);
+        onClose();
+      }
     } catch (err: any) {
-      setFormError(err?.message || t.collab.createPollError);
+      setFormError(err?.message || (editingPoll ? t.collab.pollUpdateError : t.collab.createPollError));
     } finally {
       setIsSubmitting(false);
     }
@@ -133,215 +218,215 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
 
   const sheetBody = (
     <>
-      {/* Header */}
-      <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
-        <View style={styles.headerLeft}>
-          <Vote size={20} color={colors.sage} />
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {t.collab.createPoll}
-          </Text>
-        </View>
-        <TouchableOpacity
-          onPress={handleClose}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={[styles.closeBtn, { backgroundColor: colors.wash }]}
-          accessibilityLabel={t.common.close}
-        >
-          <X size={18} color={colors.subtle} />
-        </TouchableOpacity>
-      </View>
-
       {/* Inline Validation / Server Error Banner */}
       {formError && (
         <View
           style={[
             styles.errorBanner,
-            { backgroundColor: `${colors.danger}15`, borderColor: `${colors.danger}40` },
+            {
+              backgroundColor: isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerBorder,
+              borderColor: isDark ? 'rgba(185, 28, 28, 0.3)' : MOBILE_PALETTE.token_FCA5A5,
+            },
           ]}
         >
-          <AlertCircle size={16} color={colors.danger} />
+          <AlertCircle size={15} color={colors.danger} />
           <Text style={[styles.errorBannerText, { color: colors.danger }]}>
             {formError}
           </Text>
         </View>
       )}
 
-      <ScrollView
-        style={styles.formScroll}
-        contentContainerStyle={styles.formScrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Quick Template Chips */}
-        <View style={{ marginBottom: 14 }}>
-          <Text style={[styles.fieldLabel, { color: colors.subtle, marginBottom: 6 }]}>
-            {t.collab.pollQuickTemplates || (getUiExt(locale).quickPollTemplates)}
+      {(editEnded || contentLocked) && (
+        <Text style={[styles.lockedNotice, { color: colors.subtle }]}>
+          {editEnded ? t.collab.pollEditEnded : t.collab.pollContentLocked}
+        </Text>
+      )}
+
+      {/* Quick Template Chips */}
+      {!editingPoll && (
+        <View style={styles.templatesSection}>
+          <Text style={[styles.sectionHeaderText, { color: colors.subtle }]}>
+            {t.collab.pollQuickTemplates || getUiExt(locale).quickPollTemplates}
           </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-            {[
-              {
-                label: t.collab.pollTemplateFood || (getUiExt(locale).whatForLunch),
-                question: getUiExt(locale).whatShouldWeEatFor,
-                options: locale === 'en'
-                  ? ['Broken rice', 'Hue beef noodle soup', 'Beef pho', 'Milk tea']
-                  : ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
-              },
-              {
-                label: t.collab.pollTemplateOuting || (getUiExt(locale).weekendHangout),
-                question: getUiExt(locale).whereShouldWeGoThis,
-                options: locale === 'en'
-                  ? ['Chill cafe', 'Camping picnic', 'Watch a movie', 'Stay home and rest']
-                  : ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
-              },
-              {
-                label: t.collab.pollTemplateTime || (getUiExt(locale).meetingTime),
-                question: getUiExt(locale).whatTimeShouldWeMeet,
-                options: locale === 'en'
-                  ? ['08:00 AM', '10:30 AM', '02:00 PM', '06:30 PM']
-                  : ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],
-              },
-            ].map((tpl, i) => (
-              <TouchableOpacity
-                key={i}
-                activeOpacity={0.7}
-                onPress={() => handleApplyQuickTemplate(tpl)}
-                style={{
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 16,
-                  backgroundColor: colors.wash,
-                  borderWidth: 1,
-                  borderColor: colors.hairline,
-                }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
-                  {tpl.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.templatesRow}>
+            {getPollQuickTemplates(locale, t.collab).map((tpl, i) => {
+              const isSelected = selectedTemplateIndex === i;
+              return (
+                <TouchableOpacity
+                  key={i}
+                  activeOpacity={0.7}
+                  onPress={() => handleApplyQuickTemplate(tpl, i)}
+                  style={[
+                    styles.templateChip,
+                    {
+                      backgroundColor: isSelected
+                        ? isDark
+                          ? 'rgba(16,185,129,0.2)'
+                          : 'rgba(16,185,129,0.1)'
+                        : isDark
+                        ? colors.surface
+                        : MOBILE_PALETTE.white,
+                      borderColor: isSelected ? colors.primary : colors.hairline,
+                      borderWidth: isSelected ? 1.5 : StyleSheet.hairlineWidth,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.templateChipText,
+                      {
+                        color: isSelected ? colors.primary : colors.text,
+                        fontWeight: isSelected ? '700' : '600',
+                      },
+                    ]}
+                  >
+                    {tpl.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </View>
+      )}
 
-        {/* Question */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            {t.collab.pollTitle} *
-          </Text>
-          <TextInput
-            value={question}
-            onChangeText={(val) => {
-              if (formError) setFormError(null);
-              setQuestion(val);
-            }}
-            placeholder={t.collab.pollQuestionPlaceholder}
-            placeholderTextColor={colors.subtle}
-            style={[
-              styles.input,
-              {
-                backgroundColor: isDark ? colors.canvas : colors.wash,
-                borderColor: colors.hairline,
-                color: colors.text,
-              },
-            ]}
-          />
-        </View>
+      {/* Group 1: Question (Apple Settings style matching MobileCreateEventModal) */}
+      <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
+        <TextInput
+          value={question}
+          editable={!editEnded && !contentLocked}
+          onChangeText={(val) => {
+            if (formError) setFormError(null);
+            setQuestion(val);
+          }}
+          placeholder={`${t.collab.pollTitle} *`}
+          placeholderTextColor={MOBILE_PALETTE.textIosMuted}
+          style={[
+            styles.appleTitleInput,
+            isDark && { color: colors.text },
+            (editEnded || contentLocked) && { color: colors.subtle },
+          ]}
+        />
+      </View>
 
-        {/* Advanced Poll Toggles */}
-        <View style={{ paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.hairline, gap: 14, marginBottom: 16 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
-                {t.collab.pollIsMultipleChoice || (getUiExt(locale).allowMultipleChoices)}
-              </Text>
-            </View>
-            <Switch
-              value={isMultipleChoice}
-              onValueChange={(val) => {
-                Haptics.selectionAsync();
-                setIsMultipleChoice(val);
-              }}
-              trackColor={{ false: colors.wash, true: colors.primary }}
-              thumbColor={MOBILE_PALETTE.white}
-            />
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Lock size={14} color={MOBILE_PALETTE.primary} />
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
-                  {t.collab.pollIsAnonymous || (getUiExt(locale).anonymousVoting)}
-                </Text>
-              </View>
-              <Text style={{ fontSize: 11, color: colors.subtle, marginTop: 2 }}>
-                {t.collab.pollAnonymousNotice || (getUiExt(locale).voterIdentitiesAreKeptPrivate)}
-              </Text>
-            </View>
-            <Switch
-              value={isAnonymous}
-              onValueChange={(val) => {
-                Haptics.selectionAsync();
-                setIsAnonymous(val);
-              }}
-              trackColor={{ false: colors.wash, true: colors.primary }}
-              thumbColor={MOBILE_PALETTE.white}
-            />
-          </View>
-        </View>
-
-        {/* Options */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            {t.collab.addOption} *
-          </Text>
-          {options.map((opt, idx) => (
-            <View key={idx} style={styles.optionRow}>
-              <TextInput
-                value={opt}
-                onChangeText={(val) => handleOptionChange(idx, val)}
-                placeholder={t.collab.pollOptionPlaceholder.replace('{index}', String(idx + 1))}
-                placeholderTextColor={colors.subtle}
+      {/* Group 2: Options (Apple Settings grouped rows) */}
+      <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
+        {options.map((opt, idx) => {
+          const isLockedOption = editEnded || (contentLocked && idx < lockedOptionCount);
+          const canRemoveOption = !editEnded && (contentLocked ? idx >= lockedOptionCount : options.length > 2);
+          return (
+            <React.Fragment key={idx}>
+              {idx > 0 && <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />}
+              <View
                 style={[
-                  styles.input,
-                  styles.optionInput,
-                  {
-                    backgroundColor: isDark ? colors.canvas : colors.wash,
-                    borderColor: colors.hairline,
-                    color: colors.text,
+                  styles.appleOptionRow,
+                  isLockedOption && {
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.025)',
                   },
                 ]}
-              />
-              {options.length > 2 && (
-                <TouchableOpacity
-                  onPress={() => handleRemoveOption(idx)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={styles.removeOptionBtn}
-                  accessibilityLabel={t.collab.removeOption}
-                >
-                  <Trash2 size={16} color={colors.danger} />
-                </TouchableOpacity>
-              )}
-            </View>
-          ))}
+              >
+                <TextInput
+                  value={opt}
+                  editable={!isLockedOption}
+                  autoFocus={contentLocked && idx >= lockedOptionCount && idx === options.length - 1}
+                  onChangeText={(val) => handleOptionChange(idx, val)}
+                  placeholder={t.collab.pollOptionPlaceholder.replace('{index}', String(idx + 1))}
+                  placeholderTextColor={MOBILE_PALETTE.textIosMuted}
+                  style={[
+                    styles.appleOptionInput,
+                    isDark && { color: colors.text },
+                    isLockedOption && { color: colors.subtle },
+                  ]}
+                />
+                {contentLocked && idx < lockedOptionCount && (
+                  <View
+                    style={styles.lockedOptionIcon}
+                    accessibilityLabel={t.collab.pollOptionLocked}
+                  >
+                    <Lock size={14} color={colors.subtle} />
+                  </View>
+                )}
+                {canRemoveOption && (
+                  <TouchableOpacity
+                    onPress={() => handleRemoveOption(idx)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={styles.removeOptionBtn}
+                    accessibilityLabel={t.collab.removeOption}
+                  >
+                    <Trash2 size={16} color={colors.danger} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </React.Fragment>
+          );
+        })}
 
-          {options.length < 8 && (
+        {options.length < MAX_POLL_OPTIONS && !editEnded && (
+          <>
+            <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={handleAddOption}
-              style={styles.addOptionBtn}
+              style={styles.appleAddRow}
             >
-              <Plus size={15} color={colors.sage} />
-              <Text style={[styles.addOptionBtnText, { color: colors.sage }]}>
+              <Plus size={16} color={colors.primary} />
+              <Text style={[styles.appleAddRowText, { color: colors.primary }]}>
                 {t.collab.addOption}
               </Text>
             </TouchableOpacity>
-          )}
+          </>
+        )}
+      </View>
+
+      {/* Group 3: Settings & Deadline (Apple Settings grouped rows) */}
+      <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
+        <View style={styles.appleRow}>
+          <Text style={[styles.appleRowLabel, styles.flexLabel, isDark && { color: colors.text }]}>
+            {t.collab.pollIsMultipleChoice || getUiExt(locale).allowMultipleChoices}
+          </Text>
+          <Switch
+            value={isMultipleChoice}
+            disabled={editEnded || contentLocked}
+            onValueChange={(val) => {
+              void Haptics.selectionAsync();
+              setIsMultipleChoice(val);
+            }}
+            trackColor={{ false: colors.wash, true: colors.primary }}
+            thumbColor={MOBILE_PALETTE.white}
+          />
         </View>
 
+        <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
 
-        {/* Deadline picker (issue #244) */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
+        <View style={styles.appleRow}>
+          <View style={styles.switchLabelWrap}>
+            <View style={styles.anonymousTitleRow}>
+              <Lock size={14} color={colors.primary} />
+              <Text style={[styles.appleRowLabel, isDark && { color: colors.text }]}>
+                {t.collab.pollIsAnonymous || getUiExt(locale).anonymousVoting}
+              </Text>
+            </View>
+            <Text style={[styles.appleRowSub, { color: colors.subtle }]}>
+              {editingPoll
+                ? t.collab.pollPrivacyLocked
+                : t.collab.pollAnonymousNotice || getUiExt(locale).voterIdentitiesAreKeptPrivate}
+            </Text>
+          </View>
+          <Switch
+            value={isAnonymous}
+            disabled={Boolean(editingPoll)}
+            onValueChange={(val) => {
+              void Haptics.selectionAsync();
+              setIsAnonymous(val);
+            }}
+            trackColor={{ false: colors.wash, true: colors.primary }}
+            thumbColor={MOBILE_PALETTE.white}
+          />
+        </View>
+
+        <View style={[styles.hairlineDivider, isDark && { backgroundColor: colors.hairline }]} />
+
+        <View style={styles.appleDeadlineBlock}>
+          <Text style={[styles.appleRowLabel, styles.deadlineLabel, isDark && { color: colors.text }]}>
             {t.collab.pollDeadline}
           </Text>
           <MobileDateTimePickerField
@@ -352,33 +437,6 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
             placeholder={t.collab.pollDeadline}
           />
         </View>
-      </ScrollView>
-
-      {/* Footer Submit */}
-      <View style={[styles.footerRow, { borderTopColor: colors.hairline }]}>
-        <TouchableOpacity
-          onPress={handleClose}
-          disabled={isSubmitting}
-          style={[styles.cancelBtn, { borderColor: colors.hairline, backgroundColor: colors.wash }]}
-        >
-          <Text style={[styles.cancelBtnText, { color: colors.text }]}>
-            {t.common.cancel}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={handleSubmit}
-          disabled={isSubmitting}
-          style={[styles.submitBtn, { backgroundColor: colors.primary }]}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator size="small" color={colors.onPrimary} />
-          ) : (
-            <Text style={[styles.submitBtnText, { color: colors.onPrimary }]}>
-              {t.common.create}
-            </Text>
-          )}
-        </TouchableOpacity>
       </View>
     </>
   );
@@ -386,70 +444,26 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   return (
     <MobileUtilitySheetModal
       visible={visible}
+      title={editingPoll ? t.collab.pollEditTitle : t.collab.pollCreateModalTitle}
+      submitLabel={editingPoll ? t.common.save : t.common.create}
       onClose={handleClose}
+      onSubmit={handleSubmit}
+      isSubmitting={isSubmitting}
+      submitDisabled={editEnded}
       heightPreset="full"
-      hideNavBar
-      scrollable={false}
+      scrollable
     >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.surface,
-          paddingBottom: Math.max(insets.bottom, 20),
-        }}
-      >
-        {sheetBody}
-      </View>
+      {sheetBody}
     </MobileUtilitySheetModal>
   );
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  backdropTouch: {
-    flex: 1,
-  },
-  modalSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    maxHeight: '85%',
-    overflow: 'hidden',
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginHorizontal: 16,
-    marginTop: 12,
+    marginBottom: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 12,
@@ -460,82 +474,123 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
   },
-  formScroll: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
+  lockedNotice: {
+    fontSize: 12,
+    marginBottom: 12,
+    paddingHorizontal: 4,
   },
-  formScrollContent: {
-    paddingBottom: 12,
-  },
-  fieldGroup: {
+  templatesSection: {
     marginBottom: 14,
   },
-  fieldLabel: {
+  sectionHeaderText: {
     fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 6,
+    fontWeight: '600',
+    marginBottom: 8,
+    paddingHorizontal: 4,
   },
-  input: {
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
+  templatesRow: {
+    gap: 8,
+  },
+  templateChip: {
     paddingHorizontal: 12,
-    fontSize: 14,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  optionRow: {
+  templateChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  appleGroupCard: {
+    backgroundColor: MOBILE_PALETTE.white,
+    borderRadius: 12,
+    marginBottom: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  hairlineDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: MOBILE_PALETTE.borderIos,
+    marginLeft: 16,
+  },
+  appleTitleInput: {
+    fontSize: 16,
+    color: MOBILE_PALETTE.black,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontWeight: '500',
+  },
+  appleOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 16,
+    paddingRight: 12,
+    minHeight: 48,
+  },
+  appleOptionInput: {
+    flex: 1,
+    fontSize: 15,
+    color: MOBILE_PALETTE.black,
+    paddingVertical: 12,
+  },
+  removeOptionBtn: {
+    padding: 8,
+  },
+  lockedOptionIcon: {
+    padding: 8,
+    opacity: 0.75,
+  },
+  appleAddRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
   },
-  optionInput: {
-    flex: 1,
+  appleAddRowText: {
+    fontSize: 15,
+    fontWeight: '600',
   },
-  removeOptionBtn: {
-    padding: 10,
-    minWidth: 36,
+  appleRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minHeight: 48,
   },
-  addOptionBtn: {
+  appleRowLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: MOBILE_PALETTE.black,
+  },
+  flexLabel: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  switchLabelWrap: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  anonymousTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 8,
   },
-  addOptionBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
+  appleRowSub: {
+    fontSize: 11,
+    marginTop: 2,
+    lineHeight: 15,
   },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+  appleDeadlineBlock: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
   },
-  cancelBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  submitBtn: {
-    flex: 1.5,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  submitBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
+  deadlineLabel: {
+    marginBottom: 8,
   },
 });

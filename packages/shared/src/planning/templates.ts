@@ -109,7 +109,7 @@ const PLANNING_TEMPLATE_DEFINITIONS: Record<string, LocalizedPlanningTemplateDef
     descriptionKey: 'tools.planning.templates.trip.desc',
     iconName: 'compass',
     columns: [
-      { columnTitle: localized('Date', 'Ngày'), columnType: 'date' },
+      { columnTitle: localized('Date', 'Ngày'), columnType: 'text' },
       { columnTitle: localized('Time', 'Thời gian'), columnType: 'text' },
       { columnTitle: localized('Location', 'Địa điểm'), columnType: 'text' },
       { columnTitle: localized('Activity', 'Hoạt động'), columnType: 'text' },
@@ -168,7 +168,7 @@ const PLANNING_TEMPLATE_DEFINITIONS: Record<string, LocalizedPlanningTemplateDef
     columns: [
       { columnTitle: localized('Task', 'Đầu việc'), columnType: 'text' },
       { columnTitle: localized('Assignee', 'Người thực hiện'), columnType: 'member' },
-      { columnTitle: localized('Due date', 'Hạn chót'), columnType: 'date' },
+      { columnTitle: localized('Due date', 'Hạn chót'), columnType: 'text' },
       { columnTitle: localized('Status', 'Trạng thái'), columnType: 'status' },
       { columnTitle: localized('Notes', 'Ghi chú'), columnType: 'text' },
     ],

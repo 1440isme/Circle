@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.1] — 2026-12-15
+
+System-wide refactoring, `CircleToolsService` modularization, SonarCloud quality hardening, iOS 26 Liquid Glass navigation, and camera flash stability release.
+
+### Changed
+- **System-Wide Audit & `CircleToolsService` Modularization (PR #279 / Issue #278):** Split `CircleToolsService` into 9 focused domain services under `apps/backend/src/modules/circle-tools/services/` while preserving `CircleToolsService` as a thin facade; fixed Circle invite link routing in `Sidebar.tsx`, guarded modal backdrop `onKeyDown` handlers, consolidated Rule 9 dialogs (`<ConfirmModal>`, `<ActionChoiceModal>`, `MobileCenterPopupModal`), replaced `window.alert`/`window.confirm`, and resolved `react-hooks/exhaustive-deps` warnings.
+- **Native iOS 26 Liquid Glass Navigation & Parity Polish (PR #268, PR #276):** Adopted native iOS 26 Liquid Glass pill bars for Home and Moments, and polished Web/Mobile parity, Live Wheel synchronization, planning UX, and contrast.
+- **SonarCloud Quality & Documentation (PR #270, PR #272, PR #274, PR #275):** Integrated SonarCloud code analysis workflow, eliminated code smells and duplication, boosted unit test coverage above quality gates, and synced dossier and HCMUTE deliverables.
+
+### Fixed
+- **Production Boot & Mobile Dependencies (PR #266, PR #267):** Added `react-native-worklets` peer dependency for Reanimated 4, fixed Dockerfile `postinstall` script copying, resolved `ModerationModule` circular DI, and added `v1.1.0` changelog.
+- **Mobile Camera Flash & Torch Stability (PR #279 / Issue #278):** Fixed back-camera video torch re-arming (`isTorchArmed`), disabled flash logic in front-camera video mode, restored front-camera photo screen flash, and preserved `captureMode` / `flashMode` / `cameraZoom` on retake.
+
+---
+
+## [1.1.0] — 2026-12-08
+
+Production performance overhaul, security & session hardening, brand refresh, and cross-platform Web/Mobile parity release.
+
+### Added
+- **Production Performance & Infrastructure (PR #233 / Issues #215–#232):** Socket.IO Redis adapter, home BFF aggregation, `pg_trgm` search indexes, Moments feed ready index, Web & Mobile chat virtualization, lazy-loaded modals, native RNGH/Reanimated/PagerView workspace pager, Redis `noeviction` memory limits, Traefik response compression, and optional self-hosted `coturn` TURN profile for WebRTC calls.
+- **Group Calendar Upgrade (PR #213 / Issue #214):** 3 event types, recurring occurrence RSVP, ongoing event actions, creator/owner permissions, and 7-day schedule parity.
+- **Auth & Security Hardening (PR #241, #256, #260):** Immediate session revocation on admin role/status changes with JWT DB backstop, password setup for Google accounts with OTP step-up, `WEB_LOGIN_PROXY_SECRET` client IP verification, Web `ADMIN` badge, consent checkbox parity, and server-verified mobile app attestation (Play Integrity / iOS App Attest).
+- **Media & Moments Parity (PR #259, #262):** 50 MB video uploads, mobile album upload parity, and dual-camera / video recording stabilization.
+- **Tools, Polls, Planning & Theme Parity (PR #253–#258):** Activity log newest-first ordering, poll deadline picker & voter avatars, planning column types & reordering, unified Web/Mobile theme tokens with WCAG AA contrast gate, mobile jump-to-message fetch-around, and wheel realtime parity.
+
+### Changed
+- **Brand Refresh (PR #243, #263):** Updated product slogan/tagline, replaced CIRCLE logo artwork, and fixed React #185 on circle theme updates.
+- **Build & Documentation (PR #208, #210, #212, #235):** Self-hosted Inter font via `next/font/local`, product-facing README rewrite, production documentation sync, and retirement of legacy `apps/api` alias.
+
+### Fixed
+- **Production Docker & NestJS Boot:** Copied root `postinstall` Expo patch scripts into backend and web Dockerfiles so `npm ci` succeeds in container builds, and wrapped `ChatModule` / `ChatGateway` in `forwardRef()` inside `ModerationModule` / `ModerationService` to prevent circular DI startup failure in production.
+
+---
+
 ## [1.0.0] — 2026-12-06
 
 First production release: CIRCLE is deployed to production and built for iOS.

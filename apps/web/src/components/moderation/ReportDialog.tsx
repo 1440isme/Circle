@@ -27,6 +27,8 @@ export function EvidenceText({ evidence }: { evidence: ReportEvidence }) {
           <img
             src={safeUrl}
             alt={evidence.fileName || t.attachment}
+            loading="lazy"
+            decoding="async"
             className="max-h-56 w-auto rounded-xl border border-circle-hairline dark:border-circle-dark-hairline object-cover"
           />
         </a>
@@ -80,7 +82,7 @@ export function ReportDialog({ target, onClose, onReported }: { target: ReportTa
     },
   });
   return createPortal(
-    <div className="relative z-[80]" onClick={(event) => event.stopPropagation()}><ConfirmModal isOpen onClose={onClose} title={labels.report} variant="primary"
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }} className="relative z-[80]" onClick={(event) => event.stopPropagation()}><ConfirmModal isOpen onClose={onClose} title={labels.report} variant="primary"
       confirmLabel={action.isSuccess ? t.common.close : labels.send}
       isLoading={action.isPending} confirmDisabled={!preview.data && !action.isSuccess}
       onConfirm={() => { if (action.isSuccess) onClose(); else action.mutate(); }}>

@@ -1,13 +1,33 @@
-import { CircleColors, ColorTheme } from '@circle/shared';
+import { CircleColors as SharedCircleColors, ColorTheme } from '@circle/shared';
 
-export { CircleColors, ColorTheme };
+/**
+ * Mobile-tuned CircleColors:
+ * Light mode uses Calendar's soft cool-slate background (#F8FAFC) as canvas
+ * and crisp bright white (#FFFFFF) for content cards/surfaces, while Dark mode
+ * keeps the canonical Obsidian Clean palette (#0B0C0E / #16181B).
+ */
+export const CircleColors: typeof SharedCircleColors = {
+  ...SharedCircleColors,
+  light: {
+    ...SharedCircleColors.light,
+    canvas: '#F8FAFC',
+    surface: '#FFFFFF',
+    elevated: '#FFFFFF',
+    hairline: '#E2E8F0',
+    border: '#E2E8F0',
+    groupedCanvas: '#F8FAFC',
+    glassBorder: 'rgba(226, 232, 240, 0.85)',
+  },
+};
+
+export type { ColorTheme };
 
 /**
  * Canonical semantic palette for static StyleSheet definitions and non-hook helpers on Mobile.
  * Backed by @circle/shared CircleColors tokens to enforce zero rogue hex literals in components.
  */
 export const MOBILE_PALETTE = {
-  white: CircleColors.light.canvas,
+  white: '#FFFFFF',
   black: '#000000',
   primary: CircleColors.light.primary,
   primaryDark: CircleColors.light.primaryDark,
@@ -99,4 +119,25 @@ export const MOBILE_PALETTE = {
   token_FFE4E6: '#FFE4E6',
   token_FFF1F2: '#FFF1F2',
   token_FFFBEB: '#FFFBEB',
+  info: '#0EA5E9',
+  infoLight: '#7DD3FC',
+  infoDark: '#0284C7',
+  violet: '#8B5CF6',
+  violetLight: '#C4B5FD',
+  violetDark: '#7C3AED',
 } as const;
+
+export function withAlpha(hex: string, alpha: number): string {
+  const normalized = hex.replace('#', '');
+  const full =
+    normalized.length === 3
+      ? normalized
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : normalized;
+  const r = Number.parseInt(full.slice(0, 2), 16);
+  const g = Number.parseInt(full.slice(2, 4), 16);
+  const b = Number.parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}

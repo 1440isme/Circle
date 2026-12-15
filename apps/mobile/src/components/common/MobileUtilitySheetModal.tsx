@@ -1,16 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Dimensions,
   Easing,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  useWindowDimensions,
   View,
   ViewProps,
 } from 'react-native';
@@ -54,12 +55,66 @@ export function MobileUtilitySheetModal({
   const { colors } = useThemeStore();
   const t = useLanguageStore((state) => state.t);
 
-  const screenHeight = Dimensions.get('window').height;
+  const { height: screenHeight } = useWindowDimensions();
   const [internalVisible, setInternalVisible] = useState(visible);
   const backdropOpacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
   const sheetTranslateY = useRef(
     new Animated.Value(visible ? 0 : screenHeight),
   ).current;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const sheetDragPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          !isSubmitting &&
+          gesture.numberActiveTouches === 1 &&
+          gesture.dy > 10 &&
+          gesture.dy > Math.abs(gesture.dx) * 1.4,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderMove: (_, gesture) => {
+          const dy = Math.max(0, gesture.dy);
+          sheetTranslateY.setValue(dy);
+          const ratio = Math.max(0, Math.min(1, 1 - dy / Math.max(240, screenHeight * 0.45)));
+          backdropOpacity.setValue(ratio);
+        },
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dy > 85 || (gesture.dy > 32 && gesture.vy > 0.65)) {
+            Keyboard.dismiss();
+            onCloseRef.current();
+            return;
+          }
+          Animated.parallel([
+            Animated.spring(sheetTranslateY, {
+              toValue: 0,
+              useNativeDriver: true,
+              bounciness: 4,
+            }),
+            Animated.timing(backdropOpacity, {
+              toValue: 1,
+              duration: 140,
+              useNativeDriver: true,
+            }),
+          ]).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.parallel([
+            Animated.spring(sheetTranslateY, {
+              toValue: 0,
+              useNativeDriver: true,
+            }),
+            Animated.timing(backdropOpacity, {
+              toValue: 1,
+              duration: 140,
+              useNativeDriver: true,
+            }),
+          ]).start();
+        },
+      }),
+    [backdropOpacity, isSubmitting, screenHeight, sheetTranslateY],
+  );
 
   useEffect(() => {
     if (visible) {
@@ -100,7 +155,8 @@ export function MobileUtilitySheetModal({
         }
       });
     }
-  }, [visible, internalVisible, backdropOpacity, sheetTranslateY, screenHeight]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
 
   if (!internalVisible) return null;
 
@@ -116,9 +172,9 @@ export function MobileUtilitySheetModal({
 
   const sheetSizeStyle =
     heightPreset === 'full'
-      ? { height: '92%' as const }
+      ? { maxHeight: '92%' as const, minHeight: 240 }
       : heightPreset === 'half'
-      ? { height: '66%' as const }
+      ? { maxHeight: '66%' as const }
       : { maxHeight: '84%' as const };
 
   return (
@@ -130,7 +186,7 @@ export function MobileUtilitySheetModal({
       onRequestClose={handleClose}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalRoot}
       >
         <Animated.View
@@ -148,6 +204,7 @@ export function MobileUtilitySheetModal({
         </Animated.View>
 
         <Animated.View
+          {...(hideNavBar && !scrollable ? sheetDragPanResponder.panHandlers : {})}
           style={[
             styles.sheetContent,
             sheetSizeStyle,
@@ -159,6 +216,7 @@ export function MobileUtilitySheetModal({
         >
           {!hideNavBar && (
             <View
+              {...sheetDragPanResponder.panHandlers}
               style={[
                 styles.navBar,
                 {

@@ -45,7 +45,7 @@ export class EtagInterceptor implements NestInterceptor {
         }
 
         const serialized = typeof body === 'string' ? body : JSON.stringify(body);
-        const hash = createHash('sha1').update(serialized).digest('base64url');
+        const hash = createHash('sha256').update(serialized).digest('base64url');
         const etag = `W/"${hash}"`;
 
         response.setHeader('ETag', etag);
@@ -54,7 +54,7 @@ export class EtagInterceptor implements NestInterceptor {
         }
 
         if (matchesIfNoneMatch(request.headers['if-none-match'], etag)) {
-          response.status(HttpStatus.NOT_MODIFIED).end();
+          response.status(HttpStatus.NOT_MODIFIED);
           return of(undefined);
         }
 

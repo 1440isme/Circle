@@ -1,0 +1,13 @@
+{
+  "name": "expo-native-pill-bar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native iOS 26+ Liquid Glass interactive sliding pill bar for CIRCLE mobile.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "expo": "*",
+    "react": "*",
+    "react-native": "*"
+  }
+}

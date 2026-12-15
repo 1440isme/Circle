@@ -2,9 +2,9 @@
 
 import { ChevronRight, LifeBuoy, Plus } from 'lucide-react';
 import { AdminBadge, AdminFilterBar, AdminList, AdminSelect } from '../admin/AdminList';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupportConversation, SupportDirectory, SupportKind, SupportStatus } from '@circle/types';
 import { apiRequest } from '../../lib/api';
 import { useLanguageStore } from '../../stores/language.store';
@@ -42,6 +42,8 @@ export function SupportPanel({ staff = false, initialCaseId = '', showAllStatuse
   const list = useQuery({
     queryKey: [...key, 'list', filters.toString()],
     queryFn: () => request<SupportDirectory>(staff, `?${filters}`),
+    placeholderData: keepPreviousData,
+    staleTime: 20_000,
     enabled: staff || Boolean(userId),
   });
   const conversation = useQuery({
@@ -60,7 +62,7 @@ export function SupportPanel({ staff = false, initialCaseId = '', showAllStatuse
     },
   });
 
-  const localTime = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
+  const localTime = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }), [locale]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,7 +73,7 @@ export function SupportPanel({ staff = false, initialCaseId = '', showAllStatuse
   if (staff) {
     if (selected) { router.push(`/admin/support/${encodeURIComponent(selected)}`); return null; }
     return <AdminList
-      items={list.data?.items ?? []} loading={list.isLoading} error={list.isError} onRetry={() => { void list.refetch(); }}
+      items={list.data?.items ?? []} loading={list.isLoading} fetching={list.isFetching} error={list.isError && !list.data} onRetry={() => { void list.refetch(); }}
       page={page} hasNext={list.data?.hasNext ?? false} onPageChange={setPage}
       toolbar={<AdminFilterBar>
         <AdminSelect label={t.admin.status} value={status} onChange={(value) => { setPage(1); setStatus(value as SupportStatus | ''); }} options={[

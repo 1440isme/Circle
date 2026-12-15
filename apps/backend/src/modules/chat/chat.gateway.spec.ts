@@ -233,6 +233,17 @@ describe('ChatGateway', () => {
       gateway.broadcastSheetCellUpdated('c1', { sheetId: 's1', cellId: 'cell1' });
       expect(gateway.server.to).toHaveBeenCalledWith('circle:c1:feature:sheet:s1');
 
+      gateway.broadcastWheelsUpdated('c1', { circleId: 'c1', action: 'UPDATED' });
+      expect(gateway.server.to).toHaveBeenCalledWith('circle:c1');
+      expect(serverEmit.emit).toHaveBeenCalledWith('circle:wheels-updated', { circleId: 'c1', action: 'UPDATED' });
+
+      gateway.broadcastCalendarEventChanged('c1', { eventId: 'ev1', circleId: 'c1', action: 'UPDATED' });
+      expect(serverEmit.emit).toHaveBeenCalledWith('circle:calendar-event-updated', {
+        eventId: 'ev1',
+        circleId: 'c1',
+        action: 'UPDATED',
+      });
+
       const left = gateway.handleLeaveFeature(client, { circleId: 'c1', feature: 'location' });
       expect(left).toEqual({ success: true, room: 'circle:c1:feature:location' });
       expect(client.leave).toHaveBeenCalledWith('circle:c1:feature:location');

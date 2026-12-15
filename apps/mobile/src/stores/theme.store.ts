@@ -29,6 +29,15 @@ function getSystemTheme(): 'light' | 'dark' {
   return Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
 }
 
+function syncNativeAppearance(theme: AppTheme) {
+  if (typeof Appearance.setColorScheme !== 'function') return;
+  try {
+    Appearance.setColorScheme((theme === 'system' ? 'auto' : theme) as any);
+  } catch (err) {
+    console.warn('Failed to sync native color scheme:', err);
+  }
+}
+
 export const useThemeStore = create<ThemeState>((set) => {
   const system = getSystemTheme();
 
@@ -51,6 +60,7 @@ export const useThemeStore = create<ThemeState>((set) => {
           ]);
 
           const theme = storedTheme || 'system';
+          syncNativeAppearance(theme);
           const resolved = theme === 'system' ? getSystemTheme() : theme;
           const messageTheme = storedMsgTheme || 'sage';
 
@@ -61,7 +71,9 @@ export const useThemeStore = create<ThemeState>((set) => {
             colors: CircleColors[resolved],
             messageTheme,
           });
-        } catch {}
+        } catch (err) {
+          console.warn('Failed to initialize theme from storage:', err);
+        }
       })().finally(() => {
         initThemePromise = null;
       });
@@ -70,6 +82,7 @@ export const useThemeStore = create<ThemeState>((set) => {
     },
 
     setTheme: (theme: AppTheme) => {
+      syncNativeAppearance(theme);
       const resolved = theme === 'system' ? getSystemTheme() : theme;
       themeInitialized = true;
       setItem(THEME_KEY, theme).catch(() => {});

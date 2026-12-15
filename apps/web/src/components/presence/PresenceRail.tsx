@@ -27,12 +27,18 @@ import {
   Vote,
   CheckCircle2,
 } from 'lucide-react';
-import { CalendarEventType } from '@circle/types';
+import { CalendarEventType, EventRsvpStatus } from '@circle/types';
+import { formatDateKey, getUiExt } from '@circle/shared';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { useCircleMembersQuery, useCircleJoinRequestsQuery } from '../../hooks/use-circle-queries';
-import { useCalendarEventsQuery, useLiveLocationsQuery, usePollsQuery, TOOLS_KEYS } from '../../hooks/use-circle-tools';
+import {
+  useUpcomingCalendarEventsQuery,
+  useLiveLocationsQuery,
+  usePollsQuery,
+  TOOLS_KEYS,
+} from '../../hooks/use-circle-tools';
 import { useCirclePresence } from '../../hooks/use-circle-presence';
 import {
   useActiveCallQuery,
@@ -56,7 +62,7 @@ export const PresenceRail: React.FC = () => {
   const activeCircleView = useCircleStore((s) => s.activeCircleView);
   const setTargetCalendarEvent = useCircleStore((s) => s.setTargetCalendarEvent);
   const setTargetLocationCoords = useCircleStore((s) => s.setTargetLocationCoords);
-  const setTargetPollId = useCircleStore((s) => s.setTargetPollId);
+  const setNotificationPollId = useCircleStore((s) => s.setNotificationPollId);
   const [isRailVisible, setIsRailVisible] = React.useState(false);
 
   React.useEffect(() => {
@@ -73,10 +79,8 @@ export const PresenceRail: React.FC = () => {
   const { data: activeCall } = useActiveCallQuery(gatedCircleId, { enabled: isRailVisible });
   const initiateCallMutation = useInitiateCallMutation();
   const joinCallMutation = useJoinCallMutation();
-  const { data: calendarEvents = [] } = useCalendarEventsQuery(
+  const { data: calendarEvents = [] } = useUpcomingCalendarEventsQuery(
     gatedCircleId,
-    undefined,
-    undefined,
     { enabled: isRailVisible },
   );
   const { data: activeLocations = [] } = useLiveLocationsQuery(gatedCircleId, {
@@ -100,7 +104,11 @@ export const PresenceRail: React.FC = () => {
     if (!socket) return;
 
     const handlePollUpdate = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(activeCircle.id) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(activeCircle.id) });
+    };
+
+    const handleCalendarUpdate = () => {
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.upcomingCalendar(activeCircle.id) });
     };
 
     socket.on('circle:poll-created', handlePollUpdate);
@@ -108,6 +116,8 @@ export const PresenceRail: React.FC = () => {
     socket.on('circle:poll-voted', handlePollUpdate);
     socket.on('circle:poll-closed', handlePollUpdate);
     socket.on('circle:poll-deleted', handlePollUpdate);
+    socket.on('circle:calendar-event-updated', handleCalendarUpdate);
+    socket.on('circle:calendar-event-rsvp-updated', handleCalendarUpdate);
 
     return () => {
       socket.off('circle:poll-created', handlePollUpdate);
@@ -115,14 +125,16 @@ export const PresenceRail: React.FC = () => {
       socket.off('circle:poll-voted', handlePollUpdate);
       socket.off('circle:poll-closed', handlePollUpdate);
       socket.off('circle:poll-deleted', handlePollUpdate);
+      socket.off('circle:calendar-event-updated', handleCalendarUpdate);
+      socket.off('circle:calendar-event-rsvp-updated', handleCalendarUpdate);
     };
   }, [activeCircle?.id, queryClient]);
 
   const upcomingEvents = React.useMemo(() => {
-    const now = new Date().getTime();
+    const now = Date.now();
     return calendarEvents
-      .filter((ev: any) => new Date(ev.startTime).getTime() >= now - 1000 * 60 * 30)
-      .sort((a: any, b: any) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+      .filter((ev) => !ev.isCancelled && new Date(ev.startTime).getTime() >= now - 1000 * 60 * 30)
+      .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
       .slice(0, 4);
   }, [calendarEvents]);
 
@@ -137,7 +149,9 @@ export const PresenceRail: React.FC = () => {
       if (session) {
         setActiveCallStageSession(session);
       }
-    } catch {}
+    } catch (err) {
+      console.warn('Failed to initiate call from PresenceRail:', err);
+    }
   };
 
   const handleJoinActiveCall = () => {
@@ -147,31 +161,9 @@ export const PresenceRail: React.FC = () => {
   };
 
   const handleJumpToPoll = (pollId: string) => {
-    setActiveCircleView('chat');
-    router.push('/chat');
-    setTargetPollId(pollId);
-
-    // Precise scroll into view with container relative offset
-    setTimeout(() => {
-      const el = document.getElementById(`message-poll-${pollId}`);
-      if (el) {
-        const container = el.closest('.overflow-y-auto') as HTMLElement;
-        if (container) {
-          let offset = 0;
-          let curr: HTMLElement | null = el;
-          while (curr && curr !== container) {
-            offset += curr.offsetTop;
-            curr = curr.offsetParent as HTMLElement;
-          }
-          const targetScrollTop = offset - (container.clientHeight / 2) + (el.clientHeight / 2);
-          container.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' });
-        } else {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-        el.classList.add('ring-2', 'ring-circle-primary', 'shadow-lg', 'transition-all');
-        setTimeout(() => el.classList.remove('ring-2', 'ring-circle-primary', 'shadow-lg'), 2500);
-      }
-    }, 150);
+    setActiveCircleView('polls');
+    setNotificationPollId(pollId);
+    router.push('/polls');
   };
 
   const activeParticipants = (activeCall?.participants || []).filter((p: any) => !p.leftAt);
@@ -241,8 +233,8 @@ export const PresenceRail: React.FC = () => {
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-circle-success dark:text-circle-dark-success bg-circle-success dark:bg-circle-dark-success/40 px-2 py-0.5 rounded-full">
-                <span className="h-1.5 w-1.5 rounded-full bg-circle-primary animate-pulse" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-circle-success dark:text-circle-dark-success bg-circle-success/10 dark:bg-circle-dark-success/15 border border-circle-success/20 dark:border-circle-dark-success/25 px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap">
+                <span className="h-1.5 w-1.5 rounded-full bg-circle-primary dark:bg-circle-dark-primary animate-pulse shrink-0" />
                 <span>{effectiveOnlineCount} {t.presence.online}</span>
               </span>
               <button
@@ -262,7 +254,9 @@ export const PresenceRail: React.FC = () => {
             {displayMembers.map((m) => {
               const rawName =
                 m.user?.profile?.displayName || m.user?.email?.split('@')[0] || t.auth.member;
-              const cleanName = rawName.replace(/\s*\(\(?[^)]*\)?\)\s*$/, '').trim() || rawName;
+              const trimmedName = rawName.trimEnd();
+              const openParenIdx = trimmedName.endsWith(')') ? trimmedName.lastIndexOf('(') : -1;
+              const cleanName = (openParenIdx > 0 ? trimmedName.slice(0, openParenIdx).trim() : trimmedName) || rawName;
               const isOnline = isUserOnline(m.userId) || m.userId === user?.id;
               const isMe = m.userId === user?.id;
 
@@ -492,57 +486,97 @@ export const PresenceRail: React.FC = () => {
             </button>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {upcomingEvents.map((ev: any) => {
               const evType = (ev.eventType || CalendarEventType.EVENT) as CalendarEventType;
               const start = new Date(ev.startTime);
-              const yesCount = evType === CalendarEventType.EVENT
-                ? ev.rsvps?.filter((r: any) => r.status === 'YES').length || 0
-                : 0;
+              const occKey = formatDateKey(start);
+              const rawRsvps = (ev.rsvps || []).filter(
+                (r: any) => !r.occurrenceDate || r.occurrenceDate === occKey,
+              );
+              const dedupedMap = new Map<string, any>();
+              for (const r of rawRsvps) {
+                if (!r?.userId) continue;
+                const existing = dedupedMap.get(r.userId);
+                if (!existing || (r.occurrenceDate === occKey && existing.occurrenceDate !== occKey)) {
+                  dedupedMap.set(r.userId, r);
+                }
+              }
+              const rsvps = Array.from(dedupedMap.values());
+              const yesList = rsvps.filter((r) => r.status === EventRsvpStatus.YES);
+              const myRsvp = rsvps.find((r) => r.userId === user?.id)?.status as EventRsvpStatus | undefined;
+              const endDate = ev.endTime ? new Date(ev.endTime) : null;
+              const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+              const startTimeStr = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
+              const endTimeStr = endDate ? `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}` : null;
+              const startDateStr = `${pad(start.getDate())}/${pad(start.getMonth() + 1)}/${start.getFullYear()}`;
+              const endDateStr = endDate
+                ? `${pad(endDate.getDate())}/${pad(endDate.getMonth() + 1)}/${endDate.getFullYear()}`
+                : null;
+              const isSameDay = !endDate || startDateStr === endDateStr;
+              const timeStr = isSameDay
+                ? `${startTimeStr}${endTimeStr ? ` – ${endTimeStr}` : ''} · ${startDateStr}`
+                : `${startTimeStr}, ${startDateStr} → ${endTimeStr || ''}, ${endDateStr}`;
+              const uiExt = getUiExt(locale);
+
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                   key={ev.id}
                   onClick={() => {
                     setActiveCircleView('calendar');
                     setTargetCalendarEvent(start.toISOString(), ev.id);
                     router.push('/calendar');
                   }}
-                  className="rounded-xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 p-2.5 hover:border-circle-primary/50 transition-all cursor-pointer group flex items-start gap-2.5"
+                  className="rounded-xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 p-2.5 hover:border-circle-primary/50 transition-all cursor-pointer group space-y-1.5"
                 >
-                  {evType === CalendarEventType.REMINDER ? (
-                    <Bell className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
-                  ) : evType === CalendarEventType.ANNIVERSARY ? (
-                    <Sparkles className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
-                  ) : (
-                    <CalendarDays className="h-4 w-4 text-circle-sage dark:text-circle-primary shrink-0 mt-0.5" />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-sage dark:group-hover:text-circle-primary truncate">
-                        {ev.eventTitle}
-                      </span>
-                      <span className="text-[10px] font-mono text-circle-slate dark:text-circle-dark-muted shrink-0">
-                        {start.toLocaleDateString(locale === 'vi' ? 'vi-VN' : 'en-US', { month: 'numeric', day: 'numeric' })}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] text-circle-slate dark:text-circle-dark-muted">
-                      <div className="flex items-center gap-1">
-                        <Clock className="h-2.5 w-2.5 text-circle-sage dark:text-circle-primary" />
-                        <span>{start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
-                      {yesCount > 0 && (
-                        <span className="text-circle-sage dark:text-circle-primary font-semibold">
-                          {t.collab.railMembersGoing.replace('{count}', String(yesCount))}
-                        </span>
-                      )}
+                  {/* Header */}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {evType === CalendarEventType.REMINDER ? (
+                      <Bell className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary shrink-0" />
+                    ) : evType === CalendarEventType.ANNIVERSARY ? (
+                      <Sparkles className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary shrink-0" />
+                    ) : (
+                      <CalendarDays className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary shrink-0" />
+                    )}
+                    <span className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-sage dark:group-hover:text-circle-primary truncate">
+                      {ev.eventTitle}
+                    </span>
+                  </div>
+
+                  {/* Time & Location */}
+                  <div className="space-y-0.5 text-[10px] text-circle-slate dark:text-circle-dark-muted">
+                    <div className="flex items-center gap-1">
+                      <Clock className="h-2.5 w-2.5 shrink-0 text-circle-sage dark:text-circle-primary" />
+                      <span>{timeStr}</span>
                     </div>
                     {ev.location && (
-                      <div className="flex items-center gap-1 text-[10px] text-circle-slate dark:text-circle-dark-muted pt-0.5">
+                      <div className="flex items-center gap-1">
                         <MapPin className="h-2.5 w-2.5 shrink-0 text-circle-sage dark:text-circle-primary" />
                         <span className="truncate">{ev.location}</span>
                       </div>
                     )}
                   </div>
+
+                  {/* Footer matching Poll card style (count + responded tag) */}
+                  {evType === CalendarEventType.EVENT && (
+                    <div className="flex items-center justify-between text-[10px] text-circle-slate dark:text-circle-dark-muted pt-0.5">
+                      <span className="font-medium">
+                        {t.collab.railMembersGoing.replace('{count}', String(yesList.length))}
+                      </span>
+                      {myRsvp && (
+                        <span className="text-circle-sage dark:text-circle-primary font-semibold flex items-center gap-1">
+                          <CheckCircle2 className="h-3 w-3" />
+                          <span>
+                            {myRsvp === EventRsvpStatus.YES
+                              ? uiExt.going
+                              : myRsvp === EventRsvpStatus.MAYBE
+                                ? uiExt.maybe
+                                : uiExt.decline}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -583,7 +617,7 @@ export const PresenceRail: React.FC = () => {
               const avatar = loc.member?.user?.profile?.avatarUrl;
 
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                   key={loc.id}
                   onClick={() => {
                     setActiveCircleView('location');
@@ -643,7 +677,7 @@ export const PresenceRail: React.FC = () => {
             {activePolls.map((poll) => {
               const hasVoted = Boolean(poll.userVotedOptionId);
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                   key={poll.id}
                   onClick={() => handleJumpToPoll(poll.id)}
                   className="rounded-xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 p-2.5 hover:border-circle-primary/50 transition-all cursor-pointer group flex items-start gap-2.5"

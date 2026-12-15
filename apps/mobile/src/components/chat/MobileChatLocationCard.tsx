@@ -48,7 +48,7 @@ export const MobileChatLocationCard: React.FC<MobileChatLocationCardProps> = ({
   const [imageError, setImageError] = useState(false);
 
   const handleOpenMaps = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     const url = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
     Linking.openURL(url).catch(() => {});
   };

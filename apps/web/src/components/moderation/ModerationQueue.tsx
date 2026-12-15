@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { AdminBadge, AdminDetailLayout, AdminFilterBar, AdminList, AdminSelect, AdminSurface, adminButton } from '../admin/AdminList';
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ModerationKind, ModerationReason, ModerationStatus, ModerationSummary, ReportEvidence } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { EvidenceText } from './ReportDialog';
@@ -44,10 +44,14 @@ export function ModerationQueue({ caseId = '', showAllStatuses = false }: { case
   const list = useQuery({
     queryKey: ['moderation', 'list', filters.toString()],
     queryFn: () => request<{ items: ModerationSummary[]; hasNext: boolean }>(`?${filters}`),
+    placeholderData: keepPreviousData,
+    staleTime: 20_000,
+    enabled: !id,
   });
   const detail = useQuery({
     queryKey: ['moderation', 'case', id],
     queryFn: () => request<Details>(`/${encodeURIComponent(id)}`),
+    staleTime: 20_000,
     enabled: Boolean(id),
   });
   const mutate = useMutation({
@@ -56,11 +60,17 @@ export function ModerationQueue({ caseId = '', showAllStatuses = false }: { case
     }),
     onSuccess: async () => {
       setReason('');
-      await client.invalidateQueries({ queryKey: ['moderation'] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['moderation'] }),
+        client.invalidateQueries({ queryKey: ['admin', 'metrics'] }),
+      ]);
     },
   });
-  const clock = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
-  const date = (value: string) => clock.format(new Date(value));
+  const clock = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }), [locale]);
+  const date = (value: string) => {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? clock.format(parsed) : '—';
+  };
   const item = detail.data;
 
   const sidebar = item && !detail.isError && (
@@ -76,23 +86,23 @@ export function ModerationQueue({ caseId = '', showAllStatuses = false }: { case
               {['MESSAGE','MOMENT'].includes(item.kind) && <option value="REMOVE">{labels.REMOVE}</option>}
             </select>
             <label className="grid gap-1 text-xs font-medium">{labels.reason}<textarea className={`${field} py-2`} value={reason} required maxLength={decision === 'SUSPEND' ? 400 : 1000} onChange={(event) => setReason(event.target.value)} /></label>
-            <button className="h-10 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-[13px] font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 transition-colors cursor-pointer" disabled={mutate.isPending || !reason.trim()}>{t.common.confirm}</button>
+            <button type="submit" className="h-10 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-[13px] font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 transition-colors cursor-pointer" disabled={mutate.isPending || !reason.trim()}>{t.common.confirm}</button>
           </form>
           {item.subjectUserId && <Link href={`/admin/users/${encodeURIComponent(item.subjectUserId)}`} className="inline-block py-2 text-sm underline">{labels.lockAccount}</Link>}
         </>}
         {['RESOLVED','DISMISSED'].includes(item.status) && (!item.evidenceExpiresAt || Date.parse(item.evidenceExpiresAt) > Date.now()) && (
           <form className="grid max-w-xl gap-2" onSubmit={(event) => { event.preventDefault(); mutate.mutate(item.evidenceExpiresAt ? 'HOLD' : 'RELEASE'); }}>
             <label className="grid gap-1 text-xs font-medium">{labels.reason}<textarea className={`${field} py-2`} value={reason} required maxLength={1000} onChange={(event) => setReason(event.target.value)} /></label>
-            <button className={adminButton} disabled={mutate.isPending || !reason.trim()}>{item.evidenceExpiresAt ? labels.HOLD : labels.RELEASE}</button>
+            <button type="submit" className={adminButton} disabled={mutate.isPending || !reason.trim()}>{item.evidenceExpiresAt ? labels.HOLD : labels.RELEASE}</button>
           </form>
         )}
-        {mutate.isError && <p role="alert" className="text-circle-coral">{labels.error}</p>}
+        {mutate.isError && <p role="alert" className="text-xs font-medium text-circle-danger dark:text-circle-dark-danger">{labels.error}</p>}
     </AdminSurface>
   );
 
   return <section className="space-y-4">
     {!id ? <AdminList<ModerationSummary>
-      items={list.data?.items ?? []} loading={list.isLoading} error={list.isError} onRetry={() => { void list.refetch(); }}
+      items={list.data?.items ?? []} loading={list.isLoading} fetching={list.isFetching} error={list.isError && !list.data} onRetry={() => { void list.refetch(); }}
       page={page} hasNext={list.data?.hasNext ?? false} onPageChange={setPage}
       toolbar={<AdminFilterBar actions={<span className="text-xs text-circle-slate dark:text-circle-dark-muted">{t.moderation.closedCases} {list.data?.items.filter(item=>item.closedAt).length ?? 0}</span>}>
         <AdminSelect label={t.admin.status} value={status} onChange={(value) => { setPage(1); setStatus(value as typeof status); }} options={[
@@ -128,7 +138,15 @@ export function ModerationQueue({ caseId = '', showAllStatuses = false }: { case
         <ul className="space-y-2">{item.audit.map((entry) => <li className="break-words text-sm" key={entry.id}>
           <p>{labels[entry.action] ?? entry.action} · {date(entry.createdAt)} · {entry.actorId}</p>{entry.reason && <p>{entry.reason}</p>}
         </li>)}</ul>
-      </AdminSurface> : <p role="status">{t.common.loading}</p>}
+      </AdminSurface> : (
+        <AdminSurface className="space-y-3 p-5 sm:p-7">
+          <div role="status" aria-label={t.common.loading} className="space-y-3">
+            <div className="h-5 w-32 rounded bg-circle-wash motion-safe:animate-pulse dark:bg-circle-dark-wash" />
+            <div className="h-20 rounded-xl bg-circle-wash motion-safe:animate-pulse dark:bg-circle-dark-wash" />
+            <div className="h-16 rounded-xl bg-circle-wash motion-safe:animate-pulse dark:bg-circle-dark-wash" />
+          </div>
+        </AdminSurface>
+      )}
     </AdminDetailLayout>}
   </section>;
 }

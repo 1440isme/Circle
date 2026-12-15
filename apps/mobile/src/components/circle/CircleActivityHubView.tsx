@@ -37,6 +37,7 @@ import {
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import {
+  formatDateKey,
   formatRecurrenceSummary,
   getAvatarInitials,
   hasPollEnded,
@@ -92,6 +93,7 @@ import { getMobileAnonymousTheme } from '../tools/MobileAnonymousView';
 import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
 import { MobileReactionListModal } from '../ui/MobileReactionListModal';
+import { MobileEventRsvpBar } from '../tools/MobileEventRsvpBar';
 import { Button } from '../common/Button';
 import { MobileEmptyState } from '../common/MobileEmptyState';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
@@ -119,7 +121,7 @@ interface CircleActivityHubViewProps {
   defaultChannelId?: string | null;
   onOpenChat: () => void;
   onOpenTool: (tool: ToolKey, targetId?: string) => void;
-  onOpenMoments: () => void;
+  onOpenMoments: (momentId?: string) => void;
   onOpenEventContext?: (eventId: string, eventStart?: string) => void;
   onJumpToMessage?: (messageId: string) => void;
   topPadding: number;
@@ -530,6 +532,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     status: EventRsvpStatus;
   } | null>(null);
   const [votingPollId, setVotingPollId] = useState<string | null>(null);
+  const [draftVotesByPoll, setDraftVotesByPoll] = useState<Record<string, string[] | null>>({});
   const [activeQuickReactionPostId, setActiveQuickReactionPostId] = useState<string | null>(null);
   const [fullEmojiPostId, setFullEmojiPostId] = useState<string | null>(null);
   const [reactorsPostId, setReactorsPostId] = useState<string | null>(null);
@@ -540,7 +543,11 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     const initialRsvp: Record<string, EventRsvpStatus | null> = {};
     upcomingEvents.forEach((ev) => {
       const mine = ev.rsvps?.find(
-        (r: any) => r.userId === currentUserId || r.creator?.userId === currentUserId,
+        (r: any) =>
+          r.userId === currentUserId ||
+          r.user?.id === currentUserId ||
+          r.member?.userId === currentUserId ||
+          r.creator?.userId === currentUserId,
       );
       initialRsvp[ev.id] = (mine?.status as EventRsvpStatus) ?? null;
     });
@@ -614,7 +621,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   }, [circleId, queryClient]);
 
   const handleRefresh = useCallback(async () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setIsRefreshing(true);
     try {
       await Promise.allSettled([
@@ -649,6 +656,9 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   ) => {
     if (rsvpingEventId) return;
     const prev = rsvpMap[eventId] ?? null;
+    const occDate = targetEvent?.startTime
+      ? formatDateKey(new Date(targetEvent.startTime))
+      : undefined;
     setRsvpMap((curr) => ({ ...curr, [eventId]: status }));
     setRsvpingEventId(eventId);
     try {
@@ -661,16 +671,43 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           occDate: new Date(targetEvent.startTime),
         });
       } else {
-        await respondCalendarEventRsvpApi(circleId, eventId, { status });
+        await respondCalendarEventRsvpApi(
+          circleId,
+          eventId,
+          occDate ? { status, occurrenceDate: occDate } : { status },
+        );
+      }
+      if (currentUserId) {
+        queryClient.setQueryData<CalendarEventEntity[]>(hubKey('events'), (curr) =>
+          (curr ?? []).map((ev) => {
+            if (ev.id !== eventId) return ev;
+            const filtered = (ev.rsvps ?? []).filter(
+              (r: any) =>
+                r.userId !== currentUserId &&
+                r.user?.id !== currentUserId &&
+                r.member?.userId !== currentUserId,
+            );
+            filtered.push({
+              id: `rsvp-${Date.now()}`,
+              eventId,
+              userId: currentUserId,
+              status,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            } as any);
+            return { ...ev, rsvps: filtered };
+          }),
+        );
       }
       void queryClient.invalidateQueries({ queryKey: hubKey('events') });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err) {
       if (isNetworkOrOfflineError(err) && !scope) {
         void enqueueOfflineMutation({
           kind: 'event_rsvp',
           circleId,
           eventId,
-          payload: { status },
+          payload: occDate ? { status, occurrenceDate: occDate } : { status },
         }).catch(() => {});
       } else {
         setRsvpMap((curr) => ({ ...curr, [eventId]: prev }));
@@ -683,13 +720,13 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   // Inline RSVP handler (realtime optimistic update, no pull-to-refresh flash)
   const handleInlineRsvp = async (eventId: string, status: EventRsvpStatus) => {
     if (rsvpingEventId) return;
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     const targetEvent = upcomingEvents.find((ev) => ev.id === eventId);
     if (targetEvent && isRecurringCalendarEvent(targetEvent.description)) {
       setPendingRsvp({ event: targetEvent, status });
       return;
     }
-    await executeInlineRsvp(eventId, status);
+    await executeInlineRsvp(eventId, status, undefined, targetEvent);
   };
 
   const handleSelectRsvpScope = async (scope: RsvpRecurrenceScope) => {
@@ -699,26 +736,29 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     await executeInlineRsvp(pending.event.id, pending.status, scope, pending.event);
   };
 
-  // Inline Poll vote handler (realtime update without pull-to-refresh flash)
-  const handleInlineVote = async (pollId: string, optionId: string) => {
-    if (votingPollId) return;
-    Haptics.selectionAsync();
+  // Inline Poll vote submit handler (staged ballot like Chat poll card)
+  const handleSubmitPollVote = async (pollId: string, optionIds: string[]) => {
+    if (votingPollId || optionIds.length === 0) return;
+    void Haptics.selectionAsync();
     setVotingPollId(pollId);
     try {
-      const updated = await votePollApi(circleId, pollId, { optionId });
+      const updated = await votePollApi(circleId, pollId, { optionIds });
       if (updated) {
         queryClient.setQueryData<GroupPollEntity[]>(hubKey('polls'), (prev) =>
           (prev ?? []).map((p) => (p.id === pollId ? updated : p)),
         );
       }
+      setDraftVotesByPoll((prev) => ({ ...prev, [pollId]: null }));
+      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err) {
       if (isNetworkOrOfflineError(err)) {
         void enqueueOfflineMutation({
           kind: 'poll_vote',
           circleId,
           pollId,
-          payload: { optionId },
+          payload: { optionId: optionIds[0], optionIds },
         }).catch(() => {});
+        setDraftVotesByPoll((prev) => ({ ...prev, [pollId]: null }));
       } else {
         void queryClient.invalidateQueries({ queryKey: hubKey('polls') });
       }
@@ -729,7 +769,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
 
   // Inline Anonymous reaction handler (matches MobileAnonymousView)
   const handleToggleAnonReaction = async (postId: string, emoji: string) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setActiveQuickReactionPostId(null);
     try {
       const { myReactions, reactors } = await reactAnonymousPostApi(circleId, postId, emoji);
@@ -813,7 +853,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   );
 
   const handlePinnedTap = (messageId: string) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     if (onJumpToMessage) {
       onJumpToMessage(messageId);
     } else {
@@ -841,7 +881,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             textStyle={{ color: colors.subtle, fontSize: 12 }}
             trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
             onPress={() => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               setIsPinnedModalOpen(true);
             }}
           />
@@ -904,7 +944,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             key={key}
             activeOpacity={0.7}
             onPress={() => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               onOpenTool(key);
             }}
             accessibilityRole="button"
@@ -942,7 +982,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           textStyle={{ color: colors.subtle, fontSize: 12 }}
           trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
           onPress={() => {
-            Haptics.selectionAsync();
+            void Haptics.selectionAsync();
             onOpenMoments();
           }}
         />
@@ -960,7 +1000,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
         <TouchableOpacity
           activeOpacity={0.82}
           onPress={() => {
-            Haptics.selectionAsync();
+            void Haptics.selectionAsync();
             onOpenMoments();
           }}
           accessibilityRole="button"
@@ -992,8 +1032,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 key={moment.id}
                 activeOpacity={0.85}
                 onPress={() => {
-                  Haptics.selectionAsync();
-                  onOpenMoments();
+                  void Haptics.selectionAsync();
+                  onOpenMoments(moment.id);
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={moment.caption || t.moments.title}
@@ -1070,7 +1110,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           textStyle={{ color: colors.subtle, fontSize: 12 }}
           trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
           onPress={() => {
-            Haptics.selectionAsync();
+            void Haptics.selectionAsync();
             onOpenTool('calendar');
           }}
         />
@@ -1132,7 +1172,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 <TouchableOpacity
                   activeOpacity={0.82}
                   onPress={() => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     if (onOpenEventContext) {
                       onOpenEventContext(event.id, event.startTime);
                     } else {
@@ -1227,43 +1267,18 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
 
                 {/* Inline RSVP Voting Row (Chỉ cho Sự kiện) */}
                 {((event as any).eventType || CalendarEventType.EVENT) === CalendarEventType.EVENT && (
-                <View style={[styles.rsvpRow, { borderTopColor: colors.hairline }]}>
-                  {[
-                    { status: EventRsvpStatus.YES, label: t.collab.rsvpGoing, Icon: Check },
-                    { status: EventRsvpStatus.MAYBE, label: t.collab.rsvpMaybe, Icon: HelpCircle },
-                    { status: EventRsvpStatus.NO, label: t.collab.rsvpDeclined, Icon: X },
-                  ].map(({ status, label, Icon }) => {
-                    const selected = myStatus === status;
-                    return (
-                      <TouchableOpacity
-                        key={status}
-                        activeOpacity={0.8}
-                        disabled={isBusy}
-                        accessibilityRole="button"
-                        accessibilityLabel={label}
-                        accessibilityState={{ selected, disabled: isBusy }}
-                        onPress={() => void handleInlineRsvp(event.id, status)}
-                        style={[
-                          styles.rsvpChip,
-                          selected
-                            ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                            : { backgroundColor: colors.wash, borderColor: colors.hairline },
-                        ]}
-                      >
-                        <Icon size={12} color={selected ? colors.onPrimary : colors.subtle} />
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.rsvpChipText,
-                            { color: selected ? colors.onPrimary : colors.text },
-                          ]}
-                        >
-                          {label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                  <MobileEventRsvpBar
+                    selectedStatus={myStatus}
+                    disabled={isBusy}
+                    onSelect={(status) => void handleInlineRsvp(event.id, status)}
+                    labels={{
+                      yes: t.collab.rsvpGoing,
+                      maybe: t.collab.rsvpMaybe,
+                      no: t.collab.rsvpDeclined,
+                    }}
+                    showTopDivider
+                    containerStyle={styles.eventCardRsvpBar}
+                  />
                 )}
               </View>
             );
@@ -1294,6 +1309,45 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           {openPolls.map((poll) => {
             const totalVotes = poll.totalVotes || 0;
             const isVotingThis = votingPollId === poll.id;
+            const pollOptions = poll.options ?? [];
+            const myVotes: string[] = Array.isArray((poll as any).userVotedOptionIds)
+              ? (poll as any).userVotedOptionIds
+              : poll.userVotedOptionId
+                ? [poll.userVotedOptionId]
+                : pollOptions
+                    .filter(
+                      (opt: any) =>
+                        opt.hasVoted ||
+                        (Array.isArray(opt.votes) &&
+                          opt.votes.some(
+                            (v: any) =>
+                              v.member?.userId === currentUserId ||
+                              v.userId === currentUserId,
+                          )),
+                    )
+                    .map((opt: any) => opt.id);
+            const draftVotes = draftVotesByPoll[poll.id] ?? null;
+            const ballot = (draftVotes ?? []).filter((id) =>
+              pollOptions.some((o: any) => o.id === id),
+            );
+            const hasBallotChange =
+              ballot.length > 0 &&
+              (myVotes.length === 0 ||
+                ballot.length !== myVotes.length ||
+                ballot.some((id) => !myVotes.includes(id)));
+            const activeSelection = draftVotes !== null ? ballot : myVotes;
+
+            const toggleOption = (optId: string) => {
+              void Haptics.selectionAsync();
+              const base = draftVotes !== null ? ballot : myVotes;
+              const next = (poll as any).isMultipleChoice
+                ? base.includes(optId)
+                  ? base.filter((id) => id !== optId)
+                  : [...base, optId]
+                : [optId];
+              setDraftVotesByPoll((prev) => ({ ...prev, [poll.id]: next }));
+            };
+
             return (
               <View
                 key={`poll:${poll.id}`}
@@ -1305,7 +1359,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 <TouchableOpacity
                   activeOpacity={0.78}
                   onPress={() => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     onOpenTool('poll', poll.id);
                   }}
                   style={styles.pollCardHeader}
@@ -1323,30 +1377,24 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 </TouchableOpacity>
 
                 <View style={styles.pollOptionsList}>
-                  {poll.options?.slice(0, 4).map((opt: any, idx: number) => {
+                  {pollOptions.slice(0, 4).map((opt: any, idx: number) => {
                     const optVotes = opt.voteCount ?? (opt.votes ? opt.votes.length : 0);
                     const pct = totalVotes > 0 ? Math.round((optVotes / totalVotes) * 100) : 0;
-                    const hasVotedThis =
-                      poll.userVotedOptionId === opt.id ||
-                      (Array.isArray((poll as any).userVotedOptionIds) &&
-                        (poll as any).userVotedOptionIds.includes(opt.id)) ||
-                      opt.hasVoted ||
-                      (Array.isArray(opt.votes) &&
-                        opt.votes.some(
-                          (v: any) => v.member?.userId === currentUserId || v.userId === currentUserId,
-                        ));
+                    const isSelected = activeSelection.includes(opt.id);
 
                     return (
                       <TouchableOpacity
                         key={opt.id || idx}
                         activeOpacity={0.8}
                         disabled={isVotingThis}
-                        onPress={() => void handleInlineVote(poll.id, opt.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected, disabled: isVotingThis }}
+                        onPress={() => toggleOption(opt.id)}
                         style={[
                           styles.pollOptionBtn,
                           {
-                            backgroundColor: hasVotedThis ? `${colors.primary}18` : colors.wash,
-                            borderColor: hasVotedThis ? colors.primary : colors.hairline,
+                            backgroundColor: isSelected ? `${colors.primary}18` : colors.wash,
+                            borderColor: isSelected ? colors.primary : colors.hairline,
                           },
                         ]}
                       >
@@ -1363,8 +1411,8 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                           style={[
                             styles.pollOptionLabel,
                             {
-                              color: hasVotedThis ? colors.primary : colors.text,
-                              fontWeight: hasVotedThis ? '700' : '500',
+                              color: isSelected ? colors.primary : colors.text,
+                              fontWeight: isSelected ? '700' : '500',
                             },
                           ]}
                           numberOfLines={1}
@@ -1379,6 +1427,25 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                   })}
                 </View>
 
+                {hasBallotChange && (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={isVotingThis}
+                    onPress={() => void handleSubmitPollVote(poll.id, ballot)}
+                    style={[
+                      styles.pollSubmitBtn,
+                      {
+                        backgroundColor: colors.primary,
+                        opacity: isVotingThis ? 0.5 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.pollSubmitBtnText, { color: colors.onPrimary }]}>
+                      {myVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
                 <Text style={[styles.pollFooterMeta, { color: colors.subtle }]}>
                   {t.hub.voteCount.replace('{count}', String(totalVotes))}
                 </Text>
@@ -1391,7 +1458,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             <TouchableOpacity
               activeOpacity={0.88}
               onPress={() => {
-                Haptics.selectionAsync();
+                void Haptics.selectionAsync();
                 onOpenTool('location');
               }}
               accessibilityRole="button"
@@ -1458,7 +1525,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                     key={`planning:${sheet.id}`}
                     activeOpacity={0.78}
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       onOpenTool('planning', sheet.id);
                     }}
                     accessibilityRole="button"
@@ -1512,7 +1579,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
           textStyle={{ color: colors.subtle, fontSize: 12 }}
           trailingIcon={<ChevronRight size={14} color={colors.subtle} />}
           onPress={() => {
-            Haptics.selectionAsync();
+            void Haptics.selectionAsync();
             onOpenTool('anonymous');
           }}
         />
@@ -1543,7 +1610,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     onOpenTool('anonymous');
                   }}
                   style={styles.anonCardBodyTap}
@@ -1959,6 +2026,12 @@ const styles = StyleSheet.create({
     padding: 13,
     gap: 6,
   },
+  eventCardRsvpBar: {
+    marginTop: 0,
+    paddingTop: 10,
+    paddingHorizontal: 13,
+    paddingBottom: 12,
+  },
   eventBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2081,6 +2154,17 @@ const styles = StyleSheet.create({
   },
   pollOptionPct: {
     fontSize: 12,
+    fontWeight: '700',
+  },
+  pollSubmitBtn: {
+    minHeight: 40,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  pollSubmitBtnText: {
+    fontSize: 13,
     fontWeight: '700',
   },
   pollFooterMeta: {

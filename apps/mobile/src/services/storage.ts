@@ -84,7 +84,7 @@ export async function setJsonCache<T>(key: string, value: T): Promise<void> {
   }
   try {
     const file = new File(Paths.document, sanitizeCacheFileName(key));
-    file.write(serialized);
+    void file.write(serialized);
   } catch {
     memoryStore.set(key, serialized);
   }
@@ -129,7 +129,9 @@ export async function removeJsonCache(key: string): Promise<void> {
     if (file.exists) {
       file.delete();
     }
-  } catch {}
+  } catch (err) {
+    console.warn('Failed to remove JSON cache file:', err);
+  }
 }
 
 /**

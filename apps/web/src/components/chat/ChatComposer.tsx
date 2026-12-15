@@ -35,7 +35,10 @@ import { useCircleAttachment } from '../../hooks/use-circle-attachment';
 import { useAuthStore } from '../../stores/auth.store';
 import { createPreviewUrl, revokePreviewUrl } from '../../lib/image-optimizer';
 import { Emoji } from '../ui/Emoji';
-import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
+const FullEmojiPickerModal = dynamic(
+  () => import('../ui/FullEmojiPickerModal').then((m) => m.FullEmojiPickerModal),
+  { ssr: false, loading: () => null },
+);
 import { VoiceMessagePlayer, formatVoiceDuration } from './VoiceMessagePlayer';
 
 const CreatePollChatModal = dynamic(
@@ -50,6 +53,8 @@ const LiveWheelPickerModal = dynamic(
   () => import('./LiveWheelPickerModal').then((m) => m.LiveWheelPickerModal),
   { ssr: false, loading: () => null },
 );
+
+const DEFAULT_WAVE_BARS = [18, 28, 22, 34, 24, 30, 20, 36, 26, 32, 22, 28, 18, 30, 24, 26, 20, 24];
 
 interface ChatComposerProps {
   circleId?: string;
@@ -126,7 +131,6 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
   // Voice recording state (CHT-07)
   const MAX_VOICE_DURATION_SEC = 300;
-  const DEFAULT_WAVE_BARS = [18, 28, 22, 34, 24, 30, 20, 36, 26, 32, 22, 28, 18, 30, 24, 26, 20, 24];
   const [voiceMode, setVoiceMode] = useState<'idle' | 'recording' | 'preview'>('idle');
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [recordingBars, setRecordingBars] = useState<number[]>(DEFAULT_WAVE_BARS);
@@ -186,7 +190,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        sendLocationPayload(pos.coords.latitude, pos.coords.longitude, t.collab.locationCardTitle);
+        void sendLocationPayload(pos.coords.latitude, pos.coords.longitude, t.collab.locationCardTitle);
       },
       () => {
         setIsLocating(false);
@@ -775,7 +779,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      void handleSend();
     }
   };
 
@@ -879,6 +883,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                 <img
                   src={replyAttachment.url}
                   alt="preview"
+                  loading="lazy"
+                  decoding="async"
                   className="w-6 h-6 rounded-md object-cover shrink-0 border border-black/10 dark:border-white/10"
                 />
               ) : preview.kind === 'location' ? (
@@ -951,6 +957,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               <img
                 src={attachedFile.previewUrl}
                 alt="preview"
+                loading="lazy"
+                decoding="async"
                 className="h-20 w-auto max-w-[160px] object-cover block"
               />
             ) : (
@@ -998,11 +1006,13 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       )}
 
       {/* Comprehensive Full Emoji Picker Modal */}
-      <FullEmojiPickerModal
-        isOpen={showEmojiPicker}
-        onClose={() => setShowEmojiPicker(false)}
-        onSelectEmoji={(emoji) => handleAddEmoji(emoji)}
-      />
+      {showEmojiPicker && (
+        <FullEmojiPickerModal
+          isOpen={showEmojiPicker}
+          onClose={() => setShowEmojiPicker(false)}
+          onSelectEmoji={(emoji) => handleAddEmoji(emoji)}
+        />
+      )}
 
       {/* Mention Autocomplete Popup (Minimalism: Name only) */}
       {mentionCandidates.length > 0 && (
@@ -1149,13 +1159,16 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                   : 'border-transparent bg-white/60 dark:bg-circle-dark-surface/60 text-circle-slate dark:text-circle-dark-muted hover:text-circle-primary dark:hover:text-circle-dark-primary hover:border-circle-primary hover:bg-circle-primary/10'
               }`}
               title={t.chat.attachFile}
+              aria-label={t.chat.attachFile}
+              aria-expanded={isPlusMenuOpen}
+              aria-haspopup="menu"
             >
               <Plus className={`h-4 w-4 stroke-[2.2] transition-transform ${isPlusMenuOpen ? 'rotate-45' : ''}`} />
             </button>
 
             {/* Attachment / Action Popover Menu */}
             {isPlusMenuOpen && (
-              <div className="absolute bottom-full left-0 mb-3 w-56 rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline p-1.5 shadow-xl animate-in zoom-in-95 duration-150 z-30 flex flex-col gap-1">
+              <div role="menu" className="absolute bottom-full left-0 mb-3 w-56 rounded-2xl bg-white/95 dark:bg-circle-dark-elevated/95 backdrop-blur-xl border border-circle-hairline dark:border-circle-dark-hairline p-1.5 shadow-xl animate-in zoom-in-95 duration-150 z-30 flex flex-col gap-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -1179,7 +1192,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                       className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text bg-white dark:bg-circle-dark-surface border border-transparent hover:border-circle-primary hover:bg-circle-primary/5 dark:hover:border-circle-primary dark:hover:bg-circle-primary/10 transition-all text-left group cursor-pointer active:scale-[0.98]"
                     >
                       <Calendar className="w-4 h-4 text-circle-slate dark:text-circle-dark-muted group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary shrink-0 transition-colors" />
-                      <span className="group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary transition-colors">{t.collab.createEventTitle || 'Tạo sự kiện mới'}</span>
+                      <span className="group-hover:text-circle-primary dark:group-hover:text-circle-dark-primary transition-colors">{t.collab.createEventTitle}</span>
                     </button>
 
                     <button

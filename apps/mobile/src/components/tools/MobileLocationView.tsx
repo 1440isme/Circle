@@ -168,7 +168,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   // Acquire GPS coordinates on mount (No silent Saigon fallback)
   useEffect(() => {
     let isMounted = true;
-    (async () => {
+    void (async () => {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status === 'granted') {
@@ -224,12 +224,14 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     try {
       const data = await getMeetingPointApi(circleId);
       setMeetingPoint(data);
-    } catch {}
+    } catch (err) {
+      console.warn('Failed to load meeting point:', err);
+    }
   };
 
   useEffect(() => {
-    loadLocations();
-    loadMeetingPoint();
+    void loadLocations();
+    void loadMeetingPoint();
   }, [circleId]);
 
   // Real-time Socket Synchronization
@@ -237,12 +239,12 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     let isSubscribed = true;
     let activeSocket: Awaited<ReturnType<typeof getSocket>> | null = null;
     const handleLocationUpdate = () => {
-      loadLocations();
+      void loadLocations();
     };
     const handleMeetingPointUpdate = () => {
-      loadMeetingPoint();
+      void loadMeetingPoint();
     };
-    getSocket().then((socket) => {
+    void getSocket().then((socket) => {
       if (!socket || !isSubscribed) return;
       activeSocket = socket;
 
@@ -280,7 +282,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     let locationSubscription: Location.LocationSubscription | null = null;
     let isMounted = true;
 
-    (async () => {
+    void (async () => {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') return;
@@ -299,7 +301,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
             updateLiveLocationApi(circleId, { latitude: lat, longitude: lng }).catch(() => {});
           },
         );
-      } catch {}
+      } catch (err) {
+        console.warn('Location watch failed:', err);
+      }
     })();
 
     return () => {
@@ -310,7 +314,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
   const handleStartSharing = async () => {
     try {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       setIsLoading(true);
       setErrorNotice(null);
 
@@ -350,8 +354,8 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       });
 
       setIsSharing(true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      loadLocations();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void loadLocations();
 
       webViewRef.current?.injectJavaScript(`
         if (window.panToCoords) {
@@ -368,19 +372,19 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
   const handleStopSharing = async () => {
     try {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       setErrorNotice(null);
       await stopLiveLocationApi(circleId);
       setIsSharing(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      loadLocations();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void loadLocations();
     } catch (err: any) {
       showError(err?.message || t.collab.stopLocationError);
     }
   };
 
   const handleRecenter = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     const lat = myCoords?.lat || meetingPoint?.latitude || 10.7828;
     const lng = myCoords?.lng || meetingPoint?.longitude || 106.6958;
     webViewRef.current?.injectJavaScript(`
@@ -396,7 +400,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     try {
       setIsSendingToChat(true);
       setErrorNotice(null);
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       const payload = {
         lat: myCoords.lat,
         lng: myCoords.lng,
@@ -407,7 +411,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         content: `[LOCATION_PIN]:${JSON.stringify(payload)}`,
         type: MessageType.TEXT,
       });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setChatSentSuccess(true);
       setTimeout(() => setChatSentSuccess(false), 3000);
     } catch (err: any) {
@@ -429,7 +433,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
           return;
         }
         if (parsed.type === 'MAP_LONG_PRESS') {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
           const { lat, lng } = parsed;
           setMeetingLat(lat);
           setMeetingLng(lng);
@@ -457,7 +461,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
             })
             .catch(() => {});
         }
-      } catch {}
+      } catch (err) {
+        console.warn('Invalid map message:', err);
+      }
     },
     [locale, t.collab.dropMeetingPointHere],
   );
@@ -484,7 +490,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
           type: MessageType.TEXT,
         }).catch(() => {});
       }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setMeetingPoint(saved);
       setIsMeetingModalOpen(false);
       setMeetingTitle('');
@@ -500,7 +506,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
 
   const handleDeleteMeetingPoint = async () => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       await deleteMeetingPointApi(circleId);
       setMeetingPoint(null);
     } catch (err: any) {

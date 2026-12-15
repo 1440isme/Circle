@@ -9,7 +9,7 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210`  
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **16:50 ngày 07/12/2026**  
+> **Hạn nộp trên hệ thống:** **16:50 ngày 31/12/2026**  
 > **Tiêu chí đánh giá:** Mức độ hoàn thiện sản phẩm và khối lượng công việc; Chất lượng mã nguồn và quản lý chất lượng phần mềm. Mở link GitHub công khai (Public), lịch sử commit liên tục, minh bạch.
 
 ---

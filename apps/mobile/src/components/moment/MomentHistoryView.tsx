@@ -101,7 +101,7 @@ function normalizeMoment(raw: any) {
 
   const rawDate = it.createdAt || it.capturedAt || it.created_at || raw.createdAt || raw.capturedAt;
   const dateObj = rawDate ? new Date(rawDate) : new Date();
-  const validDate = isNaN(dateObj.getTime()) ? new Date() : dateObj;
+  const validDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj;
 
   const { mainUrl, pipUrl, cornerIndex } = parseDualPhotos(photoUrl);
 
@@ -317,8 +317,8 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
 
     return Array.from(momentsByMonth).reverse().map(([key, monthMoments]) => {
       const [yStr, mStr] = key.split('-');
-      const year = parseInt(yStr, 10);
-      const month = parseInt(mStr, 10);
+      const year = Number.parseInt(yStr, 10);
+      const month = Number.parseInt(mStr, 10);
       const label = t.moments.monthYearFormat
         .replace('{month}', String(month))
         .replace('{year}', String(year));
@@ -1262,7 +1262,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                   <MomentVideoPlayer uri={displayMain} style={styles.detailMainImage} />
                 ) : (
                   <RNImage
-                    source={{ uri: displayMain }}
+                    source={{ uri: displayMain, cache: 'force-cache' }}
                     style={styles.detailMainImage}
                     resizeMode="cover"
                   />
@@ -1276,7 +1276,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                     style={styles.detailPipWindow}
                   >
                     <RNImage
-                      source={{ uri: displayPip }}
+                      source={{ uri: displayPip, cache: 'force-cache' }}
                       style={styles.detailPipImage}
                       resizeMode="cover"
                     />

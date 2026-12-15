@@ -123,7 +123,7 @@ export function createCircleSchemas(locale: Locale = 'vi') {
     createReportSchema: z.object({
       targetType: z.enum(['CIRCLE', 'USER']).optional().default('CIRCLE'),
       targetUserId: z.string().optional().nullable(),
-      reason: z.string().trim().min(1, 'Vui lòng chọn lý do báo cáo'),
+      reason: z.string().trim().min(1, v.circleReportReasonRequired),
       details: z.string().trim().max(1000).optional().nullable(),
     }),
   };

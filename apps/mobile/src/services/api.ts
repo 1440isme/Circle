@@ -17,7 +17,7 @@ export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 export function getApiBaseUrl(): string {
   // 1. Explicit production / remote HTTPS environment variable
   if (process.env.EXPO_PUBLIC_API_URL?.startsWith('https://')) {
-    const url = process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '');
+    const url = __stripEdgeChars(process.env.EXPO_PUBLIC_API_URL, '/');
     return url.endsWith('/api/v1') ? url : `${url}/api/v1`;
   }
 
@@ -45,13 +45,13 @@ export function getApiBaseUrl(): string {
 
   // 4. Explicit local environment variable
   if (process.env.EXPO_PUBLIC_API_URL) {
-    const url = process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '');
+    const url = __stripEdgeChars(process.env.EXPO_PUBLIC_API_URL, '/');
     return url.endsWith('/api/v1') ? url : `${url}/api/v1`;
   }
 
   // 5. Android Emulator loopback (only when running on emulator and no LAN host extracted)
   if (Platform.OS === 'android') {
-    return 'http://10.0.2.2:4000/api/v1';
+    return 'http://10.0.2.2:4000/api/v1'; // NOSONAR — Android emulator loopback (dev-only)
   }
 
   // 6. Default fallback to localhost for simulator or LAN IP (dev only)
@@ -491,4 +491,11 @@ export async function searchPublicUsersApi(query?: string): Promise<PublicUserEn
     method: 'GET',
   });
   return res.data;
+}
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
 }

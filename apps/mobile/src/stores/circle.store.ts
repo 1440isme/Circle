@@ -12,7 +12,6 @@ export type CircleManageTab =
 interface CircleState {
   activeCircleId: string | null;
   activeCircle: CircleEntity | null;
-  addCircleModalVisible: boolean;
   createModalVisible: boolean;
   joinModalVisible: boolean;
   circlePickerVisible: boolean;
@@ -23,7 +22,6 @@ interface CircleState {
   entryRedirectConsumed: boolean;
   setActiveCircleId: (id: string | null) => void;
   setActiveCircle: (circle: CircleEntity | null) => void;
-  setAddCircleModalVisible: (open: boolean) => void;
   setCreateModalVisible: (open: boolean) => void;
   setJoinModalVisible: (open: boolean) => void;
   setCirclePickerVisible: (open: boolean) => void;
@@ -42,7 +40,6 @@ interface CircleState {
 export const useCircleStore = create<CircleState>((set) => ({
   activeCircleId: null,
   activeCircle: null,
-  addCircleModalVisible: false,
   createModalVisible: false,
   joinModalVisible: false,
   circlePickerVisible: false,
@@ -57,7 +54,6 @@ export const useCircleStore = create<CircleState>((set) => ({
       activeCircle: circle,
       activeCircleId: circle ? circle.id : null,
     }),
-  setAddCircleModalVisible: (open) => set({ addCircleModalVisible: open }),
   setCreateModalVisible: (open) => set({ createModalVisible: open }),
   setJoinModalVisible: (open) => set({ joinModalVisible: open }),
   setCirclePickerVisible: (open) => set({ circlePickerVisible: open }),

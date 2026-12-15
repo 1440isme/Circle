@@ -10,7 +10,6 @@ import {
   Modal,
   LayoutAnimation,
   UIManager,
-  useWindowDimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
   BackHandler,
@@ -22,7 +21,6 @@ import PagerView, {
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Text } from '../../src/components/ui/UserTypography';
 import { PagerLockProvider, usePagerLock } from '../../src/contexts/PagerLockContext';
-import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -31,7 +29,6 @@ import {
   MessageSquare,
   Camera,
   Layers,
-  Sparkles,
   MoreVertical,
   ChevronRight,
   Radio,
@@ -41,12 +38,10 @@ import {
   HeartHandshake,
   FileSpreadsheet,
   Navigation,
-  Crown,
   ChevronDown,
 } from 'lucide-react-native';
 import { mobileIconButtonStyle, mobileIconHitSlop, webUserRadius } from '../../src/components/ui/control-styles';
 import { useThemeStore } from '../../src/stores/theme.store';
-import { getGlassTheme } from '../../src/constants/glass-theme';
 import { useLanguageStore } from '../../src/stores/language.store';
 import { useAuthStore } from '../../src/stores/auth.store';
 import { useCircleStore } from '../../src/stores/circle.store';
@@ -108,13 +103,9 @@ function CircleWorkspaceScreenContent() {
   }>();
   const circleId = id || '';
 
-  const { colors, resolvedTheme, uiStyle } = useThemeStore();
-  const { t, locale } = useLanguageStore();
+  const { colors } = useThemeStore();
+  const { t } = useLanguageStore();
   const user = useAuthStore((s) => s.user);
-  const isDark = resolvedTheme === 'dark';
-  const isGlass = uiStyle === 'glass';
-  const glassTheme = getGlassTheme(isDark, uiStyle);
-  const { width: screenWidth } = useWindowDimensions();
 
   const setActiveCircleId = useCircleStore((s) => s.setActiveCircleId);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
@@ -127,6 +118,10 @@ function CircleWorkspaceScreenContent() {
   const { data: activeCallSession, refetch: refetchActiveCall } = useActiveCallQuery(circleId);
   const initiateCallMutation = useInitiateCallMutation();
 
+  const [targetMomentId, setTargetMomentId] = useState<{
+    id: string;
+    request: number;
+  } | null>(null);
   const [toolMessageTarget, setToolMessageTarget] = useState<{ id: string; channelId?: string | null; request: number } | null>(null);
   const requestedChannelId = toolMessageTarget?.channelId ?? channelId;
   const currentChannelId = circle?.channels?.find((channel) => channel.id === requestedChannelId)?.id ?? circle?.channels?.[0]?.id ?? null;
@@ -320,7 +315,7 @@ function CircleWorkspaceScreenContent() {
 
   useEffect(() => {
     if (openCall === 'audio' || openCall === 'video') {
-      handleStartCall(openCall);
+      void handleStartCall(openCall);
     }
   }, [openCall]);
 
@@ -555,7 +550,15 @@ function CircleWorkspaceScreenContent() {
               circleName={circle.name}
               defaultChannelId={currentChannelId}
               onOpenChat={() => handleSectionSelect('chat')}
-              onOpenMoments={() => handleSectionSelect('moments')}
+              onOpenMoments={(momentId) => {
+                if (momentId) {
+                  setTargetMomentId((previous) => ({
+                    id: momentId,
+                    request: (previous?.request ?? 0) + 1,
+                  }));
+                }
+                handleSectionSelect('moments');
+              }}
               onOpenTool={(toolKey, targetId) => {
                 setHubToolTarget(targetId ? { tool: toolKey, id: targetId } : null);
                 setSelectedTool(toolKey);
@@ -587,6 +590,7 @@ function CircleWorkspaceScreenContent() {
               circleId={circleId}
               circleName={circle.name}
               isActive={activeSection === 'moments'}
+              targetMomentId={targetMomentId}
               selectedMemberId={momentsMemberFilter}
               onSelectMemberId={setMomentsMemberFilter}
               isHistoryActive={isMomentsHistoryActive}
@@ -673,7 +677,7 @@ function CircleWorkspaceScreenContent() {
                 <Calendar size={20} color={colors.text} />
                 <View style={styles.toolInfo}>
                   <Text style={[styles.toolTitle, { color: colors.text }]}>
-                    {locale === 'vi' ? 'Lịch nhóm' : 'Calendar'}
+                    {t.nav.calendarEvents}
                   </Text>
                 </View>
                 <ChevronRight size={16} color={colors.subtle} />
@@ -884,14 +888,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     minHeight: 36,
-  },
-  navCircleBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   headerCircleGroup: {
     flex: 1,

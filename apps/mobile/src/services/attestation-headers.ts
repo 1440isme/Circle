@@ -29,7 +29,7 @@ export function buildAttestationHeaders(proof: AttestationProof): Record<string,
 export const ATTESTED_AUTH_PATHS = ['/auth/register', '/auth/login', '/auth/forgot-password'];
 
 export function isAttestedAuthPath(endpoint: string): boolean {
-  const path = endpoint.split('?')[0]!.replace(/\/+$/, '');
+  const path = __stripEdgeChars(endpoint.split('?')[0]!, '/');
   return ATTESTED_AUTH_PATHS.includes(path);
 }
 
@@ -39,4 +39,11 @@ export function isAttestedAuthPath(endpoint: string): boolean {
  */
 export function nextIosProofKind(keyRegistered: boolean): 'attestation' | 'assertion' {
   return keyRegistered ? 'assertion' : 'attestation';
+}
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
 }

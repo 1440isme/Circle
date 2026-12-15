@@ -86,6 +86,8 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
 
   // Wheels state
   const [wheels, setWheels] = useState<DecisionWheelEntity[]>([]);
+  const wheelsRef = useRef<DecisionWheelEntity[]>(wheels);
+  wheelsRef.current = wheels;
   const [isLoading, setIsLoading] = useState(true);
 
   // Active Tab: wheel ID or 'results'
@@ -140,18 +142,31 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   // Sync wheel states when wheels load
   useEffect(() => {
     setWheelStates((prev) => {
-      const next: Record<string, WheelMobileState> = { ...prev };
+      const next: Record<string, WheelMobileState> = {};
+      const activeIds = new Set(wheels.map((w) => w.id));
       wheels.forEach((w) => {
-        if (!next[w.id]) {
-          const text = (w.options || []).map((o) => o.optionLabel).join('\n');
+        const serverText = (w.options || []).map((o) => o.optionLabel).join('\n');
+        const existing = prev[w.id];
+        if (!existing) {
           next[w.id] = {
-            optionsText: text,
+            optionsText: serverText,
             isSpinning: false,
           };
           if (!rotateAnims.current[w.id]) {
             rotateAnims.current[w.id] = new Animated.Value(0);
             currentRotations.current[w.id] = 0;
           }
+        } else {
+          const isPendingLocalEdit = Boolean(autoSaveTimers.current[w.id]);
+          next[w.id] = {
+            ...existing,
+            optionsText: isPendingLocalEdit || existing.isSpinning ? existing.optionsText : serverText,
+          };
+        }
+      });
+      Object.keys(prev).forEach((id) => {
+        if (!activeIds.has(id)) {
+          delete next[id];
         }
       });
       return next;
@@ -184,7 +199,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   );
 
   // Auto-save debounce timers
-  const autoSaveTimers = useRef<Record<string, NodeJS.Timeout>>({});
+  const autoSaveTimers = useRef<Record<string, NodeJS.Timeout | undefined>>({});
 
   const saveWheelChanges = useCallback(
     async (wheelId: string, updatedText?: string, titleOverride?: string) => {
@@ -209,7 +224,9 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         });
 
         setWheels((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
-      } catch {}
+      } catch (err) {
+        console.warn('Failed to update wheel:', err);
+      }
     },
     [circleId, wheels, wheelStates, parseOptions, soundEnabled],
   );
@@ -226,20 +243,24 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
 
     if (autoSaveTimers.current[wheelId]) {
       clearTimeout(autoSaveTimers.current[wheelId]);
+      delete autoSaveTimers.current[wheelId];
     }
 
     const opts = parseOptions(newText);
     if (opts.length >= 1) {
       autoSaveTimers.current[wheelId] = setTimeout(() => {
-        saveWheelChanges(wheelId, newText);
+        delete autoSaveTimers.current[wheelId];
+        void saveWheelChanges(wheelId, newText);
       }, 900);
     }
   };
 
   // Load wheels: Luôn sắp xếp vòng 1, 2, 3, 4 theo thời gian tạo tăng dần
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (silent = false) => {
     try {
-      setIsLoading(true);
+      if (!silent) {
+        setIsLoading(true);
+      }
       const wheelsData = await getWheelsApi(circleId);
       const sorted = [...wheelsData].sort((a, b) => {
         const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -249,14 +270,18 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
       });
       setWheels(sorted);
     } catch (err: any) {
-      Alert.alert(t.common.unknownError, err.message || t.common.unknownError);
+      if (!silent) {
+        Alert.alert(t.common.unknownError, err.message || t.common.unknownError);
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
     }
   }, [circleId, t.common.unknownError]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   // Auto-seed: Khởi tạo 1 vòng mặc định mẫu pastel ngay khi mở nếu Circle chưa có vòng nào (mở ra là quay ngay)
@@ -264,7 +289,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   useEffect(() => {
     if (!isLoading && wheels.length === 0 && !autoSeedRef.current) {
       autoSeedRef.current = true;
-      handleAddDefaultWheel();
+      void handleAddDefaultWheel();
     }
   }, [isLoading, wheels.length]);
 
@@ -317,7 +342,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         }));
 
         if (soundEnabled) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
 
         // Add to batch accumulator
@@ -335,8 +360,8 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         if (activeSpinningBatchRef.current.size === 0) {
           const rawBatch = [...batchAccumulatorRef.current];
           const sortedBatch = [...rawBatch].sort((a, b) => {
-            const idxA = wheels.findIndex((w) => w.id === a.wheelId);
-            const idxB = wheels.findIndex((w) => w.id === b.wheelId);
+            const idxA = wheelsRef.current.findIndex((w) => w.id === a.wheelId);
+            const idxB = wheelsRef.current.findIndex((w) => w.id === b.wheelId);
             return idxA - idxB;
           });
           setCombinedWinnersModal(sortedBatch);
@@ -375,6 +400,15 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
     // the late resolution must not register a listener that leaks.
     return subscribeWhenSocketReady(getSocket, 'circle:wheel-spun', handleWheelSpun);
   }, [wheels, user?.id, animateWheelTo]);
+
+  useEffect(() => {
+    const handleWheelsUpdated = (data: any) => {
+      if (data?.circleId === circleId) {
+        void loadData(true);
+      }
+    };
+    return subscribeWhenSocketReady(getSocket, 'circle:wheels-updated', handleWheelsUpdated);
+  }, [circleId, loadData]);
 
   const handleSpinSingle = async (wheelId: string) => {
     const wheel = wheels.find((w) => w.id === wheelId);
@@ -458,7 +492,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
       },
     }));
 
-    saveWheelChanges(wheelId, updatedText);
+    void saveWheelChanges(wheelId, updatedText);
 
     if (combinedWinnersModal) {
       setCombinedWinnersModal((prev) => {
@@ -474,7 +508,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   // Sort results: toggle between alphabetical (A-Z) and reverse order
   const handleSortResults = () => {
     if (resultLines.length < 2) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const isSortedAZ = resultLines.every(
       (line, idx, arr) => idx === 0 || line.localeCompare(arr[idx - 1]!, 'vi') >= 0,
     );
@@ -497,7 +531,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         })),
       );
       setShareSuccess(true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setTimeout(() => setShareSuccess(false), 2500);
     } catch (err: any) {
       Alert.alert(t.common.unknownError, err?.message || t.common.unknownError);
@@ -518,7 +552,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
           text: t.common.delete,
           style: 'destructive',
           onPress: () => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
             setResultsText('');
           },
         },
@@ -549,7 +583,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         optionsText: text,
       },
     }));
-    saveWheelChanges(wheelId, text);
+    void saveWheelChanges(wheelId, text);
   };
 
   // Sort options A-Z
@@ -571,7 +605,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         optionsText: text,
       },
     }));
-    saveWheelChanges(wheelId, text);
+    void saveWheelChanges(wheelId, text);
   };
 
   // Save current options as initial baseline
@@ -633,7 +667,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
               optionsText: text,
             },
           }));
-          saveWheelChanges(wheelId, text);
+          void saveWheelChanges(wheelId, text);
           Alert.alert(t.luckyWheel.resetOptions, t.luckyWheel.resetSuccess);
         },
       },
@@ -861,7 +895,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={() => {
-            handleSpinSingle(wheel.id);
+            void handleSpinSingle(wheel.id);
           }}
           style={styles.cleanSmallWheelCard}
         >
@@ -1044,7 +1078,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                 <TouchableOpacity
                   activeOpacity={0.9}
                   onPress={() => {
-                    handleSpinSingle(wheels[0]!.id);
+                    void handleSpinSingle(wheels[0]!.id);
                   }}
                   style={styles.cleanWheelCard}
                 >
@@ -1293,7 +1327,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                       setWheels((prev) =>
                         prev.map((w) => (w.id === activeWheel.id ? { ...w, title: val } : w)),
                       );
-                      saveWheelChanges(activeWheel.id, undefined, val);
+                      void saveWheelChanges(activeWheel.id, undefined, val);
                     }}
                     onFocus={() => {
                       setTimeout(() => {

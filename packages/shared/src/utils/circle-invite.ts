@@ -1,4 +1,4 @@
-const DEFAULT_INVITE_ORIGIN = 'https://circle.app';
+const DEFAULT_INVITE_ORIGIN = 'https://joincircle.live';
 
 /**
  * Extracts and normalizes a Circle invite code from either a raw code
@@ -38,6 +38,13 @@ export function extractInviteCode(input: string): string {
  */
 export function buildCircleInviteLink(code: string, origin?: string): string {
   const cleanCode = extractInviteCode(code);
-  const cleanOrigin = (origin || '').trim().replace(/\/+$/, '') || DEFAULT_INVITE_ORIGIN;
+  const cleanOrigin = __stripEdgeChars((origin || '').trim(), '/') || DEFAULT_INVITE_ORIGIN;
   return cleanCode ? `${cleanOrigin}/join/${cleanCode}` : `${cleanOrigin}/join`;
+}
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
 }

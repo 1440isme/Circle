@@ -20,7 +20,7 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'CIRCLE — Nền tảng Kết nối & Tương tác Nhóm Thân mật',
+  title: 'CIRCLE',
   description: 'Không gian số bình yên, an toàn tâm lý và gắn kết sâu sắc dành cho các nhóm bạn thân và cộng đồng gắn bó.',
 };
 

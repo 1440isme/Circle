@@ -31,9 +31,9 @@ export function extractCoordsFromQuery(str: string): { lat: number; lng: number 
   if (!str) return null;
   const m = str.match(/(?:query=|q=|@)(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
   if (m) {
-    const lat = parseFloat(m[1]);
-    const lng = parseFloat(m[2]);
-    if (!isNaN(lat) && !isNaN(lng)) {
+    const lat = Number.parseFloat(m[1]);
+    const lng = Number.parseFloat(m[2]);
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
       return { lat, lng };
     }
   }
@@ -43,10 +43,9 @@ export function extractCoordsFromQuery(str: string): { lat: number; lng: number 
 // Helper to extract clean query text for the search box
 export function extractCleanQuery(str: string): string {
   if (!str) return '';
-  return str
+  return __stripEdgeChars(str
     .replace(/https?:\/\/[^\s]+/g, '')
-    .trim()
-    .replace(/\s*[-–—:]+\s*$/g, '')
+    .trim(), '-–—: \t\r\n')
     .trim();
 }
 
@@ -56,6 +55,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
   onSelect,
   initialQuery = '',
 }) => {
+  const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const [mounted, setMounted] = useState(false);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -77,6 +77,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
   } | null>(null);
 
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -268,7 +269,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
       if (existingCoords) {
         map.setView([existingCoords.lat, existingCoords.lng], 16);
         updateMarker(existingCoords.lat, existingCoords.lng);
-        reverseGeocode(existingCoords.lat, existingCoords.lng, cleanName || undefined);
+        void reverseGeocode(existingCoords.lat, existingCoords.lng, cleanName || undefined);
       } else if (cleanName && cleanName.length >= 2) {
         setIsSearching(true);
         try {
@@ -277,33 +278,33 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
             const data = await res.json();
             if (Array.isArray(data) && data.length > 0) {
               const top = data[0];
-              const lat = typeof top.lat === 'string' ? parseFloat(top.lat) : Number(top.lat);
+              const lat = typeof top.lat === 'string' ? Number.parseFloat(top.lat) : Number(top.lat);
               const rawLon = top.lon ?? top.lng;
-              const lng = typeof rawLon === 'string' ? parseFloat(rawLon) : Number(rawLon);
+              const lng = typeof rawLon === 'string' ? Number.parseFloat(rawLon) : Number(rawLon);
               const name = top.name || top.display_name?.split(',')?.[0] || cleanName;
-              if (!isNaN(lat) && !isNaN(lng)) {
+              if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
                 map.flyTo([lat, lng], 16);
                 updateMarker(lat, lng);
                 setSelectedPlace({ name, address: top.display_name || name, lat, lng });
               }
             } else {
               updateMarker(defaultLat, defaultLng);
-              reverseGeocode(defaultLat, defaultLng);
+              void reverseGeocode(defaultLat, defaultLng);
             }
           } else {
             updateMarker(defaultLat, defaultLng);
-            reverseGeocode(defaultLat, defaultLng);
+            void reverseGeocode(defaultLat, defaultLng);
           }
         } catch {
           updateMarker(defaultLat, defaultLng);
-          reverseGeocode(defaultLat, defaultLng);
+          void reverseGeocode(defaultLat, defaultLng);
         } finally {
           setIsSearching(false);
           setShowResultsDropdown(false);
         }
       } else {
         updateMarker(defaultLat, defaultLng);
-        reverseGeocode(defaultLat, defaultLng);
+        void reverseGeocode(defaultLat, defaultLng);
       }
     }, 150);
 
@@ -361,14 +362,13 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
   const handleSelectSearchResult = (item: any) => {
     const rawLat = item.lat;
     const rawLon = item.lon ?? item.lng;
-    const lat = typeof rawLat === 'string' ? parseFloat(rawLat) : Number(rawLat);
-    const lng = typeof rawLon === 'string' ? parseFloat(rawLon) : Number(rawLon);
+    const lat = typeof rawLat === 'string' ? Number.parseFloat(rawLat) : Number(rawLat);
+    const lng = typeof rawLon === 'string' ? Number.parseFloat(rawLon) : Number(rawLon);
 
     const rawName = item.name || item.display_name?.split(',')?.[0] || searchQuery;
-    const cleanName = rawName
+    const cleanName = __stripEdgeChars(rawName
       .replace(/https?:\/\/[^\s]+/g, '')
-      .trim()
-      .replace(/\s*[-–—:]+\s*$/g, '')
+      .trim(), '-–—: \t\r\n')
       .trim();
     const address = item.display_name || cleanName;
 
@@ -377,15 +377,16 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
     isSelectingResultRef.current = true;
     setSearchQuery(cleanName);
 
-    if (mapRef.current && !isNaN(lat) && !isNaN(lng)) {
+    if (mapRef.current && !Number.isNaN(lat) && !Number.isNaN(lng)) {
       mapRef.current.flyTo([lat, lng], 16, { duration: 1 });
       updateMarker(lat, lng);
     }
   };
 
   const handleLocateMe = () => {
+    setGeoError(null);
     if (!navigator.geolocation) {
-      alert('Trình duyệt của bạn không hỗ trợ định vị.');
+      setGeoError(t.common.error);
       return;
     }
     setIsReverseGeocoding(true);
@@ -405,7 +406,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
       (err) => {
         setIsReverseGeocoding(false);
         console.warn('Geolocation error:', err);
-        alert('Không thể lấy vị trí hiện tại. Vui lòng cho phép quyền truy cập vị trí trên trình duyệt.');
+        setGeoError(t.common.error);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
@@ -430,10 +431,9 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
       cleanLocation = 'Vị trí hiện tại';
     }
 
-    cleanLocation = cleanLocation
+    cleanLocation = __stripEdgeChars(cleanLocation
       .replace(/https?:\/\/[^\s]+/g, '')
-      .trim()
-      .replace(/\s*[-–—:]+\s*$/g, '')
+      .trim(), '-–—: \t\r\n')
       .trim();
 
     onSelect({
@@ -449,7 +449,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
   if (!isOpen || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
       <div className="relative flex flex-col w-full max-w-2xl h-[580px] rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface z-10 shrink-0">
@@ -580,12 +580,20 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
         </div>
 
         {/* Footer Selected Place Info & Confirm */}
+        {geoError && (
+          <div role="alert" className="px-4 py-2 bg-circle-danger/10 border-t border-circle-danger/20 flex items-center justify-between gap-2 text-xs text-circle-danger dark:text-circle-dark-danger shrink-0">
+            <span>{geoError}</span>
+            <button type="button" onClick={() => setGeoError(null)} aria-label={t.common.close} className="shrink-0 hover:opacity-70">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         <div className="px-4 py-3 bg-white dark:bg-circle-dark-surface border-t border-circle-hairline dark:border-circle-dark-hairline flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0 flex-1">
             {isReverseGeocoding ? (
               <div className="flex items-center gap-1.5 text-xs text-circle-sage dark:text-circle-dark-primary font-medium">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-sage" />
-                <span>Đang xác định địa chỉ...</span>
+                <span>{t.collab.mapPickerResolving}</span>
               </div>
             ) : selectedPlace ? (
               <div>
@@ -599,7 +607,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
               </div>
             ) : (
               <p className="text-xs text-circle-slate dark:text-circle-dark-muted italic">
-                Chạm vào bản đồ hoặc tìm kiếm để chọn địa điểm
+                {t.collab.mapPickerTapHint}
               </p>
             )}
           </div>
@@ -610,7 +618,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
               onClick={onClose}
               className="rounded-full px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all active:scale-95 cursor-pointer"
             >
-              Hủy
+              {t.common.cancel}
             </button>
             <button
               type="button"
@@ -619,7 +627,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal px-4 h-9 text-xs sm:text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs active:scale-95 cursor-pointer"
             >
               <Check className="h-3.5 w-3.5" />
-              <span>Chọn địa điểm này</span>
+              <span>{t.collab.mapPickerConfirm}</span>
             </button>
           </div>
         </div>
@@ -628,3 +636,10 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
     document.body
   );
 };
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
+}

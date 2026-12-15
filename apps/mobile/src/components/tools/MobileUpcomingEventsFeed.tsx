@@ -85,34 +85,47 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   }, [circleId]);
 
   useEffect(() => {
-    fetchUpcoming();
+    void fetchUpcoming();
   }, [fetchUpcoming]);
 
   // Realtime Socket listener
   useEffect(() => {
     const handleRsvpUpdated = (payload: any) => {
       if (payload.circleId === circleId) {
+        const rsvpPayload = payload.rsvp || payload;
+        const actorUserId = rsvpPayload.userId;
+        const nextStatus = rsvpPayload.status;
+        const occDate = rsvpPayload.occurrenceDate;
+        if (!actorUserId || !nextStatus) return;
+
         setEvents((prev) =>
           prev.map((ev) => {
             if (ev.id !== payload.eventId) return ev;
             const curRsvps = ev.rsvps || [];
-            const idx = curRsvps.findIndex((r) => r.userId === payload.userId);
-            let nextRsvps = [...curRsvps];
+            const idx = curRsvps.findIndex((r) =>
+              occDate
+                ? r.userId === actorUserId && (r.occurrenceDate === occDate || !r.occurrenceDate)
+                : r.userId === actorUserId,
+            );
+            const nextRsvps = [...curRsvps];
             if (idx >= 0) {
               nextRsvps[idx] = {
                 ...nextRsvps[idx],
-                status: payload.status,
-                user: payload.user || nextRsvps[idx]?.user,
+                status: nextStatus,
+                occurrenceDate: occDate ?? nextRsvps[idx]?.occurrenceDate,
+                user: rsvpPayload.user || nextRsvps[idx]?.user,
+                updatedAt: rsvpPayload.updatedAt || new Date().toISOString(),
               };
             } else {
               nextRsvps.push({
-                id: payload.rsvpId || `rsvp-${Date.now()}`,
+                id: rsvpPayload.id || payload.rsvpId || `rsvp-${Date.now()}`,
                 eventId: payload.eventId,
-                userId: payload.userId,
-                status: payload.status,
-                user: payload.user,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
+                userId: actorUserId,
+                occurrenceDate: occDate,
+                status: nextStatus,
+                user: rsvpPayload.user,
+                createdAt: rsvpPayload.createdAt || new Date().toISOString(),
+                updatedAt: rsvpPayload.updatedAt || new Date().toISOString(),
               });
             }
             return { ...ev, rsvps: nextRsvps };
@@ -121,24 +134,34 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
       }
     };
 
+    const handleCalendarChanged = (payload: any) => {
+      if (payload?.circleId === circleId) {
+        void fetchUpcoming();
+      }
+    };
+
     let activeSocket: any = null;
-    getSocket().then((s) => {
-      if (!s) return;
+    let isMounted = true;
+    void getSocket().then((s) => {
+      if (!s || !isMounted) return;
       activeSocket = s;
       s.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+      s.on('circle:calendar-event-updated', handleCalendarChanged);
     });
 
     return () => {
+      isMounted = false;
       if (activeSocket) {
         activeSocket.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+        activeSocket.off('circle:calendar-event-updated', handleCalendarChanged);
       }
     };
-  }, [circleId]);
+  }, [circleId, fetchUpcoming]);
 
   const handleShareToChat = async (eventId: string) => {
     if (sharingEventId) return;
     setSharingEventId(eventId);
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
 
     try {
       await shareCalendarEventToChatApi(circleId, eventId);
@@ -154,12 +177,16 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
     setEvents((prev) =>
       prev.map((ev) => {
         if (ev.id !== eventId) return ev;
+        const occKey = formatDateKey(new Date(ev.startTime));
         const curRsvps = ev.rsvps || [];
-        const filtered = curRsvps.filter((r) => r.userId !== user?.id);
+        const filtered = curRsvps.filter(
+          (r) => !(r.userId === user?.id && (!r.occurrenceDate || r.occurrenceDate === occKey)),
+        );
         filtered.push({
           id: `rsvp-${Date.now()}`,
           eventId,
           userId: user?.id || '',
+          occurrenceDate: occKey,
           status,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -170,7 +197,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
   };
 
   const handleRsvp = async (eventId: string, status: EventRsvpStatus) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     const targetEvent = events.find((ev) => ev.id === eventId);
     if (targetEvent && isRecurringCalendarEvent(targetEvent.description)) {
       setPendingRsvp({ event: targetEvent, status });
@@ -192,7 +219,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
           payload: { status, occurrenceDate: occDate },
         }).catch(() => {});
       } else {
-        fetchUpcoming();
+        void fetchUpcoming();
       }
     }
   };
@@ -212,7 +239,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
         occDate: new Date(pending.event.startTime),
       });
     } catch {
-      fetchUpcoming();
+      void fetchUpcoming();
     }
   };
 
@@ -326,7 +353,19 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                   month: '2-digit',
                 })}`;
 
-                const rsvps = ev.rsvps || [];
+                const occKey = formatDateKey(startTime);
+                const rawRsvps = (ev.rsvps || []).filter(
+                  (r) => !r.occurrenceDate || r.occurrenceDate === occKey,
+                );
+                const dedupedMap = new Map<string, typeof rawRsvps[number]>();
+                for (const r of rawRsvps) {
+                  if (!r?.userId) continue;
+                  const existing = dedupedMap.get(r.userId);
+                  if (!existing || (r.occurrenceDate === occKey && existing.occurrenceDate !== occKey)) {
+                    dedupedMap.set(r.userId, r);
+                  }
+                }
+                const rsvps = Array.from(dedupedMap.values());
                 const yesList = rsvps.filter((r) => r.status === EventRsvpStatus.YES);
                 const maybeList = rsvps.filter((r) => r.status === EventRsvpStatus.MAYBE);
                 const noList = rsvps.filter((r) => r.status === EventRsvpStatus.NO);
@@ -472,14 +511,14 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
                       >
                         <HelpCircle
                           size={12}
-                          color={myRsvp === EventRsvpStatus.MAYBE ? MOBILE_PALETTE.white : MOBILE_PALETTE.token_A16207}
+                          color={myRsvp === EventRsvpStatus.MAYBE ? MOBILE_PALETTE.white : MOBILE_PALETTE.warning}
                         />
                         <Text
                           style={[
                             styles.quickRsvpBtnText,
                             myRsvp === EventRsvpStatus.MAYBE
                               ? { color: MOBILE_PALETTE.white, fontWeight: '700' }
-                              : { color: MOBILE_PALETTE.token_A16207 },
+                              : { color: MOBILE_PALETTE.warning },
                           ]}
                         >
                           {getUiExt(locale).maybe3}
@@ -700,8 +739,8 @@ const styles = StyleSheet.create({
     borderColor: MOBILE_PALETTE.token_15803D,
   },
   quickRsvpBtnActiveMaybe: {
-    backgroundColor: MOBILE_PALETTE.token_CA8A04,
-    borderColor: MOBILE_PALETTE.token_A16207,
+    backgroundColor: MOBILE_PALETTE.warning,
+    borderColor: MOBILE_PALETTE.warning,
   },
   quickRsvpBtnActiveNo: {
     backgroundColor: MOBILE_PALETTE.dangerDark,

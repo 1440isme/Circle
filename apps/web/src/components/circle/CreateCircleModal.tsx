@@ -91,7 +91,7 @@ export const CreateCircleModal: React.FC = () => {
   const canSubmit = name.trim().length >= 2;
 
   return (
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && handleClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
     >
@@ -122,7 +122,7 @@ export const CreateCircleModal: React.FC = () => {
 
         {/* Server Error Alert */}
         {serverError && (
-          <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-circle-danger dark:border-circle-dark-danger/50 bg-circle-danger dark:bg-circle-dark-danger/30 p-3 text-xs text-circle-danger dark:text-circle-dark-danger">
+          <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-circle-danger/30 dark:border-circle-dark-danger/35 bg-circle-danger/10 dark:bg-circle-dark-danger/15 p-3 text-xs text-circle-danger dark:text-circle-dark-danger">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{serverError}</span>
           </div>
@@ -221,7 +221,7 @@ export const CreateCircleModal: React.FC = () => {
             <button
               type="submit"
               disabled={createCircleMutation.isPending || !canSubmit}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-primary px-6 py-2.5 text-xs font-semibold text-circle-charcoal dark:text-circle-charcoal shadow-sm hover:bg-circle-sage dark:hover:bg-circle-sage dark:hover:text-circle-charcoal transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-dark-primary px-6 py-2.5 text-xs font-semibold text-white dark:text-circle-dark-canvas shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               {createCircleMutation.isPending && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

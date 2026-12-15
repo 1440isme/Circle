@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { CheckCheck, MessageSquare, Send, UserRound } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupportConversation } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
@@ -37,15 +37,33 @@ export function SupportCaseDetail({ id }: { id: string }) {
   });
   const caseAction = useMutation({
     mutationFn: (action: 'CLAIM' | 'REOPEN') => supportRequest(`${encodeURIComponent(id)}/actions`, { method: 'POST', body: JSON.stringify({ action, reason: reopenReason }) }),
-    onSuccess: async () => { setReopening(false); setReopenReason(''); await client.invalidateQueries({ queryKey: ['support', 'admin'] }); },
+    onSuccess: async () => {
+      setReopening(false);
+      setReopenReason('');
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['support', 'admin'] }),
+        client.invalidateQueries({ queryKey: ['admin', 'metrics'] }),
+      ]);
+    },
   });
   const action = useMutation({
     mutationFn: (resolve: boolean) => supportRequest(`${encodeURIComponent(id)}/replies`, { method: 'POST', body: JSON.stringify({ body, resolve }) }),
-    onSuccess: async () => { setBody(''); setPage(1); await client.invalidateQueries({ queryKey: ['support', 'admin'] }); },
+    onSuccess: async () => {
+      setBody('');
+      setPage(1);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['support', 'admin'] }),
+        client.invalidateQueries({ queryKey: ['admin', 'metrics'] }),
+      ]);
+    },
   });
   const data = conversation.data;
   const otherAssignee = Boolean(data?.assigneeId && session.data && data.assigneeId !== session.data.id);
-  const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
+  const date = (value: string) => {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? dateFormatter.format(parsed) : '—';
+  };
 
   const sidebar = data && !conversation.isError && (
     <AdminSurface className="p-5">
@@ -65,18 +83,26 @@ export function SupportCaseDetail({ id }: { id: string }) {
             {!reopening ? <button className={`${adminButton} w-full`} onClick={() => setReopening(true)}>{labels.reopen}</button> :
               <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); caseAction.mutate('REOPEN'); }}>
                 <label className="grid gap-2 text-xs">{labels.reopenReason}<textarea required maxLength={1000} rows={3} value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} className="rounded-lg border border-circle-hairline bg-circle-canvas p-2 text-sm dark:border-circle-dark-hairline dark:bg-circle-dark-canvas" /></label>
-                <button className={`${adminButton} w-full`} disabled={caseAction.isPending || !reopenReason.trim()}>{labels.reopen}</button>
+                <button type="submit" className={`${adminButton} w-full`} disabled={caseAction.isPending || !reopenReason.trim()}>{labels.reopen}</button>
                 <button type="button" className={`${adminButton} w-full`} onClick={() => setReopening(false)}>{t.common.cancel}</button>
               </form>}
           </div>}
-          {caseAction.isError && <p role="alert" className="mt-3 text-xs text-circle-coral">{labels.error}</p>}
+          {caseAction.isError && <p role="alert" className="mt-3 text-xs font-medium text-circle-danger dark:text-circle-dark-danger">{labels.error}</p>}
 
         </AdminSurface>
   );
 
   return <AdminDetailLayout aside={sidebar} backHref="/admin/support" backLabel={t.support.title} eyebrow={labels.caseDetails} title={data?.subject ?? (conversation.isError ? t.admin.error : t.common.loading)} badges={data&&<><AdminKindBadge>{labels[data.kind]}</AdminKindBadge><AdminBadge tone={data.status === 'OPEN' ? 'active' : 'neutral'}>{labels[data.status]}</AdminBadge></>}>
     {conversation.isError ? <div role="alert" className="flex items-center gap-3 rounded-xl border border-circle-hairline p-6 dark:border-circle-dark-hairline"><p>{labels.error}</p><button className={adminButton} onClick={() => conversation.refetch()}>{t.admin.retry}</button></div> :
-      !data ? <p role="status">{t.common.loading}</p> :
+      !data ? (
+        <AdminSurface className="p-5 sm:p-7">
+          <div role="status" aria-label={t.common.loading} className="space-y-4">
+            <div className="h-5 w-36 rounded bg-circle-wash motion-safe:animate-pulse dark:bg-circle-dark-wash" />
+            <div className="h-20 rounded-xl bg-circle-wash motion-safe:animate-pulse dark:bg-circle-dark-wash" />
+            <div className="h-20 rounded-xl bg-circle-wash motion-safe:animate-pulse dark:bg-circle-dark-wash" />
+          </div>
+        </AdminSurface>
+      ) :
         <AdminSurface className="min-w-0 overflow-hidden">
           <div className="space-y-6 p-5 sm:p-7">
             {(data.hasOlder || page > 1) && <div className="flex flex-wrap gap-2">
@@ -104,10 +130,10 @@ export function SupportCaseDetail({ id }: { id: string }) {
               <label className="mb-2 block text-sm font-medium" htmlFor="support-response">{labels.reply}</label>
               <textarea id="support-response" required maxLength={3000} rows={5} className="w-full resize-y rounded-xl border border-circle-hairline bg-circle-canvas p-4 text-sm leading-6 outline-none focus-visible:ring-2 focus-visible:ring-circle-primary/40 dark:border-circle-dark-hairline dark:bg-circle-dark-canvas" value={body} onChange={(event) => setBody(event.target.value)} />
               <div className="mt-3 flex flex-wrap justify-end gap-2">
-                <button className={adminButton} disabled={otherAssignee || action.isPending || !body.trim()} value="resolve"><CheckCheck size={16} aria-hidden="true" />{labels.resolve}</button>
-                <button className={`${adminButton} border-circle-primary bg-circle-primary text-circle-charcoal hover:bg-circle-primary/90 dark:border-circle-primary dark:bg-circle-primary dark:text-circle-charcoal`} disabled={otherAssignee || action.isPending || !body.trim()}><Send size={15} aria-hidden="true" />{labels.send}</button>
+                <button type="submit" className={adminButton} disabled={otherAssignee || action.isPending || !body.trim()} value="resolve"><CheckCheck size={16} aria-hidden="true" />{labels.resolve}</button>
+                <button type="submit" className={`${adminButton} border-circle-primary bg-circle-primary text-circle-charcoal hover:bg-circle-primary/90 dark:border-circle-primary dark:bg-circle-primary dark:text-circle-charcoal`} disabled={otherAssignee || action.isPending || !body.trim()}><Send size={15} aria-hidden="true" />{labels.send}</button>
               </div>
-              {action.isError && <p role="alert" className="mt-3 text-sm text-circle-coral">{labels.error}</p>}
+              {action.isError && <p role="alert" className="mt-3 text-sm font-medium text-circle-danger dark:text-circle-dark-danger">{labels.error}</p>}
             </form>}
         </AdminSurface>
 }

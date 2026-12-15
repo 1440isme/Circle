@@ -28,6 +28,27 @@ export function toThumbnailPreviewUrl(
   return `${base}${sep}${tr}${hash}`;
 }
 
+export function isHiddenChatEmbedMessage(
+  msg: {
+    content?: string | null;
+  } | null | undefined,
+): boolean {
+  const content = msg?.content;
+  if (!content || !content.startsWith('[CALENDAR_EVENT]:')) {
+    return false;
+  }
+  try {
+    const data = JSON.parse(content.slice('[CALENDAR_EVENT]:'.length));
+    if (!data || typeof data !== 'object') return false;
+    const showCard =
+      (data.action === 'CREATED' || data.action === 'REMINDER') &&
+      data.latestAction !== 'DELETED';
+    return !showCard;
+  } catch {
+    return false;
+  }
+}
+
 export function isSpecialSystemMessage(
   msg: {
     content?: string | null;

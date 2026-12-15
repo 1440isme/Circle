@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { MemberStatus, Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { locales } from '@circle/shared';
@@ -37,7 +37,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly db: PrismaService,
-    private readonly chat: ChatGateway,
+    @Inject(forwardRef(() => ChatGateway)) private readonly chat: ChatGateway,
     @Optional() private readonly imageKit?: ImageKitStorageService,
   ) {}
 

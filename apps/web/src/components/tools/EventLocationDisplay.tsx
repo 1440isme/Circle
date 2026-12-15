@@ -36,10 +36,9 @@ export function parseEventLocation(raw: string): ParsedLocation {
     rawUrl.startsWith('http://') || rawUrl.startsWith('https://') ? rawUrl : `https://${rawUrl}`;
 
   const isFullUrl = trimmed === rawUrl;
-  const textPrefix = trimmed
+  const textPrefix = __stripEdgeChars(trimmed
     .replace(rawUrl, '')
-    .trim()
-    .replace(/\s*[-–—:]+\s*$/g, '')
+    .trim(), '-–—: \t\r\n')
     .trim();
 
   return {
@@ -84,3 +83,10 @@ export const EventLocationDisplay: React.FC<EventLocationDisplayProps> = ({
     </div>
   );
 };
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
+}
