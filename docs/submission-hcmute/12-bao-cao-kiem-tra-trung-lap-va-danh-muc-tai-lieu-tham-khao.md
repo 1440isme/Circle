@@ -13,7 +13,7 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210` (Chủ biên Báo cáo Khóa luận)  
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:36 ngày 08/12/2026**  
+> **Hạn nộp trên hệ thống:** **22:36 ngày 31/12/2026**  
 > **Tiêu chí đánh giá:** Tổng hợp kiến thức, viết luận văn, tài liệu tham khảo và hình thức trình bày. Đạt chuẩn Level 5 Rubric: Tỷ lệ trùng lặp $\le 20\%$, Danh mục tài liệu tham khảo chuẩn học thuật IEEE/APA, Đánh dấu rõ ràng tối thiểu 5 tài liệu ngoại ngữ uy tín.
 
 ---

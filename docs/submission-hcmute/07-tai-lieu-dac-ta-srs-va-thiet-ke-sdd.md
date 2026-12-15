@@ -9,7 +9,7 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210`  
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:33 ngày 01/12/2026**  
+> **Hạn nộp trên hệ thống:** **22:33 ngày 31/12/2026**  
 > **Tiêu chí đánh giá:** Phân tích nghiệp vụ, đặc tả yêu cầu và thiết kế – giải pháp. Đạt chuẩn Level 5 Rubric: 100% Use Cases có Acceptance Criteria, tối thiểu 4 loại sơ đồ kiến trúc, sơ đồ khớp 100% với mã nguồn thực tế.
 
 ---

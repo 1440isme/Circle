@@ -13,7 +13,7 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210` (Chủ biên Thực nghiệm Người dùng - UAT Lead)  
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:35 ngày 08/12/2026**  
+> **Hạn nộp trên hệ thống:** **22:35 ngày 31/12/2026**  
 > **Tiêu chí đánh giá:** Thực nghiệm với người dùng thực tế và cải tiến theo phản hồi. Đạt chuẩn Level 5: Tối thiểu 10 người dùng thật (không chỉ bạn cùng lớp), Danh sách ẩn danh minh bạch, Kịch bản tác vụ định nghĩa trước, Tỷ lệ hoàn thành tác vụ $\ge 90\%$, Điểm SUS $\ge 80/100$, Có vòng lặp cải tiến và đo lường trước/sau rõ ràng.
 
 ---

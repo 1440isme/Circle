@@ -13,7 +13,7 @@
 > - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210`  
 > **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
 > **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:35 ngày 07/12/2026**  
+> **Hạn nộp trên hệ thống:** **22:35 ngày 31/12/2026**  
 > **Tiêu chí đánh giá:** Triển khai CI/CD và vận hành. Đạt chuẩn Level 5 Rubric: Pipeline tối thiểu 6 giai đoạn, Tỷ lệ xanh $\ge 90\%$, Tối thiểu 10 lượt triển khai tự động lên VPS thực tế, Thời gian commit-to-staging $\le 15$ phút, Có kiểm tra sức khỏe tự động (Health check).
 
 ---
