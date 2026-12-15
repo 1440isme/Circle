@@ -2716,6 +2716,32 @@ it('should throw BadRequestException if event has already started when respondin
         service.addPollOption('circle-1', 'poll-1', 'user-2', { optionText: 'B' }),
       ).rejects.toThrow(ConflictException);
     });
+
+    it('rejects addPollOption when optionText is empty or poll already has 10 options', async () => {
+      const regularMember = { id: 'mem-regular', circleId: 'circle-1', userId: 'user-2', role: 'MEMBER' };
+      mockPrisma.circleMember.findUnique.mockResolvedValue(regularMember);
+
+      await expect(
+        service.addPollOption('circle-1', 'poll-1', 'user-2', { optionText: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.groupPoll.findFirst.mockResolvedValueOnce({
+        id: 'poll-1',
+        circleId: 'circle-1',
+        createdById: 'mem-1',
+        isClosed: false,
+        deadline: null,
+        options: Array.from({ length: 10 }, (_, idx) => ({
+          id: `opt-${idx}`,
+          optionText: `Opt ${idx}`,
+          orderIndex: idx,
+        })),
+      });
+
+      await expect(
+        service.addPollOption('circle-1', 'poll-1', 'user-2', { optionText: 'Opt 10' }),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('Collab Activity Log (#148)', () => {

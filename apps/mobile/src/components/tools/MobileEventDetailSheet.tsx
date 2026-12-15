@@ -221,7 +221,7 @@ export const MobileEventDetailSheet: React.FC<MobileEventDetailSheetProps> = ({
 
   const handleRsvpPress = (status: EventRsvpStatus) => {
     if (!mergedEvent || isBusy) return;
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     if (isRecurringCalendarEvent(mergedEvent.description)) {
       setPendingScopeStatus(status);
       return;
@@ -461,7 +461,7 @@ export const MobileEventDetailSheet: React.FC<MobileEventDetailSheetProps> = ({
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => {
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                   onClose();
                   onOpenInCalendar(circleId, mergedEvent.id, mergedEvent.startTime);
                 }}

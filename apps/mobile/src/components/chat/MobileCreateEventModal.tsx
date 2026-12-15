@@ -18,6 +18,10 @@ import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { MobileReminderPickerPopup } from '../tools/MobileReminderPickerPopup';
 import { MobileRepeatPickerPopup } from '../tools/MobileRepeatPickerPopup';
 import { appleCalendarModalStyles } from '../tools/apple-calendar-modal.styles';
+import {
+  MobileInlineDateTimePicker,
+  buildPresetRecurrenceConfig,
+} from '../tools/MobileInlineDateTimePicker';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
@@ -384,62 +388,32 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   // Render Date Picker using @react-native-community/datetimepicker
   const renderDatePicker = (target: 'start' | 'end') => {
     const isStart = target === 'start';
-    const targetDate = isStart ? startDate : endDate;
     const minDate = isStart
       ? calendarType !== CalendarEventType.ANNIVERSARY
         ? new Date()
         : undefined
       : startDate;
-
-    const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
-      if (Platform.OS === 'android') {
-        setActivePickerTarget(null);
-      }
-      if (event.type === 'set' && selected) {
-        void Haptics.selectionAsync();
-        if (isStart) {
-          setStartDate(selected);
-          if (endDate.getTime() < selected.getTime()) {
+    return (
+      <MobileInlineDateTimePicker
+        value={isStart ? startDate : endDate}
+        mode="date"
+        minimumDate={minDate}
+        isDark={isDark}
+        locale={locale}
+        containerStyle={[
+          styles.inlinePickerContainer,
+          { backgroundColor: isDark ? colors.canvas : colors.wash, borderColor: colors.hairline },
+        ]}
+        onCloseAndroid={() => setActivePickerTarget(null)}
+        onSelectDate={(selected) => {
+          if (isStart) {
+            setStartDate(selected);
+            if (endDate.getTime() < selected.getTime()) setEndDate(selected);
+          } else {
             setEndDate(selected);
           }
-        } else {
-          setEndDate(selected);
-        }
-      }
-    };
-
-    if (Platform.OS === 'android') {
-      return (
-        <DateTimePicker
-          value={targetDate}
-          mode="date"
-          display="default"
-          minimumDate={minDate}
-          onChange={handleChange}
-        />
-      );
-    }
-
-    return (
-      <View
-        style={[
-          styles.inlinePickerContainer,
-          {
-            backgroundColor: isDark ? colors.canvas : colors.wash,
-            borderColor: colors.hairline,
-          },
-        ]}
-      >
-        <DateTimePicker
-          value={targetDate}
-          mode="date"
-          display="spinner"
-          minimumDate={minDate}
-          themeVariant={isDark ? 'dark' : 'light'}
-          locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
-          onChange={handleChange}
-        />
-      </View>
+        }}
+      />
     );
   };
 
@@ -448,54 +422,27 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
     const isStart = target === 'start';
     const timeValue = new Date();
     timeValue.setHours(isStart ? startHour : endHour, isStart ? startMinute : endMinute, 0, 0);
-
-    const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
-      if (Platform.OS === 'android') {
-        setActivePickerTarget(null);
-      }
-      if (event.type === 'set' && selected) {
-        void Haptics.selectionAsync();
-        if (isStart) {
-          setStartHour(selected.getHours());
-          setStartMinute(selected.getMinutes());
-        } else {
-          setEndHour(selected.getHours());
-          setEndMinute(selected.getMinutes());
-        }
-      }
-    };
-
-    if (Platform.OS === 'android') {
-      return (
-        <DateTimePicker
-          value={timeValue}
-          mode="time"
-          is24Hour
-          display="default"
-          onChange={handleChange}
-        />
-      );
-    }
-
     return (
-      <View
-        style={[
+      <MobileInlineDateTimePicker
+        value={timeValue}
+        mode="time"
+        isDark={isDark}
+        locale={locale}
+        containerStyle={[
           styles.inlinePickerContainer,
-          {
-            backgroundColor: isDark ? colors.canvas : colors.wash,
-            borderColor: colors.hairline,
-          },
+          { backgroundColor: isDark ? colors.canvas : colors.wash, borderColor: colors.hairline },
         ]}
-      >
-        <DateTimePicker
-          value={timeValue}
-          mode="time"
-          display="spinner"
-          themeVariant={isDark ? 'dark' : 'light'}
-          locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
-          onChange={handleChange}
-        />
-      </View>
+        onCloseAndroid={() => setActivePickerTarget(null)}
+        onSelectDate={(selected) => {
+          if (isStart) {
+            setStartHour(selected.getHours());
+            setStartMinute(selected.getMinutes());
+          } else {
+            setEndHour(selected.getHours());
+            setEndMinute(selected.getMinutes());
+          }
+        }}
+      />
     );
   };
 
@@ -1158,35 +1105,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
             setIsCustomRepeatOpen(true);
           }}
           onSelectFrequency={(nextFreq) => {
-            if (nextFreq === 'none') {
-              setRecurrenceConfig((prev) => ({
-                ...prev,
-                frequency: 'none',
-                isCustom: false,
-              }));
-            } else {
-              const baseWk = getDefaultWeeklyDays(startDate, endDate);
-              const baseDay = startDate.getDate();
-              const baseMonth = startDate.getMonth() + 1;
-              const baseOrder = getNthOrderFromDate(startDate);
-              setRecurrenceConfig((prev) => ({
-                ...prev,
-                frequency: nextFreq,
-                interval: 1,
-                weeklyDays: baseWk,
-                monthlyType: 'day_of_month',
-                monthlyDay: baseDay,
-                monthlyNthWeekday: getWeekdayNumber(startDate),
-                monthlyNthOrder: baseOrder,
-                yearlyType: 'specific_date',
-                yearlyDay: baseDay,
-                yearlyMonth: baseMonth,
-                yearlyNthWeekday: getWeekdayNumber(startDate),
-                yearlyNthOrder: baseOrder,
-                yearlyNthMonth: baseMonth,
-                isCustom: false,
-              }));
-            }
+            setRecurrenceConfig((prev) =>
+              buildPresetRecurrenceConfig(prev, nextFreq, startDate, endDate),
+            );
           }}
         />
 
