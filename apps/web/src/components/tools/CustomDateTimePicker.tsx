@@ -2,6 +2,7 @@
 
 import React, { useRef } from 'react';
 import { Calendar as CalendarIcon, X } from 'lucide-react';
+import { useLanguageStore } from '../../stores/language.store';
 
 interface CustomDateTimePickerProps {
   value: string; // "YYYY-MM-DDTHH:mm" hoặc "YYYY-MM-DD" hoặc ""
@@ -34,6 +35,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
   className = '',
   dateOnly = false,
 }) => {
+  const t = useLanguageStore((s) => s.t);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const normalizedValue = dateOnly
@@ -100,7 +102,7 @@ export const CustomDateTimePicker: React.FC<CustomDateTimePickerProps> = ({
             e.stopPropagation();
             onChange('');
           }}
-          aria-label="Clear"
+          aria-label={t.common.close}
           className="relative z-10 ml-1.5 p-0.5 rounded-full text-circle-subtle hover:text-circle-charcoal dark:hover:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-white/10 transition-colors"
         >
           <X className="w-3.5 h-3.5" />

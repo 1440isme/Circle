@@ -1759,7 +1759,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                     </div>
                                   ) : isEditing ? (
                                     /* Inline Text / Currency Edit with Auto-save on blur / debounced change */
-                                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} className="min-h-[28px]" onClick={(e) => e.stopPropagation()}>
+                                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }} className="min-h-[28px]" onClick={(e) => e.stopPropagation()}>
                                       {colType === 'currency' ? (
                                         <input
                                           type="number"
@@ -2023,7 +2023,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
         {/* Modal: Add Column with Preset Choices */}
         {isAddColumnModalOpen && (
-          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => e.target === e.currentTarget && setIsAddColumnModalOpen(false)}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
           >
@@ -2133,7 +2133,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
         {/* Modal: Edit Column (Rename / Change Type) */}
         {editingColumn && (
-          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => e.target === e.currentTarget && setEditingColumn(null)}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
           >
@@ -2323,7 +2323,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
               );
 
               return (
-                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                   key={sheet.id}
                   onClick={() => setSelectedSheetId(sheet.id)}
                   className="relative p-5 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas hover:shadow-md hover:border-circle-sage/50 dark:hover:border-circle-dark-primary/50 transition-all cursor-pointer flex flex-col justify-between"
@@ -2386,7 +2386,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
 
       {/* Modal: Create Sheet with Template Picker */}
       {isCreateModalOpen && (
-        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
           onClick={(e) => e.target === e.currentTarget && !createSheetMutation.isPending && setIsCreateModalOpen(false)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
         >

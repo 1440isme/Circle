@@ -295,14 +295,6 @@ const styles = StyleSheet.create({
   },
   brandRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   brandCopy: { flex: 1 },
-  brandBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: webUserRadius.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandBadgeText: { fontSize: 20, fontWeight: '700' },
   brandTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
   brandTagline: { fontSize: 10, fontWeight: '600', letterSpacing: 0.7, textTransform: 'uppercase' },
   mainPrompt: {

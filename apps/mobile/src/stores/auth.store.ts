@@ -104,7 +104,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       try {
         const deviceId = await getDeviceId();
         await revokePushTokenApi(deviceId);
-      } catch {}
+      } catch (err) {
+        console.warn('Failed to revoke push token on logout:', err);
+      }
 
       const { tokens } = get();
       if (tokens?.refreshToken) {

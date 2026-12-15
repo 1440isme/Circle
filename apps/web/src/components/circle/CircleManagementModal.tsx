@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   X,
   MessageSquare,
@@ -91,6 +91,7 @@ import { CircleMemberPicker } from './CircleMemberPicker';
 import { Avatar } from '../ui/Avatar';
 import { MediaPreviewModal } from '../ui/MediaPreviewModal';
 import { SquareImageCropper } from '../ui/SquareImageCropper';
+import { CircleMemberProfileModal } from './CircleMemberProfileModal';
 
 type TabType = 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports';
 type MembersSubTab = 'roster' | 'requests';
@@ -110,7 +111,7 @@ export const CircleManagementModal: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Normalize initial tab
-  const getInitialTab = (): TabType => {
+  const getInitialTab = useCallback((): TabType => {
     if (manageActiveTab === 'members' || manageActiveTab === 'requests') return 'members';
     if (manageActiveTab === 'privacySupport') return 'privacySupport';
     if (manageActiveTab === 'supportReports') return 'supportReports';
@@ -118,7 +119,7 @@ export const CircleManagementModal: React.FC = () => {
       return 'circleSettings';
     }
     return 'chatInfo';
-  };
+  }, [manageActiveTab]);
 
   const [activeTab, setActiveTab] = useState<TabType>('chatInfo');
   const [membersSubTab, setMembersSubTab] = useState<MembersSubTab>('roster');
@@ -146,7 +147,6 @@ export const CircleManagementModal: React.FC = () => {
   // Nickname Editing State
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [viewingMember, setViewingMember] = useState<any | null>(null);
-  const [previewMemberAvatar, setPreviewMemberAvatar] = useState<{ url: string; name: string } | null>(null);
   const [nicknameInput, setNicknameInput] = useState<string>('');
 
   // Add Member State
@@ -261,7 +261,7 @@ export const CircleManagementModal: React.FC = () => {
     } else {
       prevModalOpenRef.current = false;
     }
-  }, [isManageModalOpen, manageActiveTab, activeCircle]);
+  }, [isManageModalOpen, manageActiveTab, activeCircle, getInitialTab]);
 
   const circleId = activeCircle?.id || '';
 
@@ -824,7 +824,7 @@ export const CircleManagementModal: React.FC = () => {
 
   return (
     <>
-    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && setManageModalOpen(false)}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
     >
@@ -2275,85 +2275,10 @@ export const CircleManagementModal: React.FC = () => {
       onConfirm={handleClearChat}
       isLoading={clearChatMutation.isPending}
     />
-    {viewingMember && (
-      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
-        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
-        onClick={() => setViewingMember(null)}
-      >
-        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
-          className="relative w-full max-w-sm rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline p-6 shadow-xl flex flex-col items-center text-center gap-3"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            onClick={() => setViewingMember(null)}
-            aria-label={t.common.close}
-            className="absolute top-3 right-3 p-1.5 rounded-full bg-circle-canvas dark:bg-circle-dark-elevated text-circle-charcoal dark:text-circle-dark-text hover:opacity-80 transition-opacity"
-          >
-            <X className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (viewingMember.user?.profile?.avatarUrl) {
-                setPreviewMemberAvatar({
-                  url: viewingMember.user.profile.avatarUrl,
-                  name:
-                    viewingMember.user?.profile?.displayName ||
-                    viewingMember.user?.email?.split('@')[0] ||
-                    'avatar',
-                });
-              }
-            }}
-            className="rounded-full focus:outline-none hover:opacity-90 transition-opacity"
-          >
-            <Avatar
-              name={
-                viewingMember.user?.profile?.displayName ||
-                viewingMember.user?.email?.split('@')[0] ||
-                t.auth.member
-              }
-              src={viewingMember.user?.profile?.avatarUrl}
-              size={76}
-            />
-          </button>
-          <div>
-            <h3 className="text-lg font-bold text-circle-charcoal dark:text-circle-dark-text">
-              {viewingMember.user?.profile?.displayName ||
-                viewingMember.user?.email?.split('@')[0] ||
-                t.auth.member}
-            </h3>
-            {viewingMember.user?.profile?.handle && (
-              <p className="text-xs font-semibold text-circle-sage mt-1">
-                @{viewingMember.user.profile.handle}
-              </p>
-            )}
-          </div>
-          {viewingMember.user?.profile?.bio && (
-            <p className="text-xs text-circle-charcoal dark:text-circle-dark-text leading-relaxed">
-              {viewingMember.user.profile.bio}
-            </p>
-          )}
-        </div>
-      </div>
-    )}
-    {previewMemberAvatar && (
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={previewMemberAvatar.name}
-        className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4"
-        onClick={() => setPreviewMemberAvatar(null)}
-      >
-        <img
-          src={previewMemberAvatar.url}
-          alt={previewMemberAvatar.name}
-          loading="lazy"
-          decoding="async"
-          className="max-h-[85vh] max-w-[90vw] rounded-xl object-contain"
-        />
-      </div>
-    )}
+    <CircleMemberProfileModal
+      member={viewingMember}
+      onClose={() => setViewingMember(null)}
+    />
     {previewCircleAvatarOpen && activeCircle.avatarUrl && (
       <MediaPreviewModal
         isOpen={previewCircleAvatarOpen}
@@ -2380,7 +2305,7 @@ export const CircleManagementModal: React.FC = () => {
               <MoreVertical className="h-5 w-5" />
             </button>
             {previewCircleMenuOpen && (
-              <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+              <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                 onClick={(e) => e.stopPropagation()}
                 className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl backdrop-blur-2xl py-1.5 z-40 flex flex-col text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text animate-in fade-in zoom-in-95 duration-150"
               >

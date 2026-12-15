@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -27,7 +27,7 @@ import { useMyCirclesQuery, CIRCLE_KEYS, type CircleListItem } from '../../hooks
 import { TOOLS_KEYS } from '../../hooks/use-circle-tools';
 import { CHAT_KEYS } from '../../hooks/use-chat-queries';
 import { MOMENT_KEYS } from '../../hooks/use-moment-queries';
-import { createMomentApi } from '@circle/shared';
+import { createMomentApi, buildCircleInviteLink } from '@circle/shared';
 import { apiRequest } from '../../lib/api';
 import { Avatar } from '../ui/Avatar';
 
@@ -88,8 +88,10 @@ export const Sidebar: React.FC = () => {
   const { data: circles = [], isLoading } = useMyCirclesQuery();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const navigateTo = (view: string) => {
+    setMobileDrawerOpen(false);
     setActiveCircleView(view);
     router.push(`/${view}`);
   };
@@ -239,9 +241,27 @@ export const Sidebar: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isMobileDrawerOpen, setMobileDrawerOpen]);
 
+  useEffect(() => {
+    if (!isDropdownOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isDropdownOpen]);
+
   const handleCopyLink = async () => {
-    if (activeCircle) {
-      const url = `${window.location.origin}/@${activeCircle.handle}`;
+    if (activeCircle?.inviteCode) {
+      const url = buildCircleInviteLink(activeCircle.inviteCode, window.location.origin);
       try {
         await navigator.clipboard.writeText(url);
         setCopiedLink(true);
@@ -261,7 +281,7 @@ export const Sidebar: React.FC = () => {
             {t.nav.yourCircles}
           </span>
           <div className="flex items-center gap-1">
-            {activeCircle && (
+            {activeCircle?.inviteCode && (
               <button
                 type="button"
                 onClick={handleCopyLink}
@@ -296,7 +316,7 @@ export const Sidebar: React.FC = () => {
             {t.circle.loadingCircles}
           </div>
         ) : circles.length > 0 ? (
-          <div className="relative">
+          <div className="relative" ref={dropdownRef}>
             {/* Active Circle Button */}
             <button
               type="button"
@@ -490,6 +510,7 @@ export const Sidebar: React.FC = () => {
               label={t.nav.circleSettings}
               onClick={() => {
                 if (activeCircle) {
+                  setMobileDrawerOpen(false);
                   setManageModalOpen(true, 'chatInfo');
                 }
               }}
@@ -509,7 +530,7 @@ export const Sidebar: React.FC = () => {
       {/* Responsive Mobile Navigation Drawer (< 768px) */}
       {isMobileDrawerOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex animate-fadeIn">
-          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setMobileDrawerOpen(false)}
           />

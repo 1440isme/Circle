@@ -10584,3 +10584,34 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/276
+
+---
+
+## AI-0329: System-wide audit, clean code, CircleToolsService modularization & mobile camera flash fixes (#278)
+
+- **Date:** 2026-12-15 21:03:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #278
+- **Purpose:** Conduct a full-system audit and clean-code refactor across Web, Mobile, Backend, and Shared packages, modularize `CircleToolsService` into 9 domain services, standardize validator i18n and theme tokens, consolidate Rule 9 modals, and fix Mobile camera flash behavior (back-camera video torch re-arming via `isTorchArmed`, hiding flash in front-camera video mode, and preserving capture mode/flash/zoom on retake).
+- **Prompt Summary:** Audit all interactive controls, logic, and clean code across Web and Mobile; execute architectural refactoring proposals; fix mobile camera flash transitions; and open a compliant PR.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.module.ts`, `circle-tools.service.ts`, `services/*.ts` (9 new domain services), `apps/backend/src/modules/chat/link-preview.util.ts`, `apps/backend/src/modules/auth/auth.service.spec.ts`
+  - `apps/web/src/components/**` (invite link route fix, Space/Enter backdrop guard, `<ConfirmModal>`/`<ActionChoiceModal>` consolidation, `CalendarScopeModals.tsx`, `LiveWheelModals.tsx`, `CircleMemberProfileModal.tsx`, ESLint `exhaustive-deps` fixes, dead modal removal)
+  - `apps/mobile/**` (`MomentsView.tsx` flash & retake state fixes, `CircleManagementModal.tsx` & `MobileAlbumsView.tsx` Rule 9 consolidation, dead `AddCircleModal.tsx` removal, `theme.ts` tokens, `(tabs)/_layout.tsx` duplicate modal removal)
+  - `packages/shared/src/**` (`vi.ts`/`en.ts` 2990/2990 key parity, validator i18n, `colors.ts` semantic tokens, `moment.ts` & `poll-deadline.ts` fixes)
+- **AI-Generated Portion:** ~85% (multi-agent audit, domain service extraction, modal consolidation, i18n migration, and camera flash state fixes).
+- **Human Modifications:** Real-device camera flash testing and behavior direction by Ninh Thị Mỹ Hạnh.
+- **Verification Method:**
+  - `npm --workspace=packages/types run build`
+  - `npm --workspace=packages/shared test` (31/31 passed)
+  - `apps/mobile`: `tsc --noEmit` (0 errors) & `npm test` (23/23 passed)
+  - `apps/web`: `npm run lint` (0 errors) & `npm run build` (32/32 pages)
+  - `apps/backend`: `tsc --noEmit` (0 errors) & `npm test` (54/54 non-skipped suites, 554 passed, 1 skipped)
+  - `git diff --check`, `./scripts/check-secrets.sh`, `./scripts/check-agent-map.sh`
+- **Official Source Checked:** NestJS, Expo Camera, Next.js, and Zod documentation.
+- **Security & License Check:** Zero secrets leaked; no new third-party dependencies.
+- **AI Errors / Hallucinations Found:** Initial `CircleToolsService` split omitted `@Inject(forwardRef(() => DecisionWheelService))` on `LiveWheelService` and reset `isMainCameraReady` on `captureMode` change; caught via NestJS runtime DI check and real-device testing, fixed and verified.
+- **Commit:** Pending
+- **PR:** Pending

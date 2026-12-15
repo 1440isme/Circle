@@ -8,7 +8,6 @@ import { Bell, LogOut, User as UserIcon, Sliders, AtSign, Menu, Users, CheckCirc
 import { useAuth } from '../../context/AuthContext';
 import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';
-import { useThemeStore } from '../../stores/theme.store';
 import { EditProfileModal } from '../profile/EditProfileModal';
 import { NotificationCenterPopover } from '../notifications/NotificationCenterPopover';
 

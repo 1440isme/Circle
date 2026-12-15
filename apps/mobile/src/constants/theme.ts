@@ -119,4 +119,25 @@ export const MOBILE_PALETTE = {
   token_FFE4E6: '#FFE4E6',
   token_FFF1F2: '#FFF1F2',
   token_FFFBEB: '#FFFBEB',
+  info: '#0EA5E9',
+  infoLight: '#7DD3FC',
+  infoDark: '#0284C7',
+  violet: '#8B5CF6',
+  violetLight: '#C4B5FD',
+  violetDark: '#7C3AED',
 } as const;
+
+export function withAlpha(hex: string, alpha: number): string {
+  const normalized = hex.replace('#', '');
+  const full =
+    normalized.length === 3
+      ? normalized
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : normalized;
+  const r = Number.parseInt(full.slice(0, 2), 16);
+  const g = Number.parseInt(full.slice(2, 4), 16);
+  const b = Number.parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}

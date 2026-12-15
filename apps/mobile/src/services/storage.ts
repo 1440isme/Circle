@@ -129,7 +129,9 @@ export async function removeJsonCache(key: string): Promise<void> {
     if (file.exists) {
       file.delete();
     }
-  } catch {}
+  } catch (err) {
+    console.warn('Failed to remove JSON cache file:', err);
+  }
 }
 
 /**

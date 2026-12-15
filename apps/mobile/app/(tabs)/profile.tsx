@@ -22,7 +22,6 @@ import {
   LogOut,
   Edit3,
   Camera,
-  X,
   Laptop,
   Globe,
   ChevronRight,
@@ -49,7 +48,7 @@ import {
 export default function ProfileTab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors, theme, uiStyle } = useThemeStore();
+  const { colors, theme } = useThemeStore();
   const { locale, t } = useLanguageStore();
   const { user, logout } = useAuthStore();
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
@@ -481,7 +480,7 @@ export default function ProfileTab() {
                 style={[styles.logoutConfirmBtn, { backgroundColor: colors.coral }]}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.logoutConfirmBtnText, { color: '#FFFFFF' }]}>
+                <Text style={[styles.logoutConfirmBtnText, { color: colors.onPrimary }]}>
                   {t.auth.logout}
                 </Text>
               </TouchableOpacity>

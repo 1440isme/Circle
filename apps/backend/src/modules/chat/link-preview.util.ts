@@ -170,7 +170,9 @@ export async function fetchLinkPreview(rawUrl: string): Promise<LinkPreviewData 
             if (resolvedImg.startsWith('http://') || resolvedImg.startsWith('https://')) {
               image = resolvedImg;
             }
-          } catch {}
+          } catch {
+            // Ignore malformed og:image URLs
+          }
         }
 
         if (title || description || image) {

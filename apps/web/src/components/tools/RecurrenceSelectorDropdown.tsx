@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { Check, ChevronDown } from 'lucide-react';
-import { formatRecurrenceSummary, RecurrenceConfig, RecurrenceFrequency } from '@circle/shared';
+import { formatRecurrenceSummary, getUiExt, RecurrenceConfig, RecurrenceFrequency } from '@circle/shared';
+import { useLanguageStore } from '../../stores/language.store';
 
 interface RecurrenceSelectorDropdownProps {
   dropdownRef: React.RefObject<HTMLDivElement>;
@@ -12,21 +13,6 @@ interface RecurrenceSelectorDropdownProps {
   onSelectOption: (val: RecurrenceFrequency | 'custom') => void;
 }
 
-const PRESET_OPTIONS: ReadonlyArray<{ value: RecurrenceFrequency; label: string }> = [
-  { value: 'none', label: 'Không lặp lại' },
-  { value: 'daily', label: 'Hằng ngày' },
-  { value: 'weekly', label: 'Hằng tuần' },
-  { value: 'monthly', label: 'Hằng tháng' },
-  { value: 'yearly', label: 'Hằng năm' },
-];
-
-function getSummaryLabel(config: RecurrenceConfig): string {
-  if (config.frequency === 'none') return 'Không lặp lại';
-  if (config.isCustom) return formatRecurrenceSummary(config, false);
-  const found = PRESET_OPTIONS.find((o) => o.value === config.frequency);
-  return found ? found.label : 'Hằng năm';
-}
-
 export const RecurrenceSelectorDropdown: React.FC<RecurrenceSelectorDropdownProps> = ({
   dropdownRef,
   isOpen,
@@ -34,6 +20,24 @@ export const RecurrenceSelectorDropdown: React.FC<RecurrenceSelectorDropdownProp
   recurrenceConfig,
   onSelectOption,
 }) => {
+  const locale = useLanguageStore((s) => s.locale);
+  const uiExt = getUiExt(locale);
+
+  const presetOptions: ReadonlyArray<{ value: RecurrenceFrequency; label: string }> = [
+    { value: 'none', label: uiExt.doesNotRepeat },
+    { value: 'daily', label: uiExt.daily },
+    { value: 'weekly', label: uiExt.weekly },
+    { value: 'monthly', label: uiExt.monthly },
+    { value: 'yearly', label: uiExt.yearly },
+  ];
+
+  const getSummaryLabel = (config: RecurrenceConfig): string => {
+    if (config.frequency === 'none') return uiExt.doesNotRepeat;
+    if (config.isCustom) return formatRecurrenceSummary(config, locale !== 'vi');
+    const found = presetOptions.find((o) => o.value === config.frequency);
+    return found ? found.label : uiExt.yearly;
+  };
+
   return (
     <div ref={dropdownRef} className="relative">
       <button
@@ -51,7 +55,7 @@ export const RecurrenceSelectorDropdown: React.FC<RecurrenceSelectorDropdownProp
 
       {isOpen && (
         <div className="absolute left-0 top-full mt-1.5 w-full bg-white dark:bg-circle-dark-surface rounded-xl border border-circle-hairline dark:border-circle-dark-hairline shadow-lg z-50 py-1 overflow-hidden">
-          {PRESET_OPTIONS.map((opt) => {
+          {presetOptions.map((opt) => {
             const isSelected =
               opt.value === 'none'
                 ? recurrenceConfig.frequency === 'none'
@@ -92,7 +96,7 @@ export const RecurrenceSelectorDropdown: React.FC<RecurrenceSelectorDropdownProp
                 : 'text-circle-charcoal dark:text-circle-dark-text'
             }`}
           >
-            <span>Tùy chỉnh...</span>
+            <span>{uiExt.custom}</span>
             {recurrenceConfig.isCustom && (
               <Check className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary shrink-0 ml-2" />
             )}

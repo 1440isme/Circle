@@ -3,7 +3,7 @@
 import { LoadingIndicator } from '../ui/LoadingIndicator';
 import { PollVoterStack, PollVotersModal } from './PollVoters';
 import { Pill } from '../ui/Pill';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Vote,
   Plus,
@@ -152,15 +152,6 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     };
   }, [circleId, queryClient]);
 
-  useEffect(() => {
-    if (!isCreateModalOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleCloseCreateModal();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCreateModalOpen]);
-
   const createPollMutation = useCreatePollMutation(circleId);
   const updatePollMutation = useUpdatePollMutation(circleId);
   const isSaving = createPollMutation.isPending || updatePollMutation.isPending || sendMessageMutation.isPending;
@@ -251,14 +242,23 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     });
   };
 
-  const handleCloseCreateModal = () => {
+  const handleCloseCreateModal = useCallback(() => {
     if (pendingSharePoll) {
       // The poll exists; closing must not pretend the share succeeded.
       setPollError(t.collab.pollCreatedChatShareFailed);
       setPendingSharePoll(null);
     }
     setIsCreateModalOpen(false);
-  };
+  }, [pendingSharePoll, t.collab.pollCreatedChatShareFailed]);
+
+  useEffect(() => {
+    if (!isCreateModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleCloseCreateModal();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isCreateModalOpen, handleCloseCreateModal]);
 
   const handleSavePoll = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -786,7 +786,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
 
       {/* Modal: Create / Edit Poll */}
       {isCreateModalOpen && (
-        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
           onClick={(e) => e.target === e.currentTarget && !isSaving && handleCloseCreateModal()}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
         >

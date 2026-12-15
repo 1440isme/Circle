@@ -53,6 +53,7 @@ import {
 } from '../../hooks/use-auth-mutations';
 
 import { SupportPanel } from '../support/SupportPanel';
+import { ConfirmModal } from '../ui/ConfirmModal';
 
 export type SettingsTabId = 'appearance' | 'security' | 'sessions' | 'language' | 'help';
 
@@ -876,85 +877,29 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           </div>
         </main>
 
-        {/* Modal: Confirm Revoke All Sessions */}
-        {showConfirmRevokeAll && (
-          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
-            className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowConfirmRevokeAll(false);
-            }}
-          >
-            <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl animate-scaleUp">
-              <AlertTriangle className="h-6 w-6 text-circle-coral mb-3" />
-              <h4 className="text-sm font-bold text-circle-charcoal dark:text-white">
-                {t.auth.revokeAllOtherSessions}
-              </h4>
-              <p className="mt-1.5 text-xs text-circle-slate dark:text-white/60 leading-relaxed">
-                {t.auth.revokeAllOtherSessionsConfirm}
-              </p>
-              <div className="mt-4 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmRevokeAll(false)}
-                  className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline px-3.5 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-white hover:bg-circle-canvas dark:hover:bg-circle-dark-elevated transition-colors"
-                >
-                  {t.common.cancel}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRevokeAllOther}
-                  disabled={revokeOtherSessionsMutation.isPending}
-                  className="rounded-xl bg-circle-coral hover:bg-circle-coral/90 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors flex items-center gap-1.5"
-                >
-                  {revokeOtherSessionsMutation.isPending && (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  )}
-                  <span>{t.auth.revokeAllOtherSessions}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <ConfirmModal
+          isOpen={showConfirmRevokeAll}
+          onClose={() => setShowConfirmRevokeAll(false)}
+          onConfirm={handleRevokeAllOther}
+          title={t.auth.revokeAllOtherSessions}
+          description={t.auth.revokeAllOtherSessionsConfirm}
+          confirmLabel={t.auth.revokeAllOtherSessions}
+          variant="warning"
+          icon={<AlertTriangle className="h-5 w-5 text-circle-coral shrink-0" />}
+          isLoading={revokeOtherSessionsMutation.isPending}
+        />
 
-        {/* Modal: Confirm Logout */}
-        {showLogoutConfirm && (
-          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
-            className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowLogoutConfirm(false);
-            }}
-          >
-            <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl animate-scaleUp">
-              <LogOut className="h-6 w-6 text-circle-danger mb-3" />
-              <h4 className="text-sm font-bold text-circle-charcoal dark:text-white">
-                {t.auth.logout}
-              </h4>
-              <p className="mt-1.5 text-xs text-circle-slate dark:text-white/60 leading-relaxed">
-                {t.auth.logoutConfirm}
-              </p>
-              <div className="mt-4 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowLogoutConfirm(false)}
-                  className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline px-3.5 py-1.5 text-xs font-semibold text-circle-charcoal dark:text-white hover:bg-circle-canvas dark:hover:bg-circle-dark-elevated transition-colors"
-                >
-                  {t.common.cancel}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={logoutMutation.isPending}
-                  className="rounded-xl bg-circle-danger hover:bg-circle-danger px-3.5 py-1.5 text-xs font-semibold text-white transition-colors flex items-center gap-1.5"
-                >
-                  {logoutMutation.isPending && (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  )}
-                  <span>{t.auth.logout}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <ConfirmModal
+          isOpen={showLogoutConfirm}
+          onClose={() => setShowLogoutConfirm(false)}
+          onConfirm={handleLogout}
+          title={t.auth.logout}
+          description={t.auth.logoutConfirm}
+          confirmLabel={t.auth.logout}
+          variant="danger"
+          icon={<LogOut className="h-5 w-5 text-circle-danger shrink-0" />}
+          isLoading={logoutMutation.isPending}
+        />
       </div>
     </div>
   );

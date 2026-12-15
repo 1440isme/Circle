@@ -1,23 +1,25 @@
 import { z } from 'zod';
-import { Locale } from '../locales';
+import { locales, Locale } from '../locales';
 
 /**
  * Creates localized Circle Tools Zod validation schemas based on the active client locale.
  * Strictly guarantees zero hardcoded language strings.
  */
 export function createCircleToolsSchemas(locale: Locale = 'vi') {
+  const dict = locales[locale] || locales.vi;
+  const v = dict.validation;
 
   // Shared Album (UC14)
   const createAlbumSchema = z.object({
     albumTitle: z
       .string()
       .trim()
-      .min(1, locale === 'vi' ? 'Tiêu đề album không được để trống' : 'Album title is required')
-      .max(100, locale === 'vi' ? 'Tiêu đề album tối đa 100 ký tự' : 'Album title max 100 characters'),
+      .min(1, v.albumTitleRequired)
+      .max(100, v.albumTitleMaxLength),
     description: z
       .string()
       .trim()
-      .max(500, locale === 'vi' ? 'Mô tả album tối đa 500 ký tự' : 'Description max 500 characters')
+      .max(500, v.albumDescMaxLength)
       .optional(),
   });
 
@@ -30,13 +32,13 @@ export function createCircleToolsSchemas(locale: Locale = 'vi') {
           fileUrl: z
             .string()
             .trim()
-            .min(1, locale === 'vi' ? 'Đường dẫn ảnh không được để trống' : 'Photo URL is required'),
+            .min(1, v.albumPhotoUrlRequired),
           caption: z.string().trim().max(200).optional(),
           width: z.number().int().positive().optional(),
           height: z.number().int().positive().optional(),
         })
       )
-      .min(1, locale === 'vi' ? 'Cần ít nhất một ảnh để tải lên' : 'At least one photo is required'),
+      .min(1, v.albumPhotosRequired),
   });
 
   // Decision Wheel (UC16)
@@ -44,21 +46,21 @@ export function createCircleToolsSchemas(locale: Locale = 'vi') {
     title: z
       .string()
       .trim()
-      .min(1, locale === 'vi' ? 'Tiêu đề vòng quay không được để trống' : 'Wheel title is required')
-      .max(100, locale === 'vi' ? 'Tiêu đề vòng quay tối đa 100 ký tự' : 'Wheel title max 100 characters'),
+      .min(1, v.wheelTitleRequired)
+      .max(100, v.wheelTitleMaxLength),
     options: z
       .array(
         z.object({
           optionLabel: z
             .string()
             .trim()
-            .min(1, locale === 'vi' ? 'Nội dung lựa chọn không được để trống' : 'Option label is required')
-            .max(50, locale === 'vi' ? 'Lựa chọn tối đa 50 ký tự' : 'Option max 50 characters'),
+            .min(1, v.wheelOptionRequired)
+            .max(50, v.wheelOptionMaxLength),
           color: z.string().optional(),
         })
       )
-      .min(2, locale === 'vi' ? 'Cần tối thiểu 2 phương án lựa chọn' : 'At least 2 options are required')
-      .max(24, locale === 'vi' ? 'Tối đa 24 phương án lựa chọn' : 'Max 24 options allowed'),
+      .min(2, v.wheelOptionsMin)
+      .max(24, v.wheelOptionsMax),
   });
 
   // Anonymous Post / Words Unsaid (UC21)
@@ -66,8 +68,8 @@ export function createCircleToolsSchemas(locale: Locale = 'vi') {
     content: z
       .string()
       .trim()
-      .min(1, locale === 'vi' ? 'Nội dung tâm sự không được để trống' : 'Message content cannot be empty')
-      .max(1000, locale === 'vi' ? 'Nội dung tối đa 1000 ký tự' : 'Message max 1000 characters'),
+      .min(1, v.anonymousPostContentRequired)
+      .max(1000, v.anonymousPostContentMaxLength),
     cardTheme: z.string().optional().default('sunset'),
   });
 
@@ -77,21 +79,21 @@ export function createCircleToolsSchemas(locale: Locale = 'vi') {
     eventTitle: z
       .string()
       .trim()
-      .min(1, locale === 'vi' ? 'Tên sự kiện không được để trống' : 'Event title is required')
-      .max(100, locale === 'vi' ? 'Tên sự kiện tối đa 100 ký tự' : 'Event title max 100 characters'),
+      .min(1, v.calendarEventTitleRequired)
+      .max(100, v.calendarEventTitleMaxLength),
     description: z.string().trim().max(1000).optional(),
     location: z.string().trim().max(200).optional(),
     startTime: z
       .string()
-      .datetime({ message: locale === 'vi' ? 'Thời gian bắt đầu không hợp lệ' : 'Invalid start time' }),
+      .datetime({ message: v.calendarStartTimeInvalid }),
     endTime: z
       .string()
-      .datetime({ message: locale === 'vi' ? 'Thời gian kết thúc không hợp lệ' : 'Invalid end time' })
+      .datetime({ message: v.calendarEndTimeInvalid })
       .optional()
       .nullable(),
     reminderTime: z
       .string()
-      .datetime({ message: locale === 'vi' ? 'Thời gian nhắc hẹn không hợp lệ' : 'Invalid reminder time' })
+      .datetime({ message: v.calendarReminderTimeInvalid })
       .optional()
       .nullable(),
     isAllDay: z.boolean().optional().default(false),

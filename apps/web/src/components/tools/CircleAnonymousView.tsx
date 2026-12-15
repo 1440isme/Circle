@@ -48,29 +48,29 @@ interface ThemeConfig {
 
 const THEME_STYLE_MAP: Record<AnonymousThemeId, Omit<ThemeConfig, 'id'>> = {
   sunset: {
-    bgGradient: 'bg-[#FEF3C7] border-[#FDE68A] shadow-xs',
-    textColor: 'text-[#78350F]',
-    tagColor: 'bg-[#FDE68A] text-[#92400E]',
+    bgGradient: 'bg-amber-100 border-amber-200 shadow-xs',
+    textColor: 'text-amber-900',
+    tagColor: 'bg-amber-200 text-amber-800',
   },
   ocean: {
-    bgGradient: 'bg-[#E0F2FE] border-[#BAE6FD] shadow-xs',
-    textColor: 'text-[#0C4A6E]',
-    tagColor: 'bg-[#BAE6FD] text-[#0369A1]',
+    bgGradient: 'bg-sky-100 border-sky-200 shadow-xs',
+    textColor: 'text-sky-900',
+    tagColor: 'bg-sky-200 text-sky-700',
   },
   lavender: {
-    bgGradient: 'bg-[#F3E8FF] border-[#E9D5FF] shadow-xs',
-    textColor: 'text-[#581C87]',
-    tagColor: 'bg-[#E9D5FF] text-[#7E22CE]',
+    bgGradient: 'bg-purple-100 border-purple-200 shadow-xs',
+    textColor: 'text-purple-900',
+    tagColor: 'bg-purple-200 text-purple-700',
   },
   rose: {
-    bgGradient: 'bg-[#FFE4E6] border-[#FECDD3] shadow-xs',
-    textColor: 'text-[#881337]',
-    tagColor: 'bg-[#FECDD3] text-[#BE123C]',
+    bgGradient: 'bg-rose-100 border-rose-200 shadow-xs',
+    textColor: 'text-rose-900',
+    tagColor: 'bg-rose-200 text-rose-700',
   },
   mint: {
-    bgGradient: 'bg-[#D1FAE5] border-[#A7F3D0] shadow-xs',
-    textColor: 'text-[#064E3B]',
-    tagColor: 'bg-[#A7F3D0] text-[#047857]',
+    bgGradient: 'bg-emerald-100 border-emerald-200 shadow-xs',
+    textColor: 'text-emerald-900',
+    tagColor: 'bg-emerald-200 text-emerald-700',
   },
 };
 

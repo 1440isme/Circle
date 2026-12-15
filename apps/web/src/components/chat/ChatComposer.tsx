@@ -54,6 +54,8 @@ const LiveWheelPickerModal = dynamic(
   { ssr: false, loading: () => null },
 );
 
+const DEFAULT_WAVE_BARS = [18, 28, 22, 34, 24, 30, 20, 36, 26, 32, 22, 28, 18, 30, 24, 26, 20, 24];
+
 interface ChatComposerProps {
   circleId?: string;
   channelId: string;
@@ -129,7 +131,6 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
   // Voice recording state (CHT-07)
   const MAX_VOICE_DURATION_SEC = 300;
-  const DEFAULT_WAVE_BARS = [18, 28, 22, 34, 24, 30, 20, 36, 26, 32, 22, 28, 18, 30, 24, 26, 20, 24];
   const [voiceMode, setVoiceMode] = useState<'idle' | 'recording' | 'preview'>('idle');
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [recordingBars, setRecordingBars] = useState<number[]>(DEFAULT_WAVE_BARS);

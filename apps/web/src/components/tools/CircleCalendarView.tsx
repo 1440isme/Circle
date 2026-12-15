@@ -36,6 +36,7 @@ import { LocationSearchInput } from './LocationSearchInput';
 import { CustomDateTimePicker } from './CustomDateTimePicker';
 import { RecurrenceSelectorDropdown } from './RecurrenceSelectorDropdown';
 import { CustomRecurrenceModal } from './CustomRecurrenceModal';
+import { CalendarScopeModals } from './calendar/CalendarScopeModals';
 import { useAuth } from '../../context/AuthContext';
 
 const CircleEventDetailModal = dynamic(
@@ -68,7 +69,6 @@ import {
   RecurrenceConfig,
   RecurrenceStage,
   formatDateKey,
-  formatDateOnly,
   parseDateKey,
   getActiveStageForDate,
   getWeekdayNumber,
@@ -137,6 +137,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   // Dedicated Scope & Modal States
   const [editingEvent, setEditingEvent] = useState<CalendarEventEntity | null>(null);
   const [editingOccurrenceDate, setEditingOccurrenceDate] = useState<Date | null>(null);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
 
   const hasRecurrenceRuleChanged = useMemo(() => {
     if (!editingEvent) return isRecurrenceModified;
@@ -418,12 +419,13 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
 
   const handleShareToChat = async (eventId: string) => {
+    setCalendarError(null);
     try {
       await shareToChatMutation.mutateAsync(eventId);
       setShareSuccessId(eventId);
       setTimeout(() => setShareSuccessId(null), 2500);
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi chia sẻ sự kiện');
+      setCalendarError(err?.message || t.common.error);
     }
   };
 
@@ -1135,7 +1137,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         setDetailModalState({ isOpen: false, event: null, occDate: null });
       }
     } catch (err: any) {
-      alert(err?.message || 'Có lỗi xảy ra khi xóa sự kiện');
+      setCalendarError(err?.message || t.common.error);
     }
   };
 
@@ -1209,7 +1211,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
       setCancelModalState({ isOpen: false, event: null, occDate: null });
     } catch (err: any) {
-      alert(err?.message || 'Có lỗi xảy ra khi hủy lịch hẹn');
+      setCalendarError(err?.message || t.common.error);
     }
   };
 
@@ -1284,7 +1286,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
       setRestoreModalState({ isOpen: false, event: null, occDate: null });
     } catch (err: any) {
-      alert(err?.message || 'Không thể khôi phục lịch hẹn');
+      setCalendarError(err?.message || t.common.error);
     }
   };
 
@@ -1302,7 +1304,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     const myRsvp = ev.rsvps?.find((r) => r.userId === user?.id && (r.occurrenceDate === occKey || !r.occurrenceDate))?.status;
 
     return (
-      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
         key={`${(ev as any).occurrenceInstanceId || ev.id}-${dateLabel}-${evIdx}`}
         onClick={() =>
           setDetailModalState({
@@ -1342,7 +1344,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
           {/* 3 Nút phản hồi nhanh (Chỉ cho Sự kiện) */}
           {evType === CalendarEventType.EVENT && (
-          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }} className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
             {[
               {
                 status: EventRsvpStatus.YES,
@@ -1419,6 +1421,14 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         <>
           {/* Floating Pill Controls (Full gần sát lề như lịch hẹn sự kiện) */}
           <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
+            {calendarError && (
+              <div role="alert" className="pointer-events-auto w-full flex items-center justify-between gap-2 rounded-xl border border-circle-danger/30 bg-white/95 dark:bg-circle-dark-surface/95 backdrop-blur-md px-3.5 py-2 text-xs font-medium text-circle-danger dark:text-circle-dark-danger shadow-md">
+                <span>{calendarError}</span>
+                <button type="button" onClick={() => setCalendarError(null)} aria-label={t.common.close} className="shrink-0 hover:opacity-70">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
             <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
               {/* Left: Nút Quay lại - Floating Pill Button: "< Lịch" khi Tạo mới, "< Chi tiết" khi Chỉnh sửa */}
                 <Pill
@@ -1874,6 +1884,14 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         <>
           {/* Floating Pill Controls (Full gần sát lề như lịch hẹn sự kiện) */}
           <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
+            {calendarError && (
+              <div role="alert" className="pointer-events-auto w-full flex items-center justify-between gap-2 rounded-xl border border-circle-danger/30 bg-white/95 dark:bg-circle-dark-surface/95 backdrop-blur-md px-3.5 py-2 text-xs font-medium text-circle-danger dark:text-circle-dark-danger shadow-md">
+                <span>{calendarError}</span>
+                <button type="button" onClick={() => setCalendarError(null)} aria-label={t.common.close} className="shrink-0 hover:opacity-70">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
             <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
               {/* Left: View mode toggle pill (Theo tháng / Lịch trình sắp tới) */}
               <PillGroup>
@@ -1885,7 +1903,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   }}
                 >
                   <CalendarDays className="h-3.5 w-3.5" />
-                  <span>Theo tháng</span>
+                  <span>{getUiExt(locale).monthlyView}</span>
                 </PillSegment>
                 <PillSegment
                   active={viewMode === 'upcoming' && !isSearchActive}
@@ -1895,7 +1913,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   }}
                 >
                   <Clock className="h-3.5 w-3.5" />
-                  <span>Theo lịch trình</span>
+                  <span>{getUiExt(locale).scheduleView}</span>
                 </PillSegment>
               </PillGroup>
 
@@ -2315,7 +2333,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                   const occKey = formatDateKey(selectedDate);
 
                   return (
-                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                       key={`${(ev as any).occurrenceInstanceId || ev.id}-${evIdx}`}
                       id={`calendar-event-${ev.id}-${evIdx}`}
                       onClick={() => {
@@ -2374,7 +2392,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         const myVote = rsvps.find((r) => r.userId === user?.id && (r.occurrenceDate === occKey || !r.occurrenceDate))?.status;
 
                         return (
-                          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                             className="pt-2 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60 flex items-center justify-end gap-1.5"
                             onClick={(e) => e.stopPropagation()}
                           >
@@ -2421,76 +2439,6 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
 
       {/* ============================================================== */}
-      {/* MODAL PHẠM VI ÁP DỤNG KHI BÌNH CHỌN TRÊN THẺ CHO SỰ KIỆN LẶP LẠI */}
-      {/* ============================================================== */}
-      {pollScopeState && pollScopeState.isOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl space-y-4">
-            <div>
-              <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                Bạn muốn áp dụng thay đổi như thế nào ?
-              </h4>
-            </div>
-
-            <div className="space-y-2">
-              <button
-                type="button"
-                disabled={isApplyingPollScope}
-                onClick={() => handleApplyPollScope('this')}
-                className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all cursor-pointer disabled:opacity-50"
-              >
-                <p className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  Chỉ lần này
-                </p>
-                <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                  Chỉ áp dụng phản hồi cho riêng ngày {formatDateOnly(pollScopeState.occDate)}, các lần khác giữ nguyên.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                disabled={isApplyingPollScope}
-                onClick={() => handleApplyPollScope('future')}
-                className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all cursor-pointer disabled:opacity-50"
-              >
-                <p className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  Lần này và các lần tiếp theo
-                </p>
-                <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                  Áp dụng phản hồi từ ngày {formatDateOnly(pollScopeState.occDate)} trở đi.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                disabled={isApplyingPollScope}
-                onClick={() => handleApplyPollScope('all')}
-                className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all cursor-pointer disabled:opacity-50"
-              >
-                <p className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  Tất cả các lần
-                </p>
-                <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                  Cập nhật phản hồi cho toàn bộ các lần diễn ra trong chuỗi lặp lại.
-                </p>
-              </button>
-            </div>
-
-            <div className="pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline flex justify-end">
-              <button
-                type="button"
-                disabled={isApplyingPollScope}
-                onClick={() => setPollScopeState(null)}
-                className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================== */}
       {/* POPUP TÙY CHỈNH QUY TẮC LẶP */}
       {/* ============================================================== */}
       <CustomRecurrenceModal
@@ -2504,407 +2452,31 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         }}
       />
 
-      
-
-
-
-      {/* ============================================================== */}
-      {/* MODAL CẢNH BÁO: THAY ĐỔI CHƯA LƯU */}
-      {/* ============================================================== */}
-      {showUnsavedChangesModal && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl space-y-4">
-            <div className="space-y-1.5">
-              <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                Thay đổi chưa lưu
-              </h4>
-              <p className="text-xs text-circle-slate dark:text-circle-dark-muted leading-relaxed">
-                Bạn muốn bỏ nội dung chỉnh sửa hay tiếp tục chỉnh sửa?
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline">
-              <button
-                type="button"
-                onClick={handleForceCloseForm}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 border border-circle-danger/40 dark:border-circle-dark-danger/40 transition-colors cursor-pointer"
-              >
-                Bỏ nội dung chỉnh sửa
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowUnsavedChangesModal(false)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-circle-charcoal bg-circle-primary hover:bg-circle-sage transition-colors shadow-xs cursor-pointer active:scale-95"
-              >
-                Tiếp tục chỉnh sửa
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================== */}
-      {/* SCOPE CONFIRMATION MODAL CHO LƯU / SỬA (3 OPTIONS) */}
-      {/* ============================================================== */}
-      {showScopeModal && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl space-y-4">
-            <div>
-              <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                Bạn muốn áp dụng thay đổi như thế nào ?
-              </h4>
-            </div>
-
-            <div className="space-y-2">
-              {!hasRecurrenceRuleChanged && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowScopeModal(false);
-                    void handleCreateOrUpdateEvent('this');
-                  }}
-                  className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all"
-                >
-                  <p className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
-                    Chỉ lần này
-                  </p>
-                  <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                    Chỉ thay đổi riêng ngày {editingOccurrenceDate ? formatDateOnly(editingOccurrenceDate) : ''}, các lần khác giữ nguyên.
-                  </p>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowScopeModal(false);
-                  void handleCreateOrUpdateEvent('future');
-                }}
-                className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all"
-              >
-                <p className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  Lần này và các lần tiếp theo
-                </p>
-                <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                  {hasRecurrenceRuleChanged
-                    ? `Áp dụng chu kỳ lặp mới từ ngày ${startTime ? formatDateOnly(new Date(startTime)) : ''} trở đi (các lần trước đó giữ nguyên lịch cũ).`
-                    : `Cập nhật thông tin (tên, địa điểm, ghi chú) từ ngày ${startTime ? formatDateOnly(new Date(startTime)) : ''} trở đi, chu kỳ lặp được giữ nguyên 100%.`}
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowScopeModal(false);
-                  void handleCreateOrUpdateEvent('all');
-                }}
-                className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-primary hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all"
-              >
-                <p className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  Tất cả các lần
-                </p>
-                <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                  Cập nhật toàn bộ các lần diễn ra trong chuỗi lặp lại.
-                </p>
-              </button>
-            </div>
-
-            <div className="pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowScopeModal(false)}
-                className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash transition-colors"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================== */}
-      {/* SCOPE CONFIRMATION MODAL CHO XÓA (3 OPTIONS HOẶC CONFIRM ĐƠN) */}
-      {/* ============================================================== */}
-      {deleteModalState.isOpen && deleteModalState.event && (() => {
-        const ev = deleteModalState.event;
-        const occD = deleteModalState.occDate || selectedDate || new Date(ev.startTime);
-        const { recurrenceConfig: parsedRec } = parseEventRecurrence(ev.description);
-        const isRecurring = Boolean(parsedRec && parsedRec.frequency !== 'none');
-
-        return (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl space-y-4">
-              <div>
-                <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  {isRecurring ? 'Xóa sự kiện lặp lại' : 'Xóa vĩnh viễn sự kiện'}
-                </h4>
-                <p className="text-xs text-circle-slate dark:text-circle-dark-muted mt-1">
-                  {isRecurring
-                    ? 'Bạn muốn xóa sự kiện này cho lần diễn ra này, các lần tiếp theo hay tất cả các lần?'
-                    : 'Bạn có chắc chắn muốn xóa vĩnh viễn sự kiện này khỏi lịch nhóm?'}
-                </p>
-              </div>
-
-              {isRecurring ? (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => executeDelete('this')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-danger/50 hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-all"
-                  >
-                    <p className="text-xs font-bold text-circle-danger dark:text-circle-dark-danger">
-                      Chỉ xóa lần này
-                    </p>
-                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                      Ẩn sự kiện vào ngày {formatDateOnly(occD)}. Các lần khác vẫn hiển thị bình thường.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => executeDelete('future')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-danger/50 hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-all"
-                  >
-                    <p className="text-xs font-bold text-circle-danger dark:text-circle-dark-danger">
-                      Xóa lần này và các lần tiếp theo
-                    </p>
-                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                      Ngừng chuỗi lặp lại từ ngày {formatDateOnly(occD)} trở đi.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => executeDelete('all')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-danger/50 hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-all"
-                  >
-                    <p className="text-xs font-bold text-circle-danger dark:text-circle-dark-danger">
-                      Xóa tất cả các lần
-                    </p>
-                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                      Xóa vĩnh viễn toàn bộ chuỗi sự kiện khỏi lịch nhóm.
-                    </p>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-circle-hairline">
-                  <button
-                    type="button"
-                    onClick={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
-                    className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash transition-colors"
-                  >
-                    Đóng
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => executeDelete('all')}
-                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-circle-danger hover:bg-circle-danger text-white transition-colors"
-                  >
-                    Xác nhận xóa
-                  </button>
-                </div>
-              )}
-
-              {isRecurring && (
-                <div className="pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
-                    className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash transition-colors"
-                  >
-                    Đóng
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ============================================================== */}
-      {/* SCOPE CONFIRMATION MODAL CHO HỦY (3 OPTIONS HOẶC CONFIRM ĐƠN) */}
-      {/* ============================================================== */}
-      {cancelModalState.isOpen && cancelModalState.event && (() => {
-        const ev = cancelModalState.event;
-        const occD = cancelModalState.occDate || selectedDate || new Date(ev.startTime);
-        const { recurrenceConfig: parsedRec } = parseEventRecurrence(ev.description);
-        const isRecurring = Boolean(parsedRec && parsedRec.frequency !== 'none');
-
-        return (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl space-y-4">
-              <div>
-                <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  {isRecurring ? 'Hủy sự kiện lặp lại' : 'Hủy lịch hẹn'}
-                </h4>
-                <p className="text-xs text-circle-slate dark:text-circle-dark-muted mt-1">
-                  {isRecurring
-                    ? 'Bạn muốn hủy sự kiện này cho lần diễn ra này, các lần tiếp theo hay tất cả các lần?'
-                    : 'Bạn có chắc chắn muốn hủy lịch hẹn này? Sự kiện sẽ được đánh dấu [Đã hủy] và giữ lại trên lịch nhóm.'}
-                </p>
-              </div>
-
-              {isRecurring ? (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => executeCancel('this')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-warning/50 hover:bg-circle-warning/10 dark:hover:bg-circle-dark-warning/15 transition-all"
-                  >
-                    <p className="text-xs font-bold text-circle-warning dark:text-circle-dark-warning">
-                      Chỉ hủy lần này
-                    </p>
-                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                      Đánh dấu đã hủy cho ngày {formatDateOnly(occD)}. Lịch hẹn vẫn lưu lại để nhóm theo dõi.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => executeCancel('future')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-warning/50 hover:bg-circle-warning/10 dark:hover:bg-circle-dark-warning/15 transition-all"
-                  >
-                    <p className="text-xs font-bold text-circle-warning dark:text-circle-dark-warning">
-                      Hủy lần này và các lần tiếp theo
-                    </p>
-                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                      Đánh dấu đã hủy từ ngày {formatDateOnly(occD)} trở đi.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => executeCancel('all')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-warning/50 hover:bg-circle-warning/10 dark:hover:bg-circle-dark-warning/15 transition-all"
-                  >
-                    <p className="text-xs font-bold text-circle-warning dark:text-circle-dark-warning">
-                      Hủy tất cả các lần
-                    </p>
-                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                      Đánh dấu đã hủy cho toàn bộ chuỗi sự kiện.
-                    </p>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-circle-hairline">
-                  <button
-                    type="button"
-                    onClick={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
-                    className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash transition-colors"
-                  >
-                    Quay lại
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => executeCancel('all')}
-                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-circle-warning hover:bg-circle-warning text-white transition-colors"
-                  >
-                    Xác nhận hủy
-                  </button>
-                </div>
-              )}
-
-              {isRecurring && (
-                <div className="pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
-                    className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash transition-colors"
-                  >
-                    Đóng
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ============================================================== */}
-      {/* SCOPE CONFIRMATION MODAL CHO KHÔI PHỤC (2 OPTIONS HOẶC CONFIRM ĐƠN) */}
-      {/* ============================================================== */}
-      {restoreModalState.isOpen && restoreModalState.event && (() => {
-        const ev = restoreModalState.event;
-        const occD = restoreModalState.occDate || selectedDate || new Date(ev.startTime);
-        const { recurrenceConfig: parsedRec } = parseEventRecurrence(ev.description);
-        const isRecurring = Boolean(parsedRec && parsedRec.frequency !== 'none');
-
-        return (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-sm rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface p-5 shadow-2xl space-y-4">
-              <div>
-                <h4 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  {isRecurring ? 'Khôi phục sự kiện lặp lại' : 'Khôi phục lịch hẹn'}
-                </h4>
-                <p className="text-xs text-circle-slate dark:text-circle-dark-muted mt-1">
-                  {isRecurring
-                    ? 'Bạn muốn khôi phục sự kiện này cho lần diễn ra này hay khôi phục tất cả các lần?'
-                    : 'Bạn có chắc chắn muốn khôi phục lịch hẹn này? Lịch hẹn sẽ hoạt động bình thường trở lại.'}
-                </p>
-              </div>
-
-              {isRecurring ? (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => executeRestore('this')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-success/50 hover:bg-circle-success/10 dark:hover:bg-circle-dark-success/15 transition-all cursor-pointer"
-                  >
-                    <p className="text-xs font-bold text-circle-success dark:text-circle-dark-success">
-                      Chỉ khôi phục lần này
-                    </p>
-                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                      Khôi phục lịch hẹn cho ngày {formatDateOnly(occD)}. Lịch hẹn sẽ hoạt động bình thường trở lại.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => executeRestore('all')}
-                    className="w-full text-left p-3 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas hover:border-circle-success/50 hover:bg-circle-success/10 dark:hover:bg-circle-dark-success/15 transition-all cursor-pointer"
-                  >
-                    <p className="text-xs font-bold text-circle-success dark:text-circle-dark-success">
-                      Khôi phục tất cả các lần
-                    </p>
-                    <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted mt-0.5">
-                      Khôi phục trạng thái hoạt động cho toàn bộ chuỗi sự kiện.
-                    </p>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-circle-hairline">
-                  <button
-                    type="button"
-                    onClick={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
-                    className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash transition-colors cursor-pointer"
-                  >
-                    Quay lại
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => executeRestore('all')}
-                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-circle-primary hover:bg-circle-success text-circle-charcoal transition-colors cursor-pointer"
-                  >
-                    Xác nhận khôi phục
-                  </button>
-                </div>
-              )}
-
-              {isRecurring && (
-                <div className="pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
-                    className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash transition-colors cursor-pointer"
-                  >
-                    Đóng
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })()}
+      <CalendarScopeModals
+        showScopeModal={showScopeModal}
+        onCloseScopeModal={() => setShowScopeModal(false)}
+        hasRecurrenceRuleChanged={hasRecurrenceRuleChanged}
+        editingOccurrenceDate={editingOccurrenceDate}
+        startTime={startTime}
+        onSelectSaveScope={handleCreateOrUpdateEvent}
+        deleteModalState={deleteModalState}
+        onCloseDeleteModal={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
+        onExecuteDelete={executeDelete}
+        cancelModalState={cancelModalState}
+        onCloseCancelModal={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
+        onExecuteCancel={executeCancel}
+        restoreModalState={restoreModalState}
+        onCloseRestoreModal={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
+        onExecuteRestore={executeRestore}
+        pollScopeState={pollScopeState}
+        isApplyingPollScope={isApplyingPollScope}
+        onClosePollScopeModal={() => setPollScopeState(null)}
+        onApplyPollScope={handleApplyPollScope}
+        showUnsavedChangesModal={showUnsavedChangesModal}
+        onCloseUnsavedChangesModal={() => setShowUnsavedChangesModal(false)}
+        onForceCloseForm={handleForceCloseForm}
+        selectedDate={selectedDate}
+      />
     </div>
   );
 };

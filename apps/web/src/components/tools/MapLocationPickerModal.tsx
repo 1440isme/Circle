@@ -55,6 +55,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
   onSelect,
   initialQuery = '',
 }) => {
+  const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const [mounted, setMounted] = useState(false);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -76,6 +77,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
   } | null>(null);
 
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -382,8 +384,9 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
   };
 
   const handleLocateMe = () => {
+    setGeoError(null);
     if (!navigator.geolocation) {
-      alert('Trình duyệt của bạn không hỗ trợ định vị.');
+      setGeoError(t.common.error);
       return;
     }
     setIsReverseGeocoding(true);
@@ -403,7 +406,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
       (err) => {
         setIsReverseGeocoding(false);
         console.warn('Geolocation error:', err);
-        alert('Không thể lấy vị trí hiện tại. Vui lòng cho phép quyền truy cập vị trí trên trình duyệt.');
+        setGeoError(t.common.error);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
@@ -577,12 +580,20 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
         </div>
 
         {/* Footer Selected Place Info & Confirm */}
+        {geoError && (
+          <div role="alert" className="px-4 py-2 bg-circle-danger/10 border-t border-circle-danger/20 flex items-center justify-between gap-2 text-xs text-circle-danger dark:text-circle-dark-danger shrink-0">
+            <span>{geoError}</span>
+            <button type="button" onClick={() => setGeoError(null)} aria-label={t.common.close} className="shrink-0 hover:opacity-70">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         <div className="px-4 py-3 bg-white dark:bg-circle-dark-surface border-t border-circle-hairline dark:border-circle-dark-hairline flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0 flex-1">
             {isReverseGeocoding ? (
               <div className="flex items-center gap-1.5 text-xs text-circle-sage dark:text-circle-dark-primary font-medium">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-sage" />
-                <span>Đang xác định địa chỉ...</span>
+                <span>{t.collab.mapPickerResolving}</span>
               </div>
             ) : selectedPlace ? (
               <div>
@@ -596,7 +607,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
               </div>
             ) : (
               <p className="text-xs text-circle-slate dark:text-circle-dark-muted italic">
-                Chạm vào bản đồ hoặc tìm kiếm để chọn địa điểm
+                {t.collab.mapPickerTapHint}
               </p>
             )}
           </div>
@@ -607,7 +618,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
               onClick={onClose}
               className="rounded-full px-4 h-9 text-xs sm:text-sm font-bold text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all active:scale-95 cursor-pointer"
             >
-              Hủy
+              {t.common.cancel}
             </button>
             <button
               type="button"
@@ -616,7 +627,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal px-4 h-9 text-xs sm:text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs active:scale-95 cursor-pointer"
             >
               <Check className="h-3.5 w-3.5" />
-              <span>Chọn địa điểm này</span>
+              <span>{t.collab.mapPickerConfirm}</span>
             </button>
           </div>
         </div>

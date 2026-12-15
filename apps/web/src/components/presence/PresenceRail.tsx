@@ -149,7 +149,9 @@ export const PresenceRail: React.FC = () => {
       if (session) {
         setActiveCallStageSession(session);
       }
-    } catch {}
+    } catch (err) {
+      console.warn('Failed to initiate call from PresenceRail:', err);
+    }
   };
 
   const handleJoinActiveCall = () => {
@@ -518,7 +520,7 @@ export const PresenceRail: React.FC = () => {
               const uiExt = getUiExt(locale);
 
               return (
-                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                   key={ev.id}
                   onClick={() => {
                     setActiveCircleView('calendar');
@@ -615,7 +617,7 @@ export const PresenceRail: React.FC = () => {
               const avatar = loc.member?.user?.profile?.avatarUrl;
 
               return (
-                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                   key={loc.id}
                   onClick={() => {
                     setActiveCircleView('location');
@@ -675,7 +677,7 @@ export const PresenceRail: React.FC = () => {
             {activePolls.map((poll) => {
               const hasVoted = Boolean(poll.userVotedOptionId);
               return (
-                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                   key={poll.id}
                   onClick={() => handleJumpToPoll(poll.id)}
                   className="rounded-xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 p-2.5 hover:border-circle-primary/50 transition-all cursor-pointer group flex items-start gap-2.5"

@@ -161,13 +161,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
       rsvpStatus: eventData.lastRsvpStatus,
     });
   }, [
-    eventData.action,
-    eventData.latestAction,
-    eventData.isCancelled,
-    eventData.lastActorName,
-    eventData.lastActorUserId,
-    eventData.lastRsvpStatus,
-    eventData.creatorName,
+    eventData,
     senderDisplayName,
     isSenderMe,
     currentUserId,
@@ -205,8 +199,11 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     };
   }, [eventData.eventId, activeCircleId, queryClient]);
 
-  const startDate = new Date(eventData.startTime);
-  const endDate = eventData.endTime ? new Date(eventData.endTime) : null;
+  const startDate = useMemo(() => new Date(eventData.startTime), [eventData.startTime]);
+  const endDate = useMemo(
+    () => (eventData.endTime ? new Date(eventData.endTime) : null),
+    [eventData.endTime],
+  );
 
   const recurrenceSummaryText = useMemo(() => {
     if (!recurrenceConfig || recurrenceConfig.frequency === 'none') return null;

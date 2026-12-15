@@ -145,6 +145,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
     }).compile();
 
     service = module.get<AuthService>(AuthService);
+    jest.spyOn(service, 'hashPassword').mockResolvedValue('$2b$12$mockHashedPasswordForFastTests');
   });
 
   describe('US-AUTH-001 & US-AUTH-004: User Registration (TC-AUTH-001)', () => {
@@ -187,6 +188,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
     });
 
     it('should hash passwords with salt rounds = 12', async () => {
+      (service.hashPassword as jest.Mock).mockRestore();
       const plainPassword = 'SuperSecretPassword!';
       const hash = await service.hashPassword(plainPassword);
 
@@ -228,7 +230,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
 
     it('should login user with valid credentials and return Dual-token pair', async () => {
       const plainPassword = 'SecurePassword123!';
-      const hashedPassword = await bcrypt.hash(plainPassword, 12);
+      const hashedPassword = await bcrypt.hash(plainPassword, 4);
       prisma.user.findUnique.mockResolvedValue({
         ...mockUser,
         isActivated: true,
@@ -248,7 +250,7 @@ describe('AuthService — Full Test Suite (TC-AUTH-001 to TC-AUTH-006)', () => {
 
     it('should throw 401 Unauthorized if account is not activated', async () => {
       const plainPassword = 'SecurePassword123!';
-      const hashedPassword = await bcrypt.hash(plainPassword, 12);
+      const hashedPassword = await bcrypt.hash(plainPassword, 4);
       prisma.user.findUnique.mockResolvedValue({
         ...mockUser,
         isActivated: false,

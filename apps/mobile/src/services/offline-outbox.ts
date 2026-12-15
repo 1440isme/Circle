@@ -179,7 +179,9 @@ export async function flushOfflineOutbox(): Promise<OfflineOutboxMutation[]> {
       flushListeners.forEach((listener) => {
         try {
           listener(flushed);
-        } catch {}
+        } catch (err) {
+          console.warn('Offline outbox flush listener failed:', err);
+        }
       });
     }
 

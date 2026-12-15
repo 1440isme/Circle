@@ -560,22 +560,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 16,
   },
-  logoBadge: {
-    width: 60,
-    height: 60,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  logoBadgeText: {
-    fontSize: 28,
-    fontWeight: '800',
-  },
   loadingInfo: {
     flexDirection: 'row',
     alignItems: 'center',

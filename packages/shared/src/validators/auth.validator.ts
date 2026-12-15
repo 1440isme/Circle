@@ -179,7 +179,7 @@ export function createAuthSchemas(locale: Locale = 'vi') {
           val.startsWith('http://') ||
           val.startsWith('https://') ||
           val.startsWith('/'),
-        'URL ảnh đại diện không hợp lệ / Invalid avatar URL',
+        v.userAvatarInvalid,
       )
       .nullable()
       .optional(),
