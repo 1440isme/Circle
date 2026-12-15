@@ -1,7 +1,9 @@
 import React from 'react';
-import { Platform, View, StyleProp, ViewStyle } from 'react-native';
+import { Platform, View, StyleProp, ViewStyle, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
+import { CalendarEventType } from '@circle/types';
+import { MOBILE_PALETTE } from '../../constants/theme';
 import {
   RecurrenceConfig,
   RecurrenceFrequency,
@@ -9,6 +11,89 @@ import {
   getNthOrderFromDate,
   getWeekdayNumber,
 } from '@circle/shared';
+
+interface MobileCalendarTypeBarProps {
+  calendarType: CalendarEventType;
+  isDark: boolean;
+  colors: {
+    surface: string;
+    wash: string;
+    hairline: string;
+    elevated: string;
+    primary: string;
+    subtle: string;
+  };
+  labels: {
+    event: string;
+    reminder: string;
+    anniversary: string;
+  };
+  onSelectType: (type: CalendarEventType) => void;
+}
+
+export function MobileCalendarTypeBar({
+  calendarType,
+  isDark,
+  colors,
+  labels,
+  onSelectType,
+}: MobileCalendarTypeBarProps) {
+  const options = [
+    { type: CalendarEventType.EVENT, label: labels.event },
+    { type: CalendarEventType.REMINDER, label: labels.reminder },
+    { type: CalendarEventType.ANNIVERSARY, label: labels.anniversary },
+  ];
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        gap: 6,
+        padding: 4,
+        borderRadius: 12,
+        backgroundColor: isDark ? colors.surface : colors.wash,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.hairline,
+        marginBottom: 14,
+      }}
+    >
+      {options.map((opt) => {
+        const active = calendarType === opt.type;
+        return (
+          <TouchableOpacity
+            key={opt.type}
+            onPress={() => {
+              void Haptics.selectionAsync();
+              onSelectType(opt.type);
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 7,
+              borderRadius: 9,
+              alignItems: 'center',
+              backgroundColor: active
+                ? isDark
+                  ? colors.elevated
+                  : MOBILE_PALETTE.white
+                : 'transparent',
+            }}
+            activeOpacity={0.7}
+          >
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: active ? '700' : '500',
+                color: active ? colors.primary : colors.subtle,
+              }}
+            >
+              {opt.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
 
 export function buildPresetRecurrenceConfig(
   prev: RecurrenceConfig,

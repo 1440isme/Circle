@@ -20,6 +20,7 @@ import { MobileRepeatPickerPopup } from '../tools/MobileRepeatPickerPopup';
 import { appleCalendarModalStyles } from '../tools/apple-calendar-modal.styles';
 import {
   MobileInlineDateTimePicker,
+  MobileCalendarTypeBar,
   buildPresetRecurrenceConfig,
 } from '../tools/MobileInlineDateTimePicker';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
@@ -558,71 +559,34 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
         contentContainerStyle={styles.appleScrollView}
       >
         {/* Type Selector Bar (Event / Reminder / Anniversary) */}
-        <View
-          style={{
-            flexDirection: 'row',
-            gap: 6,
-            padding: 4,
-            borderRadius: 12,
-            backgroundColor: isDark ? colors.surface : colors.wash,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: colors.hairline,
-            marginBottom: 14,
+        <MobileCalendarTypeBar
+          calendarType={calendarType}
+          isDark={isDark}
+          colors={colors}
+          labels={{
+            event: t.collab.calendarTypeEvent,
+            reminder: t.collab.calendarTypeReminder,
+            anniversary: t.collab.calendarTypeAnniversary,
           }}
-        >
-          {[
-            { type: CalendarEventType.EVENT, label: t.collab.calendarTypeEvent },
-            { type: CalendarEventType.REMINDER, label: t.collab.calendarTypeReminder },
-            { type: CalendarEventType.ANNIVERSARY, label: t.collab.calendarTypeAnniversary },
-          ].map((opt) => {
-            const active = calendarType === opt.type;
-            return (
-              <TouchableOpacity
-                key={opt.type}
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  setCalendarType(opt.type);
-                  setFormError(null);
-                  if (opt.type === CalendarEventType.ANNIVERSARY) {
-                    setIsAllDay(true);
-                    setReminderMinutes('1440');
-                    setRecurrenceConfig((prev) => ({
-                      ...prev,
-                      frequency: 'yearly',
-                      yearlyType: 'specific_date',
-                      yearlyDay: startDate.getDate(),
-                      yearlyMonth: startDate.getMonth() + 1,
-                    }));
-                  } else if (opt.type === CalendarEventType.REMINDER) {
-                    setIsAllDay(false);
-                    setReminderMinutes('15');
-                  } else {
-                    setIsAllDay(false);
-                    setReminderMinutes('1440');
-                  }
-                }}
-                style={{
-                  flex: 1,
-                  paddingVertical: 7,
-                  borderRadius: 9,
-                  alignItems: 'center',
-                  backgroundColor: active ? (isDark ? colors.elevated : MOBILE_PALETTE.white) : 'transparent',
-                }}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: active ? '700' : '500',
-                    color: active ? colors.primary : colors.subtle,
-                  }}
-                >
-                  {opt.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+          onSelectType={(nextType) => {
+            setCalendarType(nextType);
+            setFormError(null);
+            if (nextType === CalendarEventType.ANNIVERSARY) {
+              setIsAllDay(true);
+              setReminderMinutes('1440');
+              setRecurrenceConfig((prev) => ({
+                ...prev,
+                frequency: 'yearly',
+                yearlyType: 'specific_date',
+                yearlyDay: startDate.getDate(),
+                yearlyMonth: startDate.getMonth() + 1,
+              }));
+            } else {
+              setIsAllDay(false);
+              setReminderMinutes(nextType === CalendarEventType.REMINDER ? '15' : '1440');
+            }
+          }}
+        />
 
         {/* Group 1: Tiêu đề & Vị trí (Apple Settings style matching MobileCalendarView) */}
         <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>

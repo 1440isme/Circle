@@ -966,8 +966,11 @@ describe('CircleToolsService', () => {
         expect.objectContaining({ resultsHistory: spun.resultsHistory }),
       );
 
-      // Non-editor cannot clear results
+      // Non-editor cannot clear results or restore wheel folder
       await expect(service.liveClearResults('circle-1', 'user-2')).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(service.restoreWheelFolder('circle-1', 'folder-1', 'user-2')).rejects.toThrow(
         ForbiddenException,
       );
 

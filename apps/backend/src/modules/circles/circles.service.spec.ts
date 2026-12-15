@@ -1393,7 +1393,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
           findMany: jest.fn().mockResolvedValue([{ id: 'n1', metadata: { circleId: 'c1' } }]),
           count: jest.fn().mockResolvedValue(2),
         },
-        locationShare: {
+        liveLocationShare: {
           findMany: jest.fn().mockResolvedValue([
             { id: 'loc-1', circleId: 'c1', updatedAt: new Date('2026-12-07T09:00:00.000Z') },
             { id: 'loc-2', circleId: 'c1', updatedAt: '2026-12-07T09:05:00.000Z' },
