@@ -44,5 +44,5 @@ test('buildCircleInviteLink produces canonical <origin>/join/<CODE> format', () 
     buildCircleInviteLink('http://localhost:3000/join/ab99', 'http://localhost:3000'),
     'http://localhost:3000/join/AB99',
   );
-  assert.equal(buildCircleInviteLink('xyz1'), 'https://circle.app/join/XYZ1');
+  assert.equal(buildCircleInviteLink('xyz1'), 'https://joincircle.live/join/XYZ1');
 });
