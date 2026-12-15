@@ -6,6 +6,7 @@ import { PlanningSheetService } from './planning-sheet.service';
 import { LiveWheelService } from './live-wheel.service';
 import { DecisionWheelService } from './decision-wheel.service';
 import { CalendarEventService } from './calendar-event.service';
+import { SharedAlbumService } from './shared-album.service';
 
 const makeMember = (overrides: Record<string, any> = {}) => ({
   id: 'member-1',
@@ -242,6 +243,17 @@ describe('CircleTools domain services', () => {
       const del = await service.deletePlanningSheet('circle-1', 'sheet-1', 'user-1');
       expect(del).toEqual({ success: true });
       expect(chatGateway.broadcastSheetDeleted).toHaveBeenCalled();
+
+      (prisma as any).sheetRow = { findFirst: jest.fn().mockResolvedValue({ id: 'row-1', sheetId: 'sheet-1', rowIndex: 0 }) };
+      (tx as any).sheetCell.deleteMany = jest.fn().mockResolvedValue({ count: 1 });
+      (tx as any).sheetRow.delete = jest.fn().mockResolvedValue({});
+      (tx as any).sheetRow.findMany = jest.fn().mockResolvedValue([{ id: 'row-2', rowIndex: 1 }]);
+      (tx as any).sheetRow.update = jest.fn().mockResolvedValue({});
+      await service.deleteSheetRow('circle-1', 'sheet-1', 'row-1', 'user-1');
+      expect((tx as any).sheetRow.update).toHaveBeenCalledWith({ where: { id: 'row-2' }, data: { rowIndex: 0 } });
+
+      (prisma as any).sheetRow.findFirst.mockResolvedValueOnce(null);
+      await expect(service.deleteSheetRow('circle-1', 'sheet-1', 'missing', 'user-1')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -338,6 +350,8 @@ describe('CircleTools domain services', () => {
         ForbiddenException,
       );
 
+      await service.liveRemoveResult('circle-1', 'user-1', { wheelId: 'w-1', optionLabel: 'Bun' });
+      support.activeLiveWheelSessions.set('circle-1', makeSession());
       const cleared = await service.liveRemoveResult('circle-1', 'user-1', { removeAll: true });
       expect(cleared.winningOption).toBeNull();
       expect(cleared.wheels![0]!.options).toHaveLength(1);
@@ -377,6 +391,47 @@ describe('CircleTools domain services', () => {
       });
       const rehydrated = await service.getActiveLiveWheel('circle-1', 'user-1');
       expect(rehydrated?.id).toBe('lw-rehydrated');
+
+      (chatGateway as any).broadcastLiveWheelCelebrationDismissed = jest.fn();
+      const dismissed = await service.dismissLiveCelebration('circle-1', 'user-1');
+      expect(dismissed).toEqual({ success: true });
+      expect((chatGateway as any).broadcastLiveWheelCelebrationDismissed).toHaveBeenCalled();
+
+      // Close with active [LIVE_WHEEL] message in chat
+      (chatGateway as any).broadcastMessageUpdated = jest.fn();
+      prisma.message.findMany.mockResolvedValueOnce([
+        {
+          id: 'msg-lw',
+          channelId: 'ch-1',
+          content: `[LIVE_WHEEL]:${JSON.stringify({ type: 'LIVE_WHEEL', stageStatus: 'idle' })}`,
+        },
+      ]);
+      prisma.message.update.mockResolvedValueOnce({ id: 'msg-lw', content: 'updated' });
+      const closedWithCard = await service.closeLiveWheelStage('circle-1', 'user-1', [
+        { wheelTitle: 'Food', winner: 'Pho' },
+      ]);
+      expect(closedWithCard).toEqual({ success: true });
+      expect((chatGateway as any).broadcastMessageUpdated).toHaveBeenCalled();
+
+      // createLiveWheelStage when no active session exists
+      (prisma.circleMember.findUnique as any).mockResolvedValueOnce(makeMember());
+      (prisma as any).channel = { findFirst: jest.fn().mockResolvedValue({ id: 'ch-1', name: 'general' }) };
+      prisma.message.create = jest.fn().mockResolvedValue({
+        id: 'msg-new',
+        channelId: 'ch-1',
+        sentAt: new Date(),
+        sender: makeMember(),
+        reactions: [],
+        pinnedRecord: null,
+        content: '[LIVE_WHEEL]:{}',
+      });
+      (chatGateway as any).broadcastNewMessage = jest.fn();
+      (chatGateway as any).broadcastLiveWheelCreated = jest.fn();
+      (chatGateway as any).broadcastLiveWheelStageCreated = jest.fn();
+      (chatGateway as any).broadcastLiveWheel = jest.fn();
+      const createdStage = await service.createLiveWheelStage('circle-1', 'user-1');
+      expect(createdStage).toBeTruthy();
+      expect((chatGateway as any).broadcastLiveWheelStageCreated).toHaveBeenCalled();
     });
   });
 
@@ -395,7 +450,7 @@ describe('CircleTools domain services', () => {
             .fn()
             .mockResolvedValueOnce([])
             .mockResolvedValueOnce([])
-            .mockResolvedValueOnce(createdWheels),
+            .mockResolvedValue(createdWheels),
           create: jest.fn().mockResolvedValue({ id: 'w-created' }),
         },
         channel: { findFirst: jest.fn().mockResolvedValue({ id: 'ch-1', name: 'general' }) },
@@ -406,6 +461,7 @@ describe('CircleTools domain services', () => {
           }),
           update: jest.fn().mockResolvedValue({ id: 'msg-1', content: 'updated' }),
         },
+        $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
       } as any;
       const chatGateway = { broadcastMessageUpdated: jest.fn() } as any;
       const support = new CircleToolsSupportService(prisma);
@@ -420,6 +476,53 @@ describe('CircleTools domain services', () => {
       ]);
       expect(shared.success).toBe(true);
       expect(chatGateway.broadcastMessageUpdated).toHaveBeenCalled();
+
+      // updateWheel & deleteWheel & folder CRUD
+      (prisma.decisionWheel as any).findFirst = jest
+        .fn()
+        .mockResolvedValue({ id: 'w-1', circleId: 'circle-1', createdById: 'member-1', title: 'Ăn gì?' });
+      (prisma.decisionWheel as any).update = jest.fn().mockResolvedValue({ id: 'w-1', title: 'Trưa nay' });
+      (prisma.decisionWheel as any).delete = jest.fn().mockResolvedValue({});
+      (prisma as any).wheelOption = { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) };
+      (prisma as any).wheelFolder = {
+        create: jest.fn().mockResolvedValue({ id: 'f-1', name: 'Food' }),
+        findFirst: jest.fn().mockResolvedValue({ id: 'f-1', circleId: 'circle-1', createdById: 'member-1' }),
+        update: jest.fn().mockResolvedValue({ id: 'f-1', name: 'Drinks' }),
+        delete: jest.fn().mockResolvedValue({}),
+      };
+
+      const renamedWheel = await service.updateWheel('circle-1', 'w-1', 'user-1', { title: 'Trưa nay' });
+      expect(renamedWheel.title).toBe('Trưa nay');
+      expect(await service.deleteWheel('circle-1', 'w-1', 'user-1')).toEqual({ success: true });
+
+      const folder = await service.createWheelFolder('circle-1', 'user-1', { name: 'Food' });
+      expect(folder.name).toBe('Food');
+      const updatedFolder = await service.updateWheelFolder('circle-1', 'f-1', 'user-1', { name: 'Drinks' });
+      expect(updatedFolder.name).toBe('Drinks');
+      expect(await service.deleteWheelFolder('circle-1', 'f-1', 'user-1')).toEqual({ success: true });
+
+      // Locked createWheel throws ForbiddenException
+      support.activeLiveWheelSessions.set('circle-1', {
+        id: 'lw-lock',
+        circleId: 'circle-1',
+        wheelId: 'w-1',
+        wheelTitle: 'Food',
+        creatorId: 'other-host',
+        allowMembersToEdit: false,
+        options: [],
+        participants: [],
+        spunBy: { userId: 'other-host', displayName: 'Other' },
+        startedAt: Date.now(),
+        winningIndex: -1,
+        durationMs: 3000,
+      });
+      (prisma.circleMember.findUnique as any).mockResolvedValueOnce(makeMember({ role: MemberRole.MEMBER }));
+      await expect(
+        service.createWheel('circle-1', 'user-2', {
+          title: 'Locked',
+          options: [{ optionLabel: 'A' }, { optionLabel: 'B' }],
+        }),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 
@@ -431,7 +534,7 @@ describe('CircleTools domain services', () => {
         createdById: 'member-1',
         eventType: 'EVENT',
         eventTitle: 'Standup',
-        startTime: new Date(),
+        startTime: new Date(Date.now() + 7200_000),
         endTime: null,
         isCancelled: false,
         isAllDay: false,
@@ -499,11 +602,75 @@ describe('CircleTools domain services', () => {
 
       await service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', {
         eventTitle: 'Standup Updated',
+        description: 'Daily sync',
+        location: 'Room A',
+        isAllDay: false,
+        endTime: new Date(Date.now() + 10800_000).toISOString(),
+        reminderTime: new Date(Date.now() + 1800_000).toISOString(),
       });
       expect(chatGateway.broadcastMessageUpdated).toHaveBeenCalled();
 
       await service.deleteCalendarEvent('circle-1', 'ev-1', 'user-1');
       expect(prisma.message.deleteMany).toHaveBeenCalled();
+
+      (prisma.calendarEvent as any).findMany = jest.fn().mockResolvedValue([event]);
+      const upcoming = await service.getUpcomingCalendarEvents('circle-1', 'user-1', 10);
+      expect(upcoming).toHaveLength(1);
+
+      const single = await service.getCalendarEventById('circle-1', 'ev-1', 'user-1');
+      expect(single.id).toBe('ev-1');
+
+      const sharedEv = await service.shareCalendarEventToChat('circle-1', 'ev-1', 'user-1');
+      expect(sharedEv.success).toBe(true);
+
+      // getCalendarEvents with month & year filter + cancelCalendarEvent
+      (prisma.calendarEvent as any).findMany.mockResolvedValueOnce([event]);
+      const monthly = await service.getCalendarEvents('circle-1', 'user-1', 12, 2026);
+      expect(monthly).toHaveLength(1);
+
+      const cancelled = await service.cancelCalendarEvent('circle-1', 'ev-1', 'user-1');
+      expect(cancelled).toBeTruthy();
+    });
+  });
+
+  describe('SharedAlbumService', () => {
+    it('updates albums and deletes photos with creator/owner checks', async () => {
+      const prisma = {
+        circleMember: { findUnique: jest.fn().mockResolvedValue(makeMember()) },
+        sharedAlbum: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'alb-1', circleId: 'circle-1', createdById: 'member-1' }),
+          update: jest.fn().mockResolvedValue({ id: 'alb-1', albumTitle: 'Renamed' }),
+        },
+        photo: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'ph-1',
+            uploaderId: 'member-1',
+            sharedAlbum: { id: 'alb-1', circleId: 'circle-1' },
+          }),
+          delete: jest.fn().mockResolvedValue({}),
+        },
+      } as any;
+      const chatGateway = { broadcastMediaHubChanged: jest.fn() } as any;
+      const support = new CircleToolsSupportService(prisma);
+      const service = new SharedAlbumService(prisma, support, chatGateway);
+
+      const updated = await service.updateAlbum('circle-1', 'alb-1', 'user-1', {
+        albumTitle: '  Renamed  ',
+        description: '  Desc  ',
+      });
+      expect(updated.albumTitle).toBe('Renamed');
+
+      prisma.sharedAlbum.findFirst.mockResolvedValueOnce({ id: 'alb-1', circleId: 'circle-1', createdById: 'other-member' });
+      await expect(service.updateAlbum('circle-1', 'alb-1', 'user-1', { albumTitle: 'X' })).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      const deletedPhoto = await service.deletePhoto('circle-1', 'ph-1', 'user-1');
+      expect(deletedPhoto).toEqual({ success: true });
+      expect(chatGateway.broadcastMediaHubChanged).toHaveBeenCalledWith('circle-1', {
+        albumId: 'alb-1',
+        photoId: 'ph-1',
+      });
     });
   });
 });
