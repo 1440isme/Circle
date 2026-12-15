@@ -34,8 +34,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
+import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import { getSocket } from '../../lib/socket';
 import {
+  TOOLS_KEYS,
   useWheelsQuery,
   useCreateWheelMutation,
   useUpdateWheelMutation,
@@ -50,6 +52,7 @@ import {
   useUpdateLiveWheelSettingsMutation,
   useLiveSpinWheelMutation,
   useLiveRemoveResultMutation,
+  useLiveClearResultsMutation,
   useLeaveLiveWheelMutation,
 } from '../../hooks/use-circle-tools';
 import { DecisionWheelEntity, SpinWheelResult, LiveWheelSession, LiveWheelItem } from '@circle/types';
@@ -167,6 +170,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   const deleteAllMutation = useDeleteAllWheelsMutation(circleId);
   const liveSpinMutation = useLiveSpinWheelMutation(circleId);
   const liveRemoveResultMutation = useLiveRemoveResultMutation(circleId);
+  const liveClearResultsMutation = useLiveClearResultsMutation(circleId);
   const shareResultsMutation = useShareWheelResultsToChatMutation(circleId);
   const closeLiveMutation = useCloseLiveWheelMutation(circleId);
   const dismissCelebrationMutation = useDismissLiveCelebrationMutation(circleId);
@@ -176,13 +180,13 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   // Modal xác nhận rời phòng khi bấm nút mũi tên ở góc trái
   const [confirmLeaveModalOpen, setConfirmLeaveModalOpen] = useState(false);
 
-  // Phân quyền: Chủ phòng vs Người xem & Quyền chỉnh sửa
+  // Phân quyền: Chủ phòng / OWNER / ADMIN vs Người xem & Quyền chỉnh sửa
+  const { data: circleMembers = [] } = useCircleMembersQuery(circleId);
+  const myMemberRole = circleMembers.find((m) => m.userId === user?.id)?.role;
+  const isCircleAdmin = myMemberRole === 'OWNER' || myMemberRole === 'ADMIN';
   const isHost = Boolean(!liveSession?.creatorId || liveSession.creatorId === user?.id);
   const allowMembersToEdit = Boolean(liveSession?.allowMembersToEdit);
-  const isParticipant = Boolean(
-    liveSession?.participants?.some((p) => p.userId === user?.id) || isHost
-  );
-  const canEdit = isHost || allowMembersToEdit;
+  const canEdit = isHost || isCircleAdmin || allowMembersToEdit;
 
   // Xử lý nút mũi tên góc trái rời phòng
   const handleArrowLeaveStage = () => {
@@ -317,6 +321,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   const batchResultsAccumulatorRef = useRef<
     { wheelId: string; wheelTitle: string; result: string; resultIndex: number }[]
   >([]);
+  const pendingResultsHistoryRef = useRef<string[] | null>(null);
 
   // Batch Results Modal (Cúp vàng chúc mừng chiến thắng)
   const [combinedResultsModal, setCombinedResultsModal] = useState<
@@ -570,8 +575,14 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
               (a, b) => liveWheels.findIndex((w) => w.wheelId === a.wheelId) - liveWheels.findIndex((w) => w.wheelId === b.wheelId)
             );
             setCombinedResultsModal(sortedBatch);
-            const roundLine = sortedBatch.map((b) => b.result).join(' - ');
-            setResultsText((prev) => (prev ? `${prev}\n${roundLine}` : roundLine));
+            // Ghi kết quả theo từng dòng (ưu tiên resultsHistory từ backend để đồng nhất Web & Mobile)
+            if (Array.isArray(pendingResultsHistoryRef.current)) {
+              setResultsText(pendingResultsHistoryRef.current.join('\n'));
+              pendingResultsHistoryRef.current = null;
+            } else {
+              const roundLine = sortedBatch.map((b) => b.result).join(' - ');
+              setResultsText((prev) => (prev ? `${prev}\n${roundLine}` : roundLine));
+            }
             batchResultsAccumulatorRef.current = [];
           }
         },
@@ -626,6 +637,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
   // Remove result from a wheel
   const handleRemoveResult = async (wheelId: string, resultLabel: string, resultIndex?: number) => {
+    if (!canEdit) return;
     try {
       const updated = await liveRemoveResultMutation.mutateAsync({
         wheelId,
@@ -648,7 +660,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
   // Loại bỏ tất cả kết quả trúng thưởng vừa quay và đóng modal
   const handleRemoveAllBatchResults = async () => {
-    if (!combinedResultsModal) return;
+    if (!canEdit || !combinedResultsModal) return;
     try {
       const updated = await liveRemoveResultMutation.mutateAsync({
         removeAll: true,
@@ -697,11 +709,18 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     );
   };
 
-  // Clear all results
-  const handleClearResults = () => {
-    if (resultLines.length === 0) return;
-    if (window.confirm(t.luckyWheel.confirmClearResultsDesc)) {
+  // Clear all results (persisted to backend & synced realtime)
+  const handleClearResults = async () => {
+    if (!canEdit || resultLines.length === 0) return;
+    if (!window.confirm(t.luckyWheel.confirmClearResultsDesc)) return;
+    try {
+      const updated = await liveClearResultsMutation.mutateAsync();
+      if (updated) {
+        setLiveSession(updated);
+      }
       setResultsText('');
+    } catch (err: any) {
+      alert(err?.response?.data?.message || err?.message || t.common.error);
     }
   };
 
@@ -749,6 +768,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       const elapsed = Date.now() - initialActiveSession.startedAt;
       if (elapsed < 4 * 60 * 60 * 1000) {
         setLiveSession(initialActiveSession);
+        if (Array.isArray(initialActiveSession.resultsHistory)) {
+          setResultsText(initialActiveSession.resultsHistory.join('\n'));
+        }
         // KHÔNG gọi setIsVisible(true) ở đây để không tự ý đẩy người dùng vào vòng quay
       }
     }
@@ -762,6 +784,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     const handleStageCreated = (incoming: LiveWheelSession) => {
       if (incoming.circleId === circleId) {
         setLiveSession(incoming);
+        setResultsText(Array.isArray(incoming.resultsHistory) ? incoming.resultsHistory.join('\n') : '');
         // CHỈ tự mở nếu chính mình là người tạo
         if (incoming.creatorId === user?.id) {
           setIsVisible(true);
@@ -782,6 +805,10 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     const handleLiveWheelUpdated = (incoming: LiveWheelSession) => {
       if (incoming.circleId === circleId) {
         setLiveSession(incoming);
+        if (Array.isArray(incoming.resultsHistory)) {
+          setResultsText(incoming.resultsHistory.join('\n'));
+        }
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
 
         // Đồng bộ loại bỏ kết quả khỏi Celebration Modal của tất cả mọi người trong phòng
         setCombinedResultsModal((prev) => {
@@ -799,6 +826,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     const handleLiveWheelStarted = (incoming: LiveWheelSession) => {
       if (incoming.circleId === circleId) {
         setLiveSession(incoming);
+        if (Array.isArray(incoming.resultsHistory)) {
+          pendingResultsHistoryRef.current = incoming.resultsHistory;
+        }
 
         // Tự động đóng popup kết quả cũ trên cả 2 máy khi có lượt quay mới bắt đầu
         setCombinedResultsModal(null);
@@ -837,8 +867,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
         setIsVisible(true);
         if (e.detail?.session) {
           setLiveSession(e.detail.session);
+          const history = e.detail.session.resultsHistory;
+          setResultsText(Array.isArray(history) ? history.join('\n') : '');
         }
-        setResultsText('');
         setCombinedResultsModal(null);
       }
     };
@@ -861,10 +892,17 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       }
     };
 
+    const handleWheelsUpdated = (data: { circleId?: string }) => {
+      if (data?.circleId === circleId) {
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+      }
+    };
+
     socket.on('circle:live-wheel:stage-created', handleStageCreated);
     socket.on('circle:live-wheel:stage-closed', handleStageClosed);
     socket.on('circle:live-wheel:closed', handleStageClosed);
     socket.on('circle:live-wheel:updated', handleLiveWheelUpdated);
+    socket.on('circle:wheels-updated', handleWheelsUpdated);
     socket.on('circle:live-wheel:started', handleLiveWheelStarted);
     socket.on('circle:live-wheel:participants-updated', handleParticipantsUpdated);
     socket.on('circle:live-wheel:celebration-dismissed', handleCelebrationDismissed);
@@ -875,6 +913,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       socket.off('circle:live-wheel:stage-closed', handleStageClosed);
       socket.off('circle:live-wheel:closed', handleStageClosed);
       socket.off('circle:live-wheel:updated', handleLiveWheelUpdated);
+      socket.off('circle:wheels-updated', handleWheelsUpdated);
       socket.off('circle:live-wheel:started', handleLiveWheelStarted);
       socket.off('circle:live-wheel:participants-updated', handleParticipantsUpdated);
       socket.off('circle:live-wheel:celebration-dismissed', handleCelebrationDismissed);
@@ -1584,9 +1623,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     <button
                       type="button"
                       onClick={handleClearResults}
-                      disabled={resultLinesCount === 0}
-                      className="flex items-center justify-center py-2 px-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-danger/10 dark:hover:bg-circle-danger/20 hover:border-circle-danger dark:hover:border-circle-danger/40 text-circle-charcoal dark:text-circle-dark-text disabled:opacity-40 transition-all active:scale-95 cursor-pointer"
-                      title={t.luckyWheel.clearResults}
+                      disabled={resultLinesCount === 0 || !canEdit}
+                      className="flex items-center justify-center py-2 px-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-danger/10 dark:hover:bg-circle-danger/20 hover:border-circle-danger dark:hover:border-circle-danger/40 text-circle-charcoal dark:text-circle-dark-text disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer"
+                      title={!canEdit ? (t.luckyWheel.viewOnlyDesc || t.luckyWheel.clearResults) : t.luckyWheel.clearResults}
                       aria-label={t.luckyWheel.clearResults}
                     >
                       <Trash2 className="w-4 h-4 text-circle-danger dark:text-circle-dark-danger" />
@@ -1959,7 +1998,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     <span>{t.luckyWheel.close}</span>
                   </button>
 
-                  {(canEdit || isParticipant) && (
+                  {canEdit && (
                     <button
                       type="button"
                       onClick={() =>
@@ -1969,7 +2008,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           combinedResultsModal[0]!.resultIndex,
                         )
                       }
-                      className="w-full py-2 px-4 rounded-full text-xs font-semibold text-circle-danger hover:text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      className="w-full py-2 px-4 rounded-full text-xs font-semibold text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{t.luckyWheel.removeResult}</span>
@@ -1996,11 +2035,11 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           {item.result}
                         </span>
                       </div>
-                      {(canEdit || isParticipant) && (
+                      {canEdit && (
                         <button
                           type="button"
                           onClick={() => handleRemoveResult(item.wheelId, item.result, item.resultIndex)}
-                          className="p-2 rounded-xl text-circle-slate hover:text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/30 border border-transparent hover:border-circle-danger dark:hover:border-circle-danger/40 transition-all shrink-0 active:scale-95 cursor-pointer"
+                          className="p-2 rounded-xl text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger dark:hover:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 border border-transparent hover:border-circle-danger/30 dark:hover:border-circle-dark-danger/35 transition-all shrink-0 active:scale-95 cursor-pointer"
                           title={t.luckyWheel.removeResult}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -2019,11 +2058,11 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     <Check className="w-4 h-4" />
                     <span>{t.luckyWheel.close}</span>
                   </button>
-                  {(canEdit || isParticipant) && (
+                  {canEdit && (
                     <button
                       type="button"
                       onClick={handleRemoveAllBatchResults}
-                      className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-circle-danger hover:text-circle-danger hover:bg-circle-danger dark:hover:bg-circle-danger/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{t.luckyWheel.removeAllResults}</span>
@@ -2038,7 +2077,10 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
       {/* Modal Xác nhận Rời phòng / Đóng phòng khi bấm Mũi tên góc trái */}
       {confirmLeaveModalOpen && (
-        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={getUiExt(locale).leaveStage}
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
           onClick={() => setConfirmLeaveModalOpen(false)}
         >

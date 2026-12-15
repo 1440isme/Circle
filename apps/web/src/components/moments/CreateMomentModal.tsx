@@ -535,7 +535,10 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.moments?.createTitle || t.moments?.momentWidgetTitle}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in select-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -574,8 +577,8 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
             {/* Left: Replying Badge if active */}
             <div className="flex items-center min-w-0">
               {replyingToAuthor ? (
-                <div className="flex items-center gap-1.5 px-3 py-1 bg-circle-warning/30 border border-circle-warning/50 text-circle-warning rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto truncate">
-                  <MessageCircle className="h-3.5 w-3.5 text-circle-warning shrink-0" />
+                <div className="flex items-center gap-1.5 px-3 py-1 bg-circle-warning/90 dark:bg-circle-dark-warning/90 border border-circle-warning/50 text-white dark:text-circle-dark-canvas rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto truncate">
+                  <MessageCircle className="h-3.5 w-3.5 text-white dark:text-circle-dark-canvas shrink-0" />
                   <span className="truncate">{t.moments.replyToAuthorPrefix.replace('{author}', replyingToAuthor)}</span>
                   {onClearReplyingToAuthor && (
                     <button
@@ -821,8 +824,8 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
 
             {/* Center: Replying Badge if active */}
             {replyingToAuthor && (
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-circle-warning/30 text-circle-warning rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto">
-                <MessageCircle className="h-3.5 w-3.5 text-circle-warning shrink-0" />
+              <div className="flex items-center gap-1.5 px-3 py-1 bg-circle-warning/90 dark:bg-circle-dark-warning/90 text-white dark:text-circle-dark-canvas rounded-full text-xs font-semibold backdrop-blur-md shadow-md pointer-events-auto">
+                <MessageCircle className="h-3.5 w-3.5 text-white dark:text-circle-dark-canvas shrink-0" />
                 <span className="truncate max-w-[150px]">{t.moments.replyToAuthorPrefix.replace('{author}', replyingToAuthor)}</span>
                 {onClearReplyingToAuthor && (
                   <button

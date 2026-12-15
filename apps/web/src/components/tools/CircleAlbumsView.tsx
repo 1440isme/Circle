@@ -4,6 +4,7 @@ import { SearchInput } from '../ui/TextInput';
 import { LoadingIndicator } from '../ui/LoadingIndicator';
 import { Avatar } from '../ui/Avatar';
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
+import { CustomDateTimePicker } from './CustomDateTimePicker';
 import { useQueryClient } from '@tanstack/react-query';
 
 import React, { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
@@ -235,7 +236,7 @@ const MediaItemActionMenu: React.FC<MediaItemActionMenuProps> = ({
             onRecall();
             onClose();
           }}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-danger dark:hover:bg-circle-danger/30 text-circle-danger dark:text-circle-dark-danger text-left transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 text-circle-danger dark:text-circle-dark-danger text-left transition-colors cursor-pointer"
         >
           <Trash2 className="h-4 w-4 text-circle-danger shrink-0" />
           <span>{t.collab.actionRecall}</span>
@@ -518,7 +519,7 @@ const SenderFilterPopover: React.FC<SenderFilterPopoverProps> = ({
 };
 
 // =========================================================================
-// SUBCOMPONENT: DATE RANGE PICKER POPOVER (INLINE ACCORDION CALENDAR)
+// SUBCOMPONENT: DATE RANGE PICKER POPOVER (NATIVE DATE INPUTS, dd/mm/yyyy)
 // =========================================================================
 interface DateRangePickerPopoverProps {
   dateFrom: string;
@@ -544,19 +545,9 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
   clearTitle = 'Xóa bộ lọc',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeField, setActiveField] = useState<'from' | 'to'>('from');
   const [draftFrom, setDraftFrom] = useState(dateFrom);
   const [draftTo, setDraftTo] = useState(dateTo);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  // Month navigation view date
-  const [viewDate, setViewDate] = useState<Date>(() => {
-    if (dateFrom) {
-      const parts = dateFrom.split('-').map(Number);
-      if (parts.length === 3) return new Date(parts[0], parts[1] - 1, parts[2]);
-    }
-    return new Date();
-  });
 
   const handleOpenToggle = () => {
     setIsOpen((prev) => {
@@ -564,26 +555,9 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
       if (next) {
         setDraftFrom(dateFrom);
         setDraftTo(dateTo);
-        setActiveField('from');
-        const activeDate = dateFrom || dateTo;
-        if (activeDate) {
-          const parts = activeDate.split('-').map(Number);
-          if (parts.length === 3) setViewDate(new Date(parts[0], parts[1] - 1, parts[2]));
-        } else {
-          setViewDate(new Date());
-        }
       }
       return next;
     });
-  };
-
-  const handleSwitchTab = (tab: 'from' | 'to') => {
-    setActiveField(tab);
-    const targetDate = tab === 'from' ? draftFrom : draftTo;
-    if (targetDate) {
-      const parts = targetDate.split('-').map(Number);
-      if (parts.length === 3) setViewDate(new Date(parts[0], parts[1] - 1, parts[2]));
-    }
   };
 
   useEffect(() => {
@@ -600,13 +574,6 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
     };
   }, [isOpen]);
 
-  const formatDisplay = (d: string) => {
-    if (!d) return '';
-    const parts = d.split('-');
-    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    return d;
-  };
-
   const formatShort = (d: string) => {
     if (!d) return '';
     const parts = d.split('-');
@@ -615,42 +582,6 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
   };
 
   const hasRange = Boolean(dateFrom || dateTo);
-
-  const year = viewDate.getFullYear();
-  const month = viewDate.getMonth() + 1;
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const firstDayIndex = (new Date(year, month - 1, 1).getDay() + 6) % 7;
-
-  const handlePrevMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setViewDate(new Date(year, month - 2, 1));
-  };
-
-  const handleNextMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setViewDate(new Date(year, month, 1));
-  };
-
-  const pad = (n: number) => String(n).padStart(2, '0');
-
-  const handleSelectDay = (day: number) => {
-    const dayKey = `${year}-${pad(month)}-${pad(day)}`;
-
-    if (activeField === 'from') {
-      setDraftFrom(dayKey);
-      if (draftTo && dayKey > draftTo) {
-        setDraftTo('');
-      }
-      // Note: stays on 'from', does not jump to 'to'
-    } else if (activeField === 'to') {
-      if (draftFrom && dayKey < draftFrom) {
-        setDraftFrom(dayKey);
-        setDraftTo('');
-      } else {
-        setDraftTo(dayKey);
-      }
-    }
-  };
 
   const handleDone = () => {
     onDateFromChange(draftFrom);
@@ -662,11 +593,6 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
     setDraftFrom('');
     setDraftTo('');
   };
-
-  const weekdays =
-    locale === 'vi'
-      ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-      : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
   const displayText = useMemo(() => {
     if (dateFrom && dateTo) {
@@ -732,123 +658,62 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
       </Pill>
 
       {isOpen && (
-        <div className="pointer-events-auto absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline shadow-xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150 select-none">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => handleSwitchTab('from')}
-              className={`flex-1 h-8 px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
-                activeField === 'from'
-                  ? 'border-circle-primary ring-1.5 ring-circle-primary bg-circle-primary/5 text-circle-primary'
-                  : draftFrom
-                  ? 'border-circle-hairline dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text bg-circle-wash/50 dark:bg-circle-dark-wash/50'
-                  : 'border-circle-hairline dark:border-white/12 text-circle-slate dark:text-circle-dark-muted bg-circle-wash/30 dark:bg-circle-dark-wash/30'
-              }`}
-            >
-              <span className="truncate">{draftFrom ? formatDisplay(draftFrom) : fromPlaceholder}</span>
-              <Calendar className="h-3 w-3 text-circle-slate dark:text-circle-dark-muted shrink-0 ml-1" />
-            </button>
+        <div className="pointer-events-auto absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline shadow-xl p-3.5 z-50 animate-in fade-in zoom-in-95 duration-150 space-y-3">
+          <div className="space-y-2.5">
+            <div>
+              <label className="block text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted mb-1">
+                {fromPlaceholder}
+              </label>
+              <CustomDateTimePicker
+                dateOnly
+                value={draftFrom}
+                placeholder={fromPlaceholder}
+                onChange={(val) => {
+                  setDraftFrom(val);
+                  if (draftTo && val && val > draftTo) {
+                    setDraftTo('');
+                  }
+                }}
+              />
+            </div>
 
-            <span className="text-xs text-circle-slate font-medium shrink-0">—</span>
-
-            <button
-              type="button"
-              onClick={() => handleSwitchTab('to')}
-              className={`flex-1 h-8 px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
-                activeField === 'to'
-                  ? 'border-circle-primary ring-1.5 ring-circle-primary bg-circle-primary/5 text-circle-primary'
-                  : draftTo
-                  ? 'border-circle-hairline dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text bg-circle-wash/50 dark:bg-circle-dark-wash/50'
-                  : 'border-circle-hairline dark:border-white/12 text-circle-slate dark:text-circle-dark-muted bg-circle-wash/30 dark:bg-circle-dark-wash/30'
-              }`}
-            >
-              <span className="truncate">{draftTo ? formatDisplay(draftTo) : toPlaceholder}</span>
-              <Calendar className="h-3 w-3 text-circle-slate dark:text-circle-dark-muted shrink-0 ml-1" />
-            </button>
+            <div>
+              <label className="block text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted mb-1">
+                {toPlaceholder}
+              </label>
+              <CustomDateTimePicker
+                dateOnly
+                value={draftTo}
+                min={draftFrom || undefined}
+                placeholder={toPlaceholder}
+                onChange={(val) => {
+                  if (draftFrom && val && val < draftFrom) {
+                    setDraftFrom(val);
+                    setDraftTo('');
+                  } else {
+                    setDraftTo(val);
+                  }
+                }}
+              />
+            </div>
           </div>
 
-          <div className="mt-3 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline animate-in fade-in slide-in-from-top-1 duration-150">
-            <div className="flex items-center justify-between mb-2 px-1">
-              <span className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text">
-                {locale === 'vi' ? `Tháng ${pad(month)}, ${year}` : `Month ${pad(month)}, ${year}`}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={handlePrevMonth}
-                  className="p-1 rounded-lg hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-charcoal transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextMonth}
-                  className="p-1 rounded-lg hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate hover:text-circle-charcoal transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-7 gap-1 text-center mb-1">
-              {weekdays.map((w) => (
-                <div key={w} className="text-[10px] font-bold text-circle-slate dark:text-circle-dark-muted py-0.5">
-                  {w}
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {Array.from({ length: firstDayIndex }).map((_, i) => (
-                <div key={`blank-${i}`} className="h-7 w-7" />
-              ))}
-              {Array.from({ length: daysInMonth }).map((_, i) => {
-                const day = i + 1;
-                const dayKey = `${year}-${pad(month)}-${pad(day)}`;
-
-                const isFrom = dayKey === draftFrom;
-                const isTo = dayKey === draftTo;
-                const isSelected = isFrom || isTo;
-                const isInRange = Boolean(
-                  draftFrom && draftTo && dayKey > draftFrom && dayKey < draftTo,
-                );
-
-                return (
-                  <button
-                    key={dayKey}
-                    type="button"
-                    onClick={() => handleSelectDay(day)}
-                    className={`h-7 w-7 mx-auto rounded-full text-xs font-semibold flex items-center justify-center transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-circle-primary text-circle-charcoal font-bold shadow-xs'
-                        : isInRange
-                        ? 'bg-circle-primary/15 text-circle-primary font-medium'
-                        : 'text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
-                    }`}
-                  >
-                    {day}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Bottom Footer with Xoá & Xong buttons */}
-            <div className="mt-3 pt-2.5 border-t border-circle-hairline dark:border-circle-dark-hairline flex items-center justify-between">
-              <button
-                type="button"
-                onClick={handleClearDraft}
-                className="text-xs font-semibold text-circle-slate hover:text-circle-danger cursor-pointer transition-colors"
-              >
-                {getUiExt(locale).clear2}
-              </button>
-              <button
-                type="button"
-                onClick={handleDone}
-                className="px-4 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
-              >
-                {getUiExt(locale).done}
-              </button>
-            </div>
+          {/* Bottom Footer with Xoá & Xong buttons */}
+          <div className="pt-2.5 border-t border-circle-hairline dark:border-circle-dark-hairline flex items-center justify-between">
+            <button
+              type="button"
+              onClick={handleClearDraft}
+              className="text-xs font-semibold text-circle-slate hover:text-circle-danger cursor-pointer transition-colors"
+            >
+              {getUiExt(locale).clear2}
+            </button>
+            <button
+              type="button"
+              onClick={handleDone}
+              className="px-4 py-1.5 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+            >
+              {getUiExt(locale).done}
+            </button>
           </div>
         </div>
       )}
@@ -918,6 +783,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   const [failedUploadFiles, setFailedUploadFiles] = useState<File[]>([]);
   const [isUploadingBatch, setIsUploadingBatch] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<{ completed: number; total: number } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewHubId, setPreviewHubId] = useState<string | null>(null);
@@ -1419,6 +1285,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   ) => {
     if (photos.length === 0) return;
     setIsDownloading(true);
+    setDownloadProgress({ completed: 0, total: photos.length });
     try {
       for (let i = 0; i < photos.length; i++) {
         const p = photos[i];
@@ -1435,10 +1302,13 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           window.URL.revokeObjectURL(blobUrl);
         } catch {
           window.open(p.fileUrl, '_blank');
+        } finally {
+          setDownloadProgress({ completed: i + 1, total: photos.length });
         }
       }
     } finally {
       setIsDownloading(false);
+      setDownloadProgress(null);
     }
   };
 
@@ -1816,7 +1686,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
         {/* Floating Pill Controls */}
         <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
-          <div className="w-full flex items-center justify-between gap-2">
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
             <Pill
               className="pointer-events-auto"
               onClick={() => {
@@ -1831,7 +1701,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               <span>{getUiExt(locale).albums}</span>
             </Pill>
 
-            <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
               <input
                 type="file"
                 ref={fileInputRef}
@@ -1850,7 +1720,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 title={t.collab.imageSearchBtn}
               >
                 <Camera className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t.collab.imageSearchBtn}</span>
+                <span className="hidden xl:inline">{t.collab.imageSearchBtn}</span>
               </Pill>
 
               {/* 2. Bộ lọc Người gửi trong album (luôn hiển thị) */}
@@ -1922,7 +1792,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               <button
                 type="button"
                 onClick={() => setIsConfirmDeleteAlbumOpen(true)}
-                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-danger dark:hover:bg-circle-danger/30 text-circle-danger hover:text-circle-danger transition-all active:scale-95 cursor-pointer"
+                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 text-circle-danger dark:text-circle-dark-danger transition-all active:scale-95 cursor-pointer"
                 title={t.collab.deleteThisAlbum}
               >
                 <Trash2 className="h-4 w-4" />
@@ -1939,6 +1809,20 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                   {locale === 'vi'
                     ? `Đang xử lý tải lên (${uploadProgress.completed}/${uploadProgress.total} ảnh)...`
                     : `Uploading photos (${uploadProgress.completed}/${uploadProgress.total})...`}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Download / Save Progress Bar */}
+          {downloadProgress && (
+            <div className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-circle-primary/10 border border-circle-primary/20 text-xs font-semibold text-circle-primary max-w-4xl w-full backdrop-blur-md">
+              <div className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                <span>
+                  {locale === 'vi'
+                    ? `Đang lưu ảnh (${downloadProgress.completed}/${downloadProgress.total} ảnh)...`
+                    : `Saving photos (${downloadProgress.completed}/${downloadProgress.total})...`}
                 </span>
               </div>
             </div>
@@ -2109,6 +1993,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                           alt={photo.caption || t.collab.albumPhotoFallback}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           loading="lazy"
+                          decoding="async"
                         />
                         {/* Top-left: Sender avatar */}
                         <div className="absolute top-1.5 left-1.5 z-10 flex items-center pointer-events-none">
@@ -2168,7 +2053,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center gap-1.5 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-4 py-2 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-canvas hover:bg-circle-sage hover:text-circle-charcoal dark:hover:text-circle-charcoal transition-all cursor-pointer"
+                      className="flex items-center gap-1.5 rounded-lg bg-circle-charcoal dark:bg-circle-dark-primary px-4 py-2 text-xs font-semibold text-white dark:text-circle-dark-canvas hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>{t.collab.albumUploadNow}</span>
@@ -2246,12 +2131,14 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
         {/* Modal: Xác nhận Xóa Album */}
         {isConfirmDeleteAlbumOpen && (
-          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+          <div
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 setIsConfirmDeleteAlbumOpen(false);
               }
             }}
+            role="dialog"
+            aria-modal="true"
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
           >
             <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-circle-dark-surface p-5 shadow-2xl border border-circle-hairline dark:border-circle-dark-hairline space-y-4">
@@ -2310,7 +2197,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
       {/* Floating Pill Controls Bar */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
-        <div className="w-full flex items-center justify-between gap-2">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2">
           {/* Left: 3 Tab Buttons (File phương tiện, File liên kết, File) */}
           <PillGroup>
             <PillSegment
@@ -2346,7 +2233,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           </PillGroup>
 
           {/* Right: Contextual Controls per active tab */}
-          <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 ml-auto">
             {/* Search Input (Hidden on media tab per requirement) */}
             {activeTab !== 'media' && (
               <SearchInput
@@ -2369,7 +2256,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 title={t.collab.imageSearchBtn}
               >
                 <Camera className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t.collab.imageSearchBtn}</span>
+                <span className="hidden xl:inline">{t.collab.imageSearchBtn}</span>
               </Pill>
             )}
 
@@ -2559,6 +2446,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                               alt={album.albumTitle}
                               className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               loading="lazy"
+                              decoding="async"
                               onError={() =>
                                 setBrokenCovers((prev) => ({ ...prev, [album.id]: true }))
                               }
@@ -3015,13 +2903,15 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
       {/* Create Album Modal */}
       {isCreateModalOpen && (
-        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+        <div
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setIsCreateModalOpen(false);
               setCreateError(null);
             }
           }}
+          role="dialog"
+          aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-150"
         >
           <div className="w-full max-w-md rounded-2xl glass-sheet p-5 shadow-2xl">

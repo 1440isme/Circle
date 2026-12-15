@@ -260,6 +260,14 @@ export interface MobileHomeSummaryData {
       circleAvatarUrl?: string | null;
     }
   >;
+  activeLocations: Array<{
+    id: string;
+    circleId: string;
+    circleName?: string;
+    circleAvatarUrl?: string | null;
+    activeCount: number;
+    updatedAt: string;
+  }>;
   unreadNotificationCount?: number;
 }
 
@@ -268,6 +276,7 @@ const EMPTY_HOME_SUMMARY: MobileHomeSummaryData = {
   openPolls: [],
   activeCalls: [],
   activeWheels: [],
+  activeLocations: [],
 };
 
 /**
@@ -286,32 +295,89 @@ export function useHomeSummaryQuery(options?: { enabled?: boolean }) {
           method: 'GET',
         });
         const payload = res.data ?? {};
+        const payloadCircles = Array.isArray(payload.circles) ? payload.circles : [];
+
         const upcomingEvents = Array.isArray(payload.upcomingEvents)
           ? payload.upcomingEvents
           : Array.isArray(payload.events)
             ? payload.events
-            : [];
+            : payloadCircles.flatMap((c: any) =>
+                (Array.isArray(c.upcomingEvents) ? c.upcomingEvents : []).map((ev: any) => ({
+                  ...ev,
+                  circleId: ev.circleId ?? c.circleId,
+                  circleName: ev.circleName ?? c.name,
+                  circleAvatarUrl: ev.circleAvatarUrl ?? c.avatarUrl,
+                })),
+              );
+
         const openPolls = Array.isArray(payload.openPolls)
           ? payload.openPolls
           : Array.isArray(payload.polls)
             ? payload.polls
-            : [];
+            : payloadCircles.flatMap((c: any) =>
+                (Array.isArray(c.activePolls)
+                  ? c.activePolls
+                  : Array.isArray(c.openPolls)
+                    ? c.openPolls
+                    : []
+                ).map((poll: any) => ({
+                  ...poll,
+                  circleId: poll.circleId ?? c.circleId,
+                  circleName: poll.circleName ?? c.name,
+                  circleAvatarUrl: poll.circleAvatarUrl ?? c.avatarUrl,
+                })),
+              );
+
         const activeCalls = Array.isArray(payload.activeCalls)
           ? payload.activeCalls
           : Array.isArray(payload.calls)
             ? payload.calls
-            : [];
+            : payloadCircles
+                .filter((c: any) => Boolean(c.activeCall))
+                .map((c: any) => ({
+                  ...c.activeCall,
+                  circleId: c.activeCall.circleId ?? c.circleId,
+                  circleName: c.activeCall.circleName ?? c.name,
+                  circleAvatarUrl: c.activeCall.circleAvatarUrl ?? c.avatarUrl,
+                }));
+
         const activeWheels = Array.isArray(payload.activeWheels)
           ? payload.activeWheels
           : Array.isArray(payload.wheels)
             ? payload.wheels
-            : [];
+            : payloadCircles.flatMap((c: any) => {
+                const list = Array.isArray(c.activeWheels)
+                  ? c.activeWheels
+                  : c.activeWheel
+                    ? [c.activeWheel]
+                    : [];
+                return list.map((w: any) => ({
+                  ...w,
+                  circleId: w.circleId ?? c.circleId,
+                  circleName: w.circleName ?? c.name,
+                  circleAvatarUrl: w.circleAvatarUrl ?? c.avatarUrl,
+                }));
+              });
+
+        const activeLocations = Array.isArray(payload.activeLocations)
+          ? payload.activeLocations
+          : payloadCircles
+              .filter((c: any) => Boolean(c.activeLocationShare))
+              .map((c: any) => ({
+                ...c.activeLocationShare,
+                circleId: c.activeLocationShare.circleId ?? c.circleId,
+                circleName: c.activeLocationShare.circleName ?? c.name,
+                circleAvatarUrl: c.activeLocationShare.circleAvatarUrl ?? c.avatarUrl,
+              }));
+
         const unreadNotificationCount =
           typeof payload.unreadNotificationCount === 'number'
             ? payload.unreadNotificationCount
-            : typeof payload.unreadCount === 'number'
-              ? payload.unreadCount
-              : undefined;
+            : typeof payload.totalUnreadCount === 'number'
+              ? payload.totalUnreadCount
+              : typeof payload.unreadCount === 'number'
+                ? payload.unreadCount
+                : undefined;
 
         if (typeof unreadNotificationCount === 'number') {
           queryClient.setQueryData<number>(
@@ -325,9 +391,11 @@ export function useHomeSummaryQuery(options?: { enabled?: boolean }) {
           openPolls,
           activeCalls,
           activeWheels,
+          activeLocations,
           unreadNotificationCount,
         };
-      } catch {
+      } catch (err) {
+        console.warn('[useHomeSummaryQuery] error:', err);
         const cached = queryClient.getQueryData<MobileHomeSummaryData>(
           CIRCLE_KEYS.homeSummary(),
         );

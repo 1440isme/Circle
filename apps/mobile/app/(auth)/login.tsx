@@ -255,7 +255,7 @@ export default function LoginScreen() {
                 disabled={loading || googleStatus.isPending || googleUnavailable}
                 loading={googleLoading}
                 icon={<Image source={require('../../assets/google-g.png')} style={styles.googleIcon} resizeMode="contain" accessible={false} />}
-                style={{ borderColor: colors.hairline, backgroundColor: resolvedTheme === 'dark' ? colors.surface : colors.canvas }}
+                style={{ borderColor: colors.hairline, backgroundColor: colors.surface }}
                 textStyle={{ color: googleUnavailable ? colors.subtle : colors.text }}
               />
               {googleUnavailable && (

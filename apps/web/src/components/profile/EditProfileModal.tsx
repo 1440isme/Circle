@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
-  User,
   Check,
   Loader2,
   Camera,
   Pencil,
   ArrowLeft,
   Calendar,
-  Upload,
   AtSign,
+  MoreVertical,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
@@ -17,13 +17,15 @@ import { useUpdateProfileMutation } from '../../hooks/use-auth-mutations';
 import { useUploadMedia } from '../../hooks/use-upload-media';
 import { createPreviewUrl, revokePreviewUrl } from '../../lib/image-optimizer';
 import { Avatar } from '../ui/Avatar';
+import { MediaPreviewModal } from '../ui/MediaPreviewModal';
+import { SquareImageCropper } from '../ui/SquareImageCropper';
 
 interface EditProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-type ModalMode = 'view' | 'edit' | 'avatar';
+type ModalMode = 'view' | 'edit';
 
 function formatDate(dateString?: string | null, locale: 'vi' | 'en' = 'vi'): string {
   if (!dateString) return '';
@@ -47,45 +49,53 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
   const updateProfileMutation = useUpdateProfileMutation();
 
   const [mode, setMode] = useState<ModalMode>('view');
+  const [previewAvatarOpen, setPreviewAvatarOpen] = useState(false);
+  const [previewMenuOpen, setPreviewMenuOpen] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [handle, setHandle] = useState('');
   const [bio, setBio] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const { uploadMedia, isUploading } = useUploadMedia();
+  const { uploadMedia } = useUploadMedia();
   const avatarFileInputRef = React.useRef<HTMLInputElement>(null);
-  const [selectedAvatarFile, setSelectedAvatarFile] = useState<File | null>(null);
-  const [localAvatarPreview, setLocalAvatarPreview] = useState<string | null>(null);
+  const previewMenuRef = React.useRef<HTMLDivElement>(null);
+  const [pendingCrop, setPendingCrop] = useState<{ file: File; url: string } | null>(null);
 
   const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (localAvatarPreview) {
-      revokePreviewUrl(localAvatarPreview);
+    if (pendingCrop) {
+      revokePreviewUrl(pendingCrop.url);
     }
 
-    const preview = createPreviewUrl(file);
-    setSelectedAvatarFile(file);
-    setLocalAvatarPreview(preview);
-    setAvatarUrl(preview);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setPendingCrop({
+      file,
+      url: createPreviewUrl(file),
+    });
     e.target.value = '';
   };
 
-  const handleClose = useCallback(() => {
-    if (localAvatarPreview) {
-      revokePreviewUrl(localAvatarPreview);
-      setLocalAvatarPreview(null);
+  const clearPendingCrop = useCallback(() => {
+    if (pendingCrop) {
+      revokePreviewUrl(pendingCrop.url);
+      setPendingCrop(null);
     }
-    setSelectedAvatarFile(null);
+  }, [pendingCrop]);
+
+  const handleClose = useCallback(() => {
+    clearPendingCrop();
+    setPreviewAvatarOpen(false);
+    setPreviewMenuOpen(false);
     onClose();
-  }, [localAvatarPreview, onClose]);
+  }, [clearPendingCrop, onClose]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || previewAvatarOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         handleClose();
@@ -93,14 +103,24 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleClose]);
+  }, [isOpen, previewAvatarOpen, handleClose]);
+
+  useEffect(() => {
+    if (!previewMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (previewMenuRef.current && !previewMenuRef.current.contains(e.target as Node)) {
+        setPreviewMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [previewMenuOpen]);
 
   useEffect(() => {
     if (user && isOpen) {
       setDisplayName(user.profile?.displayName || user.email.split('@')[0]);
       setHandle(user.profile?.handle || '');
       setBio(user.profile?.bio || '');
-      setAvatarUrl(user.profile?.avatarUrl || '');
       const rawDob = user.profile?.dateOfBirth;
       if (rawDob) {
         try {
@@ -165,39 +185,27 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
     }
   };
 
-  // Submit dedicated avatar change
-  const handleAvatarSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Upload & save cropped avatar directly
+  const handleConfirmAvatarCrop = async (croppedFile: File) => {
     setErrorMessage(null);
     setSuccessMessage(null);
 
     try {
-      let finalAvatarUrl = avatarUrl.trim();
-
-      if (selectedAvatarFile) {
-        const uploadRes = await uploadMedia({
-          folder: 'avatars',
-          file: selectedAvatarFile,
-          fileName: selectedAvatarFile.name,
-        });
-        finalAvatarUrl = uploadRes.publicUrl;
-      }
-
-      await updateProfileMutation.mutateAsync({
-        avatarUrl: finalAvatarUrl || null,
+      const uploadRes = await uploadMedia({
+        folder: 'avatars',
+        file: croppedFile,
+        fileName: croppedFile.name,
       });
 
-      if (localAvatarPreview) {
-        revokePreviewUrl(localAvatarPreview);
-        setLocalAvatarPreview(null);
-      }
-      setSelectedAvatarFile(null);
+      await updateProfileMutation.mutateAsync({
+        avatarUrl: uploadRes.publicUrl,
+      });
 
+      clearPendingCrop();
       setSuccessMessage(t.auth.avatarUpdatedSuccess);
       setTimeout(() => {
         setSuccessMessage(null);
-        setMode('view');
-      }, 700);
+      }, 2000);
     } catch (err: any) {
       setErrorMessage(err?.message || t.common.unknownError);
     }
@@ -216,11 +224,15 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-4 border-b border-circle-hairline dark:border-circle-dark-hairline">
           <div className="flex items-center gap-2.5">
-            {mode !== 'view' && (
+            {(mode !== 'view' || pendingCrop) && (
               <button
                 type="button"
                 onClick={() => {
-                  setMode('view');
+                  if (pendingCrop) {
+                    clearPendingCrop();
+                  } else {
+                    setMode('view');
+                  }
                   setErrorMessage(null);
                 }}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-circle-canvas dark:bg-circle-dark-elevated text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors"
@@ -230,12 +242,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               </button>
             )}
             <h3 className="text-base font-bold text-circle-charcoal dark:text-circle-dark-text">
-              {mode === 'view' && t.auth.profile}
-              {mode === 'edit' && t.auth.editProfile}
-              {mode === 'avatar' && t.auth.changeAvatarTitle}
+              {pendingCrop ? t.auth.cropAvatarTitle : mode === 'edit' ? t.auth.editProfile : t.auth.profile}
             </h3>
           </div>
-          {mode === 'view' && (
+          {mode === 'view' && !pendingCrop && (
             <button
               type="button"
               onClick={handleClose}
@@ -262,15 +272,36 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
           </div>
         )}
 
-        {/* MODE 1: CHẾ ĐỘ XEM THÔNG TIN CÁ NHÂN */}
-        {mode === 'view' && (
+        <input
+          ref={avatarFileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleAvatarFileUpload}
+        />
+
+        {/* CROP AVATAR VIEW */}
+        {pendingCrop ? (
+          <div className="mt-5 animate-fadeIn">
+            <SquareImageCropper
+              src={pendingCrop.url}
+              fileName={pendingCrop.file.name}
+              cropShape="circle"
+              onCancel={clearPendingCrop}
+              onConfirm={handleConfirmAvatarCrop}
+            />
+          </div>
+        ) : mode === 'view' && (
           <div className="mt-5 flex flex-col items-center text-center animate-fadeIn">
             {/* Avatar kèm nút Máy ảnh Camera để đổi avatar trực tiếp */}
             <div className="relative group">
               <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
-                onClick={() => setMode('avatar')}
+                onClick={() => {
+                  if (currentAvatarUrl) setPreviewAvatarOpen(true);
+                  else avatarFileInputRef.current?.click();
+                }}
                 className="cursor-pointer relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-circle-primary/40 shadow-sm overflow-hidden transition-transform hover:scale-105"
-                title={t.auth.changeAvatar}
+                title={currentAvatarUrl ? t.auth.previewAvatar : t.auth.changeAvatar}
               >
                 <Avatar name={currentDisplayName} src={currentAvatarUrl} size={96} variant="user" className="h-full w-full" />
               </div>
@@ -278,8 +309,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               {/* Nút Máy ảnh Camera ở góc avatar */}
               <button
                 type="button"
-                onClick={() => setMode('avatar')}
-                className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal shadow-sm hover:scale-110 transition-transform"
+                onClick={() => avatarFileInputRef.current?.click()}
+                className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-charcoal shadow-sm hover:scale-110 transition-transform"
                 title={t.auth.changeAvatar}
               >
                 <Camera className="h-3.5 w-3.5" />
@@ -319,7 +350,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               <button
                 type="button"
                 onClick={() => setMode('edit')}
-                className="flex items-center justify-center gap-2 w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-2.5 text-xs font-bold text-circle-charcoal dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs"
+                className="flex items-center justify-center gap-2 w-full rounded-lg bg-circle-charcoal dark:bg-circle-primary py-2.5 text-xs font-bold text-white dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs"
               >
                 <Pencil className="h-3.5 w-3.5" />
                 <span>{t.auth.editProfile}</span>
@@ -328,73 +359,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
           </div>
         )}
 
-        {/* MODE 2: CHẾ ĐỘ ĐỔI AVATAR TRỰC TIẾP */}
-        {mode === 'avatar' && (
-          <form onSubmit={handleAvatarSubmit} className="mt-5 space-y-4 animate-fadeIn">
-            <div className="flex flex-col items-center gap-3">
-              <div className="relative group">
-                <div className="relative flex h-20 w-20 items-center justify-center rounded-full border-2 border-circle-primary/40 shadow-sm overflow-hidden">
-                  <Avatar name={displayName || currentDisplayName} src={avatarUrl} size={80} variant="user" className="h-full w-full" />
-                  {isUploading && (
-                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                      <Loader2 className="h-5 w-5 animate-spin text-white" />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => avatarFileInputRef.current?.click()}
-                disabled={isUploading}
-                className="inline-flex items-center gap-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-elevated px-4 py-2 text-xs font-semibold text-circle-charcoal dark:text-white hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-all disabled:opacity-50"
-              >
-                {isUploading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-sage dark:text-circle-dark-primary" />
-                ) : (
-                  <Upload className="h-3.5 w-3.5 text-circle-sage dark:text-circle-dark-primary" />
-                )}
-                <span>{t.circle.uploadFromDevice}</span>
-              </button>
-
-              <input
-                ref={avatarFileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleAvatarFileUpload}
-              />
-            </div>
-
-            {/* Nút lưu avatar */}
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
-              <button
-                type="button"
-                onClick={() => setMode('view')}
-                className="rounded-lg border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas px-4 py-2 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-hairline/50 transition-colors"
-              >
-                {t.common.cancel}
-              </button>
-              <button
-                type="submit"
-                disabled={updateProfileMutation.isPending}
-                className="flex items-center gap-2 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-5 py-2 text-xs font-bold text-circle-charcoal dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs disabled:opacity-50"
-              >
-                {updateProfileMutation.isPending ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>{t.auth.savingProfile}</span>
-                  </>
-                ) : (
-                  <span>{t.auth.saveProfile}</span>
-                )}
-              </button>
-            </div>
-          </form>
-        )}
-
         {/* MODE 3: CHẾ ĐỘ CHỈNH SỬA THÔNG TIN */}
-        {mode === 'edit' && (
+        {!pendingCrop && mode === 'edit' && (
           <form onSubmit={handleEditSubmit} className="mt-5 space-y-3.5 animate-fadeIn">
             {/* Mã định danh / Nickname */}
             <div>
@@ -419,9 +385,6 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
                   className="w-full rounded-lg border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas pl-8 pr-4 py-2 text-sm text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate dark:placeholder:text-circle-dark-muted focus:border-circle-sage focus:outline-none transition-all font-mono"
                 />
               </div>
-              <p className="mt-1 text-[11px] text-circle-slate dark:text-circle-dark-muted">
-                {t.validation.userHandleInvalid}
-              </p>
             </div>
             {/* Tên hiển thị */}
             <div>
@@ -487,7 +450,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               <button
                 type="submit"
                 disabled={updateProfileMutation.isPending}
-                className="flex items-center gap-2 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-5 py-2 text-xs font-bold text-circle-charcoal dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs disabled:opacity-50"
+                className="flex items-center gap-2 rounded-lg bg-circle-charcoal dark:bg-circle-primary px-5 py-2 text-xs font-bold text-white dark:text-circle-charcoal hover:opacity-90 transition-opacity shadow-xs disabled:opacity-50"
               >
                 {updateProfileMutation.isPending ? (
                   <>
@@ -502,6 +465,65 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
           </form>
         )}
       </div>
+      {previewAvatarOpen && currentAvatarUrl && (
+        <MediaPreviewModal
+          isOpen={previewAvatarOpen}
+          url={currentAvatarUrl}
+          fileName={`${currentDisplayName || 'avatar'}.jpg`}
+          mediaKind="image"
+          senderName={currentDisplayName}
+          senderAvatar={currentAvatarUrl}
+          sentAt={user.profile?.updatedAt}
+          onClose={() => {
+            setPreviewAvatarOpen(false);
+            setPreviewMenuOpen(false);
+          }}
+          afterDownloadActions={
+            <div ref={previewMenuRef} className="relative">
+              <button
+                type="button"
+                aria-label={t.collab.moreOptions}
+                aria-expanded={previewMenuOpen}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => setPreviewMenuOpen((prev) => !prev)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer"
+              >
+                <MoreVertical className="h-5 w-5" />
+              </button>
+              {previewMenuOpen && (
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl backdrop-blur-2xl py-1.5 z-40 flex flex-col text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text animate-in fade-in zoom-in-95 duration-150"
+                >
+                  <button
+                    type="button"
+                    disabled={updateProfileMutation.isPending}
+                    onClick={async () => {
+                      try {
+                        await updateProfileMutation.mutateAsync({ avatarUrl: null });
+                        setPreviewMenuOpen(false);
+                        setPreviewAvatarOpen(false);
+                        setSuccessMessage(t.auth.avatarRemovedSuccess);
+                        setTimeout(() => {
+                          setSuccessMessage(null);
+                        }, 2000);
+                      } catch (err: any) {
+                        setPreviewMenuOpen(false);
+                        setPreviewAvatarOpen(false);
+                        setErrorMessage(err?.message || t.common.unknownError);
+                      }
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 text-circle-danger dark:text-circle-dark-danger text-left transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4 text-circle-danger shrink-0" />
+                    <span>{t.auth.removeAvatar}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          }
+        />
+      )}
     </div>
   );
 };

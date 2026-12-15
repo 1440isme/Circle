@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useRef, useEffect, useLayoutEffect, useMemo, useState, useCallback } from 'react';
-import { Hash, ArrowUpCircle } from 'lucide-react';
+import { Hash, ArrowUpCircle, ArrowDown } from 'lucide-react';
 import { MessageEntity, MemberRole } from '@circle/types';
+import { isHiddenChatEmbedMessage } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { MessageBubble } from './MessageBubble';
@@ -171,6 +172,7 @@ export const MessageList: React.FC<MessageListProps> = ({
   const measureRafRef = useRef<number | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const scrollRafRef = useRef<number | null>(null);
   const isNearBottomRef = useRef(true);
 
@@ -208,6 +210,11 @@ export const MessageList: React.FC<MessageListProps> = ({
     return () => observer.disconnect();
   }, []);
 
+  const renderableMessages = useMemo(
+    () => messages.filter((m) => !isHiddenChatEmbedMessage(m)),
+    [messages],
+  );
+
   // O(n) grouped messages, clusters, flat virtual items, and lookup maps (D2)
   const {
     flatItems,
@@ -243,8 +250,8 @@ export const MessageList: React.FC<MessageListProps> = ({
     const groupMap = new Map<string, MessageEntity[]>();
     let latestByMeId: string | null = null;
 
-    for (let i = 0; i < messages.length; i++) {
-      const msg = messages[i];
+    for (let i = 0; i < renderableMessages.length; i++) {
+      const msg = renderableMessages[i];
       byId.set(msg.id, msg);
       if (isMessageByCurrentUser(msg, currentUserId)) {
         latestByMeId = msg.id;
@@ -357,7 +364,7 @@ export const MessageList: React.FC<MessageListProps> = ({
       }
     });
 
-    const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+    const lastMsg = renderableMessages.length > 0 ? renderableMessages[renderableMessages.length - 1] : null;
     return {
       flatItems: items,
       messageById: byId,
@@ -368,7 +375,7 @@ export const MessageList: React.FC<MessageListProps> = ({
       lastMessageId: lastMsg ? lastMsg.id : null,
       lastMessageByMeId: latestByMeId,
     };
-  }, [messages, currentUserId, locale, t.chat.today, t.chat.yesterday, t.auth.guest]);
+  }, [renderableMessages, currentUserId, locale, t.chat.today, t.chat.yesterday, t.auth.guest]);
 
   // Prefix-sum offsets for virtualized windowing
   const { offsets, totalHeight } = useMemo(() => {
@@ -509,12 +516,12 @@ export const MessageList: React.FC<MessageListProps> = ({
   const isFirstRenderRef = useRef<boolean>(true);
   const loadTriggeredForFirstIdRef = useRef<string | null>(null);
 
-  const firstMessageId = messages.length > 0 ? messages[0].id : null;
+  const firstMessageId = renderableMessages.length > 0 ? renderableMessages[0].id : null;
   const hasTarget = Boolean(targetMessageId && messageIndexMap.has(targetMessageId));
 
   useLayoutEffect(() => {
     const container = containerRef.current;
-    if (!container || messages.length === 0) return;
+    if (!container || renderableMessages.length === 0) return;
 
     // Case 1: Older messages were prepended at top — preserve scroll anchor
     if (
@@ -553,14 +560,14 @@ export const MessageList: React.FC<MessageListProps> = ({
     // Case 3: New message appended at bottom
     if (lastMessageId && lastMessageId !== prevLastMessageIdRef.current) {
       prevLastMessageIdRef.current = lastMessageId;
-      const lastMsg = messages[messages.length - 1];
+      const lastMsg = renderableMessages[renderableMessages.length - 1];
       const isSenderMe = isMessageByCurrentUser(lastMsg, currentUserId);
       if (isSenderMe || isNearBottomRef.current) {
         container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
       }
     }
   }, [
-    messages,
+    renderableMessages,
     firstMessageId,
     lastMessageId,
     currentUserId,
@@ -577,6 +584,8 @@ export const MessageList: React.FC<MessageListProps> = ({
     const distanceFromBottom =
       container.scrollHeight - currentScrollTop - container.clientHeight;
     isNearBottomRef.current = distanceFromBottom < 300;
+    const shouldShowFab = distanceFromBottom > 420;
+    setShowScrollToBottom((prev) => (prev === shouldShowFab ? prev : shouldShowFab));
     prevScrollHeightRef.current = container.scrollHeight;
 
     if (
@@ -613,10 +622,17 @@ export const MessageList: React.FC<MessageListProps> = ({
     [messageById],
   );
 
+  const handleScrollToBottom = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+  }, []);
+
   const visibleItems =
     flatItems.length === 0 ? [] : flatItems.slice(startIndex, endIndex + 1);
 
   return (
+    <div className="relative flex-1 min-h-0 flex flex-col">
     <div
       ref={containerRef}
       onScroll={handleScroll}
@@ -642,7 +658,7 @@ export const MessageList: React.FC<MessageListProps> = ({
       )}
 
       {/* Loading Skeleton */}
-      {isLoading && messages.length === 0 ? (
+      {isLoading && renderableMessages.length === 0 ? (
         <div className="space-y-4 py-6">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="flex items-start gap-3">
@@ -654,7 +670,7 @@ export const MessageList: React.FC<MessageListProps> = ({
             </div>
           ))}
         </div>
-      ) : messages.length === 0 ? (
+      ) : renderableMessages.length === 0 ? (
         /* Minimalist & Elegant Channel Welcome (Bare Icon Invariant) */
         <div className="flex flex-col items-center justify-center py-16 px-4 text-center select-none max-w-md mx-auto">
           <Hash className="h-8 w-8 mb-3.5 text-circle-sage dark:text-circle-primary opacity-80" />
@@ -669,7 +685,7 @@ export const MessageList: React.FC<MessageListProps> = ({
             <button
               type="button"
               onClick={() => onSendIcebreaker(t.chat.helloMessage)}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium bg-circle-charcoal dark:bg-circle-primary text-circle-charcoal dark:text-circle-charcoal hover:opacity-90 active:scale-95 transition-all shadow-xs cursor-pointer"
+              className="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium bg-circle-charcoal dark:bg-circle-primary text-white dark:text-circle-dark-canvas hover:opacity-90 active:scale-95 transition-all shadow-xs cursor-pointer"
             >
               <span>{t.chat.sayHelloAction}</span>
             </button>
@@ -841,6 +857,18 @@ export const MessageList: React.FC<MessageListProps> = ({
           )}
         </div>
       )}
+    </div>
+    {showScrollToBottom && (
+      <button
+        type="button"
+        onClick={handleScrollToBottom}
+        aria-label={t.chat.backToLatestMessages}
+        title={t.chat.backToLatestMessages}
+        className="absolute bottom-24 right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full glass shadow-md border border-circle-hairline dark:border-circle-dark-hairline text-circle-charcoal dark:text-circle-dark-text hover:scale-105 active:scale-95 transition-all"
+      >
+        <ArrowDown className="h-4 w-4" />
+      </button>
+    )}
     </div>
   );
 };

@@ -22,6 +22,7 @@ import {
   usePollsQuery,
   useCreatePollMutation,
   useUpdatePollMutation,
+  useAddPollOptionMutation,
   useVotePollMutation,
   useClosePollMutation,
   useDeletePollMutation,
@@ -33,7 +34,7 @@ import { useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { useSendMessageMutation } from '../../hooks/use-chat-queries';
 import { buildPollChatShareContent, createPollAndShare, retryPollShare } from '../../lib/poll-chat-share';
 import { GroupPollEntity, MessageType, UpdatePollInput } from '@circle/types';
-import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput } from '@circle/shared';
+import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput, MAX_POLL_OPTIONS, getPollQuickTemplates } from '@circle/shared';
 
 interface CirclePollViewProps {
   circleId: string;
@@ -71,15 +72,44 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     pollId: string;
     type: 'close' | 'delete';
   } | null>(null);
-  const [votersPoll, setVotersPoll] = useState<GroupPollEntity | null>(null);
+  const [votersPollId, setVotersPollId] = useState<string | null>(null);
+  const [inlineAddPollId, setInlineAddPollId] = useState<string | null>(null);
+  const [inlineOptionText, setInlineOptionText] = useState('');
+  const [inlineOptionError, setInlineOptionError] = useState<string | null>(null);
+  const addPollOptionMutation = useAddPollOptionMutation(circleId);
+
+  const handleInlineAddOption = async (poll: GroupPollEntity) => {
+    const trimmed = inlineOptionText.trim();
+    if (!trimmed) {
+      setInlineOptionError(t.collab.pollNewOptionPlaceholder);
+      return;
+    }
+    if (poll.options.some((opt) => opt.optionText.trim().toLowerCase() === trimmed.toLowerCase())) {
+      setInlineOptionError(t.collab.pollOptionDuplicate);
+      return;
+    }
+    setInlineOptionError(null);
+    try {
+      await addPollOptionMutation.mutateAsync({ pollId: poll.id, input: { optionText: trimmed } });
+      setInlineOptionText('');
+      setInlineAddPollId(null);
+    } catch (err) {
+      setInlineOptionError(err instanceof Error ? err.message : t.collab.pollUpdateError);
+    }
+  };
 
   const { data: polls = [], isLoading: isLoadingPolls } = usePollsQuery(circleId);
+  const votersPoll = polls.find((poll) => poll.id === votersPollId);
   const [pollClock, setPollClock] = useState(Date.now);
   const notificationPollId = useCircleStore((state) => state.notificationPollId);
   useEffect(() => {
     if (!notificationPollId || isLoadingPolls) return;
-    document.getElementById(`notification-poll-${notificationPollId}`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const el = document.getElementById(`notification-poll-${notificationPollId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('ring-2', 'ring-circle-primary', 'shadow-lg', 'transition-all');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-circle-primary', 'shadow-lg'), 2500);
+    }
     useCircleStore.getState().setNotificationPollId(null);
   }, [notificationPollId, isLoadingPolls, polls]);
 
@@ -95,6 +125,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     ? polls.find((poll) => poll.id === editingPoll.poll.id) ?? editingPoll.poll
     : null;
   const editEnded = liveEditingPoll !== null && hasPollEnded(liveEditingPoll, Math.max(Date.now(), pollClock));
+  const lockedOptionCount = editingPoll?.contentLocked ? editingPoll.poll.options.length : 0;
 
   const queryClient = useQueryClient();
 
@@ -135,6 +166,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
   const isSaving = createPollMutation.isPending || updatePollMutation.isPending || sendMessageMutation.isPending;
   const votePollMutation = useVotePollMutation(circleId);
   const [ballots, setBallots] = useState<Record<string, string[]>>({});
+  const [selectedTemplateIndex, setSelectedTemplateIndex] = useState<number | null>(null);
   const closePollMutation = useClosePollMutation(circleId);
   const deletePollMutation = useDeletePollMutation(circleId);
 
@@ -147,10 +179,19 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     setDeadline(getDefaultPollDeadlineInput());
     setIsMultipleChoice(false);
     setIsAnonymous(false);
+    setSelectedTemplateIndex(null);
     setIsCreateModalOpen(true);
   };
 
-  const handleApplyQuickTemplate = (tpl: { question: string; options: string[] }) => {
+  const handleApplyQuickTemplate = (tpl: { question: string; options: string[] }, idx: number) => {
+    if (createError) setCreateError(null);
+    if (selectedTemplateIndex === idx) {
+      setSelectedTemplateIndex(null);
+      setQuestion('');
+      setOptions(['', '']);
+      return;
+    }
+    setSelectedTemplateIndex(idx);
     setQuestion(tpl.question);
     setOptions([...tpl.options]);
   };
@@ -170,22 +211,34 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     setIsAnonymous(Boolean(poll.isAnonymous));
     setOptions(poll.options.map((option) => option.optionText));
     setDeadline(initialDeadline);
+    setSelectedTemplateIndex(null);
     setIsCreateModalOpen(true);
   };
 
   const handleAddOptionField = () => {
-    if (options.length < 10) {
+    if (options.length < MAX_POLL_OPTIONS) {
+      if (createError) setCreateError(null);
       setOptions([...options, '']);
     }
   };
 
   const handleRemoveOptionField = (idx: number) => {
+    if (editingPoll?.contentLocked) {
+      if (idx >= lockedOptionCount) {
+        if (createError) setCreateError(null);
+        setOptions(options.filter((_, i) => i !== idx));
+      }
+      return;
+    }
     if (options.length > 2) {
+      if (createError) setCreateError(null);
       setOptions(options.filter((_, i) => i !== idx));
     }
   };
 
   const handleOptionChange = (idx: number, val: string) => {
+    if (editingPoll?.contentLocked && idx < lockedOptionCount) return;
+    if (createError) setCreateError(null);
     const updated = [...options];
     updated[idx] = val;
     setOptions(updated);
@@ -234,11 +287,11 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
         setCreateError(t.collab.pollValidationQuestion);
         return;
       }
-      if (validOptions.length < 2 || validOptions.length > 10 ||
-          new Set(validOptions.map((option) => option.toLowerCase())).size !== validOptions.length) {
-        setCreateError(t.collab.pollDistinctOptions);
-        return;
-      }
+    }
+    if (validOptions.length < 2 || validOptions.length > MAX_POLL_OPTIONS ||
+        new Set(validOptions.map((option) => option.toLowerCase())).size !== validOptions.length) {
+      setCreateError(t.collab.pollDistinctOptions);
+      return;
     }
 
     const deadlineChanged = !editingPoll || deadline !== editingPoll.initialDeadline;
@@ -254,16 +307,18 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     try {
       if (editingPoll) {
         const input: UpdatePollInput = {};
+        const previousOptions = editingPoll.poll.options.map((option) => option.optionText);
         if (!editingPoll.contentLocked) {
           if (question.trim() !== editingPoll.poll.question) input.question = question.trim();
           if (isMultipleChoice !== Boolean(editingPoll.poll.isMultipleChoice)) {
             input.isMultipleChoice = isMultipleChoice;
           }
-          const previousOptions = editingPoll.poll.options.map((option) => option.optionText);
           if (validOptions.length !== previousOptions.length ||
               validOptions.some((option, index) => option !== previousOptions[index])) {
             input.options = validOptions;
           }
+        } else if (validOptions.length > previousOptions.length) {
+          input.options = validOptions;
         }
         if (deadlineChanged) input.deadline = parsedDeadline?.toISOString() ?? null;
         if (Object.keys(input).length === 0) {
@@ -548,7 +603,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                             />
 
                             <div className="relative z-10 flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                 <div
                                   className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center transition-colors ${
                                     isSelected
@@ -569,18 +624,93 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                                 </span>
                               </div>
 
-                              <PollVoterStack option={opt} isAnonymous={poll.isAnonymous} onPress={() => setVotersPoll(poll)} />
+                              <div className="flex items-center gap-2 shrink-0 ml-auto">
+                                <PollVoterStack option={opt} isAnonymous={poll.isAnonymous} onPress={() => setVotersPollId(poll.id)} />
 
-                              <div className="flex items-center gap-1.5 text-xs font-medium text-circle-charcoal dark:text-circle-dark-text shrink-0">
-                                <span>{t.collab.pollVoteUnit.replace('{count}', String(opt.voteCount))}</span>
-                                <span className="text-circle-slate dark:text-circle-dark-muted font-normal">
-                                  ({opt.percentage}%)
-                                </span>
+                                <div className="flex items-center gap-1.5 text-xs font-medium text-circle-charcoal dark:text-circle-dark-text shrink-0">
+                                  <span>{t.collab.pollVoteUnit.replace('{count}', String(opt.voteCount))}</span>
+                                  <span className="text-circle-slate dark:text-circle-dark-muted font-normal">
+                                    ({opt.percentage}%)
+                                  </span>
+                                </div>
                               </div>
                             </div>
                           </button>
                         );
                       })}
+                      {canVote && poll.options.length < 10 && (
+                        inlineAddPollId === poll.id ? (
+                          <div className="space-y-1.5 pt-1">
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={inlineOptionText}
+                                onChange={(e) => {
+                                  setInlineOptionText(e.target.value);
+                                  if (inlineOptionError) setInlineOptionError(null);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    void handleInlineAddOption(poll);
+                                  } else if (e.key === 'Escape') {
+                                    e.preventDefault();
+                                    setInlineAddPollId(null);
+                                    setInlineOptionText('');
+                                    setInlineOptionError(null);
+                                  }
+                                }}
+                                maxLength={200}
+                                placeholder={t.collab.pollNewOptionPlaceholder}
+                                className="min-w-0 flex-1 h-9 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas px-3 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 dark:placeholder:text-circle-dark-muted/60 focus:outline-none focus:ring-1 focus:ring-circle-primary"
+                              />
+                              <button
+                                type="button"
+                                disabled={addPollOptionMutation.isPending}
+                                onClick={() => void handleInlineAddOption(poll)}
+                                aria-label={t.common.save}
+                                title={t.common.save}
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal transition-colors disabled:opacity-50 cursor-pointer"
+                              >
+                                <Check className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={addPollOptionMutation.isPending}
+                                onClick={() => {
+                                  setInlineAddPollId(null);
+                                  setInlineOptionText('');
+                                  setInlineOptionError(null);
+                                }}
+                                aria-label={t.common.cancel}
+                                title={t.common.cancel}
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted transition-colors cursor-pointer"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                            {inlineOptionError && (
+                              <p className="text-[11px] font-medium text-circle-danger dark:text-circle-dark-danger">
+                                {inlineOptionError}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInlineAddPollId(poll.id);
+                              setInlineOptionText('');
+                              setInlineOptionError(null);
+                            }}
+                            className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-circle-hairline dark:border-circle-dark-hairline py-2 px-3 text-xs font-medium text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text hover:border-circle-primary/50 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>{t.collab.addOption}</span>
+                          </button>
+                        )
+                      )}
+
                       {canVote && hasBallotChange && (
                         <div className="flex justify-end pt-1">
                           <button
@@ -654,111 +784,182 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
         )}
       </div>
 
-      {/* Modal: Create Poll */}
+      {/* Modal: Create / Edit Poll */}
       {isCreateModalOpen && (
         <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
-          onClick={(e) => e.target === e.currentTarget && handleCloseCreateModal()}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
+          onClick={(e) => e.target === e.currentTarget && !isSaving && handleCloseCreateModal()}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
         >
-          <div className="glass-sheet rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-circle-charcoal dark:text-circle-dark-text">
-                {editingPoll ? t.collab.pollEditTitle : t.collab.pollCreateModalTitle}
-              </h3>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="relative w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline mb-4 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <Vote className="w-5 h-5 text-circle-sage dark:text-circle-primary shrink-0" />
+                <div>
+                  <h3 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
+                    {editingPoll ? t.collab.pollEditTitle : t.collab.pollCreateModalTitle}
+                  </h3>
+                  <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted">
+                    {t.collab.createPollHint}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={handleCloseCreateModal}
-                className="p-1 rounded-lg text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white"
+                disabled={isSaving}
+                className="p-1 rounded-lg text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors cursor-pointer"
                 aria-label={t.common.close}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSavePoll} className="space-y-4">
-              {/* Quick Template Chips */}
-              {!editingPoll && (
-              <div>
-                <label className="block text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
-                  {t.collab.pollQuickTemplates || 'Mẫu bình chọn nhanh'}
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    {
-                      label: t.collab.pollTemplateFood || '🍜 Trưa nay ăn gì?',
-                      question: 'Trưa nay ăn gì cả nhà?',
-                      options: ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
-                    },
-                    {
-                      label: t.collab.pollTemplateOuting || '🏖️ Cuối tuần đi đâu?',
-                      question: 'Cuối tuần này đi đâu chơi?',
-                      options: ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
-                    },
-                    {
-                      label: t.collab.pollTemplateTime || '⏰ Giờ hẹn?',
-                      question: 'Mấy giờ hẹn gặp nhau?',
-                      options: ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],
-                    },
-                  ].map((tpl, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => handleApplyQuickTemplate(tpl)}
-                      className="px-2.5 py-1 rounded-full text-xs font-medium border border-circle-hairline dark:border-circle-dark-hairline bg-black/5 dark:bg-white/5 hover:bg-circle-primary/10 hover:border-circle-primary/30 hover:text-circle-primary transition-all active:scale-95"
-                    >
-                      {tpl.label}
-                    </button>
-                  ))}
-                </div>
+            {createError && (
+              <div className="mb-3 flex items-center gap-1.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 px-3 py-2 text-xs font-medium text-circle-danger dark:text-circle-dark-danger shrink-0">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{createError}</span>
               </div>
+            )}
+
+            <form
+              id="circle-poll-form"
+              onSubmit={handleSavePoll}
+              className="flex flex-col flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-3.5 pr-1 pb-2"
+            >
+              {(editEnded || editingPoll?.contentLocked) && (
+                <p className="text-xs text-circle-slate dark:text-circle-dark-muted">
+                  {editEnded ? t.collab.pollEditEnded : t.collab.pollContentLocked}
+                </p>
               )}
 
-              {(editEnded || editingPoll?.contentLocked) && (
-                <p className="text-xs text-circle-slate dark:text-circle-dark-muted">{editEnded ? t.collab.pollEditEnded : t.collab.pollContentLocked}</p>
+              {/* Quick Template Chips */}
+              {!editingPoll && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
+                    {t.collab.pollQuickTemplates || 'Mẫu bình chọn nhanh'}
+                  </label>
+                  <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1">
+                    {getPollQuickTemplates(locale, t.collab).map((tpl, i) => {
+                      const isSelected = selectedTemplateIndex === i;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => handleApplyQuickTemplate(tpl, i)}
+                          className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs border transition-all active:scale-95 cursor-pointer ${
+                            isSelected
+                              ? 'border-circle-primary bg-circle-primary/10 text-circle-sage dark:text-circle-dark-primary font-bold shadow-xs'
+                              : 'border-circle-hairline dark:border-circle-dark-border bg-circle-canvas dark:bg-circle-dark-canvas font-medium text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-hover'
+                          }`}
+                        >
+                          {tpl.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
-              <div>
-                <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
-                  {t.collab.pollQuestionLabel}
-                </label>
+
+              {/* Group 1: Question */}
+              <div className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 overflow-hidden">
                 <input
                   type="text"
                   value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  placeholder={t.collab.pollQuestionExample}
+                  onChange={(e) => {
+                    if (createError) setCreateError(null);
+                    setQuestion(e.target.value);
+                  }}
+                  placeholder={`${t.collab.pollQuestionLabel} *`}
                   disabled={editEnded || editingPoll?.contentLocked}
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
+                  className="w-full px-3.5 py-3 bg-transparent text-circle-charcoal dark:text-circle-dark-text text-sm font-medium placeholder:text-circle-slate/60 outline-none disabled:text-circle-slate dark:disabled:text-circle-dark-muted disabled:cursor-not-allowed"
                 />
               </div>
 
-              {/* Advanced Poll Options */}
-              <div className="space-y-2.5 pt-2 border-t border-circle-hairline dark:border-circle-dark-border">
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+              {/* Group 2: Options */}
+              <div className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 divide-y divide-circle-hairline dark:divide-circle-dark-hairline overflow-hidden">
+                <div className="max-h-48 overflow-y-auto divide-y divide-circle-hairline dark:divide-circle-dark-hairline">
+                  {options.map((opt, idx) => {
+                    const isLockedOption = editEnded || (Boolean(editingPoll?.contentLocked) && idx < lockedOptionCount);
+                    const canRemoveOption = !editEnded && (editingPoll?.contentLocked ? idx >= lockedOptionCount : options.length > 2);
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex items-center gap-2 pr-2 ${
+                          isLockedOption ? 'bg-circle-wash/40 dark:bg-circle-dark-wash/30' : ''
+                        }`}
+                      >
+                        <input
+                          type="text"
+                          value={opt}
+                          disabled={isLockedOption}
+                          autoFocus={Boolean(editingPoll?.contentLocked) && idx >= lockedOptionCount && idx === options.length - 1}
+                          onChange={(e) => handleOptionChange(idx, e.target.value)}
+                          placeholder={t.collab.pollOptionPlaceholder.replace('{index}', String(idx + 1))}
+                          required={!editingPoll?.contentLocked || idx < lockedOptionCount}
+                          className="flex-1 px-3.5 py-2.5 bg-transparent text-circle-charcoal dark:text-circle-dark-text text-xs placeholder:text-circle-slate/60 outline-none disabled:text-circle-slate dark:disabled:text-circle-dark-muted disabled:cursor-not-allowed"
+                        />
+                        {Boolean(editingPoll?.contentLocked) && idx < lockedOptionCount && (
+                          <span
+                            className="p-1.5 text-circle-slate/70 dark:text-circle-dark-muted/70 shrink-0"
+                            title={t.collab.pollOptionLocked}
+                            aria-label={t.collab.pollOptionLocked}
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+                        {canRemoveOption && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveOptionField(idx)}
+                            className="p-1.5 text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger rounded-lg hover:bg-circle-wash dark:hover:bg-circle-dark-hover cursor-pointer"
+                            title={t.collab.removeOption}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {!editEnded && options.length < MAX_POLL_OPTIONS && (
+                  <button
+                    type="button"
+                    onClick={handleAddOptionField}
+                    className="w-full px-3.5 py-2.5 text-xs font-bold text-circle-sage dark:text-circle-dark-primary hover:bg-circle-wash/60 dark:hover:bg-circle-dark-wash/60 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> {t.collab.addOption}
+                  </button>
+                )}
+              </div>
+
+              {/* Group 3: Settings & Deadline */}
+              <div className="rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/60 dark:bg-circle-dark-canvas/60 divide-y divide-circle-hairline dark:divide-circle-dark-hairline overflow-hidden">
+                <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer select-none">
+                  <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
+                    {t.collab.pollIsMultipleChoice}
+                  </span>
                   <input
+                    id="circle-poll-anonymous"
                     type="checkbox"
                     checked={isMultipleChoice}
                     disabled={editEnded || editingPoll?.contentLocked}
                     onChange={(e) => setIsMultipleChoice(e.target.checked)}
                     className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary cursor-pointer"
                   />
-                  <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text">
-                    {t.collab.pollIsMultipleChoice}
-                  </span>
                 </label>
 
                 <label
                   htmlFor="circle-poll-anonymous"
                   aria-label={t.collab.pollIsAnonymous}
-                  className="flex items-start gap-2.5 cursor-pointer select-none"
+                  className="flex items-start justify-between gap-3 px-3.5 py-2.5 cursor-pointer select-none"
                 >
-                  <input
-                    id="circle-poll-anonymous"
-                    type="checkbox"
-                    checked={isAnonymous}
-                    disabled={Boolean(editingPoll)}
-                    onChange={(e) => setIsAnonymous(e.target.checked)}
-                    className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary mt-0.5 cursor-pointer"
-                  />
                   <div>
                     <span className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text flex items-center gap-1.5">
                       <Lock className="w-3 h-3 text-circle-success" />
@@ -768,94 +969,56 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                       {editingPoll ? t.collab.pollPrivacyLocked : t.collab.pollAnonymousNotice}
                     </p>
                   </div>
+                  <input
+                    id="circle-poll-anonymous"
+                    type="checkbox"
+                    checked={isAnonymous}
+                    disabled={Boolean(editingPoll)}
+                    onChange={(e) => setIsAnonymous(e.target.checked)}
+                    className="w-4 h-4 rounded text-circle-primary focus:ring-circle-primary accent-circle-primary mt-0.5 cursor-pointer shrink-0"
+                  />
                 </label>
-              </div>
 
-
-              <div>
-                <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
-                  {t.collab.pollOptionsLabel}
-                </label>
-                <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5">
-                  {options.map((opt, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={opt}
-                        disabled={editEnded || editingPoll?.contentLocked}
-                        onChange={(e) => handleOptionChange(idx, e.target.value)}
-                        placeholder={t.collab.pollOptionPlaceholder.replace('{index}', String(idx + 1))}
-                        required
-                        className="flex-1 px-3 py-2 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-xs outline-none focus:border-circle-primary"
-                      />
-                      {!editEnded && !editingPoll?.contentLocked && options.length > 2 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveOptionField(idx)}
-                          className="p-2 text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger rounded-lg hover:bg-circle-wash dark:hover:bg-circle-dark-hover"
-                          title={t.collab.removeOption}
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                  <label className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text shrink-0">
+                    {t.collab.pollDeadline}
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={deadline}
+                    disabled={editEnded}
+                    onClick={(e) => (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()}
+                    onChange={(e) => setDeadline(e.target.value)}
+                    className="min-w-0 max-w-full px-2.5 py-1.5 rounded-lg border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-xs outline-none focus:border-circle-primary [color-scheme:light] dark:[color-scheme:dark]"
+                  />
                 </div>
-
-                {!editEnded && !editingPoll?.contentLocked && options.length < 10 && (
-                  <button
-                    type="button"
-                    onClick={handleAddOptionField}
-                    className="mt-2 text-xs font-bold text-circle-sage dark:text-circle-dark-primary hover:underline flex items-center gap-1"
-                  >
-                    <Plus className="w-3 h-3" /> {t.collab.addOption}
-                  </button>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-circle-slate dark:text-circle-dark-muted mb-1.5">
-                  {t.collab.pollDeadline}
-                </label>
-                <input
-                  type="datetime-local"
-                  value={deadline}
-                  disabled={editEnded}
-                  onClick={(e) => (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()}
-                  onChange={(e) => setDeadline(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-xs outline-none focus:border-circle-primary [color-scheme:light] dark:[color-scheme:dark]"
-                />
-              </div>
-
-              {createError && (
-                <div className="flex items-center gap-1.5 rounded-xl bg-circle-danger/10 border border-circle-danger/20 px-3 py-2 text-xs text-circle-danger dark:text-circle-dark-danger">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>{createError}</span>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2.5 pt-3">
-                <button
-                  type="button"
-                  onClick={handleCloseCreateModal}
-                  className="px-4 h-9 text-xs sm:text-sm font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-black/[0.04] dark:hover:bg-white/[0.06] rounded-full transition-all active:scale-95 cursor-pointer"
-                >
-                  {t.common.cancel}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSaving || editEnded}
-                  className="px-5 h-9 text-xs sm:text-sm font-semibold bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-                >
-                  {pendingSharePoll ? t.collab.pollShareRetry : editingPoll ? t.common.save : isSaving ? t.collab.pollCreating : t.collab.createPoll}
-                </button>
               </div>
             </form>
+
+            {/* Footer */}
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline mt-3 shrink-0">
+              <button
+                type="button"
+                onClick={handleCloseCreateModal}
+                disabled={isSaving}
+                className="px-4 h-9 text-xs sm:text-sm font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-black/[0.04] dark:hover:bg-white/[0.06] rounded-full transition-all active:scale-95 cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="submit"
+                form="circle-poll-form"
+                disabled={isSaving || editEnded}
+                className="px-5 h-9 text-xs sm:text-sm font-semibold bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal rounded-full shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+              >
+                {pendingSharePoll ? t.collab.pollShareRetry : editingPoll ? t.common.save : isSaving ? t.collab.pollCreating : t.collab.createPoll}
+              </button>
+            </div>
           </div>
         </div>
       )}
       {votersPoll && (
-        <PollVotersModal poll={votersPoll} onClose={() => setVotersPoll(null)} />
+        <PollVotersModal key={votersPoll.id} poll={votersPoll} onClose={() => setVotersPollId(null)} />
       )}
     </div>
   );

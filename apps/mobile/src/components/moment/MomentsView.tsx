@@ -483,7 +483,7 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
             pipAnimatedStyle,
           ]}
         >
-          <RNImage source={{ uri: pipUrl }} style={styles.pipFloatingImage} resizeMode="cover" fadeDuration={0} onLoad={onImageLoad} />
+          <RNImage source={{ uri: pipUrl, cache: 'force-cache' }} style={styles.pipFloatingImage} resizeMode="cover" fadeDuration={0} onLoad={onImageLoad} />
           <View style={[styles.pipSwapOverlay, { backgroundColor: 'rgba(0,0,0,0.65)' }]} pointerEvents="none">
             <RefreshCw size={9} color={MOBILE_PALETTE.white} />
             <Text style={styles.pipBadgeText}>{useLanguageStore.getState().t?.moments?.tapToSwitchPip || ''}</Text>
@@ -634,7 +634,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
                 <MomentVideoPlayer uri={displayMain} style={styles.momentPhotoImage} surfaceType="textureView" />
               ) : (
                 <RNImage
-                  source={{ uri: displayMain }}
+                  source={{ uri: displayMain, cache: 'force-cache' }}
                   style={styles.momentPhotoImage}
                   resizeMode="cover"
                   fadeDuration={0}
@@ -848,6 +848,7 @@ interface MomentsViewProps {
   historyViewMode?: 'month' | 'map';
   onHistoryViewModeChange?: (mode: 'month' | 'map') => void;
   onHorizontalScrollLockChange?: (locked: boolean) => void;
+  targetMomentId?: { id: string; request: number } | null;
 }
 
 type MomentDraftPreview = {
@@ -881,6 +882,7 @@ export function MomentsView({
   historyViewMode: controlledHistoryViewMode,
   onHistoryViewModeChange,
   onHorizontalScrollLockChange,
+  targetMomentId,
 }: MomentsViewProps) {
   const onHorizontalScrollLockChangeRef = useRef(onHorizontalScrollLockChange);
   onHorizontalScrollLockChangeRef.current = onHorizontalScrollLockChange;
@@ -1831,6 +1833,8 @@ export function MomentsView({
     canUseNativeConcurrent &&
     !isCheckingDualSupport &&
     !isRetryingDual;
+  const shouldMountNativeDualRef = useRef(shouldMountNativeDual);
+  shouldMountNativeDualRef.current = shouldMountNativeDual;
 
   useEffect(() => {
     dualSessionIdRef.current += 1;
@@ -1866,26 +1870,25 @@ export function MomentsView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dualCameraReady.error, shouldMountNativeDual]);
 
-  const currentDualSessionId = dualSessionIdRef.current;
   const handleDualFrontReady = useCallback(() => {
-    if (dualSessionIdRef.current !== currentDualSessionId) return;
+    if (!shouldMountNativeDualRef.current) return;
     dualCameraReady.onFrontCameraReady();
-  }, [currentDualSessionId, dualCameraReady]);
+  }, [dualCameraReady]);
 
   const handleDualBackReady = useCallback(() => {
-    if (dualSessionIdRef.current !== currentDualSessionId) return;
+    if (!shouldMountNativeDualRef.current) return;
     dualCameraReady.onBackCameraReady();
-  }, [currentDualSessionId, dualCameraReady]);
+  }, [dualCameraReady]);
 
   const handleDualFrontError = useCallback((e: unknown) => {
-    if (dualSessionIdRef.current !== currentDualSessionId) return;
+    if (!shouldMountNativeDualRef.current) return;
     dualCameraReady.onFrontMountError(e);
-  }, [currentDualSessionId, dualCameraReady]);
+  }, [dualCameraReady]);
 
   const handleDualBackError = useCallback((e: unknown) => {
-    if (dualSessionIdRef.current !== currentDualSessionId) return;
+    if (!shouldMountNativeDualRef.current) return;
     dualCameraReady.onBackMountError(e);
-  }, [currentDualSessionId, dualCameraReady]);
+  }, [dualCameraReady]);
   const [isFeedFilterVisible, setIsFeedFilterVisible] = useState(false);
   const feedFilterVisibleRef = useRef(false);
   const updateFeedFilterVisibility = useCallback((visible: boolean) => {
@@ -2016,9 +2019,9 @@ export function MomentsView({
         setDualPipPhotoUrl(pair.pipUri);
         setCapturedMediaType('IMAGE');
       } else if (cameraRef.current) {
-        // Normal Mode: Chá»¥p báº±ng expo-camera
+        // Normal Mode: Chụp bằng expo-camera
         if (flashMode && cameraFacing === 'front') {
-          // Báº­t Screen Flash (sÃ¡ng mÃ n hÃ¬nh) 350ms Ä‘á»ƒ cáº£m biáº¿n thu sÃ¡ng máº·t
+          // Bật Screen Flash (sáng màn hình) 350ms để cảm biến thu sáng mặt
           setIsScreenFlashing(true);
           await new Promise((r) => setTimeout(r, 350));
         }
@@ -2467,6 +2470,22 @@ export function MomentsView({
     ];
   }, [quickCaptureOnly, filteredMoments, visibleDraft]);
 
+  useEffect(() => {
+    if (!targetMomentId?.id) return;
+    if (controlledHistoryActive && onHistoryActiveChange) {
+      onHistoryActiveChange(false);
+    }
+    const idx = feedItems.findIndex(
+      (item) => item.type === 'moment' && item.data?.id === targetMomentId.id,
+    );
+    if (idx < 0) return;
+    setCurrentPageIndex(idx);
+    const frame = requestAnimationFrame(() => {
+      flatListRef.current?.scrollToIndex({ index: idx, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [targetMomentId?.id, targetMomentId?.request, feedItems, controlledHistoryActive, onHistoryActiveChange]);
+
   // Active Moment / Photo Resolution for Action Menu (Há»— trá»£ nháº¥n giá»¯ áº£nh báº¥t ká»³ hoáº·c áº£nh trang hiá»‡n táº¡i)
   const currentFeedItem = feedItems[currentPageIndex] || feedItems[0];
   const getArtwork = (moment: MomentEntity | undefined) => {
@@ -2830,12 +2849,26 @@ export function MomentsView({
   const renderFeedItem = useCallback(
     ({ item }: { item: FeedItem; index: number }) => {
     if (item.type === 'camera') {
+      const isFrontVideoFlashArmed =
+        flashMode && cameraFacing === 'front' && captureMode === 'video' && !capturedPhotoUrl;
+      const isFrontVideoFlashActive =
+        flashMode && cameraFacing === 'front' && isRecordingVideo;
+
       return (
         <View style={[styles.pageContainer, { width: windowWidth, height: listHeight }]}>
+          {isFrontVideoFlashActive && (
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: MOBILE_PALETTE.white, zIndex: 0 },
+              ]}
+            />
+          )}
           <Animated.View
             style={[
               styles.cameraContent,
-              { transform: [{ translateY: keyboardShiftAnim }] },
+              { zIndex: 1, transform: [{ translateY: keyboardShiftAnim }] },
             ]}
           >
             {/* Replying Badge when user is replying to a moment */}
@@ -2976,7 +3009,7 @@ export function MomentsView({
                     <>
                       {cameraFacing === 'back' ? (
                         <>
-                          {/* Khung lá»›n chÃ­nh: Camera sau Live */}
+                          {/* Khung lớn chính: Camera sau Live */}
                           <DualCameraBackView
                             style={StyleSheet.absoluteFill}
                             lens={stableBackLens}
@@ -2986,7 +3019,7 @@ export function MomentsView({
                             onCameraReady={handleDualBackReady}
                             onMountError={handleDualBackError}
                           />
-                          {/* Khung PiP ná»•i vuÃ´ng: Camera trÆ°á»›c Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
+                          {/* Khung PiP nổi vuông: Camera trước Live, vuốt để chạy 4 góc, chạm để đổi camera */}
                           <Animated.View
                             {...pipSwipePanResponder.panHandlers}
                             style={[
@@ -3022,7 +3055,7 @@ export function MomentsView({
                         </>
                       ) : (
                         <>
-                          {/* Khung lá»›n chÃ­nh: Camera trÆ°á»›c Live */}
+                          {/* Khung lớn chính: Camera trước Live */}
                           <DualCameraFrontView
                             style={StyleSheet.absoluteFill}
                             mirror={true}
@@ -3077,7 +3110,7 @@ export function MomentsView({
                           facing={cameraFacing}
                           mirror={cameraFacing === 'front'}
                           flash={flashMode ? 'on' : 'off'}
-                          enableTorch={false}
+                          enableTorch={flashMode && cameraFacing === 'back' && (captureMode === 'video' || isRecordingVideo)}
                           zoom={cameraZoom}
                           autofocus="on"
                           videoStabilizationMode="off"
@@ -3114,7 +3147,7 @@ export function MomentsView({
                         />
                       </View>
 
-                      {/* In-viewfinder Screen Flash Whiteout */}
+                      {/* In-viewfinder Screen Flash Whiteout (Photo) & Front Video Fill-Light Ring */}
                       {isScreenFlashing && (
                         <View
                           pointerEvents="none"
@@ -3123,6 +3156,22 @@ export function MomentsView({
                             {
                               backgroundColor: MOBILE_PALETTE.white,
                               zIndex: 99,
+                            },
+                          ]}
+                        />
+                      )}
+                      {!isScreenFlashing && (isFrontVideoFlashActive || isFrontVideoFlashArmed) && (
+                        <View
+                          pointerEvents="none"
+                          style={[
+                            StyleSheet.absoluteFill,
+                            {
+                              borderRadius: styles.momentWindow.borderRadius,
+                              borderWidth: isFrontVideoFlashActive ? 8 : 3,
+                              borderColor: isFrontVideoFlashActive
+                                ? 'rgba(255,255,255,0.95)'
+                                : 'rgba(255,255,255,0.85)',
+                              zIndex: 98,
                             },
                           ]}
                         />
@@ -3197,7 +3246,7 @@ export function MomentsView({
                       )}
                     </TouchableOpacity>
 
-                    {/* NÃºt Zoom theo tiÃªu cá»±: Cam trÆ°á»›c dÆ°á»›i 1x lÃ  dáº¡ng khung (gÃ³c rá»™ng), tá»« 1x trá»Ÿ lÃªn ghi sá»‘ */}
+                    {/* Nút Zoom theo tiêu cự: Cam trước dưới 1x là dạng khung (góc rộng), từ 1x trở lên ghi số */}
                     <TouchableOpacity
                       activeOpacity={0.8}
                       onPress={handleToggleZoom}
@@ -3370,7 +3419,13 @@ export function MomentsView({
                           cx={SHUTTER_RING_SIZE / 2}
                           cy={SHUTTER_RING_SIZE / 2}
                           r={PROGRESS_RADIUS}
-                          stroke={isRecordingVideo ? 'rgba(255,255,255,0.45)' : colors.primary}
+                          stroke={
+                            isRecordingVideo
+                              ? isFrontVideoFlashActive || !isDark
+                                ? 'rgba(15,23,42,0.16)'
+                                : 'rgba(255,255,255,0.45)'
+                              : colors.primary
+                          }
                           strokeWidth={PROGRESS_STROKE_WIDTH}
                           fill="none"
                         />
@@ -4141,7 +4196,7 @@ export function MomentsView({
                   }]}>
                     {displayPhoto ? (
                       <RNImage
-                        source={{ uri: displayPhoto }}
+                        source={{ uri: displayPhoto, cache: 'force-cache' }}
                         style={styles.gridItemPhoto}
                         resizeMode="cover"
                         fadeDuration={0}
@@ -4163,7 +4218,7 @@ export function MomentsView({
                         ]}
                       >
                         <RNImage
-                          source={{ uri: displayPip }}
+                          source={{ uri: displayPip, cache: 'force-cache' }}
                           style={styles.gridItemPipPhoto}
                           resizeMode="cover"
                           fadeDuration={0}

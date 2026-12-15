@@ -44,7 +44,7 @@ export const PRESET_COLUMNS: ColumnPreset[] = [
   },
   {
     id: 'date',
-    type: 'date',
+    type: 'text',
     titleKey: 'tools.planning.presets.date',
     defaultTitle: 'Thời gian / Hạn chót',
     enTitle: 'Date / Deadline',

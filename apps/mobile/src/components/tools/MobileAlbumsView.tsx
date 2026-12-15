@@ -41,6 +41,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import {
   FolderOpen,
   Plus,
@@ -60,10 +61,6 @@ import {
   Search,
   Filter,
   Pencil,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   CheckSquare,
   MoreVertical,
   ScanSearch,
@@ -543,6 +540,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<{ completed: number; total: number } | null>(null);
   // Failed uploads stay bound to the album they were uploading to
   // (PR #259 review): retrying must never land photos in whichever
   // album is selected later.
@@ -623,8 +621,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [dateTo, setDateTo] = useState('');
   const [draftFrom, setDraftFrom] = useState('');
   const [draftTo, setDraftTo] = useState('');
-  const [activeDateField, setActiveDateField] = useState<'from' | 'to'>('from');
-  const [pickerMonth, setPickerMonth] = useState(() => new Date());
+  const [androidDatePickerTarget, setAndroidDatePickerTarget] = useState<{
+    scope: 'unified' | 'album';
+    field: 'from' | 'to';
+  } | null>(null);
 
   const [selectedFileType, setSelectedFileType] = useState<FileTypeFilter>('ALL');
   const [draftFileType, setDraftFileType] = useState<FileTypeFilter>('ALL');
@@ -708,8 +708,6 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [albumDateTo, setAlbumDateTo] = useState('');
   const [albumDraftFrom, setAlbumDraftFrom] = useState('');
   const [albumDraftTo, setAlbumDraftTo] = useState('');
-  const [albumActiveDateField, setAlbumActiveDateField] = useState<'from' | 'to'>('from');
-  const [albumPickerMonth, setAlbumPickerMonth] = useState(() => new Date());
 
   const hasActiveAlbumFilters = useMemo(() => {
     return selectedAlbumSenderId !== 'ALL' || Boolean(albumDateFrom) || Boolean(albumDateTo);
@@ -1219,6 +1217,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     const selected = mediaItems.filter((item) => hubSelection.has(item.id));
     if (!selected.length) return;
     setIsSavingHubPhotos(true);
+    setDownloadProgress({ completed: 0, total: selected.length });
     try {
       const permitted = await savePreviewPhotos(selected.map((item) => ({
         id: item.id,
@@ -1228,6 +1227,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         setHubSelection((remaining) => remaining && new Set(
           [...remaining].filter((id) => id !== photo.id),
         ));
+        setDownloadProgress((prev) => (prev ? { ...prev, completed: prev.completed + 1 } : null));
       });
       if (!permitted) {
         Alert.alert(t.collab.permissionDenied);
@@ -1239,6 +1239,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       showNotice(t.chat.fileLoadError, 'error');
     } finally {
       setIsSavingHubPhotos(false);
+      setDownloadProgress(null);
     }
   };
 
@@ -1372,7 +1373,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     setDraftFrom(dateFrom);
     setDraftTo(dateTo);
     setDraftFileType(selectedFileType);
-    setActiveDateField('from');
+    setAndroidDatePickerTarget(null);
     setUnifiedFilterTab(
       activeTab === 'files' && selectedFileType !== 'ALL'
         ? 'fileType'
@@ -1405,7 +1406,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     setDraftAlbumSenderId(selectedAlbumSenderId);
     setAlbumDraftFrom(albumDateFrom);
     setAlbumDraftTo(albumDateTo);
-    setAlbumActiveDateField('from');
+    setAndroidDatePickerTarget(null);
     setAlbumFilterTab(selectedAlbumSenderId !== 'ALL' ? 'sender' : 'date');
     setIsAlbumFilterModalOpen(true);
   };
@@ -1425,141 +1426,267 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     setAlbumDraftTo('');
   };
 
-  // Render Calendar Sub-component for Filter Modals
-  const renderSplitFilterHeader = (onClose: () => void, onReset: () => void) => (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingTop: 16,
-        paddingBottom: 12,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: colors.hairline,
-      }}
-    >
-      <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-        {t.common.filter || getUiExt(locale).filter}
+  const renderSenderFilterPane = (opts: {
+    searchQuery: string;
+    onChangeSearchQuery: (val: string) => void;
+    selectedSenderId: string;
+    onSelectSenderId: (id: string) => void;
+    senders: Array<{ id: string; name: string; avatarUrl?: string | null }>;
+  }) => (
+    <ScrollView showsVerticalScrollIndicator={false}>
+      <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
+        {t.collab.filterBySender}
       </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <TouchableOpacity onPress={onReset}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>
-            {t.collab.resetFilter || getUiExt(locale).reset}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <X size={18} color={colors.subtle} />
-        </TouchableOpacity>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: colors.canvas,
+          borderRadius: 10,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: colors.hairline,
+          paddingHorizontal: 8,
+          height: 34,
+          marginBottom: 8,
+          gap: 6,
+        }}
+      >
+        <Search size={13} color={colors.subtle} />
+        <TextInput
+          value={opts.searchQuery}
+          onChangeText={opts.onChangeSearchQuery}
+          placeholder={t.collab.searchSendersPlaceholder}
+          placeholderTextColor={colors.subtle}
+          style={{ flex: 1, fontSize: 12, color: colors.text, paddingVertical: 0 }}
+        />
       </View>
-    </View>
+      <TouchableOpacity
+        onPress={() => opts.onSelectSenderId('ALL')}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingVertical: 10,
+          paddingHorizontal: 4,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.hairline,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: opts.selectedSenderId === 'ALL' ? '700' : '500',
+            color: opts.selectedSenderId === 'ALL' ? colors.primary : colors.text,
+          }}
+        >
+          {t.collab.filterAllSenders}
+        </Text>
+        {opts.selectedSenderId === 'ALL' && <Check size={16} color={colors.primary} />}
+      </TouchableOpacity>
+      {opts.senders
+        .filter((s) => s.name.toLowerCase().includes(opts.searchQuery.trim().toLowerCase()))
+        .map((sender) => {
+          const isSelected = opts.selectedSenderId === sender.id;
+          return (
+            <TouchableOpacity
+              key={sender.id}
+              onPress={() => opts.onSelectSenderId(sender.id)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingVertical: 10,
+                paddingHorizontal: 4,
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: colors.hairline,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Avatar name={sender.name} src={sender.avatarUrl} size={26} />
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: isSelected ? '700' : '500',
+                    color: isSelected ? colors.primary : colors.text,
+                    flex: 1,
+                  }}
+                  numberOfLines={1}
+                >
+                  {sender.name}
+                </Text>
+              </View>
+              {isSelected && <Check size={16} color={colors.primary} />}
+            </TouchableOpacity>
+          );
+        })}
+    </ScrollView>
   );
 
-  const renderSplitFilterSidebar = <TKey extends string>(
-    tabs: { key: TKey; label: string; icon: React.ComponentType<{ size?: number; color?: string }>; hasFilter: boolean }[],
-    activeKey: TKey,
-    onSelect: (key: TKey) => void,
-  ) => (
-    <View
-      style={{
-        width: 105,
-        backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : colors.canvas,
-        borderRightWidth: StyleSheet.hairlineWidth,
-        borderRightColor: colors.hairline,
-        paddingVertical: 8,
-      }}
+  const renderSplitFilterShell = (opts: {
+    onClose: () => void;
+    onReset: () => void;
+    onApply: () => void;
+    tabs: Array<{ key: string; label: string; icon: any; hasFilter: boolean }>;
+    activeTabKey: string;
+    onSelectTab: (key: any) => void;
+    body: any;
+  }) => (
+    <TouchableOpacity
+      activeOpacity={1}
+      onPress={opts.onClose}
+      style={styles.filterModalBackdrop}
     >
-      {tabs.map((tab) => {
-        const isActive = activeKey === tab.key;
-        const IconComp = tab.icon;
-        return (
-          <TouchableOpacity
-            key={tab.key}
-            onPress={() => onSelect(tab.key)}
-            activeOpacity={0.7}
+      <TouchableOpacity
+        activeOpacity={1}
+        onPress={(e) => e.stopPropagation()}
+        style={[
+          styles.filterModalContent,
+          {
+            backgroundColor: colors.surface,
+            padding: 0,
+            paddingBottom: Math.max(insets.bottom + 8, 16),
+            maxHeight: '90%',
+          },
+        ]}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingTop: 16,
+            paddingBottom: 12,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.hairline,
+          }}
+        >
+          <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
+            {t.common.filter || (getUiExt(locale).filter)}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <TouchableOpacity onPress={opts.onReset}>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>
+                {t.collab.resetFilter || (getUiExt(locale).reset)}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={opts.onClose}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <X size={18} color={colors.subtle} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', minHeight: 330, maxHeight: 420 }}>
+          <View
             style={{
-              paddingVertical: 14,
-              paddingHorizontal: 10,
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: isActive ? colors.surface : 'transparent',
-              borderLeftWidth: 3,
-              borderLeftColor: isActive ? colors.primary : 'transparent',
-              gap: 7,
+              width: 105,
+              backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : colors.canvas,
+              borderRightWidth: StyleSheet.hairlineWidth,
+              borderRightColor: colors.hairline,
+              paddingVertical: 8,
             }}
           >
-            <IconComp size={15} color={isActive ? colors.primary : colors.subtle} />
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: isActive ? '700' : '500',
-                color: isActive ? colors.primary : colors.text,
-                flex: 1,
-              }}
-              numberOfLines={1}
-            >
-              {tab.label}
+            {opts.tabs.map((tab) => {
+              const isActive = opts.activeTabKey === tab.key;
+              const IconComp = tab.icon;
+              return (
+                <TouchableOpacity
+                  key={tab.key}
+                  onPress={() => opts.onSelectTab(tab.key)}
+                  activeOpacity={0.7}
+                  style={{
+                    paddingVertical: 14,
+                    paddingHorizontal: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: isActive ? colors.surface : 'transparent',
+                    borderLeftWidth: 3,
+                    borderLeftColor: isActive ? colors.primary : 'transparent',
+                    gap: 7,
+                  }}
+                >
+                  <IconComp size={15} color={isActive ? colors.primary : colors.subtle} />
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: isActive ? '700' : '500',
+                      color: isActive ? colors.primary : colors.text,
+                      flex: 1,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {tab.label}
+                  </Text>
+                  {tab.hasFilter && (
+                    <View
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: 3,
+                        backgroundColor: colors.primary,
+                      }}
+                    />
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 10 }}>
+            {opts.body}
+          </View>
+        </View>
+
+        <View
+          style={{
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: colors.hairline,
+          }}
+        >
+          <TouchableOpacity
+            style={[styles.applyFilterBtn, { backgroundColor: colors.primary, marginTop: 0 }]}
+            onPress={opts.onApply}
+          >
+            <Text style={[styles.applyFilterText, { color: colors.onPrimary }]}>
+              {t.collab.applyFilter || (getUiExt(locale).apply)}
             </Text>
-            {tab.hasFilter && (
-              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary }} />
-            )}
           </TouchableOpacity>
-        );
-      })}
-    </View>
+        </View>
+      </TouchableOpacity>
+    </TouchableOpacity>
   );
 
-  const renderSenderSearchInput = (value: string, onChange: (text: string) => void) => (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: colors.canvas,
-        borderRadius: 10,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.hairline,
-        paddingHorizontal: 8,
-        height: 34,
-        marginBottom: 8,
-        gap: 6,
-      }}
-    >
-      <Search size={13} color={colors.subtle} />
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={t.collab.searchSendersPlaceholder}
-        placeholderTextColor={colors.subtle}
-        style={{ flex: 1, fontSize: 12, color: colors.text, paddingVertical: 0 }}
-      />
-    </View>
-  );
-
+  // Render Date Range Picker using @react-native-community/datetimepicker (display="compact" on iOS)
   const renderCalendarPicker = (
     dFrom: string,
     setDFrom: (s: string) => void,
     dTo: string,
     setDTo: (s: string) => void,
-    actField: 'from' | 'to',
-    setActField: (f: 'from' | 'to') => void,
-    pMonth: Date,
-    setPMonth: React.Dispatch<React.SetStateAction<Date>>,
+    scope: 'unified' | 'album',
   ) => {
-    const year = pMonth.getFullYear();
-    const month = pMonth.getMonth(); // 0-11
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    let firstDayIndex = new Date(year, month, 1).getDay() - 1;
-    if (firstDayIndex < 0) firstDayIndex = 6;
+    const parseDayKey = (dayKey: string): Date => {
+      if (!dayKey) return new Date();
+      const parts = dayKey.split('-').map(Number);
+      if (parts.length === 3 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1]) && !Number.isNaN(parts[2])) {
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+      return new Date();
+    };
 
-    const weekdays = locale === 'vi'
-      ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-      : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+    const toDayKey = (d: Date): string =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-    const handleSelectDay = (day: number) => {
-      const dayKey = `${year}-${pad(month + 1)}-${pad(day)}`;
-      if (actField === 'from') {
+    const applyPickedDate = (field: 'from' | 'to', selected: Date) => {
+      const dayKey = toDayKey(selected);
+      if (field === 'from') {
         setDFrom(dayKey);
-        setActField('to');
+        if (dTo && dayKey > dTo) {
+          setDTo('');
+        }
       } else {
         if (dFrom && dayKey < dFrom) {
           setDFrom(dayKey);
@@ -1570,188 +1697,137 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       }
     };
 
-    return (
-      <View style={{ marginTop: 2 }}>
-        {/* From / To Date Selection Tabs */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setActField('from')}
-            style={[
-              {
-                flex: 1,
-                paddingVertical: 6,
-                paddingHorizontal: 6,
-                borderRadius: 8,
-                borderWidth: 1,
-                alignItems: 'center',
-              },
-              actField === 'from'
-                ? { borderColor: colors.primary, backgroundColor: isDark ? 'rgba(13,148,136,0.18)' : 'rgba(13,148,136,0.08)' }
-                : { borderColor: colors.hairline, backgroundColor: colors.canvas },
-            ]}
-          >
-            <Text style={{ fontSize: 10, color: colors.subtle, fontWeight: '600' }}>
-              {t.collab.filterDateFrom}:
-            </Text>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: dFrom ? colors.text : colors.subtle }} numberOfLines={1}>
-              {dFrom ? formatShortDate(dFrom) : '--/--/----'}
-            </Text>
-          </TouchableOpacity>
+    const renderFieldRow = (
+      field: 'from' | 'to',
+      label: string,
+      valueStr: string,
+      setValueStr: (s: string) => void,
+    ) => {
+      const minimumDate = field === 'to' && dFrom ? parseDayKey(dFrom) : undefined;
+      const maximumDate = field === 'from' && dTo ? parseDayKey(dTo) : undefined;
 
-          <Text style={{ fontSize: 11, color: colors.subtle, fontWeight: '700' }}>—</Text>
+      return (
+        <View
+          style={{
+            paddingVertical: 10,
+            paddingHorizontal: 10,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: colors.hairline,
+            backgroundColor: colors.canvas,
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.subtle }}>{label}</Text>
+            {Boolean(valueStr) && (
+              <TouchableOpacity
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setValueStr('');
+                }}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <X size={14} color={colors.subtle} />
+              </TouchableOpacity>
+            )}
+          </View>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setActField('to')}
-            style={[
-              {
-                flex: 1,
-                paddingVertical: 6,
-                paddingHorizontal: 6,
+          {Platform.OS === 'ios' && valueStr ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <DateTimePicker
+                value={parseDayKey(valueStr)}
+                mode="date"
+                display="compact"
+                minimumDate={minimumDate}
+                maximumDate={maximumDate}
+                accentColor={colors.primary}
+                themeVariant={isDark ? 'dark' : 'light'}
+                locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                onChange={(event: DateTimePickerEvent, selected?: Date) => {
+                  if (event.type === 'set' && selected) {
+                    void Haptics.selectionAsync();
+                    applyPickedDate(field, selected);
+                  }
+                }}
+              />
+            </View>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                if (Platform.OS === 'ios') {
+                  const defaultDate = field === 'to' && dFrom ? parseDayKey(dFrom) : new Date();
+                  applyPickedDate(field, defaultDate);
+                  return;
+                }
+                setAndroidDatePickerTarget({ scope, field });
+              }}
+              style={{
+                paddingVertical: 7,
+                paddingHorizontal: 10,
                 borderRadius: 8,
-                borderWidth: 1,
-                alignItems: 'center',
-              },
-              actField === 'to'
-                ? { borderColor: colors.primary, backgroundColor: isDark ? 'rgba(13,148,136,0.18)' : 'rgba(13,148,136,0.08)' }
-                : { borderColor: colors.hairline, backgroundColor: colors.canvas },
-            ]}
-          >
-            <Text style={{ fontSize: 10, color: colors.subtle, fontWeight: '600' }}>
-              {t.collab.filterDateTo}:
-            </Text>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: dTo ? colors.text : colors.subtle }} numberOfLines={1}>
-              {dTo ? formatShortDate(dTo) : '--/--/----'}
-            </Text>
-          </TouchableOpacity>
+                backgroundColor: colors.wash,
+                alignSelf: 'flex-start',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: '600',
+                  color: valueStr ? colors.text : colors.subtle,
+                }}
+              >
+                {valueStr ? formatShortDate(valueStr) : '--/--/----'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
+      );
+    };
+
+    const androidTarget =
+      Platform.OS === 'android' && androidDatePickerTarget?.scope === scope
+        ? androidDatePickerTarget.field
+        : null;
+
+    return (
+      <View style={{ marginTop: 2, gap: 10 }}>
+        {renderFieldRow('from', t.collab.filterDateFrom, dFrom, setDFrom)}
+        {renderFieldRow('to', t.collab.filterDateTo, dTo, setDTo)}
 
         {(dFrom || dTo) ? (
           <TouchableOpacity
             onPress={() => {
+              void Haptics.selectionAsync();
               setDFrom('');
               setDTo('');
-              setActField('from');
             }}
-            style={{ alignSelf: 'flex-end', marginBottom: 6 }}
+            style={{ alignSelf: 'flex-end', marginTop: 2 }}
           >
-            <Text style={{ fontSize: 11, color: colors.danger, fontWeight: '600' }}>
-              {t.common.clear || (getUiExt(locale).clearDate)}
+            <Text style={{ fontSize: 12, color: colors.danger, fontWeight: '600' }}>
+              {t.common.clear || getUiExt(locale).clearDate}
             </Text>
           </TouchableOpacity>
         ) : null}
 
-        {/* Month & Year Navigation (hỗ trợ chuyển tháng và chuyển năm nhanh) */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, paddingHorizontal: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            <TouchableOpacity
-              onPress={() => setPMonth((p) => new Date(p.getFullYear() - 1, p.getMonth(), 1))}
-              style={{ padding: 4, borderRadius: 6, backgroundColor: colors.wash }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityLabel="-1 year"
-            >
-              <ChevronsLeft size={14} color={colors.text} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setPMonth((p) => new Date(p.getFullYear(), p.getMonth() - 1, 1))}
-              style={{ padding: 4, borderRadius: 6, backgroundColor: colors.wash }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityLabel="-1 month"
-            >
-              <ChevronLeft size={14} color={colors.text} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
-            {locale === 'vi' ? `Tháng ${pad(month + 1)}, ${year}` : `Month ${pad(month + 1)}, ${year}`}
-          </Text>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            <TouchableOpacity
-              onPress={() => setPMonth((p) => new Date(p.getFullYear(), p.getMonth() + 1, 1))}
-              style={{ padding: 4, borderRadius: 6, backgroundColor: colors.wash }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityLabel="+1 month"
-            >
-              <ChevronRight size={14} color={colors.text} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setPMonth((p) => new Date(p.getFullYear() + 1, p.getMonth(), 1))}
-              style={{ padding: 4, borderRadius: 6, backgroundColor: colors.wash }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityLabel="+1 year"
-            >
-              <ChevronsRight size={14} color={colors.text} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Weekdays Row */}
-        <View style={{ flexDirection: 'row', width: '100%', marginBottom: 4 }}>
-          {weekdays.map((w) => (
-            <View key={w} style={{ width: '14.28%', alignItems: 'center' }}>
-              <Text style={{ fontSize: 10, fontWeight: '700', color: colors.subtle }}>{w}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Days Grid */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: '100%' }}>
-          {Array.from({ length: firstDayIndex }).map((_, i) => (
-            <View key={`blank-${i}`} style={{ width: '14.28%', height: 28 }} />
-          ))}
-          {Array.from({ length: daysInMonth }).map((_, i) => {
-            const day = i + 1;
-            const dayKey = `${year}-${pad(month + 1)}-${pad(day)}`;
-            const isFrom = dayKey === dFrom;
-            const isTo = dayKey === dTo;
-            const isSelected = isFrom || isTo;
-            const isInRange = Boolean(dFrom && dTo && dayKey > dFrom && dayKey < dTo);
-
-            return (
-              <TouchableOpacity
-                key={dayKey}
-                activeOpacity={0.7}
-                onPress={() => handleSelectDay(day)}
-                style={{
-                  width: '14.28%',
-                  height: 28,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <View
-                  style={[
-                    {
-                      width: 24,
-                      height: 24,
-                      borderRadius: 12,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    },
-                    isSelected && { backgroundColor: colors.primary },
-                    isInRange && {
-                      backgroundColor: isDark ? 'rgba(13,148,136,0.25)' : 'rgba(13,148,136,0.15)',
-                      borderRadius: 0,
-                      width: '100%',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      { fontSize: 11, fontWeight: '600', color: colors.text },
-                      isSelected && { color: colors.onPrimary, fontWeight: '700' },
-                      isInRange && { color: colors.primary, fontWeight: '700' },
-                    ]}
-                  >
-                    {day}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        {androidTarget && (
+          <DateTimePicker
+            value={parseDayKey(androidTarget === 'from' ? dFrom : dTo)}
+            mode="date"
+            display="default"
+            minimumDate={androidTarget === 'to' && dFrom ? parseDayKey(dFrom) : undefined}
+            maximumDate={androidTarget === 'from' && dTo ? parseDayKey(dTo) : undefined}
+            onChange={(event: DateTimePickerEvent, selected?: Date) => {
+              setAndroidDatePickerTarget(null);
+              if (event.type === 'set' && selected) {
+                void Haptics.selectionAsync();
+                applyPickedDate(androidTarget, selected);
+              }
+            }}
+          />
+        )}
       </View>
     );
   };
@@ -1854,6 +1930,23 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             <ActivityIndicator size="small" color={colors.primary} />
             <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
               {`${t.common.uploading} (${uploadProgress.completed}/${uploadProgress.total})`}
+            </Text>
+          </View>
+        )}
+        {downloadProgress && (
+          <View
+            style={[
+              styles.inlineConfirmCard,
+              {
+                top: topHeaderTop + (uploadProgress ? 96 : 48),
+                backgroundColor: colors.surface,
+                borderColor: colors.hairline,
+              },
+            ]}
+          >
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
+              {`${t.collab.savePhotosAction} (${downloadProgress.completed}/${downloadProgress.total})`}
             </Text>
           </View>
         )}
@@ -2170,162 +2263,54 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           animationType="fade"
           onRequestClose={() => setIsAlbumFilterModalOpen(false)}
         >
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={() => setIsAlbumFilterModalOpen(false)}
-            style={styles.filterModalBackdrop}
-          >
-            <TouchableOpacity
-              activeOpacity={1}
-              onPress={(e) => e.stopPropagation()}
-              style={[
-                styles.filterModalContent,
-                {
-                  backgroundColor: colors.surface,
-                  padding: 0,
-                  paddingBottom: Math.max(insets.bottom + 8, 16),
-                  maxHeight: '90%',
-                },
-              ]}
-            >
-              {renderSplitFilterHeader(() => setIsAlbumFilterModalOpen(false), handleResetAlbumFilters)}
-
-              {/* Split Body */}
-              <View style={{ flexDirection: 'row', minHeight: 330, maxHeight: 420 }}>
-                {renderSplitFilterSidebar(
-                  [
-                    {
-                      key: 'date' as const,
-                      label: t.collab.filterDateBtn || getUiExt(locale).dateSent,
-                      icon: Calendar,
-                      hasFilter: Boolean(albumDraftFrom || albumDraftTo),
-                    },
-                    {
-                      key: 'sender' as const,
-                      label: t.collab.filterBySender || getUiExt(locale).sender,
-                      icon: User,
-                      hasFilter: draftAlbumSenderId !== 'ALL',
-                    },
-                  ],
-                  albumFilterTab,
-                  setAlbumFilterTab,
+          {renderSplitFilterShell({
+            onClose: () => setIsAlbumFilterModalOpen(false),
+            onReset: handleResetAlbumFilters,
+            onApply: handleApplyAlbumFilters,
+            activeTabKey: albumFilterTab,
+            onSelectTab: setAlbumFilterTab,
+            tabs: [
+              {
+                key: 'date',
+                label: t.collab.filterDateBtn || (getUiExt(locale).dateSent),
+                icon: Calendar,
+                hasFilter: Boolean(albumDraftFrom || albumDraftTo),
+              },
+              {
+                key: 'sender',
+                label: t.collab.filterBySender || (getUiExt(locale).sender),
+                icon: User,
+                hasFilter: draftAlbumSenderId !== 'ALL',
+              },
+            ],
+            body: (
+              <>
+                {albumFilterTab === 'date' && (
+                  <ScrollView showsVerticalScrollIndicator={false}>
+                    <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
+                      {t.collab.filterDateBtn}
+                    </Text>
+                    {renderCalendarPicker(
+                      albumDraftFrom,
+                      setAlbumDraftFrom,
+                      albumDraftTo,
+                      setAlbumDraftTo,
+                      'album',
+                    )}
+                  </ScrollView>
                 )}
 
-                {/* Right Content Pane */}
-                <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 10 }}>
-                  {albumFilterTab === 'date' && (
-                    <ScrollView showsVerticalScrollIndicator={false}>
-                      <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
-                        {t.collab.filterDateBtn}
-                      </Text>
-                      {renderCalendarPicker(
-                        albumDraftFrom,
-                        setAlbumDraftFrom,
-                        albumDraftTo,
-                        setAlbumDraftTo,
-                        albumActiveDateField,
-                        setAlbumActiveDateField,
-                        albumPickerMonth,
-                        setAlbumPickerMonth,
-                      )}
-                    </ScrollView>
-                  )}
-
-                  {albumFilterTab === 'sender' && (
-                    <ScrollView showsVerticalScrollIndicator={false}>
-                      <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
-                        {t.collab.filterBySender}
-                      </Text>
-
-                      {renderSenderSearchInput(albumSenderSearchQuery, setAlbumSenderSearchQuery)}
-
-                      {/* ALL Option */}
-                      <TouchableOpacity
-                        onPress={() => setDraftAlbumSenderId('ALL')}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          paddingVertical: 10,
-                          paddingHorizontal: 4,
-                          borderBottomWidth: StyleSheet.hairlineWidth,
-                          borderBottomColor: colors.hairline,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 13,
-                            fontWeight: draftAlbumSenderId === 'ALL' ? '700' : '500',
-                            color: draftAlbumSenderId === 'ALL' ? colors.primary : colors.text,
-                          }}
-                        >
-                          {t.collab.filterAllSenders}
-                        </Text>
-                        {draftAlbumSenderId === 'ALL' && <Check size={16} color={colors.primary} />}
-                      </TouchableOpacity>
-
-                      {/* Sender list */}
-                      {albumSenders
-                        .filter((s) => s.name.toLowerCase().includes(albumSenderSearchQuery.trim().toLowerCase()))
-                        .map((sender) => {
-                          const isSelected = draftAlbumSenderId === sender.id;
-                          return (
-                            <TouchableOpacity
-                              key={sender.id}
-                              onPress={() => setDraftAlbumSenderId(sender.id)}
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                paddingVertical: 10,
-                                paddingHorizontal: 4,
-                                borderBottomWidth: StyleSheet.hairlineWidth,
-                                borderBottomColor: colors.hairline,
-                              }}
-                            >
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                                <Avatar name={sender.name} src={sender.avatarUrl} size={26} />
-                                <Text
-                                  style={{
-                                    fontSize: 13,
-                                    fontWeight: isSelected ? '700' : '500',
-                                    color: isSelected ? colors.primary : colors.text,
-                                    flex: 1,
-                                  }}
-                                  numberOfLines={1}
-                                >
-                                  {sender.name}
-                                </Text>
-                              </View>
-                              {isSelected && <Check size={16} color={colors.primary} />}
-                            </TouchableOpacity>
-                          );
-                        })}
-                    </ScrollView>
-                  )}
-                </View>
-              </View>
-
-              {/* Footer Apply Button */}
-              <View
-                style={{
-                  paddingHorizontal: 16,
-                  paddingTop: 12,
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                  borderTopColor: colors.hairline,
-                }}
-              >
-                <TouchableOpacity
-                  style={[styles.applyFilterBtn, { backgroundColor: colors.primary, marginTop: 0 }]}
-                  onPress={handleApplyAlbumFilters}
-                >
-                  <Text style={[styles.applyFilterText, { color: colors.onPrimary }]}>
-                    {t.collab.applyFilter || (getUiExt(locale).apply)}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </TouchableOpacity>
-          </TouchableOpacity>
+                {albumFilterTab === 'sender' &&
+                  renderSenderFilterPane({
+                    searchQuery: albumSenderSearchQuery,
+                    onChangeSearchQuery: setAlbumSenderSearchQuery,
+                    selectedSenderId: draftAlbumSenderId,
+                    onSelectSenderId: setDraftAlbumSenderId,
+                    senders: albumSenders,
+                  })}
+              </>
+            ),
+          })}
         </Modal>
 
         {selectedPhoto && (
@@ -2772,6 +2757,10 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           <FlatList<HubListItem>
             key={activeTab}
             showsVerticalScrollIndicator={false}
+            initialNumToRender={10}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            removeClippedSubviews={Platform.OS !== 'web'}
             contentContainerStyle={[
               styles.scrollContent,
               {
@@ -2910,223 +2899,109 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         animationType="fade"
         onRequestClose={() => setIsUnifiedFilterModalOpen(false)}
       >
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setIsUnifiedFilterModalOpen(false)}
-          style={styles.filterModalBackdrop}
-        >
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={(e) => e.stopPropagation()}
-            style={[
-              styles.filterModalContent,
-              {
-                backgroundColor: colors.surface,
-                padding: 0,
-                paddingBottom: Math.max(insets.bottom + 8, 16),
-                maxHeight: '90%',
-              },
-            ]}
-          >
-            {renderSplitFilterHeader(() => setIsUnifiedFilterModalOpen(false), handleResetUnifiedFilters)}
-
-            {/* Split Body */}
-            <View style={{ flexDirection: 'row', minHeight: 330, maxHeight: 420 }}>
-              {renderSplitFilterSidebar(
-                [
+        {renderSplitFilterShell({
+          onClose: () => setIsUnifiedFilterModalOpen(false),
+          onReset: handleResetUnifiedFilters,
+          onApply: handleApplyUnifiedFilters,
+          activeTabKey: unifiedFilterTab,
+          onSelectTab: setUnifiedFilterTab,
+          tabs: [
+            {
+              key: 'date',
+              label: t.collab.filterDateBtn || (getUiExt(locale).dateSent),
+              icon: Calendar,
+              hasFilter: Boolean(draftFrom || draftTo),
+            },
+            {
+              key: 'sender',
+              label: t.collab.filterBySender || (getUiExt(locale).sender),
+              icon: User,
+              hasFilter: draftSenderId !== 'ALL',
+            },
+            ...(activeTab === 'files'
+              ? [
                   {
-                    key: 'date' as const,
-                    label: t.collab.filterDateBtn || getUiExt(locale).dateSent,
-                    icon: Calendar,
-                    hasFilter: Boolean(draftFrom || draftTo),
+                    key: 'fileType',
+                    label: t.collab.filterFileType || (getUiExt(locale).fileType),
+                    icon: FileText,
+                    hasFilter: draftFileType !== 'ALL',
                   },
-                  {
-                    key: 'sender' as const,
-                    label: t.collab.filterBySender || getUiExt(locale).sender,
-                    icon: User,
-                    hasFilter: draftSenderId !== 'ALL',
-                  },
-                  ...(activeTab === 'files'
-                    ? [
-                        {
-                          key: 'fileType' as const,
-                          label: t.collab.filterFileType || getUiExt(locale).fileType,
-                          icon: FileText,
-                          hasFilter: draftFileType !== 'ALL',
-                        },
-                      ]
-                    : []),
-                ],
-                unifiedFilterTab,
-                setUnifiedFilterTab,
+                ]
+              : []),
+          ],
+          body: (
+            <>
+              {unifiedFilterTab === 'date' && (
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
+                    {t.collab.filterDateBtn}
+                  </Text>
+                  {renderCalendarPicker(draftFrom, setDraftFrom, draftTo, setDraftTo, 'unified')}
+                </ScrollView>
               )}
 
-              {/* Right Content Pane */}
-              <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 10 }}>
-                {unifiedFilterTab === 'date' && (
-                  <ScrollView showsVerticalScrollIndicator={false}>
-                    <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
-                      {t.collab.filterDateBtn}
-                    </Text>
-                    {renderCalendarPicker(
-                      draftFrom,
-                      setDraftFrom,
-                      draftTo,
-                      setDraftTo,
-                      activeDateField,
-                      setActiveDateField,
-                      pickerMonth,
-                      setPickerMonth,
-                    )}
-                  </ScrollView>
-                )}
+              {unifiedFilterTab === 'sender' &&
+                renderSenderFilterPane({
+                  searchQuery: senderSearchQuery,
+                  onChangeSearchQuery: setSenderSearchQuery,
+                  selectedSenderId: draftSenderId,
+                  onSelectSenderId: setDraftSenderId,
+                  senders: uniqueSenders,
+                })}
 
-                {unifiedFilterTab === 'sender' && (
-                  <ScrollView showsVerticalScrollIndicator={false}>
-                    <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
-                      {t.collab.filterBySender}
-                    </Text>
-
-                    {renderSenderSearchInput(senderSearchQuery, setSenderSearchQuery)}
-
-                    {/* ALL Option */}
-                    <TouchableOpacity
-                      onPress={() => setDraftSenderId('ALL')}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        paddingVertical: 10,
-                        paddingHorizontal: 4,
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                        borderBottomColor: colors.hairline,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: draftSenderId === 'ALL' ? '700' : '500',
-                          color: draftSenderId === 'ALL' ? colors.primary : colors.text,
-                        }}
-                      >
-                        {t.collab.filterAllSenders}
-                      </Text>
-                      {draftSenderId === 'ALL' && <Check size={16} color={colors.primary} />}
-                    </TouchableOpacity>
-
-                    {/* Sender list */}
-                    {uniqueSenders
-                      .filter((s) => s.name.toLowerCase().includes(senderSearchQuery.trim().toLowerCase()))
-                      .map((sender) => {
-                        const isSelected = draftSenderId === sender.id;
-                        return (
-                          <TouchableOpacity
-                            key={sender.id}
-                            onPress={() => setDraftSenderId(sender.id)}
+              {unifiedFilterTab === 'fileType' && activeTab === 'files' && (
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
+                    {t.collab.filterFileType}
+                  </Text>
+                  <View style={{ gap: 4 }}>
+                    {[
+                      { key: 'ALL', label: t.collab.filterAllTypes },
+                      { key: 'PDF', label: t.collab.fileTypePdf },
+                      { key: 'WORD', label: t.collab.fileTypeWord },
+                      { key: 'EXCEL', label: t.collab.fileTypeExcel },
+                      { key: 'CANVA', label: t.collab.fileTypeCanva },
+                      { key: 'ARCHIVES', label: t.collab.fileTypeArchives },
+                      { key: 'OTHER', label: t.collab.fileTypeOther },
+                    ].map((ft) => {
+                      const isSelected = draftFileType === ft.key;
+                      return (
+                        <TouchableOpacity
+                          key={ft.key}
+                          onPress={() => setDraftFileType(ft.key as any)}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            paddingVertical: 11,
+                            paddingHorizontal: 10,
+                            borderRadius: 8,
+                            backgroundColor: isSelected
+                              ? isDark
+                                ? 'rgba(13,148,136,0.15)'
+                                : 'rgba(13,148,136,0.08)'
+                              : 'transparent',
+                          }}
+                        >
+                          <Text
                             style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              paddingVertical: 10,
-                              paddingHorizontal: 4,
-                              borderBottomWidth: StyleSheet.hairlineWidth,
-                              borderBottomColor: colors.hairline,
+                              fontSize: 13,
+                              fontWeight: isSelected ? '700' : '500',
+                              color: isSelected ? colors.primary : colors.text,
                             }}
                           >
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                              <Avatar name={sender.name} src={sender.avatarUrl} size={26} />
-                              <Text
-                                style={{
-                                  fontSize: 13,
-                                  fontWeight: isSelected ? '700' : '500',
-                                  color: isSelected ? colors.primary : colors.text,
-                                  flex: 1,
-                                }}
-                                numberOfLines={1}
-                              >
-                                {sender.name}
-                              </Text>
-                            </View>
-                            {isSelected && <Check size={16} color={colors.primary} />}
-                          </TouchableOpacity>
-                        );
-                      })}
-                  </ScrollView>
-                )}
-
-                {unifiedFilterTab === 'fileType' && activeTab === 'files' && (
-                  <ScrollView showsVerticalScrollIndicator={false}>
-                    <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
-                      {t.collab.filterFileType}
-                    </Text>
-                    <View style={{ gap: 4 }}>
-                      {[
-                        { key: 'ALL', label: t.collab.filterAllTypes },
-                        { key: 'PDF', label: t.collab.fileTypePdf },
-                        { key: 'WORD', label: t.collab.fileTypeWord },
-                        { key: 'EXCEL', label: t.collab.fileTypeExcel },
-                        { key: 'CANVA', label: t.collab.fileTypeCanva },
-                        { key: 'ARCHIVES', label: t.collab.fileTypeArchives },
-                        { key: 'OTHER', label: t.collab.fileTypeOther },
-                      ].map((ft) => {
-                        const isSelected = draftFileType === ft.key;
-                        return (
-                          <TouchableOpacity
-                            key={ft.key}
-                            onPress={() => setDraftFileType(ft.key as any)}
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              paddingVertical: 10,
-                              paddingHorizontal: 8,
-                              borderRadius: 8,
-                              backgroundColor: isSelected
-                                ? isDark
-                                  ? 'rgba(13,148,136,0.15)'
-                                  : 'rgba(13,148,136,0.08)'
-                                : 'transparent',
-                            }}
-                          >
-                            <Text
-                              style={{
-                                fontSize: 13,
-                                fontWeight: isSelected ? '700' : '500',
-                                color: isSelected ? colors.primary : colors.text,
-                              }}
-                            >
-                              {ft.label}
-                            </Text>
-                            {isSelected && <Check size={16} color={colors.primary} />}
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
-                )}
-              </View>
-            </View>
-
-            {/* Footer Apply Button */}
-            <View
-              style={{
-                paddingHorizontal: 16,
-                paddingTop: 12,
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: colors.hairline,
-              }}
-            >
-              <TouchableOpacity
-                style={[styles.applyFilterBtn, { backgroundColor: colors.primary, marginTop: 0 }]}
-                onPress={handleApplyUnifiedFilters}
-              >
-                <Text style={[styles.applyFilterText, { color: colors.onPrimary }]}>
-                  {t.collab.applyFilter || (getUiExt(locale).apply)}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
+                            {ft.label}
+                          </Text>
+                          {isSelected && <Check size={16} color={colors.primary} />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+              )}
+            </>
+          ),
+        })}
       </Modal>
 
       {/* Create Album Modal (reuses MobileUtilitySheetModal for Create Event fade+slide animation) */}

@@ -1340,7 +1340,14 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
               isCancelled: false,
               createdAt: new Date('2026-12-07T00:00:00.000Z'),
               creator: null,
-              rsvps: [],
+              rsvps: [
+                {
+                  id: 'r1',
+                  status: 'GOING',
+                  createdAt: new Date('2026-12-07T00:00:00.000Z'),
+                  updatedAt: new Date('2026-12-07T00:00:00.000Z'),
+                },
+              ],
             },
           ]),
         },
@@ -1357,7 +1364,16 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
               isClosed: false,
               createdAt: new Date('2026-12-07T00:00:00.000Z'),
               options: [{ id: 'opt-1', pollId: 'poll-1', optionText: 'Cafe', orderIndex: 0 }],
-              votes: [{ id: 'v1', pollId: 'poll-1', optionId: 'opt-1', memberId: 'm1', votedAt: new Date() }],
+              votes: [
+                {
+                  id: 'v1',
+                  pollId: 'poll-1',
+                  optionId: 'opt-1',
+                  memberId: 'm1',
+                  votedAt: new Date(),
+                  member: { userId: 'user-1' },
+                },
+              ],
             },
           ]),
         },
@@ -1376,6 +1392,12 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
         notification: {
           findMany: jest.fn().mockResolvedValue([{ id: 'n1', metadata: { circleId: 'c1' } }]),
           count: jest.fn().mockResolvedValue(2),
+        },
+        liveLocationShare: {
+          findMany: jest.fn().mockResolvedValue([
+            { id: 'loc-1', circleId: 'c1', updatedAt: new Date('2026-12-07T09:00:00.000Z') },
+            { id: 'loc-2', circleId: 'c1', updatedAt: '2026-12-07T09:05:00.000Z' },
+          ]),
         },
       };
       const bffService = new CirclesService(
@@ -1402,6 +1424,17 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       });
       expect(summary.data.circles[0]!.upcomingEvents).toHaveLength(1);
       expect(summary.data.circles[0]!.activePolls).toHaveLength(1);
+    });
+
+    it('returns empty circles with totalUnreadCount when user has no circles', async () => {
+      const emptyPrisma: any = {
+        circle: { findMany: jest.fn().mockResolvedValue([]) },
+        notification: { count: jest.fn().mockResolvedValue(3) },
+      };
+      const emptyService = new CirclesService(emptyPrisma, mockRedis as any, mockModeration as any);
+      mockRedis.get.mockResolvedValueOnce(null);
+      const summary = await emptyService.getHomeSummary('user-empty');
+      expect(summary.data).toEqual({ circles: [], totalUnreadCount: 3 });
     });
   });
 });

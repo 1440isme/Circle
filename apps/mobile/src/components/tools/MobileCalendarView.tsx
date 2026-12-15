@@ -1,13 +1,33 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobilePill, MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useAuthStore } from '../../stores/auth.store';
 import { useCircleStore } from '../../stores/circle.store';
+import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobileActionChoiceModal } from '../ui/MobileActionChoiceModal';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { MobileCreateEventModal } from '../chat/MobileCreateEventModal';
+import { MobileEventRsvpBar } from './MobileEventRsvpBar';
+import { MobileRsvpScopeModal, RsvpRecurrenceScope } from './MobileRsvpScopeModal';
+import { MobileCenterPopupModal } from '../ui/MobileCenterPopupModal';
+import { MobileReminderPickerPopup } from './MobileReminderPickerPopup';
+import { MobileRepeatPickerPopup } from './MobileRepeatPickerPopup';
+import { appleCalendarModalStyles } from './apple-calendar-modal.styles';
+import {
+  MobileInlineDateTimePicker,
+  MobileCalendarTypeBar,
+  buildPresetRecurrenceConfig,
+} from './MobileInlineDateTimePicker';
+import {
+  MobileReactionListModal,
+  MobileSheetFilterTab,
+  MobileSheetMemberItem,
+} from '../ui/MobileReactionListModal';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { webUserRadius } from '../ui/control-styles';
@@ -103,9 +123,6 @@ import {
   getActiveStageForDate,
   isRecurrenceRuleChanged,
   buildMonthEventsMap,
-  buildGroupedSchedule,
-  buildRecurringFuturePatch,
-  buildRecurringAllDescription,
   type CalendarEventOccurrence, locales, getUiExt } from '@circle/shared';
 
 export type {
@@ -149,7 +166,10 @@ const extractLocationUrl = (loc?: string | null): string | null => {
 
 const cleanLocationText = (loc?: string | null, locale: 'vi' | 'en' = 'vi'): string => {
   if (!loc) return '';
-  const cleaned = __stripEdgeChars(loc.replace(/https?:\/\/[^\s]+/g, '').trim(), '-–—: \t\r\n').trim();
+  const rawCleaned = loc.replace(/https?:\/\/[^\s]+/g, '').trim();
+  let trimEnd = rawCleaned.length;
+  while (trimEnd > 0 && '-–—: \t\r\n'.includes(rawCleaned.charAt(trimEnd - 1))) trimEnd--;
+  const cleaned = rawCleaned.slice(0, trimEnd).trim();
   if (!cleaned) {
     if (/meet\.google\.com/i.test(loc)) return 'Google Meet';
     if (/zoom\.us/i.test(loc)) return 'Zoom Meeting';
@@ -166,6 +186,38 @@ const formatDateOnly = (d: Date) => {
   const month = pad2(d.getMonth() + 1);
   const year = d.getFullYear();
   return `${day}/${month}/${year}`;
+};
+
+const getOccurrenceRsvps = (
+  rsvps: CalendarEventRsvpEntity[] | undefined,
+  occKey?: string,
+): CalendarEventRsvpEntity[] => {
+  const filtered = (rsvps || []).filter(
+    (r) => !occKey || !r.occurrenceDate || r.occurrenceDate === occKey,
+  );
+  const byUser = new Map<string, CalendarEventRsvpEntity>();
+  for (const r of filtered) {
+    if (!r?.userId) continue;
+    const existing = byUser.get(r.userId);
+    if (!existing) {
+      byUser.set(r.userId, r);
+      continue;
+    }
+    const existingExact = Boolean(occKey && existing.occurrenceDate === occKey);
+    const nextExact = Boolean(occKey && r.occurrenceDate === occKey);
+    if (nextExact && !existingExact) {
+      byUser.set(r.userId, r);
+      continue;
+    }
+    if (nextExact === existingExact) {
+      const existingTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+      const nextTime = r.updatedAt ? new Date(r.updatedAt).getTime() : 0;
+      if (nextTime >= existingTime) {
+        byUser.set(r.userId, r);
+      }
+    }
+  }
+  return Array.from(byUser.values());
 };
 
 const formatAppleDate = (d: Date, locale: 'vi' | 'en' = 'vi') => {
@@ -502,111 +554,6 @@ const MonthPageBlock = React.memo<MonthPageBlockProps>(
   },
 );
 
-interface YearSectionBlockProps {
-  itemYear: number;
-  todayYear: number;
-  todayMonth: number;
-  todayDay: number;
-  isDark?: boolean;
-  locale?: 'vi' | 'en';
-  onSelectMonth: (year: number, month: number) => void;
-}
-
-const YearSectionBlock = React.memo<YearSectionBlockProps>(
-  ({ itemYear, todayYear, todayMonth, todayDay, isDark, locale = 'vi', onSelectMonth }) => {
-    const isThisYear = todayYear === itemYear;
-    const miniWeekdayChars = locale === 'en' ? MINI_WEEKDAY_CHARS_EN : MINI_WEEKDAY_CHARS_VI;
-
-    return (
-      <View style={styles.yearSectionContainer}>
-        {/* Tiêu đề Năm to đậm */}
-        <Text
-          allowFontScaling={false}
-          style={[styles.yearSectionTitle, isDark && styles.yearSectionTitleDark]}
-        >
-          {itemYear}
-        </Text>
-
-        {/* Lưới 12 tháng thu nhỏ (3 cột x 4 hàng) */}
-        <View style={styles.yearGridContainer}>
-          {MONTH_INDICES.map((m) => {
-            const daysInM = new Date(itemYear, m, 0).getDate();
-            const firstDayM = new Date(itemYear, m - 1, 1).getDay();
-            const isCurrentMonthOfToday = isThisYear && todayMonth === m;
-
-            return (
-              <TouchableOpacity
-                key={`year-${itemYear}-m-${m}`}
-                style={[
-                  styles.miniMonthBox,
-                  isDark && styles.miniMonthBoxDark,
-                  isCurrentMonthOfToday &&
-                    (isDark ? styles.miniMonthBoxActiveDark : styles.miniMonthBoxActive),
-                ]}
-                activeOpacity={0.7}
-                onPress={() => onSelectMonth(itemYear, m)}
-              >
-                <Text
-                  allowFontScaling={false}
-                  style={[
-                    styles.miniMonthName,
-                    isDark && styles.miniMonthNameDark,
-                    isCurrentMonthOfToday && styles.miniMonthNameActive,
-                  ]}
-                >
-                  {locale === 'en' ? EN_MONTH_SHORT[m - 1] : `Tháng ${m}`}
-                </Text>
-
-                {/* Mini Weekday */}
-                <View style={styles.miniWeekdaysHeader}>
-                  {miniWeekdayChars.map((d, di) => (
-                    <Text
-                      key={di}
-                      allowFontScaling={false}
-                      style={[
-                        styles.miniWeekdayChar,
-                        isDark && styles.miniWeekdayCharDark,
-                        di === 0 && { color: MOBILE_PALETTE.danger },
-                      ]}
-                    >
-                      {d}
-                    </Text>
-                  ))}
-                </View>
-
-                {/* Mini Days Grid */}
-                <View style={styles.miniDaysGrid}>
-                  {EMPTY_SLOTS_POOL.slice(0, firstDayM).map((ei) => (
-                    <View key={`empty-${itemYear}-${m}-${ei}`} style={styles.miniDayCell} />
-                  ))}
-                  {DAY_NUMBERS_POOL.slice(0, daysInM).map((dNum) => {
-                    const isDToday = isCurrentMonthOfToday && todayDay === dNum;
-
-                    return (
-                      <View key={`d-${itemYear}-${m}-${dNum}`} style={styles.miniDayCell}>
-                        <Text
-                          allowFontScaling={false}
-                          style={[
-                            styles.miniDayNumText,
-                            isDark && styles.miniDayNumTextDark,
-                            isDToday && styles.miniDayNumToday,
-                          ]}
-                        >
-                          {dNum}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-    );
-  },
-);
-
 interface MobileCalendarViewProps {
   notificationEventId?: string;
   notificationEventStart?: string;
@@ -616,9 +563,11 @@ interface MobileCalendarViewProps {
 }
 
 export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId, onBack, onRegisterBack, notificationEventId, notificationEventStart }) => {
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const activeCircle = useCircleStore((s) => s.activeCircle);
+  const { data: circleMembers = [] } = useCircleMembersQuery(circleId);
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const { t, locale } = useLanguageStore();
@@ -632,7 +581,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
 
   // Add event modal states
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [showTypePickerModal, setShowTypePickerModal] = useState(false);
   const [calendarType, setCalendarType] = useState<CalendarEventType>(CalendarEventType.EVENT);
   const [isAllDay, setIsAllDay] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEventEntity | null>(null);
@@ -694,7 +642,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   }, [detailEvent, isAddModalOpen, onRegisterBack]);
   const [isYearView, setIsYearView] = useState(false);
   const [calendarTab, setCalendarTab] = useState<'month' | 'upcoming'>('month');
-  const [isViewModeModalOpen, setIsViewModeModalOpen] = useState(false);
   const [isSharingToChat, setIsSharingToChat] = useState<string | null>(null);
 
   // Search State & All Events for Search
@@ -770,6 +717,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   // Dải năm hiển thị trong Year View (1950 - 2100, ảo hóa bằng FlatList)
   const YEARS_RANGE = YEARS;
 
+  const [isMonthYearPickerOpen, setIsMonthYearPickerOpen] = useState(false);
   const monthScrollRef = useRef<FlatList<any>>(null);
   const yearScrollRef = useRef<FlatList<number>>(null);
   const yearScrollRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -909,7 +857,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   const [isAttendeesModalOpen, setIsAttendeesModalOpen] = useState(false);
   const [isRecurrenceNavModalOpen, setIsRecurrenceNavModalOpen] = useState(false);
   const [isDetailMenuOpen, setIsDetailMenuOpen] = useState(false);
-  const [selectedAttendeeTab, setSelectedAttendeeTab] = useState<'yes' | 'maybe' | 'no'>('yes');
 
   const [isUpdatingReminder, setIsUpdatingReminder] = useState(false);
 
@@ -968,7 +915,12 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   const month = currentDate.getMonth() + 1;
   const year = currentDate.getFullYear();
 
-  const loadEvents = async () => {
+  const eventsRef = useRef<CalendarEventEntity[]>([]);
+  useEffect(() => {
+    eventsRef.current = events;
+  }, [events]);
+
+  const loadEvents = useCallback(async () => {
     try {
       setIsLoading(true);
       const data = await getCalendarEventsApi(circleId, month, year);
@@ -978,11 +930,11 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [circleId, month, year, t.common.error, locale]);
 
   useEffect(() => {
     void loadEvents();
-  }, [circleId, month, year]);
+  }, [loadEvents]);
 
   const loadAllSearchEvents = useCallback(async () => {
     try {
@@ -990,13 +942,13 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
       const data = await getCalendarEventsApi(circleId);
       setAllSearchEvents(Array.isArray(data) ? data : []);
     } catch {
-      if (events && events.length > 0) {
-        setAllSearchEvents(events);
+      if (eventsRef.current.length > 0) {
+        setAllSearchEvents(eventsRef.current);
       }
     } finally {
       setIsSearchLoading(false);
     }
-  }, [circleId, events]);
+  }, [circleId]);
 
   const topHeaderTop = Math.max(insets.top + 8, 16);
 
@@ -1061,73 +1013,81 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   // Realtime Socket listener cho toàn bộ sự kiện trong Calendar
   useEffect(() => {
     let activeSocket: any = null;
-    void getSocket().then((s) => {
-      if (!s) return;
-      activeSocket = s;
-      s.on('circle:calendar-event-rsvp-updated', (payload: any) => {
-        if (payload.circleId === circleId) {
-          const updateList = (prev: CalendarEventEntity[]) =>
-            prev.map((ev) => {
-              if (ev.id !== payload.eventId) return ev;
-              const curRsvps = ev.rsvps || [];
-              const idx = curRsvps.findIndex((r) => r.userId === payload.userId);
-              let nextRsvps = [...curRsvps];
-              if (idx >= 0) {
-                nextRsvps[idx] = {
-                  ...nextRsvps[idx],
-                  status: payload.status,
-                  user: payload.user || nextRsvps[idx]?.user,
-                };
-              } else {
-                nextRsvps.push({
-                  id: payload.rsvpId || `rsvp-${Date.now()}`,
-                  eventId: payload.eventId,
-                  userId: payload.userId,
-                  status: payload.status,
-                  user: payload.user,
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                });
-              }
-              return { ...ev, rsvps: nextRsvps };
-            });
+    let isMounted = true;
 
-          setEvents(updateList);
-          setAllSearchEvents(updateList);
-          setDetailEvent((prev) => {
-            if (!prev || prev.id !== payload.eventId) return prev;
-            const curRsvps = prev.rsvps || [];
-            const idx = curRsvps.findIndex((r) => r.userId === payload.userId);
-            let nextRsvps = [...curRsvps];
-            if (idx >= 0) {
-              nextRsvps[idx] = {
-                ...nextRsvps[idx],
-                status: payload.status,
-                user: payload.user || nextRsvps[idx]?.user,
-              };
-            } else {
-              nextRsvps.push({
-                id: payload.rsvpId || `rsvp-${Date.now()}`,
-                eventId: payload.eventId,
-                userId: payload.userId,
-                status: payload.status,
-                user: payload.user,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              });
-            }
-            return { ...prev, rsvps: nextRsvps };
-          });
-        }
-      });
+    const handleRsvpUpdated = (payload: any) => {
+      if (payload.circleId === circleId) {
+        const rsvpPayload = payload.rsvp || payload;
+        const actorUserId = rsvpPayload.userId;
+        const nextStatus = rsvpPayload.status;
+        const occDate = rsvpPayload.occurrenceDate;
+
+        const mergeEventRsvp = (ev: CalendarEventEntity): CalendarEventEntity => {
+          if (ev.id !== payload.eventId) return ev;
+          if (!actorUserId || !nextStatus) return ev;
+          const curRsvps = ev.rsvps || [];
+          const idx = curRsvps.findIndex((r) =>
+            occDate
+              ? r.userId === actorUserId && (r.occurrenceDate === occDate || !r.occurrenceDate)
+              : r.userId === actorUserId,
+          );
+          const nextRsvps = [...curRsvps];
+          if (idx >= 0) {
+            nextRsvps[idx] = {
+              ...nextRsvps[idx],
+              status: nextStatus,
+              occurrenceDate: occDate ?? nextRsvps[idx]?.occurrenceDate,
+              user: rsvpPayload.user || nextRsvps[idx]?.user,
+              updatedAt: rsvpPayload.updatedAt || new Date().toISOString(),
+            };
+          } else {
+            nextRsvps.push({
+              id: rsvpPayload.id || payload.rsvpId || `rsvp-${Date.now()}`,
+              eventId: payload.eventId,
+              userId: actorUserId,
+              occurrenceDate: occDate,
+              status: nextStatus,
+              user: rsvpPayload.user,
+              createdAt: rsvpPayload.createdAt || new Date().toISOString(),
+              updatedAt: rsvpPayload.updatedAt || new Date().toISOString(),
+            });
+          }
+          return { ...ev, rsvps: nextRsvps };
+        };
+
+        const updateList = (prev: CalendarEventEntity[]) => prev.map(mergeEventRsvp);
+        setEvents(updateList);
+        setAllSearchEvents(updateList);
+        setDetailEvent((prev) => (prev ? mergeEventRsvp(prev) : prev));
+        void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+        void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      }
+    };
+
+    const handleCalendarChanged = (payload: any) => {
+      if (payload?.circleId === circleId) {
+        void loadEvents();
+        void loadAllSearchEvents();
+        void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+        void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      }
+    };
+
+    void getSocket().then((s) => {
+      if (!s || !isMounted) return;
+      activeSocket = s;
+      s.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+      s.on('circle:calendar-event-updated', handleCalendarChanged);
     });
 
     return () => {
+      isMounted = false;
       if (activeSocket) {
-        activeSocket.off('circle:calendar-event-rsvp-updated');
+        activeSocket.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+        activeSocket.off('circle:calendar-event-updated', handleCalendarChanged);
       }
     };
-  }, [circleId]);
+  }, [circleId, loadEvents, loadAllSearchEvents]);
 
   // Tự động cuộn đến tháng hiện tại sau khi layout khởi tạo
   useEffect(() => {
@@ -1232,7 +1192,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   };
 
   const openCreateFormWithType = (type: CalendarEventType) => {
-    setShowTypePickerModal(false);
     setCalendarType(type);
     setEditingEvent(null);
     setTitle('');
@@ -1295,7 +1254,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   };
 
   const handleOpenCreateModal = () => {
-    setShowTypePickerModal(true);
+    openCreateFormWithType(CalendarEventType.EVENT);
   };
 
   // Location search autocomplete with Photon API
@@ -1596,16 +1555,66 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           setDetailEvent(resolved);
           setDetailOccurrenceDate(new Date(evStart));
         } else if (isOldRecurring && scope === 'future') {
-          const patchInput = buildRecurringFuturePatch({
-            editingEvent,
-            splitDate: evStart,
+          const splitDate = evStart;
+          const rawMasterStartTime = (editingEvent as any).masterStartTime || editingEvent.startTime;
+          const rawMasterEndTime = (editingEvent as any).masterEndTime !== undefined ? (editingEvent as any).masterEndTime : editingEvent.endTime;
+          const evOriginalStart = new Date(rawMasterStartTime);
+          const evOriginalStartKey = formatDateKey(evOriginalStart);
+          const splitDateKey = formatDateKey(splitDate);
+
+          const { recurrenceConfig: parentConfig, cleanDesc: parentCleanDesc } =
+            parseEventRecurrence(editingEvent.description);
+          const ruleChanged = hasRecurrenceRuleChanged;
+
+          const { nextStages, nextExceptions } = buildThisAndFollowingEventStages({
+            splitDate,
+            rawMasterStartTime,
+            rawMasterEndTime,
+            parentRecurrenceConfig: parentConfig,
+            parentCleanDesc,
+            currentEventTitle: editingEvent.eventTitle,
+            currentLocation: editingEvent.location || undefined,
+            newRecurrenceConfig: recurrenceConfig,
+            newTitle: title,
+            newStartTime: evStart,
             newEndTime: evEnd ? evEnd : null,
-            recurrenceConfig,
-            title,
-            location,
-            description,
-            hasRecurrenceRuleChanged,
+            newLocation: location,
+            newDescription: description,
+            isRuleChanged: ruleChanged,
           });
+
+          const activeNewStage = nextStages.length > 0 ? nextStages[nextStages.length - 1]! : null;
+          const updatedParentRecurrence: RecurrenceConfig = {
+            ...(parentConfig || recurrenceConfig),
+            frequency: activeNewStage ? activeNewStage.frequency : (parentConfig?.frequency || recurrenceConfig.frequency),
+            interval: activeNewStage ? activeNewStage.interval : (parentConfig?.interval || recurrenceConfig.interval),
+            weeklyDays: activeNewStage ? (activeNewStage.weeklyDays || []) : (parentConfig?.weeklyDays || recurrenceConfig.weeklyDays),
+            monthlyType: activeNewStage ? (activeNewStage.monthlyType || 'day_of_month') : (parentConfig?.monthlyType || recurrenceConfig.monthlyType),
+            monthlyDay: activeNewStage ? (activeNewStage.monthlyDay || 1) : (parentConfig?.monthlyDay || recurrenceConfig.monthlyDay),
+            monthlyNthOrder: activeNewStage ? (activeNewStage.monthlyNthOrder || 'first') : (parentConfig?.monthlyNthOrder || recurrenceConfig.monthlyNthOrder),
+            monthlyNthWeekday: activeNewStage ? (activeNewStage.monthlyNthWeekday || 1) : (parentConfig?.monthlyNthWeekday || recurrenceConfig.monthlyNthWeekday),
+            yearlyType: activeNewStage ? (activeNewStage.yearlyType || 'specific_date') : (parentConfig?.yearlyType || recurrenceConfig.yearlyType),
+            yearlyDay: activeNewStage ? (activeNewStage.yearlyDay || 1) : (parentConfig?.yearlyDay || recurrenceConfig.yearlyDay),
+            yearlyMonth: activeNewStage ? (activeNewStage.yearlyMonth || 1) : (parentConfig?.yearlyMonth || recurrenceConfig.yearlyMonth),
+            yearlyNthOrder: activeNewStage ? (activeNewStage.yearlyNthOrder || 'first') : (parentConfig?.yearlyNthOrder || recurrenceConfig.yearlyNthOrder),
+            yearlyNthWeekday: activeNewStage ? (activeNewStage.yearlyNthWeekday || 1) : (parentConfig?.yearlyNthWeekday || recurrenceConfig.yearlyNthWeekday),
+            yearlyNthMonth: activeNewStage ? (activeNewStage.yearlyNthMonth || 1) : (parentConfig?.yearlyNthMonth || recurrenceConfig.yearlyNthMonth),
+            isCustom: activeNewStage ? activeNewStage.isCustom : (parentConfig?.isCustom ?? recurrenceConfig.isCustom),
+            stages: nextStages,
+            exceptions: nextExceptions,
+          };
+          const updatedParentDesc = serializeRecurrence(
+            updatedParentRecurrence,
+            parentCleanDesc,
+          );
+
+          const patchInput: any = {
+            description: updatedParentDesc,
+          };
+          if (splitDateKey <= evOriginalStartKey || !ruleChanged) {
+            patchInput.eventTitle = title.trim();
+            patchInput.location = location.trim() || undefined;
+          }
 
           const updatedEv = await updateCalendarEventApi(circleId, editingEvent.id, patchInput);
 
@@ -1613,14 +1622,44 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           setDetailEvent(resolved);
           setDetailOccurrenceDate(new Date(evStart));
         } else {
-          const updatedDesc = buildRecurringAllDescription({
-            editingEventDescription: editingEvent.description,
-            recurrenceConfig,
-            title,
-            location,
-            description,
-            hasRecurrenceRuleChanged,
-          });
+          const { recurrenceConfig: parentConfig } = parseEventRecurrence(editingEvent.description);
+          const preservedExceptions = { ...(parentConfig?.exceptions || {}) };
+          for (const [k, ex] of Object.entries(preservedExceptions)) {
+            preservedExceptions[k] = {
+              ...ex,
+              eventTitle: title.trim(),
+            };
+          }
+
+          const ruleChanged = hasRecurrenceRuleChanged;
+
+          let updatedStages: RecurrenceStage[] = [];
+          let updatedParentRecurrence: RecurrenceConfig;
+
+          if (!ruleChanged && parentConfig?.stages && parentConfig.stages.length > 0) {
+            // Recurrence rule did NOT change (e.g. title/description/location edit for 'all')
+            // Preserve ALL stages and update their metadata!
+            updatedStages = parentConfig.stages.map((st) => ({
+              ...st,
+              eventTitle: title.trim(),
+              location: location.trim() || undefined,
+              description: description.trim() || undefined,
+            }));
+            updatedParentRecurrence = {
+              ...parentConfig,
+              stages: updatedStages,
+              exceptions: preservedExceptions,
+            };
+          } else {
+            // Rule actually changed for entire series
+            updatedParentRecurrence = {
+              ...recurrenceConfig,
+              stages: [],
+              exceptions: preservedExceptions,
+            };
+          }
+
+          const updatedDesc = serializeRecurrence(updatedParentRecurrence, description);
 
           const updatedEv = await updateCalendarEventApi(circleId, editingEvent.id, {
             eventTitle: title.trim(),
@@ -1652,6 +1691,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
+      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
       Alert.alert(
         t.common.error,
@@ -1869,88 +1910,55 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     if (!showScopeModal) return null;
 
     return (
-      <View style={styles.inModalPopupBackdrop}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={() => setShowScopeModal(false)}
-        />
-        <View style={styles.scopeModalCard}>
-          <Text style={styles.scopeModalTitle}>
-            {getUiExt(locale).howWouldYouLikeTo2}
-          </Text>
-
-          <View style={styles.scopeOptionsContainer}>
-            {!hasRecurrenceRuleChanged && (
-              <TouchableOpacity
-                style={styles.scopeOptionBtn}
-                activeOpacity={0.7}
-                onPress={() => {
-                  setShowScopeModal(false);
-                  void handleCreateOrUpdateEvent('this');
-                }}
-              >
-                <Text style={styles.scopeOptionTitle}>
-                  {getUiExt(locale).thisEventOnly}
-                </Text>
-                <Text style={styles.scopeOptionSubtext}>
-                  {locale === 'en'
-                    ? `Only change ${editingOccurrenceDate ? formatDateOnly(editingOccurrenceDate) : ''}; other occurrences stay the same.`
-                    : `Chỉ thay đổi riêng ngày ${editingOccurrenceDate ? formatDateOnly(editingOccurrenceDate) : ''}, các lần khác giữ nguyên.`}
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={styles.scopeOptionBtn}
-              activeOpacity={0.7}
-              onPress={() => {
-                setShowScopeModal(false);
-                void handleCreateOrUpdateEvent('future');
-              }}
-            >
-              <Text style={styles.scopeOptionTitle}>
-                {getUiExt(locale).thisAndFollowingEvents}
-              </Text>
-              <Text style={styles.scopeOptionSubtext}>
-                {hasRecurrenceRuleChanged
-                  ? locale === 'en'
-                    ? `Apply the new recurrence schedule starting from ${startDate ? formatDateOnly(startDate) : ''} (earlier occurrences keep the previous schedule).`
-                    : `Áp dụng chu kỳ lặp mới từ ngày ${startDate ? formatDateOnly(startDate) : ''} trở đi (các lần trước đó giữ nguyên lịch cũ).`
-                  : locale === 'en'
-                    ? `Update details (title, location, notes) from ${startDate ? formatDateOnly(startDate) : ''} onward while keeping the recurrence schedule unchanged.`
-                    : `Cập nhật thông tin (tên, địa điểm, ghi chú) từ ngày ${startDate ? formatDateOnly(startDate) : ''} trở đi, chu kỳ lặp được giữ nguyên 100%.`}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.scopeOptionBtn}
-              activeOpacity={0.7}
-              onPress={() => {
-                setShowScopeModal(false);
-                void handleCreateOrUpdateEvent('all');
-              }}
-            >
-              <Text style={styles.scopeOptionTitle}>
-                {getUiExt(locale).allEvents}
-              </Text>
-              <Text style={styles.scopeOptionSubtext}>
-                {getUiExt(locale).updateAllOccurrencesInThis}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.scopeModalFooter}>
-            <TouchableOpacity
-              style={styles.scopeModalCloseBtn}
-              activeOpacity={0.7}
-              onPress={() => setShowScopeModal(false)}
-            >
-              <Text style={styles.scopeModalCloseText}>{getUiExt(locale).close}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
+      <MobileCenterPopupModal
+        visible={showScopeModal}
+        inModal
+        onClose={() => setShowScopeModal(false)}
+        title={getUiExt(locale).howWouldYouLikeTo2}
+        closeLabel={getUiExt(locale).close}
+        options={[
+          ...(!hasRecurrenceRuleChanged
+            ? [
+                {
+                  id: 'this',
+                  title: getUiExt(locale).thisEventOnly,
+                  description:
+                    locale === 'en'
+                      ? `Only change ${editingOccurrenceDate ? formatDateOnly(editingOccurrenceDate) : ''}; other occurrences stay the same.`
+                      : `Chỉ thay đổi riêng ngày ${editingOccurrenceDate ? formatDateOnly(editingOccurrenceDate) : ''}, các lần khác giữ nguyên.`,
+                  onPress: () => {
+                    setShowScopeModal(false);
+                    void handleCreateOrUpdateEvent('this');
+                  },
+                },
+              ]
+            : []),
+          {
+            id: 'future',
+            title: getUiExt(locale).thisAndFollowingEvents,
+            description: hasRecurrenceRuleChanged
+              ? locale === 'en'
+                ? `Apply the new recurrence schedule starting from ${startDate ? formatDateOnly(startDate) : ''} (earlier occurrences keep the previous schedule).`
+                : `Áp dụng chu kỳ lặp mới từ ngày ${startDate ? formatDateOnly(startDate) : ''} trở đi (các lần trước đó giữ nguyên lịch cũ).`
+              : locale === 'en'
+                ? `Update details (title, location, notes) from ${startDate ? formatDateOnly(startDate) : ''} onward while keeping the recurrence schedule unchanged.`
+                : `Cập nhật thông tin (tên, địa điểm, ghi chú) từ ngày ${startDate ? formatDateOnly(startDate) : ''} trở đi, chu kỳ lặp được giữ nguyên 100%.`,
+            onPress: () => {
+              setShowScopeModal(false);
+              void handleCreateOrUpdateEvent('future');
+            },
+          },
+          {
+            id: 'all',
+            title: getUiExt(locale).allEvents,
+            description: getUiExt(locale).updateAllOccurrencesInThis,
+            onPress: () => {
+              setShowScopeModal(false);
+              void handleCreateOrUpdateEvent('all');
+            },
+          },
+        ]}
+      />
     );
   };
 
@@ -1961,107 +1969,63 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const occD = deleteModalState.occDate || selectedDate || new Date(ev.startTime);
     const { recurrenceConfig: parsedRec } = parseEventRecurrence(ev.description);
     const isRecurring = Boolean(parsedRec && parsedRec.frequency !== 'none');
+    const closeDelete = () => setDeleteModalState({ isOpen: false, event: null, occDate: null });
 
     return (
-      <View style={styles.inModalPopupBackdrop}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
-        />
-        <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-          <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            {isRecurring
-              ? getUiExt(locale).deleteRecurringEvent
-              : getUiExt(locale).deleteEventPermanently}
-          </Text>
-          <Text style={[styles.scopeModalSubtitle, isDark && { color: colors.subtle }]}>
-            {isRecurring
-              ? getUiExt(locale).doYouWantToDelete
-              : getUiExt(locale).areYouSureYouWant}
-          </Text>
-
-          {isRecurring ? (
-            <View style={styles.scopeOptionsContainer}>
-              <TouchableOpacity
-                style={[styles.scopeOptionBtn, styles.scopeOptionBtnDelete, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-                activeOpacity={0.7}
-                onPress={() => executeDelete('this')}
-              >
-                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.dangerRose }]}>
-                  {getUiExt(locale).deleteThisEventOnly}
-                </Text>
-                <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  {locale === 'en'
-                    ? `Hide the event on ${formatDateOnly(occD)}. Other occurrences remain visible.`
-                    : `Ẩn sự kiện vào ngày ${formatDateOnly(occD)}. Các lần khác vẫn hiển thị bình thường.`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.scopeOptionBtn, styles.scopeOptionBtnDelete, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-                activeOpacity={0.7}
-                onPress={() => executeDelete('future')}
-              >
-                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.dangerRose }]}>
-                  {getUiExt(locale).deleteThisAndFollowingEvents}
-                </Text>
-                <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  {locale === 'en'
-                    ? `Stop the recurring series starting from ${formatDateOnly(occD)}.`
-                    : `Ngừng chuỗi lặp lại từ ngày ${formatDateOnly(occD)} trở đi.`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.scopeOptionBtn, styles.scopeOptionBtnDelete, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-                activeOpacity={0.7}
-                onPress={() => executeDelete('all')}
-              >
-                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.dangerRose }]}>
-                  {getUiExt(locale).deleteAllEvents}
-                </Text>
-                <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  {getUiExt(locale).permanentlyDeleteTheEntireRecurring}
-                </Text>
-              </TouchableOpacity>
-
-              <View style={styles.scopeModalFooter}>
-                <TouchableOpacity
-                  style={[styles.scopeModalCloseBtn, isDark && { backgroundColor: colors.surface }]}
-                  activeOpacity={0.7}
-                  onPress={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
-                >
-                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
-                    {getUiExt(locale).close}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : (
-            <View style={[styles.scopeModalFooter, { justifyContent: 'flex-end', gap: 10, marginTop: 16 }]}>
-              <TouchableOpacity
-                style={[styles.scopeModalCloseBtn, isDark && { backgroundColor: colors.surface }]}
-                activeOpacity={0.7}
-                onPress={() => setDeleteModalState({ isOpen: false, event: null, occDate: null })}
-              >
-                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
-                  {getUiExt(locale).close}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.scopeConfirmDeleteBtn}
-                activeOpacity={0.7}
-                onPress={() => executeDelete('all')}
-              >
-                <Text style={styles.scopeConfirmBtnText}>
-                  {getUiExt(locale).confirmDelete}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-      </View>
+      <MobileCenterPopupModal
+        visible={deleteModalState.isOpen}
+        inModal={Boolean(detailEvent)}
+        onClose={closeDelete}
+        title={isRecurring ? getUiExt(locale).deleteRecurringEvent : getUiExt(locale).deleteEventPermanently}
+        subtitle={isRecurring ? getUiExt(locale).doYouWantToDelete : getUiExt(locale).areYouSureYouWant}
+        closeLabel={getUiExt(locale).close}
+        options={
+          isRecurring
+            ? [
+                {
+                  id: 'this',
+                  title: getUiExt(locale).deleteThisEventOnly,
+                  description:
+                    locale === 'en'
+                      ? `Hide the event on ${formatDateOnly(occD)}. Other occurrences remain visible.`
+                      : `Ẩn sự kiện vào ngày ${formatDateOnly(occD)}. Các lần khác vẫn hiển thị bình thường.`,
+                  tone: 'danger',
+                  onPress: () => executeDelete('this'),
+                },
+                {
+                  id: 'future',
+                  title: getUiExt(locale).deleteThisAndFollowingEvents,
+                  description:
+                    locale === 'en'
+                      ? `Stop the recurring series starting from ${formatDateOnly(occD)}.`
+                      : `Ngừng chuỗi lặp lại từ ngày ${formatDateOnly(occD)} trở đi.`,
+                  tone: 'danger',
+                  onPress: () => executeDelete('future'),
+                },
+                {
+                  id: 'all',
+                  title: getUiExt(locale).deleteAllEvents,
+                  description: getUiExt(locale).permanentlyDeleteTheEntireRecurring,
+                  tone: 'danger',
+                  onPress: () => executeDelete('all'),
+                },
+              ]
+            : undefined
+        }
+        footerRight={
+          !isRecurring ? (
+            <TouchableOpacity
+              style={styles.scopeConfirmDeleteBtn}
+              activeOpacity={0.7}
+              onPress={() => executeDelete('all')}
+            >
+              <Text style={styles.scopeConfirmBtnText}>
+                {getUiExt(locale).confirmDelete}
+              </Text>
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
     );
   };
 
@@ -2072,107 +2036,63 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const occD = cancelModalState.occDate || selectedDate || new Date(ev.startTime);
     const { recurrenceConfig: parsedRec } = parseEventRecurrence(ev.description);
     const isRecurring = Boolean(parsedRec && parsedRec.frequency !== 'none');
+    const closeCancel = () => setCancelModalState({ isOpen: false, event: null, occDate: null });
 
     return (
-      <View style={styles.inModalPopupBackdrop}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
-        />
-        <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-          <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            {isRecurring
-              ? getUiExt(locale).cancelRecurringEvent
-              : getUiExt(locale).cancelEvent}
-          </Text>
-          <Text style={[styles.scopeModalSubtitle, isDark && { color: colors.subtle }]}>
-            {isRecurring
-              ? getUiExt(locale).doYouWantToCancel
-              : getUiExt(locale).areYouSureYouWant2}
-          </Text>
-
-          {isRecurring ? (
-            <View style={styles.scopeOptionsContainer}>
-              <TouchableOpacity
-                style={[styles.scopeOptionBtn, styles.scopeOptionBtnCancel, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-                activeOpacity={0.7}
-                onPress={() => executeCancel('this')}
-              >
-                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.warningDark }]}>
-                  {getUiExt(locale).cancelThisEventOnly}
-                </Text>
-                <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  {locale === 'en'
-                    ? `Mark ${formatDateOnly(occD)} as cancelled. The event stays on the calendar for reference.`
-                    : `Đánh dấu đã hủy cho ngày ${formatDateOnly(occD)}. Lịch hẹn vẫn lưu lại để nhóm theo dõi.`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.scopeOptionBtn, styles.scopeOptionBtnCancel, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-                activeOpacity={0.7}
-                onPress={() => executeCancel('future')}
-              >
-                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.warningDark }]}>
-                  {getUiExt(locale).cancelThisAndFollowingEvents}
-                </Text>
-                <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  {locale === 'en'
-                    ? `Mark occurrences from ${formatDateOnly(occD)} onward as cancelled.`
-                    : `Đánh dấu đã hủy từ ngày ${formatDateOnly(occD)} trở đi.`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.scopeOptionBtn, styles.scopeOptionBtnCancel, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-                activeOpacity={0.7}
-                onPress={() => executeCancel('all')}
-              >
-                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.warningDark }]}>
-                  {getUiExt(locale).cancelAllEvents}
-                </Text>
-                <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  {getUiExt(locale).markTheEntireRecurringSeries}
-                </Text>
-              </TouchableOpacity>
-
-              <View style={styles.scopeModalFooter}>
-                <TouchableOpacity
-                  style={[styles.scopeModalCloseBtn, isDark && { backgroundColor: colors.surface }]}
-                  activeOpacity={0.7}
-                  onPress={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
-                >
-                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
-                    {getUiExt(locale).back}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : (
-            <View style={[styles.scopeModalFooter, { justifyContent: 'flex-end', gap: 10, marginTop: 16 }]}>
-              <TouchableOpacity
-                style={[styles.scopeModalCloseBtn, isDark && { backgroundColor: colors.surface }]}
-                activeOpacity={0.7}
-                onPress={() => setCancelModalState({ isOpen: false, event: null, occDate: null })}
-              >
-                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
-                  {getUiExt(locale).back}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.scopeConfirmCancelBtn}
-                activeOpacity={0.7}
-                onPress={() => executeCancel('all')}
-              >
-                <Text style={styles.scopeConfirmBtnText}>
-                  {getUiExt(locale).confirmCancel}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-      </View>
+      <MobileCenterPopupModal
+        visible={cancelModalState.isOpen}
+        inModal={Boolean(detailEvent)}
+        onClose={closeCancel}
+        title={isRecurring ? getUiExt(locale).cancelRecurringEvent : getUiExt(locale).cancelEvent}
+        subtitle={isRecurring ? getUiExt(locale).doYouWantToCancel : getUiExt(locale).areYouSureYouWant2}
+        closeLabel={getUiExt(locale).back}
+        options={
+          isRecurring
+            ? [
+                {
+                  id: 'this',
+                  title: getUiExt(locale).cancelThisEventOnly,
+                  description:
+                    locale === 'en'
+                      ? `Mark ${formatDateOnly(occD)} as cancelled. The event stays on the calendar for reference.`
+                      : `Đánh dấu đã hủy cho ngày ${formatDateOnly(occD)}. Lịch hẹn vẫn lưu lại để nhóm theo dõi.`,
+                  tone: 'warning',
+                  onPress: () => executeCancel('this'),
+                },
+                {
+                  id: 'future',
+                  title: getUiExt(locale).cancelThisAndFollowingEvents,
+                  description:
+                    locale === 'en'
+                      ? `Mark occurrences from ${formatDateOnly(occD)} onward as cancelled.`
+                      : `Đánh dấu đã hủy từ ngày ${formatDateOnly(occD)} trở đi.`,
+                  tone: 'warning',
+                  onPress: () => executeCancel('future'),
+                },
+                {
+                  id: 'all',
+                  title: getUiExt(locale).cancelAllEvents,
+                  description: getUiExt(locale).markTheEntireRecurringSeries,
+                  tone: 'warning',
+                  onPress: () => executeCancel('all'),
+                },
+              ]
+            : undefined
+        }
+        footerRight={
+          !isRecurring ? (
+            <TouchableOpacity
+              style={styles.scopeConfirmCancelBtn}
+              activeOpacity={0.7}
+              onPress={() => executeCancel('all')}
+            >
+              <Text style={styles.scopeConfirmBtnText}>
+                {getUiExt(locale).confirmCancel}
+              </Text>
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
     );
   };
 
@@ -2183,92 +2103,53 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const occD = restoreModalState.occDate || selectedDate || new Date(ev.startTime);
     const { recurrenceConfig: parsedRec } = parseEventRecurrence(ev.description);
     const isRecurring = Boolean(parsedRec && parsedRec.frequency !== 'none');
+    const closeRestore = () => setRestoreModalState({ isOpen: false, event: null, occDate: null });
 
     return (
-      <View style={styles.inModalPopupBackdrop}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
-        />
-        <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-          <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            {isRecurring
-              ? getUiExt(locale).restoreRecurringEvent
-              : getUiExt(locale).restoreEvent}
-          </Text>
-          <Text style={[styles.scopeModalSubtitle, isDark && { color: colors.subtle }]}>
-            {isRecurring
-              ? getUiExt(locale).doYouWantToRestore
-              : getUiExt(locale).areYouSureYouWant3}
-          </Text>
-
-          {isRecurring ? (
-            <View style={styles.scopeOptionsContainer}>
-              <TouchableOpacity
-                style={[styles.scopeOptionBtn, { borderColor: isDark ? MOBILE_PALETTE.primaryDark : MOBILE_PALETTE.token_A7F3D0, backgroundColor: isDark ? 'rgba(5, 150, 105, 0.15)' : MOBILE_PALETTE.token_F0FDF4 }]}
-                activeOpacity={0.7}
-                onPress={() => executeRestore('this')}
-              >
-                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.primaryDark }]}>
-                  {getUiExt(locale).restoreThisEventOnly}
-                </Text>
-                <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  {locale === 'en'
-                    ? `Restore the event on ${formatDateOnly(occD)}. It will become active again.`
-                    : `Khôi phục lịch hẹn cho ngày ${formatDateOnly(occD)}. Lịch hẹn sẽ hoạt động bình thường trở lại.`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.scopeOptionBtn, { borderColor: isDark ? MOBILE_PALETTE.primaryDark : MOBILE_PALETTE.token_A7F3D0, backgroundColor: isDark ? 'rgba(5, 150, 105, 0.15)' : MOBILE_PALETTE.token_F0FDF4 }]}
-                activeOpacity={0.7}
-                onPress={() => executeRestore('all')}
-              >
-                <Text style={[styles.scopeOptionTitle, { color: MOBILE_PALETTE.primaryDark }]}>
-                  {getUiExt(locale).restoreAllEvents}
-                </Text>
-                <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                  {getUiExt(locale).restoreActiveStatusForThe}
-                </Text>
-              </TouchableOpacity>
-
-              <View style={styles.scopeModalFooter}>
-                <TouchableOpacity
-                  style={[styles.scopeModalCloseBtn, isDark && { backgroundColor: colors.surface }]}
-                  activeOpacity={0.7}
-                  onPress={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
-                >
-                  <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
-                    {getUiExt(locale).back}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : (
-            <View style={[styles.scopeModalFooter, { justifyContent: 'flex-end', gap: 10, marginTop: 16 }]}>
-              <TouchableOpacity
-                style={[styles.scopeModalCloseBtn, isDark && { backgroundColor: colors.surface }]}
-                activeOpacity={0.7}
-                onPress={() => setRestoreModalState({ isOpen: false, event: null, occDate: null })}
-              >
-                <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
-                  {getUiExt(locale).back}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.scopeConfirmCancelBtn, { backgroundColor: MOBILE_PALETTE.primaryDark }]}
-                activeOpacity={0.7}
-                onPress={() => executeRestore('all')}
-              >
-                <Text style={styles.scopeConfirmBtnText}>
-                  {getUiExt(locale).confirmRestore}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-      </View>
+      <MobileCenterPopupModal
+        visible={restoreModalState.isOpen}
+        inModal={Boolean(detailEvent)}
+        onClose={closeRestore}
+        title={isRecurring ? getUiExt(locale).restoreRecurringEvent : getUiExt(locale).restoreEvent}
+        subtitle={isRecurring ? getUiExt(locale).doYouWantToRestore : getUiExt(locale).areYouSureYouWant3}
+        closeLabel={getUiExt(locale).back}
+        options={
+          isRecurring
+            ? [
+                {
+                  id: 'this',
+                  title: getUiExt(locale).restoreThisEventOnly,
+                  description:
+                    locale === 'en'
+                      ? `Restore the event on ${formatDateOnly(occD)}. It will become active again.`
+                      : `Khôi phục lịch hẹn cho ngày ${formatDateOnly(occD)}. Lịch hẹn sẽ hoạt động bình thường trở lại.`,
+                  tone: 'primary',
+                  onPress: () => executeRestore('this'),
+                },
+                {
+                  id: 'all',
+                  title: getUiExt(locale).restoreAllEvents,
+                  description: getUiExt(locale).restoreActiveStatusForThe,
+                  tone: 'primary',
+                  onPress: () => executeRestore('all'),
+                },
+              ]
+            : undefined
+        }
+        footerRight={
+          !isRecurring ? (
+            <TouchableOpacity
+              style={[styles.scopeConfirmCancelBtn, { backgroundColor: MOBILE_PALETTE.primaryDark }]}
+              activeOpacity={0.7}
+              onPress={() => executeRestore('all')}
+            >
+              <Text style={styles.scopeConfirmBtnText}>
+                {getUiExt(locale).confirmRestore}
+              </Text>
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
     );
   };
 
@@ -2360,293 +2241,60 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
   const renderDatePicker = (target: 'start' | 'end') => {
     const isStart = target === 'start';
-    const targetDate = isStart ? startDate : endDate;
-    const setTargetDate = isStart ? setStartDate : setEndDate;
-
-    const todayObj = new Date();
-    const isTodayYearMonth =
-      todayObj.getFullYear() === pickerYear && todayObj.getMonth() + 1 === pickerMonth;
-
+    const minDate = isStart
+      ? calendarType !== CalendarEventType.ANNIVERSARY
+        ? new Date()
+        : undefined
+      : startDate;
     return (
-      <View style={[styles.appleInlinePickerContainer, isDark && { backgroundColor: colors.surface, borderTopColor: colors.hairline }]}>
-        {/* Month Navigation Row: Left has "Tháng MM YYYY", Right has < and > arrows */}
-        <View style={styles.applePickerMonthNav}>
-          <TouchableOpacity
-            onPress={() => {
-              setIsPickerMonthYearOpen((prev) => !prev);
-              void Haptics.selectionAsync();
-            }}
-            style={styles.applePickerMonthBtn}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.applePickerMonthText, isDark && { color: colors.text }]}>
-              {locale === 'en' ? `${EN_MONTH_NAMES[pickerMonth - 1]} ${pickerYear}` : `Tháng ${pickerMonth} ${pickerYear}`}
-            </Text>
-            {isPickerMonthYearOpen ? (
-              <ChevronDown size={16} color={colors.primary} />
-            ) : (
-              <ChevronRight size={16} color={colors.primary} />
-            )}
-          </TouchableOpacity>
-
-          {!isPickerMonthYearOpen && (
-            <View style={styles.applePickerArrows}>
-              <TouchableOpacity
-                onPress={handlePickerPrev}
-                style={styles.applePickerArrowBtn}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <ChevronLeft size={20} color={colors.primary} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handlePickerNext}
-                style={styles.applePickerArrowBtn}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <ChevronRight size={20} color={colors.primary} />
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-
-        {/* Cố định chiều cao vùng nội dung lịch / bánh xe tháng năm để không bị co dãn */}
-        <View style={styles.applePickerBodyFixedContainer}>
-          {isPickerMonthYearOpen ? (
-            /* Bánh xe cuộn Tháng & Năm có cục xám cố định */
-            <View style={styles.wheelStage}>
-              <View style={[styles.wheelCenterPill, isDark && { backgroundColor: colors.surface }]} pointerEvents="none" />
-
-              {/* Cột Tháng */}
-              <ScrollView
-                ref={pickerMonthScrollRef}
-                showsVerticalScrollIndicator={false}
-                snapToInterval={WHEEL_ITEM_HEIGHT}
-                decelerationRate="fast"
-                contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-                style={styles.wheelColumn}
-                onMomentumScrollEnd={(e) => {
-                  const y = e.nativeEvent.contentOffset.y;
-                  const idx = Math.min(11, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
-                  setPickerMonthDate(new Date(pickerYear, idx, 1));
-                  void Haptics.selectionAsync();
-                }}
-              >
-                {monthNames.map((mName, idx) => {
-                  const isSelected = idx === pickerMonth - 1;
-                  return (
-                    <TouchableOpacity
-                      key={mName}
-                      style={styles.wheelItem}
-                      onPress={() => {
-                        pickerMonthScrollRef.current?.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: true });
-                        setPickerMonthDate(new Date(pickerYear, idx, 1));
-                        void Haptics.selectionAsync();
-                      }}
-                    >
-                      <Text style={[styles.wheelItemText, isDark && { color: colors.subtle }, isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }]]}>
-                        {mName}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              <View style={styles.wheelDivider} pointerEvents="none">
-                <Text style={[styles.wheelDividerText, isDark && { color: colors.subtle }]}>/</Text>
-              </View>
-
-              {/* Cột Năm */}
-              <ScrollView
-                ref={pickerYearScrollRef}
-                showsVerticalScrollIndicator={false}
-                snapToInterval={WHEEL_ITEM_HEIGHT}
-                decelerationRate="fast"
-                contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-                style={styles.wheelColumn}
-                onMomentumScrollEnd={(e) => {
-                  const y = e.nativeEvent.contentOffset.y;
-                  const idx = Math.min(YEARS.length - 1, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
-                  setPickerMonthDate(new Date(YEARS[idx], pickerMonth - 1, 1));
-                  void Haptics.selectionAsync();
-                }}
-              >
-                {YEARS.map((y, idx) => {
-                  const isSelected = y === pickerYear;
-                  return (
-                    <TouchableOpacity
-                      key={y}
-                      style={styles.wheelItem}
-                      onPress={() => {
-                        pickerYearScrollRef.current?.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: true });
-                        setPickerMonthDate(new Date(y, pickerMonth - 1, 1));
-                        void Haptics.selectionAsync();
-                      }}
-                    >
-                      <Text style={[styles.wheelItemText, isDark && { color: colors.subtle }, isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }]]}>
-                        {y}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : (
-            /* Chế độ xem Lưới ngày chuẩn Apple: số tròn, hôm nay màu nhấn */
-            <View>
-              <View style={styles.appleWeekdaysRow}>
-                {weekdayHeaders.map((d) => (
-                  <Text key={d} style={styles.appleWeekdayText}>
-                    {d}
-                  </Text>
-                ))}
-              </View>
-
-              <View style={styles.appleDaysGrid}>
-                {Array.from({ length: pickerFirstDayOfWeek }).map((_, i) => (
-                  <View key={`empty-p-${i}`} style={styles.appleDayCell} />
-                ))}
-
-                {Array.from({ length: pickerDaysInMonth }).map((_, i) => {
-                  const dayNum = i + 1;
-                  const cellMidnight = new Date(pickerYear, pickerMonth - 1, dayNum).getTime();
-                  const todayMidnight = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate()).getTime();
-                  const isPastDay = calendarType !== CalendarEventType.ANNIVERSARY && cellMidnight < todayMidnight;
-                  const isSelected =
-                    targetDate.getDate() === dayNum &&
-                    targetDate.getMonth() + 1 === pickerMonth &&
-                    targetDate.getFullYear() === pickerYear;
-                  const isToday = isTodayYearMonth && todayObj.getDate() === dayNum;
-
-                  return (
-                    <TouchableOpacity
-                      key={`p-day-${dayNum}`}
-                      style={[styles.appleDayCell, isPastDay && { opacity: 0.3 }]}
-                      disabled={isPastDay}
-                      onPress={() => {
-                        const newD = new Date(pickerYear, pickerMonth - 1, dayNum);
-                        setTargetDate(newD);
-                        void Haptics.selectionAsync();
-                      }}
-                      activeOpacity={0.6}
-                    >
-                      <View
-                        style={[
-                          styles.appleDayCircle,
-                          isSelected && styles.appleDayCircleSelected,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.appleDayNumber,
-                            isDark && !isSelected && { color: colors.text },
-                            isToday && !isSelected && styles.appleDayNumberToday,
-                            isSelected && styles.appleDayNumberSelected,
-                          ]}
-                        >
-                          {dayNum}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          )}
-        </View>
-      </View>
+      <MobileInlineDateTimePicker
+        value={isStart ? startDate : endDate}
+        mode="date"
+        minimumDate={minDate}
+        isDark={isDark}
+        locale={locale}
+        containerStyle={[
+          styles.appleInlinePickerContainer,
+          isDark && { backgroundColor: colors.surface, borderTopColor: colors.hairline },
+        ]}
+        onCloseAndroid={() => setActivePickerTarget(null)}
+        onSelectDate={(selected) => {
+          if (isStart) {
+            setStartDate(selected);
+            if (endDate.getTime() < selected.getTime()) setEndDate(selected);
+          } else {
+            setEndDate(selected);
+          }
+        }}
+      />
     );
   };
 
   const renderTimePicker = (target: 'start' | 'end') => {
     const isStart = target === 'start';
-    const activeHour = isStart ? startHour : endHour;
-    const activeMinute = isStart ? startMinute : endMinute;
-    const setHour = isStart ? setStartHour : setEndHour;
-    const setMinute = isStart ? setStartMinute : setEndMinute;
-
+    const timeValue = new Date();
+    timeValue.setHours(isStart ? startHour : endHour, isStart ? startMinute : endMinute, 0, 0);
     return (
-      <View style={[styles.appleInlinePickerContainer, isDark && { backgroundColor: colors.surface, borderTopColor: colors.hairline }]}>
-        {/* Bánh xe cuộn Giờ 24h & Phút thuần túy chuẩn Apple Drum-roll có cục xám cố định */}
-        <View style={styles.wheelStage}>
-          {/* Cục xám cố định ở chính giữa */}
-          <View style={[styles.wheelCenterPill, isDark && { backgroundColor: colors.surface }]} pointerEvents="none" />
-
-          {/* Cột Giờ 24h (00 - 23) */}
-          <ScrollView
-            ref={pickerHoursScrollRef}
-            showsVerticalScrollIndicator={false}
-            snapToInterval={WHEEL_ITEM_HEIGHT}
-            decelerationRate="fast"
-            contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-            style={styles.wheelColumn}
-            onMomentumScrollEnd={(e) => {
-              const y = e.nativeEvent.contentOffset.y;
-              const idx = Math.min(23, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
-              setHour(idx);
-              void Haptics.selectionAsync();
-            }}
-          >
-            {HOURS.map((h) => {
-              const isSelected = activeHour === h;
-              return (
-                <TouchableOpacity
-                  key={`wh-${h}`}
-                  style={styles.wheelItem}
-                  onPress={() => {
-                    pickerHoursScrollRef.current?.scrollTo({ y: h * WHEEL_ITEM_HEIGHT, animated: true });
-                    setHour(h);
-                    void Haptics.selectionAsync();
-                  }}
-                >
-                  <Text style={[styles.wheelItemText, isDark && { color: colors.subtle }, isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }]]}>
-                    {pad2(h)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          {/* Dấu hai chấm cố định */}
-          <View style={styles.wheelDivider} pointerEvents="none">
-            <Text style={[styles.wheelDividerText, isDark && { color: colors.subtle }]}>:</Text>
-          </View>
-
-          {/* Cột Phút (00 - 59) */}
-          <ScrollView
-            ref={pickerMinutesScrollRef}
-            showsVerticalScrollIndicator={false}
-            snapToInterval={WHEEL_ITEM_HEIGHT}
-            decelerationRate="fast"
-            contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-            style={styles.wheelColumn}
-            onMomentumScrollEnd={(e) => {
-              const y = e.nativeEvent.contentOffset.y;
-              const idx = Math.min(59, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
-              setMinute(idx);
-              void Haptics.selectionAsync();
-            }}
-          >
-            {MINUTES.map((m) => {
-              const isSelected = activeMinute === m;
-              return (
-                <TouchableOpacity
-                  key={`wm-${m}`}
-                  style={styles.wheelItem}
-                  onPress={() => {
-                    pickerMinutesScrollRef.current?.scrollTo({ y: m * WHEEL_ITEM_HEIGHT, animated: true });
-                    setMinute(m);
-                    void Haptics.selectionAsync();
-                  }}
-                >
-                  <Text style={[styles.wheelItemText, isDark && { color: colors.subtle }, isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }]]}>
-                    {pad2(m)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      </View>
+      <MobileInlineDateTimePicker
+        value={timeValue}
+        mode="time"
+        isDark={isDark}
+        locale={locale}
+        containerStyle={[
+          styles.appleInlinePickerContainer,
+          isDark && { backgroundColor: colors.surface, borderTopColor: colors.hairline },
+        ]}
+        onCloseAndroid={() => setActivePickerTarget(null)}
+        onSelectDate={(selected) => {
+          if (isStart) {
+            setStartHour(selected.getHours());
+            setStartMinute(selected.getMinutes());
+          } else {
+            setEndHour(selected.getHours());
+            setEndMinute(selected.getMinutes());
+          }
+        }}
+      />
     );
   };
 
@@ -2698,226 +2346,46 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   }, [isEndRepeatMonthYearOpen, endRepeatPickerMonth, endRepeatPickerYear]);
 
   const renderEndRepeatDatePicker = () => {
-    const todayObj = new Date();
-    const isTodayYearMonth =
-      todayObj.getFullYear() === endRepeatPickerYear &&
-      todayObj.getMonth() + 1 === endRepeatPickerMonth;
+    const value = recurrenceConfig.endDate ?? startDate;
+    const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
+      if (Platform.OS === 'android') {
+        setIsEndRepeatPickerOpen(false);
+      }
+      if (event.type === 'set' && selected) {
+        void Haptics.selectionAsync();
+        setIsRecurrenceModified(true);
+        setRecurrenceConfig((prev) => ({
+          ...prev,
+          endType: 'on_date',
+          endDate: selected,
+        }));
+      }
+    };
+
+    if (Platform.OS === 'android') {
+      return (
+        <DateTimePicker
+          value={value}
+          mode="date"
+          display="default"
+          minimumDate={startDate}
+          onChange={handleChange}
+        />
+      );
+    }
 
     return (
       <View style={[styles.appleInlinePickerContainer, isDark && { backgroundColor: colors.surface, borderTopColor: colors.hairline }]}>
-        <View style={styles.applePickerMonthNav}>
-          <TouchableOpacity
-            onPress={() => {
-              setIsEndRepeatMonthYearOpen((prev) => !prev);
-              void Haptics.selectionAsync();
-            }}
-            style={styles.applePickerMonthBtn}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.applePickerMonthText, isDark && { color: colors.text }]}>
-              {locale === 'en'
-                ? `${EN_MONTH_NAMES[endRepeatPickerMonth - 1]} ${endRepeatPickerYear}`
-                : `Tháng ${endRepeatPickerMonth} ${endRepeatPickerYear}`}
-            </Text>
-            {isEndRepeatMonthYearOpen ? (
-              <ChevronDown size={16} color={colors.primary} />
-            ) : (
-              <ChevronRight size={16} color={colors.primary} />
-            )}
-          </TouchableOpacity>
-
-          {!isEndRepeatMonthYearOpen && (
-            <View style={styles.applePickerArrows}>
-              <TouchableOpacity
-                onPress={handleEndRepeatPickerPrev}
-                style={styles.applePickerArrowBtn}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <ChevronLeft size={20} color={colors.primary} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleEndRepeatPickerNext}
-                style={styles.applePickerArrowBtn}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <ChevronRight size={20} color={colors.primary} />
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.applePickerBodyFixedContainer}>
-          {isEndRepeatMonthYearOpen ? (
-            <View style={styles.wheelStage}>
-              <View style={[styles.wheelCenterPill, isDark && { backgroundColor: colors.surface }]} pointerEvents="none" />
-              <ScrollView
-                ref={endRepeatPickerMonthScrollRef}
-                showsVerticalScrollIndicator={false}
-                snapToInterval={WHEEL_ITEM_HEIGHT}
-                decelerationRate="fast"
-                contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-                style={styles.wheelColumn}
-                onMomentumScrollEnd={(e) => {
-                  const y = e.nativeEvent.contentOffset.y;
-                  const idx = Math.min(11, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
-                  setEndRepeatPickerMonthDate(new Date(endRepeatPickerYear, idx, 1));
-                  void Haptics.selectionAsync();
-                }}
-              >
-                {monthNames.map((mName, idx) => {
-                  const isSelected = idx === endRepeatPickerMonth - 1;
-                  return (
-                    <TouchableOpacity
-                      key={mName}
-                      style={styles.wheelItem}
-                      onPress={() => {
-                        endRepeatPickerMonthScrollRef.current?.scrollTo({
-                          y: idx * WHEEL_ITEM_HEIGHT,
-                          animated: true,
-                        });
-                        setEndRepeatPickerMonthDate(new Date(endRepeatPickerYear, idx, 1));
-                        void Haptics.selectionAsync();
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          isDark && { color: colors.subtle },
-                          isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }],
-                        ]}
-                      >
-                        {mName}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              <View style={styles.wheelDivider} pointerEvents="none">
-                <Text style={[styles.wheelDividerText, isDark && { color: colors.subtle }]}>/</Text>
-              </View>
-
-              <ScrollView
-                ref={endRepeatPickerYearScrollRef}
-                showsVerticalScrollIndicator={false}
-                snapToInterval={WHEEL_ITEM_HEIGHT}
-                decelerationRate="fast"
-                contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
-                style={styles.wheelColumn}
-                onMomentumScrollEnd={(e) => {
-                  const y = e.nativeEvent.contentOffset.y;
-                  const idx = Math.min(
-                    YEARS.length - 1,
-                    Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)),
-                  );
-                  setEndRepeatPickerMonthDate(
-                    new Date(YEARS[idx], endRepeatPickerMonth - 1, 1),
-                  );
-                  void Haptics.selectionAsync();
-                }}
-              >
-                {YEARS.map((y, idx) => {
-                  const isSelected = y === endRepeatPickerYear;
-                  return (
-                    <TouchableOpacity
-                      key={y}
-                      style={styles.wheelItem}
-                      onPress={() => {
-                        endRepeatPickerYearScrollRef.current?.scrollTo({
-                          y: idx * WHEEL_ITEM_HEIGHT,
-                          animated: true,
-                        });
-                        setEndRepeatPickerMonthDate(
-                          new Date(y, endRepeatPickerMonth - 1, 1),
-                        );
-                        void Haptics.selectionAsync();
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          isDark && { color: colors.subtle },
-                          isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }],
-                        ]}
-                      >
-                        {y}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : (
-            <View>
-              <View style={styles.appleWeekdaysRow}>
-                {weekdayHeaders.map((d) => (
-                  <Text key={d} style={styles.appleWeekdayText}>
-                    {d}
-                  </Text>
-                ))}
-              </View>
-
-              <View style={styles.appleDaysGrid}>
-                {Array.from({ length: endRepeatPickerFirstDayOfWeek }).map((_, i) => (
-                  <View key={`empty-end-rep-${i}`} style={styles.appleDayCell} />
-                ))}
-
-                {Array.from({ length: endRepeatPickerDaysInMonth }).map((_, i) => {
-                  const dayNum = i + 1;
-                  const isSelected = Boolean(
-                    recurrenceConfig.endDate &&
-                    recurrenceConfig.endDate.getDate() === dayNum &&
-                    recurrenceConfig.endDate.getMonth() + 1 === endRepeatPickerMonth &&
-                    recurrenceConfig.endDate.getFullYear() === endRepeatPickerYear
-                  );
-                  const isToday = isTodayYearMonth && todayObj.getDate() === dayNum;
-
-                  return (
-                    <TouchableOpacity
-                      key={`end-rep-day-${dayNum}`}
-                      style={styles.appleDayCell}
-                      onPress={() => {
-                        const newD = new Date(
-                          endRepeatPickerYear,
-                          endRepeatPickerMonth - 1,
-                          dayNum,
-                        );
-                        setRecurrenceConfig((prev) => ({
-                          ...prev,
-                          endType: 'on_date',
-                          endDate: newD,
-                        }));
-                        setIsRecurrenceModified(true);
-                        void Haptics.selectionAsync();
-                      }}
-                      activeOpacity={0.6}
-                    >
-                      <View
-                        style={[
-                          styles.appleDayCircle,
-                          isSelected && styles.appleDayCircleSelected,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.appleDayNumber,
-                            isDark && !isSelected && { color: colors.text },
-                            isToday && !isSelected && styles.appleDayNumberToday,
-                            isSelected && styles.appleDayNumberSelected,
-                          ]}
-                        >
-                          {dayNum}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          )}
-        </View>
-
-        {/* Nút Hủy ở trong lịch để đưa về dạng dd/mm/yyyy khi không muốn kết thúc lặp */}
+        <DateTimePicker
+          value={value}
+          mode="date"
+          display="spinner"
+          minimumDate={startDate}
+          accentColor={colors.primary}
+          themeVariant={isDark ? 'dark' : 'light'}
+          locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+          onChange={handleChange}
+        />
         <View
           style={{
             flexDirection: 'row',
@@ -3733,6 +3201,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
+      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotSubmitRsvp));
     } finally {
@@ -3830,6 +3300,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
+      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotUpdateReminder));
     } finally {
@@ -3841,88 +3313,21 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   {/* SCOPE MODAL KHI BÌNH CHỌN CHO SỰ KIỆN LẶP LẠI (3 OPTIONS) */}
   const renderPollScopeModal = () => {
     const activeEvent = detailEvent || pendingPollTarget?.event;
-    if (!showPollScopeModal || !activeEvent) return null;
-    const currentOccDate = detailEvent
-      ? detailOccurrenceDate || selectedDate || new Date(detailEvent.startTime)
-      : pendingPollTarget?.occDate || new Date(activeEvent.startTime);
+    if (!showPollScopeModal || !activeEvent || !pendingPollStatus) return null;
 
     return (
-      <View style={styles.inModalPopupBackdrop}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={() => {
-            setShowPollScopeModal(false);
-            setPendingPollStatus(null);
-            setPendingPollTarget(null);
-          }}
-        />
-        <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-          <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            {getUiExt(locale).howWouldYouLikeTo2}
-          </Text>
-
-          <View style={styles.scopeOptionsContainer}>
-            <TouchableOpacity
-              style={[styles.scopeOptionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-              activeOpacity={0.7}
-              onPress={() => executeVote(pendingPollStatus!, 'this')}
-            >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
-                {getUiExt(locale).thisEventOnly}
-              </Text>
-              <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                {locale === 'en'
-                  ? `Apply response only to ${formatDateOnly(currentOccDate)}; other occurrences stay the same.`
-                  : `Chỉ áp dụng phản hồi cho riêng ngày ${formatDateOnly(currentOccDate)}, các lần khác giữ nguyên.`}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.scopeOptionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-              activeOpacity={0.7}
-              onPress={() => executeVote(pendingPollStatus!, 'future')}
-            >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
-                {getUiExt(locale).thisAndFollowingEvents}
-              </Text>
-              <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                {locale === 'en'
-                  ? `Apply response from ${formatDateOnly(currentOccDate)} onward.`
-                  : `Áp dụng phản hồi từ ngày ${formatDateOnly(currentOccDate)} trở đi.`}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.scopeOptionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-              activeOpacity={0.7}
-              onPress={() => executeVote(pendingPollStatus!, 'all')}
-            >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
-                {getUiExt(locale).allEvents}
-              </Text>
-              <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                {getUiExt(locale).updateResponseForAllOccurrences}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.scopeModalFooter}>
-            <TouchableOpacity
-              style={[styles.scopeModalCloseBtn, isDark && { backgroundColor: colors.surface }]}
-              activeOpacity={0.7}
-              onPress={() => {
-                setShowPollScopeModal(false);
-                setPendingPollStatus(null);
-              }}
-            >
-              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
-                {getUiExt(locale).close}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
+      <MobileRsvpScopeModal
+        visible={showPollScopeModal}
+        onClose={() => {
+          setShowPollScopeModal(false);
+          setPendingPollStatus(null);
+          setPendingPollTarget(null);
+        }}
+        onSelectScope={(scope: RsvpRecurrenceScope) => {
+          setShowPollScopeModal(false);
+          void executeVote(pendingPollStatus, scope);
+        }}
+      />
     );
   };
 
@@ -3932,81 +3337,42 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const currentOccDate = detailOccurrenceDate || selectedDate || new Date(detailEvent.startTime);
 
     return (
-      <View style={styles.inModalPopupBackdrop}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={() => {
-            setShowReminderScopeModal(false);
-            setPendingReminderValue(null);
-          }}
-        />
-        <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-          <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            {getUiExt(locale).howWouldYouLikeTo2}
-          </Text>
-
-          <View style={styles.scopeOptionsContainer}>
-            <TouchableOpacity
-              style={[styles.scopeOptionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-              activeOpacity={0.7}
-              onPress={() => executeReminder('this')}
-            >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
-                {getUiExt(locale).thisEventOnly}
-              </Text>
-              <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                {locale === 'en'
-                  ? `Only change ${formatDateOnly(currentOccDate)}; other occurrences stay the same.`
-                  : `Chỉ thay đổi riêng ngày ${formatDateOnly(currentOccDate)}, các lần khác giữ nguyên.`}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.scopeOptionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-              activeOpacity={0.7}
-              onPress={() => executeReminder('future')}
-            >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
-                {getUiExt(locale).thisAndFollowingEvents}
-              </Text>
-              <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                {locale === 'en'
-                  ? `Apply changes from ${formatDateOnly(currentOccDate)} onward.`
-                  : `Áp dụng thay đổi từ ngày ${formatDateOnly(currentOccDate)} trở đi.`}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.scopeOptionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-              activeOpacity={0.7}
-              onPress={() => executeReminder('all')}
-            >
-              <Text style={[styles.scopeOptionTitle, isDark && { color: colors.text }]}>
-                {getUiExt(locale).allEvents}
-              </Text>
-              <Text style={[styles.scopeOptionSubtext, isDark && { color: colors.subtle }]}>
-                {getUiExt(locale).updateTheReminderTimeFor}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.scopeModalFooter}>
-            <TouchableOpacity
-              style={[styles.scopeModalCloseBtn, isDark && { backgroundColor: colors.surface }]}
-              activeOpacity={0.7}
-              onPress={() => {
-                setShowReminderScopeModal(false);
-                setPendingReminderValue(null);
-              }}
-            >
-              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
-                {getUiExt(locale).close}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
+      <MobileCenterPopupModal
+        visible={showReminderScopeModal}
+        inModal
+        onClose={() => {
+          setShowReminderScopeModal(false);
+          setPendingReminderValue(null);
+        }}
+        title={getUiExt(locale).howWouldYouLikeTo2}
+        closeLabel={getUiExt(locale).close}
+        options={[
+          {
+            id: 'this',
+            title: getUiExt(locale).thisEventOnly,
+            description:
+              locale === 'en'
+                ? `Only change ${formatDateOnly(currentOccDate)}; other occurrences stay the same.`
+                : `Chỉ thay đổi riêng ngày ${formatDateOnly(currentOccDate)}, các lần khác giữ nguyên.`,
+            onPress: () => executeReminder('this'),
+          },
+          {
+            id: 'future',
+            title: getUiExt(locale).thisAndFollowingEvents,
+            description:
+              locale === 'en'
+                ? `Apply changes from ${formatDateOnly(currentOccDate)} onward.`
+                : `Áp dụng thay đổi từ ngày ${formatDateOnly(currentOccDate)} trở đi.`,
+            onPress: () => executeReminder('future'),
+          },
+          {
+            id: 'all',
+            title: getUiExt(locale).allEvents,
+            description: getUiExt(locale).updateTheReminderTimeFor,
+            onPress: () => executeReminder('all'),
+          },
+        ]}
+      />
     );
   };
 
@@ -4015,48 +3381,28 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     if (!showReminderConfirmModal || !detailEvent) return null;
 
     return (
-      <View style={styles.inModalPopupBackdrop}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFill}
-          activeOpacity={1}
-          onPress={() => {
-            setShowReminderConfirmModal(false);
-            setPendingReminderValue(null);
-          }}
-        />
-        <View style={[styles.scopeModalCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-          <Text style={[styles.scopeModalTitle, isDark && { color: colors.text }]}>
-            {getUiExt(locale).updateReminderTime}
-          </Text>
-          <Text style={[styles.scopeModalSubtitle, isDark && { color: colors.subtle }]}>
-            {getUiExt(locale).areYouSureYouWant4}
-          </Text>
-
-          <View style={[styles.scopeModalFooter, { justifyContent: 'flex-end', gap: 10, marginTop: 16 }]}>
-            <TouchableOpacity
-              style={[styles.scopeModalCloseBtn, isDark && { backgroundColor: colors.surface }]}
-              activeOpacity={0.7}
-              onPress={() => {
-                setShowReminderConfirmModal(false);
-                setPendingReminderValue(null);
-              }}
-            >
-              <Text style={[styles.scopeModalCloseText, isDark && { color: MOBILE_PALETTE.borderLight }]}>
-                {getUiExt(locale).close}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.scopeConfirmPrimaryBtn}
-              activeOpacity={0.7}
-              onPress={() => executeReminder('all')}
-            >
-              <Text style={styles.scopeConfirmBtnText}>
-                {getUiExt(locale).update}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
+      <MobileCenterPopupModal
+        visible={showReminderConfirmModal}
+        inModal
+        onClose={() => {
+          setShowReminderConfirmModal(false);
+          setPendingReminderValue(null);
+        }}
+        title={getUiExt(locale).updateReminderTime}
+        subtitle={getUiExt(locale).areYouSureYouWant4}
+        closeLabel={getUiExt(locale).close}
+        footerRight={
+          <TouchableOpacity
+            style={styles.scopeConfirmPrimaryBtn}
+            activeOpacity={0.7}
+            onPress={() => executeReminder('all')}
+          >
+            <Text style={styles.scopeConfirmBtnText}>
+              {getUiExt(locale).update}
+            </Text>
+          </TouchableOpacity>
+        }
+      />
     );
   };
 
@@ -4132,9 +3478,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           : `Lặp lại ${summary.charAt(0).toLowerCase() + summary.slice(1)}`;
       }
     } else if (detailEvent.description) {
-      const match = detailEvent.description.match(/\[Lặp lại:([^\]]+)\]/);
-      if (match) {
-        const rawTxt = match[1].trim();
+      const tagStart = detailEvent.description.indexOf('[Lặp lại:');
+      const tagEnd = tagStart >= 0 ? detailEvent.description.indexOf(']', tagStart) : -1;
+      if (tagStart >= 0 && tagEnd > tagStart) {
+        const rawTxt = detailEvent.description.slice(tagStart + '[Lặp lại:'.length, tagEnd).trim();
         if (locale === 'en') {
           repeatSummary = `Repeats (${rawTxt})`;
         } else {
@@ -4187,11 +3534,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       }
     }
 
-    const yesRsvps = detailEvent.rsvps?.filter((r) => r.status === EventRsvpStatus.YES) || [];
-    const maybeRsvps = detailEvent.rsvps?.filter((r) => r.status === EventRsvpStatus.MAYBE) || [];
-    const noRsvps = detailEvent.rsvps?.filter((r) => r.status === EventRsvpStatus.NO) || [];
+    const occRsvps = getOccurrenceRsvps(detailEvent.rsvps, currentOccKey);
+    const yesRsvps = occRsvps.filter((r) => r.status === EventRsvpStatus.YES);
+    const maybeRsvps = occRsvps.filter((r) => r.status === EventRsvpStatus.MAYBE);
+    const noRsvps = occRsvps.filter((r) => r.status === EventRsvpStatus.NO);
     const totalRsvps = yesRsvps.length + maybeRsvps.length + noRsvps.length;
-    const myRsvp = detailEvent.rsvps?.find((r) => r.userId === user?.id)?.status;
+    const myRsvp = occRsvps.find((r) => r.userId === user?.id)?.status;
     const now = new Date();
     const occStartDateTime = new Date(
       currentOccDate.getFullYear(),
@@ -4500,7 +3848,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   </Text>
                   {totalRsvps > 0 ? (
                     <View style={styles.detailRsvpAvatarsRowClean}>
-                      {(detailEvent.rsvps || []).slice(0, 7).map((r, rIdx) => {
+                      {occRsvps.slice(0, 7).map((r, rIdx) => {
                         const isMe = r.userId === user?.id;
                         const avName = r.user?.profile?.displayName || (isMe ? user?.profile?.displayName : undefined);
                         const avUrl = r.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : undefined);
@@ -4515,10 +3863,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           />
                         );
                       })}
-                      {(detailEvent.rsvps || []).length > 7 && (
+                      {occRsvps.length > 7 && (
                         <View style={[styles.detailRsvpAvatarWrap, styles.detailRsvpAvatarMoreWrap]}>
                           <Text style={styles.detailRsvpAvatarMoreText}>
-                            +{(detailEvent.rsvps || []).length - 7}
+                            +{occRsvps.length - 7}
                           </Text>
                         </View>
                       )}
@@ -4696,61 +4044,48 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         {/* =========================================================================
             POPUP / MODAL 1: MODAL BÌNH CHỌN POLL CHO NGƯỜI DÙNG CHỌN
            ========================================================================= */}
-        {isDetailPollModalOpen && (
-          <View style={styles.inModalPopupBackdrop}>
-            <TouchableOpacity
-              style={StyleSheet.absoluteFill}
-              activeOpacity={1}
-              onPress={() => setIsDetailPollModalOpen(false)}
-            />
-            <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-              <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Users size={18} color={colors.primary} />
-                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
-                    {getUiExt(locale).attendanceRsvp}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setIsDetailPollModalOpen(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={styles.popupCloseText}>{getUiExt(locale).close}</Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={{ padding: 16 }}>
-                <View style={styles.detailRsvpOptionsCol}>
+        <MobileCenterPopupModal
+          visible={isDetailPollModalOpen}
+          inModal
+          onClose={() => setIsDetailPollModalOpen(false)}
+          title={getUiExt(locale).attendanceRsvp}
+          closeLabel={getUiExt(locale).close}
+        >
+          <View style={{ marginTop: 14 }}>
+            <View style={styles.detailRsvpOptionsCol}>
                   {[
                     {
                       status: EventRsvpStatus.YES,
                       label: getUiExt(locale).going,
                       rsvps: yesRsvps,
                       percent: totalRsvps > 0 ? Math.round((yesRsvps.length / totalRsvps) * 100) : 0,
-                      bgColor: MOBILE_PALETTE.token_ECFDF5,
-                      activeBgColor: MOBILE_PALETTE.token_D1FAE5,
-                      borderColor: MOBILE_PALETTE.primary,
-                      textColor: MOBILE_PALETTE.token_047857,
+                      bgColor: isDark ? 'rgba(52, 211, 153, 0.12)' : MOBILE_PALETTE.token_ECFDF5,
+                      activeBgColor: isDark ? 'rgba(52, 211, 153, 0.22)' : MOBILE_PALETTE.token_D1FAE5,
+                      borderColor: isDark ? MOBILE_PALETTE.token_34D399 : MOBILE_PALETTE.primary,
+                      textColor: isDark ? MOBILE_PALETTE.token_34D399 : MOBILE_PALETTE.token_15803D,
+                      checkIconColor: isDark ? colors.onPrimary : MOBILE_PALETTE.white,
                     },
                     {
                       status: EventRsvpStatus.MAYBE,
                       label: getUiExt(locale).maybe3,
                       rsvps: maybeRsvps,
                       percent: totalRsvps > 0 ? Math.round((maybeRsvps.length / totalRsvps) * 100) : 0,
-                      bgColor: MOBILE_PALETTE.token_FFFBEB,
-                      activeBgColor: MOBILE_PALETTE.token_FEF3C7,
-                      borderColor: MOBILE_PALETTE.warning,
-                      textColor: MOBILE_PALETTE.token_B45309,
+                      bgColor: isDark ? 'rgba(251, 191, 36, 0.12)' : MOBILE_PALETTE.token_FFFBEB,
+                      activeBgColor: isDark ? 'rgba(251, 191, 36, 0.22)' : MOBILE_PALETTE.token_FEF3C7,
+                      borderColor: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.warning,
+                      textColor: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.warning,
+                      checkIconColor: isDark ? colors.onPrimary : MOBILE_PALETTE.white,
                     },
                     {
                       status: EventRsvpStatus.NO,
                       label: getUiExt(locale).busy,
                       rsvps: noRsvps,
                       percent: totalRsvps > 0 ? Math.round((noRsvps.length / totalRsvps) * 100) : 0,
-                      bgColor: MOBILE_PALETTE.dangerWash,
-                      activeBgColor: MOBILE_PALETTE.dangerBorder,
-                      borderColor: MOBILE_PALETTE.danger,
-                      textColor: MOBILE_PALETTE.token_B91C1C,
+                      bgColor: isDark ? 'rgba(248, 113, 113, 0.12)' : MOBILE_PALETTE.dangerWash,
+                      activeBgColor: isDark ? 'rgba(248, 113, 113, 0.22)' : MOBILE_PALETTE.dangerBorder,
+                      borderColor: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.danger,
+                      textColor: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.token_B91C1C,
+                      checkIconColor: isDark ? colors.onPrimary : MOBILE_PALETTE.white,
                     },
                   ].map((opt) => {
                     const isSelected = myRsvp === opt.status;
@@ -4769,7 +4104,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           handleVoteOptionClick(opt.status);
                         }}
                       >
-                        {/* Progress bar background fill */}
                         <View
                           style={[
                             styles.detailRsvpProgressFill,
@@ -4789,7 +4123,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                                 isSelected && { backgroundColor: opt.borderColor, borderColor: opt.borderColor },
                               ]}
                             >
-                              {isSelected && <Check size={10} color={MOBILE_PALETTE.white} />}
+                              {isSelected && <Check size={10} color={opt.checkIconColor} />}
                             </View>
                             <Text
                               style={[
@@ -4811,358 +4145,236 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       </TouchableOpacity>
                     );
                   })}
-                </View>
+            </View>
 
-                {/* Chú thích trạng thái cuộc bình chọn */}
-                <View
-                  style={[
-                    styles.detailPollStatusFooter,
-                    { backgroundColor: isPollClosed ? (isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerWash) : (isDark ? 'rgba(16, 185, 129, 0.15)' : MOBILE_PALETTE.accentWash) },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.detailPollStatusIndicatorDot,
-                      { backgroundColor: isPollClosed ? MOBILE_PALETTE.danger : MOBILE_PALETTE.primary },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.detailPollStatusFooterText,
-                      { color: isPollClosed ? MOBILE_PALETTE.danger : colors.primary },
-                    ]}
-                  >
-                    {isThisOccurrenceCancelled
-                      ? getUiExt(locale).closedEventCancelled
-                      : isEnded
-                      ? getUiExt(locale).closedEventEnded
-                      : getUiExt(locale).open}
-                  </Text>
-                </View>
-              </View>
+            <View
+              style={[
+                styles.detailPollStatusFooter,
+                { backgroundColor: isPollClosed ? (isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerWash) : (isDark ? 'rgba(16, 185, 129, 0.15)' : MOBILE_PALETTE.accentWash) },
+              ]}
+            >
+              <View
+                style={[
+                  styles.detailPollStatusIndicatorDot,
+                  { backgroundColor: isPollClosed ? MOBILE_PALETTE.danger : MOBILE_PALETTE.primary },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.detailPollStatusFooterText,
+                  { color: isPollClosed ? MOBILE_PALETTE.danger : colors.primary },
+                ]}
+              >
+                {isThisOccurrenceCancelled
+                  ? getUiExt(locale).closedEventCancelled
+                  : isEnded
+                  ? getUiExt(locale).closedEventEnded
+                  : getUiExt(locale).open}
+              </Text>
             </View>
           </View>
-        )}
+        </MobileCenterPopupModal>
 
         {/* =========================================================================
-            POPUP / MODAL 2: HIỂN THỊ DANH SÁCH NGƯỜI THAM GIA (THAM GIA, CHƯA CHẮC, BẬN)
+            POPUP / MODAL 2: HIỂN THỊ DANH SÁCH NGƯỜI THAM GIA (GIỐNG XEM NGƯỜI BÌNH CHỌN)
            ========================================================================= */}
-        {isAttendeesModalOpen && (
-          <View style={styles.inModalPopupBackdrop}>
-            <TouchableOpacity
-              style={StyleSheet.absoluteFill}
-              activeOpacity={1}
-              onPress={() => setIsAttendeesModalOpen(false)}
+        {(() => {
+          const votedUserIds = new Set<string>();
+          [...yesRsvps, ...maybeRsvps, ...noRsvps].forEach((r) => {
+            if (r.userId) votedUserIds.add(r.userId);
+            if (r.user?.id) votedUserIds.add(r.user.id);
+          });
+          const unvotedMembers = (Array.isArray(circleMembers) ? circleMembers : []).filter((m: any) => {
+            const ids = [m?.userId, m?.user?.id].filter(Boolean);
+            return ids.length > 0 && !ids.some((id) => votedUserIds.has(id));
+          });
+
+          const rsvpFilterTabs: MobileSheetFilterTab[] = [
+            {
+              key: 'yes',
+              label: getUiExt(locale).going,
+              count: yesRsvps.length,
+              emptyMessage: getUiExt(locale).noMembersSelectedThisOption,
+            },
+            {
+              key: 'maybe',
+              label: getUiExt(locale).maybe3,
+              count: maybeRsvps.length,
+              emptyMessage: getUiExt(locale).noMembersSelectedThisOption,
+            },
+            {
+              key: 'no',
+              label: getUiExt(locale).busy,
+              count: noRsvps.length,
+              emptyMessage: getUiExt(locale).noMembersSelectedThisOption,
+            },
+            {
+              key: '__unvoted__',
+              label: t.collab.pollNotVotedYet,
+              count: unvotedMembers.length,
+              emptyMessage: t.collab.pollAllMembersVoted,
+            },
+          ];
+
+          const rsvpCustomItems: MobileSheetMemberItem[] = [
+            ...[
+              { list: yesRsvps, tabKey: 'yes', badgeLabel: getUiExt(locale).going },
+              { list: maybeRsvps, tabKey: 'maybe', badgeLabel: getUiExt(locale).maybe3 },
+              { list: noRsvps, tabKey: 'no', badgeLabel: getUiExt(locale).busy },
+            ].flatMap(({ list, tabKey, badgeLabel }) =>
+              list.map((r, idx): MobileSheetMemberItem => {
+                const isMe = r.userId === user?.id;
+                const dName = isMe
+                  ? getUiExt(locale).you
+                  : r.user?.profile?.displayName || getUiExt(locale).member;
+                const avUrl = r.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : null);
+                return {
+                  id: `${tabKey}-${r.id || r.userId || idx}`,
+                  tabKey,
+                  name: isMe ? `${dName} ${getUiExt(locale).me3}` : dName,
+                  avatarUrl: avUrl,
+                  badgeLabel,
+                };
+              }),
+            ),
+            ...unvotedMembers.map((member: any, idx: number): MobileSheetMemberItem => {
+              const mUserId = member?.userId || member?.user?.id;
+              const isMe = mUserId === user?.id;
+              const displayName = isMe
+                ? getUiExt(locale).you
+                : member?.user?.profile?.displayName ||
+                  member?.nickname ||
+                  member?.user?.email?.split('@')[0] ||
+                  getUiExt(locale).member;
+              const avatarUrl = member?.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : null);
+              return {
+                id: `unvoted-${member?.id || mUserId || idx}`,
+                tabKey: '__unvoted__',
+                name: isMe ? `${displayName} ${getUiExt(locale).me3}` : displayName,
+                avatarUrl,
+                badgeLabel: t.collab.pollNotVotedYet,
+                includeInAll: false,
+              };
+            }),
+          ];
+
+          return (
+            <MobileReactionListModal
+              visible={isAttendeesModalOpen}
+              onClose={() => setIsAttendeesModalOpen(false)}
+              title={getUiExt(locale).responses}
+              headerIcon={<Users size={16} color={colors.primary} />}
+              filterTabs={rsvpFilterTabs}
+              customItems={rsvpCustomItems}
+              emptyMessage={getUiExt(locale).noMembersSelectedThisOption}
+              colors={colors}
+              t={t}
+              isDark={isDark}
             />
-            <View style={[styles.popupCardLarge, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-              <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Users size={18} color={colors.primary} />
-                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
-                    {getUiExt(locale).responses}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setIsAttendeesModalOpen(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={styles.popupCloseText}>{getUiExt(locale).close}</Text>
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attendeeTabs}>
-                <MobilePillGroup>
-                  {([
-                    ['yes', t.collab.rsvpGoingCount, yesRsvps.length],
-                    ['maybe', t.collab.rsvpMaybeCount, maybeRsvps.length],
-                    ['no', t.collab.rsvpDeclinedCount, noRsvps.length],
-                  ] as const).map(([status, label, count]) => (
-                    <MobilePillSegment
-                      key={status}
-                      active={selectedAttendeeTab === status}
-                      onPress={() => {
-                        void Haptics.selectionAsync();
-                        setSelectedAttendeeTab(status);
-                      }}
-                    >
-                      {label.replace('{count}', String(count))}
-                    </MobilePillSegment>
-                  ))}
-                </MobilePillGroup>
-              </ScrollView>
-
-              {/* Danh sách người dùng của Tab đang chọn */}
-              <ScrollView style={styles.detailAttendeesListScroll}>
-                {(() => {
-                  const list =
-                    selectedAttendeeTab === 'yes'
-                      ? yesRsvps
-                      : selectedAttendeeTab === 'maybe'
-                      ? maybeRsvps
-                      : noRsvps;
-
-                  if (list.length === 0) {
-                    return (
-                      <View style={styles.detailAttendeesEmptyWrap}>
-                        <Text style={[styles.detailAttendeesEmptyText, isDark && { color: colors.subtle }]}>
-                          {getUiExt(locale).noMembersSelectedThisOption}
-                        </Text>
-                      </View>
-                    );
-                  }
-
-                  return list.map((r, idx) => {
-                    const isMe = r.userId === user?.id;
-                    const dName = isMe
-                      ? getUiExt(locale).you
-                      : r.user?.profile?.displayName || (getUiExt(locale).member);
-                    const realNameOrHandle =
-                      (r.user?.profile as any)?.fullName ||
-                      ((r.user?.profile as any)?.handle
-                        ? `@${(r.user?.profile as any).handle}`
-                        : isMe
-                          ? getUiExt(locale).me2
-                          : getUiExt(locale).member2);
-                    const avUrl = r.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : undefined);
-                    const avName = r.user?.profile?.displayName || (isMe ? user?.profile?.displayName : undefined);
-
-                    return (
-                      <View key={r.id || r.userId || idx} style={[styles.detailAttendeeRow, isDark && { borderBottomColor: colors.hairline }]}>
-                        <Avatar name={avName} src={avUrl} size={34} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.detailAttendeeName, isDark && { color: colors.text }]}>
-                            {dName} {isMe && (getUiExt(locale).me3)}
-                          </Text>
-                          <Text style={[styles.detailAttendeeSubText, isDark && { color: colors.subtle }]}>{realNameOrHandle}</Text>
-                        </View>
-                      </View>
-                    );
-                  });
-                })()}
-              </ScrollView>
-            </View>
-          </View>
-        )}
+          );
+        })()}
 
         {/* =========================================================================
             POPUP / MODAL 3: ĐI ĐẾN LẦN DIỄN RA TIẾP THEO HOẶC LẦN TRƯỚC ĐÓ
            ========================================================================= */}
-        {isRecurrenceNavModalOpen && (
-          <View style={styles.inModalPopupBackdrop}>
-            <TouchableOpacity
-              style={StyleSheet.absoluteFill}
-              activeOpacity={1}
-              onPress={() => setIsRecurrenceNavModalOpen(false)}
-            />
-            <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-              <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Repeat size={18} color={colors.primary} />
-                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
-                    {getUiExt(locale).recurrence}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setIsRecurrenceNavModalOpen(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={styles.popupCloseText}>{getUiExt(locale).close}</Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={{ padding: 16, gap: 10 }}>
-                {/* 1. Diễn ra tiếp theo (NẰM TRÊN, GHI SÁT VỀ BÊN PHẢI) */}
-                <TouchableOpacity
-                  style={[
-                    styles.detailRecurrenceNavBtn,
-                    styles.detailRecurrenceNavBtnNext,
-                    isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline },
-                    isNextDisabled && { opacity: 0.3 },
-                  ]}
-                  activeOpacity={0.7}
-                  disabled={isNextDisabled}
-                  onPress={() => handleJumpOccurrence('next')}
-                >
-                  <Text style={[styles.detailRecurrenceNavBtnText, { color: isNextDisabled ? colors.subtle : colors.primary }]}>
-                    {getUiExt(locale).goToNextOccurrence}
-                  </Text>
-                  <ChevronRight size={16} color={isNextDisabled ? colors.subtle : colors.primary} />
-                </TouchableOpacity>
-
-                {/* 2. Diễn ra trước đó (NẰM DƯỚI, GHI BÊN TRÁI) */}
-                <TouchableOpacity
-                  style={[
-                    styles.detailRecurrenceNavBtn,
-                    styles.detailRecurrenceNavBtnPrev,
-                    isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline },
-                    isPrevDisabled && { opacity: 0.3 },
-                  ]}
-                  activeOpacity={0.7}
-                  disabled={isPrevDisabled}
-                  onPress={() => handleJumpOccurrence('prev')}
-                >
-                  <ChevronLeft size={16} color={isPrevDisabled ? MOBILE_PALETTE.token_CBD5E1 : (isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted)} />
-                  <Text style={[styles.detailRecurrenceNavBtnText, isDark && { color: MOBILE_PALETTE.borderLight }, isPrevDisabled && { color: colors.subtle }]}>
-                    {getUiExt(locale).goToPreviousOccurrence}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        )}
+        <MobileCenterPopupModal
+          visible={isRecurrenceNavModalOpen}
+          inModal
+          onClose={() => setIsRecurrenceNavModalOpen(false)}
+          title={getUiExt(locale).recurrence}
+          closeLabel={getUiExt(locale).close}
+          options={[
+            {
+              id: 'next',
+              title: getUiExt(locale).goToNextOccurrence,
+              rightIcon: <ChevronRight size={18} color={isNextDisabled ? colors.subtle : colors.primary} />,
+              disabled: isNextDisabled,
+              onPress: () => handleJumpOccurrence('next'),
+            },
+            {
+              id: 'prev',
+              title: getUiExt(locale).goToPreviousOccurrence,
+              icon: <ChevronLeft size={18} color={isPrevDisabled ? colors.subtle : colors.primary} />,
+              disabled: isPrevDisabled,
+              onPress: () => handleJumpOccurrence('prev'),
+            },
+          ]}
+        />
 
         {/* =========================================================================
             POPUP / MODAL 4: MENU BA CHẤM (HỦY VÀ XÓA SỰ KIỆN)
            ========================================================================= */}
-        {isDetailMenuOpen && (
-          <View style={styles.inModalPopupBackdrop}>
-            <TouchableOpacity
-              style={StyleSheet.absoluteFill}
-              activeOpacity={1}
-              onPress={() => setIsDetailMenuOpen(false)}
-            />
-            <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-              <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
-                  {getUiExt(locale).eventOptions}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setIsDetailMenuOpen(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={styles.popupCloseText}>{getUiExt(locale).close}</Text>
-                </TouchableOpacity>
-              </View>
+        <MobileCenterPopupModal
+          visible={isDetailMenuOpen}
+          inModal
+          onClose={() => setIsDetailMenuOpen(false)}
+          title={getUiExt(locale).eventOptions}
+          closeLabel={getUiExt(locale).close}
+          options={[
+            ...(detailType === CalendarEventType.EVENT && !isEnded
+              ? [
+                  !isThisOccurrenceCancelled
+                    ? {
+                        id: 'cancel',
+                        title: getUiExt(locale).cancelEvent,
+                        description: getUiExt(locale).markAsCancelledWhileKeeping,
+                        icon: <Ban size={18} color={MOBILE_PALETTE.warningDark} />,
+                        tone: 'warning' as const,
+                        onPress: () => {
+                          setIsDetailMenuOpen(false);
+                          setCancelModalState({
+                            isOpen: true,
+                            event: detailEvent,
+                            occDate: detailOccurrenceDate || selectedDate || (detailEvent ? new Date(detailEvent.startTime) : new Date()),
+                          });
+                        },
+                      }
+                    : {
+                        id: 'restore',
+                        title: getUiExt(locale).restoreEvent,
+                        description: getUiExt(locale).restoreAPreviouslyCancelledEvent,
+                        icon: <Check size={18} color={MOBILE_PALETTE.primaryDark} />,
+                        tone: 'primary' as const,
+                        onPress: () => {
+                          setIsDetailMenuOpen(false);
+                          setRestoreModalState({
+                            isOpen: true,
+                            event: detailEvent,
+                            occDate: currentOccDate,
+                          });
+                        },
+                      },
+                ]
+              : []),
+            {
+              id: 'delete',
+              title: getUiExt(locale).deletePermanently,
+              description: getUiExt(locale).permanentlyRemoveThisEventFrom,
+              icon: <Trash2 size={18} color={MOBILE_PALETTE.danger} />,
+              tone: 'danger',
+              onPress: () => {
+                setIsDetailMenuOpen(false);
+                setDeleteModalState({
+                  isOpen: true,
+                  event: detailEvent,
+                  occDate: detailOccurrenceDate || selectedDate || (detailEvent ? new Date(detailEvent.startTime) : new Date()),
+                });
+              },
+            },
+          ]}
+        />
 
-              <View style={{ padding: 16, gap: 10 }}>
-                {detailType === CalendarEventType.EVENT && !isEnded && (!isThisOccurrenceCancelled ? (
-                  <TouchableOpacity
-                    style={[styles.detailMenuActionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      setIsDetailMenuOpen(false);
-                      setCancelModalState({
-                        isOpen: true,
-                        event: detailEvent,
-                        occDate: detailOccurrenceDate || selectedDate || (detailEvent ? new Date(detailEvent.startTime) : new Date()),
-                      });
-                    }}
-                  >
-                    <Ban size={18} color={MOBILE_PALETTE.warningDark} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.detailMenuActionBtnText, { color: MOBILE_PALETTE.warningDark }]}>
-                        {getUiExt(locale).cancelEvent}
-                      </Text>
-                      <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
-                        {getUiExt(locale).markAsCancelledWhileKeeping}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(5, 150, 105, 0.15)' : MOBILE_PALETTE.token_ECFDF5, borderColor: isDark ? MOBILE_PALETTE.primaryDark : MOBILE_PALETTE.token_A7F3D0 }]}
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      setIsDetailMenuOpen(false);
-                      setRestoreModalState({
-                        isOpen: true,
-                        event: detailEvent,
-                        occDate: currentOccDate,
-                      });
-                    }}
-                  >
-                    <Check size={18} color={MOBILE_PALETTE.primaryDark} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.detailMenuActionBtnText, { color: MOBILE_PALETTE.primaryDark }]}>
-                        {getUiExt(locale).restoreEvent}
-                      </Text>
-                      <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
-                        {getUiExt(locale).restoreAPreviouslyCancelledEvent}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-
-                <TouchableOpacity
-                  style={[styles.detailMenuActionBtn, { backgroundColor: isDark ? 'rgba(185, 28, 28, 0.15)' : MOBILE_PALETTE.dangerWash, borderColor: isDark ? MOBILE_PALETTE.danger : MOBILE_PALETTE.token_FECACA }]}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    setIsDetailMenuOpen(false);
-                    setDeleteModalState({
-                      isOpen: true,
-                      event: detailEvent,
-                      occDate: detailOccurrenceDate || selectedDate || (detailEvent ? new Date(detailEvent.startTime) : new Date()),
-                    });
-                  }}
-                >
-                  <Trash2 size={18} color={MOBILE_PALETTE.danger} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailMenuActionBtnText, { color: MOBILE_PALETTE.danger }]}>
-                      {getUiExt(locale).deletePermanently}
-                    </Text>
-                    <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
-                      {getUiExt(locale).permanentlyRemoveThisEventFrom}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Popup Overlay Chọn Nhanh Thông Báo Nhắc Nhở */}
-        {isQuickReminderModalOpen && (
-          <View style={styles.inModalPopupBackdrop}>
-            <TouchableOpacity
-              style={StyleSheet.absoluteFill}
-              activeOpacity={1}
-              onPress={() => setIsQuickReminderModalOpen(false)}
-            />
-            <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-              <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Bell size={18} color={MOBILE_PALETTE.warningDark} />
-                  <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
-                    {getUiExt(locale).chooseReminder}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setIsQuickReminderModalOpen(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={styles.popupCloseText}>{getUiExt(locale).close}</Text>
-                </TouchableOpacity>
-              </View>
-              <ScrollView style={styles.popupList}>
-                {reminderOptions.map((item, idx) => {
-                  const isSelected = activeReminderOptionValue === item.value;
-                  return (
-                    <TouchableOpacity
-                      key={item.value}
-                      style={[
-                        styles.popupItem,
-                        idx < reminderOptions.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
-                      ]}
-                      onPress={() => handleReminderOptionSelect(item.value)}
-                      activeOpacity={0.6}
-                    >
-                      <Text
-                        style={[
-                          styles.popupItemText,
-                          isDark && { color: MOBILE_PALETTE.surfaceSubtle },
-                          isSelected && styles.popupItemTextSelected,
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                      {isSelected && <Check size={18} color={colors.primary} />}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          </View>
-        )}
+        {/* Popup Overlay Chọn Nhanh Thông Báo Nhắc Nhở (dùng chung MobileReminderPickerPopup) */}
+        <MobileReminderPickerPopup
+          visible={isQuickReminderModalOpen}
+          inModal
+          onClose={() => setIsQuickReminderModalOpen(false)}
+          title={getUiExt(locale).chooseReminder}
+          closeLabel={getUiExt(locale).close}
+          options={reminderOptions}
+          selectedValue={activeReminderOptionValue}
+          onSelect={handleReminderOptionSelect}
+        />
 
         {/* SCOPE CONFIRMATION MODAL CHO XÓA (3 OPTIONS HOẶC CONFIRM ĐƠN) */}
         {renderScopeDeleteModal()}
@@ -5194,14 +4406,200 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     if (calendarTab !== 'upcoming' && !isSearchActive) {
       return { groupedScheduleByDate: [], hasMorePast: false, hasMoreFuture: false };
     }
+
+    const now = new Date();
+    const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+
+
+    const query = debouncedSearchQuery.trim().toLowerCase();
+
+    interface OccItem {
+      dateObj: Date;
+      dateKey: string;
+      dateLabel: string;
+      isPast: boolean;
+      isToday: boolean;
+      isFuture: boolean;
+      event: CalendarEventEntity;
+      instanceId: string;
+    }
+
+    const pastOccurrences: OccItem[] = [];
+    const upcomingOccurrences: OccItem[] = [];
+
+    const formatHeaderDate = (d: Date) => {
+      if (locale === 'en') {
+        return d.toLocaleDateString('en-US', {
+          weekday: 'long',
+          month: 'long',
+          day: 'numeric',
+          year: 'numeric',
+        });
+      }
+      const rawWeekday = d.toLocaleDateString('vi-VN', { weekday: 'long' });
+      const weekday = rawWeekday
+        .split(' ')
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+      const day = d.getDate();
+      const monthNum = d.getMonth() + 1;
+      const yearNum = d.getFullYear();
+      return `${weekday}, ngày ${day} tháng ${monthNum} năm ${yearNum}`;
+    };
+
+    const addRawOccurrence = (d: Date, ev: CalendarEventEntity) => {
+      const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const gDateOnly = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const isToday = gDateOnly === todayDateOnly;
+      const isPast = gDateOnly < todayDateOnly;
+      const isFuture = gDateOnly > todayDateOnly;
+      const instanceId = (ev as any).occurrenceInstanceId || `${ev.id}-${dateKey}`;
+
+      const entry: OccItem = {
+        dateObj: d,
+        dateKey,
+        dateLabel: formatHeaderDate(d),
+        isPast,
+        isToday,
+        isFuture,
+        event: ev,
+        instanceId,
+      };
+
+      if (isPast) {
+        pastOccurrences.push(entry);
+      } else {
+        upcomingOccurrences.push(entry);
+      }
+    };
+
     const baseList = allSearchEvents.length > 0 ? allSearchEvents : events;
-    return buildGroupedSchedule({
-      items: baseList.map((event) => ({ event })),
-      searchQuery: debouncedSearchQuery,
-      schedulePastLimit,
-      scheduleFutureLimit,
-      locale,
-    });
+    const filtered = query
+      ? baseList.filter(
+          (ev) =>
+            ev.eventTitle?.toLowerCase().includes(query) ||
+            (ev.location && ev.location.toLowerCase().includes(query)),
+        )
+      : baseList;
+
+    for (const ev of filtered) {
+      const { recurrenceConfig } = parseEventRecurrence(ev.description);
+      const hasStages = Boolean(recurrenceConfig?.stages && recurrenceConfig.stages.length > 0);
+      const isRecurring = Boolean(recurrenceConfig && (recurrenceConfig.frequency !== 'none' || hasStages));
+
+      const masterStartTime = (ev as any).masterStartTime || ev.startTime;
+      const masterEndTime = (ev as any).masterEndTime !== undefined ? (ev as any).masterEndTime : ev.endTime;
+      const evStart = new Date(masterStartTime);
+      const evEnd = masterEndTime ? new Date(masterEndTime) : evStart;
+
+      if (!isRecurring) {
+        const cur = new Date(evStart.getFullYear(), evStart.getMonth(), evStart.getDate());
+        const endLimit = evEnd.getTime() >= evStart.getTime()
+          ? new Date(evEnd.getFullYear(), evEnd.getMonth(), evEnd.getDate())
+          : cur;
+        while (cur.getTime() <= endLimit.getTime()) {
+          const occ: CalendarEventEntity = {
+            ...ev,
+            masterStartTime,
+            masterEndTime,
+            originalOccurrenceDate: evStart,
+            isException: false,
+            isShifted: false,
+          } as any;
+          addRawOccurrence(new Date(cur), occ);
+          cur.setDate(cur.getDate() + 1);
+        }
+      } else {
+        const recStart = new Date(evStart.getFullYear(), evStart.getMonth(), evStart.getDate(), 0, 0, 0, 0);
+        const minPast = new Date(now.getFullYear() - 10, 0, 1, 0, 0, 0, 0);
+        const scanStart = new Date(Math.max(recStart.getTime(), minPast.getTime()));
+        const maxFuture = new Date(now.getFullYear() + 5, 11, 31, 23, 59, 59, 999);
+        const scanEnd = (recurrenceConfig?.endType === 'on_date' && recurrenceConfig.endDate)
+          ? new Date(Math.min(new Date(recurrenceConfig.endDate).getTime(), maxFuture.getTime()))
+          : maxFuture;
+
+        const cur = new Date(scanStart);
+        while (cur.getTime() <= scanEnd.getTime()) {
+          const occEvents = resolveEventOccurrencesForDate(ev, cur, recurrenceConfig);
+          for (const occEvent of occEvents) {
+            addRawOccurrence(new Date(cur), occEvent);
+          }
+          cur.setDate(cur.getDate() + 1);
+        }
+      }
+    }
+
+    // Sort past occurrences ascending by time
+    pastOccurrences.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
+    // Sort upcoming occurrences ascending by time
+    upcomingOccurrences.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
+
+    // Deduplicate
+    const uniquePast: OccItem[] = [];
+    const seenPast = new Set<string>();
+    for (const p of pastOccurrences) {
+      const key = `${p.dateKey}-${p.instanceId}`;
+      if (!seenPast.has(key)) {
+        seenPast.add(key);
+        uniquePast.push(p);
+      }
+    }
+
+    const uniqueUpcoming: OccItem[] = [];
+    const seenUpcoming = new Set<string>();
+    for (const u of upcomingOccurrences) {
+      const key = `${u.dateKey}-${u.instanceId}`;
+      if (!seenUpcoming.has(key)) {
+        seenUpcoming.add(key);
+        uniqueUpcoming.push(u);
+      }
+    }
+
+    // Slice 5 past + 15 upcoming (or all if active search query)
+    const isSearching = Boolean(query);
+    const visiblePast = isSearching ? uniquePast : uniquePast.slice(-schedulePastLimit);
+    const visibleUpcoming = isSearching ? uniqueUpcoming : uniqueUpcoming.slice(0, scheduleFutureLimit);
+    const hasMorePast = isSearching ? false : uniquePast.length > schedulePastLimit;
+    const hasMoreFuture = isSearching ? false : uniqueUpcoming.length > scheduleFutureLimit;
+    const allVisible = [...visiblePast, ...visibleUpcoming];
+
+    // Group items into date sections
+    const map = new Map<
+      string,
+      {
+        dateObj: Date;
+        dateKey: string;
+        dateLabel: string;
+        isPast: boolean;
+        isToday: boolean;
+        isFuture: boolean;
+        list: CalendarEventEntity[];
+      }
+    >();
+
+    for (const item of allVisible) {
+      if (!map.has(item.dateKey)) {
+        map.set(item.dateKey, {
+          dateObj: item.dateObj,
+          dateKey: item.dateKey,
+          dateLabel: item.dateLabel,
+          isPast: item.isPast,
+          isToday: item.isToday,
+          isFuture: item.isFuture,
+          list: [],
+        });
+      }
+      map.get(item.dateKey)!.list.push(item.event);
+    }
+
+    const grouped = Array.from(map.values()).sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
+
+    return {
+      groupedScheduleByDate: grouped,
+      hasMorePast,
+      hasMoreFuture,
+    };
   }, [calendarTab, isSearchActive, allSearchEvents, events, debouncedSearchQuery, schedulePastLimit, scheduleFutureLimit, locale]);
 
   const currentTargetDateKey = useMemo(() => {
@@ -5256,15 +4654,20 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         return;
       }
 
+      const occKey = formatDateKey(occDate || new Date(ev.startTime));
+
       const optimisticUpdate = (list: CalendarEventEntity[]) =>
         list.map((item) => {
           if (item.id !== ev.id) return item;
           const curRsvps = item.rsvps || [];
-          const filtered = curRsvps.filter((r) => r.userId !== user?.id);
+          const filtered = curRsvps.filter(
+            (r) => !(r.userId === user?.id && (!r.occurrenceDate || r.occurrenceDate === occKey)),
+          );
           filtered.push({
             id: `rsvp-${Date.now()}`,
             eventId: item.id,
             userId: user?.id || '',
+            occurrenceDate: occKey,
             status,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
@@ -5288,7 +4691,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       setEvents(optimisticUpdate);
 
       try {
-        await respondCalendarEventRsvpApi(circleId, ev.id, { status });
+        await respondCalendarEventRsvpApi(circleId, ev.id, { status, occurrenceDate: occKey });
+        void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+        void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
       } catch (err: any) {
         Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotUpdateVote));
         void loadAllSearchEvents();
@@ -5313,65 +4718,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         <MobileUtilityHeader
           title={t.nav.calendarEvents}
           position="relative"
-          onBack={() => {
-            if (isYearView) {
-              setIsYearView(false);
-              void Haptics.selectionAsync();
-            } else {
-              onBack?.();
-            }
-          }}
+          onBack={onBack}
         >
-          {/* KHI ẤN VÀO NĂM: NÚT DẠNG XEM MẤT ĐI, THAY BẰNG NÚT HÔM NAY ĐẨY LÊN TRÊN ĐÓ */}
-          {isYearView ? (
-            <MobilePill
-              onPress={() => {
-                const now = new Date();
-                setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1));
-                setSelectedDate(now);
-                scrollToYear(now.getFullYear(), true);
-                void Haptics.selectionAsync();
-              }}
-              accessibilityLabel={t.collab.today}
-            >
-              <Text style={[styles.headerTodayPillText, { color: colors.text }]}>
-                {t.collab.today}
-              </Text>
-            </MobilePill>
-          ) : (
-            /* NÚT DẠNG XEM: ĐỂ MỖI ICON THÔI (THEO THÁNG / THEO LỊCH TRÌNH) */
-            <MobileUtilityIconButton
-              onPress={() => {
-                setIsViewModeModalOpen(true);
-                void Haptics.selectionAsync();
-              }}
-              accessibilityLabel={calendarTab === 'month' ? t.collab.monthView : t.collab.upcomingView}
-            >
-              {calendarTab === 'month' ? (
-                <CalendarDays size={16} color={colors.primary} />
-              ) : (
-                <Clock size={16} color={colors.primary} />
-              )}
-            </MobileUtilityIconButton>
-          )}
-
-          {/* NÚT TÌM KIẾM */}
-          <MobileUtilityIconButton
-            onPress={() => {
-              if (isSearchActive) {
-                handleCloseSearch();
-              } else {
-                handleOpenSearch();
-              }
-            }}
-            selected={isSearchActive}
-            accessibilityLabel={t.collab.calendarSearchTitle}
-          >
-            <Search size={16} color={isSearchActive ? colors.onPrimary : colors.text} />
-          </MobileUtilityIconButton>
-
-          {/* NÚT HÔM NAY KHI Ở TAB LỊCH TRÌNH */}
-          {calendarTab === 'upcoming' && !isYearView && (
+          {/* NÚT HÔM NAY KHI Ở TAB LỊCH TRÌNH (nằm bên trái cạnh nút đổi dạng xem) */}
+          {calendarTab === 'upcoming' && (
             <MobilePill
               onPress={() => {
                 if (currentTargetDateKey && groupLayoutsRef.current[currentTargetDateKey] !== undefined) {
@@ -5387,6 +4737,36 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               <Text style={[styles.headerTodayPillText, { color: colors.primary }]}>{t.collab.today}</Text>
             </MobilePill>
           )}
+
+          {/* NÚT DẠNG XEM: ĐỔI TRỰC TIẾP GIỮA THEO THÁNG / THEO LỊCH TRÌNH */}
+          <MobileUtilityIconButton
+            onPress={() => {
+              setCalendarTab((prev) => (prev === 'month' ? 'upcoming' : 'month'));
+              void Haptics.selectionAsync();
+            }}
+            accessibilityLabel={calendarTab === 'month' ? t.collab.monthView : t.collab.upcomingView}
+          >
+            {calendarTab === 'month' ? (
+              <CalendarDays size={16} color={colors.primary} />
+            ) : (
+              <Clock size={16} color={colors.primary} />
+            )}
+          </MobileUtilityIconButton>
+
+          {/* NÚT TÌM KIẾM */}
+          <MobileUtilityIconButton
+            onPress={() => {
+              if (isSearchActive) {
+                handleCloseSearch();
+              } else {
+                handleOpenSearch();
+              }
+            }}
+            selected={isSearchActive}
+            accessibilityLabel={t.collab.calendarSearchTitle}
+          >
+            <Search size={16} color={isSearchActive ? colors.onPrimary : colors.text} />
+          </MobileUtilityIconButton>
 
           {/* NÚT TẠO LỊCH */}
           <MobileUtilityIconButton
@@ -5455,46 +4835,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           </Animated.View>
         )}
       </View>
-    );
-  };
-
-  const renderViewModeModal = () => {
-    if (!isViewModeModalOpen) return null;
-
-    return (
-      <MobileActionChoiceModal
-        visible={isViewModeModalOpen}
-        onClose={() => setIsViewModeModalOpen(false)}
-        title={getUiExt(locale).calendarView}
-        confirmVariant="default"
-        confirmLabel={t.common.confirm}
-        cancelLabel={t.common.cancel}
-        defaultSelectedId={calendarTab}
-        colors={colors}
-        isDark={isDark}
-        t={t}
-        options={[
-          {
-            id: 'month',
-            title: getUiExt(locale).monthlyView,
-            description:
-              getUiExt(locale).browseTheMonthlyGridAnd,
-            icon: CalendarDays,
-          },
-          {
-            id: 'upcoming',
-            title: getUiExt(locale).scheduleView,
-            description:
-              getUiExt(locale).viewEventsGroupedChronologicallyBy,
-            icon: Clock,
-          },
-        ]}
-        onConfirm={(selectedId) => {
-          setCalendarTab(selectedId as 'month' | 'upcoming');
-          setIsViewModeModalOpen(false);
-          void Haptics.selectionAsync();
-        }}
-      />
     );
   };
 
@@ -5628,7 +4968,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <View style={styles.scheduleCardsList}>
                     {group.list.map((ev, evIdx) => {
                       const isCancelled = ev.isCancelled;
-                      const myRsvp = ev.rsvps?.find((r) => r.userId === user?.id)?.status;
+                      const evType = ((ev as any).eventType || CalendarEventType.EVENT) as CalendarEventType;
+                      const myRsvp = getOccurrenceRsvps(ev.rsvps, group.dateKey).find((r) => r.userId === user?.id)?.status;
                       const formattedTime = formatEventTimeForDate(ev, group.dateObj);
 
                       return (
@@ -5654,7 +4995,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                             {/* Hàng 1: Tiêu đề & Tag Đã Hủy */}
                             <View style={styles.scheduleCardTopRow}>
                               <View style={[styles.scheduleCardTitleWrap, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
-                                {renderCalendarTypeIcon(((ev as any).eventType || CalendarEventType.EVENT) as CalendarEventType, 14)}
+                                {renderCalendarTypeIcon(evType, 14)}
                                 <Text
                                   numberOfLines={1}
                                   style={[
@@ -5697,82 +5038,20 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                             )}
                           </TouchableOpacity>
 
-                          {/* Hàng 4: 3 Nút RSVP nhanh */}
-                          <View
-                            style={[
-                              styles.scheduleRsvpRow,
-                              { borderTopColor: colors.hairline },
-                            ]}
-                          >
-                            {[
-                              {
-                                status: EventRsvpStatus.YES,
-                                label: getUiExt(locale).going,
-                                icon: Check,
-                                activeBg: isDark ? 'rgba(5, 150, 105, 0.25)' : MOBILE_PALETTE.token_ECFDF5,
-                                activeBorder: isDark ? MOBILE_PALETTE.primaryDark : MOBILE_PALETTE.token_A7F3D0,
-                                activeColor: isDark ? MOBILE_PALETTE.token_34D399 : MOBILE_PALETTE.primaryDark,
-                              },
-                              {
-                                status: EventRsvpStatus.MAYBE,
-                                label: getUiExt(locale).maybe3,
-                                icon: HelpCircle,
-                                activeBg: isDark ? 'rgba(217, 119, 6, 0.25)' : MOBILE_PALETTE.token_FFFBEB,
-                                activeBorder: isDark ? MOBILE_PALETTE.warningDark : MOBILE_PALETTE.warningBorder,
-                                activeColor: isDark ? MOBILE_PALETTE.warningSoft : MOBILE_PALETTE.warningDark,
-                              },
-                              {
-                                status: EventRsvpStatus.NO,
-                                label: getUiExt(locale).busy,
-                                icon: X,
-                                activeBg: isDark ? 'rgba(185, 28, 28, 0.25)' : MOBILE_PALETTE.dangerWash,
-                                activeBorder: isDark ? MOBILE_PALETTE.dangerDark : MOBILE_PALETTE.token_FECACA,
-                                activeColor: isDark ? MOBILE_PALETTE.dangerSoft : MOBILE_PALETTE.dangerDark,
-                              },
-                            ].map((btn) => {
-                              const isSelected = myRsvp === btn.status;
-                              const Icon = btn.icon;
-                              return (
-                                <TouchableOpacity
-                                  key={btn.status}
-                                  disabled={ev.isCancelled}
-                                  activeOpacity={0.7}
-                                  onPress={() => handleScheduleCardRsvp(ev, btn.status, group.dateObj)}
-                                  style={[
-                                    styles.scheduleRsvpBtn,
-                                    isSelected
-                                      ? {
-                                          backgroundColor: btn.activeBg,
-                                          borderColor: btn.activeBorder,
-                                        }
-                                      : [
-                                          styles.scheduleRsvpBtnInactive,
-                                          {
-                                            backgroundColor: colors.canvas,
-                                            borderColor: colors.hairline,
-                                          },
-                                        ],
-                                  ]}
-                                >
-                                  <Icon
-                                    size={12}
-                                    color={isSelected ? btn.activeColor : (isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted)}
-                                    style={{ marginRight: 4 }}
-                                  />
-                                  <Text
-                                    style={[
-                                      styles.scheduleRsvpBtnText,
-                                      isSelected
-                                        ? { color: btn.activeColor, fontWeight: '700' }
-                                        : { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted, fontWeight: '500' },
-                                    ]}
-                                  >
-                                    {btn.label}
-                                  </Text>
-                                </TouchableOpacity>
-                              );
-                            })}
-                          </View>
+                          {/* Hàng 4: 3 Nút RSVP nhanh (chỉ hiển thị cho Sự kiện, bỏ với Nhắc nhở & Kỷ niệm) */}
+                          {evType === CalendarEventType.EVENT && (
+                            <MobileEventRsvpBar
+                              selectedStatus={myRsvp}
+                              disabled={ev.isCancelled}
+                              onSelect={(status) => handleScheduleCardRsvp(ev, status, group.dateObj)}
+                              labels={{
+                                yes: getUiExt(locale).going,
+                                maybe: getUiExt(locale).maybe3,
+                                no: getUiExt(locale).busy,
+                              }}
+                              showTopDivider
+                            />
+                          )}
                         </View>
                       );
                     })}
@@ -5818,15 +5097,24 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     );
   };
 
-  const handleSelectYearMonth = useCallback(
-    (selectedYear: number, selectedMonth: number) => {
-      setCurrentDate(new Date(selectedYear, selectedMonth - 1, 1));
-      setIsYearView(false);
-      setTimeout(() => scrollToMonth(selectedYear, selectedMonth, false), 80);
-      void Haptics.selectionAsync();
-    },
-    [scrollToMonth],
-  );
+  useEffect(() => {
+    if (isMonthYearPickerOpen) {
+      const timer = setTimeout(() => {
+        pickerMonthScrollRef.current?.scrollTo({
+          y: (month - 1) * WHEEL_ITEM_HEIGHT,
+          animated: false,
+        });
+        const yIdx = YEARS.indexOf(year);
+        if (yIdx !== -1) {
+          pickerYearScrollRef.current?.scrollTo({
+            y: yIdx * WHEEL_ITEM_HEIGHT,
+            animated: false,
+          });
+        }
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [isMonthYearPickerOpen, month, year]);
 
   const todayParts = useMemo(() => {
     const now = new Date();
@@ -5836,57 +5124,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       day: now.getDate(),
     };
   }, []);
-
-  const renderYearItem = useCallback(
-    ({ item: y }: { item: number }) => (
-      <YearSectionBlock
-        itemYear={y}
-        todayYear={todayParts.year}
-        todayMonth={todayParts.month}
-        todayDay={todayParts.day}
-        isDark={isDark}
-        locale={locale}
-        onSelectMonth={handleSelectYearMonth}
-      />
-    ),
-    [todayParts.year, todayParts.month, todayParts.day, isDark, locale, handleSelectYearMonth],
-  );
-
-  const renderYearView = () => {
-    const initialYearIndex = Math.max(
-      0,
-      Math.min(YEARS_RANGE.length - 1, year - START_YEAR),
-    );
-
-    return (
-      <View style={[styles.container, isDark && { backgroundColor: colors.canvas }]}>
-        {renderTopFloatingBar()}
-
-        {/* Danh sách các năm ảo hóa bằng FlatList (chỉ render các năm trong viewport, mượt 1950 - 2100) */}
-        <FlatList
-          ref={yearScrollRef}
-          data={YEARS_RANGE}
-          keyExtractor={yearKeyExtractor}
-          getItemLayout={getYearItemLayout}
-          initialScrollIndex={initialYearIndex}
-          onScrollToIndexFailed={handleYearScrollToIndexFailed}
-          initialNumToRender={2}
-          maxToRenderPerBatch={2}
-          windowSize={3}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.yearScrollContent,
-            { paddingTop: Math.max(insets.top + 54, Platform.OS === 'ios' ? 88 : 76) },
-          ]}
-          renderItem={renderYearItem}
-        />
-      </View>
-    );
-  };
-
-  if (isYearView) {
-    return renderYearView();
-  }
 
   return (
     <View style={[styles.container, isDark && { backgroundColor: colors.canvas }]}>
@@ -5903,22 +5140,24 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               { paddingTop: Math.max(insets.top + 54, Platform.OS === 'ios' ? 88 : 76) },
             ]}
           >
-            <View style={styles.appleMonthTitleContainer}>
-              {/* Năm nằm trước Tháng - Chạm vào Năm để mở danh sách Năm cuộn dọc */}
-              <TouchableOpacity
-                style={styles.appleYearBtn}
-                activeOpacity={0.7}
-                onPress={() => {
-                  setIsYearView(true);
-                  void Haptics.selectionAsync();
-                }}
-              >
-                <Text style={styles.appleYearBtnText}>{year}</Text>
-              </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.appleMonthTitleContainer}
+              activeOpacity={0.7}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setIsMonthYearPickerOpen((prev) => !prev);
+              }}
+            >
+              <Text style={styles.appleYearBtnText}>{year}</Text>
               <Text style={[styles.appleMonthTitleText, isDark && styles.appleMonthTitleTextDark]}>
                 {locale === 'en' ? EN_MONTH_NAMES[month - 1] : `Tháng ${month}`}
               </Text>
-            </View>
+              {isMonthYearPickerOpen ? (
+                <ChevronDown size={15} color={colors.primary} style={{ marginLeft: 2 }} />
+              ) : (
+                <ChevronRight size={15} color={colors.primary} style={{ marginLeft: 2 }} />
+              )}
+            </TouchableOpacity>
 
             <View style={styles.appleHeaderActions}>
               {/* Nút Hôm nay */}
@@ -5926,6 +5165,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                 style={[styles.appleMonthTodayBtn, isDark && styles.appleMonthTodayBtnDark]}
                 onPress={() => {
                   const now = new Date();
+                  setIsMonthYearPickerOpen(false);
                   setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1));
                   setSelectedDate(now);
                   scrollToMonth(now.getFullYear(), now.getMonth() + 1, true);
@@ -5938,6 +5178,123 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               </TouchableOpacity>
             </View>
           </View>
+
+          {isMonthYearPickerOpen && (
+            <View
+              style={[
+                styles.appleInlinePickerContainer,
+                isDark && { backgroundColor: colors.surface, borderTopColor: colors.hairline },
+              ]}
+            >
+              <View style={styles.wheelStage}>
+                <View
+                  style={[styles.wheelCenterPill, isDark && { backgroundColor: colors.elevated }]}
+                  pointerEvents="none"
+                />
+
+                {/* Cột Tháng */}
+                <ScrollView
+                  ref={pickerMonthScrollRef}
+                  showsVerticalScrollIndicator={false}
+                  snapToInterval={WHEEL_ITEM_HEIGHT}
+                  decelerationRate="fast"
+                  contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
+                  style={styles.wheelColumn}
+                  onMomentumScrollEnd={(e) => {
+                    const y = e.nativeEvent.contentOffset.y;
+                    const idx = Math.min(11, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
+                    const nextDate = new Date(year, idx, 1);
+                    setCurrentDate(nextDate);
+                    scrollToMonth(year, idx + 1, true);
+                    void Haptics.selectionAsync();
+                  }}
+                >
+                  {monthNames.map((mName, idx) => {
+                    const isSelected = idx === month - 1;
+                    return (
+                      <TouchableOpacity
+                        key={mName}
+                        style={styles.wheelItem}
+                        onPress={() => {
+                          pickerMonthScrollRef.current?.scrollTo({
+                            y: idx * WHEEL_ITEM_HEIGHT,
+                            animated: true,
+                          });
+                          setCurrentDate(new Date(year, idx, 1));
+                          scrollToMonth(year, idx + 1, true);
+                          void Haptics.selectionAsync();
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.wheelItemText,
+                            isDark && { color: colors.subtle },
+                            isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }],
+                          ]}
+                        >
+                          {mName}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                <View style={styles.wheelDivider} pointerEvents="none">
+                  <Text style={[styles.wheelDividerText, isDark && { color: colors.subtle }]}>/</Text>
+                </View>
+
+                {/* Cột Năm */}
+                <ScrollView
+                  ref={pickerYearScrollRef}
+                  showsVerticalScrollIndicator={false}
+                  snapToInterval={WHEEL_ITEM_HEIGHT}
+                  decelerationRate="fast"
+                  contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
+                  style={styles.wheelColumn}
+                  onMomentumScrollEnd={(e) => {
+                    const y = e.nativeEvent.contentOffset.y;
+                    const idx = Math.min(
+                      YEARS.length - 1,
+                      Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)),
+                    );
+                    const nextYear = YEARS[idx];
+                    setCurrentDate(new Date(nextYear, month - 1, 1));
+                    scrollToMonth(nextYear, month, true);
+                    void Haptics.selectionAsync();
+                  }}
+                >
+                  {YEARS.map((y, idx) => {
+                    const isSelected = y === year;
+                    return (
+                      <TouchableOpacity
+                        key={y}
+                        style={styles.wheelItem}
+                        onPress={() => {
+                          pickerYearScrollRef.current?.scrollTo({
+                            y: idx * WHEEL_ITEM_HEIGHT,
+                            animated: true,
+                          });
+                          setCurrentDate(new Date(y, month - 1, 1));
+                          scrollToMonth(y, month, true);
+                          void Haptics.selectionAsync();
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.wheelItemText,
+                            isDark && { color: colors.subtle },
+                            isSelected && [styles.wheelItemTextSelected, isDark && { color: colors.text }],
+                          ]}
+                        >
+                          {y}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            </View>
+          )}
 
           {/* PHẦN 1: LỊCH Ở TRÊN (Lướt theo từng tháng, snap chuẩn xác từng tháng) */}
           <View style={[styles.calendarTopContainer, isDark && styles.calendarTopContainerDark]}>
@@ -6090,9 +5447,29 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         </>
       )}
 
-      {/* Add Event Modal - Mở to sẵn lên trên, chuẩn Apple HIG (Fade backdrop + Slide sheet) */}
+      {/* Shared Create Schedule Modal (canonical component shared with Chat) */}
+      <MobileCreateEventModal
+        visible={isAddModalOpen && !editingEvent}
+        onClose={() => setIsAddModalOpen(false)}
+        circleId={circleId}
+        initialDate={selectedDate}
+        onEventCreated={(created) => {
+          setEvents((prev) =>
+            prev.some((e) => e.id === created.id) ? prev : [...prev, created],
+          );
+          if (created.startTime) {
+            const d = new Date(created.startTime);
+            if (!Number.isNaN(d.getTime())) {
+              setSelectedDate(d);
+              setCurrentDate(new Date(d.getFullYear(), d.getMonth(), 1));
+            }
+          }
+        }}
+      />
+
+      {/* Edit Event Modal (with recurrence scope confirmation) */}
       <MobileUtilitySheetModal
-        visible={isAddModalOpen}
+        visible={isAddModalOpen && Boolean(editingEvent)}
         onClose={() => setIsAddModalOpen(false)}
         heightPreset="full"
         hideNavBar
@@ -6140,7 +5517,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   <Text style={styles.appleAddText}>
                     {editingEvent
                       ? getUiExt(locale).save
-                      : getUiExt(locale).add}
+                      : t.common.create}
                   </Text>
                 )}
               </TouchableOpacity>
@@ -6153,6 +5530,37 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               onScrollBeginDrag={dismissKeyboardAndPickers}
               contentContainerStyle={styles.appleScrollView}
             >
+              {/* Type Selector Bar (Event / Reminder / Anniversary) */}
+              {!editingEvent && (
+                <MobileCalendarTypeBar
+                  calendarType={calendarType}
+                  isDark={isDark}
+                  colors={colors}
+                  labels={{
+                    event: t.collab.calendarTypeEvent,
+                    reminder: t.collab.calendarTypeReminder,
+                    anniversary: t.collab.calendarTypeAnniversary,
+                  }}
+                  onSelectType={(nextType) => {
+                    setCalendarType(nextType);
+                    if (nextType === CalendarEventType.ANNIVERSARY) {
+                      setIsAllDay(true);
+                      setReminderMinutes('1440');
+                      setRecurrenceConfig((prev) => ({
+                        ...prev,
+                        frequency: 'yearly',
+                        yearlyType: 'specific_date',
+                        yearlyDay: startDate.getDate(),
+                        yearlyMonth: startDate.getMonth() + 1,
+                      }));
+                    } else {
+                      setIsAllDay(false);
+                      setReminderMinutes(nextType === CalendarEventType.REMINDER ? '15' : '1440');
+                    }
+                  }}
+                />
+              )}
+
               {/* Group 1: Tiêu đề & Vị trí */}
               <View style={[styles.appleGroupCard, isDark && { backgroundColor: colors.surface }]}>
                 <TextInput
@@ -6208,55 +5616,101 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     {calendarType === CalendarEventType.REMINDER ? getUiExt(locale).day : getUiExt(locale).starts}
                   </Text>
                   <View style={styles.applePillsContainer}>
-                    <TouchableOpacity
-                      style={[
-                        styles.applePill,
-                        isDark && { backgroundColor: colors.surface },
-                        activePickerTarget === 'start_date' && styles.applePillActive,
-                      ]}
-                      onPress={() => togglePickerTarget('start_date')}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.applePillText,
-                          isDark && { color: colors.text },
-                          activePickerTarget === 'start_date' && styles.applePillTextActive,
-                        ]}
-                      >
-                        {formatDateOnly(startDate)}
-                      </Text>
-                    </TouchableOpacity>
+                    {Platform.OS === 'ios' ? (
+                      <>
+                        <DateTimePicker
+                          value={startDate}
+                          mode="date"
+                          display="compact"
+                          accentColor={colors.primary}
+                          minimumDate={calendarType !== CalendarEventType.ANNIVERSARY ? new Date() : undefined}
+                          themeVariant={isDark ? 'dark' : 'light'}
+                          locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                          onChange={(event, selected) => {
+                            if (event.type === 'set' && selected) {
+                              void Haptics.selectionAsync();
+                              setStartDate(selected);
+                              if (endDate.getTime() < selected.getTime()) {
+                                setEndDate(selected);
+                              }
+                            }
+                          }}
+                        />
+                        {!(calendarType !== CalendarEventType.REMINDER && isAllDay) && (
+                          <DateTimePicker
+                            value={(() => {
+                              const d = new Date();
+                              d.setHours(startHour, startMinute, 0, 0);
+                              return d;
+                            })()}
+                            mode="time"
+                            display="compact"
+                            accentColor={colors.primary}
+                            themeVariant={isDark ? 'dark' : 'light'}
+                            locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                            onChange={(event, selected) => {
+                              if (event.type === 'set' && selected) {
+                                void Haptics.selectionAsync();
+                                setStartHour(selected.getHours());
+                                setStartMinute(selected.getMinutes());
+                              }
+                            }}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <TouchableOpacity
+                          style={[
+                            styles.applePill,
+                            isDark && { backgroundColor: colors.surface },
+                            activePickerTarget === 'start_date' && styles.applePillActive,
+                          ]}
+                          onPress={() => togglePickerTarget('start_date')}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.applePillText,
+                              isDark && { color: colors.text },
+                              activePickerTarget === 'start_date' && styles.applePillTextActive,
+                            ]}
+                          >
+                            {formatDateOnly(startDate)}
+                          </Text>
+                        </TouchableOpacity>
 
-                    {!(calendarType !== CalendarEventType.REMINDER && isAllDay) && (
-                    <TouchableOpacity
-                      style={[
-                        styles.applePill,
-                        isDark && { backgroundColor: colors.surface },
-                        activePickerTarget === 'start_time' && styles.applePillActive,
-                      ]}
-                      onPress={() => togglePickerTarget('start_time')}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.applePillText,
-                          isDark && { color: colors.text },
-                          activePickerTarget === 'start_time' && styles.applePillTextActive,
-                        ]}
-                      >
-                        {formatTimeOnly(startHour, startMinute)}
-                      </Text>
-                    </TouchableOpacity>
+                        {!(calendarType !== CalendarEventType.REMINDER && isAllDay) && (
+                        <TouchableOpacity
+                          style={[
+                            styles.applePill,
+                            isDark && { backgroundColor: colors.surface },
+                            activePickerTarget === 'start_time' && styles.applePillActive,
+                          ]}
+                          onPress={() => togglePickerTarget('start_time')}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.applePillText,
+                              isDark && { color: colors.text },
+                              activePickerTarget === 'start_time' && styles.applePillTextActive,
+                            ]}
+                          >
+                            {formatTimeOnly(startHour, startMinute)}
+                          </Text>
+                        </TouchableOpacity>
+                        )}
+                      </>
                     )}
                   </View>
                 </View>
 
                 {/* Bộ chọn Ngày bắt đầu trượt xuống ngay dưới hàng Bắt đầu */}
-                {activePickerTarget === 'start_date' && renderDatePicker('start')}
+                {Platform.OS === 'android' && activePickerTarget === 'start_date' && renderDatePicker('start')}
 
                 {/* Bộ chọn Giờ bắt đầu trượt xuống ngay dưới hàng Bắt đầu */}
-                {activePickerTarget === 'start_time' && renderTimePicker('start')}
+                {Platform.OS === 'android' && activePickerTarget === 'start_time' && renderTimePicker('start')}
 
                 {(calendarType === CalendarEventType.EVENT || calendarType === CalendarEventType.ANNIVERSARY) && (
                   <>
@@ -6268,55 +5722,98 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     {getUiExt(locale).ends}
                   </Text>
                   <View style={styles.applePillsContainer}>
-                    <TouchableOpacity
-                      style={[
-                        styles.applePill,
-                        isDark && { backgroundColor: colors.surface },
-                        activePickerTarget === 'end_date' && styles.applePillActive,
-                      ]}
-                      onPress={() => togglePickerTarget('end_date')}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.applePillText,
-                          isDark && { color: colors.text },
-                          activePickerTarget === 'end_date' && styles.applePillTextActive,
-                        ]}
-                      >
-                        {formatDateOnly(endDate)}
-                      </Text>
-                    </TouchableOpacity>
+                    {Platform.OS === 'ios' ? (
+                      <>
+                        <DateTimePicker
+                          value={endDate}
+                          mode="date"
+                          display="compact"
+                          accentColor={colors.primary}
+                          minimumDate={startDate}
+                          themeVariant={isDark ? 'dark' : 'light'}
+                          locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                          onChange={(event, selected) => {
+                            if (event.type === 'set' && selected) {
+                              void Haptics.selectionAsync();
+                              setEndDate(selected);
+                            }
+                          }}
+                        />
+                        {!isAllDay && (
+                          <DateTimePicker
+                            value={(() => {
+                              const d = new Date();
+                              d.setHours(endHour, endMinute, 0, 0);
+                              return d;
+                            })()}
+                            mode="time"
+                            display="compact"
+                            accentColor={colors.primary}
+                            themeVariant={isDark ? 'dark' : 'light'}
+                            locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                            onChange={(event, selected) => {
+                              if (event.type === 'set' && selected) {
+                                void Haptics.selectionAsync();
+                                setEndHour(selected.getHours());
+                                setEndMinute(selected.getMinutes());
+                              }
+                            }}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <TouchableOpacity
+                          style={[
+                            styles.applePill,
+                            isDark && { backgroundColor: colors.surface },
+                            activePickerTarget === 'end_date' && styles.applePillActive,
+                          ]}
+                          onPress={() => togglePickerTarget('end_date')}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.applePillText,
+                              isDark && { color: colors.text },
+                              activePickerTarget === 'end_date' && styles.applePillTextActive,
+                            ]}
+                          >
+                            {formatDateOnly(endDate)}
+                          </Text>
+                        </TouchableOpacity>
 
-                    {!isAllDay && (
-                    <TouchableOpacity
-                      style={[
-                        styles.applePill,
-                        isDark && { backgroundColor: colors.surface },
-                        activePickerTarget === 'end_time' && styles.applePillActive,
-                      ]}
-                      onPress={() => togglePickerTarget('end_time')}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.applePillText,
-                          isDark && { color: colors.text },
-                          activePickerTarget === 'end_time' && styles.applePillTextActive,
-                        ]}
-                      >
-                        {formatTimeOnly(endHour, endMinute)}
-                      </Text>
-                    </TouchableOpacity>
+                        {!isAllDay && (
+                        <TouchableOpacity
+                          style={[
+                            styles.applePill,
+                            isDark && { backgroundColor: colors.surface },
+                            activePickerTarget === 'end_time' && styles.applePillActive,
+                          ]}
+                          onPress={() => togglePickerTarget('end_time')}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.applePillText,
+                              isDark && { color: colors.text },
+                              activePickerTarget === 'end_time' && styles.applePillTextActive,
+                            ]}
+                          >
+                            {formatTimeOnly(endHour, endMinute)}
+                          </Text>
+                        </TouchableOpacity>
+                        )}
+                      </>
                     )}
                   </View>
                 </View>
 
                 {/* Bộ chọn Ngày kết thúc trượt xuống ngay dưới hàng Kết thúc */}
-                {activePickerTarget === 'end_date' && renderDatePicker('end')}
+                {Platform.OS === 'android' && activePickerTarget === 'end_date' && renderDatePicker('end')}
 
                 {/* Bộ chọn Giờ kết thúc trượt xuống ngay dưới hàng Kết thúc */}
-                {activePickerTarget === 'end_time' && renderTimePicker('end')}
+                {Platform.OS === 'android' && activePickerTarget === 'end_time' && renderTimePicker('end')}
                   </>
                 )}
               </View>
@@ -6377,39 +5874,71 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                         {getUiExt(locale).endRepeat}
                       </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <TouchableOpacity
-                          style={[
-                            styles.applePill,
-                            isDark && { backgroundColor: colors.surface },
-                            isEndRepeatPickerOpen && styles.applePillActive,
-                          ]}
-                          onPress={() => {
-                            void Haptics.selectionAsync();
-                            const baseD = recurrenceConfig.endDate || startDate;
-                            setEndRepeatPickerMonthDate(
-                              new Date(
-                                baseD.getFullYear(),
-                                baseD.getMonth(),
-                                1,
-                              ),
-                            );
-                            setIsEndRepeatPickerOpen((prev) => !prev);
-                          }}
-                          activeOpacity={0.7}
-                        >
-                          <Text
+                        {Platform.OS === 'ios' && recurrenceConfig.endDate ? (
+                          <DateTimePicker
+                            value={recurrenceConfig.endDate}
+                            mode="date"
+                            display="compact"
+                            minimumDate={startDate}
+                            accentColor={colors.primary}
+                            themeVariant={isDark ? 'dark' : 'light'}
+                            locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
+                            onChange={(event, selected) => {
+                              if (event.type === 'set' && selected) {
+                                void Haptics.selectionAsync();
+                                setIsRecurrenceModified(true);
+                                setRecurrenceConfig((prev) => ({
+                                  ...prev,
+                                  endType: 'on_date',
+                                  endDate: selected,
+                                }));
+                              }
+                            }}
+                          />
+                        ) : (
+                          <TouchableOpacity
                             style={[
-                              styles.applePillText,
-                              isDark && { color: colors.text },
-                              isEndRepeatPickerOpen && styles.applePillTextActive,
-                              !recurrenceConfig.endDate && { color: MOBILE_PALETTE.textIosMuted, fontWeight: '400' },
+                              styles.applePill,
+                              isDark && { backgroundColor: colors.surface },
+                              isEndRepeatPickerOpen && styles.applePillActive,
                             ]}
+                            onPress={() => {
+                              void Haptics.selectionAsync();
+                              if (Platform.OS === 'ios') {
+                                setIsRecurrenceModified(true);
+                                setRecurrenceConfig((prev) => ({
+                                  ...prev,
+                                  endType: 'on_date',
+                                  endDate: prev.endDate ?? startDate,
+                                }));
+                                return;
+                              }
+                              const baseD = recurrenceConfig.endDate || startDate;
+                              setEndRepeatPickerMonthDate(
+                                new Date(
+                                  baseD.getFullYear(),
+                                  baseD.getMonth(),
+                                  1,
+                                ),
+                              );
+                              setIsEndRepeatPickerOpen((prev) => !prev);
+                            }}
+                            activeOpacity={0.7}
                           >
-                            {recurrenceConfig.endDate
-                              ? formatDateOnly(recurrenceConfig.endDate)
-                              : getUiExt(locale).never}
-                          </Text>
-                        </TouchableOpacity>
+                            <Text
+                              style={[
+                                styles.applePillText,
+                                isDark && { color: colors.text },
+                                isEndRepeatPickerOpen && styles.applePillTextActive,
+                                !recurrenceConfig.endDate && { color: MOBILE_PALETTE.textIosMuted, fontWeight: '400' },
+                              ]}
+                            >
+                              {recurrenceConfig.endDate
+                                ? formatDateOnly(recurrenceConfig.endDate)
+                                : getUiExt(locale).never}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
                         {Boolean(recurrenceConfig.endDate) && (
                           <TouchableOpacity
                             style={{ padding: 4 }}
@@ -6430,8 +5959,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                       </View>
                     </View>
 
-                    {/* Bộ chọn ngày kết thúc chuỗi lặp hiển thị trượt ngay dưới */}
-                    {isEndRepeatPickerOpen && renderEndRepeatDatePicker()}
+                    {/* Bộ chọn ngày kết thúc chuỗi lặp */}
+                    {Platform.OS === 'android' && isEndRepeatPickerOpen && renderEndRepeatDatePicker()}
                   </>
                 )}
               </View>
@@ -6481,183 +6010,68 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               />
             </ScrollView>
 
-            {/* Popup Overlay Chọn Lặp lại (In-Modal Overlay như Nhắc trước) */}
-            {isRepeatModalOpen && (
-              <View style={styles.inModalPopupBackdrop}>
-                <TouchableOpacity
-                  style={StyleSheet.absoluteFill}
-                  activeOpacity={1}
-                  onPress={() => setIsRepeatModalOpen(false)}
-                />
-                <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-                  <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                    <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
-                      {getUiExt(locale).repeat}
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => setIsRepeatModalOpen(false)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Text style={styles.popupCloseText}>{getUiExt(locale).close}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <ScrollView style={styles.popupList}>
-                    {repeatOptions.map((item, idx) => {
-                      const isSelected =
-                        item.value === 'custom'
-                          ? Boolean(recurrenceConfig.isCustom)
-                          : !recurrenceConfig.isCustom &&
-                            recurrenceConfig.frequency === item.value;
+            {/* Popup Overlay Chọn Lặp lại (dùng chung MobileRepeatPickerPopup) */}
+            <MobileRepeatPickerPopup
+              visible={isRepeatModalOpen}
+              inModal
+              onClose={() => setIsRepeatModalOpen(false)}
+              title={getUiExt(locale).repeat}
+              closeLabel={getUiExt(locale).close}
+              options={repeatOptions}
+              isCustom={Boolean(recurrenceConfig.isCustom)}
+              frequency={recurrenceConfig.frequency}
+              onSelectCustom={() => {
+                const baseWk = getDefaultWeeklyDays(startDate, endDate);
+                const baseDay = startDate.getDate();
+                const baseMonth = startDate.getMonth() + 1;
+                const baseOrder = getNthOrderFromDate(startDate);
+                setCustomRecConfig({
+                  ...recurrenceConfig,
+                  frequency:
+                    recurrenceConfig.frequency === 'none'
+                      ? 'weekly'
+                      : recurrenceConfig.frequency,
+                  interval: Math.max(1, recurrenceConfig.interval || 1),
+                  weeklyDays:
+                    recurrenceConfig.weeklyDays.length > 0
+                      ? recurrenceConfig.weeklyDays
+                      : baseWk,
+                  monthlyDay: recurrenceConfig.monthlyDay || baseDay,
+                  monthlyNthWeekday:
+                    recurrenceConfig.monthlyNthWeekday || getWeekdayNumber(startDate),
+                  monthlyNthOrder: recurrenceConfig.monthlyNthOrder || baseOrder,
+                  yearlyDay: recurrenceConfig.yearlyDay || baseDay,
+                  yearlyMonth: recurrenceConfig.yearlyMonth || baseMonth,
+                  yearlyNthWeekday:
+                    recurrenceConfig.yearlyNthWeekday || getWeekdayNumber(startDate),
+                  yearlyNthOrder: recurrenceConfig.yearlyNthOrder || baseOrder,
+                  yearlyNthMonth: recurrenceConfig.yearlyNthMonth || baseMonth,
+                  isCustom: true,
+                });
+                setIsCustomRepeatOpen(true);
+              }}
+              onSelectFrequency={(nextFreq) => {
+                setIsRecurrenceModified(true);
+                setRecurrenceConfig((prev) =>
+                  buildPresetRecurrenceConfig(prev, nextFreq, startDate, endDate),
+                );
+              }}
+            />
 
-                      return (
-                        <TouchableOpacity
-                          key={item.value}
-                          style={[
-                            styles.popupItem,
-                            idx < repeatOptions.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
-                          ]}
-                          onPress={() => {
-                            void Haptics.selectionAsync();
-                            setIsRepeatModalOpen(false);
-
-                            if (item.value === 'custom') {
-                              const baseWk = getDefaultWeeklyDays(startDate, endDate);
-                              const baseDay = startDate.getDate();
-                              const baseMonth = startDate.getMonth() + 1;
-                              const baseOrder = getNthOrderFromDate(startDate);
-                              setCustomRecConfig({
-                                ...recurrenceConfig,
-                                frequency:
-                                  recurrenceConfig.frequency === 'none'
-                                    ? 'weekly'
-                                    : recurrenceConfig.frequency,
-                                interval: Math.max(1, recurrenceConfig.interval || 1),
-                                weeklyDays:
-                                  recurrenceConfig.weeklyDays.length > 0
-                                    ? recurrenceConfig.weeklyDays
-                                    : baseWk,
-                                monthlyDay: recurrenceConfig.monthlyDay || baseDay,
-                                monthlyNthWeekday:
-                                  recurrenceConfig.monthlyNthWeekday || getWeekdayNumber(startDate),
-                                monthlyNthOrder: recurrenceConfig.monthlyNthOrder || baseOrder,
-                                yearlyDay: recurrenceConfig.yearlyDay || baseDay,
-                                yearlyMonth: recurrenceConfig.yearlyMonth || baseMonth,
-                                yearlyNthWeekday:
-                                  recurrenceConfig.yearlyNthWeekday || getWeekdayNumber(startDate),
-                                yearlyNthOrder: recurrenceConfig.yearlyNthOrder || baseOrder,
-                                yearlyNthMonth: recurrenceConfig.yearlyNthMonth || baseMonth,
-                                isCustom: true,
-                              });
-                              setIsCustomRepeatOpen(true);
-                              return;
-                            }
-
-                            setIsRecurrenceModified(true);
-                            const nextFreq = item.value as RecurrenceFrequency;
-                            if (nextFreq === 'none') {
-                              setRecurrenceConfig((prev) => ({
-                                ...prev,
-                                frequency: 'none',
-                                isCustom: false,
-                              }));
-                            } else {
-                              const baseWk = getDefaultWeeklyDays(startDate, endDate);
-                              const baseDay = startDate.getDate();
-                              const baseMonth = startDate.getMonth() + 1;
-                              const baseOrder = getNthOrderFromDate(startDate);
-                              setRecurrenceConfig((prev) => ({
-                                ...prev,
-                                frequency: nextFreq,
-                                interval: 1, // Lặp cơ bản thì khoảng cách = 1
-                                weeklyDays: baseWk,
-                                monthlyType: 'day_of_month',
-                                monthlyDay: baseDay,
-                                monthlyNthWeekday: getWeekdayNumber(startDate),
-                                monthlyNthOrder: baseOrder,
-                                yearlyType: 'specific_date',
-                                yearlyDay: baseDay,
-                                yearlyMonth: baseMonth,
-                                yearlyNthWeekday: getWeekdayNumber(startDate),
-                                yearlyNthOrder: baseOrder,
-                                yearlyNthMonth: baseMonth,
-                                isCustom: false,
-                              }));
-                            }
-                          }}
-                          activeOpacity={0.6}
-                        >
-                          <Text
-                            style={[
-                              styles.popupItemText,
-                              isDark && { color: MOBILE_PALETTE.surfaceSubtle },
-                              isSelected && styles.popupItemTextSelected,
-                            ]}
-                          >
-                            {item.label}
-                          </Text>
-                          {isSelected && <Check size={18} color={colors.primary} />}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              </View>
-            )}
-
-            {/* Popup Overlay Chọn Nhắc trước (In-Modal Overlay) */}
-            {isReminderModalOpen && (
-              <View style={styles.inModalPopupBackdrop}>
-                <TouchableOpacity
-                  style={StyleSheet.absoluteFill}
-                  activeOpacity={1}
-                  onPress={() => setIsReminderModalOpen(false)}
-                />
-                <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-                  <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-                    <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
-                      {getUiExt(locale).reminder}
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => setIsReminderModalOpen(false)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Text style={styles.popupCloseText}>{getUiExt(locale).close}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <ScrollView style={styles.popupList}>
-                    {reminderOptions.map((item, idx) => {
-                      const isSelected = reminderMinutes === item.value;
-                      return (
-                        <TouchableOpacity
-                          key={item.value}
-                          style={[
-                            styles.popupItem,
-                            idx < reminderOptions.length - 1 && [styles.popupItemBorder, isDark && { borderBottomColor: colors.hairline }],
-                          ]}
-                          onPress={() => {
-                            setReminderMinutes(item.value);
-                            void Haptics.selectionAsync();
-                            setIsReminderModalOpen(false);
-                          }}
-                          activeOpacity={0.6}
-                        >
-                          <Text
-                            style={[
-                              styles.popupItemText,
-                              isDark && { color: MOBILE_PALETTE.surfaceSubtle },
-                              isSelected && styles.popupItemTextSelected,
-                            ]}
-                          >
-                            {item.label}
-                          </Text>
-                          {isSelected && <Check size={18} color={colors.primary} />}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              </View>
-            )}
+            {/* Popup Overlay Chọn Nhắc trước (dùng chung MobileReminderPickerPopup) */}
+            <MobileReminderPickerPopup
+              visible={isReminderModalOpen}
+              inModal
+              onClose={() => setIsReminderModalOpen(false)}
+              title={getUiExt(locale).reminder}
+              closeLabel={getUiExt(locale).close}
+              options={reminderOptions}
+              selectedValue={reminderMinutes}
+              onSelect={(val) => {
+                setReminderMinutes(val);
+                setIsReminderModalOpen(false);
+              }}
+            />
 
             {/* Modal / Sheet Tùy chỉnh Lặp lại (Custom Recurrence View) */}
             {renderCustomRepeatModal()}
@@ -6677,80 +6091,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       {renderReminderScopeModal()}
       {renderReminderConfirmModal()}
       {renderScopeSaveModal()}
-
-      {/* Modal Chọn Dạng xem (Theo tháng / Theo lịch trình) */}
-      {renderViewModeModal()}
-
-      {/* Modal Chọn Loại Lịch (Event / Reminder / Anniversary) */}
-      <Modal
-        visible={showTypePickerModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowTypePickerModal(false)}
-      >
-        <View style={styles.inModalPopupBackdrop}>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={() => setShowTypePickerModal(false)}
-          />
-          <View style={[styles.popupCard, isDark && { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]}>
-            <View style={[styles.popupHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
-              <Text style={[styles.popupTitle, isDark && { color: colors.text }]}>
-                {t.collab.calendarTypePickerTitle}
-              </Text>
-              <TouchableOpacity
-                onPress={() => setShowTypePickerModal(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={styles.popupCloseText}>{getUiExt(locale).close}</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={{ padding: 16, gap: 10 }}>
-              {[
-                {
-                  type: CalendarEventType.EVENT,
-                  title: t.collab.calendarTypeEvent,
-                  desc: t.collab.calendarTypeEventDesc,
-                  icon: CalendarDays,
-                },
-                {
-                  type: CalendarEventType.REMINDER,
-                  title: t.collab.calendarTypeReminder,
-                  desc: t.collab.calendarTypeReminderDesc,
-                  icon: Bell,
-                },
-                {
-                  type: CalendarEventType.ANNIVERSARY,
-                  title: t.collab.calendarTypeAnniversary,
-                  desc: t.collab.calendarTypeAnniversaryDesc,
-                  icon: Sparkles,
-                },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <TouchableOpacity
-                    key={item.type}
-                    style={[styles.detailMenuActionBtn, isDark && { backgroundColor: colors.canvas, borderColor: colors.hairline }]}
-                    activeOpacity={0.7}
-                    onPress={() => openCreateFormWithType(item.type)}
-                  >
-                    <Icon size={18} color={colors.primary} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.detailMenuActionBtnText, isDark && { color: colors.text }]}>
-                        {item.title}
-                      </Text>
-                      <Text style={[styles.detailMenuActionSubText, isDark && { color: colors.subtle }]}>
-                        {item.desc}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 };
@@ -8101,7 +7441,7 @@ appleYearBtn: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     paddingVertical: 8,
-    backgroundColor: CircleColors.light.canvas,
+    backgroundColor: CircleColors.light.surface,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: CircleColors.light.hairline,
   },
@@ -8115,12 +7455,19 @@ appleYearBtn: {
   appleMainMonthGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    backgroundColor: CircleColors.light.canvas,
+    backgroundColor: CircleColors.light.surface,
     paddingVertical: 4,
   },
   appleMonthEmptyDayCell: {
     width: `${100 / 7}%`,
     height: 46,
+  },
+  calendarLibDayCell: {
+    width: 40,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: 1,
   },
   appleMonthDayCell: {
     width: `${100 / 7}%`,
@@ -8170,7 +7517,7 @@ appleYearBtn: {
     backgroundColor: CircleColors.light.subtle,
   },
   appleMonthEventDotSelected: {
-    backgroundColor: CircleColors.light.canvas,
+    backgroundColor: CircleColors.light.surface,
   },
   appleMonthHairline: {
     height: StyleSheet.hairlineWidth,
@@ -8275,73 +7622,7 @@ appleYearBtn: {
     minHeight: 250,
     justifyContent: 'center',
   },
-  appleNavBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: MOBILE_PALETTE.white,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: MOBILE_PALETTE.token_C6C6C8,
-  },
-  appleNavBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-    minWidth: 44,
-  },
-  appleNavTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: MOBILE_PALETTE.black,
-    textAlign: 'center',
-  },
-  appleCancelText: {
-    fontSize: 16,
-    color: CircleColors.light.primary,
-    fontWeight: '400',
-  },
-  appleAddText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: CircleColors.light.primary,
-    textAlign: 'right',
-  },
-  appleScrollView: {
-    padding: 16,
-    paddingBottom: 36,
-  },
-  appleGroupCard: {
-    backgroundColor: MOBILE_PALETTE.white,
-    borderRadius: 12,
-    marginBottom: 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  appleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 48,
-  },
-  appleRowLabel: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: MOBILE_PALETTE.black,
-  },
-  appleRowValue: {
-    fontSize: 15,
-    color: MOBILE_PALETTE.textIosMuted,
-    fontWeight: '400',
-  },
+  ...appleCalendarModalStyles,
   popupBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
@@ -10103,10 +9384,3 @@ appleYearBtn: {
     color: CircleColors.dark.subtle,
   },
 });
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

@@ -47,8 +47,8 @@ export const Button: React.FC<ButtonProps> = ({
     secondary: { background: colors.wash, border: 'transparent', text: colors.sage },
     outline: { background: 'transparent', border: colors.hairline, text: colors.sage },
     ghost: { background: 'transparent', border: 'transparent', text: colors.sage },
-    danger: { background: colors.danger, border: colors.danger, text: colors.onPrimary },
-    warning: { background: colors.warning, border: colors.warning, text: colors.text },
+    danger: { background: colors.danger, border: colors.danger, text: isDark ? colors.onPrimary : colors.elevated },
+    warning: { background: colors.warning, border: colors.warning, text: isDark ? colors.onPrimary : colors.elevated },
   }[variant];
   const isDisabled = disabled && !loading;
 

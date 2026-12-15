@@ -1,13 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { AdminBadge, AdminDetailLayout, AdminFilterBar, AdminKindBadge, AdminList, AdminMetricCard, AdminSelect, AdminSurface, adminButton, exportAdminCsv } from './AdminList';
-import { AdminDashboard } from './AdminDashboard';
 
 import { usePathname } from 'next/navigation';
 import { AlertTriangle, CircleAlert, Download, KeyRound, Network, ShieldCheck, UserPlus, X } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguageStore } from '../../stores/language.store';
+
+const AdminDashboard = dynamic(() => import('./AdminDashboard').then((mod) => mod.AdminDashboard));
 
 type DirectoryUser = { id: string; createdAt: string; email: string; globalRole: string; isActivated: boolean; suspendedAt: string | null; profile: { displayName: string; handle: string | null } | null };
 type DirectoryCircle = { id: string; name: string; handle: string; isPrivate: boolean; deletedAt: string | null; createdAt: string; _count: { members: number } };
@@ -44,19 +47,22 @@ function redirectExpired(error: unknown, path: string) {
   return false;
 }
 
-function useAdminData<T>(path: string, revision: number) {
+function useAdminData<T>(path: string, keepPrev = false) {
   const pathname = usePathname();
-  const [state, setState] = useState<{ path: string; data?: T; error?: true }>();
-  useEffect(() => {
-    const controller = new AbortController();
-    requestAdmin<T>(path, { signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setState({ path, data }); })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted && !redirectExpired(error, pathname)) setState({ path, error: true });
-      });
-    return () => controller.abort();
-  }, [path, pathname, revision]);
-  return state?.path === path ? state : undefined;
+  return useQuery<T>({
+    queryKey: ['admin', path],
+    queryFn: async ({ signal }) => {
+      try {
+        return await requestAdmin<T>(path, { signal });
+      } catch (error) {
+        redirectExpired(error, pathname);
+        throw error;
+      }
+    },
+    placeholderData: keepPrev ? keepPreviousData : undefined,
+    staleTime: 20_000,
+    retry: false,
+  });
 }
 
 function LoadState({ error, retry }: { error?: boolean; retry: () => void }) {
@@ -86,6 +92,14 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [busy, onClose]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -112,7 +126,13 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="create-user-title">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-user-title"
+      onClick={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}
+    >
       <div className={`w-full max-w-md p-5 sm:p-6 ${panel} shadow-xl`}>
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 id="create-user-title" className="text-base font-semibold">{t.admin.createUserTitle}</h2>
@@ -153,7 +173,7 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
             {t.admin.auditReason}
             <input name="reason" type="text" maxLength={500} className={control} />
           </label>
-          {error && <p role="alert" className="text-xs font-medium text-circle-coral">{t.admin.userCreateError}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-circle-danger dark:text-circle-dark-danger">{t.admin.userCreateError}</p>}
           <div className="mt-2 flex justify-end gap-2">
             <button type="button" disabled={busy} onClick={onClose} className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer">
               {t.common.cancel}
@@ -170,12 +190,12 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
 
 function DirectoryView({ section }: { section: 'users' | 'circles' }) {
   const { t, locale } = useLanguageStore();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
-  const [revision, setRevision] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [createdBanner, setCreatedBanner] = useState(false);
   const params = new URLSearchParams({ search: query, page: String(page) });
@@ -185,7 +205,9 @@ function DirectoryView({ section }: { section: 'users' | 'circles' }) {
   } else if (statusFilter !== 'all') {
     params.set('status', statusFilter);
   }
-  const state = useAdminData<Directory>(`${section}?${params}`, revision);
+  const state = useAdminData<Directory>(`${section}?${params}`, true);
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale]);
+  const numberFormat = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   return <>
     {createdBanner && (
       <div role="status" className="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-circle-primary/30 bg-circle-primary/10 px-4 py-2.5 text-sm font-medium text-circle-charcoal dark:text-circle-primary">
@@ -200,13 +222,13 @@ function DirectoryView({ section }: { section: 'users' | 'circles' }) {
           setCreateOpen(false);
           setCreatedBanner(true);
           setPage(1);
-          setRevision((r) => r + 1);
+          void queryClient.invalidateQueries({ queryKey: ['admin'] });
         }}
       />
     )}
     <AdminList<DirectoryUser | DirectoryCircle>
-      items={state?.data?.items ?? []} loading={!state?.data && !state?.error} error={state?.error}
-      onRetry={() => setRevision(revision + 1)} page={page} hasNext={state?.data?.hasNext ?? false} onPageChange={setPage}
+      items={state.data?.items ?? []} loading={state.isLoading} fetching={state.isFetching} error={state.isError && !state.data}
+      onRetry={() => { void state.refetch(); }} page={page} hasNext={state.data?.hasNext ?? false} onPageChange={setPage}
       toolbar={<AdminFilterBar
         search={{
           value: search, placeholder: section === 'users' ? t.admin.searchUsers : t.admin.searchCircles,
@@ -312,12 +334,12 @@ function DirectoryView({ section }: { section: 'users' | 'circles' }) {
         ...(section === 'users'
           ? [{ key: 'role', label: t.admin.role, render: (item: DirectoryUser | DirectoryCircle) => 'email' in item ? <AdminBadge tone={item.globalRole === 'ADMIN' ? 'active' : 'neutral'}>{item.globalRole === 'ADMIN' ? t.admin.adminRole : t.admin.userRole}</AdminBadge> : null }]
           : [{ key: 'visibility', label: t.support.kind, render: (item: DirectoryUser | DirectoryCircle) => !('email' in item) ? <AdminKindBadge>{item.isPrivate ? t.admin.privateCircle : t.admin.publicCircle}</AdminKindBadge> : null }]),
-        { key: 'status', label: section === 'users' ? t.admin.status : t.admin.memberCount, render: (item) => 'email' in item ? <UserStatus item={item} /> : <span className="tabular-nums font-medium">{new Intl.NumberFormat(locale).format(item._count.members)}</span> },
+        { key: 'status', label: section === 'users' ? t.admin.status : t.admin.memberCount, render: (item) => 'email' in item ? <UserStatus item={item} /> : <span className="tabular-nums font-medium">{numberFormat.format(item._count.members)}</span> },
         ...(section === 'circles' ? [{ key: 'circleStatus', label: t.admin.status, render: (item: DirectoryUser | DirectoryCircle) => !('email' in item) ? <AdminBadge tone={item.deletedAt ? 'danger' : 'active'}>{item.deletedAt ? t.admin.archived : t.admin.active}</AdminBadge> : null }] : []),
         { key: 'createdAt', label: t.admin.createdAt, render: (item) => {
           const parsed = item.createdAt ? Date.parse(item.createdAt) : Number.NaN;
           return Number.isFinite(parsed)
-            ? <time className="whitespace-nowrap text-xs text-circle-slate dark:text-circle-dark-muted" dateTime={item.createdAt}>{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(parsed)}</time>
+            ? <time className="whitespace-nowrap text-xs text-circle-slate dark:text-circle-dark-muted" dateTime={item.createdAt}>{dateFormat.format(parsed)}</time>
             : <span className="text-xs text-circle-slate dark:text-circle-dark-muted">—</span>;
         } },
         { key: 'action', label: '', render: (item) => <Link className="inline-flex h-8 items-center rounded-full border border-circle-hairline px-3 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06]" href={'email' in item ? `/admin/users/${encodeURIComponent(item.id)}` : `/admin/circles/${encodeURIComponent(item.id)}`}>{'email' in item ? t.admin.details : t.admin.circleDetails}</Link> },
@@ -333,13 +355,15 @@ export function AdminWorkspace({ section }: { section: 'dashboard' | 'users' | '
 export function AdminUserDetails({ id }: { id: string }) {
   const { t, locale } = useLanguageStore();
   const pathname = usePathname();
-  const [revision, setRevision] = useState(0);
+  const queryClient = useQueryClient();
   const [actionMode, setActionMode] = useState<'status' | 'role' | 'warn' | 'revoke' | null>(null);
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string }>();
-  const state = useAdminData<UserDetails>(`users/${encodeURIComponent(id)}`, revision);
-  const details = state?.data;
+  const state = useAdminData<UserDetails>(`users/${encodeURIComponent(id)}`);
+  const details = state.data;
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale]);
+  const dateTimeFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }), [locale]);
 
   const isHeavyAction =
     actionMode === 'role' || (actionMode === 'status' && !details?.profile.suspendedAt);
@@ -388,7 +412,7 @@ export function AdminUserDetails({ id }: { id: string }) {
       }
       setActionMode(null);
       setConfirmText('');
-      setRevision((r) => r + 1);
+      await queryClient.invalidateQueries({ queryKey: ['admin'] });
     } catch (error) {
       if (!redirectExpired(error, pathname)) {
         setFeedback({
@@ -405,7 +429,7 @@ export function AdminUserDetails({ id }: { id: string }) {
 
   return (
     <>
-      {!details ? <LoadState error={state?.error} retry={() => setRevision(revision + 1)} /> : <AdminDetailLayout
+      {!details ? <LoadState error={state.isError} retry={() => { void state.refetch(); }} /> : <AdminDetailLayout
         backHref="/admin/users"
         backLabel={t.admin.users}
         eyebrow={details.profile.email}
@@ -491,7 +515,7 @@ export function AdminUserDetails({ id }: { id: string }) {
               />
             </label>
           )}
-          {feedback?.type === 'error' && <p role="alert" className="text-sm text-circle-coral">{feedback.text}</p>}
+          {feedback?.type === 'error' && <p role="alert" className="text-sm text-circle-danger dark:text-circle-dark-danger">{feedback.text}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" disabled={busy} className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer" onClick={() => setActionMode(null)}>{t.common.cancel}</button>
             <button type="submit" disabled={busy || !keywordOk} className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 cursor-pointer">{t.common.confirm}</button>
@@ -505,7 +529,7 @@ export function AdminUserDetails({ id }: { id: string }) {
             {
               label: t.admin.createdAt,
               value: Number.isFinite(createdTimestamp)
-                ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(createdTimestamp)
+                ? dateFormat.format(createdTimestamp)
                 : '—',
             },
           ].map((metric) => <AdminMetricCard key={metric.label} label={metric.label} value={metric.value} href={metric.href} />)}
@@ -530,9 +554,10 @@ export function AdminUserDetails({ id }: { id: string }) {
           </AdminSurface>
           <AdminSurface className="p-4 sm:p-5">
             <h2 className="mb-3 flex items-center gap-2 font-semibold"><ShieldCheck size={16} aria-hidden="true" />{t.admin.history}</h2>
-            {details.history.length ? <ul className="divide-y divide-circle-hairline text-sm dark:divide-circle-dark-hairline">{details.history.map((entry) =>
-              <li key={entry.id} className="py-3"><p className="font-medium">{entry.suspended ? t.admin.suspended : t.admin.accountRestored}</p><p className="break-words">{entry.reason}</p><p className="mt-1 break-all text-xs text-circle-slate dark:text-circle-dark-muted">{new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(entry.createdAt))} · {entry.actorId}</p></li>
-            )}</ul> : <p className="text-sm text-circle-slate dark:text-circle-dark-muted">{t.admin.empty}</p>}
+            {details.history.length ? <ul className="divide-y divide-circle-hairline text-sm dark:divide-circle-dark-hairline">{details.history.map((entry) => {
+              const entryTs = entry.createdAt ? Date.parse(entry.createdAt) : Number.NaN;
+              return <li key={entry.id} className="py-3"><p className="font-medium">{entry.suspended ? t.admin.suspended : t.admin.accountRestored}</p><p className="break-words">{entry.reason}</p><p className="mt-1 break-all text-xs text-circle-slate dark:text-circle-dark-muted">{Number.isFinite(entryTs) ? dateTimeFormat.format(entryTs) : '—'} · {entry.actorId}</p></li>;
+            })}</ul> : <p className="text-sm text-circle-slate dark:text-circle-dark-muted">{t.admin.empty}</p>}
           </AdminSurface>
         </div>
       </AdminDetailLayout>}
@@ -543,30 +568,37 @@ export function AdminUserDetails({ id }: { id: string }) {
 export function AdminCircleDetails({ id }: { id: string }) {
   const { t, locale } = useLanguageStore();
   const pathname = usePathname();
-  const [revision, setRevision] = useState(0);
+  const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const state = useAdminData<{id:string;name:string;handle:string;deletedAt:string|null;createdAt:string;updatedAt:string;isPrivate:boolean;moderationCases:number;members:{role:string;joinedAt:string;user:{id:string;email:string;profile:{displayName:string}|null}}[]}>(`circles/${encodeURIComponent(id)}`, revision);
-  const circle = state?.data;
+  const [successBanner, setSuccessBanner] = useState(false);
+  const state = useAdminData<{id:string;name:string;handle:string;deletedAt:string|null;createdAt:string;updatedAt:string;isPrivate:boolean;moderationCases:number;members:{role:string;joinedAt:string;user:{id:string;email:string;profile:{displayName:string}|null}}[]}>(`circles/${encodeURIComponent(id)}`);
+  const circle = state.data;
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale]);
   const keywordOk = Boolean(circle?.deletedAt) || confirmText.trim().toUpperCase() === t.admin.confirmWord;
   async function setArchived(archived:boolean) {
     if (!keywordOk) return;
-    setBusy(true);setError(false);
-    try { await requestAdmin(`circles/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({archived,reason})});setConfirming(false);setReason('');setConfirmText('');setRevision(revision+1); }
+    setBusy(true);setError(false);setSuccessBanner(false);
+    try { await requestAdmin(`circles/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({archived,reason})});setConfirming(false);setReason('');setConfirmText('');setSuccessBanner(true);await queryClient.invalidateQueries({ queryKey: ['admin'] }); }
     catch(e){if(!redirectExpired(e,pathname))setError(true)}finally{setBusy(false)}
   }
   const circleCreated = circle?.createdAt ? Date.parse(circle.createdAt) : Number.NaN;
-  return !circle ? <LoadState error={state?.error} retry={()=>setRevision(revision+1)}/> : <AdminDetailLayout backHref="/admin/circles" backLabel={t.admin.circles} eyebrow={`@${circle.handle}`} title={circle.name} badges={<><AdminKindBadge>{circle.isPrivate?t.admin.privateCircle:t.admin.publicCircle}</AdminKindBadge><AdminBadge tone={circle.deletedAt?'danger':'active'}>{circle.deletedAt?t.admin.archived:t.admin.active}</AdminBadge></>} actions={<button type="button" className={`h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${circle.deletedAt ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal' : 'border border-circle-danger/30 bg-circle-danger/10 text-circle-danger hover:bg-circle-danger/20 dark:text-circle-dark-danger'}`} onClick={()=>{setConfirming(!confirming);setReason('');setConfirmText('')}}>{circle.deletedAt?t.admin.restoreCircle:t.admin.archiveCircle}</button>}>
+  return !circle ? <LoadState error={state.isError} retry={()=>{ void state.refetch(); }}/> : <AdminDetailLayout backHref="/admin/circles" backLabel={t.admin.circles} eyebrow={`@${circle.handle}`} title={circle.name} badges={<><AdminKindBadge>{circle.isPrivate?t.admin.privateCircle:t.admin.publicCircle}</AdminKindBadge><AdminBadge tone={circle.deletedAt?'danger':'active'}>{circle.deletedAt?t.admin.archived:t.admin.active}</AdminBadge></>} actions={<button type="button" className={`h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${circle.deletedAt ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal' : 'border border-circle-danger/30 bg-circle-danger/10 text-circle-danger hover:bg-circle-danger/20 dark:text-circle-dark-danger'}`} onClick={()=>{setConfirming(!confirming);setReason('');setConfirmText('');setSuccessBanner(false)}}>{circle.deletedAt?t.admin.restoreCircle:t.admin.archiveCircle}</button>}>
 
+    {successBanner && (
+      <p className="mt-3 rounded-xl border border-circle-primary/30 bg-circle-primary/10 px-4 py-2.5 text-sm font-medium text-circle-charcoal dark:text-circle-primary" role="status">
+        {t.admin.statusChanged}
+      </p>
+    )}
     <div className="mt-5 grid gap-4 sm:grid-cols-3">
       <AdminMetricCard label={t.admin.memberCount} value={circle.members.length}/>
       <AdminMetricCard label={t.admin.circleModerationCases} value={circle.moderationCases} href="/admin/moderation"/>
-      <AdminMetricCard label={t.admin.createdAt} value={Number.isFinite(circleCreated) ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(circleCreated) : '—'}/>
+      <AdminMetricCard label={t.admin.createdAt} value={Number.isFinite(circleCreated) ? dateFormat.format(circleCreated) : '—'}/>
     </div>
     {confirming&&<AdminSurface className="mt-5 p-5"><form className="grid gap-3" onSubmit={e=>{e.preventDefault();void setArchived(!circle.deletedAt)}}><label className="grid gap-2 text-sm">{t.admin.statusReason}<textarea required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} className={`py-2 ${control}`}/></label>{!circle.deletedAt&&<label className="grid gap-2 text-sm">{t.admin.confirmKeywordLabel.replace('{word}', t.admin.confirmWord)}<input type="text" required value={confirmText} onChange={e=>setConfirmText(e.target.value)} placeholder={t.admin.confirmWord} className={control}/></label>}{error&&<p role="alert" className="text-sm text-circle-danger dark:text-circle-dark-danger">{t.admin.statusError}</p>}<div className="flex justify-end gap-2"><button type="button" className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer" onClick={()=>setConfirming(false)}>{t.common.cancel}</button><button type="submit" className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 cursor-pointer" disabled={busy||!reason.trim()||!keywordOk}>{t.common.confirm}</button></div></form></AdminSurface>}
-    <AdminSurface className="mt-5 overflow-hidden"><header className="border-b border-circle-hairline p-5 font-semibold dark:border-circle-dark-hairline">{t.admin.circleMembers}</header><ul className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline">{circle.members.map(m=><li key={m.user.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><Link className="font-medium hover:underline" href={`/admin/users/${encodeURIComponent(m.user.id)}`}>{m.user.profile?.displayName||m.user.email}</Link><p className="text-xs text-circle-slate">{m.user.email}</p></div><AdminBadge>{m.role}</AdminBadge></li>)}</ul></AdminSurface>
+    <AdminSurface className="mt-5 overflow-hidden"><header className="border-b border-circle-hairline p-5 font-semibold dark:border-circle-dark-hairline">{t.admin.circleMembers}</header>{circle.members.length ? <ul className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline">{circle.members.map(m=><li key={m.user.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div className="min-w-0"><Link className="font-medium hover:underline break-words" href={`/admin/users/${encodeURIComponent(m.user.id)}`}>{m.user.profile?.displayName||m.user.email}</Link><p className="text-xs text-circle-slate dark:text-circle-dark-muted break-all">{m.user.email}</p></div><AdminBadge>{m.role}</AdminBadge></li>)}</ul> : <p className="p-5 text-sm text-circle-slate dark:text-circle-dark-muted">{t.admin.empty}</p>}</AdminSurface>
   </AdminDetailLayout>;
 }

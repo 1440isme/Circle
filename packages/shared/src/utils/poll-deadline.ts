@@ -1,4 +1,48 @@
+import { getUiExt } from '../locales';
+
 export const DEFAULT_POLL_DURATION_DAYS = 7;
+export const MAX_POLL_OPTIONS = 10;
+
+export interface PollQuickTemplate {
+  label: string;
+  question: string;
+  options: string[];
+}
+
+export function getPollQuickTemplates(
+  locale: string,
+  collab?: {
+    pollTemplateFood?: string;
+    pollTemplateOuting?: string;
+    pollTemplateTime?: string;
+  },
+): PollQuickTemplate[] {
+  const ext = getUiExt(locale);
+  const isEn = locale === 'en';
+  return [
+    {
+      label: collab?.pollTemplateFood || ext.whatForLunch,
+      question: ext.whatShouldWeEatFor,
+      options: isEn
+        ? ['Broken rice', 'Hue beef noodle soup', 'Beef pho', 'Milk tea']
+        : ['Cơm tấm', 'Bún bò Huế', 'Phở bò', 'Trà sữa'],
+    },
+    {
+      label: collab?.pollTemplateOuting || ext.weekendHangout,
+      question: ext.whereShouldWeGoThis,
+      options: isEn
+        ? ['Chill cafe', 'Camping picnic', 'Watch a movie', 'Stay home and rest']
+        : ['Cà phê chill', 'Dã ngoại cắm trại', 'Đi xem phim', 'Ở nhà ngủ'],
+    },
+    {
+      label: collab?.pollTemplateTime || ext.meetingTime,
+      question: ext.whatTimeShouldWeMeet,
+      options: isEn
+        ? ['08:00 AM', '10:30 AM', '02:00 PM', '06:30 PM']
+        : ['08:00 sáng', '10:30 sáng', '14:00 chiều', '18:30 tối'],
+    },
+  ];
+}
 
 export function getDefaultPollDeadlineIso(now = Date.now()): string {
   return new Date(now + DEFAULT_POLL_DURATION_DAYS * 24 * 60 * 60 * 1000).toISOString();

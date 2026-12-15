@@ -289,7 +289,10 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   ];
 
   return (
-    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.common.systemSettings}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -301,7 +304,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
         {/* ========================================================= */}
         {/* LEFT COLUMN: Sidebar Navigation                           */}
         {/* ========================================================= */}
-        <aside className="w-full md:w-64 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 sm:p-4">
+        <aside className="w-full md:w-72 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 sm:p-4">
           <div className="px-2 py-1 mb-3">
             <h2 className="text-lg sm:text-xl font-bold tracking-tight text-circle-charcoal dark:text-white">
               {t.common.systemSettings}
@@ -610,7 +613,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                         changePasswordMutation.isPending ||
                         setPasswordMutation.isPending
                       }
-                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-circle-sage hover:bg-circle-sage/90 dark:bg-circle-primary dark:hover:bg-circle-primary/90 text-circle-charcoal dark:text-circle-charcoal font-medium text-xs sm:text-sm shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-circle-sage hover:bg-circle-sage/90 dark:bg-circle-dark-primary dark:hover:bg-circle-primary/90 text-white dark:text-circle-dark-canvas font-medium text-xs sm:text-sm shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {changePasswordMutation.isPending || setPasswordMutation.isPending ? (
                         <>
@@ -780,7 +783,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       </p>
                     </div>
                     {locale === 'vi' && (
-                      <div className="h-5 w-5 rounded-full bg-circle-sage dark:bg-circle-primary flex items-center justify-center text-circle-charcoal dark:text-circle-charcoal">
+                      <div className="h-5 w-5 rounded-full bg-circle-sage dark:bg-circle-dark-primary flex items-center justify-center text-white dark:text-circle-dark-canvas">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                     )}
@@ -799,7 +802,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                       </p>
                     </div>
                     {locale === 'en' && (
-                      <div className="h-5 w-5 rounded-full bg-circle-sage dark:bg-circle-primary flex items-center justify-center text-circle-charcoal dark:text-circle-charcoal">
+                      <div className="h-5 w-5 rounded-full bg-circle-sage dark:bg-circle-dark-primary flex items-center justify-center text-white dark:text-circle-dark-canvas">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                     )}

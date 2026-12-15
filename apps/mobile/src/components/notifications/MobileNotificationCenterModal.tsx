@@ -5,6 +5,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   View,
   TouchableOpacity,
   StyleSheet,
@@ -217,6 +218,7 @@ export function MobileNotificationCenterModal({
     isError: loadFailed,
     hasNextPage,
     isFetchingNextPage,
+    isRefetching,
     fetchNextPage,
     refetch,
   } = useNotificationsInfiniteQuery(unreadOnly, visible);
@@ -655,6 +657,15 @@ export function MobileNotificationCenterModal({
           maxToRenderPerBatch={8}
           windowSize={5}
           removeClippedSubviews={Platform.OS !== 'web'}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching && !isFetchingNextPage}
+              onRefresh={() => {
+                void refetch();
+              }}
+              tintColor={colors.primary}
+            />
+          }
         />
       </View>
     </View>

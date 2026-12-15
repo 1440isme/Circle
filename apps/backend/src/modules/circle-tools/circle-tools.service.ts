@@ -39,6 +39,7 @@ import {
   CreatePollDto,
   UpdatePollDto,
   VotePollDto,
+  AddPollOptionDto,
   LiveSpinWheelDto,
   UpdateLiveWheelSettingsDto,
 } from './dto/circle-tools.dto';
@@ -302,7 +303,7 @@ export class CircleToolsService {
   private canEditLiveWheel(circleId: string, userId: string, memberRole?: string): boolean {
     const session = this.activeLiveWheelSessions.get(circleId);
     if (!session) return true;
-    if (!session.creatorId || session.creatorId === userId || memberRole === 'OWNER') return true;
+    if (!session.creatorId || session.creatorId === userId || memberRole === 'OWNER' || memberRole === 'ADMIN') return true;
     return Boolean(session.allowMembersToEdit);
   }
 
@@ -805,6 +806,11 @@ export class CircleToolsService {
     });
 
     await this.syncActiveLiveWheelFromDb(circleId);
+    this.chatGateway?.broadcastWheelsUpdated?.(circleId, {
+      circleId,
+      wheelId: created.id,
+      action: 'CREATED',
+    });
 
     return created;
   }
@@ -900,6 +906,12 @@ export class CircleToolsService {
         }
       }
     }
+
+    this.chatGateway?.broadcastWheelsUpdated?.(circleId, {
+      circleId,
+      wheelId: updatedWheel.id,
+      action: 'UPDATED',
+    });
 
     return updatedWheel;
   }
@@ -1050,6 +1062,11 @@ export class CircleToolsService {
     });
 
     await this.syncActiveLiveWheelFromDb(circleId);
+    this.chatGateway?.broadcastWheelsUpdated?.(circleId, {
+      circleId,
+      wheelId: defaultWheel.id,
+      action: 'DELETED_ALL',
+    });
 
     return { success: true, defaultWheel };
   }
@@ -1069,7 +1086,7 @@ export class CircleToolsService {
       return { success: true };
     }
 
-    if (wheel.createdById && wheel.createdById !== member.id && member.role !== 'OWNER') {
+    if (wheel.createdById && wheel.createdById !== member.id && member.role !== 'OWNER' && member.role !== 'ADMIN') {
       throw new ForbiddenException('Chỉ người tạo hoặc chủ vòng tròn mới có quyền xóa vòng quay');
     }
 
@@ -1078,6 +1095,11 @@ export class CircleToolsService {
     });
 
     await this.syncActiveLiveWheelFromDb(circleId);
+    this.chatGateway?.broadcastWheelsUpdated?.(circleId, {
+      circleId,
+      wheelId,
+      action: 'DELETED',
+    });
 
     return { success: true };
   }
@@ -1606,6 +1628,7 @@ export class CircleToolsService {
       },
       messageId,
       allowMembersToEdit: false,
+      resultsHistory: [],
     };
 
     this.activeLiveWheelSessions.set(circleId, session);
@@ -1688,6 +1711,7 @@ export class CircleToolsService {
           avatarUrl: member.user?.profile?.avatarUrl || null,
         },
         allowMembersToEdit: false,
+        resultsHistory: [],
       };
       this.activeLiveWheelSessions.set(circleId, session);
     }
@@ -1762,11 +1786,7 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy phiên vòng quay đang hoạt động');
     }
 
-    const isParticipant = Boolean(
-      session.participants?.some((p) => p.userId === userId) ||
-      session.creatorId === userId,
-    );
-    if (!this.canEditLiveWheel(circleId, userId, member.role) && !isParticipant) {
+    if (!this.canEditLiveWheel(circleId, userId, member.role)) {
       throw new ForbiddenException('Chủ phòng đã khóa quyền chỉnh sửa nội dung vòng quay');
     }
 
@@ -1790,6 +1810,9 @@ export class CircleToolsService {
       });
       session.winningOption = null;
       session.winningIndex = -1;
+      if (session.wheels[0]) {
+        session.options = session.wheels[0].options;
+      }
     } else if (dto.wheelId) {
       const targetWheel = session.wheels.find((w) => w.wheelId === dto.wheelId);
       if (targetWheel) {
@@ -1804,22 +1827,61 @@ export class CircleToolsService {
             targetWheel.winningOption = null;
             targetWheel.winningIndex = -1;
           }
+          if (session.wheels[0]?.wheelId === targetWheel.wheelId) {
+            session.options = targetWheel.options;
+          }
+          const combinedWinners = session.wheels
+            .filter((w) => w.winningOption)
+            .map((w) => w.winningOption?.optionLabel || 'N/A')
+            .join(' - ');
+          session.winningOption = combinedWinners
+            ? { optionLabel: combinedWinners, color: '#0D9488' }
+            : null;
         }
       }
     }
 
     // Persist removal in DB
     for (const item of wheelsToUpdate) {
-      try {
-        await this.prisma.wheelOption.deleteMany({
-          where: {
-            wheelId: item.wheelId,
-            optionLabel: item.optionToDelete,
-          },
-        });
-      } catch {}
+      await this.prisma.wheelOption.deleteMany({
+        where: {
+          wheelId: item.wheelId,
+          optionLabel: item.optionToDelete,
+        },
+      });
     }
 
+    this.activeLiveWheelSessions.set(circleId, session);
+
+    if (this.chatGateway) {
+      this.chatGateway.broadcastLiveWheelUpdated(circleId, session);
+      if (wheelsToUpdate.length > 0) {
+        this.chatGateway.broadcastWheelsUpdated?.(circleId, {
+          circleId,
+          wheelId: dto.wheelId,
+          action: 'UPDATED',
+        });
+      }
+    }
+
+    return session;
+  }
+
+  async liveClearResults(
+    circleId: string,
+    userId: string,
+  ): Promise<LiveWheelSession> {
+    const member = await this.getMemberOrThrow(circleId, userId);
+    const session = await this.getActiveLiveWheel(circleId, userId);
+    if (!session) {
+      throw new NotFoundException('Không tìm thấy phiên vòng quay đang hoạt động');
+    }
+
+    if (!this.canEditLiveWheel(circleId, userId, member.role)) {
+      throw new ForbiddenException('Chủ phòng đã khóa quyền chỉnh sửa nội dung vòng quay');
+    }
+
+    session.resultsHistory = [];
     this.activeLiveWheelSessions.set(circleId, session);
 
     if (this.chatGateway) {
@@ -1973,6 +2035,17 @@ export class CircleToolsService {
       ];
     }
 
+    const roundLine = isAll
+      ? wheelsList
+          .filter((w) => w.winningOption?.optionLabel)
+          .map((w) => w.winningOption!.optionLabel)
+          .join(' - ')
+      : wheelsList.find((w) => w.wheelId === dto.wheelId)?.winningOption?.optionLabel || '';
+    const resultsHistory = [
+      ...(previousSession?.resultsHistory || []),
+      ...(roundLine ? [roundLine] : []),
+    ].slice(-50);
+
     const session: LiveWheelSession = {
       id: previousSession?.id || `live-wheel-${Date.now()}-${randomUUID().slice(0, 8)}`,
       circleId,
@@ -1995,6 +2068,7 @@ export class CircleToolsService {
       },
       messageId: previousSession?.messageId || messageId,
       allowMembersToEdit: previousSession?.allowMembersToEdit ?? false,
+      resultsHistory,
     };
 
     this.activeLiveWheelSessions.set(circleId, session);
@@ -2278,7 +2352,7 @@ export class CircleToolsService {
       }));
     }
 
-    return this.prisma.wheelFolder.create({
+    const folder = await this.prisma.wheelFolder.create({
       data: {
         circleId,
         createdById: member.id,
@@ -2293,10 +2367,21 @@ export class CircleToolsService {
         },
       },
     });
+
+    this.chatGateway?.broadcastWheelsUpdated?.(circleId, {
+      circleId,
+      action: 'FOLDER_UPDATED',
+    });
+
+    return folder;
   }
 
   async restoreWheelFolder(circleId: string, folderId: string, userId: string) {
     const member = await this.getMemberOrThrow(circleId, userId);
+
+    if (!this.canEditLiveWheel(circleId, userId, member.role)) {
+      throw new ForbiddenException('Chủ phòng đã khóa quyền chỉnh sửa nội dung vòng quay');
+    }
 
     const folder = await this.prisma.wheelFolder.findFirst({
       where: { id: folderId, circleId },
@@ -2311,7 +2396,7 @@ export class CircleToolsService {
       throw new BadRequestException('Thư mục này không có vòng quay nào');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const restored = await this.prisma.$transaction(async (tx) => {
       await tx.decisionWheel.deleteMany({
         where: { circleId },
       });
@@ -2352,6 +2437,14 @@ export class CircleToolsService {
         orderBy: { createdAt: 'asc' },
       });
     });
+
+    await this.syncActiveLiveWheelFromDb(circleId);
+    this.chatGateway?.broadcastWheelsUpdated?.(circleId, {
+      circleId,
+      action: 'RESTORED',
+    });
+
+    return restored;
   }
 
   async updateWheelFolder(
@@ -2382,7 +2475,7 @@ export class CircleToolsService {
       updateData.data = dto.data;
     }
 
-    return this.prisma.wheelFolder.update({
+    const updatedFolder = await this.prisma.wheelFolder.update({
       where: { id: folderId },
       data: updateData,
       include: {
@@ -2393,6 +2486,13 @@ export class CircleToolsService {
         },
       },
     });
+
+    this.chatGateway?.broadcastWheelsUpdated?.(circleId, {
+      circleId,
+      action: 'FOLDER_UPDATED',
+    });
+
+    return updatedFolder;
   }
 
   async deleteWheelFolder(circleId: string, folderId: string, userId: string) {
@@ -2850,6 +2950,11 @@ export class CircleToolsService {
     });
 
     await this.broadcastCalendarEventMessage(circleId, member, createdEvent, 'CREATED');
+    this.chatGateway?.broadcastCalendarEventChanged?.(circleId, {
+      eventId: createdEvent.id,
+      circleId,
+      action: 'CREATED',
+    });
     await this.notificationEvents?.notifyCircle({
       circleId, actorId: userId, targetId: createdEvent.id, eventStart: createdEvent.startTime?.toISOString(),
       type: NotificationType.CALENDAR_EVENT,
@@ -3047,6 +3152,11 @@ export class CircleToolsService {
       })) || updatedEvent;
 
     await this.broadcastCalendarEventMessage(circleId, member, refreshedEvent, 'UPDATED');
+    this.chatGateway?.broadcastCalendarEventChanged?.(circleId, {
+      eventId: refreshedEvent.id,
+      circleId,
+      action: 'UPDATED',
+    });
     await this.notificationEvents?.notifyCircle({
       circleId, actorId: userId, targetId: refreshedEvent.id, eventStart: refreshedEvent.startTime?.toISOString(),
       type: refreshedEvent.isCancelled ? NotificationType.CALENDAR_CANCELLED : NotificationType.CALENDAR_CHANGED,
@@ -3099,6 +3209,11 @@ export class CircleToolsService {
 
     // Broadcast cancellation announcement to circle chat
     await this.broadcastCalendarEventMessage(circleId, member, updatedEvent, 'CANCELLED');
+    this.chatGateway?.broadcastCalendarEventChanged?.(circleId, {
+      eventId: updatedEvent.id,
+      circleId,
+      action: 'CANCELLED',
+    });
     await this.notificationEvents?.notifyCircle({
       circleId, actorId: userId, targetId: updatedEvent.id, eventStart: updatedEvent.startTime?.toISOString(), type: NotificationType.CALENDAR_CANCELLED,
     });
@@ -3129,6 +3244,12 @@ export class CircleToolsService {
 
     await this.prisma.calendarEvent.delete({
       where: { id: eventId },
+    });
+
+    this.chatGateway?.broadcastCalendarEventChanged?.(circleId, {
+      eventId,
+      circleId,
+      action: 'DELETED',
     });
 
     return { success: true };
@@ -3254,7 +3375,7 @@ export class CircleToolsService {
     });
 
     if (updatedEvent) {
-      const rsvpsBreakdown = this.computeRsvpBreakdown(updatedEvent.rsvps || []);
+      const rsvpsBreakdown = this.computeRsvpBreakdown(updatedEvent.rsvps || [], occurrenceDate);
       this.chatGateway?.broadcastCalendarEventRsvp(circleId, {
         eventId,
         circleId,
@@ -3262,6 +3383,7 @@ export class CircleToolsService {
           id: rsvp.id,
           eventId: rsvp.eventId,
           userId: rsvp.userId,
+          occurrenceDate: rsvp.occurrenceDate,
           status: rsvp.status,
           createdAt: rsvp.createdAt.toISOString(),
           updatedAt: rsvp.updatedAt.toISOString(),
@@ -3350,47 +3472,8 @@ export class CircleToolsService {
 
             this.chatGateway?.broadcastMessageUpdated(channel.id, this.mapMessageToEntity(updatedRaw));
           }
-
-          // Tạo tin nhắn thông báo hệ thống mới (action: 'RSVP_UPDATED') gửi vào chat
-          // Client sẽ chỉ hiển thị dòng thông báo hệ thống (KHÔNG CÓ THẺ SỰ KIỆN)
-          const member = await this.prisma.circleMember.findUnique({
-            where: { circleId_userId: { circleId, userId: rsvp.userId } },
-          });
-          if (member) {
-            const rsvpSystemPayload: CalendarEventMessagePayload = {
-              type: 'CALENDAR_EVENT',
-              eventId: updatedEvent.id,
-              eventTitle: updatedEvent.eventTitle,
-              startTime: updatedEvent.startTime.toISOString(),
-              endTime: updatedEvent.endTime ? updatedEvent.endTime.toISOString() : null,
-              creatorName: (updatedEvent as any).creator?.profile?.displayName || 'Người tạo',
-              lastActorName: actorName,
-              lastActorUserId: rsvp.userId,
-              lastRsvpStatus: rsvp.status as any,
-              action: 'RSVP_UPDATED',
-              latestAction: 'RSVP_UPDATED',
-            };
-
-            const rawRsvpMsg = await this.prisma.message.create({
-              data: {
-                channelId: channel.id,
-                memberId: member.id,
-                type: 'TEXT',
-                content: `[CALENDAR_EVENT]:${JSON.stringify(rsvpSystemPayload)}`,
-              },
-              include: {
-                sender: {
-                  include: {
-                    user: { select: PUBLIC_TOOL_USER_SELECT },
-                  },
-                },
-                reactions: true,
-                pinnedRecord: true,
-              },
-            });
-
-            this.chatGateway?.broadcastNewMessage(channel.id, this.mapMessageToEntity(rawRsvpMsg));
-          }
+          // Secondary RSVP activity is already recorded in collabActivityLog and rendered in the card footer;
+          // do not insert a separate hidden RSVP_UPDATED message into the channel (prevents blank gaps in chat).
         }
       } catch (err: any) {
         this.logger.warn(`Failed to update calendar event message RSVP state: ${err?.message}`);
@@ -3456,12 +3539,31 @@ export class CircleToolsService {
     return { success: true };
   }
 
-  private computeRsvpBreakdown(rsvps: any[]) {
+  private computeRsvpBreakdown(rsvps: any[], occurrenceDate?: string) {
+    const filteredByOccurrence = occurrenceDate
+      ? rsvps.filter((r) => !r.occurrenceDate || r.occurrenceDate === occurrenceDate)
+      : rsvps;
+
+    const latestByUser = new Map<string, any>();
+    for (const r of filteredByOccurrence) {
+      if (!r?.userId) continue;
+      const existing = latestByUser.get(r.userId);
+      if (!existing) {
+        latestByUser.set(r.userId, r);
+        continue;
+      }
+      const existingTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+      const nextTime = r.updatedAt ? new Date(r.updatedAt).getTime() : 0;
+      if (nextTime >= existingTime) {
+        latestByUser.set(r.userId, r);
+      }
+    }
+
     let yesCount = 0;
     let noCount = 0;
     let maybeCount = 0;
 
-    const userRsvps = rsvps.map((r) => {
+    const userRsvps = Array.from(latestByUser.values()).map((r) => {
       if (r.status === 'YES') yesCount++;
       else if (r.status === 'NO') noCount++;
       else if (r.status === 'MAYBE') maybeCount++;
@@ -3626,8 +3728,9 @@ export class CircleToolsService {
         rsvps: rsvpsData,
       };
 
-      // 1) Khi XÓA sự kiện (DELETED): Xóa toàn bộ tin nhắn/thẻ cũ liên quan đến sự kiện này
-      // và chỉ phát DUY NHẤT 1 tin nhắn thông báo dạng text vào chat (tránh lặp log nhiều lần)
+      // 1) When an event is DELETED: remove all old chat cards/messages for this event
+      // and notify live clients via broadcastMessageUpdated(latestAction: 'DELETED') so the card
+      // disappears cleanly without inserting a hidden secondary message.
       if (action === 'DELETED') {
         if (this.prisma.message?.deleteMany) {
           await this.prisma.message.deleteMany({
@@ -3640,25 +3743,15 @@ export class CircleToolsService {
           });
         }
 
-        const rawSystemMessage = await this.prisma.message.create({
-          data: {
-            channelId: channel.id,
-            memberId: member.id,
-            type: 'TEXT',
-            content: `[CALENDAR_EVENT]:${JSON.stringify(payload)}`,
-          },
-          include: {
-            sender: {
-              include: {
-                user: { select: PUBLIC_TOOL_USER_SELECT },
-              },
-            },
-            reactions: true,
-            pinnedRecord: true,
-          },
-        });
-
-        this.chatGateway?.broadcastNewMessage(channel.id, this.mapMessageToEntity(rawSystemMessage));
+        if (existingMessage) {
+          this.chatGateway?.broadcastMessageUpdated(
+            channel.id,
+            this.mapMessageToEntity({
+              ...existingMessage,
+              content: `[CALENDAR_EVENT]:${JSON.stringify(payload)}`,
+            }),
+          );
+        }
         return;
       }
 
@@ -3709,7 +3802,7 @@ export class CircleToolsService {
           this.chatGateway?.broadcastMessageUpdated(channel.id, this.mapMessageToEntity(updatedRaw));
         }
 
-        // Xóa các tin nhắn log phụ cũ của sự kiện này (để tránh ghi log nhiều lần trùng lặp)
+        // Remove any legacy secondary log messages for this event; activity is shown in the original card footer.
         if (this.prisma.message?.deleteMany) {
           await this.prisma.message.deleteMany({
             where: {
@@ -3721,27 +3814,6 @@ export class CircleToolsService {
             },
           });
         }
-
-        // Tạo DUY NHẤT 1 tin nhắn thông báo hệ thống mới (action: 'UPDATED' hoặc 'CANCELLED')
-        const rawSystemMessage = await this.prisma.message.create({
-          data: {
-            channelId: channel.id,
-            memberId: member.id,
-            type: 'TEXT',
-            content: `[CALENDAR_EVENT]:${JSON.stringify(payload)}`,
-          },
-          include: {
-            sender: {
-              include: {
-                user: { select: PUBLIC_TOOL_USER_SELECT },
-              },
-            },
-            reactions: true,
-            pinnedRecord: true,
-          },
-        });
-
-        this.chatGateway?.broadcastNewMessage(channel.id, this.mapMessageToEntity(rawSystemMessage));
         return;
       }
 
@@ -4050,6 +4122,16 @@ export class CircleToolsService {
     return updatedSheet;
   }
 
+  private async assertSheetInCircle(circleId: string, sheetId: string): Promise<void> {
+    const sheet = await this.prisma.planningSheet.findFirst({
+      where: { id: sheetId, circleId },
+      select: { id: true },
+    });
+    if (!sheet) {
+      throw new NotFoundException('Không tìm thấy bảng kế hoạch');
+    }
+  }
+
   async updateSheetColumn(
     circleId: string,
     sheetId: string,
@@ -4058,6 +4140,7 @@ export class CircleToolsService {
     dto: UpdateSheetColumnDto,
   ) {
     await this.getMemberOrThrow(circleId, userId);
+    await this.assertSheetInCircle(circleId, sheetId);
 
     const column = await this.prisma.sheetColumn.findFirst({
       where: { id: columnId, sheetId },
@@ -4174,6 +4257,7 @@ export class CircleToolsService {
 
   async deleteSheetColumn(circleId: string, sheetId: string, columnId: string, userId: string) {
     await this.getMemberOrThrow(circleId, userId);
+    await this.assertSheetInCircle(circleId, sheetId);
 
     const column = await this.prisma.sheetColumn.findFirst({
       where: { id: columnId, sheetId },
@@ -4265,6 +4349,7 @@ export class CircleToolsService {
 
   async deleteSheetRow(circleId: string, sheetId: string, rowId: string, userId: string) {
     const member = await this.getMemberOrThrow(circleId, userId);
+    await this.assertSheetInCircle(circleId, sheetId);
 
     const row = await this.prisma.sheetRow.findFirst({
       where: { id: rowId, sheetId },
@@ -4322,6 +4407,7 @@ export class CircleToolsService {
     dto: UpdateSheetCellDto,
   ) {
     const member = await this.getMemberOrThrow(circleId, userId);
+    await this.assertSheetInCircle(circleId, sheetId);
 
     const cell = await this.prisma.sheetCell.findUnique({
       where: { id: cellId },
@@ -4786,18 +4872,21 @@ export class CircleToolsService {
             },
           },
         },
-        votes: true,
       },
       orderBy: { createdAt: 'desc' },
+      take: 200,
     });
 
     return polls.map((poll) => {
-      const totalVotes = poll.votes.length;
-      const userVotes = poll.votes.filter((v) => v.memberId === member.id);
-      const userVotedOptionIds = userVotes.map((v) => v.optionId);
+      const allVotes = Array.isArray((poll as any).votes)
+        ? (poll as any).votes
+        : poll.options.flatMap((o) => o.votes || []);
+      const totalVotes = allVotes.length;
+      const userVotes = allVotes.filter((v: any) => v.memberId === member.id);
+      const userVotedOptionIds = userVotes.map((v: any) => v.optionId);
       const userVotedOptionId = userVotedOptionIds[0] || null;
 
-      const { votes, ...details } = poll;
+      const { votes: _votes, ...details } = poll as any;
       return {
         ...details,
         canManage: this.canManagePoll(member, poll),
@@ -4849,7 +4938,6 @@ export class CircleToolsService {
             },
           },
         },
-        votes: true,
       },
     });
 
@@ -4857,9 +4945,12 @@ export class CircleToolsService {
       throw new NotFoundException('Không tìm thấy cuộc bình chọn');
     }
 
-    const totalVotes = poll.votes.length;
-    const userVotes = poll.votes.filter((v) => v.memberId === member.id);
-    const userVotedOptionIds = userVotes.map((v) => v.optionId);
+    const allVotes = Array.isArray((poll as any).votes)
+      ? (poll as any).votes
+      : poll.options.flatMap((o) => o.votes || []);
+    const totalVotes = allVotes.length;
+    const userVotes = allVotes.filter((v: any) => v.memberId === member.id);
+    const userVotedOptionIds = userVotes.map((v: any) => v.optionId);
     const userVotedOptionId = userVotedOptionIds[0] || null;
 
     // Append-only activity log (issue #148): stored per-action entries,
@@ -4891,7 +4982,7 @@ export class CircleToolsService {
         .map((entry) => ({ ...entry, actorUserId: null, actorName: null }));
     }
 
-    const { votes, ...details } = poll;
+    const { votes: _votes, ...details } = poll as any;
     return {
       ...details,
       canManage: this.canManagePoll(member, poll),
@@ -5008,7 +5099,7 @@ export class CircleToolsService {
         if (options !== undefined) {
           const keepsExistingPrefix =
             options.length >= poll.options.length &&
-            poll.options.every((existingOpt, idx) => options[idx] === existingOpt.optionText);
+            poll.options.every((existingOpt, idx) => options[idx] === existingOpt.optionText.trim());
           if (!keepsExistingPrefix) {
             throw new ConflictException('Không thể sửa hoặc xoá các phương án đã có bình chọn.');
           }
@@ -5042,7 +5133,7 @@ export class CircleToolsService {
       });
 
       if (hasVotes && appendedOptions && appendedOptions.length > 0) {
-        const startOrder = poll.options.length;
+        const startOrder = poll.options.reduce((max, opt) => Math.max(max, opt.orderIndex), -1) + 1;
         await tx.pollOption.createMany({
           data: appendedOptions.map((optionText, idx) => ({
             pollId,
@@ -5051,6 +5142,58 @@ export class CircleToolsService {
           })),
         });
       }
+    });
+
+    const updatedPoll = await this.getPollById(circleId, pollId, userId);
+    this.chatGateway?.broadcastPollUpdated(circleId, pollId);
+    return updatedPoll;
+  }
+
+  /**
+   * Allows any active Circle member to append a new option to an open poll.
+   */
+  async addPollOption(circleId: string, pollId: string, userId: string, dto: AddPollOptionDto) {
+    const member = await this.getMemberOrThrow(circleId, userId);
+    const optionText = typeof dto?.optionText === 'string' ? dto.optionText.trim() : '';
+    if (!optionText || optionText.length > 200) {
+      throw new BadRequestException('Phương án bình chọn không hợp lệ');
+    }
+
+    await this.runPollTransaction(async (tx) => {
+      const poll = await tx.groupPoll.findFirst({
+        where: { id: pollId, circleId },
+        include: {
+          options: { orderBy: { orderIndex: 'asc' } },
+        },
+      });
+      if (!poll) throw new NotFoundException('Không tìm thấy cuộc bình chọn');
+      const now = new Date();
+      if (poll.isClosed || (poll.deadline && poll.deadline <= now)) {
+        throw new ConflictException('Cuộc bình chọn đã đóng hoặc hết hạn');
+      }
+      if (poll.options.length >= 10) {
+        throw new BadRequestException('Cuộc bình chọn cần từ 2 đến 10 phương án khác nhau');
+      }
+      if (poll.options.some((opt) => opt.optionText.trim().toLowerCase() === optionText.toLowerCase())) {
+        throw new BadRequestException('Lựa chọn này đã tồn tại');
+      }
+      const nextOrder = poll.options.reduce((max, opt) => Math.max(max, opt.orderIndex), -1) + 1;
+      await tx.pollOption.create({
+        data: {
+          pollId,
+          optionText,
+          orderIndex: nextOrder,
+        },
+      });
+      await this.recordCollabActivity(tx, {
+        circleId,
+        entityType: 'POLL',
+        entityId: pollId,
+        actorUserId: userId,
+        actorName: this.collabActorName(member),
+        action: 'POLL_OPTION_ADDED',
+        detail: { optionText },
+      });
     });
 
     const updatedPoll = await this.getPollById(circleId, pollId, userId);

@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from 'lucide-react';
-import type { FormEventHandler, ReactNode } from 'react';
+import { memo, type FormEventHandler, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useLanguageStore } from '../../stores/language.store';
 
@@ -39,7 +39,7 @@ export function AdminFilterBar({ children, onSubmit, search, actions }: {
     </label>}
     {children}
     {onSubmit && <button type="submit" className={adminButton}>{t.admin.search}</button>}
-    {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+    {actions && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{actions}</div>}
   </>;
   const style = 'flex flex-wrap items-center gap-3 border-b border-circle-hairline bg-circle-surface px-4 py-3 dark:border-circle-dark-hairline dark:bg-circle-dark-surface';
   return onSubmit ? <form className={style} onSubmit={onSubmit}>{content}</form> : <div className={style}>{content}</div>;
@@ -50,7 +50,7 @@ export function AdminSelect({ label, value, onChange, options }: {
   options: readonly { value: string; label: string }[];
 }) {
   return <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-circle-slate dark:text-circle-dark-muted">
-    {label}<select className={`${adminControl} max-w-full text-circle-charcoal dark:text-circle-dark-text`} value={value} onChange={(event) => onChange(event.target.value)}>
+    <span className="shrink-0">{label}</span><select className={`${adminControl} max-w-full cursor-pointer text-circle-charcoal dark:text-circle-dark-text`} value={value} onChange={(event) => onChange(event.target.value)}>
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
   </label>;
@@ -61,36 +61,60 @@ export function AdminBadge({ children, tone = 'neutral' }: { children: ReactNode
 }
 
 export interface AdminColumn<T> { key: string; label: string; render: (item: T) => ReactNode; primary?: boolean }
+
+function AdminTableRowRaw<T extends { id: string }>({ item, columns }: { item: T; columns: readonly AdminColumn<T>[] }) {
+  return (
+    <tr className="transition-colors hover:bg-circle-wash/40 dark:hover:bg-circle-dark-wash/40">
+      {columns.map((column) => <td key={column.key} className={`px-5 py-3 ${column.primary ? 'font-medium' : ''}`}>{column.render(item)}</td>)}
+    </tr>
+  );
+}
+const AdminTableRow = memo(AdminTableRowRaw) as typeof AdminTableRowRaw;
+
+function AdminMobileCardRaw<T extends { id: string }>({ item, columns }: { item: T; columns: readonly AdminColumn<T>[] }) {
+  return (
+    <li className="space-y-3 p-4">
+      {columns.filter((column) => column.primary).map((column) => <div key={column.key} className="font-medium">{column.render(item)}</div>)}
+      <dl className="grid grid-cols-2 gap-3">{columns.filter((column) => !column.primary).map((column) => <div key={column.key} className="min-w-0"><dt className="mb-1 text-xs text-circle-slate dark:text-circle-dark-muted">{column.label}</dt><dd className="break-words text-sm">{column.render(item)}</dd></div>)}</dl>
+    </li>
+  );
+}
+const AdminMobileCard = memo(AdminMobileCardRaw) as typeof AdminMobileCardRaw;
+
 export function AdminList<T extends { id: string }>({
-  columns, items, loading, error, onRetry, toolbar, page, hasNext, onPageChange,
+  columns, items, loading, fetching, error, onRetry, toolbar, page, hasNext, onPageChange,
 }: {
-  columns: readonly AdminColumn<T>[]; items: T[]; loading?: boolean; error?: boolean; onRetry: () => void;
+  columns: readonly AdminColumn<T>[]; items: T[]; loading?: boolean; fetching?: boolean; error?: boolean; onRetry: () => void;
   toolbar: ReactNode; page: number; hasNext: boolean; onPageChange: (page: number) => void;
 }) {
   const { t, locale } = useLanguageStore();
-  return <section className="overflow-hidden rounded-2xl border border-circle-hairline bg-white dark:border-circle-dark-hairline dark:bg-circle-dark-surface">
+  return <section className="relative overflow-hidden rounded-2xl border border-circle-hairline bg-white dark:border-circle-dark-hairline dark:bg-circle-dark-surface">
     {toolbar}
+    {fetching && !loading && (
+      <div aria-hidden="true" className="h-0.5 w-full overflow-hidden bg-circle-primary/15">
+        <div className="h-full w-1/3 bg-circle-primary motion-safe:animate-pulse" />
+      </div>
+    )}
     {error ? <div role="alert" className="flex flex-wrap items-center gap-3 px-5 py-10 text-sm"><p>{t.admin.error}</p><button className={adminButton} onClick={onRetry}>{t.admin.retry}</button></div> :
       loading ? <div role="status" aria-label={t.common.loading} className="space-y-4 p-5">{[0, 1, 2].map((row) => <div key={row} className="h-12 rounded-lg bg-circle-wash motion-safe:animate-pulse dark:bg-circle-dark-wash" />)}</div> :
-      !items.length ? <p className="px-5 py-16 text-center text-sm text-circle-slate dark:text-circle-dark-muted">{t.admin.empty}</p> : <>
+      !items.length ? <p className="px-5 py-16 text-center text-sm text-circle-slate dark:text-circle-dark-muted">{t.admin.empty}</p> : <div className={fetching ? 'opacity-70 transition-opacity' : 'transition-opacity'}>
         <table className="hidden w-full text-left text-sm md:table">
           <thead className="border-b border-circle-hairline bg-circle-canvas/60 text-xs text-circle-slate dark:border-circle-dark-hairline dark:bg-circle-dark-canvas/60 dark:text-circle-dark-muted">
             <tr>{columns.map((column) => <th key={column.key} scope="col" className="px-5 py-3 font-medium">{column.label}</th>)}</tr>
           </thead>
-          <tbody className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline">{items.map((item) => <tr key={item.id} className="transition-colors hover:bg-circle-wash/40 dark:hover:bg-circle-dark-wash/40">
-            {columns.map((column) => <td key={column.key} className={`px-5 py-3 ${column.primary ? 'font-medium' : ''}`}>{column.render(item)}</td>)}
-          </tr>)}</tbody>
+          <tbody className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline">
+            {items.map((item) => <AdminTableRow key={item.id} item={item} columns={columns} />)}
+          </tbody>
         </table>
-        <ul className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline md:hidden">{items.map((item) => <li key={item.id} className="space-y-3 p-4">
-          {columns.filter((column) => column.primary).map((column) => <div key={column.key} className="font-medium">{column.render(item)}</div>)}
-          <dl className="grid grid-cols-2 gap-3">{columns.filter((column) => !column.primary).map((column) => <div key={column.key} className="min-w-0"><dt className="mb-1 text-xs text-circle-slate dark:text-circle-dark-muted">{column.label}</dt><dd className="break-words text-sm">{column.render(item)}</dd></div>)}</dl>
-        </li>)}</ul>
-      </>}
+        <ul className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline md:hidden">
+          {items.map((item) => <AdminMobileCard key={item.id} item={item} columns={columns} />)}
+        </ul>
+      </div>}
     <footer className="flex items-center justify-between gap-3 border-t border-circle-hairline px-4 py-3 text-xs text-circle-slate dark:border-circle-dark-hairline dark:text-circle-dark-muted">
       <span>{t.admin.pageLabel.replace('{page}', new Intl.NumberFormat(locale).format(page))}</span>
       <div className="flex gap-2">
-        <button type="button" className={adminButton} disabled={loading || page <= 1} aria-label={t.admin.previous} onClick={() => onPageChange(page - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>
-        <button type="button" className={adminButton} disabled={loading || !hasNext} aria-label={t.admin.next} onClick={() => onPageChange(page + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
+        <button type="button" className={adminButton} disabled={loading || fetching || page <= 1} aria-label={t.admin.previous} onClick={() => onPageChange(page - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>
+        <button type="button" className={adminButton} disabled={loading || fetching || !hasNext} aria-label={t.admin.next} onClick={() => onPageChange(page + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
       </div>
     </footer>
   </section>;
@@ -126,7 +150,7 @@ export function AdminSurface({ children, className = '' }: { children: ReactNode
 export function AdminMetricCard({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
   const content = <>
     <p className="text-xs font-medium text-circle-slate dark:text-circle-dark-muted">{label}</p>
-    <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums">{value}</p>
+    <p className={`mt-1.5 text-2xl font-bold tracking-tight tabular-nums ${href ? 'pr-7' : ''}`}>{value}</p>
   </>;
 
   return <AdminSurface className="relative overflow-hidden">

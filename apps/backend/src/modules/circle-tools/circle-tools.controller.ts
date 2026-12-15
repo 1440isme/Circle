@@ -46,6 +46,7 @@ import {
   CreatePollDto,
   UpdatePollDto,
   VotePollDto,
+  AddPollOptionDto,
 } from './dto/circle-tools.dto';
 import { MEDIA_HUB_FILE_TYPES } from '@circle/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -480,6 +481,21 @@ export class CircleToolsController {
     @Body() dto: { wheelId?: string; optionLabel?: string; removeAll?: boolean },
   ): Promise<ApiResponse<LiveWheelSession>> {
     const data = await this.toolsService.liveRemoveResult(circleId, userId, dto);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @Post('wheels/live-clear-results')
+  @HttpCode(HttpStatus.OK)
+  async liveClearResults(
+    @Param('circleId') circleId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ApiResponse<LiveWheelSession>> {
+    const data = await this.toolsService.liveClearResults(circleId, userId);
     return {
       success: true,
       statusCode: HttpStatus.OK,
@@ -1188,6 +1204,22 @@ export class CircleToolsController {
     @Body() dto: UpdatePollDto,
   ): Promise<ApiResponse<any>> {
     const data = await this.toolsService.updatePoll(circleId, pollId, userId, dto);
+    return {
+      success: true,
+      statusCode: HttpStatus.OK,
+      data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @Post('polls/:pollId/options')
+  async addPollOption(
+    @Param('circleId') circleId: string,
+    @Param('pollId') pollId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: AddPollOptionDto,
+  ): Promise<ApiResponse<any>> {
+    const data = await this.toolsService.addPollOption(circleId, pollId, userId, dto);
     return {
       success: true,
       statusCode: HttpStatus.OK,

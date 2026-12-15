@@ -146,6 +146,9 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isVideo ? t.calls.videoCallTitle : t.calls.voiceRoomTitle}
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 w-screen h-screen flex flex-col bg-circle-dark-canvas text-white animate-fadeIn'
@@ -197,6 +200,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
               onClick={() => setIsFullscreen(!isFullscreen)}
               className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors"
               title={isFullscreen ? t.calls.minimizeWindow : t.calls.fullscreen}
+              aria-label={isFullscreen ? t.calls.minimizeWindow : t.calls.fullscreen}
             >
               {isFullscreen ? (
                 <Minimize2 className="h-4 w-4" />

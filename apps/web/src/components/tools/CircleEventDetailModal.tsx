@@ -37,6 +37,8 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useCircleStore } from '../../stores/circle.store';
 import { Avatar } from '../ui/Avatar';
+import { ReactionListModal, type ReactionListMember } from '../ui/ReactionListModal';
+import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import {
   useRespondEventRsvpMutation,
   useUpdateCalendarEventMutation,
@@ -82,7 +84,6 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   // Tách biệt hoàn toàn: Modal Danh sách phản hồi & Modal Bình chọn
   const [showAttendeesModal, setShowAttendeesModal] = useState(false);
   const [showPollModal, setShowPollModal] = useState(false);
-  const [attendeeTab, setAttendeeTab] = useState<'yes' | 'maybe' | 'no'>('yes');
   const [copiedShare, setCopiedShare] = useState(false);
 
   // Reminder Scope & Confirmation Modals
@@ -96,6 +97,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
 
   const rsvpMutation = useRespondEventRsvpMutation(circleId);
   const updateMutation = useUpdateCalendarEventMutation(circleId);
+  const membersQuery = useCircleMembersQuery(circleId, { enabled: isOpen && showAttendeesModal });
 
   // Sync occurrence date when prop changes
   React.useEffect(() => {
@@ -289,10 +291,21 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   // Location parsing
   const parsedLocation = currentLocation ? parseEventLocation(currentLocation) : null;
 
-  // RSVP statistics (per occurrence)
-  const rsvps = (event.rsvps || []).filter(
-    (r) => !r.occurrenceDate || r.occurrenceDate === currentOccKey,
-  );
+  // RSVP statistics (per occurrence, deduplicated by userId)
+  const rsvps = (() => {
+    const filtered = (event.rsvps || []).filter(
+      (r) => !r.occurrenceDate || r.occurrenceDate === currentOccKey,
+    );
+    const byUser = new Map<string, (typeof filtered)[number]>();
+    for (const r of filtered) {
+      if (!r?.userId) continue;
+      const existing = byUser.get(r.userId);
+      if (!existing || (r.occurrenceDate === currentOccKey && existing.occurrenceDate !== currentOccKey)) {
+        byUser.set(r.userId, r);
+      }
+    }
+    return Array.from(byUser.values());
+  })();
   const myRsvp = rsvps.find((r) => r.userId === user?.id)?.status;
   const yesRsvps = rsvps.filter((r) => r.status === EventRsvpStatus.YES);
   const maybeRsvps = rsvps.filter((r) => r.status === EventRsvpStatus.MAYBE);
@@ -465,7 +478,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 type="button"
                 onClick={() => onDelete(event, currentOccDate)}
                 title={getUiExt(locale).deleteEvent}
-                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-danger dark:hover:bg-circle-danger/40 text-circle-slate hover:text-circle-danger transition-all active:scale-95 cursor-pointer"
+                className="flex items-center justify-center h-9 w-9 rounded-full backdrop-blur-xl bg-white/92 dark:bg-circle-dark-surface/90 border border-circle-hairline/80 dark:border-white/12 shadow-sm hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 text-circle-slate dark:text-circle-dark-muted hover:text-circle-danger dark:hover:text-circle-dark-danger transition-all active:scale-95 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -514,7 +527,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           </div>
 
           {isThisOccurrenceCancelled && (
-            <div className="p-3.5 rounded-2xl bg-circle-danger dark:bg-circle-dark-danger/30 border border-circle-danger dark:border-circle-dark-danger/40 flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-2xl bg-circle-danger/10 dark:bg-circle-dark-danger/15 border border-circle-danger/30 dark:border-circle-dark-danger/35 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-circle-danger dark:text-circle-dark-danger">
                 <Ban className="h-4 w-4 shrink-0" />
                 <span>Lịch hẹn này đã bị hủy trên lịch nhóm.</span>
@@ -523,7 +536,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onRestore(event, currentOccDate)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-circle-danger hover:bg-circle-danger text-white transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-circle-danger dark:bg-circle-dark-danger hover:opacity-90 text-white dark:text-circle-dark-canvas transition-colors cursor-pointer"
                 >
                   Khôi phục
                 </button>
@@ -624,7 +637,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   className={`p-1.5 rounded-full border transition-all ${
                     isPrevDisabled
                       ? 'opacity-25 cursor-not-allowed border-circle-hairline text-circle-slate'
-                      : 'border-circle-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash text-circle-slate hover:text-circle-charcoal cursor-pointer'
+                      : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text cursor-pointer'
                   }`}
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
@@ -637,7 +650,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   className={`p-1.5 rounded-full border transition-all ${
                     isNextDisabled
                       ? 'opacity-25 cursor-not-allowed border-circle-hairline text-circle-slate'
-                      : 'border-circle-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash text-circle-slate hover:text-circle-charcoal cursor-pointer'
+                      : 'border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-circle-dark-text cursor-pointer'
                   }`}
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -716,11 +729,11 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer shrink-0 active:scale-95 disabled:opacity-50 ${
               myRsvp
                 ? myRsvp === EventRsvpStatus.YES
-                  ? 'bg-circle-success dark:bg-circle-dark-success/30 text-circle-success dark:text-circle-dark-success border-circle-success/40 hover:bg-circle-success'
+                  ? 'bg-circle-success/12 dark:bg-circle-dark-success/15 text-circle-success dark:text-circle-dark-success border-circle-success/35 dark:border-circle-dark-success/35 hover:bg-circle-success/20 dark:hover:bg-circle-dark-success/25'
                   : myRsvp === EventRsvpStatus.MAYBE
-                  ? 'bg-circle-warning dark:bg-circle-dark-warning/30 text-circle-warning dark:text-circle-dark-warning border-circle-warning/40 hover:bg-circle-warning'
-                  : 'bg-circle-danger dark:bg-circle-dark-danger/30 text-circle-danger dark:text-circle-dark-danger border-circle-danger/40 hover:bg-circle-danger'
-                : 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal border-transparent shadow-xs'
+                  ? 'bg-circle-warning/12 dark:bg-circle-dark-warning/15 text-circle-warning dark:text-circle-dark-warning border-circle-warning/35 dark:border-circle-dark-warning/35 hover:bg-circle-warning/20 dark:hover:bg-circle-dark-warning/25'
+                  : 'bg-circle-danger/12 dark:bg-circle-dark-danger/15 text-circle-danger dark:text-circle-dark-danger border-circle-danger/35 dark:border-circle-dark-danger/35 hover:bg-circle-danger/20 dark:hover:bg-circle-dark-danger/25'
+                : 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:bg-circle-dark-primary dark:text-circle-dark-canvas border-transparent shadow-xs'
             }`}
           >
             <span>
@@ -802,7 +815,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
       {/* POPUP 1: BÌNH CHỌN THAM GIA (TÁCH BIỆT HOÀN TOÀN) */}
       {/* ============================================================== */}
       {showPollModal && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
           <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-circle-dark-surface p-5 shadow-2xl space-y-4">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline">
@@ -829,30 +842,30 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   label: 'Tham gia',
                   count: yesRsvps.length,
                   percent: totalRsvps > 0 ? Math.round((yesRsvps.length / totalRsvps) * 100) : 0,
-                  activeBg: 'bg-circle-success dark:bg-circle-dark-success/40 border-circle-success text-circle-success dark:text-circle-dark-success ring-2 ring-circle-success/20',
+                  activeBg: 'bg-circle-success/12 dark:bg-circle-dark-success/15 border-circle-success/50 dark:border-circle-dark-success/50 text-circle-success dark:text-circle-dark-success ring-2 ring-circle-success/20 dark:ring-circle-dark-success/20',
                   inactiveBg: 'bg-circle-canvas/60 dark:bg-circle-dark-canvas border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text',
-                  progressBg: 'bg-circle-success/15 dark:bg-circle-dark-success/25',
-                  checkBg: 'bg-circle-primary text-circle-charcoal border-circle-success',
+                  progressBg: 'bg-circle-success/15 dark:bg-circle-dark-success/20',
+                  checkBg: 'bg-circle-primary dark:bg-circle-dark-primary text-circle-charcoal dark:text-circle-dark-canvas border-circle-success dark:border-circle-dark-success',
                 },
                 {
                   status: EventRsvpStatus.MAYBE,
                   label: 'Chưa chắc',
                   count: maybeRsvps.length,
                   percent: totalRsvps > 0 ? Math.round((maybeRsvps.length / totalRsvps) * 100) : 0,
-                  activeBg: 'bg-circle-warning dark:bg-circle-dark-warning/40 border-circle-warning text-circle-warning dark:text-circle-dark-warning ring-2 ring-circle-warning/20',
+                  activeBg: 'bg-circle-warning/12 dark:bg-circle-dark-warning/15 border-circle-warning/50 dark:border-circle-dark-warning/50 text-circle-warning dark:text-circle-dark-warning ring-2 ring-circle-warning/20 dark:ring-circle-dark-warning/20',
                   inactiveBg: 'bg-circle-canvas/60 dark:bg-circle-dark-canvas border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text',
-                  progressBg: 'bg-circle-warning/15 dark:bg-circle-dark-warning/25',
-                  checkBg: 'bg-circle-warning text-white border-circle-warning',
+                  progressBg: 'bg-circle-warning/15 dark:bg-circle-dark-warning/20',
+                  checkBg: 'bg-circle-warning dark:bg-circle-dark-warning text-white dark:text-circle-dark-canvas border-circle-warning dark:border-circle-dark-warning',
                 },
                 {
                   status: EventRsvpStatus.NO,
                   label: 'Bận',
                   count: noRsvps.length,
                   percent: totalRsvps > 0 ? Math.round((noRsvps.length / totalRsvps) * 100) : 0,
-                  activeBg: 'bg-circle-danger dark:bg-circle-dark-danger/40 border-circle-danger text-circle-danger dark:text-circle-dark-danger ring-2 ring-circle-danger/20',
+                  activeBg: 'bg-circle-danger/12 dark:bg-circle-dark-danger/15 border-circle-danger/50 dark:border-circle-dark-danger/50 text-circle-danger dark:text-circle-dark-danger ring-2 ring-circle-danger/20 dark:ring-circle-dark-danger/20',
                   inactiveBg: 'bg-circle-canvas/60 dark:bg-circle-dark-canvas border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text',
-                  progressBg: 'bg-circle-danger/15 dark:bg-circle-dark-danger/25',
-                  checkBg: 'bg-circle-danger text-white border-circle-danger',
+                  progressBg: 'bg-circle-danger/15 dark:bg-circle-dark-danger/20',
+                  checkBg: 'bg-circle-danger dark:bg-circle-dark-danger text-white dark:text-circle-dark-canvas border-circle-danger dark:border-circle-dark-danger',
                 },
               ].map((opt) => {
                 const isSelected = myRsvp === opt.status;
@@ -922,129 +935,82 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
       {/* ============================================================== */}
       {/* POPUP 2: HIỂN THỊ DANH SÁCH NGƯỜI THAM GIA (3 TABS NHƯ APP) */}
       {/* ============================================================== */}
-      {showAttendeesModal && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-circle-dark-surface p-5 shadow-2xl space-y-4">
-            {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline">
-              <div className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary" />
-                <h3 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                  Danh sách phản hồi ({totalRsvps})
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAttendeesModal(false)}
-                className="p-1.5 rounded-lg hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-slate cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      {showAttendeesModal && (() => {
+        const labels = getUiExt(locale);
+        const t = locales[locale];
+        const respondedIds = new Set(rsvps.flatMap((rsvp) => [rsvp.userId, rsvp.user?.id]));
+        const unvotedMembers = (membersQuery.data ?? []).filter(
+          (member) => !respondedIds.has(member.userId) && !respondedIds.has(member.user?.id ?? member.userId),
+        );
+        const groups = [
+          { key: EventRsvpStatus.YES, label: labels.going, responses: yesRsvps },
+          { key: EventRsvpStatus.MAYBE, label: labels.maybe3, responses: maybeRsvps },
+          { key: EventRsvpStatus.NO, label: labels.busy, responses: noRsvps },
+        ];
+        const unvotedKey = '__unvoted__';
+        const memberItems: ReactionListMember[] = groups.flatMap(({ key, label, responses }) =>
+          responses.map((response) => {
+            const isMe = response.userId === user?.id;
+            return {
+              id: response.id || response.userId,
+              tabKey: key,
+              name: isMe ? `${labels.you} ${labels.me3}` : response.user?.profile?.displayName || labels.member,
+              avatarUrl: response.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : null),
+              badgeLabel: label,
+            };
+          }),
+        );
+        for (const member of unvotedMembers) {
+          const isMe = member.userId === user?.id;
+          memberItems.push({
+            id: `unvoted-${member.id}`,
+            tabKey: unvotedKey,
+            name: isMe
+              ? `${labels.you} ${labels.me3}`
+              : member.user?.profile?.displayName || member.nickname || member.user?.email?.split('@')[0] || labels.member,
+            avatarUrl: member.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : null),
+            badgeLabel: t.collab.pollNotVotedYet,
+            includeInAll: false,
+          });
+        }
 
-            {/* 3 Tabs (Tham gia | Chưa chắc | Bận) giống như Apps */}
-            <div className="space-y-3">
-              <div className="flex items-center p-1 rounded-xl bg-circle-canvas/80 dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-hairline">
-                {[
-                  { key: 'yes', label: 'Tham gia', count: yesRsvps.length },
-                  { key: 'maybe', label: 'Chưa chắc', count: maybeRsvps.length },
-                  { key: 'no', label: 'Bận', count: noRsvps.length },
-                ].map((tab) => {
-                  const isActive = attendeeTab === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setAttendeeTab(tab.key as 'yes' | 'maybe' | 'no')}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
-                        isActive
-                          ? 'bg-white dark:bg-circle-dark-surface text-circle-sage dark:text-circle-dark-primary shadow-2xs'
-                          : 'text-circle-slate hover:text-circle-charcoal dark:hover:text-white'
-                      }`}
-                    >
-                      {tab.label} ({tab.count})
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Danh sách người dùng của Tab đang chọn */}
-              <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
-                {(() => {
-                  const activeList =
-                    attendeeTab === 'yes'
-                      ? yesRsvps
-                      : attendeeTab === 'maybe'
-                      ? maybeRsvps
-                      : noRsvps;
-
-                  if (activeList.length === 0) {
-                    return (
-                      <div className="py-8 text-center text-xs text-circle-slate dark:text-circle-dark-muted">
-                        Chưa có thành viên nào chọn mục này
-                      </div>
-                    );
-                  }
-
-                  return activeList.map((r, idx) => {
-                    const isMe = r.userId === user?.id;
-                    const dName = isMe ? 'Bạn' : r.user?.profile?.displayName || 'Thành viên';
-                    const realNameOrHandle =
-                      (r.user?.profile as any)?.fullName ||
-                      ((r.user?.profile as any)?.handle ? `@${(r.user?.profile as any).handle}` : (isMe ? '@toi' : '@thanhvien'));
-                    const avUrl = r.user?.profile?.avatarUrl ?? (isMe ? user?.profile?.avatarUrl : undefined);
-                    const avatarName = r.user?.profile?.displayName || (isMe ? user?.profile?.displayName : undefined) || dName;
-
-                    return (
-                      <div
-                        key={r.id || r.userId || idx}
-                        className="flex items-center gap-3 p-2 rounded-xl hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors"
-                      >
-                        <Avatar
-                          name={avatarName}
-                          src={avUrl}
-                          size={32}
-                          variant="user"
-                          className="border border-circle-hairline dark:border-circle-dark-hairline"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-xs font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
-                            {dName} {isMe && <span className="text-circle-sage dark:text-circle-dark-primary font-semibold">(Tôi)</span>}
-                          </div>
-                          <div className="text-[11px] text-circle-slate dark:text-circle-dark-muted truncate">
-                            {realNameOrHandle}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline flex items-center justify-between">
+        return (
+          <ReactionListModal
+            key={currentOccKey}
+            isOpen
+            onClose={() => setShowAttendeesModal(false)}
+            title={labels.responses}
+            headerIcon={<Users className="h-4 w-4" />}
+            filterTabs={[
+              ...groups.map(({ key, label, responses }) => ({ key, label, count: responses.length })),
+              {
+                key: unvotedKey,
+                label: t.collab.pollNotVotedYet,
+                count: membersQuery.data ? unvotedMembers.length : undefined,
+                emptyMessage: membersQuery.isPending ? t.common.loading : membersQuery.isError ? (
+                  <button type="button" className="underline" onClick={() => void membersQuery.refetch()}>
+                    {t.common.retry}
+                  </button>
+                ) : t.collab.pollAllMembersVoted,
+              },
+            ]}
+            memberItems={memberItems}
+            emptyMessage={labels.noMembersSelectedThisOption}
+            footer={
               <button
                 type="button"
                 onClick={() => {
                   setShowAttendeesModal(false);
                   setShowPollModal(true);
                 }}
-                className="text-xs font-bold text-circle-sage dark:text-circle-dark-primary hover:underline cursor-pointer"
+                className="text-xs font-bold text-circle-sage hover:underline dark:text-circle-dark-primary"
               >
-                Bình chọn tham gia
+                {labels.attendanceRsvp}
               </button>
-              <button
-                type="button"
-                onClick={() => setShowAttendeesModal(false)}
-                className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            }
+          />
+        );
+      })()}
 
       {/* ============================================================== */}
       {/* SCOPE MODAL KHI CẬP NHẬT NHẮC HẸN CHO SỰ KIỆN LẶP LẠI (3 OPTIONS) */}

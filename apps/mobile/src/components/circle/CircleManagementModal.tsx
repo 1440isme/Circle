@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as ReactNative from 'react-native';
 import {
   Modal,
+  Image,
   View,
   TouchableOpacity,
   ScrollView,
@@ -17,6 +18,8 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { Avatar } from '../ui/Avatar';
+import { AvatarPreviewModal } from '../ui/AvatarPreviewModal';
+import { SquareImageCropperModal } from '../ui/SquareImageCropperModal';
 import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -105,6 +108,7 @@ interface MemberRosterRowProps {
   onEditNickname: (memberId: string, nickname: string | null, realDisplayName: string) => void;
   onTransferOwnership: (memberId: string, realDisplayName: string) => void;
   onKickMember: (memberId: string, realDisplayName: string) => void;
+  onViewProfile: (member: any) => void;
 }
 
 const MemberRosterRow = React.memo<MemberRosterRowProps>(
@@ -117,6 +121,7 @@ const MemberRosterRow = React.memo<MemberRosterRowProps>(
     onEditNickname,
     onTransferOwnership,
     onKickMember,
+    onViewProfile,
   }) => {
     const realDisplayName =
       m.user?.profile?.displayName || m.user?.email?.split('@')[0] || t.circle.memberFallback;
@@ -129,17 +134,21 @@ const MemberRosterRow = React.memo<MemberRosterRowProps>(
     return (
       <View style={[styles.memberItem, { borderBottomColor: colors.hairline }]}>
         <View style={styles.memberLeft}>
-          <Avatar
-            name={displayTitle || realDisplayName}
-            src={m.user?.profile?.avatarUrl}
-            size={38}
-            variant="user"
-          />
+          <TouchableOpacity activeOpacity={0.8} onPress={() => onViewProfile(m)}>
+            <Avatar
+              name={realDisplayName}
+              src={m.user?.profile?.avatarUrl}
+              size={38}
+              variant="user"
+            />
+          </TouchableOpacity>
           <View style={styles.memberDetails}>
             <View style={styles.nameRow}>
-              <Text numberOfLines={1} style={[styles.memberName, { color: colors.text }]}>
-                {displayTitle}
-              </Text>
+              <TouchableOpacity activeOpacity={0.7} onPress={() => onViewProfile(m)} style={{ flexShrink: 1 }}>
+                <Text numberOfLines={1} style={[styles.memberName, { color: colors.text }]}>
+                  {displayTitle}
+                </Text>
+              </TouchableOpacity>
               {isSelf && (
                 <View style={[styles.selfBadge, { backgroundColor: colors.wash }]}>
                   <Text style={[styles.selfBadgeText, { color: colors.subtle }]}>
@@ -526,7 +535,7 @@ export function CircleManagementModal() {
     if (/localhost|127\.0\.0\.1|^https?:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(apiUrl)) {
       return apiUrl.replace(/\/api\/v1\/?$/, '').replace(/:4000$/, ':3000');
     }
-    return 'https://circle.app';
+    return 'https://joincircle.live';
   })();
   const inviteLink = buildCircleInviteLink(inviteCode, webOrigin);
 
@@ -574,16 +583,42 @@ export function CircleManagementModal() {
     }, 2500);
   };
 
+  const [pendingCropUri, setPendingCropUri] = useState<string | null>(null);
+
   const pickAvatar = async () => {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsEditing: true, aspect: [1, 1] });
-      if (!result.canceled && result.assets[0]) setFormAvatar(result.assets[0].uri);
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        setErrorMessage(t.storage.uploadFailed);
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsEditing: false });
+      if (!result.canceled && result.assets[0]) setPendingCropUri(result.assets[0].uri);
     } catch {
       setErrorMessage(t.storage.uploadFailed);
     }
   };
 
-  // Tab 1: Save Chat Information (Name, Avatar)
+  const handleConfirmAvatarCrop = async (croppedUri: string) => {
+    try {
+      setErrorMessage(null);
+      setIsUploadingAvatar(true);
+      const uploaded = await uploadMobileMedia({ folder: 'avatars', uri: croppedUri });
+      await updateCircleMutation.mutateAsync({
+        avatarUrl: uploaded.publicUrl,
+      });
+      setFormAvatar(uploaded.publicUrl);
+      setPendingCropUri(null);
+      setSuccessMessage(t.auth.avatarUpdatedSuccess);
+      setTimeout(() => setSuccessMessage(null), 2500);
+    } catch (err: any) {
+      setErrorMessage(err?.message || t.storage.uploadFailed);
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  // Tab 1: Save Chat Information (Name only)
   const handleSaveChatInfo = async () => {
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -596,12 +631,8 @@ export function CircleManagementModal() {
 
     try {
       setIsUploadingAvatar(true);
-      const url = formAvatar.trim();
-      const savedUrl = /^(file|content):/.test(url)
-        ? (await uploadMobileMedia({ folder: 'avatars', uri: url })).publicUrl : url;
       await updateCircleMutation.mutateAsync({
         name: targetName,
-        avatarUrl: savedUrl || undefined,
       });
       setIsEditingChatInfo(false);
       setSuccessMessage(t.circle.savedSuccess);
@@ -729,6 +760,10 @@ export function CircleManagementModal() {
       setErrorMessage(err?.message || t.circle.createError);
     }
   };
+
+  const [viewingMember, setViewingMember] = useState<any | null>(null);
+  const [previewMemberAvatarUrl, setPreviewMemberAvatarUrl] = useState<string | null>(null);
+  const [previewCircleAvatarVisible, setPreviewCircleAvatarVisible] = useState(false);
 
   // Tab 2: Nicknames
   const handleOpenNicknameDialog = (memberId: string, currentNickname: string | null, displayName: string) => {
@@ -965,6 +1000,7 @@ export function CircleManagementModal() {
         onEditNickname={handleOpenNicknameDialog}
         onTransferOwnership={handleTransferOwnership}
         onKickMember={handleKickMember}
+        onViewProfile={setViewingMember}
       />
     ),
     [user?.id, isOwner, colors, t],
@@ -1092,12 +1128,49 @@ export function CircleManagementModal() {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.tabContent}>
               {/* Circle Identity Hero Card */}
               <View style={[styles.heroSummaryCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                <Avatar
-                  name={formName || circle.name}
-                  src={formAvatar || circle.avatarUrl}
-                  size={64}
-                  variant="circle"
-                />
+                <View style={{ position: 'relative' }}>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      if (circle.avatarUrl) {
+                        setPreviewCircleAvatarVisible(true);
+                      } else {
+                        void pickAvatar();
+                      }
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={circle.avatarUrl ? t.auth.previewAvatar : t.auth.changeAvatar}
+                  >
+                    <Avatar
+                      name={formName || circle.name}
+                      src={formAvatar || circle.avatarUrl}
+                      size={64}
+                      variant="circle"
+                    />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={pickAvatar}
+                    disabled={isUploadingAvatar}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.auth.changeAvatar}
+                    style={{
+                      position: 'absolute',
+                      bottom: -2,
+                      right: -2,
+                      width: 24,
+                      height: 24,
+                      borderRadius: 12,
+                      backgroundColor: colors.primary,
+                      borderWidth: 2,
+                      borderColor: colors.surface,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Camera size={12} color={colors.onPrimary} />
+                  </TouchableOpacity>
+                </View>
 
                 {/* Name & Pencil Edit Action */}
                 <View style={styles.heroNameRow}>
@@ -1164,27 +1237,6 @@ export function CircleManagementModal() {
                       />
                     </View>
 
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      activeOpacity={0.8}
-                      disabled={isUploadingAvatar}
-                      onPress={pickAvatar}
-                      style={[
-                        styles.smallOutlineBtn,
-                        {
-                          borderColor: colors.hairline,
-                          backgroundColor: colors.wash,
-                          alignSelf: 'flex-start',
-                          paddingVertical: 8,
-                          paddingHorizontal: 12,
-                        },
-                      ]}
-                    >
-                      <Camera size={14} color={colors.text} />
-                      <Text style={[styles.smallOutlineBtnText, { color: colors.text }]}>
-                        {t.auth.uploadAvatarBtn}
-                      </Text>
-                    </TouchableOpacity>
                     <View style={styles.inlineEditActions}>
                       <TouchableOpacity
                         activeOpacity={0.8}
@@ -2472,6 +2524,149 @@ export function CircleManagementModal() {
               </KeyboardAvoidingView>
             </Modal>
           )}
+
+          {viewingMember && (
+            <Modal
+              visible={Boolean(viewingMember)}
+              transparent
+              animationType="fade"
+              onRequestClose={() => setViewingMember(null)}
+            >
+              <TouchableOpacity
+                activeOpacity={1}
+                onPress={() => setViewingMember(null)}
+                style={{
+                  flex: 1,
+                  backgroundColor: 'rgba(0,0,0,0.55)',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  padding: 24,
+                }}
+              >
+                <TouchableOpacity
+                  activeOpacity={1}
+                  onPress={() => {}}
+                  style={{
+                    width: '100%',
+                    maxWidth: 360,
+                    borderRadius: 20,
+                    padding: 20,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.hairline,
+                    alignItems: 'center',
+                    gap: 10,
+                    position: 'relative',
+                  }}
+                >
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setViewingMember(null)}
+                    accessibilityLabel={t.common.close}
+                    style={{
+                      position: 'absolute',
+                      top: 12,
+                      right: 12,
+                      padding: 6,
+                      borderRadius: 999,
+                      backgroundColor: colors.wash,
+                    }}
+                  >
+                    <X size={18} color={colors.text} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      if (viewingMember.user?.profile?.avatarUrl) {
+                        setPreviewMemberAvatarUrl(viewingMember.user.profile.avatarUrl);
+                      }
+                    }}
+                  >
+                    <Avatar
+                      name={
+                        viewingMember.user?.profile?.displayName ||
+                        viewingMember.user?.email?.split('@')[0] ||
+                        t.circle.memberFallback
+                      }
+                      src={viewingMember.user?.profile?.avatarUrl}
+                      size={76}
+                      variant="user"
+                    />
+                  </TouchableOpacity>
+                  <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' }}>
+                    {viewingMember.user?.profile?.displayName ||
+                      viewingMember.user?.email?.split('@')[0] ||
+                      t.circle.memberFallback}
+                  </Text>
+                  {viewingMember.user?.profile?.handle ? (
+                    <Text style={{ fontSize: 13, color: colors.sage, fontWeight: '600' }}>
+                      @{viewingMember.user.profile.handle}
+                    </Text>
+                  ) : null}
+                  {viewingMember.user?.profile?.bio ? (
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        color: colors.text,
+                        textAlign: 'center',
+                        marginTop: 4,
+                      }}
+                    >
+                      {viewingMember.user.profile.bio}
+                    </Text>
+                  ) : null}
+                </TouchableOpacity>
+              </TouchableOpacity>
+            </Modal>
+          )}
+
+          {previewMemberAvatarUrl ? (
+            <Modal
+              visible={Boolean(previewMemberAvatarUrl)}
+              transparent
+              animationType="fade"
+              onRequestClose={() => setPreviewMemberAvatarUrl(null)}
+            >
+              <TouchableOpacity
+                activeOpacity={1}
+                onPress={() => setPreviewMemberAvatarUrl(null)}
+                style={{
+                  flex: 1,
+                  backgroundColor: 'rgba(0,0,0,0.9)',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  padding: 20,
+                }}
+              >
+                <Image
+                  source={{ uri: previewMemberAvatarUrl }}
+                  style={{ width: '100%', height: '80%' }}
+                  resizeMode="contain"
+                />
+              </TouchableOpacity>
+            </Modal>
+          ) : null}
+          <AvatarPreviewModal
+            visible={Boolean(previewCircleAvatarVisible && circle.avatarUrl)}
+            onClose={() => setPreviewCircleAvatarVisible(false)}
+            uri={circle.avatarUrl}
+            name={circle.name}
+            date={circle.updatedAt || circle.createdAt}
+            variant="circle"
+            onRemoveAvatar={async () => {
+              await updateCircleMutation.mutateAsync({ avatarUrl: '' });
+              setFormAvatar('');
+              setSuccessMessage(t.auth.avatarRemovedSuccess);
+              setTimeout(() => setSuccessMessage(null), 2000);
+            }}
+          />
+          <SquareImageCropperModal
+            visible={Boolean(pendingCropUri)}
+            uri={pendingCropUri}
+            cropShape="circle"
+            onCancel={() => setPendingCropUri(null)}
+            onConfirm={handleConfirmAvatarCrop}
+          />
         </View>
       </KeyboardAvoidingView>
     </Modal>

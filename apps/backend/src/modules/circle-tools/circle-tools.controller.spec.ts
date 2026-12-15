@@ -144,6 +144,8 @@ describe(CircleToolsController.name, () => {
       c.createPoll('c1', 'u1', { question: 'Lunch?' }),
       c.updatePoll('c1', 'pl1', 'u1', { question: 'Dinner?' }),
       c.votePoll('c1', 'pl1', 'u1', { optionIds: ['o1'] }),
+      c.addPollOption('c1', 'pl1', 'u1', { optionText: 'New opt' }),
+      c.liveClearResults('c1', 'u1'),
       c.closePoll('c1', 'pl1', 'u1'),
       c.deletePoll('c1', 'pl1', 'u1'),
     ];

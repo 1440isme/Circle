@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Image, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { getAvatarInitials, normalizeAvatarUrl } from '@circle/shared';
 import { Text } from './UserTypography';
 import { useThemeStore } from '../../stores/theme.store';
-import { buildImageKitThumbnailUrl } from '../../services/api';
+import { buildImageKitThumbnailUrl, resolveMobileMediaUrl } from '../../services/api';
 
 interface AvatarProps {
   /** Display name (user) or circle name — used to draw the default initials avatar. */
@@ -29,43 +29,65 @@ export const Avatar = React.memo(function Avatar({
   style,
 }: AvatarProps) {
   const colors = useThemeStore((s) => s.colors);
-  const raw = normalizeAvatarUrl(src);
-  const url = raw ? buildImageKitThumbnailUrl(raw, 'avatar') : null;
+  const safeSize = typeof size === 'number' && Number.isFinite(size) && size > 0 ? size : 36;
+  const safeSrc = typeof src === 'string' ? src : null;
+  const safeName = typeof name === 'string' ? name : null;
+
+  const url = useMemo(() => {
+    const raw = normalizeAvatarUrl(safeSrc);
+    if (!raw) return null;
+    // Never mutate already-signed or path-transformed ImageKit URLs (appending tr= invalidates ik-s)
+    if (/[?&]ik-s=/.test(raw) || /\/tr:/.test(raw)) {
+      return resolveMobileMediaUrl(raw);
+    }
+    return buildImageKitThumbnailUrl(raw, 'avatar');
+  }, [safeSrc]);
+
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setFailedUrl(null);
   }, [url]);
 
-  const showImage = Boolean(url) && failedUrl !== url;
-  const radius = size / 2;
+  const imageSource = useMemo(
+    () => (url ? { uri: url, cache: 'force-cache' as const } : undefined),
+    [url],
+  );
+  const initials = useMemo(() => getAvatarInitials(safeName), [safeName]);
+
+  const showImage = Boolean(imageSource) && failedUrl !== url;
+  const radius = safeSize / 2;
 
   return (
     <View
       style={[
         styles.base,
-        { width: size, height: size, borderRadius: radius, backgroundColor: colors.primary },
+        { width: safeSize, height: safeSize, borderRadius: radius, backgroundColor: colors.primary },
         style,
       ]}
     >
-      {showImage ? (
+      {showImage && imageSource ? (
         <Image
-          source={{ uri: url as string, cache: 'force-cache' }}
-          style={{ width: size, height: size }}
+          source={imageSource}
+          style={{ width: safeSize, height: safeSize }}
           resizeMode="cover"
           onError={() => setFailedUrl(url)}
         />
       ) : (
         <Text
           allowFontScaling={false}
-          style={[styles.initials, { color: colors.onPrimary, fontSize: Math.max(9, Math.round(size * 0.38)) }]}
+          style={[
+            styles.initials,
+            { color: colors.onPrimary, fontSize: Math.max(9, Math.round(safeSize * 0.38)) },
+          ]}
         >
-          {getAvatarInitials(name)}
+          {initials}
         </Text>
       )}
     </View>
   );
 });
+Avatar.displayName = 'Avatar';
 
 const styles = StyleSheet.create({
   base: {
