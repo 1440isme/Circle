@@ -10554,3 +10554,33 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** Pending
+
+---
+
+## AI-0328: Polish Web/Mobile parity, live wheel persistence, planning sheet scoping & contrast (#277)
+
+- **Date:** 2026-12-15 16:08:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini 3.1 Pro
+- **Related Issue:** #277
+- **Purpose:** Deliver cross-platform UI/UX contrast & parity polish across Web and Mobile, add `addPollOption` (with `POLL_OPTION_ADDED` collab activity) and `liveClearResults`, cap `resultsHistory` to 50 rounds, remove `any` casts in `CirclesService.getHomeSummary`, and harden `updateSheetColumn`, `deleteSheetColumn`, `deleteSheetRow`, and `updateSheetCell` with `assertSheetInCircle` (`circleId` scoping + regression tests).
+- **Prompt Summary:** Address all peer review findings on PR #276, merge `origin/develop`, verify Backend/Web/Mobile builds and tests, and link Issue #277.
+- **Files Affected:**
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.ts`
+  - `apps/backend/src/modules/circle-tools/circle-tools.service.spec.ts`
+  - `apps/backend/src/modules/circles/circles.service.ts`
+  - `apps/web/**`, `apps/mobile/**`, `packages/shared/**` (UI/UX parity & contrast polish + `origin/develop` SonarCloud merge)
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (planning sheet circle-scoping hardening, regression tests, `POLL_OPTION_ADDED` activity, `resultsHistory` cap, `any` removal, and merge conflict resolution).
+- **Human Modifications:** Directed UX/contrast parity polish and peer review fix execution.
+- **Verification Method:**
+  - `npm test -w @circle/backend -- circle-tools.service.spec.ts --forceExit`
+  - `npm test -w @circle/backend -- etag.interceptor.spec.ts --forceExit`
+  - `npm test -w @circle/backend -- circles.service.spec.ts --forceExit`
+  - `npx tsc --noEmit` (`apps/backend`, `apps/web`, `apps/mobile`)
+- **Official Source Checked:** NestJS / Prisma / React / React Native docs.
+- **Security & License Check:** Enforced `circleId` scoping on all planning sheet mutations (`NotFoundException` on cross-circle access), `canEditLiveWheel` on `liveClearResults`, and active-member checks on `addPollOption`; zero secret leaks.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/276

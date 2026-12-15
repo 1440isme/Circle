@@ -1249,6 +1249,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                       </button>
                     )}
                   </div>
+                </>
               )}
             </div>
           </div>

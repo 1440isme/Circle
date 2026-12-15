@@ -2044,7 +2044,7 @@ export class CircleToolsService {
     const resultsHistory = [
       ...(previousSession?.resultsHistory || []),
       ...(roundLine ? [roundLine] : []),
-    ];
+    ].slice(-50);
 
     const session: LiveWheelSession = {
       id: previousSession?.id || `live-wheel-${Date.now()}-${randomUUID().slice(0, 8)}`,
@@ -4122,6 +4122,16 @@ export class CircleToolsService {
     return updatedSheet;
   }
 
+  private async assertSheetInCircle(circleId: string, sheetId: string): Promise<void> {
+    const sheet = await this.prisma.planningSheet.findFirst({
+      where: { id: sheetId, circleId },
+      select: { id: true },
+    });
+    if (!sheet) {
+      throw new NotFoundException('Không tìm thấy bảng kế hoạch');
+    }
+  }
+
   async updateSheetColumn(
     circleId: string,
     sheetId: string,
@@ -4130,6 +4140,7 @@ export class CircleToolsService {
     dto: UpdateSheetColumnDto,
   ) {
     await this.getMemberOrThrow(circleId, userId);
+    await this.assertSheetInCircle(circleId, sheetId);
 
     const column = await this.prisma.sheetColumn.findFirst({
       where: { id: columnId, sheetId },
@@ -4246,6 +4257,7 @@ export class CircleToolsService {
 
   async deleteSheetColumn(circleId: string, sheetId: string, columnId: string, userId: string) {
     await this.getMemberOrThrow(circleId, userId);
+    await this.assertSheetInCircle(circleId, sheetId);
 
     const column = await this.prisma.sheetColumn.findFirst({
       where: { id: columnId, sheetId },
@@ -4337,6 +4349,7 @@ export class CircleToolsService {
 
   async deleteSheetRow(circleId: string, sheetId: string, rowId: string, userId: string) {
     const member = await this.getMemberOrThrow(circleId, userId);
+    await this.assertSheetInCircle(circleId, sheetId);
 
     const row = await this.prisma.sheetRow.findFirst({
       where: { id: rowId, sheetId },
@@ -4394,6 +4407,7 @@ export class CircleToolsService {
     dto: UpdateSheetCellDto,
   ) {
     const member = await this.getMemberOrThrow(circleId, userId);
+    await this.assertSheetInCircle(circleId, sheetId);
 
     const cell = await this.prisma.sheetCell.findUnique({
       where: { id: cellId },
@@ -5139,7 +5153,7 @@ export class CircleToolsService {
    * Allows any active Circle member to append a new option to an open poll.
    */
   async addPollOption(circleId: string, pollId: string, userId: string, dto: AddPollOptionDto) {
-    await this.getMemberOrThrow(circleId, userId);
+    const member = await this.getMemberOrThrow(circleId, userId);
     const optionText = typeof dto?.optionText === 'string' ? dto.optionText.trim() : '';
     if (!optionText || optionText.length > 200) {
       throw new BadRequestException('Phương án bình chọn không hợp lệ');
@@ -5170,6 +5184,15 @@ export class CircleToolsService {
           optionText,
           orderIndex: nextOrder,
         },
+      });
+      await this.recordCollabActivity(tx, {
+        circleId,
+        entityType: 'POLL',
+        entityId: pollId,
+        actorUserId: userId,
+        actorName: this.collabActorName(member),
+        action: 'POLL_OPTION_ADDED',
+        detail: { optionText },
       });
     });
 

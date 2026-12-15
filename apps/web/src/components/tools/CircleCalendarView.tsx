@@ -305,7 +305,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     const socket = getSocket();
     if (!socket) return;
 
-    const handleRsvpUpdated = () => {
+    const handleCalendarSync = () => {
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendar(circleId) });
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.upcomingCalendar(circleId) });
     };

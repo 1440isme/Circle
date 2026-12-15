@@ -1905,6 +1905,7 @@ it('should throw BadRequestException if event has already started when respondin
 
     it('should update cell value and broadcast event', async () => {
       mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.planningSheet.findFirst.mockResolvedValue({ id: 'sheet-1', circleId: 'circle-1' });
       mockPrisma.sheetCell.findUnique.mockResolvedValue({
         id: 'cell-1',
         row: { sheetId: 'sheet-1' },
@@ -1923,6 +1924,27 @@ it('should throw BadRequestException if event has already started when respondin
       expect(mockChatGateway.broadcastSheetCellUpdated).toHaveBeenCalledWith('circle-1', expect.objectContaining({
         cellValue: 'Đang triển khai',
       }));
+    });
+
+    it('should reject cross-circle planning sheet mutations with NotFoundException', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue(member);
+      mockPrisma.planningSheet.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.updateSheetColumn('circle-1', 'other-circle-sheet', 'col-1', 'user-1', { columnTitle: 'Hacked' }),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.deleteSheetColumn('circle-1', 'other-circle-sheet', 'col-1', 'user-1'),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.deleteSheetRow('circle-1', 'other-circle-sheet', 'row-1', 'user-1'),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.updateSheetCell('circle-1', 'other-circle-sheet', 'cell-1', 'user-1', { cellValue: 'x' }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockPrisma.planningSheet.findFirst).toHaveBeenCalledTimes(4);
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('should reorder sheet columns with two-phase index assignment and log the action', async () => {

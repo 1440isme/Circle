@@ -500,7 +500,7 @@ export class CirclesService {
   }> {
     const circlesRes = await this.findUserCircles(userId, locale);
     const circles = Array.isArray(circlesRes.data) ? circlesRes.data : [];
-    const circleIds = circles.map((c: any) => c.id as string);
+    const circleIds = circles.map((c) => c.id);
 
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -641,7 +641,7 @@ export class CirclesService {
         reminderTime: ev.reminderTime instanceof Date ? ev.reminderTime.toISOString() : ev.reminderTime ?? null,
         createdAt: ev.createdAt instanceof Date ? ev.createdAt.toISOString() : ev.createdAt,
         rsvps: Array.isArray(ev.rsvps)
-          ? ev.rsvps.map((r: any) => ({
+          ? ev.rsvps.map((r) => ({
               ...r,
               createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
               updatedAt: r.updatedAt instanceof Date ? r.updatedAt.toISOString() : r.updatedAt,
@@ -655,8 +655,8 @@ export class CirclesService {
     for (const poll of polls) {
       const votes = Array.isArray(poll.votes) ? poll.votes : [];
       const totalVotes = votes.length;
-      const formattedOptions = (poll.options || []).map((opt: any) => {
-        const voteCount = votes.filter((v: any) => v.optionId === opt.id).length;
+      const formattedOptions = (poll.options || []).map((opt) => {
+        const voteCount = votes.filter((v) => v.optionId === opt.id).length;
         return {
           ...opt,
           voteCount,
@@ -664,8 +664,8 @@ export class CirclesService {
         };
       });
       const userVotedOptionIds = votes
-        .filter((v: any) => v.member?.userId === userId)
-        .map((v: any) => v.optionId as string);
+        .filter((v) => v.member?.userId === userId)
+        .map((v) => v.optionId);
       const list = pollsByCircle.get(poll.circleId) ?? [];
       list.push({
         id: poll.id,
@@ -703,7 +703,7 @@ export class CirclesService {
       string,
       { id: string; circleId: string; activeCount: number; updatedAt: string }
     >();
-    for (const share of activeLocationShares as any[]) {
+    for (const share of activeLocationShares ?? []) {
       const existing = activeLocationByCircle.get(share.circleId);
       const updatedAt =
         share.updatedAt instanceof Date ? share.updatedAt.toISOString() : String(share.updatedAt);
@@ -727,7 +727,7 @@ export class CirclesService {
       }
     }
 
-    const summaryCircles: HomeSummaryCircleItem[] = circles.map((circle: any) => ({
+    const summaryCircles: HomeSummaryCircleItem[] = circles.map((circle) => ({
       circleId: circle.id,
       name: circle.name,
       handle: circle.handle,

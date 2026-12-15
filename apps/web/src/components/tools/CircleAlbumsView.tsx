@@ -2131,7 +2131,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
         {/* Modal: Xác nhận Xóa Album */}
         {isConfirmDeleteAlbumOpen && (
-          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+          <div
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 setIsConfirmDeleteAlbumOpen(false);
@@ -2903,7 +2903,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
       {/* Create Album Modal */}
       {isCreateModalOpen && (
-        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+        <div
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setIsCreateModalOpen(false);
