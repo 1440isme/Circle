@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.1] — 2026-12-15
+
+System-wide refactoring, `CircleToolsService` modularization, SonarCloud quality hardening, iOS 26 Liquid Glass navigation, and camera flash stability release.
+
+### Changed
+- **System-Wide Audit & `CircleToolsService` Modularization (PR #279 / Issue #278):** Split `CircleToolsService` into 9 focused domain services under `apps/backend/src/modules/circle-tools/services/` while preserving `CircleToolsService` as a thin facade; fixed Circle invite link routing in `Sidebar.tsx`, guarded modal backdrop `onKeyDown` handlers, consolidated Rule 9 dialogs (`<ConfirmModal>`, `<ActionChoiceModal>`, `MobileCenterPopupModal`), replaced `window.alert`/`window.confirm`, and resolved `react-hooks/exhaustive-deps` warnings.
+- **Native iOS 26 Liquid Glass Navigation & Parity Polish (PR #268, PR #276):** Adopted native iOS 26 Liquid Glass pill bars for Home and Moments, and polished Web/Mobile parity, Live Wheel synchronization, planning UX, and contrast.
+- **SonarCloud Quality & Documentation (PR #270, PR #272, PR #274, PR #275):** Integrated SonarCloud code analysis workflow, eliminated code smells and duplication, boosted unit test coverage above quality gates, and synced dossier and HCMUTE deliverables.
+
+### Fixed
+- **Production Boot & Mobile Dependencies (PR #266, PR #267):** Added `react-native-worklets` peer dependency for Reanimated 4, fixed Dockerfile `postinstall` script copying, resolved `ModerationModule` circular DI, and added `v1.1.0` changelog.
+- **Mobile Camera Flash & Torch Stability (PR #279 / Issue #278):** Fixed back-camera video torch re-arming (`isTorchArmed`), disabled flash logic in front-camera video mode, restored front-camera photo screen flash, and preserved `captureMode` / `flashMode` / `cameraZoom` on retake.
+
+---
+
 ## [1.1.0] — 2026-12-08
 
 Production performance overhaul, security & session hardening, brand refresh, and cross-platform Web/Mobile parity release.
