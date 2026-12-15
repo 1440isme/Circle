@@ -117,7 +117,7 @@ export const SessionsManagementModal: React.FC<SessionsManagementModalProps> = (
   };
 
   return (
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-circle-charcoal/40 dark:bg-black/60 backdrop-blur-sm animate-fadeIn"
     >
@@ -268,7 +268,7 @@ export const SessionsManagementModal: React.FC<SessionsManagementModalProps> = (
 
         {/* Confirm Revoke All Other Modal */}
         {showConfirmRevokeAll && (
-          <div
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => e.target === e.currentTarget && setShowConfirmRevokeAll(false)}
             className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
           >

@@ -21,10 +21,9 @@ export interface UnifiedLocationSearchOptions {
  */
 export function sanitizeLocationQuery(str?: string | null): string {
   if (!str) return '';
-  return str
+  return __stripEdgeChars(str
     .replace(/https?:\/\/[^\s]+/g, '')
-    .trim()
-    .replace(/\s*[-–—:]+\s*$/g, '')
+    .trim(), '-–—: \t\r\n')
     .trim();
 }
 
@@ -61,8 +60,8 @@ export async function searchLocationsUnified(
           return data.map((d: any) => ({
             name: d.name || d.display_name?.split(',')?.[0] || trimmed,
             display_name: d.display_name || d.name || trimmed,
-            lat: typeof d.lat === 'string' ? parseFloat(d.lat) : Number(d.lat ?? 0),
-            lon: typeof (d.lon ?? d.lng) === 'string' ? parseFloat(d.lon ?? d.lng) : Number(d.lon ?? d.lng ?? 0),
+            lat: typeof d.lat === 'string' ? Number.parseFloat(d.lat) : Number(d.lat ?? 0),
+            lon: typeof (d.lon ?? d.lng) === 'string' ? Number.parseFloat(d.lon ?? d.lng) : Number(d.lon ?? d.lng ?? 0),
           }));
         }
       }
@@ -148,8 +147,8 @@ export async function searchLocationsUnified(
         return nData.map((item: any) => ({
           name: item.name || item.display_name?.split(',')?.[0] || trimmed,
           display_name: item.display_name || trimmed,
-          lat: parseFloat(item.lat),
-          lon: parseFloat(item.lon),
+          lat: Number.parseFloat(item.lat),
+          lon: Number.parseFloat(item.lon),
         }));
       }
     }
@@ -158,4 +157,11 @@ export async function searchLocationsUnified(
   }
 
   return [];
+}
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
 }

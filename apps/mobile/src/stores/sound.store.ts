@@ -19,24 +19,24 @@ export const useMobileSoundStore = create<MobileSoundState>((set, get) => ({
   hapticsEnabled: true,
 
   setSoundEnabled: (enabled: boolean) => {
-    setItem(SOUND_ENABLED_KEY, String(enabled));
+    void setItem(SOUND_ENABLED_KEY, String(enabled));
     set({ soundEnabled: enabled });
   },
 
   setHapticsEnabled: (enabled: boolean) => {
-    setItem(HAPTICS_ENABLED_KEY, String(enabled));
+    void setItem(HAPTICS_ENABLED_KEY, String(enabled));
     set({ hapticsEnabled: enabled });
   },
 
   toggleSound: () => {
     const next = !get().soundEnabled;
-    setItem(SOUND_ENABLED_KEY, String(next));
+    void setItem(SOUND_ENABLED_KEY, String(next));
     set({ soundEnabled: next });
   },
 
   toggleHaptics: () => {
     const next = !get().hapticsEnabled;
-    setItem(HAPTICS_ENABLED_KEY, String(next));
+    void setItem(HAPTICS_ENABLED_KEY, String(next));
     set({ hapticsEnabled: next });
   },
 

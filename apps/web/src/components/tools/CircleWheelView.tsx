@@ -45,193 +45,19 @@ interface CircleWheelViewProps {
   circleId: string;
 }
 
-import { PASTEL_WHEEL_COLORS, WHEEL_CANVAS_COLORS } from '../chat/wheel-palette';
-
-// Web Audio API Synthesizer (Zero external dependencies)
-class WheelAudioEngine {
-  private ctx: AudioContext | null = null;
-
-  private getContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
-  }
-
-  playTick() {
-    try {
-      const ctx = this.getContext();
-      if (!ctx) return;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(650, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(120, ctx.currentTime + 0.035);
-      gain.gain.setValueAtTime(0.12, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.035);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.035);
-    } catch {}
-  }
-
-  playFanfare() {
-    try {
-      const ctx = this.getContext();
-      if (!ctx) return;
-      const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        const start = ctx.currentTime + idx * 0.1;
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(0.2, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + 0.55);
-      });
-    } catch {}
-  }
-}
-
-const audio = new WheelAudioEngine();
-
-// Canvas Wheel Component
-const WheelCanvas: React.FC<{
-  options: { label: string; color: string }[];
-  rotation: number;
-  size?: number;
-  onClick?: () => void;
-}> = ({ options, rotation, size = 260, onClick }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    ctx.scale(dpr, dpr);
-
-    const center = size / 2;
-    const radius = center - 1;
-    const count = Math.max(options.length, 1);
-    const sliceAngle = (2 * Math.PI) / count;
-
-    ctx.clearRect(0, 0, size, size);
-
-    // Save and rotate context
-    ctx.save();
-    ctx.translate(center, center);
-    ctx.rotate((rotation * Math.PI) / 180);
-
-    // Draw slices
-    options.forEach((opt, idx) => {
-      const startAngle = idx * sliceAngle;
-      const endAngle = startAngle + sliceAngle;
-
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, radius, startAngle, endAngle);
-      ctx.closePath();
-      ctx.fillStyle = opt.color || PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length]!;
-      ctx.fill();
-
-
-
-      // Label text: Modern, crisp, dark charcoal color for high readability on pastel
-      ctx.save();
-      const midAngle = startAngle + sliceAngle / 2;
-      ctx.rotate(midAngle);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = WHEEL_CANVAS_COLORS.light.labelText;
-      ctx.font = `600 ${size > 280 ? 13 : 11}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.shadowColor = 'rgba(255, 255, 255, 0.7)';
-      ctx.shadowBlur = 2;
-
-      const maxLabelLen = size > 280 ? 15 : 11;
-      let label = opt.label;
-      if (label.length > maxLabelLen) {
-        label = label.substring(0, maxLabelLen - 1) + '…';
-      }
-      ctx.fillText(label, radius - 16, 4);
-      ctx.restore();
-    });
-
-    ctx.restore();
-
-    // Center circular hub
-    ctx.beginPath();
-    ctx.arc(center, center, size > 280 ? 22 : 18, 0, 2 * Math.PI);
-    const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-    const canvasTheme = isDark ? WHEEL_CANVAS_COLORS.dark : WHEEL_CANVAS_COLORS.light;
-    ctx.fillStyle = canvasTheme.hubFill;
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.12)';
-    ctx.shadowBlur = 5;
-    ctx.shadowOffsetY = 2;
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = canvasTheme.hubStroke;
-    ctx.stroke();
-
-    // Center small circle (brand teal)
-    ctx.beginPath();
-    ctx.arc(center, center, size > 280 ? 8 : 6, 0, 2 * Math.PI);
-    ctx.fillStyle = canvasTheme.accent;
-    ctx.fill();
-  }, [options, rotation, size]);
-
-  return (
-    <div
-      onClick={onClick}
-      className="relative cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.99]"
-      style={{ width: size, height: size }}
-    >
-      <canvas
-        ref={canvasRef}
-        style={{ width: size, height: size }}
-        className="rounded-full shadow-lg"
-      />
-      {/* Sleek needle pointer anchored on the RIGHT OUTSIDE, pointing into the wheel */}
-      <div
-        className="absolute top-1/2 -translate-y-1/2 z-20 pointer-events-none drop-shadow-md flex items-center"
-        style={{ right: -26 }}
-      >
-        <svg width="34" height="24" viewBox="0 0 34 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          {/* Needle body pointing left */}
-          <path
-            d="M 2 12 L 20 3 C 22 2 24 3 24 5.5 V 18.5 C 24 21 22 22 20 21 L 2 12 Z"
-            fill={WHEEL_CANVAS_COLORS.light.accent}
-            stroke={WHEEL_CANVAS_COLORS.light.hubFill}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          {/* Base mounting bracket on the right (firmly outside the wheel) */}
-          <rect x="22" y="5" width="10" height="14" rx="3.5" fill={WHEEL_CANVAS_COLORS.light.accentDark} stroke={WHEEL_CANVAS_COLORS.light.hubFill} strokeWidth="1.5" />
-          <circle cx="27" cy="12" r="3" fill={WHEEL_CANVAS_COLORS.light.hubFill} />
-          <circle cx="27" cy="12" r="1.5" fill={WHEEL_CANVAS_COLORS.light.accent} />
-        </svg>
-      </div>
-    </div>
-  );
-};
+import { PASTEL_WHEEL_COLORS } from '../chat/wheel-palette';
+import {
+  WheelCanvas,
+  sortWheelsChronologically,
+  DEFAULT_SAMPLE_WHEEL_OPTIONS,
+  parseWheelOptionLines,
+  parseWheelColoredOptions,
+  shuffleWheelOptionText,
+  sortWheelOptionText,
+  runWheelSpinAnimation,
+  updateWheelLocalRotation,
+  buildWheelOptionInputs,
+} from './WheelCanvas';
 
 export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) => {
   const { user } = useAuth();
@@ -241,14 +67,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
   const { data: rawWheels = [], isLoading: isLoadingWheels } = useWheelsQuery(circleId);
 
   // Sắp xếp vòng 1, 2, 3, 4 theo thứ tự thời gian tạo tăng dần (Vòng 1 ở trên chứ không phải mới nhất)
-  const wheels = useMemo(() => {
-    return [...rawWheels].sort((a, b) => {
-      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      if (timeA !== timeB) return timeA - timeB;
-      return a.title.localeCompare(b.title, 'vi', { numeric: true });
-    });
-  }, [rawWheels]);
+  const wheels = useMemo(() => sortWheelsChronologically(rawWheels), [rawWheels]);
 
   const createWheelMutation = useCreateWheelMutation(circleId);
   const updateWheelMutation = useUpdateWheelMutation(circleId);
@@ -407,16 +226,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
   );
 
   // Parse lines to options helper
-  const parseOptions = useCallback((text: string) => {
-    const lines = text
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-    return lines.map((label, idx) => ({
-      label,
-      color: PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length]!,
-    }));
-  }, []);
+  const parseOptions = useCallback((text: string) => parseWheelColoredOptions(text), []);
 
   // Debounced auto-save timer
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -427,21 +237,8 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = setTimeout(() => {
         pendingAutoSaveWheelIdRef.current = null;
-        const lines = text
-          .split('\n')
-          .map((l) => l.trim())
-          .filter((l) => l.length > 0);
-        if (lines.length >= 1) {
-          updateWheelMutation.mutate({
-            wheelId,
-            input: {
-              options: lines.map((opt, idx) => ({
-                optionLabel: opt,
-                color: PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length],
-              })),
-            },
-          });
-        }
+        const options = buildWheelOptionInputs(text);
+        if (options.length >= 1) updateWheelMutation.mutate({ wheelId, input: { options } });
       }, 900);
     },
     [updateWheelMutation]
@@ -450,30 +247,16 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
   // Add default wheel without popup
   const handleAddDefaultWheel = () => {
     if (wheels.length >= 4 || isAnySpinning) return;
-    const nextNumber = wheels.length + 1;
-    const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', String(nextNumber));
-    const sampleOptions = [
-      { optionLabel: 'Phở bò' },
-      { optionLabel: 'Bún chả' },
-      { optionLabel: 'Cơm tấm' },
-      { optionLabel: 'Bánh mì' },
-    ];
-
+    const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', String(wheels.length + 1));
     createWheelMutation.mutate(
       {
         title: defaultTitle,
-        options: sampleOptions,
-        initialOptions: sampleOptions.map((o) => o.optionLabel),
+        options: DEFAULT_SAMPLE_WHEEL_OPTIONS,
+        initialOptions: DEFAULT_SAMPLE_WHEEL_OPTIONS.map((o) => o.optionLabel),
         soundEnabled: true,
         confettiEnabled: true,
       },
-      {
-        onSuccess: (newWheel) => {
-          if (newWheel?.id) {
-            setActiveWheelId(newWheel.id);
-          }
-        },
-      }
+      { onSuccess: (newWheel) => { if (newWheel?.id) setActiveWheelId(newWheel.id); } }
     );
   };
 
@@ -493,32 +276,15 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
   // Shuffle options for active wheel
   const handleShuffle = () => {
     if (!activeWheel || !activeLocalState || isAnySpinning) return;
-    const lines = activeLocalState.optionsText
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-    if (lines.length < 2) return;
-
-    for (let i = lines.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [lines[i], lines[j]] = [lines[j]!, lines[i]!];
-    }
-    const shuffledText = lines.join('\n');
-    handleOptionsChange(shuffledText);
+    const shuffled = shuffleWheelOptionText(activeLocalState.optionsText);
+    if (shuffled) handleOptionsChange(shuffled);
   };
 
   // Sort options A-Z (Alphabetical)
   const handleSortAZ = () => {
     if (!activeWheel || !activeLocalState || isAnySpinning) return;
-    const lines = activeLocalState.optionsText
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-    if (lines.length < 2) return;
-
-    lines.sort((a, b) => a.localeCompare(b, 'vi', { sensitivity: 'base' }));
-    const sortedText = lines.join('\n');
-    handleOptionsChange(sortedText);
+    const sorted = sortWheelOptionText(activeLocalState.optionsText);
+    if (sorted) handleOptionsChange(sorted);
   };
 
   // Save current options as initial baseline
@@ -633,99 +399,28 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
       wheelTitle: string,
       resultLabel: string
     ) => {
-      const sliceDeg = 360 / totalCount;
-      const targetCenterDeg = targetIndex * sliceDeg + sliceDeg / 2;
-      const stopAngle = (360 - (targetCenterDeg % 360)) % 360;
-
-      const currentRotation = wheelsState[wheelId]?.rotation || 0;
-      const currentNorm = currentRotation % 360;
-      const extraSpins = 6 * 360;
-      let delta = stopAngle - currentNorm;
-      if (delta < 0) delta += 360;
-      const finalRotation = currentRotation + extraSpins + delta;
-
-      const duration = 5200; // 5.2 seconds
-      const startTime = performance.now();
-      let lastTickAngle = currentRotation;
-
-      setWheelsState((prev) => ({
-        ...prev,
-        [wheelId]: {
-          ...(prev[wheelId] || { optionsText: '', lastResult: null }),
-          isSpinning: true,
-          rotation: currentRotation,
-        },
-      }));
-
-      const step = (now: number) => {
-        const elapsed = now - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const easeOut = 1 - Math.pow(1 - progress, 4);
-        const currRot = currentRotation + (finalRotation - currentRotation) * easeOut;
-
-        if (soundEnabled && Math.abs(currRot - lastTickAngle) >= sliceDeg) {
-          audio.playTick();
-          lastTickAngle = currRot;
-        }
-
-        setWheelsState((prev) => ({
-          ...prev,
-          [wheelId]: {
-            ...(prev[wheelId] || { optionsText: '', lastResult: null }),
-            isSpinning: true,
-            rotation: currRot,
-          },
-        }));
-
-        if (progress < 1) {
-          requestAnimationFrame(step);
-        } else {
-          setWheelsState((prev) => ({
-            ...prev,
-            [wheelId]: {
-              ...(prev[wheelId] || { optionsText: '' }),
-              isSpinning: false,
-              rotation: finalRotation,
-              lastResult: resultLabel,
-            },
-          }));
-
-          if (soundEnabled) audio.playFanfare();
-
-          // Add this result to the batch accumulator
-          batchResultsAccumulatorRef.current.push({
-            wheelId,
-            wheelTitle,
-            result: resultLabel,
-            resultIndex: targetIndex,
-          });
-
-          // Remove from active batch
+      runWheelSpinAnimation({
+        currentRotation: wheelsState[wheelId]?.rotation || 0,
+        targetIndex,
+        totalCount,
+        durationMs: 5200,
+        soundEnabled,
+        onFrame: (currRot) => setWheelsState((prev) => updateWheelLocalRotation(prev, wheelId, currRot, true)),
+        onComplete: (finalRotation) => {
+          setWheelsState((prev) => updateWheelLocalRotation(prev, wheelId, finalRotation, false, resultLabel));
+          batchResultsAccumulatorRef.current.push({ wheelId, wheelTitle, result: resultLabel, resultIndex: targetIndex });
           activeSpinningBatchRef.current.delete(wheelId);
-
-          // If ALL spinning wheels in this active batch have completed, display combined modal!
           if (activeSpinningBatchRef.current.size === 0) {
-            const rawBatch = [...batchResultsAccumulatorRef.current];
-
-            // Sắp xếp các kết quả theo thứ tự của wheels
-            const sortedBatch = [...rawBatch].sort((a, b) => {
-              const idxA = wheels.findIndex((w) => w.id === a.wheelId);
-              const idxB = wheels.findIndex((w) => w.id === b.wheelId);
-              return idxA - idxB;
-            });
-
+            const sortedBatch = [...batchResultsAccumulatorRef.current].sort(
+              (a, b) => wheels.findIndex((w) => w.id === a.wheelId) - wheels.findIndex((w) => w.id === b.wheelId)
+            );
             setCombinedResultsModal(sortedBatch);
-
-            // Nối kết quả của các vòng trong lần này bằng dấu " - " (ghi dạng text như khi nhập)
             const roundLine = sortedBatch.map((b) => b.result).join(' - ');
             setResultsText((prev) => (prev ? `${prev}\n${roundLine}` : roundLine));
-
             batchResultsAccumulatorRef.current = [];
           }
-        }
-      };
-
-      requestAnimationFrame(step);
+        },
+      });
     },
     [wheelsState, wheels]
   );
@@ -1063,173 +758,75 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
                 </div>
               )}
 
-              {/* 2 VÒNG: Hàng trên 2 vòng đặt cạnh nhau */}
-              {wheels.length === 2 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-3xl justify-items-center">
-                  {wheels.map((wheel) => {
-                    const local = wheelsState[wheel.id];
-                    const parsed = parseOptions(local?.optionsText || '');
-                    return (
-                      <div
-                        key={wheel.id}
-                        className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all"
-                      >
-                        {/* Tên vòng quay ghi trên vòng: ấn vào tên mới mở bảng setup */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveWheelId(wheel.id);
-                            setActiveTab(wheel.id);
-                            setIsPanelCollapsed(false);
-                          }}
-                          className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
-                            activeWheelId === wheel.id
-                              ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
-                              : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
-                          }`}
-                          title={wheel.title}
-                        >
-                          <Compass className={`w-3.5 h-3.5 shrink-0 ${activeWheelId === wheel.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'}`} />
-                          <span className="truncate">{wheel.title}</span>
-                        </button>
-
-                        <WheelCanvas
-                          options={parsed}
-                          rotation={local?.rotation || 0}
-                          size={wheelSize}
-                          onClick={() => {
-                            handleSpinSingle(wheel);
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* 3 VÒNG: Hàng trên 2 vòng, Hàng dưới 1 vòng ở giữa */}
-              {wheels.length === 3 && (
-                <div className="flex flex-col items-center gap-8 w-full max-w-3xl">
-                  {/* Top row: 2 wheels */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 w-full justify-items-center">
-                    {wheels.slice(0, 2).map((wheel) => {
-                      const local = wheelsState[wheel.id];
-                      const parsed = parseOptions(local?.optionsText || '');
-                      return (
-                        <div
-                          key={wheel.id}
-                          className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all"
-                        >
-                          {/* Tên vòng quay ghi trên vòng: ấn vào tên mới mở bảng setup */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveWheelId(wheel.id);
-                              setActiveTab(wheel.id);
-                              setIsPanelCollapsed(false);
-                            }}
-                            className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
-                              activeWheelId === wheel.id
-                                ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
-                              : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
-                            }`}
-                            title={wheel.title}
-                          >
-                            <Compass className={`w-3.5 h-3.5 shrink-0 ${activeWheelId === wheel.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'}`} />
-                            <span className="truncate">{wheel.title}</span>
-                          </button>
-
-                          <WheelCanvas
-                            options={parsed}
-                            rotation={local?.rotation || 0}
-                            size={wheelSize}
-                            onClick={() => {
-                              handleSpinSingle(wheel);
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Bottom row: 1 wheel centered */}
-                  {wheels[2] && (
-                    <div className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all">
-                      {/* Tên vòng quay ghi trên vòng: ấn vào tên mới mở bảng setup */}
+              {(() => {
+                const renderWheelCard = (wheel: DecisionWheelEntity) => {
+                  const local = wheelsState[wheel.id];
+                  const parsed = parseOptions(local?.optionsText || '');
+                  return (
+                    <div
+                      key={wheel.id}
+                      className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all"
+                    >
                       <button
                         type="button"
                         onClick={() => {
-                          setActiveWheelId(wheels[2]!.id);
-                          setActiveTab(wheels[2]!.id);
+                          setActiveWheelId(wheel.id);
+                          setActiveTab(wheel.id);
                           setIsPanelCollapsed(false);
                         }}
                         className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
-                          activeWheelId === wheels[2]!.id
+                          activeWheelId === wheel.id
                             ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
                             : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
                         }`}
-                        title={wheels[2]!.title}
+                        title={wheel.title}
                       >
-                        <Compass className={`w-3.5 h-3.5 shrink-0 ${activeWheelId === wheels[2]!.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'}`} />
-                        <span className="truncate">{wheels[2]!.title}</span>
+                        <Compass
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            activeWheelId === wheel.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'
+                          }`}
+                        />
+                        <span className="truncate">{wheel.title}</span>
                       </button>
 
                       <WheelCanvas
-                        options={parseOptions(wheelsState[wheels[2]!.id]?.optionsText || '')}
-                        rotation={wheelsState[wheels[2]!.id]?.rotation || 0}
+                        options={parsed}
+                        rotation={local?.rotation || 0}
                         size={wheelSize}
                         onClick={() => {
-                          handleSpinSingle(wheels[2]!);
+                          handleSpinSingle(wheel);
                         }}
                       />
                     </div>
-                  )}
-                </div>
-              )}
+                  );
+                };
 
-              {/* 4 VÒNG: LƯỚI 2x2 (2 vòng hàng trên, 2 vòng hàng dưới) */}
-              {wheels.length === 4 && (
-                <div className="grid grid-cols-2 gap-4 sm:gap-8 w-full max-w-3xl justify-items-center">
-                  {wheels.map((wheel) => {
-                    const local = wheelsState[wheel.id];
-                    const parsed = parseOptions(local?.optionsText || '');
-                    return (
-                      <div
-                        key={wheel.id}
-                        className="flex flex-col items-center gap-2.5 p-2 rounded-2xl transition-all"
-                      >
-                        {/* Tên vòng quay ghi trên vòng: ấn vào tên mới mở bảng setup */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveWheelId(wheel.id);
-                            setActiveTab(wheel.id);
-                            setIsPanelCollapsed(false);
-                          }}
-                          className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border text-xs sm:text-sm font-bold transition-all shadow-2xs w-36 ${
-                            activeWheelId === wheel.id
-                              ? 'bg-circle-primary border-circle-primary text-circle-charcoal shadow-xs'
-                              : 'bg-white/90 dark:bg-circle-dark-surface/90 border-circle-hairline/80 dark:border-white/12 text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash'
-                          }`}
-                          title={wheel.title}
-                        >
-                          <Compass className={`w-3.5 h-3.5 shrink-0 ${activeWheelId === wheel.id ? 'text-white' : 'text-circle-sage dark:text-circle-dark-primary'}`} />
-                          <span className="truncate">{wheel.title}</span>
-                        </button>
-
-                        <WheelCanvas
-                          options={parsed}
-                          rotation={local?.rotation || 0}
-                          size={wheelSize}
-                          onClick={() => {
-                            handleSpinSingle(wheel);
-                          }}
-                        />
+                if (wheels.length === 2) {
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-3xl justify-items-center">
+                      {wheels.map(renderWheelCard)}
+                    </div>
+                  );
+                }
+                if (wheels.length === 3) {
+                  return (
+                    <div className="flex flex-col items-center gap-8 w-full max-w-3xl">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 w-full justify-items-center">
+                        {wheels.slice(0, 2).map(renderWheelCard)}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                      {wheels[2] && renderWheelCard(wheels[2])}
+                    </div>
+                  );
+                }
+                if (wheels.length === 4) {
+                  return (
+                    <div className="grid grid-cols-2 gap-4 sm:gap-8 w-full max-w-3xl justify-items-center">
+                      {wheels.map(renderWheelCard)}
+                    </div>
+                  );
+                }
+                return null;
+              })()}
             </div>
           )}
         </div>
@@ -1383,7 +980,6 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
                           onChange={(e) => setEditingTitleText(e.target.value)}
                           onBlur={saveEditTitle}
                           onKeyDown={(e) => e.key === 'Enter' && saveEditTitle()}
-                          autoFocus
                           disabled={isAnySpinning}
                           className="flex-1 px-2.5 py-1 text-sm font-semibold rounded-lg border border-circle-primary bg-circle-canvas dark:bg-circle-dark-canvas text-circle-charcoal dark:text-circle-dark-text focus:outline-none disabled:opacity-50"
                         />

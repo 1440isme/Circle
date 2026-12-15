@@ -44,7 +44,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
     const detailsKey = TOOLS_KEYS.pollDetail(circleId, pollId);
     const onPollUpdated = (event: { id?: string; pollId?: string }) => {
       if ((event.pollId ?? event.id) === pollId) {
-        queryClient.invalidateQueries({ queryKey: detailsKey, exact: true });
+        void queryClient.invalidateQueries({ queryKey: detailsKey, exact: true });
       }
     };
     const onPollDeleted = async (event: { pollId: string }) => {

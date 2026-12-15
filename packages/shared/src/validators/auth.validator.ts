@@ -282,3 +282,73 @@ export function getFirstZodError(error: z.ZodError): string {
   const firstList = Object.values(fieldErrors).find((arr) => arr && arr.length > 0);
   return firstList?.[0] || '';
 }
+
+export function validatePasswordUpdateForm(params: {
+  mode: 'set' | 'change';
+  currentPassword?: string;
+  newPassword: string;
+  confirmPassword: string;
+  otpCode: string;
+  isPasswordComplex: boolean;
+  messages: {
+    currentPasswordRequired: string;
+    passwordComplexity: string;
+    passwordMismatch: string;
+    newPasswordSameAsCurrent: string;
+    passwordOtpRequired: string;
+  };
+}): string | null {
+  const { mode, currentPassword, newPassword, confirmPassword, otpCode, isPasswordComplex, messages } = params;
+  if (mode === 'change' && !currentPassword) return messages.currentPasswordRequired;
+  if (!isPasswordComplex) return messages.passwordComplexity;
+  if (newPassword !== confirmPassword) return messages.passwordMismatch;
+  if (mode === 'change' && newPassword === currentPassword) return messages.newPasswordSameAsCurrent;
+  if (!/^\d{6}$/.test(otpCode.trim())) return messages.passwordOtpRequired;
+  return null;
+}
+
+export async function executePasswordUpdate(params: {
+  mode: 'set' | 'change';
+  currentPassword?: string;
+  newPassword: string;
+  confirmPassword: string;
+  otpCode: string;
+  isPasswordComplex: boolean;
+  messages: {
+    currentPasswordRequired: string;
+    passwordComplexity: string;
+    passwordMismatch: string;
+    newPasswordSameAsCurrent: string;
+    passwordOtpRequired: string;
+    successFallback: string;
+    errorFallback: string;
+  };
+  submit: (payload: { currentPassword?: string; newPassword: string; confirmPassword: string; otpCode: string }) => Promise<{ message?: string }>;
+  onSuccess: (msg: string) => void;
+  onError: (msg: string) => void;
+}): Promise<void> {
+  const err = validatePasswordUpdateForm({
+    mode: params.mode,
+    currentPassword: params.currentPassword,
+    newPassword: params.newPassword,
+    confirmPassword: params.confirmPassword,
+    otpCode: params.otpCode,
+    isPasswordComplex: params.isPasswordComplex,
+    messages: params.messages,
+  });
+  if (err) {
+    params.onError(err);
+    return;
+  }
+  try {
+    const res = await params.submit({
+      currentPassword: params.currentPassword,
+      newPassword: params.newPassword,
+      confirmPassword: params.confirmPassword,
+      otpCode: params.otpCode.trim(),
+    });
+    params.onSuccess(res?.message || params.messages.successFallback);
+  } catch (caught: any) {
+    params.onError(caught?.response?.data?.message || caught?.message || params.messages.errorFallback);
+  }
+}

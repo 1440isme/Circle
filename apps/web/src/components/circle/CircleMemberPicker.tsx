@@ -261,7 +261,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
             availableSearchResults.map((candidate) => {
               const isSelected = selectedUsers.some((u) => u.id === candidate.id);
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                   key={candidate.id}
                   onClick={() => handleToggleUser(candidate)}
                   className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors ${
@@ -313,7 +313,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
             {availableRecentUsers.map((candidate) => {
               const isSelected = selectedUsers.some((u) => u.id === candidate.id);
               return (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                   key={candidate.id}
                   onClick={() => handleToggleUser(candidate)}
                   className={`group flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors ${

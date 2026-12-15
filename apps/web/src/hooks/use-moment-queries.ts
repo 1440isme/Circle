@@ -50,8 +50,8 @@ export function useRetryMomentProcessingMutation() {
   return useMutation({
     mutationFn: momentApi.retryProcessing,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.feed() });
-      queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
+      void queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.feed() });
+      void queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
     },
   });
 }
@@ -63,9 +63,9 @@ export function useCreateMomentMutation() {
     mutationFn: momentApi.create,
     onSuccess: (moment, input) => {
       if (moment.processingStatus && moment.processingStatus !== 'READY') {
-        queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
+        void queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
         for (const circleId of input.circleIds) {
-          queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.circle(circleId) });
+          void queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.circle(circleId) });
         }
         return;
       }
@@ -78,7 +78,7 @@ export function useCreateMomentMutation() {
         queryClient.setQueryData<InfiniteData<MomentPage<MomentEntity>>>(MOMENT_KEYS.circle(circleId), prependMoment);
       }
       queryClient.setQueryData<InfiniteData<MomentPage<MomentEntity>>>(MOMENT_KEYS.feed(), prependMoment);
-      queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
+      void queryClient.invalidateQueries({ queryKey: ['moments', 'me'] });
     },
   });
 }
@@ -119,8 +119,8 @@ export function useReplyMomentMutation() {
     mutationFn: momentApi.reply,
     onSuccess: () => {
       // Invalidate chat messages cache so if user navigates to chat, it displays immediately
-      queryClient.invalidateQueries({ queryKey: ['chat'] });
-      queryClient.invalidateQueries({ queryKey: ['channels'] });
+      void queryClient.invalidateQueries({ queryKey: ['chat'] });
+      void queryClient.invalidateQueries({ queryKey: ['channels'] });
     },
   });
 }

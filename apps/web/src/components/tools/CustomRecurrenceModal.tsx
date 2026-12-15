@@ -83,9 +83,9 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
 
         {/* 1. Chu kỳ lặp */}
         <div>
-          <label className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted mb-1.5">
+          <span className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted mb-1.5">
             Chu kỳ lặp
-          </label>
+          </span>
           <div className="grid grid-cols-4 gap-1.5 bg-circle-canvas dark:bg-circle-dark-canvas p-1 rounded-xl border border-circle-hairline/80 dark:border-circle-dark-hairline">
             {[
               { key: 'daily', label: 'Ngày' },
@@ -119,9 +119,9 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
 
         {/* 2. Khoảng cách lặp (Tần suất) */}
         <div>
-          <label className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted mb-1.5">
+          <span className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted mb-1.5">
             Lặp lại mỗi
-          </label>
+          </span>
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 border border-circle-hairline dark:border-circle-dark-hairline rounded-xl p-1 bg-white dark:bg-circle-dark-canvas">
               <button
@@ -142,10 +142,10 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                 max={99}
                 value={tempConfig.interval || 1}
                 onChange={(e) => {
-                  const val = parseInt(e.target.value, 10);
+                  const val = Number.parseInt(e.target.value, 10);
                   setTempConfig((prev) => ({
                     ...prev,
-                    interval: isNaN(val) ? 1 : Math.max(1, Math.min(99, val)),
+                    interval: Number.isNaN(val) ? 1 : Math.max(1, Math.min(99, val)),
                   }));
                 }}
                 className="w-12 text-center text-xs font-bold text-circle-charcoal dark:text-circle-dark-text bg-transparent outline-none focus:outline-none"
@@ -176,9 +176,9 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
         {/* Hằng tuần: 7 nút chọn thứ */}
         {tempConfig.frequency === 'weekly' && (
           <div>
-            <label className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted mb-1.5">
+            <span className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted mb-1.5">
               Vào các ngày trong tuần
-            </label>
+            </span>
             <div className="grid grid-cols-7 gap-1.5">
               {[
                 { w: 1, label: 'T2' },
@@ -219,9 +219,9 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
         {/* Hằng tháng: Theo ngày / Theo thứ */}
         {tempConfig.frequency === 'monthly' && (
           <div className="space-y-2.5">
-            <label className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted">
+            <span className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted">
               Quy tắc lặp trong tháng
-            </label>
+            </span>
             <div className="grid grid-cols-2 gap-1.5 bg-circle-canvas dark:bg-circle-dark-canvas p-1 rounded-xl border border-circle-hairline">
               <button
                 type="button"
@@ -280,9 +280,9 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-circle-slate mb-1">
+                  <span className="block text-[10px] font-bold text-circle-slate mb-1">
                     Thứ tự
-                  </label>
+                  </span>
                   <select
                     value={tempConfig.monthlyNthOrder}
                     onChange={(e) =>
@@ -301,15 +301,15 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-circle-slate mb-1">
+                  <span className="block text-[10px] font-bold text-circle-slate mb-1">
                     Thứ trong tuần
-                  </label>
+                  </span>
                   <select
                     value={tempConfig.monthlyNthWeekday}
                     onChange={(e) =>
                       setTempConfig((prev) => ({
                         ...prev,
-                        monthlyNthWeekday: parseInt(e.target.value, 10),
+                        monthlyNthWeekday: Number.parseInt(e.target.value, 10),
                       }))
                     }
                     className="w-full text-xs font-semibold rounded-xl border border-circle-hairline bg-white dark:bg-circle-dark-surface p-2 text-circle-charcoal dark:text-circle-dark-text"
@@ -331,9 +331,9 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
         {/* Hằng năm: Theo ngày / Theo thứ */}
         {tempConfig.frequency === 'yearly' && (
           <div className="space-y-2.5">
-            <label className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted">
+            <span className="block text-xs font-bold text-circle-slate dark:text-circle-dark-muted">
               Quy tắc lặp trong năm
-            </label>
+            </span>
             <div className="grid grid-cols-2 gap-1.5 bg-circle-canvas dark:bg-circle-dark-canvas p-1 rounded-xl border border-circle-hairline">
               <button
                 type="button"
@@ -372,15 +372,15 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
             {tempConfig.yearlyType === 'specific_date' ? (
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-circle-slate mb-1">
+                  <span className="block text-[10px] font-bold text-circle-slate mb-1">
                     Tháng
-                  </label>
+                  </span>
                   <select
                     value={tempConfig.yearlyMonth}
                     onChange={(e) =>
                       setTempConfig((prev) => ({
                         ...prev,
-                        yearlyMonth: parseInt(e.target.value, 10),
+                        yearlyMonth: Number.parseInt(e.target.value, 10),
                       }))
                     }
                     className="w-full text-xs font-semibold rounded-xl border border-circle-hairline bg-white dark:bg-circle-dark-surface p-2 text-circle-charcoal dark:text-circle-dark-text"
@@ -393,15 +393,15 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-circle-slate mb-1">
+                  <span className="block text-[10px] font-bold text-circle-slate mb-1">
                     Ngày
-                  </label>
+                  </span>
                   <select
                     value={tempConfig.yearlyDay}
                     onChange={(e) =>
                       setTempConfig((prev) => ({
                         ...prev,
-                        yearlyDay: parseInt(e.target.value, 10),
+                        yearlyDay: Number.parseInt(e.target.value, 10),
                       }))
                     }
                     className="w-full text-xs font-semibold rounded-xl border border-circle-hairline bg-white dark:bg-circle-dark-surface p-2 text-circle-charcoal dark:text-circle-dark-text"
@@ -417,9 +417,9 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
             ) : (
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-circle-slate mb-1">
+                  <span className="block text-[10px] font-bold text-circle-slate mb-1">
                     Thứ tự
-                  </label>
+                  </span>
                   <select
                     value={tempConfig.yearlyNthOrder}
                     onChange={(e) =>
@@ -438,15 +438,15 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-circle-slate mb-1">
+                  <span className="block text-[10px] font-bold text-circle-slate mb-1">
                     Thứ
-                  </label>
+                  </span>
                   <select
                     value={tempConfig.yearlyNthWeekday}
                     onChange={(e) =>
                       setTempConfig((prev) => ({
                         ...prev,
-                        yearlyNthWeekday: parseInt(e.target.value, 10),
+                        yearlyNthWeekday: Number.parseInt(e.target.value, 10),
                       }))
                     }
                     className="w-full text-xs font-semibold rounded-xl border border-circle-hairline bg-white dark:bg-circle-dark-surface p-2 text-circle-charcoal dark:text-circle-dark-text"
@@ -461,15 +461,15 @@ export const CustomRecurrenceModal: React.FC<CustomRecurrenceModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-circle-slate mb-1">
+                  <span className="block text-[10px] font-bold text-circle-slate mb-1">
                     Tháng
-                  </label>
+                  </span>
                   <select
                     value={tempConfig.yearlyNthMonth}
                     onChange={(e) =>
                       setTempConfig((prev) => ({
                         ...prev,
-                        yearlyNthMonth: parseInt(e.target.value, 10),
+                        yearlyNthMonth: Number.parseInt(e.target.value, 10),
                       }))
                     }
                     className="w-full text-xs font-semibold rounded-xl border border-circle-hairline bg-white dark:bg-circle-dark-surface p-2 text-circle-charcoal dark:text-circle-dark-text"

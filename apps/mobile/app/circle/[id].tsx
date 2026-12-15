@@ -324,7 +324,7 @@ function CircleWorkspaceScreenContent() {
 
   useEffect(() => {
     if (openCall === 'audio' || openCall === 'video') {
-      handleStartCall(openCall);
+      void handleStartCall(openCall);
     }
   }, [openCall]);
 

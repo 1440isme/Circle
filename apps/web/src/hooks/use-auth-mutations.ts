@@ -156,7 +156,7 @@ export function useRevokeSessionMutation() {
   return useMutation({
     mutationFn: (sessionId: string) => revokeSessionApi(sessionId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
+      void queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
     },
   });
 }
@@ -167,7 +167,7 @@ export function useRevokeOtherSessionsMutation() {
   return useMutation({
     mutationFn: () => revokeOtherSessionsApi(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
+      void queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
     },
   });
 }
@@ -178,7 +178,7 @@ export function useChangePasswordMutation() {
   return useMutation({
     mutationFn: (payload: ChangePasswordPayload) => changePasswordApi(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
+      void queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
     },
   });
 }
@@ -195,8 +195,8 @@ export function useSetPasswordMutation() {
   return useMutation({
     mutationFn: (payload: SetPasswordPayload) => setPasswordApi(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
-      queryClient.invalidateQueries({ queryKey: AUTH_KEYS.me });
+      void queryClient.invalidateQueries({ queryKey: AUTH_KEYS.sessions });
+      void queryClient.invalidateQueries({ queryKey: AUTH_KEYS.me });
     },
   });
 }

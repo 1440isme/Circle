@@ -524,7 +524,7 @@ export function useCreateCircleMutation() {
       return res.data;
     },
     onSuccess: (newCircle) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
       if (newCircle) {
         setActiveCircle(newCircle);
       }
@@ -546,8 +546,8 @@ export function useUpdateCircleMutation(circleId: string) {
       return res.data;
     },
     onSuccess: (updatedCircle) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       if (updatedCircle) {
         setActiveCircle(updatedCircle);
       }
@@ -569,7 +569,7 @@ export function useJoinCircleMutation() {
       return res.data;
     },
     onSuccess: (joinedCircle) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
       if (joinedCircle && !joinedCircle.isPending) {
         setActiveCircle(joinedCircle);
         setJoinModalVisible(false);
@@ -722,9 +722,9 @@ export function useAddMembersMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
     },
   });
 }
@@ -743,9 +743,9 @@ export function useRemoveMemberMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
     },
   });
 }
@@ -771,9 +771,9 @@ export function useUpdateNicknameMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
     },
   });
 }
@@ -799,10 +799,10 @@ export function useReviewJoinRequestMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
     },
   });
 }
@@ -823,9 +823,9 @@ export function useTransferOwnershipMutation(circleId: string) {
       return res.data;
     },
     onSuccess: (updatedCircle) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       if (updatedCircle) {
         setActiveCircle(updatedCircle);
       }
@@ -846,7 +846,7 @@ export function useLeaveCircleMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
       setActiveCircle(null);
       setManageModalVisible(false);
     },
@@ -867,8 +867,8 @@ export function useDeleteCircleMutation(circleId: string | null) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
-      queryClient.invalidateQueries({ queryKey: ['circles'] });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: ['circles'] });
       setActiveCircle(null);
       setManageModalVisible(false);
     },
@@ -986,7 +986,7 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
     let isCancelled = false;
     let activeSocket: any = null;
 
-    joinMobileChannelRoom(channelId);
+    void joinMobileChannelRoom(channelId);
 
     const handleNewMessage = (newMsg: MessageEntity) => {
       if (newMsg.channelId !== channelId) return;
@@ -1109,18 +1109,18 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
     };
 
     const handlePin = () => {
-      queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId] });
-      queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId, 'pins'] });
+      void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId] });
+      void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId, 'pins'] });
     };
 
     const handleUnpin = () => {
-      queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId] });
-      queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId, 'pins'] });
+      void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId] });
+      void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId, 'pins'] });
     };
 
     const handleThemeUpdated = (payload: { circleId: string; themeColor: string }) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(payload.circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(payload.circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       const currentCircle = useCircleStore.getState().activeCircle;
       if (currentCircle && currentCircle.id === payload.circleId) {
         useCircleStore.getState().setActiveCircle({
@@ -1172,7 +1172,7 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
       updateRecallCache(queryClient, channelId, payload.messageId, circleId, payload.message?.deletedAt ?? undefined);
     };
 
-    getMobileSocket().then((socket) => {
+    void getMobileSocket().then((socket) => {
       if (!socket || isCancelled) return;
       activeSocket = socket;
       socket.on('chat:message', handleNewMessage);
@@ -1197,7 +1197,7 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
         activeSocket.off('chat:unpin', handleUnpin);
         activeSocket.off('circle:theme_updated', handleThemeUpdated);
       }
-      leaveMobileChannelRoom(channelId);
+      void leaveMobileChannelRoom(channelId);
     };
   }, [channelId, circleId, queryClient]);
 
@@ -1416,7 +1416,7 @@ export function useReactMessageMutation(channelId: string | null) {
           });
           return { ...old, messages: updated };
         });
-        queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId] });
+        void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId] });
       }
     },
   });
@@ -1448,7 +1448,7 @@ export function usePinMessageMutation(channelId: string | null) {
     },
     onSuccess: ({ messageId, isPinned }) => {
       if (channelId) {
-        queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId, 'pins'] });
+        void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', channelId, 'pins'] });
         queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
           ['messages', 'channel', channelId],
           (oldData) => {
@@ -1498,7 +1498,7 @@ export function useCreateMomentMutation() {
     mutationFn: momentApi.create,
     onSuccess: (moment, input) => {
       if (moment.processingStatus && moment.processingStatus !== 'READY') {
-        queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+        void queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
         return;
       }
       for (const circleId of input.circleIds) {
@@ -1508,7 +1508,7 @@ export function useCreateMomentMutation() {
           return { ...data, pages: [{ ...firstPage, items: [moment, ...firstPage.items] }, ...laterPages] };
         });
       }
-      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     },
   });
 }
@@ -1523,7 +1523,7 @@ export function useDeleteMomentMutation() {
       queryClient.setQueriesData<InfiniteData<MomentPage<MomentEntity>>>({ queryKey: MOMENT_KEYS.all }, (data) =>
         data && { ...data, pages: data.pages.map((page) => ({ ...page, items: page.items.filter(({ id }) => id !== momentId) })) },
       );
-      queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: MOMENT_KEYS.all });
     },
   });
 }
@@ -1543,7 +1543,7 @@ export function useMobileChannelTyping(channelId: string | null) {
     let attachedSocket: Awaited<ReturnType<typeof getMobileSocket>> = null;
     let attachedHandler: ((data: any) => void) | null = null;
 
-    getMobileSocket().then((socket) => {
+    void getMobileSocket().then((socket) => {
       if (!socket || unsubscribed) return;
 
       const handleUserTyping = (data: {
@@ -1602,7 +1602,7 @@ export function useMobileChannelTyping(channelId: string | null) {
   const reportTyping = useCallback(
     (isTyping: boolean, userName?: string) => {
       if (!channelId) return;
-      sendMobileTypingStatus(channelId, isTyping, userName);
+      void sendMobileTypingStatus(channelId, isTyping, userName);
 
       if (myTypingTimerRef.current) {
         clearTimeout(myTypingTimerRef.current);
@@ -1610,7 +1610,7 @@ export function useMobileChannelTyping(channelId: string | null) {
 
       if (isTyping) {
         myTypingTimerRef.current = setTimeout(() => {
-          sendMobileTypingStatus(channelId, false, userName);
+          void sendMobileTypingStatus(channelId, false, userName);
           myTypingTimerRef.current = null;
         }, 2500);
       }
@@ -1627,7 +1627,7 @@ export function useReplyMomentMutation() {
   return useMutation({
     mutationFn: momentApi.reply,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['messages'] });
+      void queryClient.invalidateQueries({ queryKey: ['messages'] });
     },
   });
 }
@@ -1668,21 +1668,21 @@ export function useCircleMembershipRealtime(options?: {
 
     const handleMembersUpdated = (payload: { circleId?: string; reason?: string }) => {
       if (!payload?.circleId) {
-        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+        void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
         return;
       }
       if (
         payload.reason === 'JOIN_REQUEST_CREATED' ||
         payload.reason === 'JOIN_REQUEST_REJECTED'
       ) {
-        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
+        void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
         return;
       }
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(payload.circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(payload.circleId) });
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(payload.circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(payload.circleId) });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       if (payload.reason === 'JOIN_REQUEST_APPROVED') {
-        queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
+        void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.joinRequests(payload.circleId) });
       }
     };
 
@@ -1691,7 +1691,7 @@ export function useCircleMembershipRealtime(options?: {
       reason?: 'REMOVED' | 'LEFT';
       circleName?: string;
     }) => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
       const store = useCircleStore.getState();
       if (!payload?.circleId) return;
 
@@ -1719,7 +1719,7 @@ export function useCircleMembershipRealtime(options?: {
     };
 
     const handleMembershipGranted = () => {
-      queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.all });
     };
 
     const detach = () => {

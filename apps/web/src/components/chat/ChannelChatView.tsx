@@ -277,7 +277,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
             pages: [{ messages: [], nextCursor: null }],
             pageParams: [undefined],
           }));
-          queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
+          void queryClient.invalidateQueries({ queryKey: CHAT_KEYS.messages(channelId) });
         }
       };
 
@@ -760,19 +760,25 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
               </button>
 
               {isHeaderMenuOpen && (
-                <div role="menu" className="absolute right-0 top-full mt-2 w-52 rounded-2xl bg-white/95 dark:bg-circle-dark-elevated/95 backdrop-blur-xl border border-circle-hairline dark:border-circle-dark-hairline p-1.5 shadow-xl z-40 animate-scaleUp">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsHeaderMenuOpen(false);
-                      setIsClearChatModalOpen(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl text-circle-danger hover:bg-circle-danger/10 transition-colors text-left"
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-circle-danger" />
-                    <span>{t.chat.clearChatAction}</span>
-                  </button>
-                </div>
+                <>
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                    className="fixed inset-0 z-20"
+                    onClick={() => setIsHeaderMenuOpen(false)}
+                  />
+                  <div role="menu" className="absolute right-0 top-full mt-2 w-52 rounded-2xl bg-white/95 dark:bg-circle-dark-elevated/95 backdrop-blur-xl border border-circle-hairline dark:border-circle-dark-hairline p-1.5 shadow-xl z-40 animate-scaleUp">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsHeaderMenuOpen(false);
+                        setIsClearChatModalOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl text-circle-danger hover:bg-circle-danger/10 transition-colors text-left"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-circle-danger" />
+                      <span>{t.chat.clearChatAction}</span>
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -809,7 +815,6 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.chat.searchPlaceholder}
-                autoFocus
                 className="w-full rounded-xl bg-circle-canvas dark:bg-circle-dark-canvas pl-9 pr-9 py-1.5 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate dark:placeholder:text-circle-dark-muted border border-circle-hairline dark:border-circle-dark-hairline focus:outline-none focus:ring-1 focus:ring-circle-primary"
               />
               {searchQuery && (

@@ -134,7 +134,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
     if (!socket || !circleId) return;
 
     const onPollUpdated = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
     };
 
     socket.on('circle:poll-created', onPollUpdated);
@@ -787,7 +787,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
 
       {/* Modal: Create / Edit Poll */}
       {isCreateModalOpen && (
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           onClick={(e) => e.target === e.currentTarget && !isSaving && handleCloseCreateModal()}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
         >
@@ -876,7 +876,6 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                     setQuestion(e.target.value);
                   }}
                   placeholder={`${t.collab.pollQuestionLabel} *`}
-                  autoFocus={!editEnded && !editingPoll?.contentLocked}
                   disabled={editEnded || editingPoll?.contentLocked}
                   required
                   className="w-full px-3.5 py-3 bg-transparent text-circle-charcoal dark:text-circle-dark-text text-sm font-medium placeholder:text-circle-slate/60 outline-none disabled:text-circle-slate dark:disabled:text-circle-dark-muted disabled:cursor-not-allowed"

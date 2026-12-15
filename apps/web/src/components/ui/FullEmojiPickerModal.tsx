@@ -47,7 +47,7 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
     : currentCategory.emojis;
 
   return createPortal(
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in"
     >

@@ -177,7 +177,7 @@ export function useCreateAlbumMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
     },
   });
 }
@@ -202,8 +202,8 @@ export function useUpdateAlbumMutation(circleId: string) {
       return res.data;
     },
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.albumDetail(circleId, variables.albumId),
       });
     },
@@ -223,7 +223,7 @@ export function useDeleteAlbumMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
     },
   });
 }
@@ -242,8 +242,8 @@ export function useAddPhotosMutation(circleId: string, albumId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.albumDetail(circleId, albumId),
       });
     },
@@ -263,9 +263,9 @@ export function useDeletePhotoMutation(circleId: string, albumId?: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.albums(circleId) });
       if (albumId) {
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: TOOLS_KEYS.albumDetail(circleId, albumId),
         });
       }
@@ -300,7 +300,7 @@ export function useCreateWheelMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
     },
   });
 }
@@ -318,7 +318,7 @@ export function useSpinWheelMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
     },
   });
 }
@@ -336,7 +336,7 @@ export function useDeleteWheelMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
     },
   });
 }
@@ -361,7 +361,7 @@ export function useUpdateWheelMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
     },
   });
 }
@@ -379,7 +379,7 @@ export function useSpinAllWheelsMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
     },
   });
 }
@@ -400,7 +400,7 @@ export function useDeleteAllWheelsMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
     },
   });
 }
@@ -433,7 +433,7 @@ export function useCreateWheelFolderMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
     },
   });
 }
@@ -451,8 +451,8 @@ export function useRestoreWheelFolderMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
     },
   });
 }
@@ -470,7 +470,7 @@ export function useDeleteWheelFolderMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
     },
   });
 }
@@ -489,7 +489,7 @@ export function useUpdateWheelFolderMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
     },
   });
 }
@@ -519,7 +519,7 @@ export function useCreateLiveWheelStageMutation(circleId: string) {
     },
     onSuccess: (data) => {
       queryClient.setQueryData(['tools', 'wheels', 'live-active', circleId], data);
-      queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
+      void queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
     },
   });
 }
@@ -570,7 +570,7 @@ export function useLiveRemoveResultMutation(circleId: string) {
     },
     onSuccess: (data) => {
       queryClient.setQueryData(['tools', 'wheels', 'live-active', circleId], data);
-      queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
+      void queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
     },
   });
 }
@@ -619,8 +619,8 @@ export function useCloseLiveWheelMutation(circleId: string) {
     },
     onSuccess: () => {
       queryClient.setQueryData(['tools', 'wheels', 'live-active', circleId], null);
-      queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
-      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
+      void queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
@@ -652,7 +652,7 @@ export function useLeaveLiveWheelMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', 'live-active', circleId] });
+      void queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', 'live-active', circleId] });
     },
   });
 }
@@ -814,8 +814,8 @@ export function useCreateCalendarEventMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
-      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
@@ -840,8 +840,8 @@ export function useUpdateCalendarEventMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
-      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
@@ -859,8 +859,8 @@ export function useCancelCalendarEventMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
-      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
@@ -878,8 +878,8 @@ export function useDeleteCalendarEventMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
-      queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
   });
 }
@@ -1038,8 +1038,8 @@ export function useRespondEventRsvpMutation(circleId: string) {
       }
     },
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.calendarEventDetail(circleId, variables.eventId),
       });
     },
@@ -1121,7 +1121,7 @@ export function useCreatePlanningSheetMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });
 }
@@ -1140,10 +1140,10 @@ export function useAddSheetColumnMutation(circleId: string, sheetId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId),
       });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });
 }
@@ -1162,10 +1162,10 @@ export function useAddSheetRowMutation(circleId: string, sheetId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId),
       });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });
 }
@@ -1221,7 +1221,7 @@ export function useUpdateSheetCellMutation(circleId: string, sheetId: string) {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: detailKey });
+      void queryClient.invalidateQueries({ queryKey: detailKey });
     },
   });
 }
@@ -1239,7 +1239,7 @@ export function useDeletePlanningSheetMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });
 }
@@ -1258,10 +1258,10 @@ export function useUpdatePlanningSheetMutation(circleId: string, sheetId: string
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId),
       });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });
 }
@@ -1286,10 +1286,10 @@ export function useUpdateSheetColumnMutation(circleId: string, sheetId: string) 
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId),
       });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });
 }
@@ -1308,8 +1308,8 @@ export function useReorderSheetColumnsMutation(circleId: string, sheetId: string
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId) });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });
 }
@@ -1327,10 +1327,10 @@ export function useDeleteSheetColumnMutation(circleId: string, sheetId: string) 
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId),
       });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });
 }
@@ -1348,10 +1348,10 @@ export function useDeleteSheetRowMutation(circleId: string, sheetId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.planningSheetDetail(circleId, sheetId),
       });
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.planningSheets(circleId) });
     },
   });
 }
@@ -1407,7 +1407,7 @@ export function useStartLiveLocationMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
     },
   });
 }
@@ -1426,7 +1426,7 @@ export function useUpdateLiveLocationMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
     },
   });
 }
@@ -1444,7 +1444,7 @@ export function useStopLiveLocationMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
     },
   });
 }
@@ -1477,7 +1477,7 @@ export function useSetMeetingPointMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.meetingPoint(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.meetingPoint(circleId) });
     },
   });
 }
@@ -1495,7 +1495,7 @@ export function useDeleteMeetingPointMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.meetingPoint(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.meetingPoint(circleId) });
     },
   });
 }
@@ -1546,7 +1546,7 @@ export function useCreatePollMutation(circleId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
     },
   });
 }
@@ -1563,7 +1563,7 @@ export function useUpdatePollMutation(circleId: string) {
     },
     onSuccess: (poll) => {
       queryClient.setQueryData(TOOLS_KEYS.pollDetail(circleId, poll.id), poll);
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
     },
   });
 }
@@ -1693,8 +1693,8 @@ export function useVotePollMutation(circleId: string) {
           old ? old.map((p) => (p.id === updatedPoll.id ? updatedPoll : p)) : old,
         );
       } else {
-        queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+        void queryClient.invalidateQueries({
           queryKey: TOOLS_KEYS.pollDetail(circleId, variables.pollId),
         });
       }
@@ -1743,8 +1743,8 @@ export function useClosePollMutation(circleId: string) {
       return res.data;
     },
     onSuccess: (_data, pollId) => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+      void queryClient.invalidateQueries({
         queryKey: TOOLS_KEYS.pollDetail(circleId, pollId),
       });
       queryClient.setQueriesData({ queryKey: ['chat', 'messages'] }, (oldData: any) => {
@@ -1794,7 +1794,7 @@ export function useDeletePollMutation(circleId: string) {
       const detailsKey = TOOLS_KEYS.pollDetail(circleId, pollId);
       await queryClient.cancelQueries({ queryKey: detailsKey, exact: true });
       queryClient.setQueryData(detailsKey, null);
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
     },
   });
 }

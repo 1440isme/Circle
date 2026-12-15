@@ -41,8 +41,8 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
     const handleStageClosed = (data?: any) => {
       if (!data || !data.circleId || data.circleId === circleId) {
         setIsSessionClosed(true);
-        queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
-        queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
+        void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
+        void queryClient.invalidateQueries({ queryKey: ['tools', 'wheels', circleId] });
       }
     };
 

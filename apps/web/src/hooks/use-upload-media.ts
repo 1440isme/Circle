@@ -19,7 +19,7 @@ function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read file'));
     reader.readAsDataURL(blob);
   });
 }
@@ -31,9 +31,9 @@ export function useUploadMedia() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000')
-    .replace(/\/api\/v1\/?$/, '')
-    .replace(/\/+$/, '');
+  const rawApiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/api\/v1\/?$/, '');
+  let apiUrl = rawApiUrl;
+  while (apiUrl.endsWith('/')) apiUrl = apiUrl.slice(0, -1);
 
   const uploadMedia = useCallback(
     async ({

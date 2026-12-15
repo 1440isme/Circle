@@ -84,7 +84,7 @@ export async function setJsonCache<T>(key: string, value: T): Promise<void> {
   }
   try {
     const file = new File(Paths.document, sanitizeCacheFileName(key));
-    file.write(serialized);
+    void file.write(serialized);
   } catch {
     memoryStore.set(key, serialized);
   }

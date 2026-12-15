@@ -284,7 +284,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
 
       setContent('');
       setIsComposeModalOpen(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err: any) {
       setFormError(err?.message || t.collab.sendNoteError);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -501,7 +501,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                 activeOpacity={0.6}
                 onPress={() => {
                   if (activeQuickReactionPostId) {
-                    handleToggleReaction(activeQuickReactionPostId, em);
+                    void handleToggleReaction(activeQuickReactionPostId, em);
                     setActiveQuickReactionPostId(null);
                   }
                 }}
@@ -644,7 +644,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
         onClose={() => setFullEmojiTargetPostId(null)}
         onSelectEmoji={(emoji) => {
           if (fullEmojiTargetPostId) {
-            handleToggleReaction(fullEmojiTargetPostId, emoji);
+            void handleToggleReaction(fullEmojiTargetPostId, emoji);
             setFullEmojiTargetPostId(null);
           }
         }}

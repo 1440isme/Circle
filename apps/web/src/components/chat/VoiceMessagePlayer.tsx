@@ -248,7 +248,7 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
   const showUnplayedDot = !isPreview && !isSenderMe && Boolean(messageId) && !hasPlayed;
 
   return (
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       className={`flex items-center gap-2.5 select-none ${
         compact ? 'min-w-[180px] flex-1' : 'min-w-[220px] max-w-[290px] py-0.5'
       }`}

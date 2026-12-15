@@ -119,8 +119,8 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
     useState<GlobalIncomingCallPayload | null>(null);
 
   useEffect(() => {
-    initAuth();
-    initTheme();
+    void initAuth();
+    void initTheme();
   }, [initAuth, initTheme]);
 
   // Initialize Push Notifications (NOT-03, NOT-04, NOT-09)
@@ -129,7 +129,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
     let cleanup: (() => void) | null = null;
     let cancelled = false;
 
-    initPushNotifications((data) => {
+    void initPushNotifications((data) => {
       if (cancelled) return;
       if (typeof data.notificationId === 'string') {
         void markNotificationAsReadApi(data.notificationId).catch(() => {});
@@ -174,7 +174,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
       });
     };
 
-    getMobileSocket().then((socket) => {
+    void getMobileSocket().then((socket) => {
       if (!socket || isCancelled) return;
       activeSocket = socket;
       socket.on('call:incoming', handleIncomingCall);
@@ -208,7 +208,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
       }
     }
 
-    evaluateBiometrics();
+    void evaluateBiometrics();
   }, [isAuthenticated, isLoading, hasCheckedBiometrics, t.auth.biometricPrompt]);
 
   useEffect(() => {

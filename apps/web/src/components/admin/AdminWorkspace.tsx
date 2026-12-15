@@ -337,7 +337,7 @@ function DirectoryView({ section }: { section: 'users' | 'circles' }) {
         { key: 'status', label: section === 'users' ? t.admin.status : t.admin.memberCount, render: (item) => 'email' in item ? <UserStatus item={item} /> : <span className="tabular-nums font-medium">{numberFormat.format(item._count.members)}</span> },
         ...(section === 'circles' ? [{ key: 'circleStatus', label: t.admin.status, render: (item: DirectoryUser | DirectoryCircle) => !('email' in item) ? <AdminBadge tone={item.deletedAt ? 'danger' : 'active'}>{item.deletedAt ? t.admin.archived : t.admin.active}</AdminBadge> : null }] : []),
         { key: 'createdAt', label: t.admin.createdAt, render: (item) => {
-          const parsed = item.createdAt ? Date.parse(item.createdAt) : NaN;
+          const parsed = item.createdAt ? Date.parse(item.createdAt) : Number.NaN;
           return Number.isFinite(parsed)
             ? <time className="whitespace-nowrap text-xs text-circle-slate dark:text-circle-dark-muted" dateTime={item.createdAt}>{dateFormat.format(parsed)}</time>
             : <span className="text-xs text-circle-slate dark:text-circle-dark-muted">—</span>;
@@ -425,7 +425,7 @@ export function AdminUserDetails({ id }: { id: string }) {
     }
   }
 
-  const createdTimestamp = details?.profile.createdAt ? Date.parse(details.profile.createdAt) : NaN;
+  const createdTimestamp = details?.profile.createdAt ? Date.parse(details.profile.createdAt) : Number.NaN;
 
   return (
     <>
@@ -518,7 +518,7 @@ export function AdminUserDetails({ id }: { id: string }) {
           {feedback?.type === 'error' && <p role="alert" className="text-sm text-circle-danger dark:text-circle-dark-danger">{feedback.text}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" disabled={busy} className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer" onClick={() => setActionMode(null)}>{t.common.cancel}</button>
-            <button disabled={busy || !keywordOk} className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 cursor-pointer">{t.common.confirm}</button>
+            <button type="submit" disabled={busy || !keywordOk} className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 cursor-pointer">{t.common.confirm}</button>
           </div>
         </form>}
         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -585,7 +585,7 @@ export function AdminCircleDetails({ id }: { id: string }) {
     try { await requestAdmin(`circles/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({archived,reason})});setConfirming(false);setReason('');setConfirmText('');setSuccessBanner(true);await queryClient.invalidateQueries({ queryKey: ['admin'] }); }
     catch(e){if(!redirectExpired(e,pathname))setError(true)}finally{setBusy(false)}
   }
-  const circleCreated = circle?.createdAt ? Date.parse(circle.createdAt) : NaN;
+  const circleCreated = circle?.createdAt ? Date.parse(circle.createdAt) : Number.NaN;
   return !circle ? <LoadState error={state.isError} retry={()=>{ void state.refetch(); }}/> : <AdminDetailLayout backHref="/admin/circles" backLabel={t.admin.circles} eyebrow={`@${circle.handle}`} title={circle.name} badges={<><AdminKindBadge>{circle.isPrivate?t.admin.privateCircle:t.admin.publicCircle}</AdminKindBadge><AdminBadge tone={circle.deletedAt?'danger':'active'}>{circle.deletedAt?t.admin.archived:t.admin.active}</AdminBadge></>} actions={<button type="button" className={`h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${circle.deletedAt ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal' : 'border border-circle-danger/30 bg-circle-danger/10 text-circle-danger hover:bg-circle-danger/20 dark:text-circle-dark-danger'}`} onClick={()=>{setConfirming(!confirming);setReason('');setConfirmText('');setSuccessBanner(false)}}>{circle.deletedAt?t.admin.restoreCircle:t.admin.archiveCircle}</button>}>
 
     {successBanner && (
@@ -598,7 +598,7 @@ export function AdminCircleDetails({ id }: { id: string }) {
       <AdminMetricCard label={t.admin.circleModerationCases} value={circle.moderationCases} href="/admin/moderation"/>
       <AdminMetricCard label={t.admin.createdAt} value={Number.isFinite(circleCreated) ? dateFormat.format(circleCreated) : '—'}/>
     </div>
-    {confirming&&<AdminSurface className="mt-5 p-5"><form className="grid gap-3" onSubmit={e=>{e.preventDefault();void setArchived(!circle.deletedAt)}}><label className="grid gap-2 text-sm">{t.admin.statusReason}<textarea required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} className={`py-2 ${control}`}/></label>{!circle.deletedAt&&<label className="grid gap-2 text-sm">{t.admin.confirmKeywordLabel.replace('{word}', t.admin.confirmWord)}<input type="text" required value={confirmText} onChange={e=>setConfirmText(e.target.value)} placeholder={t.admin.confirmWord} className={control}/></label>}{error&&<p role="alert" className="text-sm text-circle-danger dark:text-circle-dark-danger">{t.admin.statusError}</p>}<div className="flex justify-end gap-2"><button type="button" className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer" onClick={()=>setConfirming(false)}>{t.common.cancel}</button><button className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 cursor-pointer" disabled={busy||!reason.trim()||!keywordOk}>{t.common.confirm}</button></div></form></AdminSurface>}
+    {confirming&&<AdminSurface className="mt-5 p-5"><form className="grid gap-3" onSubmit={e=>{e.preventDefault();void setArchived(!circle.deletedAt)}}><label className="grid gap-2 text-sm">{t.admin.statusReason}<textarea required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} className={`py-2 ${control}`}/></label>{!circle.deletedAt&&<label className="grid gap-2 text-sm">{t.admin.confirmKeywordLabel.replace('{word}', t.admin.confirmWord)}<input type="text" required value={confirmText} onChange={e=>setConfirmText(e.target.value)} placeholder={t.admin.confirmWord} className={control}/></label>}{error&&<p role="alert" className="text-sm text-circle-danger dark:text-circle-dark-danger">{t.admin.statusError}</p>}<div className="flex justify-end gap-2"><button type="button" className="h-9 rounded-full border border-circle-hairline px-4 text-xs font-medium hover:bg-black/[0.04] dark:border-circle-dark-hairline dark:hover:bg-white/[0.06] cursor-pointer" onClick={()=>setConfirming(false)}>{t.common.cancel}</button><button type="submit" className="h-9 rounded-full bg-circle-primary hover:bg-circle-sage px-4 text-xs font-semibold text-circle-charcoal hover:text-circle-charcoal disabled:opacity-50 cursor-pointer" disabled={busy||!reason.trim()||!keywordOk}>{t.common.confirm}</button></div></form></AdminSurface>}
     <AdminSurface className="mt-5 overflow-hidden"><header className="border-b border-circle-hairline p-5 font-semibold dark:border-circle-dark-hairline">{t.admin.circleMembers}</header>{circle.members.length ? <ul className="divide-y divide-circle-hairline dark:divide-circle-dark-hairline">{circle.members.map(m=><li key={m.user.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div className="min-w-0"><Link className="font-medium hover:underline break-words" href={`/admin/users/${encodeURIComponent(m.user.id)}`}>{m.user.profile?.displayName||m.user.email}</Link><p className="text-xs text-circle-slate dark:text-circle-dark-muted break-all">{m.user.email}</p></div><AdminBadge>{m.role}</AdminBadge></li>)}</ul> : <p className="p-5 text-sm text-circle-slate dark:text-circle-dark-muted">{t.admin.empty}</p>}</AdminSurface>
   </AdminDetailLayout>;
 }

@@ -40,7 +40,7 @@ export const MobileDateTimePickerField: React.FC<MobileDateTimePickerFieldProps>
     : placeholder;
 
   const handlePress = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     if (Platform.OS === 'android') {
       setAndroidPendingDate(value ? new Date(value) : new Date());
       setAndroidStep('date');
@@ -74,7 +74,7 @@ export const MobileDateTimePickerField: React.FC<MobileDateTimePickerFieldProps>
     const base = androidPendingDate ? new Date(androidPendingDate) : new Date();
     base.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
     setAndroidPendingDate(null);
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     onChange(base);
   };
 

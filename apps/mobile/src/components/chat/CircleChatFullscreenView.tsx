@@ -613,7 +613,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     }
     const match = msg.content.match(/(?:https?:\/\/|www\.)[^\s<]+/i);
     if (!match?.[0]) return null;
-    const cleaned = match[0].replace(/[.,;:!?'"\]]+$/, '');
+    const cleaned = __stripEdgeChars(match[0], ".,;:!?'\"]");
     return cleaned.startsWith('http') ? cleaned : `https://${cleaned}`;
   }, [msg.deletedAt, msg.fileUrl, msg.content]);
 
@@ -650,7 +650,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     return parts.map((part, index) => {
       if (!part) return null;
       if (/^(?:https?:\/\/|www\.)/i.test(part)) {
-        const cleanUrl = part.replace(/[.,;:!?'"\]]+$/, '');
+        const cleanUrl = __stripEdgeChars(part, ".,;:!?'\"]");
         const trailing = part.slice(cleanUrl.length);
         const href = cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`;
         return (
@@ -1074,9 +1074,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 activeOpacity={0.7}
                 hitSlop={{ top: 6, bottom: 4, left: 6, right: 6 }}
                 onPress={() => {
-                  try {
-                    Haptics.selectionAsync();
-                  } catch {}
+                  void Haptics.selectionAsync().catch(() => {});
                   setShowOriginal((prev) => !prev);
                 }}
                 style={{
@@ -1117,9 +1115,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={() => {
-                try {
-                  Haptics.selectionAsync();
-                } catch {}
+                void Haptics.selectionAsync().catch(() => {});
                 setShowOriginal(false);
               }}
               style={[
@@ -1574,9 +1570,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => {
-                          try {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                          } catch {}
+                          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
                           onStartCall(callSummaryData?.callType === 'VIDEO' ? 'video' : 'audio');
                         }}
                         style={[
@@ -2046,7 +2040,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     setConfirmRecallId(null);
     setActiveActionMessage(msg);
     setActiveActionLayout({
-      pageY: typeof pageY === 'number' && !isNaN(pageY) ? pageY : 300,
+      pageY: typeof pageY === 'number' && !Number.isNaN(pageY) ? pageY : 300,
       isSenderMe: Boolean(isSenderMe),
     });
   }, []);
@@ -2082,7 +2076,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const initSoundSettings = useMobileSoundStore((s) => s.initSoundSettings);
 
   useEffect(() => {
-    initSoundSettings();
+    void initSoundSettings();
   }, [initSoundSettings]);
 
   useEffect(() => {
@@ -2092,8 +2086,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     });
     const unsubReconnect = subscribeSocketReconnect(() => {
       if (!isMounted || !currentChannelId) return;
-      queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
-      queryClient.invalidateQueries({ queryKey: ['messages', 'pinned', currentChannelId] });
+      void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
+      void queryClient.invalidateQueries({ queryKey: ['messages', 'pinned', currentChannelId] });
     });
 
     let sockRef: any = null;
@@ -2106,7 +2100,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             pageParams: [undefined],
           }),
         );
-        queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
+        void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
       }
     };
 
@@ -2142,14 +2136,14 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     };
 
     const handlePollStateChanged = () => {
-      queryClient.invalidateQueries({ queryKey: ['circle-polls', circleId] });
+      void queryClient.invalidateQueries({ queryKey: ['circle-polls', circleId] });
       if (currentChannelId) {
-        queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
+        void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
       }
     };
 
     const handleCalendarChanged = (payload: any) => {
-      queryClient.invalidateQueries({ queryKey: ['circle-calendar', circleId] });
+      void queryClient.invalidateQueries({ queryKey: ['circle-calendar', circleId] });
       if (currentChannelId && payload?.eventId && payload?.rsvps) {
         queryClient.setQueryData(['messages', 'channel', currentChannelId], (oldData: any) => {
           if (!oldData?.pages) return oldData;
@@ -2178,10 +2172,10 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     };
 
     const handleThemeUpdated = () => {
-      queryClient.invalidateQueries({ queryKey: ['circle', circleId] });
+      void queryClient.invalidateQueries({ queryKey: ['circle', circleId] });
     };
 
-    getMobileSocket().then((socket) => {
+    void getMobileSocket().then((socket) => {
       if (!isMounted || !socket) return;
       sockRef = socket;
       socket.on('chat:channel-cleared', handleChannelCleared);
@@ -2270,7 +2264,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           pageParams: [undefined],
         }),
       );
-      queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
+      void queryClient.invalidateQueries({ queryKey: ['messages', 'channel', currentChannelId] });
       showChatNotice(t.chat.clearChatSuccess, 'info');
     } catch (err: any) {
       setClearChatError(err?.message || t.chat.clearChatError);
@@ -2393,7 +2387,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   useEffect(() => {
     if (!currentChannelId || !circleId || messages.length === 0 || !user?.id) return;
 
-    (async () => {
+    void (async () => {
       try {
         const stored = await getStorageItem(`circle_${circleId}_read_receipts`);
         if (stored === 'false') return;
@@ -2408,7 +2402,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
       if (unreadMessages.length > 0) {
         const latestUnread = unreadMessages[unreadMessages.length - 1];
-        sendMobileMessageRead(currentChannelId, latestUnread.id);
+        void sendMobileMessageRead(currentChannelId, latestUnread.id);
 
         const currentReader = {
           userId: user.id,
@@ -2445,12 +2439,12 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const handleToggleTimestamp = useCallback((msgId: string) => {
     setActiveTimestampMessageId((prev) => (prev === msgId ? null : msgId));
     if (currentChannelId && circleId && user?.id) {
-      (async () => {
+      void (async () => {
         try {
           const stored = await getStorageItem(`circle_${circleId}_read_receipts`);
           if (stored === 'false') return;
         } catch {}
-        sendMobileMessageRead(currentChannelId, msgId);
+        void sendMobileMessageRead(currentChannelId, msgId);
       })();
     }
   }, [currentChannelId, circleId, user?.id]);
@@ -2907,7 +2901,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         content: `[LOCATION_PIN]:${JSON.stringify(payload)}`,
         type: MessageType.TEXT,
       });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showChatNotice(t.collab.locationSentSuccess, 'info');
     } catch (err: any) {
       showChatNotice(err?.message || t.chat.locationShareError, 'error');
@@ -3414,7 +3408,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       sendMessageMutation.mutate({
                         content: t.chat.helloMessage,
                         type: MessageType.TEXT,
@@ -3571,7 +3565,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     disabled={isLocatingChat}
                     onPress={() => {
                       setIsPlusMenuOpen(false);
-                      handleSendMobileLocation();
+                      void handleSendMobileLocation();
                     }}
                     style={{
                       flexDirection: 'row',
@@ -4350,7 +4344,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     </Text>
                   </TouchableOpacity>
 
-                  {circleId && !activeActionMessage.deletedAt &&
+                  {Boolean(circleId) && !activeActionMessage.deletedAt &&
                     activeActionMessage.memberId !== currentCircleMember?.id &&
                     activeActionMessage.sender?.userId !== user?.id && (
                       <TouchableOpacity accessibilityRole="button" style={styles.contextMenuItem} onPress={() => {
@@ -4610,7 +4604,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         colors={colors}
         t={t}
       />
-      {reportMessageId && circleId && <MobileReportDialog key={reportMessageId} target={{ kind: 'MESSAGE', circleId, targetId: reportMessageId }} onClose={() => setReportMessageId(undefined)} />}
+      {Boolean(reportMessageId && circleId) && <MobileReportDialog key={reportMessageId} target={{ kind: 'MESSAGE', circleId: circleId!, targetId: reportMessageId! }} onClose={() => setReportMessageId(undefined)} />}
       <MobileDeleteMessageModal
         visible={isDeleteModalOpen}
         onClose={() => {
@@ -6056,3 +6050,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 });
+
+function __stripEdgeChars(value: string, chars: string, leading = false): string {
+  let s = 0, e = value.length;
+  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
+  while (e > s && chars.includes(value.charAt(e - 1))) e--;
+  return value.slice(s, e);
+}

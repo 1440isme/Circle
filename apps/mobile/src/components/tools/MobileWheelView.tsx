@@ -248,7 +248,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
     if (opts.length >= 1) {
       autoSaveTimers.current[wheelId] = setTimeout(() => {
         delete autoSaveTimers.current[wheelId];
-        saveWheelChanges(wheelId, newText);
+        void saveWheelChanges(wheelId, newText);
       }, 900);
     }
   };
@@ -279,7 +279,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   }, [circleId, t.common.unknownError]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   // Auto-seed: Khởi tạo 1 vòng mặc định mẫu pastel ngay khi mở nếu Circle chưa có vòng nào (mở ra là quay ngay)
@@ -287,7 +287,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   useEffect(() => {
     if (!isLoading && wheels.length === 0 && !autoSeedRef.current) {
       autoSeedRef.current = true;
-      handleAddDefaultWheel();
+      void handleAddDefaultWheel();
     }
   }, [isLoading, wheels.length]);
 
@@ -340,7 +340,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         }));
 
         if (soundEnabled) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
 
         // Add to batch accumulator
@@ -490,7 +490,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
       },
     }));
 
-    saveWheelChanges(wheelId, updatedText);
+    void saveWheelChanges(wheelId, updatedText);
 
     if (combinedWinnersModal) {
       setCombinedWinnersModal((prev) => {
@@ -506,7 +506,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   // Sort results: toggle between alphabetical (A-Z) and reverse order
   const handleSortResults = () => {
     if (resultLines.length < 2) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const isSortedAZ = resultLines.every(
       (line, idx, arr) => idx === 0 || line.localeCompare(arr[idx - 1]!, 'vi') >= 0,
     );
@@ -529,7 +529,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         })),
       );
       setShareSuccess(true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setTimeout(() => setShareSuccess(false), 2500);
     } catch (err: any) {
       Alert.alert(t.common.unknownError, err?.message || t.common.unknownError);
@@ -550,7 +550,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
           text: t.common.delete,
           style: 'destructive',
           onPress: () => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
             setResultsText('');
           },
         },
@@ -581,7 +581,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         optionsText: text,
       },
     }));
-    saveWheelChanges(wheelId, text);
+    void saveWheelChanges(wheelId, text);
   };
 
   // Sort options A-Z
@@ -603,7 +603,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         optionsText: text,
       },
     }));
-    saveWheelChanges(wheelId, text);
+    void saveWheelChanges(wheelId, text);
   };
 
   // Save current options as initial baseline
@@ -665,7 +665,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
               optionsText: text,
             },
           }));
-          saveWheelChanges(wheelId, text);
+          void saveWheelChanges(wheelId, text);
           Alert.alert(t.luckyWheel.resetOptions, t.luckyWheel.resetSuccess);
         },
       },
@@ -893,7 +893,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={() => {
-            handleSpinSingle(wheel.id);
+            void handleSpinSingle(wheel.id);
           }}
           style={styles.cleanSmallWheelCard}
         >
@@ -1076,7 +1076,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                 <TouchableOpacity
                   activeOpacity={0.9}
                   onPress={() => {
-                    handleSpinSingle(wheels[0]!.id);
+                    void handleSpinSingle(wheels[0]!.id);
                   }}
                   style={styles.cleanWheelCard}
                 >
@@ -1325,7 +1325,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
                       setWheels((prev) =>
                         prev.map((w) => (w.id === activeWheel.id ? { ...w, title: val } : w)),
                       );
-                      saveWheelChanges(activeWheel.id, undefined, val);
+                      void saveWheelChanges(activeWheel.id, undefined, val);
                     }}
                     onFocus={() => {
                       setTimeout(() => {

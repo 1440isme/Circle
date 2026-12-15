@@ -113,10 +113,10 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     if (!socket || !circleId) return;
 
     const handleLocationUpdate = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.liveLocations(circleId) });
     };
     const handleMeetingPointUpdate = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.meetingPoint(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.meetingPoint(circleId) });
     };
 
     socket.on('circle:location-updated', handleLocationUpdate);
@@ -433,7 +433,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        startSharingWithCoords(pos.coords.latitude, pos.coords.longitude);
+        void startSharingWithCoords(pos.coords.latitude, pos.coords.longitude);
       },
       () => {
         setLocationError(t.collab.gpsDeniedMessage);
@@ -767,7 +767,6 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
                   onChange={(e) => setMeetingPointTitle(e.target.value)}
                   placeholder={getUiExt(locale).eGMainGateCentral}
                   required
-                  autoFocus
                   className="w-full px-3.5 py-2.5 rounded-xl border border-circle-hairline dark:border-circle-dark-border bg-white dark:bg-circle-dark-bg text-circle-charcoal dark:text-circle-dark-text text-sm outline-none focus:border-circle-primary"
                 />
               </div>

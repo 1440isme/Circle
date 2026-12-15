@@ -189,7 +189,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        sendLocationPayload(pos.coords.latitude, pos.coords.longitude, t.collab.locationCardTitle);
+        void sendLocationPayload(pos.coords.latitude, pos.coords.longitude, t.collab.locationCardTitle);
       },
       () => {
         setIsLocating(false);
@@ -778,7 +778,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      void handleSend();
     }
   };
 

@@ -384,7 +384,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
       setPendingVoteStatus(status);
       setShowScopeModal(true);
     } else {
-      handleRsvp(status);
+      void handleRsvp(status);
     }
   };
 

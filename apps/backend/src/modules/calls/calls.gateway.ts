@@ -84,7 +84,7 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       );
 
       // Join socket to call room
-      client.join(`call:${result.callSession.id}`);
+      void client.join(`call:${result.callSession.id}`);
       this.socketCallSessions.get(client.id)?.add(result.callSession.id);
 
       // Broadcast incoming call event to all members in the circle room
@@ -159,7 +159,7 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       );
 
       // Join the socket room for this call session
-      client.join(`call:${data.callSessionId}`);
+      void client.join(`call:${data.callSessionId}`);
       this.socketCallSessions.get(client.id)?.add(data.callSessionId);
 
       // Notify existing participants in the call room
@@ -272,7 +272,7 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       );
 
       // Leave call room
-      client.leave(`call:${data.callSessionId}`);
+      void client.leave(`call:${data.callSessionId}`);
 
       // Notify remaining peers
       client.to(`call:${data.callSessionId}`).emit('call:participant-left', {

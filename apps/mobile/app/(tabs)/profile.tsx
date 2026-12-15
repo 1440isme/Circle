@@ -88,7 +88,7 @@ export default function ProfileTab() {
         setBiometricEnabled(enabled);
       }
     }
-    loadBiometrics();
+    void loadBiometrics();
   }, []);
 
   const handleToggleBiometric = async (value: boolean) => {

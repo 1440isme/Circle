@@ -353,11 +353,9 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           // Hiển thị Celebration Modal
           setCombinedWinnersModal(sortedBatch);
 
-          try {
-            if (soundEnabledRef.current) {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            }
-          } catch {}
+          if (soundEnabledRef.current) {
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          }
         }
       });
     },
@@ -394,7 +392,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
     if (!circleId) return;
     let cleanupSocket: (() => void) | undefined;
 
-    getSocket().then((socket) => {
+    void getSocket().then((socket) => {
       if (!socket) return;
 
       const handleStageCreated = (incoming: LiveWheelSession) => {
@@ -773,7 +771,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   ) => {
     if (!canEdit) return;
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       const updated = await liveRemoveResultApi(circleId, { wheelId, optionLabel, removeAll });
       if (updated) {
         setSession(updated);
@@ -884,9 +882,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       if (updated) {
         setSession(updated);
       }
-      try {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch {}
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     } catch (err: any) {
       Alert.alert(
         t.common.error,
@@ -900,9 +896,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   // 10. Đổi cài đặt: Bật/Tắt âm thanh
   const handleToggleSound = () => {
     setSoundEnabled((prev) => !prev);
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {}
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   };
 
   // 11. Đóng phòng quay hoàn toàn (Host xác nhận)
@@ -1188,7 +1182,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
   const handleSortResults = () => {
     if (resultLines.length < 2) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const isSortedAZ = resultLines.every(
       (line, idx, arr) => idx === 0 || line.localeCompare(arr[idx - 1]!, 'vi') >= 0,
     );

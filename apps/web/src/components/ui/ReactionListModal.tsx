@@ -141,7 +141,7 @@ export const ReactionListModal: React.FC<ReactionListModalProps> = ({
   const headerTitle = title || t.chat?.reactorsListTitle || 'Người thả cảm xúc';
 
   const dialog = (
-    <div
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => {
         if (memberItems) e.stopPropagation();
         if (e.target === e.currentTarget) onClose();
