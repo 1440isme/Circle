@@ -1759,7 +1759,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                     </div>
                                   ) : isEditing ? (
                                     /* Inline Text / Currency Edit with Auto-save on blur / debounced change */
-                                    <div className="min-h-[28px]" onClick={(e) => e.stopPropagation()}>
+                                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} className="min-h-[28px]" onClick={(e) => e.stopPropagation()}>
                                       {colType === 'currency' ? (
                                         <input
                                           type="number"

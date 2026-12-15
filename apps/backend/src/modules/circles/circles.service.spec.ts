@@ -1403,5 +1403,16 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       expect(summary.data.circles[0]!.upcomingEvents).toHaveLength(1);
       expect(summary.data.circles[0]!.activePolls).toHaveLength(1);
     });
+
+    it('returns empty circles with totalUnreadCount when user has no circles', async () => {
+      const emptyPrisma: any = {
+        circle: { findMany: jest.fn().mockResolvedValue([]) },
+        notification: { count: jest.fn().mockResolvedValue(3) },
+      };
+      const emptyService = new CirclesService(emptyPrisma, mockRedis as any, mockModeration as any);
+      mockRedis.get.mockResolvedValueOnce(null);
+      const summary = await emptyService.getHomeSummary('user-empty');
+      expect(summary.data).toEqual({ circles: [], totalUnreadCount: 3 });
+    });
   });
 });

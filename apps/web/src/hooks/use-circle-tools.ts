@@ -1580,7 +1580,7 @@ export function useAddPollOptionMutation(circleId: string) {
     },
     onSuccess: (poll) => {
       queryClient.setQueryData(TOOLS_KEYS.pollDetail(circleId, poll.id), poll);
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.polls(circleId) });
     },
   });
 }

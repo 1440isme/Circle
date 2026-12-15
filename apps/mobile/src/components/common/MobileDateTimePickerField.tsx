@@ -80,7 +80,7 @@ export const MobileDateTimePickerField: React.FC<MobileDateTimePickerFieldProps>
 
   const handleIosChange = (event: DateTimePickerEvent, selected?: Date) => {
     if (event.type === 'set' && selected) {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       onChange(selected);
     }
   };

@@ -401,7 +401,6 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                 }}
                 maxLength={200}
                 placeholder={t.collab.pollNewOptionPlaceholder}
-                autoFocus
                 className={`min-w-0 flex-1 h-9 rounded-xl border px-3 text-xs focus:outline-none focus:ring-1 ${
                   isSenderMe
                     ? 'border-white/30 bg-white/15 text-current placeholder:text-current/60 focus:ring-white/50'

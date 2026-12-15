@@ -108,7 +108,7 @@ export const PresenceRail: React.FC = () => {
     };
 
     const handleCalendarUpdate = () => {
-      queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.upcomingCalendar(activeCircle.id) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.upcomingCalendar(activeCircle.id) });
     };
 
     socket.on('circle:poll-created', handlePollUpdate);

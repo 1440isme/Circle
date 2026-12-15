@@ -17,6 +17,7 @@ import {
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 import { MobileReminderPickerPopup } from '../tools/MobileReminderPickerPopup';
 import { MobileRepeatPickerPopup } from '../tools/MobileRepeatPickerPopup';
+import { appleCalendarModalStyles } from '../tools/apple-calendar-modal.styles';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
@@ -222,7 +223,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
   const togglePickerTarget = (target: 'start_date' | 'start_time' | 'end_date' | 'end_time') => {
     Keyboard.dismiss();
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
 
     if (activePickerTarget === target) {
       setActivePickerTarget(null);
@@ -241,12 +242,12 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   };
 
   const handlePickerPrev = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setPickerMonthDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
   };
 
   const handlePickerNext = () => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setPickerMonthDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
   };
 
@@ -355,7 +356,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
       let reminderIso: string | undefined = undefined;
       if (reminderMinutes && reminderMinutes !== 'none') {
-        const mins = parseInt(reminderMinutes, 10);
+        const mins = Number.parseInt(reminderMinutes, 10);
         reminderIso = new Date(start.getTime() - mins * 60 * 1000).toISOString();
       }
 
@@ -370,7 +371,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
         isAllDay,
       });
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onEventCreated?.(created);
       onClose();
     } catch (err: any) {
@@ -395,7 +396,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
         setActivePickerTarget(null);
       }
       if (event.type === 'set' && selected) {
-        Haptics.selectionAsync();
+        void Haptics.selectionAsync();
         if (isStart) {
           setStartDate(selected);
           if (endDate.getTime() < selected.getTime()) {
@@ -453,7 +454,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
         setActivePickerTarget(null);
       }
       if (event.type === 'set' && selected) {
-        Haptics.selectionAsync();
+        void Haptics.selectionAsync();
         if (isStart) {
           setStartHour(selected.getHours());
           setStartMinute(selected.getMinutes());
@@ -506,7 +507,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
         setIsEndRepeatPickerOpen(false);
       }
       if (event.type === 'set' && selected) {
-        Haptics.selectionAsync();
+        void Haptics.selectionAsync();
         setRecurrenceConfig((prev) => ({
           ...prev,
           endType: 'on_date',
@@ -632,7 +633,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               <TouchableOpacity
                 key={opt.type}
                 onPress={() => {
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                   setCalendarType(opt.type);
                   setFormError(null);
                   if (opt.type === CalendarEventType.ANNIVERSARY) {
@@ -737,7 +738,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                     locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
                     onChange={(event, selected) => {
                       if (event.type === 'set' && selected) {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setStartDate(selected);
                         if (endDate.getTime() < selected.getTime()) {
                           setEndDate(selected);
@@ -759,7 +760,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                       locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
                       onChange={(event, selected) => {
                         if (event.type === 'set' && selected) {
-                          Haptics.selectionAsync();
+                          void Haptics.selectionAsync();
                           setStartHour(selected.getHours());
                           setStartMinute(selected.getMinutes());
                         }
@@ -845,7 +846,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                     locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
                     onChange={(event, selected) => {
                       if (event.type === 'set' && selected) {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setEndDate(selected);
                       }
                     }}
@@ -864,7 +865,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                       locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
                       onChange={(event, selected) => {
                         if (event.type === 'set' && selected) {
-                          Haptics.selectionAsync();
+                          void Haptics.selectionAsync();
                           setEndHour(selected.getHours());
                           setEndMinute(selected.getMinutes());
                         }
@@ -943,7 +944,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
             onPress={() => {
               dismissKeyboardAndPickers();
               setIsRepeatModalOpen(true);
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
             }}
             activeOpacity={0.7}
           >
@@ -994,7 +995,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                       locale={locale === 'vi' ? 'vi-VN' : 'en-US'}
                       onChange={(event, selected) => {
                         if (event.type === 'set' && selected) {
-                          Haptics.selectionAsync();
+                          void Haptics.selectionAsync();
                           setRecurrenceConfig((prev) => ({
                             ...prev,
                             endType: 'on_date',
@@ -1014,7 +1015,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                         ],
                       ]}
                       onPress={() => {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         if (Platform.OS === 'ios') {
                           setRecurrenceConfig((prev) => ({
                             ...prev,
@@ -1049,7 +1050,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                     <TouchableOpacity
                       style={{ padding: 4 }}
                       onPress={() => {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setRecurrenceConfig((prev) => ({
                           ...prev,
                           endType: 'never',
@@ -1076,7 +1077,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
             onPress={() => {
               dismissKeyboardAndPickers();
               setIsReminderModalOpen(true);
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
             }}
             activeOpacity={0.7}
           >
@@ -1218,7 +1219,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
               <TouchableOpacity
                 onPress={() => {
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                   setRecurrenceConfig({
                     ...customRecConfig,
                     isCustom: true,
@@ -1257,7 +1258,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                           ],
                         ]}
                         onPress={() => {
-                          Haptics.selectionAsync();
+                          void Haptics.selectionAsync();
                           setCustomRecConfig((prev) => ({ ...prev, frequency: f }));
                         }}
                       >
@@ -1317,7 +1318,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                         { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                       ]}
                       onPress={() => {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setCustomRecConfig((prev) => ({
                           ...prev,
                           interval: Math.max(1, (prev.interval || 1) - 1),
@@ -1335,7 +1336,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                         { backgroundColor: isDark ? colors.canvas : MOBILE_PALETTE.borderIos, borderColor: colors.hairline },
                       ]}
                       onPress={() => {
-                        Haptics.selectionAsync();
+                        void Haptics.selectionAsync();
                         setCustomRecConfig((prev) => ({
                           ...prev,
                           interval: (prev.interval || 1) + 1,
@@ -1382,7 +1383,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                               isPicked && { backgroundColor: colors.primary, borderColor: colors.primary },
                             ]}
                             onPress={() => {
-                              Haptics.selectionAsync();
+                              void Haptics.selectionAsync();
                               const current = customRecConfig.weeklyDays || [];
                               const next = current.includes(num)
                                 ? current.filter((x) => x !== num)
@@ -1456,78 +1457,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  appleNavBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: MOBILE_PALETTE.white,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: MOBILE_PALETTE.token_C6C6C8,
-  },
-  appleNavBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-    minWidth: 44,
-  },
-  appleNavTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: MOBILE_PALETTE.black,
-    textAlign: 'center',
-  },
-  appleCancelText: {
-    fontSize: 16,
-    color: CircleColors.light.primary,
-    fontWeight: '400',
-  },
-  appleAddText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: CircleColors.light.primary,
-    textAlign: 'right',
-  },
-  appleScrollView: {
-    padding: 16,
-    paddingBottom: 36,
-  },
-  appleGroupCard: {
-    backgroundColor: MOBILE_PALETTE.white,
-    borderRadius: 12,
-    marginBottom: 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  appleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 48,
-  },
-  appleRowLabel: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: MOBILE_PALETTE.black,
-  },
-  appleRowValue: {
-    fontSize: 15,
-    color: MOBILE_PALETTE.textIosMuted,
-    fontWeight: '400',
-  },
-  hairlineDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: MOBILE_PALETTE.borderIos,
-    marginLeft: 16,
-  },
+  ...appleCalendarModalStyles,
   appleTitleInput: {
     fontSize: 16,
     color: MOBILE_PALETTE.black,

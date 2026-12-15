@@ -808,7 +808,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
         if (Array.isArray(incoming.resultsHistory)) {
           setResultsText(incoming.resultsHistory.join('\n'));
         }
-        queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
 
         // Đồng bộ loại bỏ kết quả khỏi Celebration Modal của tất cả mọi người trong phòng
         setCombinedResultsModal((prev) => {
@@ -894,7 +894,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
     const handleWheelsUpdated = (data: { circleId?: string }) => {
       if (data?.circleId === circleId) {
-        queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
       }
     };
 

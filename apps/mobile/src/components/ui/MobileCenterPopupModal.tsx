@@ -155,7 +155,7 @@ export const MobileCenterPopupModal: React.FC<MobileCenterPopupModalProps> = ({
                   disabled={opt.disabled}
                   activeOpacity={0.75}
                   onPress={() => {
-                    Haptics.selectionAsync();
+                    void Haptics.selectionAsync();
                     opt.onPress();
                   }}
                   style={[
@@ -212,7 +212,7 @@ export const MobileCenterPopupModal: React.FC<MobileCenterPopupModalProps> = ({
                 key={item.id}
                 activeOpacity={0.65}
                 onPress={() => {
-                  Haptics.selectionAsync();
+                  void Haptics.selectionAsync();
                   item.onPress();
                 }}
                 style={[

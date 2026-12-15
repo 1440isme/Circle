@@ -74,16 +74,17 @@ function cleanLocationText(loc?: string | null, locale: 'vi' | 'en' = 'vi'): str
   if (!loc) return '';
   const cleaned = loc
     .replace(/https?:\/\/[^\s]+/g, '')
-    .trim()
-    .replace(/\s*[-–—:]+\s*$/g, '')
     .trim();
-  if (!cleaned) {
+  let end = cleaned.length;
+  while (end > 0 && '-–—: \t\r\n'.includes(cleaned.charAt(end - 1))) end--;
+  const trimmed = cleaned.slice(0, end).trim();
+  if (!trimmed) {
     if (/meet\.google\.com/i.test(loc)) return 'Google Meet';
     if (/zoom\.us/i.test(loc)) return 'Zoom Meeting';
     if (/maps/i.test(loc)) return getUiExt(locale).mapLocation;
     return getUiExt(locale).viewLink;
   }
-  return cleaned;
+  return trimmed;
 }
 
 function formatEventRange(

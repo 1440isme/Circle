@@ -2276,11 +2276,11 @@ export const CircleManagementModal: React.FC = () => {
       isLoading={clearChatMutation.isPending}
     />
     {viewingMember && (
-      <div
+      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
         className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
         onClick={() => setViewingMember(null)}
       >
-        <div
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           className="relative w-full max-w-sm rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline p-6 shadow-xl flex flex-col items-center text-center gap-3"
           onClick={(e) => e.stopPropagation()}
         >
@@ -2380,7 +2380,7 @@ export const CircleManagementModal: React.FC = () => {
               <MoreVertical className="h-5 w-5" />
             </button>
             {previewCircleMenuOpen && (
-              <div
+              <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                 onClick={(e) => e.stopPropagation()}
                 className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl backdrop-blur-2xl py-1.5 z-40 flex flex-col text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text animate-in fade-in zoom-in-95 duration-150"
               >

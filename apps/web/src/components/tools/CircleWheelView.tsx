@@ -617,8 +617,8 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
 
     const handleWheelsUpdated = (data: any) => {
       if (data?.circleId === circleId) {
-        queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
-        queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
+        void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
       }
     };
 

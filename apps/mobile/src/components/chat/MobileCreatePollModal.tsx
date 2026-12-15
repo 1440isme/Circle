@@ -84,7 +84,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   const lockedOptionCount = contentLocked && editingPoll ? editingPoll.poll.options.length : 0;
 
   const handleApplyQuickTemplate = (tpl: { question: string; options: string[] }, idx: number) => {
-    Haptics.selectionAsync();
+    void Haptics.selectionAsync();
     setFormError(null);
     if (selectedTemplateIndex === idx) {
       setSelectedTemplateIndex(null);
@@ -104,7 +104,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
 
   const handleAddOption = () => {
     if (options.length < MAX_POLL_OPTIONS) {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       setFormError(null);
       setOptions([...options, '']);
     }
@@ -113,14 +113,14 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
   const handleRemoveOption = (index: number) => {
     if (contentLocked) {
       if (index >= lockedOptionCount) {
-        Haptics.selectionAsync();
+        void Haptics.selectionAsync();
         setFormError(null);
         setOptions(options.filter((_, i) => i !== index));
       }
       return;
     }
     if (options.length > 2) {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       setFormError(null);
       setOptions(options.filter((_, i) => i !== index));
     }
@@ -189,7 +189,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
           return;
         }
         const updated = await updatePollApi(circleId, editingPoll.poll.id, input);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         onPollUpdated?.(updated);
         onClose();
       } else {
@@ -201,7 +201,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
           isAnonymous,
         });
 
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         await onPollCreated?.(created);
         setQuestion('');
         setOptions(['', '']);
@@ -387,7 +387,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
             value={isMultipleChoice}
             disabled={editEnded || contentLocked}
             onValueChange={(val) => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               setIsMultipleChoice(val);
             }}
             trackColor={{ false: colors.wash, true: colors.primary }}
@@ -415,7 +415,7 @@ export const MobileCreatePollModal: React.FC<MobileCreatePollModalProps> = ({
             value={isAnonymous}
             disabled={Boolean(editingPoll)}
             onValueChange={(val) => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               setIsAnonymous(val);
             }}
             trackColor={{ false: colors.wash, true: colors.primary }}

@@ -275,14 +275,14 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     try {
       setNotice(null);
       setIsAddingPending(true);
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       const updated = await addPollOptionApi(circleId, pollId, { optionText: trimmed });
       setPoll(updated);
       setNewOptionText('');
       setIsAddingOption(false);
     } catch (err: any) {
       setNotice(err?.message || t.collab.pollUpdateError);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsAddingPending(false);
     }

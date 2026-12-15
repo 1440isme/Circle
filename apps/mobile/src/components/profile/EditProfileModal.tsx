@@ -88,7 +88,7 @@ export function EditProfileModal({ visible, onClose }: EditProfileModalProps) {
       setIsDobPickerOpen(false);
     }
     if (event.type === 'set' && selectedDate) {
-      Haptics.selectionAsync();
+      void Haptics.selectionAsync();
       setDateOfBirth(formatDobDmy(selectedDate));
       if (formError) setFormError(null);
     }
@@ -305,7 +305,7 @@ export function EditProfileModal({ visible, onClose }: EditProfileModalProps) {
                 {dateOfBirth.length > 0 && (
                   <TouchableOpacity
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       setDateOfBirth('');
                     }}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -330,7 +330,7 @@ export function EditProfileModal({ visible, onClose }: EditProfileModalProps) {
                 ) : (
                   <TouchableOpacity
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       setIsDobPickerOpen((prev) => !prev);
                     }}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

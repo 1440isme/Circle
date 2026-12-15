@@ -240,7 +240,7 @@ export default function ProfileTab() {
               activeOpacity={0.85}
               onPress={() => {
                 if (avatarUrl) setPreviewAvatarVisible(true);
-                else handleOpenAvatar();
+                else void handleOpenAvatar();
               }}
             >
               <Avatar

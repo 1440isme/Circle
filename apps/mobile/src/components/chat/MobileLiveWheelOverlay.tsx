@@ -799,7 +799,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   const handleClearLiveResults = async () => {
     if (!canEdit || isSpinning || resultLinesCount === 0) return;
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       const updated = await clearLiveWheelResultsApi(circleId);
       if (updated) {
         setSession(updated);

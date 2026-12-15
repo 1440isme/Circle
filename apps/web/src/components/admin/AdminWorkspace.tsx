@@ -555,7 +555,7 @@ export function AdminUserDetails({ id }: { id: string }) {
           <AdminSurface className="p-4 sm:p-5">
             <h2 className="mb-3 flex items-center gap-2 font-semibold"><ShieldCheck size={16} aria-hidden="true" />{t.admin.history}</h2>
             {details.history.length ? <ul className="divide-y divide-circle-hairline text-sm dark:divide-circle-dark-hairline">{details.history.map((entry) => {
-              const entryTs = entry.createdAt ? Date.parse(entry.createdAt) : NaN;
+              const entryTs = entry.createdAt ? Date.parse(entry.createdAt) : Number.NaN;
               return <li key={entry.id} className="py-3"><p className="font-medium">{entry.suspended ? t.admin.suspended : t.admin.accountRestored}</p><p className="break-words">{entry.reason}</p><p className="mt-1 break-all text-xs text-circle-slate dark:text-circle-dark-muted">{Number.isFinite(entryTs) ? dateTimeFormat.format(entryTs) : '—'} · {entry.actorId}</p></li>;
             })}</ul> : <p className="text-sm text-circle-slate dark:text-circle-dark-muted">{t.admin.empty}</p>}
           </AdminSurface>

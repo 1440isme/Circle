@@ -1338,7 +1338,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
             const activeSelection = draftVotes !== null ? ballot : myVotes;
 
             const toggleOption = (optId: string) => {
-              Haptics.selectionAsync();
+              void Haptics.selectionAsync();
               const base = draftVotes !== null ? ballot : myVotes;
               const next = (poll as any).isMultipleChoice
                 ? base.includes(optId)

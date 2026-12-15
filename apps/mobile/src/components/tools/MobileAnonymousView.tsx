@@ -265,7 +265,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
     if (isSubmitting) return;
     if (!content.trim()) {
       setFormError(t.collab.anonymousContentRequired || getUiExt(locale).pleaseEnterYourMessage);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
@@ -287,7 +287,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err: any) {
       setFormError(err?.message || t.collab.sendNoteError);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsSubmitting(false);
     }
@@ -585,7 +585,7 @@ export const MobileAnonymousView: React.FC<MobileAnonymousViewProps> = ({ circle
                       },
                     ]}
                     onPress={() => {
-                      Haptics.selectionAsync();
+                      void Haptics.selectionAsync();
                       setSelectedTheme(id);
                     }}
                   >

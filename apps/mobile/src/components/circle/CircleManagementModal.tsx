@@ -1135,7 +1135,7 @@ export function CircleManagementModal() {
                       if (circle.avatarUrl) {
                         setPreviewCircleAvatarVisible(true);
                       } else {
-                        pickAvatar();
+                        void pickAvatar();
                       }
                     }}
                     accessibilityRole="button"

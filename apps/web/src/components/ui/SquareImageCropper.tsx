@@ -231,7 +231,7 @@ export const SquareImageCropper: React.FC<SquareImageCropperProps> = ({
           max={3}
           step={0.01}
           value={zoom}
-          onChange={(e) => handleZoomChange(parseFloat(e.target.value))}
+          onChange={(e) => handleZoomChange(Number.parseFloat(e.target.value))}
           aria-label={t.auth.cropAvatarTitle}
           className="h-1.5 w-full cursor-pointer accent-circle-charcoal dark:accent-circle-primary"
         />
