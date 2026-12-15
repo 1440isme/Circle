@@ -254,6 +254,15 @@ describe('CircleTools domain services', () => {
 
       (prisma as any).sheetRow.findFirst.mockResolvedValueOnce(null);
       await expect(service.deleteSheetRow('circle-1', 'sheet-1', 'missing', 'user-1')).rejects.toThrow(NotFoundException);
+
+      // getPlanningSheets + updateSheetColumn
+      (prisma as any).planningSheet.findMany = jest.fn().mockResolvedValue([{ id: 'sheet-1', title: 'Trip Plan' }]);
+      const list = await service.getPlanningSheets('circle-1', 'user-1');
+      expect(list).toHaveLength(1);
+
+      (prisma as any).sheetColumn.findFirst = jest.fn().mockResolvedValue({ id: 'col-1', sheetId: 'sheet-1' });
+      (prisma as any).sheetColumn.update = jest.fn().mockResolvedValue({});
+      await service.updateSheetColumn('circle-1', 'sheet-1', 'col-1', 'user-1', { columnTitle: 'Budget' });
     });
   });
 
@@ -433,6 +442,16 @@ describe('CircleTools domain services', () => {
       const createdStage = await service.createLiveWheelStage('circle-1', 'user-1');
       expect(createdStage).toBeTruthy();
       expect((chatGateway as any).broadcastLiveWheelStageCreated).toHaveBeenCalled();
+
+      // Re-entering createLiveWheelStage when active session exists (hits syncActiveLiveWheelFromDb)
+      (prisma.circleMember.findUnique as any).mockResolvedValue(makeMember());
+      const syncedStage = await service.createLiveWheelStage('circle-1', 'user-1');
+      expect(syncedStage).toBeTruthy();
+
+      // Single-wheel liveSpinWheel
+      (chatGateway as any).broadcastLiveWheel = jest.fn();
+      const spun = await service.liveSpinWheel('circle-1', 'user-1', { isAll: false, wheelId: 'w-1' });
+      expect(spun.winningOption).toBeTruthy();
     });
   });
 
