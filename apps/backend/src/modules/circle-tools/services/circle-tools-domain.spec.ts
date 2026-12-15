@@ -351,6 +351,7 @@ describe('CircleTools domain services', () => {
       );
 
       await service.liveRemoveResult('circle-1', 'user-1', { wheelId: 'w-1', optionLabel: 'Bun' });
+      await service.liveClearResults('circle-1', 'user-1');
       support.activeLiveWheelSessions.set('circle-1', makeSession());
       const cleared = await service.liveRemoveResult('circle-1', 'user-1', { removeAll: true });
       expect(cleared.winningOption).toBeNull();
@@ -483,7 +484,10 @@ describe('CircleTools domain services', () => {
         .mockResolvedValue({ id: 'w-1', circleId: 'circle-1', createdById: 'member-1', title: 'Ăn gì?' });
       (prisma.decisionWheel as any).update = jest.fn().mockResolvedValue({ id: 'w-1', title: 'Trưa nay' });
       (prisma.decisionWheel as any).delete = jest.fn().mockResolvedValue({});
-      (prisma as any).wheelOption = { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) };
+      (prisma as any).wheelOption = {
+        deleteMany: jest.fn().mockResolvedValue({ count: 2 }),
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+      };
       (prisma as any).wheelFolder = {
         create: jest.fn().mockResolvedValue({ id: 'f-1', name: 'Food' }),
         findFirst: jest.fn().mockResolvedValue({ id: 'f-1', circleId: 'circle-1', createdById: 'member-1' }),
@@ -491,9 +495,14 @@ describe('CircleTools domain services', () => {
         delete: jest.fn().mockResolvedValue({}),
       };
 
-      const renamedWheel = await service.updateWheel('circle-1', 'w-1', 'user-1', { title: 'Trưa nay' });
+      const renamedWheel = await service.updateWheel('circle-1', 'w-1', 'user-1', {
+        title: 'Trưa nay',
+        options: [{ optionLabel: 'Cơm' }, { optionLabel: 'Bún' }],
+      });
       expect(renamedWheel.title).toBe('Trưa nay');
       expect(await service.deleteWheel('circle-1', 'w-1', 'user-1')).toEqual({ success: true });
+      (prisma.decisionWheel as any).findFirst.mockResolvedValueOnce(null);
+      expect(await service.deleteWheel('circle-1', 'missing', 'user-1')).toEqual({ success: true });
 
       const folder = await service.createWheelFolder('circle-1', 'user-1', { name: 'Food' });
       expect(folder.name).toBe('Food');
@@ -630,6 +639,37 @@ describe('CircleTools domain services', () => {
 
       const cancelled = await service.cancelCalendarEvent('circle-1', 'ev-1', 'user-1');
       expect(cancelled).toBeTruthy();
+
+      // Cover RSVP invalidation branches in updateCalendarEvent (time changed, stages changed, exceptions changed)
+      (prisma as any).calendarEventRsvp = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
+      await service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', {
+        startTime: new Date(Date.now() + 9000_000).toISOString(),
+      });
+      expect((prisma as any).calendarEventRsvp.deleteMany).toHaveBeenCalled();
+
+      // Stages changed (same startTime)
+      const stageDesc = `<!--RECURRENCE:${JSON.stringify({
+        frequency: 'weekly',
+        interval: 1,
+        stages: [{ id: 's1', startDate: '2099-01-01', frequency: 'weekly' }],
+      })}-->`;
+      (prisma.calendarEvent as any).update.mockResolvedValueOnce({ ...event, description: stageDesc });
+      await service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', { description: stageDesc });
+
+      // Exceptions changed (same startTime, same stages)
+      const exDesc1 = `<!--RECURRENCE:${JSON.stringify({
+        frequency: 'weekly',
+        interval: 1,
+        exceptions: {},
+      })}-->`;
+      const exDesc2 = `<!--RECURRENCE:${JSON.stringify({
+        frequency: 'weekly',
+        interval: 1,
+        exceptions: { '2099-05-01': { date: '2099-05-02', startTime: '10:00' } },
+      })}-->`;
+      (prisma.calendarEvent as any).findFirst.mockResolvedValueOnce({ ...event, description: exDesc1 });
+      (prisma.calendarEvent as any).update.mockResolvedValueOnce({ ...event, description: exDesc2 });
+      await service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', { description: exDesc2 });
     });
   });
 
