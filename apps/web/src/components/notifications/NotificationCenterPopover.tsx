@@ -24,7 +24,6 @@ import { CIRCLE_KEYS, type CircleListItem } from '@/hooks/use-circle-queries';
 import { useCircleStore } from '@/stores/circle.store';
 import { getSocket } from '@/lib/socket';
 import { useLanguageStore } from '@/stores/language.store';
-import { useThemeStore } from '@/stores/theme.store';
 
 interface NotificationCenterPopoverProps {
   isOpen: boolean;

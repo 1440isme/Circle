@@ -25,6 +25,13 @@ export interface ColorTokens {
   sheetBg: string;
   groupedCanvas: string;
   scrim: string;
+  overlayBackdrop: string;
+  shadow: string;
+  primarySoft: string;
+  successSoft: string;
+  warningSoft: string;
+  infoSoft: string;
+  dangerSoft: string;
 }
 
 export type UIStyle = 'flat' | 'glass';
@@ -140,6 +147,8 @@ type ColorTokenTuple = readonly [
   success: string, warning: string, info: string, accent: string,
   danger: string, glass: string, glassBorder: string, sheetBg: string,
   groupedCanvas: string, scrim: string,
+  overlayBackdrop: string, shadow: string, primarySoft: string, successSoft: string,
+  warningSoft: string, infoSoft: string, dangerSoft: string,
 ];
 
 function buildColorTokens(t: ColorTokenTuple): ColorTokens {
@@ -151,6 +160,8 @@ function buildColorTokens(t: ColorTokenTuple): ColorTokens {
     success: t[16], warning: t[17], info: t[18], accent: t[19],
     danger: t[20], glass: t[21], glassBorder: t[22], sheetBg: t[23],
     groupedCanvas: t[24], scrim: t[25],
+    overlayBackdrop: t[26], shadow: t[27], primarySoft: t[28], successSoft: t[29],
+    warningSoft: t[30], infoSoft: t[31], dangerSoft: t[32],
   };
 }
 
@@ -163,6 +174,8 @@ export const CircleColors: { light: ColorTokens; dark: ColorTokens } = {
     '#166534', '#854D0E', '#1D4ED8', '#10B981',
     '#B91C1C', 'rgba(255, 255, 255, 0.88)', 'rgba(227, 227, 232, 0.80)', 'rgba(255, 255, 255, 0.96)',
     '#F2F2F7', 'rgba(0, 0, 0, 0.45)',
+    'rgba(0, 0, 0, 0.50)', 'rgba(23, 23, 26, 0.08)', 'rgba(16, 185, 129, 0.10)', 'rgba(22, 101, 52, 0.10)',
+    'rgba(133, 77, 14, 0.10)', 'rgba(29, 78, 216, 0.10)', 'rgba(185, 28, 28, 0.10)',
   ]),
   dark: buildColorTokens([
     '#34D399', '#10B981', '#34D399', 'rgba(52, 211, 153, 0.12)',
@@ -172,6 +185,8 @@ export const CircleColors: { light: ColorTokens; dark: ColorTokens } = {
     '#4ADE80', '#FBBF24', '#60A5FA', '#34D399',
     '#F87171', 'rgba(22, 24, 28, 0.85)', 'rgba(255, 255, 255, 0.08)', 'rgba(22, 24, 28, 0.94)',
     '#0B0C0E', 'rgba(0, 0, 0, 0.45)',
+    'rgba(0, 0, 0, 0.65)', 'rgba(0, 0, 0, 0.35)', 'rgba(52, 211, 153, 0.14)', 'rgba(74, 222, 128, 0.12)',
+    'rgba(251, 191, 36, 0.12)', 'rgba(96, 165, 250, 0.12)', 'rgba(248, 113, 113, 0.12)',
   ]),
 };
 

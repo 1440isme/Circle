@@ -33,6 +33,7 @@ import {
 } from '@circle/shared';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../src/stores/theme.store';
+import { MOBILE_PALETTE, withAlpha } from '../../src/constants/theme';
 import { getGlassTheme } from '../../src/constants/glass-theme';
 import { useLanguageStore } from '../../src/stores/language.store';
 import { useAuthStore } from '../../src/stores/auth.store';
@@ -589,9 +590,7 @@ export default function HomeScreen() {
                       cardBg: colors.surface,
                       cardBorder: colors.hairline,
                       pillBg: activity.hasVoted
-                        ? isDark
-                          ? 'rgba(16, 185, 129, 0.16)'
-                          : 'rgba(16, 185, 129, 0.12)'
+                        ? withAlpha(colors.success, isDark ? 0.16 : 0.12)
                         : colors.wash,
                       accentColor: activity.hasVoted ? colors.success : colors.text,
                     };
@@ -660,23 +659,29 @@ export default function HomeScreen() {
                     const cardTheme =
                       activity.kind === 'call'
                         ? {
-                            cardBg: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(16, 185, 129, 0.08)',
-                            cardBorder: isDark ? 'rgba(16, 185, 129, 0.35)' : 'rgba(16, 185, 129, 0.28)',
-                            pillBg: isDark ? 'rgba(16, 185, 129, 0.22)' : 'rgba(16, 185, 129, 0.16)',
+                            cardBg: withAlpha(colors.success, isDark ? 0.12 : 0.08),
+                            cardBorder: withAlpha(colors.success, isDark ? 0.35 : 0.28),
+                            pillBg: withAlpha(colors.success, isDark ? 0.22 : 0.16),
                             accentColor: colors.success,
                           }
                         : activity.kind === 'location'
                         ? {
-                            cardBg: isDark ? 'rgba(14, 165, 233, 0.14)' : 'rgba(14, 165, 233, 0.08)',
-                            cardBorder: isDark ? 'rgba(56, 189, 248, 0.38)' : 'rgba(14, 165, 233, 0.28)',
-                            pillBg: isDark ? 'rgba(14, 165, 233, 0.24)' : 'rgba(14, 165, 233, 0.16)',
-                            accentColor: isDark ? '#7DD3FC' : '#0284C7',
+                            cardBg: withAlpha(MOBILE_PALETTE.info, isDark ? 0.14 : 0.08),
+                            cardBorder: withAlpha(
+                              isDark ? MOBILE_PALETTE.infoLight : MOBILE_PALETTE.info,
+                              isDark ? 0.38 : 0.28,
+                            ),
+                            pillBg: withAlpha(MOBILE_PALETTE.info, isDark ? 0.24 : 0.16),
+                            accentColor: isDark ? MOBILE_PALETTE.infoLight : MOBILE_PALETTE.infoDark,
                           }
                         : {
-                            cardBg: isDark ? 'rgba(139, 92, 246, 0.14)' : 'rgba(139, 92, 246, 0.08)',
-                            cardBorder: isDark ? 'rgba(167, 139, 250, 0.38)' : 'rgba(139, 92, 246, 0.28)',
-                            pillBg: isDark ? 'rgba(139, 92, 246, 0.24)' : 'rgba(139, 92, 246, 0.16)',
-                            accentColor: isDark ? '#C4B5FD' : '#7C3AED',
+                            cardBg: withAlpha(MOBILE_PALETTE.violet, isDark ? 0.14 : 0.08),
+                            cardBorder: withAlpha(
+                              isDark ? MOBILE_PALETTE.violetLight : MOBILE_PALETTE.violet,
+                              isDark ? 0.38 : 0.28,
+                            ),
+                            pillBg: withAlpha(MOBILE_PALETTE.violet, isDark ? 0.24 : 0.16),
+                            accentColor: isDark ? MOBILE_PALETTE.violetLight : MOBILE_PALETTE.violetDark,
                           };
                     return (
                       <TouchableOpacity

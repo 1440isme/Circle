@@ -33,7 +33,9 @@ function syncNativeAppearance(theme: AppTheme) {
   if (typeof Appearance.setColorScheme !== 'function') return;
   try {
     Appearance.setColorScheme((theme === 'system' ? 'auto' : theme) as any);
-  } catch {}
+  } catch (err) {
+    console.warn('Failed to sync native color scheme:', err);
+  }
 }
 
 export const useThemeStore = create<ThemeState>((set) => {
@@ -69,7 +71,9 @@ export const useThemeStore = create<ThemeState>((set) => {
             colors: CircleColors[resolved],
             messageTheme,
           });
-        } catch {}
+        } catch (err) {
+          console.warn('Failed to initialize theme from storage:', err);
+        }
       })().finally(() => {
         initThemePromise = null;
       });

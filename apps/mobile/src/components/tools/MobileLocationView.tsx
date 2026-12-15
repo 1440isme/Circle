@@ -224,7 +224,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     try {
       const data = await getMeetingPointApi(circleId);
       setMeetingPoint(data);
-    } catch {}
+    } catch (err) {
+      console.warn('Failed to load meeting point:', err);
+    }
   };
 
   useEffect(() => {
@@ -299,7 +301,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
             updateLiveLocationApi(circleId, { latitude: lat, longitude: lng }).catch(() => {});
           },
         );
-      } catch {}
+      } catch (err) {
+        console.warn('Location watch failed:', err);
+      }
     })();
 
     return () => {
@@ -457,7 +461,9 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
             })
             .catch(() => {});
         }
-      } catch {}
+      } catch (err) {
+        console.warn('Invalid map message:', err);
+      }
     },
     [locale, t.collab.dropMeetingPointHere],
   );

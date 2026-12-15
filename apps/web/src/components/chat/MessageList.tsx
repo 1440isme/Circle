@@ -379,6 +379,7 @@ export const MessageList: React.FC<MessageListProps> = ({
 
   // Prefix-sum offsets for virtualized windowing
   const { offsets, totalHeight } = useMemo(() => {
+    void measureVersion;
     const out = new Array<number>(flatItems.length + 1);
     out[0] = 0;
     const heights = heightsRef.current;

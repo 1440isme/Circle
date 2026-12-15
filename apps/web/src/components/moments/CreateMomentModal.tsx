@@ -556,7 +556,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
 
       {/* VIEW 1: CAMERA VIEWFINDER - Seamless Square 1:1 Card, Matching Feed Dimensions */}
       {!capturedMedia ? (
-        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
           style={{ maxWidth: 'min(100%, calc(100vh - 170px))' }}
           className="relative w-full max-w-lg aspect-square bg-black rounded-3xl overflow-hidden shadow-2xl flex flex-col items-center justify-center animate-scale-in"
           onClick={(e) => e.stopPropagation()}
@@ -772,7 +772,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
         </div>
       ) : (
         /* VIEW 2: CAPTURED MEDIA REVIEW & SUBMIT - Frameless 1:1 Canvas, Controls Directly On Photo */
-        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
           style={{ maxWidth: 'min(100%, calc(100vh - 170px))' }}
           className="relative w-full max-w-lg aspect-square bg-black rounded-3xl overflow-hidden shadow-2xl flex flex-col items-center justify-center animate-scale-in select-none"
           onClick={(e) => e.stopPropagation()}
@@ -889,7 +889,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
                     {myCircles.map((circle) => {
                       const isChecked = selectedCircleIds.includes(circle.id);
                       return (
-                        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                           key={circle.id}
                           onClick={() => handleToggleCircle(circle.id)}
                           className={`flex items-center justify-between p-2 rounded-xl cursor-pointer text-xs transition-colors ${

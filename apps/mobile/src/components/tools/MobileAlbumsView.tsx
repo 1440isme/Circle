@@ -13,6 +13,7 @@ import { MomentVideoPlayer } from '../moment/MomentVideoPlayer';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
 import { MobilePreviewSave, savePreviewFile, savePreviewPhotos } from '../ui/MobilePreviewAttachment';
 import { Avatar } from '../ui/Avatar';
+import { MobileCenterPopupModal } from '../ui/MobileCenterPopupModal';
 import { SvgUri } from 'react-native-svg';
 import React, { useDeferredValue, useState, useEffect, useMemo, useRef } from 'react';
 import { webUserRadius } from '../ui/control-styles';
@@ -2188,73 +2189,38 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         />
 
         {/* Rename Album Modal */}
-        <Modal
+        <MobileCenterPopupModal
           visible={isRenameModalOpen}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsRenameModalOpen(false)}
-        >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.modalBackdrop}
-          >
-            <View
-              style={[
-                styles.modalContent,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.hairline,
-                  paddingBottom: Math.max(insets.bottom + 16, 20),
-                },
-              ]}
+          onClose={() => setIsRenameModalOpen(false)}
+          title={t.collab.renameAlbumTitle || getUiExt(locale).renameAlbum}
+          closeLabel={t.common.cancel}
+          footerRight={
+            <TouchableOpacity
+              style={[styles.submitBtn, { backgroundColor: colors.primary, flex: 1 }]}
+              onPress={handleConfirmRenameAlbum}
+              disabled={!renameTitleDraft.trim()}
             >
-              <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: colors.text }]}>
-                  {t.collab.renameAlbumTitle || (getUiExt(locale).renameAlbum)}
-                </Text>
-                <TouchableOpacity
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  onPress={() => setIsRenameModalOpen(false)}
-                >
-                  <X size={20} color={colors.subtle} />
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>{t.collab.albumNameRequiredLabel}</Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    { backgroundColor: colors.canvas, borderColor: colors.hairline, color: colors.text },
-                  ]}
-                  placeholder={t.collab.renameAlbumPlaceholder || (getUiExt(locale).enterAlbumName)}
-                  placeholderTextColor={colors.subtle}
-                  value={renameTitleDraft}
-                  onChangeText={setRenameTitleDraft}
-                  autoFocus
-                />
-              </View>
-
-              <View style={styles.modalButtons}>
-                <TouchableOpacity
-                  style={styles.cancelBtn}
-                  onPress={() => setIsRenameModalOpen(false)}
-                >
-                  <Text style={styles.cancelText}>{t.common.cancel}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.submitBtn, { backgroundColor: colors.primary }]}
-                  onPress={handleConfirmRenameAlbum}
-                  disabled={!renameTitleDraft.trim()}
-                >
-                  <Text style={[styles.submitText, { color: colors.onPrimary }]}>
-                    {t.common.save}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </KeyboardAvoidingView>
-        </Modal>
+              <Text style={[styles.submitText, { color: colors.onPrimary }]}>
+                {t.common.save}
+              </Text>
+            </TouchableOpacity>
+          }
+        >
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>{t.collab.albumNameRequiredLabel}</Text>
+            <TextInput
+              style={[
+                styles.input,
+                { backgroundColor: colors.canvas, borderColor: colors.hairline, color: colors.text },
+              ]}
+              placeholder={t.collab.renameAlbumPlaceholder || getUiExt(locale).enterAlbumName}
+              placeholderTextColor={colors.subtle}
+              value={renameTitleDraft}
+              onChangeText={setRenameTitleDraft}
+              autoFocus
+            />
+          </View>
+        </MobileCenterPopupModal>
 
         {/* Filter Modal in Album (Split 2-Column Layout: Left Tabs + Right Content) */}
         <Modal

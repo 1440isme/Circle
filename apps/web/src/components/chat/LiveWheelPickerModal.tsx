@@ -37,8 +37,8 @@ interface LiveWheelPickerModalProps {
 }
 
 import { PASTEL_WHEEL_COLORS } from './wheel-palette';
-
 import { getUiExt } from '@circle/shared';
+import { ConfirmModal } from '../ui/ConfirmModal';
 
 export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
   isOpen,
@@ -51,6 +51,13 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
   const queryClient = useQueryClient();
 
   const { data: rawWheels = [], isLoading: isLoadingWheels, refetch: refetchWheels } = useWheelsQuery(circleId);
+  const [stageError, setStageError] = useState<string | null>(null);
+  const [confirmModal, setConfirmModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    description: string;
+    onConfirm: () => void;
+  }>({ isOpen: false, title: '', description: '', onConfirm: () => {} });
 
   // Khi modal mở lên, luôn refetch để đồng bộ danh sách mới nhất từ server
   useEffect(() => {
@@ -223,31 +230,41 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
   // Xóa vòng hiện tại
   const handleDeleteCurrentWheel = () => {
     if (!activeWheel || wheels.length <= 1) return;
-    if (window.confirm(t.luckyWheel.confirmDeleteDesc)) {
-      deleteWheelMutation.mutate(activeWheel.id, {
-        onSuccess: () => {
-          const remaining = wheels.filter((w) => w.id !== activeWheel.id);
-          if (remaining.length > 0) {
-            setActiveWheelId(remaining[0]!.id);
-          }
-        },
-      });
-    }
+    setConfirmModal({
+      isOpen: true,
+      title: t.luckyWheel.confirmDeleteTitle,
+      description: t.luckyWheel.confirmDeleteDesc,
+      onConfirm: () => {
+        deleteWheelMutation.mutate(activeWheel.id, {
+          onSuccess: () => {
+            const remaining = wheels.filter((w) => w.id !== activeWheel.id);
+            if (remaining.length > 0) {
+              setActiveWheelId(remaining[0]!.id);
+            }
+          },
+        });
+      },
+    });
   };
 
   // Xóa tất cả các vòng (reset về 1 vòng mặc định)
   const handleDeleteAllWheels = () => {
     if (wheels.length === 0) return;
-    if (window.confirm(t.luckyWheel.confirmDeleteAllWheels)) {
-      const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', '1');
-      deleteAllMutation.mutate(defaultTitle, {
-        onSuccess: (res: any) => {
-          if (res?.defaultWheel?.id) {
-            setActiveWheelId(res.defaultWheel.id);
-          }
-        },
-      });
-    }
+    setConfirmModal({
+      isOpen: true,
+      title: t.luckyWheel.deleteAllWheels,
+      description: t.luckyWheel.confirmDeleteAllWheels,
+      onConfirm: () => {
+        const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', '1');
+        deleteAllMutation.mutate(defaultTitle, {
+          onSuccess: (res: any) => {
+            if (res?.defaultWheel?.id) {
+              setActiveWheelId(res.defaultWheel.id);
+            }
+          },
+        });
+      },
+    });
   };
 
   // Trộn ngẫu nhiên
@@ -335,15 +352,12 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
         }
       }
 
+      setStageError(null);
       const created = await createStageMutation.mutateAsync({ channelId });
       void queryClient.invalidateQueries({ queryKey: ['wheels', circleId] });
 
       if (created?.creatorId && user?.id && created.creatorId !== user.id) {
-        alert(
-          locale === 'vi'
-            ? 'Không thể tạo. Đang có Vòng quay diễn ra.'
-            : 'Cannot create. A Lucky Wheel is already in progress.',
-        );
+        setStageError(t.common.error);
         return;
       }
 
@@ -356,7 +370,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
       }
       onClose();
     } catch (err: any) {
-      alert(err?.response?.data?.message || err?.message || 'Không thể tạo sân khấu vòng quay');
+      setStageError(err?.response?.data?.message || err?.message || t.common.error);
     }
   };
 
@@ -379,7 +393,7 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
     >
-      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+      <div
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-xl rounded-2xl bg-white dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl p-5 sm:p-6 flex flex-col max-h-[90vh] overflow-hidden"
       >
@@ -582,6 +596,15 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
           </button>
         </div>
 
+        {stageError && (
+          <div role="alert" className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-circle-danger/30 bg-circle-danger/10 px-3 py-2 text-xs text-circle-danger dark:text-circle-dark-danger shrink-0">
+            <span>{stageError}</span>
+            <button type="button" onClick={() => setStageError(null)} aria-label={t.common.close} className="shrink-0 hover:opacity-70">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* HÀNG NÚT DƯỚI CÙNG: [Thêm vòng xoay] & [Tạo] */}
         <div className="flex items-center gap-2.5 pt-2 border-t border-circle-hairline dark:border-circle-dark-hairline shrink-0">
           {/* Nút Thêm vòng xoay */}
@@ -616,6 +639,19 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
           </button>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={confirmModal.isOpen}
+        onClose={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
+        onConfirm={() => {
+          confirmModal.onConfirm();
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        }}
+        title={confirmModal.title}
+        description={confirmModal.description}
+        confirmLabel={t.common.delete}
+        variant="danger"
+      />
     </div>
   );
 };

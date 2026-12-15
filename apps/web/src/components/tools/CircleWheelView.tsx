@@ -78,6 +78,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
 
   const shareResultsMutation = useShareWheelResultsToChatMutation(circleId);
   const [shareSuccess, setShareSuccess] = useState(false);
+  const [wheelNotice, setWheelNotice] = useState<string | null>(null);
 
   // Active Tab: Selected Wheel ID or 'results'
   const [activeTab, setActiveTab] = useState<string>('wheel');
@@ -327,7 +328,8 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
         onConfirm: () => handleOptionsChange(initial.join('\n')),
       });
     } else {
-      alert(t.luckyWheel.resetEmptyWarning);
+      setWheelNotice(t.luckyWheel.resetEmptyWarning);
+      setTimeout(() => setWheelNotice(null), 3500);
     }
   };
 
@@ -1296,6 +1298,15 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {wheelNotice && (
+        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full border border-circle-warning/30 bg-white dark:bg-circle-dark-surface px-4 py-2 text-xs font-semibold text-circle-warning dark:text-circle-dark-warning shadow-lg">
+          <span>{wheelNotice}</span>
+          <button type="button" onClick={() => setWheelNotice(null)} aria-label={t.common.close} className="hover:opacity-70">
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 

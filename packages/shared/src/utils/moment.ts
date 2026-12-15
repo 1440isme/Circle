@@ -39,7 +39,13 @@ export function parseMomentPhotoParts(rawUrl?: string | null): ParsedMomentPhoto
   if (rawUrl.includes('#pip=')) {
     const parts = rawUrl.split('#pip=');
     mainRaw = parts[0] || '';
-    const pipSection = decodeURIComponent(parts[1] || '');
+    const rawPipSection = parts[1] || '';
+    let pipSection = rawPipSection;
+    try {
+      pipSection = decodeURIComponent(rawPipSection);
+    } catch {
+      pipSection = rawPipSection;
+    }
     if (pipSection.includes('#corner=')) {
       const pipSplit = pipSection.split('#corner=');
       pipRaw = pipSplit[0] || '';

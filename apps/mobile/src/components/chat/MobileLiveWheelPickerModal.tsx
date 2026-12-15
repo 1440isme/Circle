@@ -129,7 +129,9 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
             setActiveWheelId(newWheel.id);
             return;
           }
-        } catch {}
+        } catch (err) {
+          console.warn('Failed to create default wheel:', err);
+        }
       }
 
       setWheels(sorted);
@@ -151,8 +153,9 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
         }
         return prevId;
       });
-    } catch {}
-    finally {
+    } catch (err) {
+      console.warn('Failed to load wheels:', err);
+    } finally {
       setIsLoadingWheels(false);
     }
   }, [circleId, t.luckyWheel.wheelNumber, locale]);
@@ -230,7 +233,9 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       try {
         await updateWheelApi(circleId, activeWheel.id, { title: trimmed.slice(0, 50) });
         await loadWheels();
-      } catch {}
+      } catch (err: any) {
+        Alert.alert(t.common.error, err?.message || t.common.unknownError);
+      }
     }
     setIsEditingTitle(false);
   };
@@ -247,7 +252,9 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
           try {
             await deleteWheelApi(circleId, activeWheel.id);
             await loadWheels();
-          } catch {}
+          } catch (err: any) {
+            Alert.alert(t.common.error, err?.message || t.common.unknownError);
+          }
         },
       },
     ]);
@@ -269,7 +276,9 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
             if (res?.defaultWheel?.id) {
               setActiveWheelId(res.defaultWheel.id);
             }
-          } catch {}
+          } catch (err: any) {
+            Alert.alert(t.common.error, err?.message || t.common.unknownError);
+          }
         },
       },
     ]);
@@ -314,7 +323,9 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
       setSaveInitialFeedback(true);
       setTimeout(() => setSaveInitialFeedback(false), 2000);
       Alert.alert(t.common.notice, t.luckyWheel.saveAsInitialSuccess);
-    } catch {}
+    } catch (err: any) {
+      Alert.alert(t.common.error, err?.message || t.common.unknownError);
+    }
   };
 
   // Reset to initial

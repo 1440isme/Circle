@@ -159,7 +159,7 @@ const MediaItemActionMenu: React.FC<MediaItemActionMenuProps> = ({
   }, [onClose]);
 
   return (
-    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
       ref={menuRef}
       onClick={(e) => e.stopPropagation()}
       className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl backdrop-blur-2xl py-1.5 z-40 flex flex-col text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text animate-in fade-in zoom-in-95 duration-150"
@@ -1977,7 +1977,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     const senderAvatar = senderUser?.profile?.avatarUrl;
 
                     return (
-                      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                         key={photo.id}
                         onClick={() => {
                           if (isAlbumSelectMode) {
@@ -2130,59 +2130,26 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         )}
 
         {/* Modal: Xác nhận Xóa Album */}
-        {isConfirmDeleteAlbumOpen && (
-          <div
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                setIsConfirmDeleteAlbumOpen(false);
-              }
-            }}
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-          >
-            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-circle-dark-surface p-5 shadow-2xl border border-circle-hairline dark:border-circle-dark-hairline space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-circle-danger/10 text-circle-danger flex items-center justify-center shrink-0">
-                  <Trash2 className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text">
-                    {t.collab.deleteThisAlbum}
-                  </h3>
-                  <p className="text-xs text-circle-slate dark:text-circle-dark-muted mt-0.5 font-medium truncate max-w-[200px]">
-                    {albumDetail?.albumTitle}
-                  </p>
-                </div>
-              </div>
-              <p className="text-xs text-circle-danger dark:text-circle-dark-danger">
-                {t.collab.deleteThisAlbumDesc}
-              </p>
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsConfirmDeleteAlbumOpen(false)}
-                  className="px-4 py-2 rounded-full text-xs font-semibold text-circle-slate hover:bg-circle-wash dark:hover:bg-circle-dark-wash cursor-pointer transition-colors"
-                >
-                  {t.common.cancel}
-                </button>
-                <button
-                  type="button"
-                  disabled={deleteAlbumMutation.isPending}
-                  onClick={async () => {
-                    if (selectedAlbumId) {
-                      await handleDeleteAlbum(selectedAlbumId);
-                      setIsConfirmDeleteAlbumOpen(false);
-                    }
-                  }}
-                  className="px-4 py-2 rounded-full bg-circle-danger hover:bg-circle-danger text-xs font-bold text-white transition-all disabled:opacity-50 active:scale-95 cursor-pointer shadow-sm"
-                >
-                  {deleteAlbumMutation.isPending ? t.common.loading : t.common.delete}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <ConfirmModal
+          isOpen={isConfirmDeleteAlbumOpen}
+          onClose={() => setIsConfirmDeleteAlbumOpen(false)}
+          onConfirm={async () => {
+            if (selectedAlbumId) {
+              await handleDeleteAlbum(selectedAlbumId);
+              setIsConfirmDeleteAlbumOpen(false);
+            }
+          }}
+          title={t.collab.deleteThisAlbum}
+          description={
+            albumDetail?.albumTitle
+              ? `${albumDetail.albumTitle} — ${t.collab.deleteThisAlbumDesc}`
+              : t.collab.deleteThisAlbumDesc
+          }
+          confirmLabel={t.common.delete}
+          cancelLabel={t.common.cancel}
+          variant="danger"
+          isLoading={deleteAlbumMutation.isPending}
+        />
 
         {hubConfirmations}
         {hubPreview}
@@ -2431,7 +2398,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                       const creatorAvatar = creatorUser?.profile?.avatarUrl;
 
                       return (
-                        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                           key={album.id}
                           onClick={() => {
                             setConfirmDeleteAlbumId(null);
@@ -2550,7 +2517,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                     const senderAvatar = senderUser?.profile?.avatarUrl;
 
                     return (
-                      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                         key={item.id}
                         onClick={() => {
                           if (isMediaSelectMode) {
@@ -2608,7 +2575,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
                         {/* Top-right: 3-dots action button on hover (when not in select mode) */}
                         {!isMediaSelectMode && (
-                          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                             className="absolute top-2 right-2 z-20"
                             onClick={(e) => e.stopPropagation()}
                           >
@@ -2677,7 +2644,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             ) : hubUnavailable ? hubLoadError : filteredLinkItems.length > 0 ? (
               <div className="w-full divide-y divide-circle-hairline/70 dark:divide-circle-dark-hairline/70">
                 {filteredLinkItems.map((link) => (
-                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                     key={link.id}
                     onClick={() => window.open(link.url, '_blank', 'noopener,noreferrer')}
                     className="group flex items-center justify-between gap-4 py-3.5 px-3 hover:bg-circle-wash/60 dark:hover:bg-circle-dark-wash/50 transition-colors cursor-pointer rounded-lg"
@@ -2773,7 +2740,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             ) : hubUnavailable ? hubLoadError : filteredFileItems.length > 0 ? (
               <div className="w-full divide-y divide-circle-hairline/70 dark:divide-circle-dark-hairline/70">
                 {filteredFileItems.map((file) => (
-                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                     key={file.id}
                     onClick={() =>
                       setPreviewHubId(file.id)
@@ -2806,7 +2773,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                       </div>
                     </div>
 
-                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                       className="flex items-center gap-1.5 shrink-0 relative"
                       onClick={(e) => e.stopPropagation()}
                     >

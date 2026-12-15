@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertTriangle, Loader2 } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
 
@@ -60,7 +61,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, defaultSelectedId, options, onClose, isLoading]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const currentOption = options.find((o) => o.id === selectedId) || options[0];
   const activeWarning =
@@ -76,10 +77,11 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
   const effectiveConfirmVariant =
     confirmVariant === 'danger' || isCurrentDanger ? 'danger' : 'default';
 
-  return (
-    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+  return createPortal(
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => e.target === e.currentTarget && !isLoading && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
+      style={{ zIndex: 2147483647 }}
     >
       <div
         className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl glass-sheet text-circle-charcoal dark:text-white shadow-2xl animate-scaleUp"
@@ -218,6 +220,7 @@ export const ActionChoiceModal: React.FC<ActionChoiceModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

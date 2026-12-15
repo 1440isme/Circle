@@ -48,7 +48,9 @@ export const useMobileSoundStore = create<MobileSoundState>((set, get) => ({
         soundEnabled: storedSound !== null ? storedSound === 'true' : true,
         hapticsEnabled: storedHaptics !== null ? storedHaptics === 'true' : true,
       });
-    } catch {}
+    } catch (err) {
+      console.warn('Failed to load sound settings:', err);
+    }
   },
 }));
 

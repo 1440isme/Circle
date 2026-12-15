@@ -1,9 +1,8 @@
 import { authWizardStyles as styles } from '../../src/components/auth/auth-wizard.styles';
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   TouchableOpacity,
-  StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
   Platform,

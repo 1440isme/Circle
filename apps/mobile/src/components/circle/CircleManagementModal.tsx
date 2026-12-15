@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { Avatar } from '../ui/Avatar';
 import { AvatarPreviewModal } from '../ui/AvatarPreviewModal';
+import { MobileCenterPopupModal } from '../ui/MobileCenterPopupModal';
 import { SquareImageCropperModal } from '../ui/SquareImageCropperModal';
 import { Text, TextInput } from '../ui/UserTypography';
 import { BlurView } from 'expo-blur';
@@ -2150,99 +2151,56 @@ export function CircleManagementModal() {
           {/* =========================================================================
               POPUP MODAL 1: MUTE DURATION SELECTOR
              ========================================================================= */}
-          {isMuteDurationModalOpen && (
-            <Modal
-              transparent
-              animationType="fade"
-              visible={isMuteDurationModalOpen}
-              onRequestClose={() => setIsMuteDurationModalOpen(false)}
-            >
-              <View style={styles.subModalOverlay}>
-                <View style={[styles.subModalCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  <Text style={[styles.subModalTitle, { color: colors.text }]}>
-                    {t.circle.muteDurationPrompt}
-                  </Text>
-                  <View style={{ gap: 8 }}>
-                    {[
-                      { key: '15m', label: t.circle.notificationMute15m },
-                      { key: '1h', label: t.circle.notificationMute1h },
-                      { key: '8h', label: t.circle.notificationMute8h },
-                      { key: '24h', label: t.circle.notificationMute24h },
-                      { key: 'forever', label: t.circle.muteUntilTurnOn },
-                    ].map((item) => (
-                      <TouchableOpacity
-                        key={item.key}
-                        disabled={notificationBusy}
-                        onPress={() => handleSelectMuteDuration(item.key)}
-                        style={[
-                          styles.popupOptionItem,
-                          { backgroundColor: muteDuration === item.key ? `${colors.primary}15` : colors.wash },
-                        ]}
-                      >
-                        <Text style={[styles.popupOptionText, { color: colors.text }]}>{item.label}</Text>
-                        {muteDuration === item.key && <Check size={16} color={colors.sage} />}
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setIsMuteDurationModalOpen(false)}
-                    style={[styles.actionBtn, { backgroundColor: colors.wash, marginTop: 4 }]}
-                  >
-                    <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.cancel}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </Modal>
-          )}
+          <MobileCenterPopupModal
+            inModal
+            visible={isMuteDurationModalOpen}
+            onClose={() => setIsMuteDurationModalOpen(false)}
+            title={t.circle.muteDurationPrompt}
+            closeLabel={t.common.cancel}
+            selectItems={[
+              { key: '15m', label: t.circle.notificationMute15m },
+              { key: '1h', label: t.circle.notificationMute1h },
+              { key: '8h', label: t.circle.notificationMute8h },
+              { key: '24h', label: t.circle.notificationMute24h },
+              { key: 'forever', label: t.circle.muteUntilTurnOn },
+            ].map((item) => ({
+              id: item.key,
+              label: item.label,
+              selected: muteDuration === item.key,
+              onPress: () => {
+                if (!notificationBusy) {
+                  void handleSelectMuteDuration(item.key);
+                }
+              },
+            }))}
+          />
 
           {/* =========================================================================
               POPUP MODAL 2: MESSAGE NOTIFICATION LEVEL SELECTOR
              ========================================================================= */}
-          {isMsgLevelModalOpen && (
-            <Modal
-              transparent
-              animationType="fade"
-              visible={isMsgLevelModalOpen}
-              onRequestClose={() => setIsMsgLevelModalOpen(false)}
-            >
-              <View style={styles.subModalOverlay}>
-                <View style={[styles.subModalCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  <Text style={[styles.subModalTitle, { color: colors.text }]}>
-                    {t.circle.messageNotifications}
-                  </Text>
-                  <View style={{ gap: 8 }}>
-                    {[
-                      { key: 'all', label: t.circle.msgNotifyAll },
-                      { key: 'mentions', label: t.circle.msgNotifyMentions },
-                      { key: 'none', label: t.circle.msgNotifyNone },
-                    ].map((item) => (
-                      <TouchableOpacity
-                        key={item.key}
-                        disabled={notificationBusy}
-                        onPress={async () => {
-                          const notificationLevel = item.key === 'mentions' ? 'MENTIONS' : item.key === 'none' ? 'NONE' : 'ALL';
-                          if (await saveNotificationSettings({ notificationLevel })) setIsMsgLevelModalOpen(false);
-                        }}
-                        style={[
-                          styles.popupOptionItem,
-                          { backgroundColor: messageNotificationLevel === item.key ? `${colors.primary}15` : colors.wash },
-                        ]}
-                      >
-                        <Text style={[styles.popupOptionText, { color: colors.text }]}>{item.label}</Text>
-                        {messageNotificationLevel === item.key && <Check size={16} color={colors.sage} />}
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setIsMsgLevelModalOpen(false)}
-                    style={[styles.actionBtn, { backgroundColor: colors.wash, marginTop: 4 }]}
-                  >
-                    <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.close}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </Modal>
-          )}
+          <MobileCenterPopupModal
+            inModal
+            visible={isMsgLevelModalOpen}
+            onClose={() => setIsMsgLevelModalOpen(false)}
+            title={t.circle.messageNotifications}
+            closeLabel={t.common.close}
+            selectItems={[
+              { key: 'all', label: t.circle.msgNotifyAll },
+              { key: 'mentions', label: t.circle.msgNotifyMentions },
+              { key: 'none', label: t.circle.msgNotifyNone },
+            ].map((item) => ({
+              id: item.key,
+              label: item.label,
+              selected: messageNotificationLevel === item.key,
+              onPress: async () => {
+                if (notificationBusy) return;
+                const notificationLevel = item.key === 'mentions' ? 'MENTIONS' : item.key === 'none' ? 'NONE' : 'ALL';
+                if (await saveNotificationSettings({ notificationLevel })) {
+                  setIsMsgLevelModalOpen(false);
+                }
+              },
+            }))}
+          />
 
           {/* =========================================================================
               POPUP MODAL 4: MANAGE MUTED MEMBERS
@@ -2354,69 +2312,48 @@ export function CircleManagementModal() {
           {/* =========================================================================
               SUBMODAL: EDIT NICKNAME
              ========================================================================= */}
-          {editingMember && (
-            <Modal
-              transparent
-              animationType="fade"
-              visible={Boolean(editingMember)}
-              onRequestClose={() => setEditingMember(null)}
-            >
-              <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                style={styles.subModalOverlay}
+          <MobileCenterPopupModal
+            inModal
+            visible={Boolean(editingMember)}
+            onClose={() => {
+              setSubModalError(null);
+              setEditingMember(null);
+            }}
+            title={t.circle.editNickname}
+            subtitle={editingMember?.name}
+            closeLabel={t.common.cancel}
+            footerRight={
+              <TouchableOpacity
+                onPress={handleSaveNickname}
+                disabled={updateNicknameMutation.isPending}
+                style={[styles.actionBtn, { backgroundColor: colors.primary, flex: 1 }]}
               >
-                <View style={[styles.subModalCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-                  <Text style={[styles.subModalTitle, { color: colors.text }]}>
-                    {t.circle.editNickname}
-                  </Text>
-                  <Text style={[styles.subModalDesc, { color: colors.subtle }]}>
-                    {editingMember.name}
-                  </Text>
-                  {subModalError && (
-                    <View style={[styles.bannerBox, { backgroundColor: `${colors.danger}15`, borderColor: `${colors.danger}40`, marginBottom: 4 }]}>
-                      <AlertTriangle size={15} color={colors.danger} />
-                      <Text style={[styles.bannerText, { color: colors.danger }]}>{subModalError}</Text>
-                    </View>
-                  )}
-
-                  <TextInput
-                    value={nicknameInput}
-                    onChangeText={(txt) => {
-                      setSubModalError(null);
-                      setNicknameInput(txt);
-                    }}
-                    maxLength={30}
-                    placeholder={t.circle.nicknamePlaceholder}
-                    placeholderTextColor={colors.subtle}
-                    style={[styles.input, { backgroundColor: colors.wash, borderColor: colors.hairline, color: colors.text }]}
-                  />
-
-                  <View style={styles.btnRow}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setSubModalError(null);
-                        setEditingMember(null);
-                      }}
-                      style={[styles.actionBtn, { backgroundColor: colors.wash }]}
-                    >
-                      <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.cancel}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={handleSaveNickname}
-                      disabled={updateNicknameMutation.isPending}
-                      style={[styles.actionBtn, { backgroundColor: colors.primary }]}
-                    >
-                      {updateNicknameMutation.isPending ? (
-                        <ActivityIndicator color={colors.onPrimary} size="small" />
-                      ) : (
-                        <Text style={[styles.actionBtnText, { color: colors.onPrimary }]}>{t.common.save}</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </KeyboardAvoidingView>
-            </Modal>
-          )}
+                {updateNicknameMutation.isPending ? (
+                  <ActivityIndicator color={colors.onPrimary} size="small" />
+                ) : (
+                  <Text style={[styles.actionBtnText, { color: colors.onPrimary }]}>{t.common.save}</Text>
+                )}
+              </TouchableOpacity>
+            }
+          >
+            {subModalError && (
+              <View style={[styles.bannerBox, { backgroundColor: `${colors.danger}15`, borderColor: `${colors.danger}40`, marginBottom: 8 }]}>
+                <AlertTriangle size={15} color={colors.danger} />
+                <Text style={[styles.bannerText, { color: colors.danger }]}>{subModalError}</Text>
+              </View>
+            )}
+            <TextInput
+              value={nicknameInput}
+              onChangeText={(txt) => {
+                setSubModalError(null);
+                setNicknameInput(txt);
+              }}
+              maxLength={30}
+              placeholder={t.circle.nicknamePlaceholder}
+              placeholderTextColor={colors.subtle}
+              style={[styles.input, { backgroundColor: colors.wash, borderColor: colors.hairline, color: colors.text }]}
+            />
+          </MobileCenterPopupModal>
 
           {/* =========================================================================
               SUBMODAL: ADD FRIENDS

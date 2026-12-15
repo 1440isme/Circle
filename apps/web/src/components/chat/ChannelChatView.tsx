@@ -466,7 +466,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
         return { ...oldData, pages: nextPages };
       },
     );
-  }, [channelId, circleId, messages, user?.id, user?.profile?.displayName, user?.profile?.avatarUrl, user?.email, queryClient]);
+  }, [channelId, circleId, messages, user, queryClient]);
 
   const sendMessageMutation = useSendMessageMutation(channelId);
   const editMessageMutation = useEditMessageMutation(channelId);
@@ -761,7 +761,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
 
               {isHeaderMenuOpen && (
                 <>
-                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                     className="fixed inset-0 z-20"
                     onClick={() => setIsHeaderMenuOpen(false)}
                   />

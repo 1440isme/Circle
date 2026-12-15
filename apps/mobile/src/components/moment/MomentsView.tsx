@@ -1153,7 +1153,9 @@ export function MomentsView({
             setHiddenMomentIds(new Set(arr));
           }
         }
-      } catch {}
+      } catch (err) {
+        console.warn('Failed to parse hidden moments:', err);
+      }
     })();
   }, []);
 
@@ -1250,7 +1252,30 @@ export function MomentsView({
   // Dual Camera activates on demand when the user explicitly toggles Dual mode.
   const [cameraFacing, setCameraFacing] = useState<CameraType>('front');
   const [flashMode, setFlashMode] = useState<boolean>(false);
+  const [isMainCameraReady, setIsMainCameraReady] = useState<boolean>(false);
+  const [isTorchArmed, setIsTorchArmed] = useState<boolean>(false);
   const [isDualMode, setIsDualMode] = useState<boolean>(false);
+  useEffect(() => {
+    setIsMainCameraReady(false);
+  }, [cameraFacing, cameraSession, isDualMode]);
+
+  const shouldBackTorchBeOn =
+    isMainCameraReady &&
+    flashMode &&
+    cameraFacing === 'back' &&
+    (captureMode === 'video' || isRecordingVideo);
+
+  useEffect(() => {
+    if (!shouldBackTorchBeOn) {
+      setIsTorchArmed(false);
+      return;
+    }
+    setIsTorchArmed(false);
+    const timer = setTimeout(() => {
+      setIsTorchArmed(true);
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [shouldBackTorchBeOn, captureMode, cameraFacing, cameraSession]);
   const [isCameraHandoffPending, setIsCameraHandoffPending] = useState<boolean>(false);
   const cameraHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isHardwareConcurrentSupported, setIsHardwareConcurrentSupported] = useState<boolean>(false);
@@ -2214,7 +2239,6 @@ export function MomentsView({
     setOutgoingDraft((draft) => draft?.uploadFailed ? null : draft);
     momentDraftId.current = null;
     draftUploads.current = {};
-    setCaptureMode('picture');
     setCapturedPhotoUrl(null);
     setDualPipPhotoUrl(null);
     setCaptionText('');
@@ -2849,22 +2873,8 @@ export function MomentsView({
   const renderFeedItem = useCallback(
     ({ item }: { item: FeedItem; index: number }) => {
     if (item.type === 'camera') {
-      const isFrontVideoFlashArmed =
-        flashMode && cameraFacing === 'front' && captureMode === 'video' && !capturedPhotoUrl;
-      const isFrontVideoFlashActive =
-        flashMode && cameraFacing === 'front' && isRecordingVideo;
-
       return (
         <View style={[styles.pageContainer, { width: windowWidth, height: listHeight }]}>
-          {isFrontVideoFlashActive && (
-            <View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: MOBILE_PALETTE.white, zIndex: 0 },
-              ]}
-            />
-          )}
           <Animated.View
             style={[
               styles.cameraContent,
@@ -3110,7 +3120,7 @@ export function MomentsView({
                           facing={cameraFacing}
                           mirror={cameraFacing === 'front'}
                           flash={flashMode ? 'on' : 'off'}
-                          enableTorch={flashMode && cameraFacing === 'back' && (captureMode === 'video' || isRecordingVideo)}
+                          enableTorch={isTorchArmed}
                           zoom={cameraZoom}
                           autofocus="on"
                           videoStabilizationMode="off"
@@ -3118,6 +3128,7 @@ export function MomentsView({
                           videoQuality="1080p"
                           mode={captureMode === 'video' ? 'video' : 'picture'}
                           onCameraReady={() => {
+                            setIsMainCameraReady(true);
                             readyPhotoCamera.current = cameraRef.current;
                             const pending = pendingCamera.current;
                             if (pending?.session === cameraSession && cameraRef.current) {
@@ -3147,7 +3158,7 @@ export function MomentsView({
                         />
                       </View>
 
-                      {/* In-viewfinder Screen Flash Whiteout (Photo) & Front Video Fill-Light Ring */}
+                      {/* In-viewfinder Screen Flash Whiteout (Photo) */}
                       {isScreenFlashing && (
                         <View
                           pointerEvents="none"
@@ -3156,22 +3167,6 @@ export function MomentsView({
                             {
                               backgroundColor: MOBILE_PALETTE.white,
                               zIndex: 99,
-                            },
-                          ]}
-                        />
-                      )}
-                      {!isScreenFlashing && (isFrontVideoFlashActive || isFrontVideoFlashArmed) && (
-                        <View
-                          pointerEvents="none"
-                          style={[
-                            StyleSheet.absoluteFill,
-                            {
-                              borderRadius: styles.momentWindow.borderRadius,
-                              borderWidth: isFrontVideoFlashActive ? 8 : 3,
-                              borderColor: isFrontVideoFlashActive
-                                ? 'rgba(255,255,255,0.95)'
-                                : 'rgba(255,255,255,0.85)',
-                              zIndex: 98,
                             },
                           ]}
                         />
@@ -3234,17 +3229,21 @@ export function MomentsView({
                 <>
                   {/* Top Overlay Controls inside Camera: Flash (Left), Zoom (Right) */}
                   <View style={styles.cameraInnerTopBar} pointerEvents="box-none">
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      onPress={handleToggleFlash}
-                      style={[styles.cameraMiniBtn, { backgroundColor: 'rgba(0,0,0,0.55)' }]}
-                    >
-                      {flashMode ? (
-                        <Zap size={16} color={MOBILE_PALETTE.warningSoft} fill={MOBILE_PALETTE.warningSoft} />
-                      ) : (
-                        <ZapOff size={16} color={MOBILE_PALETTE.white} />
-                      )}
-                    </TouchableOpacity>
+                    {!(captureMode === 'video' && cameraFacing === 'front') ? (
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={handleToggleFlash}
+                        style={[styles.cameraMiniBtn, { backgroundColor: 'rgba(0,0,0,0.55)' }]}
+                      >
+                        {flashMode ? (
+                          <Zap size={16} color={MOBILE_PALETTE.warningSoft} fill={MOBILE_PALETTE.warningSoft} />
+                        ) : (
+                          <ZapOff size={16} color={MOBILE_PALETTE.white} />
+                        )}
+                      </TouchableOpacity>
+                    ) : (
+                      <View />
+                    )}
 
                     {/* Nút Zoom theo tiêu cự: Cam trước dưới 1x là dạng khung (góc rộng), từ 1x trở lên ghi số */}
                     <TouchableOpacity
@@ -3421,7 +3420,7 @@ export function MomentsView({
                           r={PROGRESS_RADIUS}
                           stroke={
                             isRecordingVideo
-                              ? isFrontVideoFlashActive || !isDark
+                              ? !isDark
                                 ? 'rgba(15,23,42,0.16)'
                                 : 'rgba(255,255,255,0.45)'
                               : colors.primary
@@ -3766,6 +3765,7 @@ export function MomentsView({
     latestMomentPhoto,
     latestMomentIsVideo,
     isTakingPhoto,
+    isScreenFlashing,
     capturedMediaType,
     dualPipPhotoUrl,
     pipSwipePanResponder.panHandlers,

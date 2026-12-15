@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -99,6 +99,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
 
   const startMutation = useStartLiveLocationMutation(circleId);
   const updateMutation = useUpdateLiveLocationMutation(circleId);
+  const { mutate: updateLiveLocation } = updateMutation;
   const stopMutation = useStopLiveLocationMutation(circleId);
   const setMeetingPointMutation = useSetMeetingPointMutation(circleId);
   const deleteMeetingPointMutation = useDeleteMeetingPointMutation(circleId);
@@ -174,7 +175,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         setCurrentCoords({ lat, lng });
-        updateMutation.mutate({ latitude: lat, longitude: lng });
+        updateLiveLocation({ latitude: lat, longitude: lng });
       },
       () => {
         setLocationError(t.collab.gpsDeniedMessage);
@@ -185,15 +186,23 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [myActiveShare]);
+  }, [myActiveShare, updateLiveLocation, t.collab.gpsDeniedMessage]);
 
-  const getRemainingTime = (expiresAtStr: string) => {
+  const getRemainingTime = useCallback((expiresAtStr: string) => {
     const diff = new Date(expiresAtStr).getTime() - Date.now();
     if (diff <= 0) return t.collab.sharingExpired;
     const mins = Math.floor(diff / 60000);
     const secs = Math.floor((diff % 60000) / 1000);
     return `${mins}m ${secs < 10 ? '0' : ''}${secs}s`;
-  };
+  }, [t.collab.sharingExpired]);
+
+  const initialMapConfigRef = useRef({
+    lat: currentCoords?.lat || meetingPoint?.latitude || 10.7828,
+    lng: currentCoords?.lng || meetingPoint?.longitude || 106.6958,
+    isDark,
+  });
+  const dropMeetingPointHereRef = useRef(t.collab.dropMeetingPointHere);
+  dropMeetingPointHereRef.current = t.collab.dropMeetingPointHere;
 
   // 1. Initialize Leaflet Map
   useEffect(() => {
@@ -205,8 +214,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
     }
     container.innerHTML = '';
 
-    const initialLat = currentCoords?.lat || meetingPoint?.latitude || 10.7828;
-    const initialLng = currentCoords?.lng || meetingPoint?.longitude || 106.6958;
+    const { lat: initialLat, lng: initialLng, isDark: initialDark } = initialMapConfigRef.current;
 
     let map: L.Map;
     try {
@@ -230,7 +238,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
       tileLayerOptions.subdomains = 'abcd';
     }
 
-    const tileLayer = L.tileLayer(getLiveLocationTileUrl(isDark), tileLayerOptions).addTo(map);
+    const tileLayer = L.tileLayer(getLiveLocationTileUrl(initialDark), tileLayerOptions).addTo(map);
     tileLayerRef.current = tileLayer;
 
     const markersGroup = L.featureGroup().addTo(map);
@@ -242,7 +250,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
       const { lat, lng } = e.latlng;
       setMeetingPointLat(lat);
       setMeetingPointLng(lng);
-      setMeetingPointTitle(t.collab.dropMeetingPointHere || 'Điểm hẹn mới');
+      setMeetingPointTitle(dropMeetingPointHereRef.current || 'Điểm hẹn mới');
       setMeetingPointAddress(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
       setIsMeetingPointModalOpen(true);
 
@@ -411,7 +419,7 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
         }
       } catch {}
     }
-  }, [activeLocations, currentCoords, meetingPoint, t, user]);
+  }, [activeLocations, currentCoords, meetingPoint, t, user, getRemainingTime]);
 
   const handleRecenter = () => {
     if (!mapRef.current) return;

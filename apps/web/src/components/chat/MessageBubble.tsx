@@ -634,7 +634,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
         {/* Messenger-style faded previous message box stacked ABOVE current bubble */}
         {isEdited && showOriginal && message.previousContent && (
-          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+          <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
             data-testid={`message-previous-bubble-${message.id}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -650,7 +650,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
         {/* Message Bubble Container - w-fit ensures it hugs only the content width and NEVER stretches */}
         <div className={`relative inline-block w-fit max-w-full ${hasReactions ? 'mb-2.5' : ''}`}>
-        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
           onClick={() => setShowTimestamp((prev) => !prev)}
           className={`relative cursor-pointer select-text transition-all w-fit max-w-full ${getBubbleRadius()} ${
             isBorderlessMessage
@@ -664,7 +664,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
           {hasValidReply && replyTarget && (() => {
             const preview = getRichReplyPreviewData(replyTarget, t);
             return (
-              <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+              <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (replyTargetId && onJumpToMessage) {
@@ -719,7 +719,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
           {/* Moment Card Chat Embed (Đồng bộ chuẩn vuông 1:1, PiP, góc trên phải với app) */}
           {isMomentReply && attachment.url && (
-            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} className={`rounded-2xl ${message.content ? 'mb-1.5' : ''} ${highlightClass}`} onClick={(e) => e.stopPropagation()}>
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }} className={`rounded-2xl ${message.content ? 'mb-1.5' : ''} ${highlightClass}`} onClick={(e) => e.stopPropagation()}>
               <MomentCardChatEmbed
                 fileUrl={attachment.url}
                 metadata={momentMeta}
@@ -887,7 +887,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
           )}
           {/* Attachment: Image (Standard Non-Moment Image) */}
           {!isMomentReply && isImageAttachment && attachment.url && (
-            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} className={message.content ? 'mt-1.5' : ''} onClick={(e) => e.stopPropagation()}>
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }} className={message.content ? 'mt-1.5' : ''} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
                 onClick={handleOpenPreview}
@@ -906,7 +906,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
           {/* Attachment: Video (Standard Non-Moment Video) */}
           {!isMomentReply && isVideoAttachment && attachment.url && (
-            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
               className={`${message.content ? 'mt-1.5 ' : ''}relative group/vid inline-block`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -1085,7 +1085,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
 
               {isMenuOpen && (
                 <>
-                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                     className="fixed inset-0 z-30"
                     onClick={() => setIsMenuOpen(false)}
                   />

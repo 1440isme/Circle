@@ -12,10 +12,6 @@ import {
   isNativeGlassAvailable,
   MobilePillNavigation,
 } from '../../src/components/common/MobilePillNavigation';
-import { AddCircleModal } from '../../src/components/circle/AddCircleModal';
-import { CreateCircleModal } from '../../src/components/circle/CreateCircleModal';
-import { JoinCircleModal } from '../../src/components/circle/JoinCircleModal';
-import { CircleManagementModal } from '../../src/components/circle/CircleManagementModal';
 
 interface CustomTabBarProps {
   state?: any;
@@ -98,10 +94,6 @@ export default function TabsLayout() {
   const t = useLanguageStore((s) => s.t);
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
-  const addCircleModalVisible = useCircleStore((s) => s.addCircleModalVisible);
-  const circleCreateModalVisible = useCircleStore((s) => s.createModalVisible);
-  const joinModalVisible = useCircleStore((s) => s.joinModalVisible);
-  const manageModalVisible = useCircleStore((s) => s.manageModalVisible);
   const setManageModalVisible = useCircleStore((s) => s.setManageModalVisible);
   const { data: myCircles = [], isLoading: isLoadingCircles } = useMyCirclesQuery();
 
@@ -191,12 +183,6 @@ export default function TabsLayout() {
           />
         </Tabs>
       )}
-
-      {/* Circle Core & Governance Modals — lazy-mounted only when open */}
-      {addCircleModalVisible ? <AddCircleModal /> : null}
-      {circleCreateModalVisible ? <CreateCircleModal /> : null}
-      {joinModalVisible ? <JoinCircleModal /> : null}
-      {manageModalVisible ? <CircleManagementModal /> : null}
     </>
   );
 }

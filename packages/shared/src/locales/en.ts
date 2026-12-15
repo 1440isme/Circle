@@ -4,7 +4,7 @@
 
 import { TranslationDictionary } from './vi';
 
-import { MAX_STORAGE_FILE_MB } from '../constants/storage';
+import { MAX_STORAGE_FILE_MB, MAX_VIDEO_STORAGE_FILE_MB } from '../constants/storage';
 
 export const en: TranslationDictionary = {
   moderation: {
@@ -626,6 +626,35 @@ export const en: TranslationDictionary = {
     chatFileSizeExceeded: `Attachment file size cannot exceed ${MAX_STORAGE_FILE_MB} MB`,
     chatEmojiRequired: 'Reaction emoji is required',
     chatEmojiInvalid: 'Invalid emoji format',
+    chatSearchQueryRequired: 'Search query cannot be empty',
+    callSessionIdRequired: 'Call session ID is required',
+    userAvatarInvalid: 'Invalid avatar URL',
+    circleReportReasonRequired: 'Please select a reason for reporting',
+    albumTitleRequired: 'Album title is required',
+    albumTitleMaxLength: 'Album title max 100 characters',
+    albumDescMaxLength: 'Description max 500 characters',
+    albumPhotoUrlRequired: 'Photo URL is required',
+    albumPhotosRequired: 'At least one photo is required',
+    wheelTitleRequired: 'Wheel title is required',
+    wheelTitleMaxLength: 'Wheel title max 100 characters',
+    wheelOptionRequired: 'Option label is required',
+    wheelOptionMaxLength: 'Option max 50 characters',
+    wheelOptionsMin: 'At least 2 options are required',
+    wheelOptionsMax: 'Max 24 options allowed',
+    anonymousPostContentRequired: 'Message content cannot be empty',
+    anonymousPostContentMaxLength: 'Message max 1000 characters',
+    calendarEventTitleRequired: 'Event title is required',
+    calendarEventTitleMaxLength: 'Event title max 100 characters',
+    calendarStartTimeInvalid: 'Invalid start time',
+    calendarEndTimeInvalid: 'Invalid end time',
+    calendarReminderTimeInvalid: 'Invalid reminder time',
+    storageFileNameRequired: 'File name cannot be empty',
+    storageFileNameTooLong: 'File name too long',
+    storageContentTypeRequired: 'Content type cannot be empty',
+    storageFileSizePositive: 'File size must be positive',
+    storageFileSizeMax: `Max file size is ${MAX_STORAGE_FILE_MB} MB`,
+    storageVideoFileSizeMax: `Max file size is ${MAX_VIDEO_STORAGE_FILE_MB} MB`,
+    storageBase64DataRequired: 'File data cannot be empty',
   },
   nav: {
     activeCircle: 'Your Circle',
@@ -2079,7 +2108,7 @@ export const en: TranslationDictionary = {
     eventsOnDate: 'Events on {date}',
     eventsCountLabel: '{count} events',
     searchEventsPlaceholder: 'Search events...',
-    monthYearTitle: '{monthName} {year}',
+    monthYearTitle: '{month} {year}',
     monthShortPrefix: 'Month',
     monthShort1: 'Jan',
     monthShort2: 'Feb',

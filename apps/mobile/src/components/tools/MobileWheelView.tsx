@@ -224,7 +224,9 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         });
 
         setWheels((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
-      } catch {}
+      } catch (err) {
+        console.warn('Failed to update wheel:', err);
+      }
     },
     [circleId, wheels, wheelStates, parseOptions, soundEnabled],
   );

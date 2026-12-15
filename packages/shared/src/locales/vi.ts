@@ -2,7 +2,7 @@
  * CIRCLE — Vietnamese Locale Dictionary (vi)
  */
 
-import { MAX_STORAGE_FILE_MB } from '../constants/storage';
+import { MAX_STORAGE_FILE_MB, MAX_VIDEO_STORAGE_FILE_MB } from '../constants/storage';
 
 export const vi = {
   moderation: {
@@ -624,6 +624,35 @@ export const vi = {
     chatFileSizeExceeded: `Kích thước tệp đính kèm không được vượt quá ${MAX_STORAGE_FILE_MB} MB`,
     chatEmojiRequired: 'Vui lòng chọn biểu cảm cảm xúc',
     chatEmojiInvalid: 'Biểu tượng cảm xúc không hợp lệ',
+    chatSearchQueryRequired: 'Từ khóa tìm kiếm không được để trống',
+    callSessionIdRequired: 'ID phiên gọi không được để trống',
+    userAvatarInvalid: 'URL ảnh đại diện không hợp lệ',
+    circleReportReasonRequired: 'Vui lòng chọn lý do báo cáo',
+    albumTitleRequired: 'Tiêu đề album không được để trống',
+    albumTitleMaxLength: 'Tiêu đề album tối đa 100 ký tự',
+    albumDescMaxLength: 'Mô tả album tối đa 500 ký tự',
+    albumPhotoUrlRequired: 'Đường dẫn ảnh không được để trống',
+    albumPhotosRequired: 'Cần ít nhất một ảnh để tải lên',
+    wheelTitleRequired: 'Tiêu đề vòng quay không được để trống',
+    wheelTitleMaxLength: 'Tiêu đề vòng quay tối đa 100 ký tự',
+    wheelOptionRequired: 'Nội dung lựa chọn không được để trống',
+    wheelOptionMaxLength: 'Lựa chọn tối đa 50 ký tự',
+    wheelOptionsMin: 'Cần tối thiểu 2 phương án lựa chọn',
+    wheelOptionsMax: 'Tối đa 24 phương án lựa chọn',
+    anonymousPostContentRequired: 'Nội dung tâm sự không được để trống',
+    anonymousPostContentMaxLength: 'Nội dung tối đa 1000 ký tự',
+    calendarEventTitleRequired: 'Tên sự kiện không được để trống',
+    calendarEventTitleMaxLength: 'Tên sự kiện tối đa 100 ký tự',
+    calendarStartTimeInvalid: 'Thời gian bắt đầu không hợp lệ',
+    calendarEndTimeInvalid: 'Thời gian kết thúc không hợp lệ',
+    calendarReminderTimeInvalid: 'Thời gian nhắc hẹn không hợp lệ',
+    storageFileNameRequired: 'Tên tệp không được để trống',
+    storageFileNameTooLong: 'Tên tệp quá dài',
+    storageContentTypeRequired: 'Định dạng tệp không được để trống',
+    storageFileSizePositive: 'Kích thước tệp phải lớn hơn 0',
+    storageFileSizeMax: `Kích thước tệp tối đa ${MAX_STORAGE_FILE_MB} MB`,
+    storageVideoFileSizeMax: `Kích thước tệp tối đa ${MAX_VIDEO_STORAGE_FILE_MB} MB`,
+    storageBase64DataRequired: 'Dữ liệu tệp không được để trống',
   },
   nav: {
     activeCircle: 'Vòng tròn của bạn',
