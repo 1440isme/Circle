@@ -304,6 +304,106 @@ export interface MomentFeedPipViewProps {
   onImageLoad?: () => void;
 }
 
+function usePipCornerGesture(params: {
+  pipSize: number;
+  margin: number;
+  containerSizeSv: { value: number };
+  translateX: { value: number };
+  translateY: { value: number };
+  startX: { value: number };
+  startY: { value: number };
+  pipScale: { value: number };
+  onDragStart: () => void;
+  onDragEnd: (cornerIdx?: number) => void;
+  onTapSwap: () => void;
+}) {
+  const {
+    pipSize,
+    margin,
+    containerSizeSv,
+    translateX,
+    translateY,
+    startX,
+    startY,
+    pipScale,
+    onDragStart,
+    onDragEnd,
+    onTapSwap,
+  } = params;
+
+  const gesture = useMemo(() => {
+    const pan = Gesture.Pan()
+      .minDistance(4)
+      .onStart(() => {
+        'worklet';
+        startX.value = translateX.value;
+        startY.value = translateY.value;
+        pipScale.value = withSpring(1.06, { damping: 14, stiffness: 180 });
+        runOnJS(onDragStart)();
+      })
+      .onUpdate((e) => {
+        'worklet';
+        const maxOffset = Math.max(containerSizeSv.value - pipSize - margin, margin);
+        translateX.value = Math.max(margin, Math.min(startX.value + e.translationX, maxOffset));
+        translateY.value = Math.max(margin, Math.min(startY.value + e.translationY, maxOffset));
+      })
+      .onEnd((e) => {
+        'worklet';
+        const maxOffset = Math.max(containerSizeSv.value - pipSize - margin, margin);
+        const curX = translateX.value;
+        const curY = translateY.value;
+        const mid = (margin + maxOffset) / 2;
+
+        let closestCorner = 0;
+        if (e.velocityX > 400) {
+          closestCorner = curY > mid ? 2 : 1;
+        } else if (e.velocityX < -400) {
+          closestCorner = curY > mid ? 3 : 0;
+        } else if (e.velocityY > 400) {
+          closestCorner = curX > mid ? 2 : 3;
+        } else if (e.velocityY < -400) {
+          closestCorner = curX > mid ? 1 : 0;
+        } else {
+          const isRight = curX > mid;
+          const isBottom = curY > mid;
+          closestCorner = isBottom ? (isRight ? 2 : 3) : isRight ? 1 : 0;
+        }
+
+        const targetX = closestCorner === 1 || closestCorner === 2 ? maxOffset : margin;
+        const targetY = closestCorner === 2 || closestCorner === 3 ? maxOffset : margin;
+        translateX.value = withSpring(targetX, { damping: 16, stiffness: 150 });
+        translateY.value = withSpring(targetY, { damping: 16, stiffness: 150 });
+        pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
+        runOnJS(onDragEnd)(closestCorner);
+      })
+      .onFinalize((_, success) => {
+        'worklet';
+        if (!success) {
+          pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
+          runOnJS(onDragEnd)(undefined);
+        }
+      });
+
+    const tap = Gesture.Tap()
+      .maxDistance(8)
+      .onEnd(() => {
+        'worklet';
+        runOnJS(onTapSwap)();
+      });
+
+    return Gesture.Exclusive(pan, tap);
+  }, [containerSizeSv, margin, onDragEnd, onDragStart, onTapSwap, pipScale, pipSize, startX, startY, translateX, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: pipScale.value },
+    ],
+  }));
+
+  return { gesture, animatedStyle };
+}
 export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
   pipUrl,
   initialCornerIndex,
@@ -383,78 +483,19 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
     [onCornerChange, onDragEnd, setPagerLocked],
   );
 
-  const pipGesture = useMemo(() => {
-    const pan = Gesture.Pan()
-      .minDistance(4)
-      .onStart(() => {
-        'worklet';
-        startX.value = translateX.value;
-        startY.value = translateY.value;
-        pipScale.value = withSpring(1.06, { damping: 14, stiffness: 180 });
-        runOnJS(notifyDragStart)();
-      })
-      .onUpdate((e) => {
-        'worklet';
-        const maxOffset = Math.max(containerSizeSv.value - PIP_SIZE - margin, margin);
-        translateX.value = Math.max(margin, Math.min(startX.value + e.translationX, maxOffset));
-        translateY.value = Math.max(margin, Math.min(startY.value + e.translationY, maxOffset));
-      })
-      .onEnd((e) => {
-        'worklet';
-        const maxOffset = Math.max(containerSizeSv.value - PIP_SIZE - margin, margin);
-        const curX = translateX.value;
-        const curY = translateY.value;
-        const mid = (margin + maxOffset) / 2;
-
-        let closestCorner = 0;
-        if (e.velocityX > 400) {
-          closestCorner = curY > mid ? 2 : 1;
-        } else if (e.velocityX < -400) {
-          closestCorner = curY > mid ? 3 : 0;
-        } else if (e.velocityY > 400) {
-          closestCorner = curX > mid ? 2 : 3;
-        } else if (e.velocityY < -400) {
-          closestCorner = curX > mid ? 1 : 0;
-        } else {
-          const isRight = curX > mid;
-          const isBottom = curY > mid;
-          closestCorner = isBottom ? (isRight ? 2 : 3) : isRight ? 1 : 0;
-        }
-
-        const targetX = closestCorner === 1 || closestCorner === 2 ? maxOffset : margin;
-        const targetY = closestCorner === 2 || closestCorner === 3 ? maxOffset : margin;
-
-        translateX.value = withSpring(targetX, { damping: 16, stiffness: 150 });
-        translateY.value = withSpring(targetY, { damping: 16, stiffness: 150 });
-        pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
-        runOnJS(notifyDragEnd)(closestCorner);
-      })
-      .onFinalize((_, success) => {
-        'worklet';
-        if (!success) {
-          pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
-          runOnJS(notifyDragEnd)(undefined);
-        }
-      });
-
-    const tap = Gesture.Tap()
-      .maxDistance(8)
-      .onEnd(() => {
-        'worklet';
-        runOnJS(handleTapSwap)();
-      });
-
-    return Gesture.Exclusive(pan, tap);
-  }, [containerSizeSv, handleTapSwap, margin, notifyDragEnd, notifyDragStart, pipScale, startX, startY, translateX, translateY]);
-
-  const pipAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { scale: pipScale.value },
-    ],
-  }));
-
+  const { gesture: pipGesture, animatedStyle: pipAnimatedStyle } = usePipCornerGesture({
+    pipSize: PIP_SIZE,
+    margin,
+    containerSizeSv,
+    translateX,
+    translateY,
+    startX,
+    startY,
+    pipScale,
+    onDragStart: notifyDragStart,
+    onDragEnd: notifyDragEnd,
+    onTapSwap: handleTapSwap,
+  });
   return (
     <View
       style={[StyleSheet.absoluteFill, { zIndex: 10 }]}
@@ -1630,77 +1671,19 @@ export function MomentsView({
     [quickCaptureOnly, releaseHorizontalLock],
   );
 
-  const livePipGesture = useMemo(() => {
-    const margin = 14;
-    const pan = Gesture.Pan()
-      .minDistance(4)
-      .onStart(() => {
-        'worklet';
-        livePipStartX.value = livePipX.value;
-        livePipStartY.value = livePipY.value;
-        livePipScale.value = withSpring(1.06, { damping: 14, stiffness: 180 });
-        runOnJS(handleLivePipDragStart)();
-      })
-      .onUpdate((e) => {
-        'worklet';
-        const maxOffset = Math.max(livePipFrameSize.value - PIP_SIZE - margin, margin);
-        livePipX.value = Math.max(margin, Math.min(livePipStartX.value + e.translationX, maxOffset));
-        livePipY.value = Math.max(margin, Math.min(livePipStartY.value + e.translationY, maxOffset));
-      })
-      .onEnd((e) => {
-        'worklet';
-        const maxOffset = Math.max(livePipFrameSize.value - PIP_SIZE - margin, margin);
-        const curX = livePipX.value;
-        const curY = livePipY.value;
-        const mid = (margin + maxOffset) / 2;
-
-        let closestCorner = 0;
-        if (e.velocityX > 400) {
-          closestCorner = curY > mid ? 2 : 1;
-        } else if (e.velocityX < -400) {
-          closestCorner = curY > mid ? 3 : 0;
-        } else if (e.velocityY > 400) {
-          closestCorner = curX > mid ? 2 : 3;
-        } else if (e.velocityY < -400) {
-          closestCorner = curX > mid ? 1 : 0;
-        } else {
-          const isRight = curX > mid;
-          const isBottom = curY > mid;
-          closestCorner = isBottom ? (isRight ? 2 : 3) : isRight ? 1 : 0;
-        }
-
-        const targetX = closestCorner === 1 || closestCorner === 2 ? maxOffset : margin;
-        const targetY = closestCorner === 2 || closestCorner === 3 ? maxOffset : margin;
-        livePipX.value = withSpring(targetX, { damping: 16, stiffness: 150 });
-        livePipY.value = withSpring(targetY, { damping: 16, stiffness: 150 });
-        livePipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
-        runOnJS(handleLivePipDragEnd)(closestCorner);
-      })
-      .onFinalize((_, success) => {
-        'worklet';
-        if (!success) {
-          livePipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
-          runOnJS(handleLivePipDragEnd)(undefined);
-        }
-      });
-
-    const tap = Gesture.Tap()
-      .maxDistance(8)
-      .onEnd(() => {
-        'worklet';
-        runOnJS(handlePipTapSwap)();
-      });
-
-    return Gesture.Exclusive(pan, tap);
-  }, [PIP_SIZE, handleLivePipDragEnd, handleLivePipDragStart, handlePipTapSwap, livePipFrameSize, livePipScale, livePipStartX, livePipStartY, livePipX, livePipY]);
-
-  const livePipAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: livePipX.value },
-      { translateY: livePipY.value },
-      { scale: livePipScale.value },
-    ],
-  }));
+  const { gesture: livePipGesture, animatedStyle: livePipAnimatedStyle } = usePipCornerGesture({
+    pipSize: PIP_SIZE,
+    margin: 14,
+    containerSizeSv: livePipFrameSize,
+    translateX: livePipX,
+    translateY: livePipY,
+    startX: livePipStartX,
+    startY: livePipStartY,
+    pipScale: livePipScale,
+    onDragStart: handleLivePipDragStart,
+    onDragEnd: handleLivePipDragEnd,
+    onTapSwap: handlePipTapSwap,
+  });
 
   const [isTakingPhoto, setIsTakingPhoto] = useState<boolean>(false);
   const [isScreenFlashing, setIsScreenFlashing] = useState<boolean>(false);

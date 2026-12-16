@@ -84,3 +84,14 @@ export function nextPollDeadlineDelay(
   }
   return Number.isFinite(next) ? Math.max(0, Math.min(next - now, 2_147_483_647)) : null;
 }
+
+export function schedulePollDeadlineTick(
+  poll: { isClosed?: boolean; deadline?: string | null } | null | undefined,
+  onExpire: () => void,
+): (() => void) | undefined {
+  if (!poll || poll.isClosed || !poll.deadline) return undefined;
+  const delay = nextPollDeadlineDelay([{ isClosed: Boolean(poll.isClosed), deadline: poll.deadline }], Date.now());
+  if (delay === null) return undefined;
+  const timer = setTimeout(onExpire, delay + 50);
+  return () => clearTimeout(timer);
+}

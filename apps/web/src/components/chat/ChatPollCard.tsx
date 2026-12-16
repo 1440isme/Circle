@@ -9,7 +9,7 @@ import { usePollDetailQuery, useVotePollMutation, useAddPollOptionMutation, TOOL
 import { playReactionPopSound } from '../../utils/sound-effects';
 import { getSocket } from '../../lib/socket';
 import { ApiError } from '../../lib/api';
-import { formatCollabActivityLog } from '@circle/shared';
+import { formatCollabActivityLog, hasPollEnded, schedulePollDeadlineTick } from '@circle/shared';
 import { ChatActivityCard } from './ChatActivityCard';
 import { PollVoterStack, PollVotersModal } from '../tools/PollVoters';
 
@@ -66,16 +66,10 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   }, [circleId, pollId, queryClient]);
 
   const [pollClock, setPollClock] = useState(() => Date.now());
-  useEffect(() => {
-    if (!poll?.deadline || poll?.isClosed) return;
-    const msLeft = new Date(poll.deadline).getTime() - Date.now();
-    if (msLeft <= 0) return;
-    const timer = setTimeout(() => setPollClock(Date.now()), Math.min(msLeft + 50, 2_147_483_647));
-    return () => clearTimeout(timer);
-  }, [poll?.deadline, poll?.isClosed]);
+  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll?.deadline, poll?.isClosed]);
 
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
-  const isClosed = Boolean(poll?.isClosed || (poll?.deadline && new Date(poll.deadline).getTime() <= pollClock));
+  const isClosed = Boolean(poll && hasPollEnded(poll, pollClock));
   const options = poll?.options || initialOptions.map((opt, idx) => ({
     id: `opt-${idx}`,
     pollId,
