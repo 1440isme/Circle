@@ -72,6 +72,66 @@ describe('PushNotificationService', () => {
       endpoint: 'https://169.254.169.254/latest/meta-data',
       keys: { p256dh: 'pub', auth: 'auth' },
     }))).toBeNull();
+
+    expect(PushNotificationService.parseWebPushSubscription(JSON.stringify({
+      endpoint: 'https://localhost/push',
+      keys: { p256dh: 'pub', auth: 'auth' },
+    }))).toBeNull();
+
+    expect(PushNotificationService.parseWebPushSubscription(JSON.stringify({
+      endpoint: 'https://172.16.0.1/push',
+      keys: { p256dh: 'pub', auth: 'auth' },
+    }))).toBeNull();
+
+    expect(PushNotificationService.parseWebPushSubscription(JSON.stringify({
+      endpoint: 'https://192.168.1.1/push',
+      keys: { p256dh: 'pub', auth: 'auth' },
+    }))).toBeNull();
+
+    expect(PushNotificationService.parseWebPushSubscription(JSON.stringify({
+      endpoint: 'https://[fe80::1]/push',
+      keys: { p256dh: 'pub', auth: 'auth' },
+    }))).toBeNull();
+
+    expect(PushNotificationService.parseWebPushSubscription(JSON.stringify({
+      endpoint: 'https://8.8.8.8/push',
+      keys: { p256dh: 'pub', auth: 'auth' },
+    }))).not.toBeNull();
+
+    expect(PushNotificationService.parseWebPushSubscription('not-json')).toBeNull();
+  });
+
+  it('skips Web Push when VAPID keys are missing and invalidates malformed stored web tokens', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const prisma = {
+      deviceToken: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'web-bad', token: '{bad-json', platform: 'WEB' },
+        ]),
+        updateMany,
+      },
+    } as unknown as PrismaService;
+    const redis = {
+      getClient: () => ({ status: 'ready', eval: jest.fn().mockResolvedValue(1) }),
+      get: jest.fn().mockResolvedValue('vi'),
+    } as unknown as RedisService;
+
+    // 1. Unconfigured VAPID skips cleanly
+    const unconfigured = new PushNotificationService(prisma, redis, { get: jest.fn().mockReturnValue('') } as unknown as ConfigService);
+    expect(unconfigured.getWebPushPublicKey()).toEqual({ enabled: false, publicKey: null });
+    await unconfigured.sendToUser('user-1', { type: 'SYSTEM', title: 'Hi', body: 'Body' });
+    expect(updateMany).not.toHaveBeenCalled();
+
+    // 2. Configured VAPID marks malformed stored WEB token as INVALID
+    const configured = new PushNotificationService(prisma, redis, {
+      get: jest.fn((k: string) => (k === 'VAPID_PUBLIC_KEY' ? 'pub' : k === 'VAPID_PRIVATE_KEY' ? 'priv' : undefined)),
+    } as unknown as ConfigService);
+    (webpush.setVapidDetails as jest.Mock).mockImplementation(() => undefined);
+    await configured.sendToUser('user-1', { type: 'SYSTEM', title: 'Hi', body: 'Body' });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'web-bad' },
+      data: { status: 'INVALID' },
+    });
   });
 
   it('dispatches Web Push notifications via VAPID and invalidates 410 Gone subscriptions', async () => {

@@ -218,6 +218,21 @@ describe('NotificationsService', () => {
       }));
       expect(result).toEqual(mockDevice);
     });
+
+    it('should reject invalid WEB push subscription payloads', async () => {
+      await expect(
+        service.registerDeviceToken('user-1', {
+          deviceId: 'web-1',
+          token: 'not-valid-json',
+          platform: 'WEB' as any,
+        }),
+      ).rejects.toThrow('Invalid web push subscription payload');
+    });
+
+    it('should delegate getWebPushKey to pushService', () => {
+      pushService.getWebPushPublicKey = jest.fn().mockReturnValue({ enabled: false, publicKey: null });
+      expect(service.getWebPushKey()).toEqual({ enabled: false, publicKey: null });
+    });
   });
 
   describe('revokeDeviceToken', () => {

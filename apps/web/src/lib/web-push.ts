@@ -14,6 +14,15 @@ export type WebPushState =
   | 'prompt'
   | 'subscribed';
 
+function createSecureRandomSuffix(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint32Array(2);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(36)).join('');
+  }
+  return Date.now().toString(36);
+}
+
 function getOrCreateWebDeviceId(): string {
   if (typeof window === 'undefined') return 'web-ssr';
   try {
@@ -22,7 +31,7 @@ function getOrCreateWebDeviceId(): string {
     const generated =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? `web-${crypto.randomUUID()}`
-        : `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        : `web-${Date.now()}-${createSecureRandomSuffix()}`;
     localStorage.setItem(DEVICE_ID_STORAGE_KEY, generated);
     return generated;
   } catch {
