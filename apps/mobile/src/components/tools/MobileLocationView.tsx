@@ -232,6 +232,10 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   useEffect(() => {
     void loadLocations();
     void loadMeetingPoint();
+    const interval = setInterval(() => {
+      void loadLocations();
+    }, 60_000);
+    return () => clearInterval(interval);
   }, [circleId]);
 
   // Real-time Socket Synchronization

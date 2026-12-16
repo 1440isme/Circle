@@ -125,6 +125,22 @@ patchFile('android/src/main/java/expo/modules/camera/ExpoCameraView.kt', [
           setCameraZoom(zoom)
         }`,
   },
+  {
+    marker: '// Patched: match expo-dual-camera linear hardware zoomRange',
+    find: `  private fun setCameraZoom(value: Float) {
+    val maxZoomRatio = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+    val targetZoomRatio = max(1f, min(maxZoomRatio, value.coerceIn(0f, 1f) * maxZoomRatio))
+    camera?.cameraControl?.setZoomRatio(targetZoomRatio)
+  }`,
+    replace: `  private fun setCameraZoom(value: Float) {
+    // Patched: match expo-dual-camera linear hardware zoomRange
+    val zoomState = camera?.cameraInfo?.zoomState?.value ?: return
+    val minZoom = zoomState.minZoomRatio
+    val maxZoom = zoomState.maxZoomRatio
+    val targetZoomRatio = (minZoom + value.coerceIn(0f, 1f) * (maxZoom - minZoom)).coerceIn(minZoom, maxZoom)
+    camera?.cameraControl?.setZoomRatio(targetZoomRatio)
+  }`,
+  },
 ]);
 
 patchFile('ios/Current/CameraSessionManager.swift', [
@@ -137,5 +153,14 @@ patchFile('ios/Current/CameraSessionManager.swift', [
       self.session.commitConfiguration()
       self.updateZoom()
     }`,
+  },
+  {
+    marker: '// Patched: match expo-dual-camera linear hardware zoom',
+    find: `      device.videoZoomFactor = minZoomFactor * pow(device.activeFormat.videoMaxZoomFactor / minZoomFactor, delegate.zoom)`,
+    replace: `      // Patched: match expo-dual-camera linear hardware zoom
+      let minZoom = device.minAvailableVideoZoomFactor
+      let maxZoom = device.maxAvailableVideoZoomFactor
+      let factor = minZoom + delegate.zoom * (maxZoom - minZoom)
+      device.videoZoomFactor = min(max(factor, minZoom), maxZoom)`,
   },
 ]);

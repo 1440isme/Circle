@@ -492,6 +492,19 @@ export function CircleManagementModal() {
         void getStorageItem(`circle_${circle.id}_ai_processing`).then((v) => {
           if (v !== null) setAllowAiProcessing(v === 'true');
         });
+        void getStorageItem(`circle_${circle.id}_calls_muted`).then((v) => {
+          if (v !== null) setIsCallsMuted(v === 'true');
+        });
+        void getStorageItem(`circle_${circle.id}_muted_members`).then((v) => {
+          if (v) {
+            try {
+              const parsed = JSON.parse(v);
+              if (Array.isArray(parsed)) setMutedMemberIds(parsed);
+            } catch {
+              // ignore malformed storage
+            }
+          }
+        });
       }
     }
   }, [visible, circle]);
@@ -898,9 +911,22 @@ export function CircleManagementModal() {
   };
 
   const handleToggleMuteMember = (memberUserId: string) => {
-    setMutedMemberIds((prev) =>
-      prev.includes(memberUserId) ? prev.filter((id) => id !== memberUserId) : [...prev, memberUserId]
-    );
+    setMutedMemberIds((prev) => {
+      const next = prev.includes(memberUserId)
+        ? prev.filter((id) => id !== memberUserId)
+        : [...prev, memberUserId];
+      if (circleId) {
+        void setStorageItem(`circle_${circleId}_muted_members`, JSON.stringify(next));
+      }
+      return next;
+    });
+  };
+
+  const handleToggleCallsMuted = (val: boolean) => {
+    setIsCallsMuted(val);
+    if (circleId) {
+      void setStorageItem(`circle_${circleId}_calls_muted`, String(val));
+    }
   };
 
   const handleToggleReadReceipts = (val: boolean) => {
@@ -1229,6 +1255,7 @@ export function CircleManagementModal() {
                       <TextInput
                         value={formName}
                         onChangeText={setFormName}
+                        maxLength={50}
                         placeholder={circle.name || t.circle.namePlaceholder}
                         placeholderTextColor={colors.subtle}
                         style={[
@@ -1632,7 +1659,7 @@ export function CircleManagementModal() {
                         </View>
                         <Switch
                           value={isCallsMuted}
-                          onValueChange={(val) => setIsCallsMuted(val)}
+                          onValueChange={handleToggleCallsMuted}
                           trackColor={{ false: colors.hairline, true: colors.primary }}
                         />
                       </View>
@@ -2348,7 +2375,7 @@ export function CircleManagementModal() {
                 setSubModalError(null);
                 setNicknameInput(txt);
               }}
-              maxLength={30}
+              maxLength={50}
               placeholder={t.circle.nicknamePlaceholder}
               placeholderTextColor={colors.subtle}
               style={[styles.input, { backgroundColor: colors.wash, borderColor: colors.hairline, color: colors.text }]}

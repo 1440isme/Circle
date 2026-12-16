@@ -239,7 +239,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
       autoSaveTimerRef.current = setTimeout(() => {
         pendingAutoSaveWheelIdRef.current = null;
         const options = buildWheelOptionInputs(text);
-        if (options.length >= 1) updateWheelMutation.mutate({ wheelId, input: { options } });
+        if (options.length >= 2) updateWheelMutation.mutate({ wheelId, input: { options } });
       }, 900);
     },
     [updateWheelMutation]
@@ -405,7 +405,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
         currentRotation: wheelsState[wheelId]?.rotation || 0,
         targetIndex,
         totalCount,
-        durationMs: 5200,
+        durationMs: 6000,
         soundEnabled,
         onFrame: (currRot) => setWheelsState((prev) => updateWheelLocalRotation(prev, wheelId, currRot, true)),
         onComplete: (finalRotation) => {
@@ -433,7 +433,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
     if (localState?.isSpinning) return;
 
     const parsed = parseOptions(localState?.optionsText || '');
-    if (parsed.length < 1) return;
+    if (parsed.length < 2) return;
 
     // Register into active batch
     activeSpinningBatchRef.current.add(wheel.id);
@@ -467,7 +467,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
 
     wheels.forEach((w) => {
       const parsed = parseOptions(wheelsState[w.id]?.optionsText || '');
-      if (parsed.length >= 1) {
+      if (parsed.length >= 2) {
         activeSpinningBatchRef.current.add(w.id);
       }
     });
@@ -478,7 +478,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
           const w = wheels.find((item) => item.id === r.wheelId);
           if (!w) return;
           const parsed = parseOptions(wheelsState[w.id]?.optionsText || '');
-          if (parsed.length < 1) return;
+          if (parsed.length < 2) return;
 
           const targetIdx =
             r.selectedOptionIndex !== undefined
@@ -1039,7 +1039,7 @@ export const CircleWheelView: React.FC<CircleWheelViewProps> = ({ circleId }) =>
                       <span className="font-medium">{t.luckyWheel.optionsListTitle}</span>
                       <span
                         className={`font-semibold ${
-                          activeParsedOptions.length < 1 ? 'text-circle-warning' : 'text-circle-primary dark:text-circle-dark-primary'
+                          activeParsedOptions.length < 2 ? 'text-circle-warning' : 'text-circle-primary dark:text-circle-dark-primary'
                         }`}
                       >
                         {t.luckyWheel.optionsCount.replace(

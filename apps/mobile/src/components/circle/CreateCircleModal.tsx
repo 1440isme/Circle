@@ -164,7 +164,7 @@ export function CreateCircleModal() {
                   {t.circle.nameLabel} <Text style={{ color: colors.danger }}>*</Text>
                 </Text>
                 <Text style={[styles.hintText, { color: colors.subtle }]}>
-                  {name.length}/40
+                  {name.length}/50
                 </Text>
               </View>
               <TextInput

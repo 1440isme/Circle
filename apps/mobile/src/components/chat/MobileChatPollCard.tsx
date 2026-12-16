@@ -99,8 +99,17 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     };
   }, [circleId, pollId, t.collab.loadPollsError]);
 
+  const [pollClock, setPollClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!poll?.deadline || poll?.isClosed) return;
+    const msLeft = new Date(poll.deadline).getTime() - Date.now();
+    if (msLeft <= 0) return;
+    const timer = setTimeout(() => setPollClock(Date.now()), Math.min(msLeft + 50, 2_147_483_647));
+    return () => clearTimeout(timer);
+  }, [poll?.deadline, poll?.isClosed]);
+
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
-  const isClosed = Boolean(poll?.isClosed || (poll?.deadline && new Date(poll.deadline) <= new Date()));
+  const isClosed = Boolean(poll?.isClosed || (poll?.deadline && new Date(poll.deadline).getTime() <= pollClock));
   const statusBadge = (
     <View
       style={[

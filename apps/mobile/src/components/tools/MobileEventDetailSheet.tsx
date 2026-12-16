@@ -219,8 +219,18 @@ export const MobileEventDetailSheet: React.FC<MobileEventDetailSheetProps> = ({
     }
   };
 
+  const eventType =
+    ((mergedEvent as any)?.eventType as CalendarEventType) || CalendarEventType.EVENT;
+  const isEventEnded = Boolean(
+    mergedEvent &&
+      (mergedEvent.endTime
+        ? new Date(mergedEvent.endTime).getTime()
+        : new Date(mergedEvent.startTime).getTime()) < Date.now(),
+  );
+  const isRsvpLocked = Boolean(mergedEvent?.isCancelled || isEventEnded);
+
   const handleRsvpPress = (status: EventRsvpStatus) => {
-    if (!mergedEvent || isBusy) return;
+    if (!mergedEvent || isBusy || isRsvpLocked) return;
     void Haptics.selectionAsync();
     if (isRecurringCalendarEvent(mergedEvent.description)) {
       setPendingScopeStatus(status);
@@ -228,9 +238,6 @@ export const MobileEventDetailSheet: React.FC<MobileEventDetailSheetProps> = ({
     }
     void executeRsvp(status);
   };
-
-  const eventType =
-    ((mergedEvent as any)?.eventType as CalendarEventType) || CalendarEventType.EVENT;
   const { cleanDesc, recurrenceConfig } = parseEventRecurrence(mergedEvent?.description);
   const hasRecurrence = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
   const yesCount =
@@ -425,10 +432,10 @@ export const MobileEventDetailSheet: React.FC<MobileEventDetailSheetProps> = ({
                     <TouchableOpacity
                       key={status}
                       activeOpacity={0.82}
-                      disabled={isBusy}
+                      disabled={isBusy || isRsvpLocked}
                       accessibilityRole="button"
                       accessibilityLabel={label}
-                      accessibilityState={{ selected, disabled: isBusy }}
+                      accessibilityState={{ selected, disabled: isBusy || isRsvpLocked }}
                       onPress={() => handleRsvpPress(status)}
                       style={[
                         styles.rsvpChip,
