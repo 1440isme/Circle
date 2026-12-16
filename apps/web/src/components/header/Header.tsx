@@ -127,7 +127,7 @@ export const Header: React.FC = () => {
   return (
     <>
       {/* Floating Header Layer */}
-      <header className="pointer-events-none fixed top-0 left-0 right-0 z-40 flex items-center justify-between p-3 sm:p-3.5 w-full bg-transparent border-0 shadow-none transition-colors">
+      <header className="pointer-events-none fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-3.5 w-full bg-transparent border-0 shadow-none transition-colors">
         {/* Top-Left: Floating Brand Capsule Pill + Mobile Sidebar Toggle */}
         <div className="pointer-events-auto flex items-center gap-2">
           <button

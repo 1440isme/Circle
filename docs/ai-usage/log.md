@@ -10615,3 +10615,43 @@
 - **AI Errors / Hallucinations Found:** Initial `CircleToolsService` split omitted `@Inject(forwardRef(() => DecisionWheelService))` on `LiveWheelService` and reset `isMainCameraReady` on `captureMode` change; caught via NestJS runtime DI check and real-device testing, fixed and verified.
 - **Commit:** Pending
 - **PR:** Pending
+
+
+---
+
+## AI-0330: Add Web Push (VAPID + PWA) notifications, mobile web responsive fixes, and button geometry stabilization
+
+- **Date:** 2026-12-16 16:23:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Gemini
+- **Related Issue:** #282
+- **Purpose:** Enable zero-cost Web Push notifications (VAPID + Service Worker + PWA manifest for Desktop and iOS 16.4+ Add to Home Screen) alongside existing Expo Push, fix mobile web responsive layout issues at `360px`/`768px` (`100dvh`, iOS safe-area, horizontal modal tabs, popover anchoring), and stabilize button geometry / remove redundant parenthesized count wrappers across chat cards and modals.
+- **Prompt Summary:** Implement Web Push notifications (VAPID + PWA), audit and fix mobile web responsive layouts, and eliminate shifting button forms and redundant `(...)` count wrappers across web components.
+- **Files Affected:**
+  - `apps/backend/package.json`, `package-lock.json`, `.env.example`, `docker-compose.prod.yml`
+  - `apps/backend/src/modules/notifications/push-notification.service.ts`
+  - `apps/backend/src/modules/notifications/push-notification.service.spec.ts`
+  - `apps/backend/src/modules/notifications/notifications.service.ts`
+  - `apps/backend/src/modules/notifications/notifications.controller.ts`
+  - `apps/web/public/manifest.json`, `apps/web/public/sw.js`, `apps/web/src/lib/web-push.ts`
+  - `apps/web/src/app/layout.tsx`, `apps/web/src/app/(auth)/layout.tsx`
+  - `apps/web/src/hooks/use-auth-mutations.ts`
+  - `apps/web/src/components/layout/AppShell.tsx`, `apps/web/src/components/header/Header.tsx`
+  - `apps/web/src/components/common/LanguageSwitcher.tsx`, `apps/web/src/components/ui/Button.tsx`
+  - `apps/web/src/components/notifications/NotificationCenterPopover.tsx`
+  - `apps/web/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/web/src/components/circle/CircleManagementModal.tsx`, `CreateCircleModal.tsx`, `JoinCircleModal.tsx`
+  - `apps/web/src/components/call/CallStageModal.tsx`
+  - `apps/web/src/components/chat/ChannelChatView.tsx`, `ChatComposer.tsx`, `CalendarEventChatEmbed.tsx`, `ChatPollCard.tsx`, `LiveWheelModals.tsx`, `LiveWheelOverlay.tsx`
+  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`, `CircleWheelView.tsx`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (VAPID backend/web integration, PWA service worker, mobile responsive & button geometry audit and fixes, unit tests).
+- **Human Modifications:** Directed feature priorities, reviewed mobile screenshots, identified specific button-wrapping and redundant `(...)` regressions across chat cards and wheel modals, and approved PR creation.
+- **Verification Method:** `npm run build -w @circle/shared`, `npm run build -w @circle/backend`, `npm test -w @circle/backend -- notifications` (5/5 suites, 25/25 tests passed), `cd apps/web && npx tsc --noEmit` (0 errors), Brave headless mobile screenshot verification (`360×800` & `390×844`), and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** Web Push Protocol (RFC 8030 / VAPID), iOS 16.4+ Safari Web Push PWA documentation, and MDN Service Worker Push API.
+- **Security & License Check:** SSRF guard enforces HTTPS public endpoints for Web Push subscriptions; NOT-08 lock-screen privacy safeguard preserved; zero secrets leaked.
+- **AI Errors / Hallucinations Found:** Initially installed ESM-only `web-push@4` which failed under CommonJS Jest; pinned to CommonJS-compatible `web-push@3.6.7`. Visual inspection also caught duplicate mobile modal close buttons and `min-w-0` clipping in `ChatComposer`, both fixed before commit.
+- **Commit:** Pending commit on `feat/web-push-and-mobile-responsive`
+- **PR:** Pending PR targeting `develop`

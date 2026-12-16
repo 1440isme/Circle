@@ -828,22 +828,32 @@ export const CircleManagementModal: React.FC = () => {
       onClick={(e) => e.target === e.currentTarget && setManageModalOpen(false)}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
     >
-      {/* 2-Column Desktop Settings Dialog matching SystemSettingsModal */}
+      {/* 2-Column Desktop Settings Dialog matching SystemSettingsModal (Horizontal tab bar on mobile) */}
       <div
         role="dialog"
         aria-modal="true"
-        className="relative w-full max-w-4xl h-[620px] max-h-[92vh] rounded-2xl md:rounded-[24px] bg-white dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl flex flex-col md:flex-row overflow-hidden text-circle-charcoal dark:text-white"
+        className="relative w-full max-w-4xl h-[90dvh] md:h-[620px] max-h-[92dvh] rounded-2xl md:rounded-[24px] bg-white dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl flex flex-col md:flex-row overflow-hidden text-circle-charcoal dark:text-white"
       >
         
         {/* =========================================================================
             LEFT COLUMN: Sidebar Navigation matching SystemSettingsModal
            ========================================================================= */}
         <aside className="w-full md:w-72 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 sm:p-4">
-          <div className="px-2 py-1 mb-3">
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-circle-charcoal dark:text-white">
-              {t.nav.circleSettings}
-            </h2>
-            <div className="flex items-center gap-3 mt-3 p-2 rounded-xl bg-white/60 dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline">
+          <div className="px-1 sm:px-2 py-0.5 sm:py-1 mb-2.5 md:mb-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base sm:text-xl font-bold tracking-tight text-circle-charcoal dark:text-white truncate">
+                {t.nav.circleSettings}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setManageModalOpen(false)}
+                aria-label={t.common.close}
+                className="md:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-elevated transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="hidden md:flex items-center gap-3 mt-3 p-2 rounded-xl bg-white/60 dark:bg-circle-dark-surface border border-circle-hairline dark:border-circle-dark-hairline">
               <Avatar name={activeCircle.name} src={formAvatar || activeCircle.avatarUrl} size={36} variant="circle" />
               <div className="min-w-0 flex-1">
                 <h3 className="text-xs font-bold text-circle-charcoal dark:text-white truncate">
@@ -854,7 +864,7 @@ export const CircleManagementModal: React.FC = () => {
           </div>
 
           {/* Navigation Pill List */}
-          <nav className="space-y-1 flex-1 overflow-y-auto custom-scrollbar">
+          <nav className="flex md:flex-col gap-1.5 md:gap-1 md:flex-1 overflow-x-auto md:overflow-y-auto custom-scrollbar pb-0.5 md:pb-0">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = visibleTab === item.id;
@@ -867,13 +877,13 @@ export const CircleManagementModal: React.FC = () => {
                     setIsAddMemberOpen(false);
                     setSelectedAddUsers([]);
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-[13px] font-medium transition-all text-left ${
+                  className={`shrink-0 md:shrink md:w-full flex items-center justify-between px-3 py-2 md:py-2.5 rounded-xl text-xs sm:text-[13px] font-medium transition-all text-left whitespace-nowrap ${
                     isActive
                       ? 'bg-circle-wash dark:bg-circle-dark-elevated text-circle-sage dark:text-white border border-circle-hairline dark:border-circle-dark-hairline shadow-xs font-semibold'
                       : 'text-circle-slate dark:text-white/70 hover:bg-circle-canvas dark:hover:bg-white/5 hover:text-circle-charcoal dark:hover:text-white border border-transparent'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
                     <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-circle-sage dark:text-white' : 'text-circle-slate dark:text-white/60'}`} />
                     <span className="leading-snug">{item.label}</span>
                   </div>
@@ -891,9 +901,9 @@ export const CircleManagementModal: React.FC = () => {
         {/* =========================================================================
             RIGHT COLUMN: Active Content Panel matching SystemSettingsModal
            ========================================================================= */}
-        <main className="flex-1 flex flex-col min-w-0 bg-white dark:bg-circle-dark-canvas">
-          {/* Panel Header */}
-          <header className="flex items-center justify-between px-6 py-4 border-b border-circle-hairline dark:border-circle-dark-hairline shrink-0">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-circle-dark-canvas">
+          {/* Panel Header (desktop; mobile uses top header + active pill) */}
+          <header className="hidden md:flex items-center justify-between px-6 py-4 border-b border-circle-hairline dark:border-circle-dark-hairline shrink-0">
             <h3 className="text-base sm:text-lg font-bold text-circle-charcoal dark:text-white truncate">
               {navItems.find((n) => n.id === visibleTab)?.label}
             </h3>
@@ -1173,15 +1183,15 @@ export const CircleManagementModal: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setMembersSubTab('requests')}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
                           membersSubTab === 'requests'
                             ? 'bg-white dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text shadow-xs'
                             : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white'
                         }`}
                       >
-                        <span>{t.circle.joinRequestsSubTab} ({joinRequests.length})</span>
+                        <span>{t.circle.joinRequestsSubTab}</span>
                         {joinRequests.length > 0 && (
-                          <span className="rounded-full px-1.5 py-0.2 text-[10px] bg-circle-danger text-white font-bold">
+                          <span className="rounded-full px-1.5 py-0.2 text-[10px] bg-circle-danger text-white font-bold tabular-nums">
                             {joinRequests.length}
                           </span>
                         )}
@@ -1231,7 +1241,7 @@ export const CircleManagementModal: React.FC = () => {
                           setIsAddMemberOpen(false);
                           setSelectedAddUsers([]);
                         }}
-                        className="px-3.5 py-1.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline text-xs font-semibold text-circle-slate dark:text-circle-dark-muted hover:bg-white dark:hover:bg-circle-dark-surface hover:text-circle-charcoal dark:hover:text-white transition-colors"
+                        className="h-9 px-3.5 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline text-xs font-semibold whitespace-nowrap text-circle-slate dark:text-circle-dark-muted hover:bg-white dark:hover:bg-circle-dark-surface hover:text-circle-charcoal dark:hover:text-white transition-colors"
                       >
                         {t.common.cancel}
                       </button>
@@ -1239,11 +1249,14 @@ export const CircleManagementModal: React.FC = () => {
                         type="button"
                         disabled={selectedAddUsers.length === 0 || addMembersMutation.isPending}
                         onClick={handleConfirmAddMembers}
-                        className="px-4 py-1.5 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-charcoal text-xs font-bold transition-all disabled:opacity-50 shadow-sm"
+                        className="inline-flex h-9 items-center justify-center gap-1.5 px-4 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-charcoal text-xs font-bold whitespace-nowrap tabular-nums transition-all disabled:opacity-50 shadow-sm"
                       >
-                        {addMembersMutation.isPending
-                          ? t.common.loading
-                          : `${t.circle.addMembersSubmit} (${selectedAddUsers.length})`}
+                        <span>{addMembersMutation.isPending ? t.common.loading : t.circle.addMembersSubmit}</span>
+                        {!addMembersMutation.isPending && selectedAddUsers.length > 0 && (
+                          <span className="inline-flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-black/15 px-1 text-[10px] font-bold">
+                            {selectedAddUsers.length}
+                          </span>
+                        )}
                       </button>
                     </div>
                   </div>

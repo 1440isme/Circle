@@ -367,9 +367,9 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                   onPress={() => setShowVoters(true)}
                 />
 
-                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80">
+                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80 tabular-nums">
                   <span>{percentage}%</span>
-                  <span className="text-[10px]">({voteCount})</span>
+                  <span className="text-[10px] opacity-75">· {voteCount}</span>
                 </div>
               </div>
             </button>

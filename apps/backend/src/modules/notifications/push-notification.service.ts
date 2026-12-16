@@ -1,7 +1,38 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { isIP } from 'node:net';
+import * as webpush from 'web-push';
 import { getNotificationText, resolveLocale, type Locale } from '@circle/shared';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
+
+export interface WebPushSubscriptionPayload {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+}
+
+function isPrivateOrLoopbackHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (lower === 'localhost' || lower.endsWith('.localhost') || lower === '::1' || lower === '0.0.0.0') {
+    return true;
+  }
+  const ipVersion = isIP(lower);
+  if (ipVersion === 4) {
+    const [a = 0, b = 0] = lower.split('.').map(Number);
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    return false;
+  }
+  if (ipVersion === 6) {
+    return lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80');
+  }
+  return !lower.includes('.');
+}
 
 export interface PushMessagePayload {
   to: string;
@@ -17,11 +48,46 @@ export interface PushMessagePayload {
 export class PushNotificationService {
   private readonly logger = new Logger(PushNotificationService.name);
   private readonly expoPushUrl = 'https://exp.host/--/api/v2/push/send';
+  private vapidConfiguredSignature: string | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
+
+  static parseWebPushSubscription(raw: string): WebPushSubscriptionPayload | null {
+    try {
+      const parsed = JSON.parse(raw) as Partial<WebPushSubscriptionPayload> | null;
+      if (!parsed || typeof parsed !== 'object') return null;
+      const endpoint = typeof parsed.endpoint === 'string' ? parsed.endpoint.trim() : '';
+      const p256dh = typeof parsed.keys?.p256dh === 'string' ? parsed.keys.p256dh.trim() : '';
+      const auth = typeof parsed.keys?.auth === 'string' ? parsed.keys.auth.trim() : '';
+      if (!endpoint || !p256dh || !auth) return null;
+      const url = new URL(endpoint);
+      if (url.protocol !== 'https:' || url.username || url.password) return null;
+      if (isPrivateOrLoopbackHost(url.hostname)) return null;
+      return { endpoint, keys: { p256dh, auth } };
+    } catch {
+      return null;
+    }
+  }
+
+  private getVapidConfig(): { publicKey: string; privateKey: string; subject: string } | null {
+    const publicKey = (this.config?.get<string>('VAPID_PUBLIC_KEY') ?? process.env.VAPID_PUBLIC_KEY ?? '').trim();
+    const privateKey = (this.config?.get<string>('VAPID_PRIVATE_KEY') ?? process.env.VAPID_PRIVATE_KEY ?? '').trim();
+    if (!publicKey || !privateKey) return null;
+    const subject = (this.config?.get<string>('VAPID_SUBJECT') ?? process.env.VAPID_SUBJECT ?? 'mailto:support@joincircle.live').trim();
+    return { publicKey, privateKey, subject };
+  }
+
+  getWebPushPublicKey(): { enabled: boolean; publicKey: string | null } {
+    const cfg = this.getVapidConfig();
+    return {
+      enabled: Boolean(cfg),
+      publicKey: cfg?.publicKey ?? null,
+    };
+  }
 
   private deviceLocaleKey(deviceId: string): string {
     return `push:device-locale:${deviceId}`;
@@ -80,33 +146,52 @@ export class PushNotificationService {
           : `Bạn có tin nhắn mới trong ${circleName}`;
       }
 
-      const messages: PushMessagePayload[] = await Promise.all(devices.map(async (device) => {
+      const expoDevices = devices.filter((device) => device.platform !== 'WEB');
+      const webDevices = devices.filter((device) => device.platform === 'WEB');
+
+      const buildLocalizedContent = async (deviceId: string) => {
         const invitationText = payload.type === 'CIRCLE_INVITE'
           ? getNotificationText(
               payload.type,
               payload.metadata ?? {},
-              resolveLocale(await this.redis?.get(this.deviceLocaleKey(device.id))),
+              resolveLocale(await this.redis?.get(this.deviceLocaleKey(deviceId))),
             )
           : null;
         return {
-          to: device.token,
           title: invitationText?.title ?? safeTitle,
           body: invitationText?.content ?? safeBody,
-          sound: 'default',
-          badge: payload.badge,
-          data: {
-            metadata: payload.metadata,
-            notificationId: payload.notificationId,
-            type: payload.type,
-            targetType: payload.targetType,
-            targetId: payload.targetId,
-            deepLink: payload.deepLink,
-          },
         };
-      }));
+      };
 
-      // 3. Send batch to Expo Push API
-      await this.sendExpoBatch(messages, devices);
+      const dispatchTasks: Promise<void>[] = [];
+
+      if (expoDevices.length > 0) {
+        const messages: PushMessagePayload[] = await Promise.all(expoDevices.map(async (device) => {
+          const localized = await buildLocalizedContent(device.id);
+          return {
+            to: device.token,
+            title: localized.title,
+            body: localized.body,
+            sound: 'default',
+            badge: payload.badge,
+            data: {
+              metadata: payload.metadata,
+              notificationId: payload.notificationId,
+              type: payload.type,
+              targetType: payload.targetType,
+              targetId: payload.targetId,
+              deepLink: payload.deepLink,
+            },
+          };
+        }));
+        dispatchTasks.push(this.sendExpoBatch(messages, expoDevices));
+      }
+
+      if (webDevices.length > 0) {
+        dispatchTasks.push(this.sendWebPushBatch(webDevices, payload, buildLocalizedContent));
+      }
+
+      await Promise.all(dispatchTasks);
     } catch (err: any) {
       this.logger.error(`Error dispatching push to user ${userId}: ${err.message}`, err.stack);
     }
@@ -199,5 +284,77 @@ export class PushNotificationService {
         }
       }
     }
+  }
+
+  /**
+   * Dispatch Web Push notifications (VAPID) to subscribed browsers with 404/410 cleanup (NOT-09)
+   */
+  private async sendWebPushBatch(
+    devices: { id: string; token: string }[],
+    payload: {
+      type: string;
+      targetType?: string | null;
+      targetId?: string | null;
+      deepLink?: string | null;
+      metadata?: Record<string, any> | null;
+      notificationId?: string;
+    },
+    buildLocalizedContent: (deviceId: string) => Promise<{ title: string; body: string }>,
+  ): Promise<void> {
+    const vapid = this.getVapidConfig();
+    if (!vapid) {
+      this.logger.debug('Web Push skipped: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY not configured.');
+      return;
+    }
+
+    const signature = `${vapid.subject}|${vapid.publicKey}|${vapid.privateKey}`;
+    if (this.vapidConfiguredSignature !== signature) {
+      webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+      this.vapidConfiguredSignature = signature;
+    }
+
+    await Promise.allSettled(
+      devices.map(async (device) => {
+        const subscription = PushNotificationService.parseWebPushSubscription(device.token);
+        if (!subscription) {
+          await this.prisma.deviceToken.updateMany({
+            where: { id: device.id },
+            data: { status: 'INVALID' },
+          });
+          return;
+        }
+
+        const localized = await buildLocalizedContent(device.id);
+        const body = JSON.stringify({
+          title: localized.title,
+          body: localized.body,
+          icon: '/circle-logo.png',
+          badge: '/circle-logo.png',
+          tag: payload.notificationId || payload.type,
+          data: {
+            notificationId: payload.notificationId,
+            type: payload.type,
+            targetType: payload.targetType,
+            targetId: payload.targetId,
+            deepLink: payload.deepLink || '/',
+            metadata: payload.metadata,
+          },
+        });
+
+        try {
+          await webpush.sendNotification(subscription, body, { TTL: 3600 });
+          this.logger.debug(`Web Push delivered to device ${device.id}`);
+        } catch (err: any) {
+          const statusCode = Number(err?.statusCode);
+          this.logger.warn(`Web Push failed for device ${device.id} (status=${statusCode || 'unknown'}): ${err?.message ?? 'unknown'}`);
+          if (statusCode === 404 || statusCode === 410) {
+            await this.prisma.deviceToken.updateMany({
+              where: { id: device.id },
+              data: { status: 'INVALID' },
+            });
+          }
+        }
+      }),
+    );
   }
 }

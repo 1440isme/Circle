@@ -663,61 +663,61 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               type="button"
               disabled={isLocked || rsvpMutation.isPending}
               onClick={() => handleVoteOptionClick(EventRsvpStatus.YES)}
-              className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex h-9 min-w-0 items-center justify-center gap-1 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap tabular-nums transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.YES
                   ? 'bg-circle-primary dark:bg-circle-dark-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-xs'
                   : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-success/10 dark:hover:bg-circle-dark-success/15 hover:text-circle-success dark:hover:text-circle-dark-success'
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" />
-              <span>{getUiExt(locale).yes}</span>
-              <span className="text-[10px] opacity-75">({rsvps?.yesCount || 0})</span>
+              <span className="truncate">{getUiExt(locale).yes}</span>
+              <span className="shrink-0 text-[10px] opacity-75 tabular-nums">{rsvps?.yesCount || 0}</span>
             </button>
             <button
               type="button"
               disabled={isLocked || rsvpMutation.isPending}
               onClick={() => handleVoteOptionClick(EventRsvpStatus.MAYBE)}
-              className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex h-9 min-w-0 items-center justify-center gap-1 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap tabular-nums transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.MAYBE
                   ? 'bg-circle-warning dark:bg-circle-dark-warning text-white dark:text-circle-dark-canvas shadow-xs'
                   : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-warning/10 dark:hover:bg-circle-dark-warning/15 hover:text-circle-warning dark:hover:text-circle-dark-warning'
               }`}
             >
               <HelpCircle className="h-3.5 w-3.5 shrink-0" />
-              <span>{getUiExt(locale).maybe}</span>
-              <span className="text-[10px] opacity-75">({rsvps?.maybeCount || 0})</span>
+              <span className="truncate">{getUiExt(locale).maybe}</span>
+              <span className="shrink-0 text-[10px] opacity-75 tabular-nums">{rsvps?.maybeCount || 0}</span>
             </button>
             <button
               type="button"
               disabled={isLocked || rsvpMutation.isPending}
               onClick={() => handleVoteOptionClick(EventRsvpStatus.NO)}
-              className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex h-9 min-w-0 items-center justify-center gap-1 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap tabular-nums transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.NO
                   ? 'bg-circle-danger dark:bg-circle-dark-danger text-white dark:text-circle-dark-canvas shadow-xs'
                   : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 hover:text-circle-danger dark:hover:text-circle-dark-danger'
               }`}
             >
               <X className="h-3.5 w-3.5 shrink-0" />
-              <span>{getUiExt(locale).no}</span>
-              <span className="text-[10px] opacity-75">({rsvps?.noCount || 0})</span>
+              <span className="truncate">{getUiExt(locale).no}</span>
+              <span className="shrink-0 text-[10px] opacity-75 tabular-nums">{rsvps?.noCount || 0}</span>
             </button>
           </div>
         )}
 
         {/* Action Button: Xem chi tiết lịch hẹn (chuẩn theo Live Wheel Embed) */}
         {isCancelled ? (
-          <div className="w-full py-2.5 px-4 rounded-2xl bg-circle-wash dark:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-default border border-circle-hairline/80 dark:border-circle-dark-hairline">
+          <div className="w-full h-10 px-4 rounded-2xl bg-circle-wash dark:bg-circle-dark-wash text-circle-slate dark:text-circle-dark-muted font-bold text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap cursor-default border border-circle-hairline/80 dark:border-circle-dark-hairline">
             <span>{getUiExt(locale).eventCancelled}</span>
           </div>
         ) : (
           <button
             type="button"
             onClick={handleOpenCalendar}
-            className="w-full py-2.5 px-4 rounded-2xl bg-circle-primary hover:bg-circle-primary/90 text-circle-charcoal dark:text-circle-dark-canvas font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98] cursor-pointer"
+            className="w-full h-10 px-4 rounded-2xl bg-circle-primary hover:bg-circle-primary/90 text-circle-charcoal dark:text-circle-dark-canvas font-bold text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap shadow-md transition-all active:scale-[0.98] cursor-pointer"
           >
-            <CalendarDays className="w-4 h-4" />
+            <CalendarDays className="w-4 h-4 shrink-0" />
             <span>{getUiExt(locale).viewEventDetails2}</span>
-            <ArrowRight className="w-4 h-4 ml-0.5" />
+            <ArrowRight className="w-4 h-4 shrink-0 ml-0.5" />
           </button>
         )}
       </ChatActivityCard>

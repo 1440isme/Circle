@@ -23,18 +23,18 @@ export default function AuthLayout({
       <div className="pointer-events-none absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-circle-primary/10 dark:bg-circle-primary/5 blur-3xl" />
 
       {/* Top Header / Brand */}
-      <header className="relative z-40 flex h-20 w-full items-center justify-between px-6 sm:px-12">
-        <Link href="/" className="flex items-center gap-3 group transition-transform active:scale-95">
-          <BrandLogo className="h-10 w-10 transition-transform group-hover:scale-105" />
-          <div className="flex flex-col">
-            <span className="text-xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text">CIRCLE</span>
-            <span className="text-[10px] uppercase font-semibold tracking-wider text-circle-slate dark:text-circle-dark-muted">
+      <header className="relative z-40 flex h-16 sm:h-20 w-full items-center justify-between gap-2 px-4 sm:px-12">
+        <Link href="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0 group transition-transform active:scale-95">
+          <BrandLogo className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 transition-transform group-hover:scale-105" />
+          <div className="flex flex-col min-w-0">
+            <span className="text-lg sm:text-xl font-bold tracking-tight text-circle-charcoal dark:text-circle-dark-text">CIRCLE</span>
+            <span className="hidden sm:block text-[10px] uppercase font-semibold tracking-wider text-circle-slate dark:text-circle-dark-muted">
               {t.auth.brandTagline}
             </span>
           </div>
         </Link>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <div className="hidden md:flex items-center gap-2 rounded-full border border-circle-hairline dark:border-circle-dark-hairline bg-white/70 dark:bg-circle-dark-surface/70 px-3.5 py-1.5 text-xs font-medium text-circle-charcoal dark:text-circle-dark-text backdrop-blur-md">
             <Shield className="h-3.5 w-3.5 text-circle-sage" />
             <span>{t.common.dualTokenSecurity}</span>

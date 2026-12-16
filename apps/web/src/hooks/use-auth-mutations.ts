@@ -31,6 +31,7 @@ import {
   SetPasswordPayload,
 } from '../lib/auth';
 import { useAuthStore } from '../stores/auth.store';
+import { revokeWebPushOnLogout } from '../lib/web-push';
 
 export const AUTH_KEYS = {
   me: ['auth', 'me'] as const,
@@ -106,7 +107,10 @@ export function useLogoutMutation() {
   const logout = useAuthStore((s) => s.logout);
 
   return useMutation({
-    mutationFn: () => logout(),
+    mutationFn: async () => {
+      await revokeWebPushOnLogout();
+      return logout();
+    },
     onSuccess: () => {
       queryClient.clear();
     },

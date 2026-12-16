@@ -675,37 +675,37 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       <div className="pointer-events-none absolute top-0 left-0 right-0 h-24 lg:h-16 bg-gradient-to-b from-white via-white/85 dark:from-circle-dark-surface dark:via-circle-dark-surface/85 to-transparent z-10" />
 
       {/* Floating Channel Header Toolbar (Floating glass capsule with scroll-under content) */}
-      <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center px-4 gap-2">
-        <div className="pointer-events-auto relative z-30 flex items-center justify-between px-4 py-2 rounded-full glass shadow-sm max-w-2xl w-full transition-all">
-          <div className="flex items-center gap-2 min-w-0">
-            <Hash className="h-4 w-4 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
-            <h3 className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
+      <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center px-3 sm:px-4 gap-2">
+        <div className="pointer-events-auto relative z-30 flex items-center justify-between gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full glass shadow-sm max-w-2xl w-full transition-all">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <Hash className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
+            <h3 className="text-xs sm:text-sm font-bold text-circle-charcoal dark:text-circle-dark-text truncate">
               {channelName}
             </h3>
           </div>
 
           {/* Channel Action Controls: Mobile Call icons & Pinned */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className="flex xl:hidden items-center gap-1">
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+            <div className="flex xl:hidden items-center gap-0.5 sm:gap-1">
               <button
                 type="button"
                 onClick={() => handleStartCall(CallType.AUDIO)}
                 disabled={initiateCallMutation.isPending}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80 transition-colors active:scale-95"
+                className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80 transition-colors active:scale-95"
                 title={t.calls.startAudioCallTooltip}
                 aria-label={t.calls.startAudioCallTooltip}
               >
-                <Phone className="h-4 w-4" />
+                <Phone className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => handleStartCall(CallType.VIDEO)}
                 disabled={initiateCallMutation.isPending}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80 transition-colors active:scale-95"
+                className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80 transition-colors active:scale-95"
                 title={t.calls.startVideoCallTooltip}
                 aria-label={t.calls.startVideoCallTooltip}
               >
-                <Video className="h-4 w-4" />
+                <Video className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </button>
             </div>
 
@@ -715,7 +715,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                 setIsSearchOpen(!isSearchOpen);
                 if (isSearchOpen) setSearchQuery('');
               }}
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors active:scale-95 ${
+              className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full transition-colors active:scale-95 ${
                 isSearchOpen
                   ? 'bg-circle-primary/15 text-circle-sage dark:text-circle-dark-primary'
                   : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80'
@@ -724,13 +724,13 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
               aria-label={t.chat.searchPlaceholder}
               aria-expanded={isSearchOpen}
             >
-              <Search className="h-4 w-4" />
+              <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
 
             <button
               type="button"
               onClick={() => setIsPinnedModalOpen(true)}
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors active:scale-95 ${
+              className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full transition-colors active:scale-95 ${
                 pinnedMessages.length > 0
                   ? 'text-circle-sage dark:text-circle-dark-primary bg-circle-primary/15 hover:bg-circle-primary/25'
                   : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80'
@@ -738,7 +738,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
               title={pinnedMessages.length > 0 ? `${pinnedMessages.length} ${t.chat.pinnedBadge}` : t.chat.pinnedBadge}
               aria-label={pinnedMessages.length > 0 ? `${pinnedMessages.length} ${t.chat.pinnedBadge}` : t.chat.pinnedBadge}
             >
-              <Pin className={`h-4 w-4 ${pinnedMessages.length > 0 ? 'fill-current' : ''}`} />
+              <Pin className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${pinnedMessages.length > 0 ? 'fill-current' : ''}`} />
             </button>
 
             {/* Header Options Menu (More options: Clear Chat, etc.) */}
@@ -746,7 +746,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
-                className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors active:scale-95 ${
+                className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full transition-colors active:scale-95 ${
                   isHeaderMenuOpen
                     ? 'bg-circle-primary/15 text-circle-sage dark:text-circle-dark-primary'
                     : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal dark:hover:text-white hover:bg-circle-canvas/80 dark:hover:bg-circle-dark-canvas/80'

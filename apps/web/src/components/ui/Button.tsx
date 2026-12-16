@@ -56,7 +56,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex shrink-0 select-none items-center justify-center gap-2 rounded-2xl font-semibold shadow-sm transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circle-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-circle-canvas dark:focus-visible:ring-offset-circle-dark-canvas disabled:pointer-events-none disabled:opacity-50 motion-reduce:transform-none ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-2xl font-semibold shadow-sm transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circle-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-circle-canvas dark:focus-visible:ring-offset-circle-dark-canvas disabled:pointer-events-none disabled:opacity-50 motion-reduce:transform-none ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className}`}
     >
       {loading ? (
         <LoaderCircle

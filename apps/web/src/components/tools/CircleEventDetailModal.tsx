@@ -682,7 +682,10 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-sage dark:group-hover:text-circle-dark-primary transition-colors">
-                  Người tham gia ({totalRsvps})
+                  Người tham gia
+                </span>
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-circle-wash dark:bg-circle-dark-elevated px-1.5 text-[11px] font-bold text-circle-slate dark:text-circle-dark-muted tabular-nums">
+                  {totalRsvps}
                 </span>
                 <ChevronRight className="h-3.5 w-3.5 text-circle-slate group-hover:text-circle-sage dark:group-hover:text-circle-dark-primary transition-colors" />
               </div>
@@ -899,8 +902,8 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                         </div>
                         <span className="text-xs font-bold">{opt.label}</span>
                       </div>
-                      <span className="text-xs font-semibold opacity-75">
-                        {opt.count} ({opt.percent}%)
+                      <span className="text-xs font-semibold opacity-75 whitespace-nowrap tabular-nums">
+                        {opt.percent}% · {opt.count}
                       </span>
                     </div>
                   </button>
@@ -916,14 +919,17 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                   setShowPollModal(false);
                   setShowAttendeesModal(true);
                 }}
-                className="text-xs font-bold text-circle-sage dark:text-circle-dark-primary hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-circle-sage dark:text-circle-dark-primary hover:underline cursor-pointer whitespace-nowrap tabular-nums"
               >
-                Xem danh sách ({totalRsvps})
+                <span>Xem danh sách</span>
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-circle-wash dark:bg-circle-dark-elevated px-1.5 text-[10px]">
+                  {totalRsvps}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={() => setShowPollModal(false)}
-                className="px-4 py-1.5 rounded-xl text-xs font-semibold text-circle-slate hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-xl text-xs font-semibold whitespace-nowrap text-circle-slate hover:bg-circle-wash dark:hover:bg-circle-dark-wash transition-colors cursor-pointer"
               >
                 Đóng
               </button>

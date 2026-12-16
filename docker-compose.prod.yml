@@ -125,6 +125,9 @@ services:
       # Shared secret with the web tier: lets the backend trust the client
       # IP asserted by the web login route. Must match the web environment.
       WEB_LOGIN_PROXY_SECRET: ${WEB_LOGIN_PROXY_SECRET:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:support@${DOMAIN}}
       STUN_SERVER_URL: ${STUN_SERVER_URL:-stun:stun.l.google.com:19302}
       # WebRTC TURN relay: set TURN_SERVER_URL (e.g. turn:turn.${DOMAIN}:3478) and TURN_AUTH_SECRET
       # when running the optional `coturn` profile (`--profile turn`) or an external TURN provider.

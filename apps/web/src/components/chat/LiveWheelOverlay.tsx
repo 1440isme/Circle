@@ -1615,8 +1615,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       <span className="font-bold text-sm text-circle-charcoal dark:text-circle-dark-text truncate">
                         {t.luckyWheel.resultsHistoryTitle}
                       </span>
-                      <span className="text-xs text-circle-slate dark:text-circle-dark-muted font-semibold">
-                        ({resultLinesCount})
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-circle-wash dark:bg-circle-dark-elevated px-1.5 text-[11px] text-circle-slate dark:text-circle-dark-muted font-semibold tabular-nums">
+                        {resultLinesCount}
                       </span>
                     </div>
                   </div>
@@ -1700,8 +1700,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       <span className="font-bold text-sm text-circle-charcoal dark:text-circle-dark-text truncate">
                         {getUiExt(locale).liveViewers2}
                       </span>
-                      <span className="text-xs text-circle-slate dark:text-circle-dark-muted font-semibold">
-                        ({participants.length})
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-circle-wash dark:bg-circle-dark-elevated px-1.5 text-[11px] text-circle-slate dark:text-circle-dark-muted font-semibold tabular-nums">
+                        {participants.length}
                       </span>
                     </div>
                   </div>
