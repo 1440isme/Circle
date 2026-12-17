@@ -299,21 +299,29 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* 2-Column Desktop Settings Dialog */}
-      <div className="relative w-full max-w-4xl h-[620px] max-h-[92vh] rounded-2xl md:rounded-[24px] bg-white dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl flex flex-col md:flex-row overflow-hidden text-circle-charcoal dark:text-white">
+      {/* 2-Column Desktop Settings Dialog (Horizontal tab bar on mobile) */}
+      <div className="relative w-full max-w-4xl h-[90dvh] md:h-[620px] max-h-[92dvh] rounded-2xl md:rounded-[24px] bg-white dark:bg-circle-dark-canvas border border-circle-hairline dark:border-circle-dark-hairline shadow-2xl flex flex-col md:flex-row overflow-hidden text-circle-charcoal dark:text-white">
 
         {/* ========================================================= */}
         {/* LEFT COLUMN: Sidebar Navigation                           */}
         {/* ========================================================= */}
         <aside className="w-full md:w-72 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas dark:bg-circle-dark-canvas p-3 sm:p-4">
-          <div className="px-2 py-1 mb-3">
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-circle-charcoal dark:text-white">
+          <div className="flex items-center justify-between gap-2 px-1 sm:px-2 py-0.5 sm:py-1 mb-2.5 md:mb-3">
+            <h2 className="text-base sm:text-xl font-bold tracking-tight text-circle-charcoal dark:text-white truncate">
               {t.common.systemSettings}
             </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.common.close}
+              className="md:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-circle-slate dark:text-circle-dark-muted hover:bg-circle-wash dark:hover:bg-circle-dark-elevated transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
           {/* Navigation Pill List */}
-          <nav className="space-y-1 flex-1 overflow-y-auto custom-scrollbar">
+          <nav className="flex md:flex-col gap-1.5 md:gap-1 md:flex-1 overflow-x-auto md:overflow-y-auto custom-scrollbar pb-0.5 md:pb-0">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -322,12 +330,12 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-left ${isActive
+                  className={`shrink-0 md:shrink md:w-full flex items-center justify-between px-3 py-2 md:px-3.5 md:py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-left whitespace-nowrap ${isActive
                       ? 'bg-circle-wash dark:bg-circle-dark-elevated text-circle-sage dark:text-white border border-circle-hairline dark:border-circle-dark-hairline shadow-xs font-semibold'
                       : 'text-circle-slate dark:text-white/70 hover:bg-circle-canvas dark:hover:bg-white/5 hover:text-circle-charcoal dark:hover:text-white border border-transparent'
                     }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2 md:gap-3 min-w-0">
                     <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-circle-sage dark:text-white' : 'text-circle-slate dark:text-white/60'}`} />
                     <span className="truncate">{item.label}</span>
                   </div>
@@ -341,8 +349,8 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             })}
           </nav>
 
-          {/* Bottom Action: Log Out */}
-          <div className="mt-auto pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
+          {/* Bottom Action: Log Out (desktop sidebar; mobile uses header menu) */}
+          <div className="hidden md:block mt-auto pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
             <button
               type="button"
               onClick={() => setShowLogoutConfirm(true)}
@@ -358,8 +366,8 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
         {/* RIGHT COLUMN: Active Content Panel                        */}
         {/* ========================================================= */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-circle-dark-canvas">
-          {/* Panel Header */}
-          <header className="flex items-center justify-between px-6 py-4 border-b border-circle-hairline dark:border-circle-dark-hairline shrink-0">
+          {/* Panel Header (desktop; mobile uses top header + active pill) */}
+          <header className="hidden md:flex items-center justify-between px-6 py-4 border-b border-circle-hairline dark:border-circle-dark-hairline shrink-0">
             <h3 className="text-base sm:text-lg font-bold text-circle-charcoal dark:text-white truncate">
               {navItems.find((item) => item.id === activeTab)?.label}
             </h3>
@@ -374,7 +382,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           </header>
 
           {/* Content Body */}
-          <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5 custom-scrollbar">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-6 space-y-4 sm:space-y-5 custom-scrollbar">
 
             {/* TAB: APPEARANCE (Giao diện) */}
             {activeTab === 'appearance' && (
@@ -751,10 +759,13 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowConfirmRevokeAll(true)}
-                      className="rounded-xl border border-circle-coral bg-circle-coral/10 hover:bg-circle-coral/20 px-3.5 py-2 text-xs font-semibold text-circle-coral transition-colors flex items-center gap-2"
+                      className="rounded-xl border border-circle-coral bg-circle-coral/10 hover:bg-circle-coral/20 h-10 px-3.5 text-xs font-semibold text-circle-coral transition-colors inline-flex items-center gap-2 whitespace-nowrap tabular-nums"
                     >
-                      <LogOut className="h-3.5 w-3.5" />
-                      <span>{t.auth.revokeAllOtherSessions} ({otherSessions.length})</span>
+                      <LogOut className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t.auth.revokeAllOtherSessions}</span>
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-circle-coral/15 px-1.5 text-[10px] font-bold">
+                        {otherSessions.length}
+                      </span>
                     </button>
                   </div>
                 )}

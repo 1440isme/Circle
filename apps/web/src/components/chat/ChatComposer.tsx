@@ -791,7 +791,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   };
 
   return (
-    <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-3 sm:pb-4 flex flex-col items-center bg-gradient-to-t from-white/98 dark:from-circle-dark-surface/98 via-white/80 dark:via-circle-dark-surface/80 to-transparent transition-colors">
+    <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 flex flex-col items-center bg-gradient-to-t from-white/98 dark:from-circle-dark-surface/98 via-white/80 dark:via-circle-dark-surface/80 to-transparent transition-colors">
       <div className="pointer-events-auto w-full max-w-3xl flex flex-col gap-2">
         {/* Hidden file inputs */}
         <input
@@ -1146,7 +1146,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           <>
         {/* Left Input Capsule: (+) icon, Image icon, Text field, and Sticker/Emoji on far right */}
         <div
-          className="flex-1 flex items-center gap-2 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 px-3 py-1.5 min-h-[48px] transition-all shadow-2xs"
+          className="flex-1 min-w-0 flex items-center gap-1.5 sm:gap-2 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 px-2.5 sm:px-3 py-1.5 min-h-[44px] sm:min-h-[48px] transition-all shadow-2xs"
         >
           {/* Action 1: (+) Outline Neutral Plus Button with Context Menu */}
           <div className="relative" ref={plusMenuRef}>

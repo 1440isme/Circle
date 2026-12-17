@@ -304,6 +304,106 @@ export interface MomentFeedPipViewProps {
   onImageLoad?: () => void;
 }
 
+function usePipCornerGesture(params: {
+  pipSize: number;
+  margin: number;
+  containerSizeSv: { value: number };
+  translateX: { value: number };
+  translateY: { value: number };
+  startX: { value: number };
+  startY: { value: number };
+  pipScale: { value: number };
+  onDragStart: () => void;
+  onDragEnd: (cornerIdx?: number) => void;
+  onTapSwap: () => void;
+}) {
+  const {
+    pipSize,
+    margin,
+    containerSizeSv,
+    translateX,
+    translateY,
+    startX,
+    startY,
+    pipScale,
+    onDragStart,
+    onDragEnd,
+    onTapSwap,
+  } = params;
+
+  const gesture = useMemo(() => {
+    const pan = Gesture.Pan()
+      .minDistance(4)
+      .onStart(() => {
+        'worklet';
+        startX.value = translateX.value;
+        startY.value = translateY.value;
+        pipScale.value = withSpring(1.06, { damping: 14, stiffness: 180 });
+        runOnJS(onDragStart)();
+      })
+      .onUpdate((e) => {
+        'worklet';
+        const maxOffset = Math.max(containerSizeSv.value - pipSize - margin, margin);
+        translateX.value = Math.max(margin, Math.min(startX.value + e.translationX, maxOffset));
+        translateY.value = Math.max(margin, Math.min(startY.value + e.translationY, maxOffset));
+      })
+      .onEnd((e) => {
+        'worklet';
+        const maxOffset = Math.max(containerSizeSv.value - pipSize - margin, margin);
+        const curX = translateX.value;
+        const curY = translateY.value;
+        const mid = (margin + maxOffset) / 2;
+
+        let closestCorner = 0;
+        if (e.velocityX > 400) {
+          closestCorner = curY > mid ? 2 : 1;
+        } else if (e.velocityX < -400) {
+          closestCorner = curY > mid ? 3 : 0;
+        } else if (e.velocityY > 400) {
+          closestCorner = curX > mid ? 2 : 3;
+        } else if (e.velocityY < -400) {
+          closestCorner = curX > mid ? 1 : 0;
+        } else {
+          const isRight = curX > mid;
+          const isBottom = curY > mid;
+          closestCorner = isBottom ? (isRight ? 2 : 3) : isRight ? 1 : 0;
+        }
+
+        const targetX = closestCorner === 1 || closestCorner === 2 ? maxOffset : margin;
+        const targetY = closestCorner === 2 || closestCorner === 3 ? maxOffset : margin;
+        translateX.value = withSpring(targetX, { damping: 16, stiffness: 150 });
+        translateY.value = withSpring(targetY, { damping: 16, stiffness: 150 });
+        pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
+        runOnJS(onDragEnd)(closestCorner);
+      })
+      .onFinalize((_, success) => {
+        'worklet';
+        if (!success) {
+          pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
+          runOnJS(onDragEnd)(undefined);
+        }
+      });
+
+    const tap = Gesture.Tap()
+      .maxDistance(8)
+      .onEnd(() => {
+        'worklet';
+        runOnJS(onTapSwap)();
+      });
+
+    return Gesture.Exclusive(pan, tap);
+  }, [containerSizeSv, margin, onDragEnd, onDragStart, onTapSwap, pipScale, pipSize, startX, startY, translateX, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: pipScale.value },
+    ],
+  }));
+
+  return { gesture, animatedStyle };
+}
 export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
   pipUrl,
   initialCornerIndex,
@@ -383,78 +483,19 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
     [onCornerChange, onDragEnd, setPagerLocked],
   );
 
-  const pipGesture = useMemo(() => {
-    const pan = Gesture.Pan()
-      .minDistance(4)
-      .onStart(() => {
-        'worklet';
-        startX.value = translateX.value;
-        startY.value = translateY.value;
-        pipScale.value = withSpring(1.06, { damping: 14, stiffness: 180 });
-        runOnJS(notifyDragStart)();
-      })
-      .onUpdate((e) => {
-        'worklet';
-        const maxOffset = Math.max(containerSizeSv.value - PIP_SIZE - margin, margin);
-        translateX.value = Math.max(margin, Math.min(startX.value + e.translationX, maxOffset));
-        translateY.value = Math.max(margin, Math.min(startY.value + e.translationY, maxOffset));
-      })
-      .onEnd((e) => {
-        'worklet';
-        const maxOffset = Math.max(containerSizeSv.value - PIP_SIZE - margin, margin);
-        const curX = translateX.value;
-        const curY = translateY.value;
-        const mid = (margin + maxOffset) / 2;
-
-        let closestCorner = 0;
-        if (e.velocityX > 400) {
-          closestCorner = curY > mid ? 2 : 1;
-        } else if (e.velocityX < -400) {
-          closestCorner = curY > mid ? 3 : 0;
-        } else if (e.velocityY > 400) {
-          closestCorner = curX > mid ? 2 : 3;
-        } else if (e.velocityY < -400) {
-          closestCorner = curX > mid ? 1 : 0;
-        } else {
-          const isRight = curX > mid;
-          const isBottom = curY > mid;
-          closestCorner = isBottom ? (isRight ? 2 : 3) : isRight ? 1 : 0;
-        }
-
-        const targetX = closestCorner === 1 || closestCorner === 2 ? maxOffset : margin;
-        const targetY = closestCorner === 2 || closestCorner === 3 ? maxOffset : margin;
-
-        translateX.value = withSpring(targetX, { damping: 16, stiffness: 150 });
-        translateY.value = withSpring(targetY, { damping: 16, stiffness: 150 });
-        pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
-        runOnJS(notifyDragEnd)(closestCorner);
-      })
-      .onFinalize((_, success) => {
-        'worklet';
-        if (!success) {
-          pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
-          runOnJS(notifyDragEnd)(undefined);
-        }
-      });
-
-    const tap = Gesture.Tap()
-      .maxDistance(8)
-      .onEnd(() => {
-        'worklet';
-        runOnJS(handleTapSwap)();
-      });
-
-    return Gesture.Exclusive(pan, tap);
-  }, [containerSizeSv, handleTapSwap, margin, notifyDragEnd, notifyDragStart, pipScale, startX, startY, translateX, translateY]);
-
-  const pipAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { scale: pipScale.value },
-    ],
-  }));
-
+  const { gesture: pipGesture, animatedStyle: pipAnimatedStyle } = usePipCornerGesture({
+    pipSize: PIP_SIZE,
+    margin,
+    containerSizeSv,
+    translateX,
+    translateY,
+    startX,
+    startY,
+    pipScale,
+    onDragStart: notifyDragStart,
+    onDragEnd: notifyDragEnd,
+    onTapSwap: handleTapSwap,
+  });
   return (
     <View
       style={[StyleSheet.absoluteFill, { zIndex: 10 }]}
@@ -1404,73 +1445,59 @@ export function MomentsView({
 
   // PanResponder báº¯t cá»­ chá»‰ 2 ngÃ³n tay (Pinch to zoom) trÃªn toÃ n bá»™ khung ngáº¯m camera
   // Khá»­ rung sai sá»‘ (deadband/smoothing) vÃ  giá»›i háº¡n Ä‘á»™ zoom tá»‘i Ä‘a an toÃ n [0, 0.90]
-  const cameraPinchPanResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: (evt) => (evt.nativeEvent?.touches?.length ?? 0) === 2,
-      onStartShouldSetPanResponderCapture: (evt) => (evt.nativeEvent?.touches?.length ?? 0) === 2,
-      onMoveShouldSetPanResponder: (evt, gestureState) => {
-        const touchCount = evt.nativeEvent?.touches?.length ?? 0;
-        return (
-          touchCount === 2 ||
-          (touchCount === 1 &&
-            Math.abs(gestureState.dx) > 4 &&
-            Math.abs(gestureState.dx) > Math.abs(gestureState.dy))
-        );
-      },
-      onMoveShouldSetPanResponderCapture: (evt) => (evt.nativeEvent?.touches?.length ?? 0) === 2,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (evt) => {
-        acquireHorizontalLock('pinch');
-        const touches = evt.nativeEvent?.touches ?? [];
-        if (touches.length === 2) {
-          (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-          setIsPinchingCamera(true);
-          const dx = touches[0].pageX - touches[1].pageX;
-          const dy = touches[0].pageY - touches[1].pageY;
-          pinchStartDistanceRef.current = Math.sqrt(dx * dx + dy * dy);
-          pinchStartZoomRef.current = cameraZoomRef.current;
-        }
-      },
-      onPanResponderMove: (evt) => {
-        const touches = evt.nativeEvent?.touches ?? [];
-        if (touches.length === 2) {
-          const dx = touches[0].pageX - touches[1].pageX;
-          const dy = touches[0].pageY - touches[1].pageY;
-          const currentDistance = Math.sqrt(dx * dx + dy * dy);
-          if (!pinchStartDistanceRef.current || pinchStartDistanceRef.current <= 0) {
-            (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-            setIsPinchingCamera(true);
-            pinchStartDistanceRef.current = currentDistance;
-            pinchStartZoomRef.current = cameraZoomRef.current;
-            return;
-          }
-          const ratio = currentDistance / pinchStartDistanceRef.current;
-          // Khá»­ rung sai sá»‘ nhá» dÆ°á»›i 2% Ä‘á»ƒ chuyá»ƒn Ä‘á»™ng Ãªm Ã¡i
-          if (Math.abs(ratio - 1) < 0.02) return;
-          const delta = (ratio - 1) * 0.32;
-          // Giá»›i háº¡n Ä‘á»™ zoom tá»‘i Ä‘a an toÃ n [0, 0.90] giÃºp phÃ³ng to thu nhá» mÆ°á»£t mÃ 
-          const maxZoom = cameraFacingRef.current === 'front' ? 0.85 : 0.95;
-          const nextZoom = Math.max(0, Math.min(pinchStartZoomRef.current + delta, maxZoom));
-          cameraZoomRef.current = nextZoom;
-          setCameraZoom(nextZoom);
-        }
-      },
-      onPanResponderRelease: () => {
-        pinchStartDistanceRef.current = null;
-        pinchStartZoomRef.current = cameraZoomRef.current;
-        setIsPinchingCamera(false);
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
-        releaseHorizontalLock('pinch');
-      },
-      onPanResponderTerminate: () => {
-        pinchStartDistanceRef.current = null;
-        pinchStartZoomRef.current = cameraZoomRef.current;
-        setIsPinchingCamera(false);
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
-        releaseHorizontalLock('pinch');
-      },
-    })
-  ).current;
+  const pinchRafRef = useRef<number | null>(null);
+
+  const handlePinchStart = useCallback(() => {
+    acquireHorizontalLock('pinch');
+    (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
+    setIsPinchingCamera(true);
+    pinchStartZoomRef.current = cameraZoomRef.current;
+  }, [acquireHorizontalLock]);
+
+  const handlePinchUpdate = useCallback((scale: number) => {
+    if (Math.abs(scale - 1) < 0.015) return;
+    const delta = (scale - 1) * 0.32;
+    const maxZoom = cameraFacingRef.current === 'front' ? 0.85 : 0.95;
+    const nextZoom = Math.max(0, Math.min(pinchStartZoomRef.current + delta, maxZoom));
+    cameraZoomRef.current = nextZoom;
+    if (pinchRafRef.current === null) {
+      pinchRafRef.current = requestAnimationFrame(() => {
+        pinchRafRef.current = null;
+        setCameraZoom(cameraZoomRef.current);
+      });
+    }
+  }, []);
+
+  const handlePinchEnd = useCallback(() => {
+    if (pinchRafRef.current !== null) {
+      cancelAnimationFrame(pinchRafRef.current);
+      pinchRafRef.current = null;
+    }
+    pinchStartZoomRef.current = cameraZoomRef.current;
+    setCameraZoom(cameraZoomRef.current);
+    setIsPinchingCamera(false);
+    (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
+    releaseHorizontalLock('pinch');
+  }, [quickCaptureOnly, releaseHorizontalLock]);
+
+  // Native 2-finger pinch gesture (runs on UI thread via RNGH)
+  const cameraPinchGesture = useMemo(
+    () =>
+      Gesture.Pinch()
+        .onStart(() => {
+          'worklet';
+          runOnJS(handlePinchStart)();
+        })
+        .onUpdate((e) => {
+          'worklet';
+          runOnJS(handlePinchUpdate)(e.scale);
+        })
+        .onFinalize(() => {
+          'worklet';
+          runOnJS(handlePinchEnd)();
+        }),
+    [handlePinchEnd, handlePinchStart, handlePinchUpdate],
+  );
 
   // Layout calculations: full container height (synchronized with unified 2-layer parent header)
   const listHeight = Math.max(containerHeight, 300);
@@ -1486,11 +1513,15 @@ export function MomentsView({
   const PIP_SIZE = 92;
   const [pipCornerIndex, setPipCornerIndex] = useState<number>(0);
   const pipCornerIndexRef = useRef<number>(0);
-  const pipPan = useRef(new Animated.ValueXY({ x: 14, y: 14 })).current;
-  const pipScale = useRef(new Animated.Value(1)).current;
-  const currentPipCoordRef = useRef({ x: 14, y: 14 });
-  const isPipPickedUpRef = useRef<boolean>(false);
-  const pipLongPressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const livePipX = useSharedValue(14);
+  const livePipY = useSharedValue(14);
+  const livePipStartX = useSharedValue(14);
+  const livePipStartY = useSharedValue(14);
+  const livePipScale = useSharedValue(1);
+  const livePipFrameSize = useSharedValue(momentFrameSize);
+  useEffect(() => {
+    livePipFrameSize.value = momentFrameSize;
+  }, [momentFrameSize, livePipFrameSize]);
 
   // Captured Photo State for review & sending (Declared early so refs can track them)
   const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string | null>(null);
@@ -1621,179 +1652,38 @@ export function MomentsView({
     }
   }, []);
 
-  const animatePipToCorner = (targetIdx: number) => {
-    const target = getPipCornerCoords(targetIdx);
-    pipCornerIndexRef.current = targetIdx;
-    setPipCornerIndex(targetIdx);
-    currentPipCoordRef.current = target;
-    Animated.parallel([
-      Animated.spring(pipPan, {
-        toValue: target,
-        useNativeDriver: true,
-        friction: 9,
-        tension: 50,
-        velocity: 0,
-      }),
-      Animated.spring(pipScale, {
-        toValue: 1,
-        useNativeDriver: true,
-        friction: 7,
-      }),
-    ]).start();
-  };
+  const handleLivePipDragStart = useCallback(() => {
+    acquireHorizontalLock('pip');
+    (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
+    triggerMediumHaptic();
+  }, [acquireHorizontalLock]);
 
-  const pipDragOriginRef = useRef({ x: 0, y: 0 });
-
-  // PanResponder cho khung PIP (Cháº¡m nhanh: hoÃ¡n Ä‘á»•i trÆ°á»›c/sau; Nháº¥n giá»¯ 180ms hoáº·c vuá»‘t ngÃ³n tay: nháº¥c lÃªn kÃ©o tháº£ 4 gÃ³c)
-  const pipSwipePanResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponderCapture: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
-        acquireHorizontalLock('pip');
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-        isPipPickedUpRef.current = false;
-        pipDragOriginRef.current = { x: 0, y: 0 };
-        // Láº¥y toáº¡ Ä‘á»™ xuáº¥t phÃ¡t chÃ­nh xÃ¡c tá»« gÃ³c hiá»‡n táº¡i
-        const startPos = getPipCornerCoords(pipCornerIndexRef.current);
-        currentPipCoordRef.current = startPos;
-        pipPan.stopAnimation((value) => {
-          if (value && typeof value.x === 'number' && typeof value.y === 'number') {
-            currentPipCoordRef.current = value;
-          }
-        });
-
-        if (pipLongPressTimerRef.current) clearTimeout(pipLongPressTimerRef.current);
-        pipLongPressTimerRef.current = setTimeout(() => {
-          isPipPickedUpRef.current = true;
-          triggerMediumHaptic();
-          Animated.spring(pipScale, {
-            toValue: 1.06,
-            useNativeDriver: true,
-            friction: 6,
-          }).start();
-        }, 180);
-      },
-      onPanResponderMove: (_, gestureState) => {
-        // Nháº¥c khung áº£nh ná»•i lÃªn Ãªm Ã¡i khi phÃ¡t hiá»‡n vuá»‘t ngÃ³n tay
-        if (!isPipPickedUpRef.current && (Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4)) {
-          isPipPickedUpRef.current = true;
-          pipDragOriginRef.current = { x: gestureState.dx, y: gestureState.dy };
-          if (pipLongPressTimerRef.current) {
-            clearTimeout(pipLongPressTimerRef.current);
-            pipLongPressTimerRef.current = null;
-          }
-          triggerMediumHaptic();
-          Animated.spring(pipScale, {
-            toValue: 1.06,
-            useNativeDriver: true,
-            friction: 6,
-          }).start();
-        }
-
-        if (isPipPickedUpRef.current) {
-          const margin = 14;
-          const maxOffset = Math.max(momentFrameSize - PIP_SIZE - margin, margin);
-          const deltaX = gestureState.dx - pipDragOriginRef.current.x;
-          const deltaY = gestureState.dy - pipDragOriginRef.current.y;
-          const newX = Math.max(margin, Math.min(currentPipCoordRef.current.x + deltaX, maxOffset));
-          const newY = Math.max(margin, Math.min(currentPipCoordRef.current.y + deltaY, maxOffset));
-          pipPan.setValue({ x: newX, y: newY });
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        releaseHorizontalLock('pip');
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: true });
-        if (pipLongPressTimerRef.current) {
-          clearTimeout(pipLongPressTimerRef.current);
-          pipLongPressTimerRef.current = null;
-        }
-
-        const movedDistance = Math.hypot(gestureState.dx, gestureState.dy);
-        if (!isPipPickedUpRef.current || movedDistance < 8) {
-          isPipPickedUpRef.current = false;
-          triggerSelectionHaptic();
-          Animated.spring(pipScale, {
-            toValue: 1,
-            useNativeDriver: true,
-            friction: 7,
-          }).start();
-
-          const curMain = capturedPhotoUrlRef.current;
-          const curPip = dualPipPhotoUrlRef.current;
-          if (curMain && curPip) {
-            if (momentDraftId.current) return;
-            setCapturedPhotoUrl(curPip);
-            setDualPipPhotoUrl(curMain);
-          } else {
-            setCameraFacing((prev) => {
-              const next = prev === 'front' ? 'back' : 'front';
-              const nextZoom = next === 'front' ? 0.06 : 0.12;
-              cameraZoomRef.current = nextZoom;
-              pinchStartZoomRef.current = nextZoom;
-              setCameraZoom(nextZoom);
-              return next;
-            });
-          }
-          return;
-        }
-
-        // ÄÃ£ kÃ©o tháº£ nháº¥c lÃªn: Snap Ãªm Ã¡i vÃ o gÃ³c gáº§n nháº¥t trong cáº£ 4 gÃ³c (khoáº£ng cÃ¡ch Euclidean)
-        isPipPickedUpRef.current = false;
-        const margin = 14;
-        const maxOffset = Math.max(momentFrameSize - PIP_SIZE - margin, margin);
-        const deltaX = gestureState.dx - pipDragOriginRef.current.x;
-        const deltaY = gestureState.dy - pipDragOriginRef.current.y;
-        const currentX = Math.max(margin, Math.min(currentPipCoordRef.current.x + deltaX, maxOffset));
-        const currentY = Math.max(margin, Math.min(currentPipCoordRef.current.y + deltaY, maxOffset));
-
-        const corners = [
-          { idx: 0, x: margin, y: margin },       // Top-Left
-          { idx: 1, x: maxOffset, y: margin },    // Top-Right
-          { idx: 2, x: maxOffset, y: maxOffset }, // Bottom-Right
-          { idx: 3, x: margin, y: maxOffset },    // Bottom-Left
-        ];
-
-        let closestCorner = 0;
-        let minDistance = Infinity;
-        corners.forEach((c) => {
-          const d = Math.hypot(currentX - c.x, currentY - c.y);
-          if (d < minDistance) {
-            minDistance = d;
-            closestCorner = c.idx;
-          }
-        });
-
-        // Náº¿u cÃ³ lá»±c váº©y máº¡nh (velocity) theo phÆ°Æ¡ng X hoáº·c Y, Æ°u tiÃªn háº¥t theo hÆ°á»›ng Ä‘Ã³
-        const mid = (margin + maxOffset) / 2;
-        if (gestureState.vx > 0.4) {
-          closestCorner = currentY > mid ? 2 : 1;
-        } else if (gestureState.vx < -0.4) {
-          closestCorner = currentY > mid ? 3 : 0;
-        } else if (gestureState.vy > 0.4) {
-          closestCorner = currentX > mid ? 2 : 3;
-        } else if (gestureState.vy < -0.4) {
-          closestCorner = currentX > mid ? 1 : 0;
-        }
-
+  const handleLivePipDragEnd = useCallback(
+    (cornerIdx?: number) => {
+      releaseHorizontalLock('pip');
+      (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
+      if (typeof cornerIdx === 'number') {
+        pipCornerIndexRef.current = cornerIdx;
+        setPipCornerIndex(cornerIdx);
         triggerSendHaptic();
-        animatePipToCorner(closestCorner);
-      },
-      onPanResponderTerminate: () => {
-        releaseHorizontalLock('pip');
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: true });
-        if (pipLongPressTimerRef.current) {
-          clearTimeout(pipLongPressTimerRef.current);
-          pipLongPressTimerRef.current = null;
-        }
-        isPipPickedUpRef.current = false;
-        animatePipToCorner(pipCornerIndexRef.current);
-      },
-    })
-  ).current;
+      }
+    },
+    [quickCaptureOnly, releaseHorizontalLock],
+  );
+
+  const { gesture: livePipGesture, animatedStyle: livePipAnimatedStyle } = usePipCornerGesture({
+    pipSize: PIP_SIZE,
+    margin: 14,
+    containerSizeSv: livePipFrameSize,
+    translateX: livePipX,
+    translateY: livePipY,
+    startX: livePipStartX,
+    startY: livePipStartY,
+    pipScale: livePipScale,
+    onDragStart: handleLivePipDragStart,
+    onDragEnd: handleLivePipDragEnd,
+    onTapSwap: handlePipTapSwap,
+  });
 
   const [isTakingPhoto, setIsTakingPhoto] = useState<boolean>(false);
   const [isScreenFlashing, setIsScreenFlashing] = useState<boolean>(false);
@@ -2905,45 +2795,18 @@ export function MomentsView({
             )}
 
             {/* Moment 1:1 Viewfinder Window (To sÃ¡t viá»n, há»— trá»£ zoom báº±ng 2 ngÃ³n tay) */}
-            <View
-              {...cameraPinchPanResponder.panHandlers}
-              onTouchStart={(evt) => {
-                acquireHorizontalLock('window');
-                if ((evt.nativeEvent?.touches?.length ?? 0) >= 2) {
-                  (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-                  setIsPinchingCamera(true);
-                }
-              }}
-              onTouchMove={(evt) => {
-                if ((evt.nativeEvent?.touches?.length ?? 0) >= 2) {
-                  (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-                }
-              }}
-              onTouchEnd={(evt) => {
-                const touchCount = evt.nativeEvent?.touches?.length ?? 0;
-                if (touchCount < 2) {
-                  (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
-                  setIsPinchingCamera(false);
-                }
-                if (touchCount === 0) {
-                  releaseHorizontalLock('window');
-                }
-              }}
-              onTouchCancel={() => {
-                (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
-                setIsPinchingCamera(false);
-                releaseHorizontalLock('window');
-              }}
-              style={[
-                styles.momentWindow,
-                {
-                  width: momentFrameSize,
-                  height: momentFrameSize,
-                  backgroundColor: MOBILE_PALETTE.token_18181B,
-                  borderColor: colors.hairline,
-                },
-              ]}
-            >
+            <GestureDetector gesture={cameraPinchGesture}>
+              <View
+                style={[
+                  styles.momentWindow,
+                  {
+                    width: momentFrameSize,
+                    height: momentFrameSize,
+                    backgroundColor: MOBILE_PALETTE.token_18181B,
+                    borderColor: colors.hairline,
+                  },
+                ]}
+              >
               {capturedPhotoUrl ? (
                 <>
                   {capturedMediaType === 'VIDEO' ? (
@@ -2953,31 +2816,15 @@ export function MomentsView({
                   )}
                   {/* Náº¿u chá»¥p á»Ÿ cháº¿ Ä‘á»™ Dual Cam, hiá»ƒn thá»‹ áº£nh PiP táº¡i Ä‘Ãºng gÃ³c Ä‘Ã£ chá»n lÃºc chá»¥p, há»— trá»£ vuá»‘t Ä‘á»•i gÃ³c vÃ  cháº¡m Ä‘á»•i trÆ°á»›c/sau */}
                   {dualPipPhotoUrl && capturedMediaType !== 'VIDEO' && (
-                    <Animated.View
-                      {...pipSwipePanResponder.panHandlers}
-                      style={[
-                        styles.pipFloatingBox,
-                        {
-                          borderColor: colors.primary,
-                          transform: [
-                            { translateX: pipPan.x },
-                            { translateY: pipPan.y },
-                            { scale: pipScale },
-                          ],
-                        },
-                      ]}
-                    >
-                      <TouchableOpacity
-                        activeOpacity={0.92}
-                        onPress={handlePipTapSwap}
-                        style={StyleSheet.absoluteFill}
-                      >
+                    <GestureDetector gesture={livePipGesture}>
+<Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary }, livePipAnimatedStyle]}>
+                      <View style={StyleSheet.absoluteFill}>
                         <RNImage source={{ uri: dualPipPhotoUrl }} style={styles.momentWindowImage} resizeMode="cover" />
                         <View style={[styles.pipFlipBtn, { backgroundColor: 'rgba(0,0,0,0.6)' }]} pointerEvents="none">
                           <RefreshCw size={10} color={MOBILE_PALETTE.white} />
                         </View>
-                      </TouchableOpacity>
-                    </Animated.View>
+                      </View>
+                    </Reanimated.View></GestureDetector>
                   )}
                 </>
               ) : !isActive || currentPageIndex !== 0 || isGridViewActive || swapping ? (
@@ -3030,25 +2877,9 @@ export function MomentsView({
                             onMountError={handleDualBackError}
                           />
                           {/* Khung PiP nổi vuông: Camera trước Live, vuốt để chạy 4 góc, chạm để đổi camera */}
-                          <Animated.View
-                            {...pipSwipePanResponder.panHandlers}
-                            style={[
-                              styles.pipFloatingBox,
-                              {
-                                borderColor: colors.primary,
-                                transform: [
-                                  { translateX: pipPan.x },
-                                  { translateY: pipPan.y },
-                                  { scale: pipScale },
-                                ],
-                              },
-                            ]}
-                          >
-                            <TouchableOpacity
-                              activeOpacity={0.92}
-                              onPress={handlePipTapSwap}
-                              style={StyleSheet.absoluteFill}
-                            >
+                          <GestureDetector gesture={livePipGesture}>
+<Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary }, livePipAnimatedStyle]}>
+                            <View style={StyleSheet.absoluteFill}>
                               <DualCameraFrontView
                                 style={styles.momentWindowImage}
                                 mirror={true}
@@ -3060,8 +2891,8 @@ export function MomentsView({
                               <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                                 <RefreshCw size={11} color={colors.onPrimary} />
                               </View>
-                            </TouchableOpacity>
-                          </Animated.View>
+                            </View>
+                          </Reanimated.View></GestureDetector>
                         </>
                       ) : (
                         <>
@@ -3074,25 +2905,9 @@ export function MomentsView({
                             onMountError={handleDualFrontError}
                           />
                           {/* Khung PiP ná»•i vuÃ´ng: Camera sau Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
-                          <Animated.View
-                            {...pipSwipePanResponder.panHandlers}
-                            style={[
-                              styles.pipFloatingBox,
-                              {
-                                borderColor: colors.primary,
-                                transform: [
-                                  { translateX: pipPan.x },
-                                  { translateY: pipPan.y },
-                                  { scale: pipScale },
-                                ],
-                              },
-                            ]}
-                          >
-                            <TouchableOpacity
-                              activeOpacity={0.92}
-                              onPress={handlePipTapSwap}
-                              style={StyleSheet.absoluteFill}
-                            >
+                          <GestureDetector gesture={livePipGesture}>
+<Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary }, livePipAnimatedStyle]}>
+                            <View style={StyleSheet.absoluteFill}>
                               <DualCameraBackView
                                 style={styles.momentWindowImage}
                                 lens="wide"
@@ -3104,8 +2919,8 @@ export function MomentsView({
                               <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                                 <RefreshCw size={11} color={colors.onPrimary} />
                               </View>
-                            </TouchableOpacity>
-                          </Animated.View>
+                            </View>
+                          </Reanimated.View></GestureDetector>
                         </>
                       )}
                     </>
@@ -3174,32 +2989,15 @@ export function MomentsView({
 
                       {/* Khi báº­t Dual Mode: Hiá»ƒn thá»‹ khung PiP vuÃ´ng, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                       {isDualMode && (
-                        <Animated.View
-                          {...pipSwipePanResponder.panHandlers}
-                          style={[
-                            styles.pipFloatingBox,
-                            {
-                              borderColor: colors.primary,
-                              backgroundColor: 'rgba(20,20,20,0.85)',
-                              transform: [
-                                { translateX: pipPan.x },
-                                { translateY: pipPan.y },
-                                { scale: pipScale },
-                              ],
-                            },
-                          ]}
-                        >
-                          <TouchableOpacity
-                            activeOpacity={0.92}
-                            onPress={handlePipTapSwap}
-                            style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}
-                          >
+                        <GestureDetector gesture={livePipGesture}>
+<Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary, backgroundColor: 'rgba(20,20,20,0.85)' }, livePipAnimatedStyle]}>
+                          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
                             <Camera size={26} color={colors.primary} pointerEvents="none" />
                             <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                               <RefreshCw size={11} color={colors.onPrimary} />
                             </View>
-                          </TouchableOpacity>
-                        </Animated.View>
+                          </View>
+                        </Reanimated.View></GestureDetector>
                       )}
                     </>
                   )}
@@ -3294,7 +3092,8 @@ export function MomentsView({
                   </View>
                 </View>
               )}
-            </View>
+              </View>
+            </GestureDetector>
 
             {/* Fixed Height Controls Area Below Viewfinder */}
             <View style={styles.fixedControlsArea}>
@@ -3768,9 +3567,8 @@ export function MomentsView({
     isScreenFlashing,
     capturedMediaType,
     dualPipPhotoUrl,
-    pipSwipePanResponder.panHandlers,
-    pipPan,
-    pipScale,
+    livePipGesture,
+    livePipAnimatedStyle,
     isDualMode,
     canUseNativeConcurrent,
     isCheckingDualSupport,
@@ -3803,7 +3601,7 @@ export function MomentsView({
     retryMomentProcessing,
     permission,
     requestPermission,
-    cameraPinchPanResponder.panHandlers,
+    cameraPinchGesture,
     cameraZoom,
     flashMode,
     displayZoomText,

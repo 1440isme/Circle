@@ -441,7 +441,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-w-5xl mx-auto">
             {polls.map((poll) => {
               const isClosed = hasPollEnded(poll, Math.max(Date.now(), pollClock));
               const recordedVotes = poll.userVotedOptionIds ?? (poll.userVotedOptionId ? [poll.userVotedOptionId] : []);
@@ -468,11 +468,11 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                 <div
                   key={poll.id}
                   id={`notification-poll-${poll.id}`}
-                  className="rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas p-5 transition-colors flex flex-col justify-between"
+                  className="min-w-0 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas p-4 sm:p-5 transition-colors flex flex-col justify-between"
                 >
                   <div>
                     {/* Header Row */}
-                    <div className="flex items-start justify-between gap-3 mb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         {isClosed ? (
                           <Pill size="sm" variant="muted">
@@ -614,7 +614,7 @@ export const CirclePollView: React.FC<CirclePollViewProps> = ({ circleId }) => {
                                   {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                                 </div>
                                 <span
-                                  className={`text-sm truncate ${
+                                  className={`text-sm leading-snug break-words ${
                                     isSelected
                                       ? 'font-semibold text-circle-charcoal dark:text-circle-dark-text'
                                       : 'font-normal text-circle-charcoal dark:text-circle-dark-text'

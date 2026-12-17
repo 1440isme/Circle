@@ -23,6 +23,12 @@ import { apiRequest } from '@/lib/api';
 import { CIRCLE_KEYS, type CircleListItem } from '@/hooks/use-circle-queries';
 import { useCircleStore } from '@/stores/circle.store';
 import { getSocket } from '@/lib/socket';
+import {
+  disableWebPush,
+  enableWebPush,
+  getWebPushState,
+  type WebPushState,
+} from '@/lib/web-push';
 import { useLanguageStore } from '@/stores/language.store';
 
 interface NotificationCenterPopoverProps {
@@ -56,7 +62,34 @@ export function NotificationCenterPopover({
   const [isMarkingAll, setIsMarkingAll] = useState(false);
   const [inviteError, setInviteError] = useState(false);
   const [navigationError, setNavigationError] = useState(false);
+  const [webPushState, setWebPushState] = useState<WebPushState | null>(null);
+  const [webPushBusy, setWebPushBusy] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void getWebPushState().then((state) => {
+      if (active) setWebPushState(state);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  const handleToggleWebPush = async () => {
+    if (webPushBusy) return;
+    setWebPushBusy(true);
+    try {
+      const next = webPushState === 'subscribed' ? await disableWebPush() : await enableWebPush();
+      setWebPushState(next);
+    } catch {
+      const fallback = await getWebPushState();
+      setWebPushState(fallback);
+    } finally {
+      setWebPushBusy(false);
+    }
+  };
 
   const notificationsQuery = useInfiniteQuery<NotificationsPage>({
     queryKey: NOTIFICATION_LIST_KEY(filter),
@@ -369,7 +402,7 @@ export function NotificationCenterPopover({
   return (
     <div
       ref={popoverRef}
-      className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-2xl p-2 animate-fadeIn z-50 flex flex-col max-h-[82vh] overflow-hidden backdrop-blur-md bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-lg"
+      className="fixed inset-x-3 top-14 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-96 rounded-2xl p-2 animate-fadeIn z-50 flex flex-col max-h-[82dvh] overflow-hidden backdrop-blur-md bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-hairline dark:border-circle-dark-hairline shadow-lg"
     >
       {(navigationError || inviteError) && (
         <p role="status" className="px-4 py-2 text-xs text-circle-slate dark:text-circle-dark-muted">
@@ -529,7 +562,7 @@ export function NotificationCenterPopover({
                 type="button"
                 onClick={(e) => handleDeleteNotification(item, e)}
                 title={t.deleteNotification}
-                className="opacity-0 group-hover:opacity-100 p-1 text-circle-slate hover:text-circle-coral dark:text-circle-dark-muted dark:hover:text-circle-coral transition-all rounded-md"
+                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1.5 text-circle-slate hover:text-circle-coral dark:text-circle-dark-muted dark:hover:text-circle-coral transition-all rounded-md"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -555,6 +588,44 @@ export function NotificationCenterPopover({
           </div>
         )}
       </div>
+
+      {/* Compact Web Push Bar */}
+      {webPushState && webPushState !== 'unsupported' && webPushState !== 'unavailable' && (
+        <div className="mt-1 pt-2 px-2.5 pb-1 border-t border-circle-hairline/60 dark:border-circle-dark-hairline/60 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Bell className={`h-3.5 w-3.5 shrink-0 ${webPushState === 'subscribed' ? 'text-circle-sage dark:text-circle-primary' : 'text-circle-slate dark:text-circle-dark-muted'}`} />
+            <span className="text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted truncate">
+              {webPushState === 'subscribed'
+                ? t.webPushEnabled
+                : webPushState === 'denied'
+                  ? t.webPushDenied
+                  : webPushState === 'ios-needs-pwa'
+                    ? t.webPushIosHint
+                    : t.title}
+            </span>
+          </div>
+          {(webPushState === 'prompt' || webPushState === 'subscribed') && (
+            <button
+              type="button"
+              onClick={() => void handleToggleWebPush()}
+              disabled={webPushBusy}
+              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                webPushState === 'subscribed'
+                  ? 'border border-circle-hairline dark:border-circle-dark-hairline text-circle-slate dark:text-circle-dark-muted hover:text-circle-coral'
+                  : 'bg-circle-primary text-circle-charcoal hover:brightness-105'
+              }`}
+            >
+              {webPushBusy ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : webPushState === 'subscribed' ? (
+                t.webPushDisable
+              ) : (
+                t.webPushEnable
+              )}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

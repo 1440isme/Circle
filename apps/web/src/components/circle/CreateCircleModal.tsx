@@ -221,7 +221,7 @@ export const CreateCircleModal: React.FC = () => {
             <button
               type="submit"
               disabled={createCircleMutation.isPending || !canSubmit}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-dark-primary px-6 py-2.5 text-xs font-semibold text-white dark:text-circle-dark-canvas shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full sm:w-auto h-10 shrink-0 flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-circle-charcoal dark:bg-circle-dark-primary px-6 text-xs font-semibold text-white dark:text-circle-dark-canvas shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               {createCircleMutation.isPending && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

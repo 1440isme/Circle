@@ -151,7 +151,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
       aria-label={isVideo ? t.calls.videoCallTitle : t.calls.voiceRoomTitle}
       className={
         isFullscreen
-          ? 'fixed inset-0 z-50 w-screen h-screen flex flex-col bg-circle-dark-canvas text-white animate-fadeIn'
+          ? 'fixed inset-0 z-50 w-full h-[100dvh] flex flex-col bg-circle-dark-canvas text-white animate-fadeIn'
           : 'fixed inset-0 z-50 flex items-center justify-center p-1 sm:p-3 md:p-4 bg-black/85 backdrop-blur-md animate-fadeIn'
       }
     >

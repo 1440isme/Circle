@@ -4644,6 +4644,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
   const handleScheduleCardRsvp = useCallback(
     async (ev: CalendarEventEntity, status: EventRsvpStatus, occDate?: Date) => {
+      const targetDate = occDate || new Date(ev.startTime);
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      if (ev.isCancelled || isEventCancelledOnDate(ev, targetDate) || targetDate.getTime() < todayStart.getTime()) {
+        return;
+      }
       void Haptics.selectionAsync();
       const { recurrenceConfig: rec } = parseEventRecurrence(ev.description);
       const isRecurring = Boolean(rec && rec.frequency !== 'none');
@@ -4967,7 +4973,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   {/* Danh sách thẻ sự kiện trong ngày */}
                   <View style={styles.scheduleCardsList}>
                     {group.list.map((ev, evIdx) => {
-                      const isCancelled = ev.isCancelled;
+                      const isCancelled = ev.isCancelled || isEventCancelledOnDate(ev, group.dateObj);
                       const evType = ((ev as any).eventType || CalendarEventType.EVENT) as CalendarEventType;
                       const myRsvp = getOccurrenceRsvps(ev.rsvps, group.dateKey).find((r) => r.userId === user?.id)?.status;
                       const formattedTime = formatEventTimeForDate(ev, group.dateObj);
@@ -5042,7 +5048,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           {evType === CalendarEventType.EVENT && (
                             <MobileEventRsvpBar
                               selectedStatus={myRsvp}
-                              disabled={ev.isCancelled}
+                              disabled={isCancelled || group.isPast}
                               onSelect={(status) => handleScheduleCardRsvp(ev, status, group.dateObj)}
                               labels={{
                                 yes: getUiExt(locale).going,

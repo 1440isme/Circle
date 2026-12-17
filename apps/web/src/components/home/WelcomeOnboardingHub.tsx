@@ -81,24 +81,24 @@ export function WelcomeOnboardingHub() {
       <p className="text-sm sm:text-base text-circle-slate dark:text-circle-dark-muted mb-8 leading-relaxed max-w-md">
         {t.home.emptyCirclesDesc || t.home.welcomeSubtitle}
       </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-md mx-auto">
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-lg mx-auto">
         <Button
           type="button"
           variant="primary"
           onClick={() => setCreateModalOpen(true)}
-          className="w-full min-w-0"
+          className="w-full sm:w-auto sm:px-6 min-w-0"
         >
           <Plus className="h-4 w-4 shrink-0" />
-          <span className="truncate">{t.home.createCircleBtn}</span>
+          <span>{t.home.createCircleBtn}</span>
         </Button>
         <Button
           type="button"
           variant="secondary"
           onClick={() => setJoinModalOpen(true)}
-          className="w-full min-w-0"
+          className="w-full sm:w-auto sm:px-6 min-w-0"
         >
           <Link2 className="h-4 w-4 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
-          <span className="truncate">{t.home.joinWithCodeBtn}</span>
+          <span>{t.home.joinWithCodeBtn}</span>
         </Button>
       </div>
 

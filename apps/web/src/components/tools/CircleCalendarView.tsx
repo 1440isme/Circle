@@ -1514,7 +1514,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         );
                       }
                     }}
-                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                       calendarType === opt.type
                         ? 'bg-white dark:bg-circle-dark-surface text-circle-sage dark:text-circle-dark-primary shadow-2xs border border-circle-hairline/60 dark:border-white/10'
                         : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal'
@@ -1984,7 +1984,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           </div>
 
           {/* Scroll-under Content Layer */}
-          <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
+          <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-40 lg:pt-20 pb-12">
             <div className="max-w-6xl mx-auto w-full">
 
       {/* Main Content Area */}
@@ -2119,8 +2119,8 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           {/* Calendar Grid (2 cols) */}
           <div className="lg:col-span-2 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas p-4 shadow-2xs space-y-4">
             {/* Month Navigator */}
-            <div className="flex items-center justify-between pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline">
+              <div className="flex items-center gap-0.5 sm:gap-2 min-w-0">
                 <button
                   type="button"
                   onClick={prevMonth}
@@ -2133,10 +2133,10 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 {/* Month & Year Picker (Native browser calendar popup with unlimited years) */}
                 <div className="relative inline-flex items-center">
                   <div
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash border border-transparent hover:border-circle-hairline dark:hover:border-white/10 transition-all pointer-events-none"
+                    className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash border border-transparent hover:border-circle-hairline dark:hover:border-white/10 transition-all pointer-events-none"
                     title={getUiExt(locale).selectMonthAndYear}
                   >
-                    <span>
+                    <span className="whitespace-nowrap">
                       {locale === 'vi'
                         ? `Tháng ${month} / ${year}`
                         : `${new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date(year, month - 1, 1))} ${year}`}
@@ -2199,7 +2199,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 </button>
               </div>
 
-              <span className="text-xs text-circle-slate dark:text-circle-dark-muted font-medium">
+              <span className="text-[11px] sm:text-xs text-circle-slate dark:text-circle-dark-muted font-medium whitespace-nowrap shrink-0">
                 {events.length} sự kiện trong tháng
               </span>
             </div>

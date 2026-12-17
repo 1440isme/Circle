@@ -24,10 +24,10 @@ export function ChatActivityCard({
       id={id}
       className="w-full max-w-sm rounded-2xl border border-circle-hairline bg-white p-3.5 text-left dark:border-circle-dark-hairline dark:bg-circle-dark-surface"
     >
-      <header className="flex items-start justify-between gap-3">
+      <header className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1 flex items-center gap-1.5">
           {icon}
-          <h4 className="min-w-0 flex-1 text-sm font-bold leading-snug text-circle-charcoal dark:text-circle-dark-text">
+          <h4 className="min-w-0 flex-1 text-[13px] sm:text-sm font-bold leading-snug text-circle-charcoal dark:text-circle-dark-text">
             {title}
           </h4>
         </div>

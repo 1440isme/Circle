@@ -325,10 +325,17 @@ export class NotificationsService {
     return { success: true };
   }
 
+  getWebPushKey() {
+    return this.pushService.getWebPushPublicKey();
+  }
+
   /**
    * Register or refresh device push token (upsert per deviceId)
    */
   async registerDeviceToken(userId: string, dto: RegisterDeviceTokenDto, locale: Locale = 'vi') {
+    if (dto.platform === 'WEB' && !PushNotificationService.parseWebPushSubscription(dto.token)) {
+      throw new BadRequestException('Invalid web push subscription payload');
+    }
     // Invalidate any other user's active token on this same physical device (NOT-09)
     await this.prisma.deviceToken.updateMany({
       where: {

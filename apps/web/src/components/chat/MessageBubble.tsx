@@ -125,6 +125,8 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const activeCircleId = useCircleStore((s) => s.activeCircleId);
+  const activeCircleRole = useCircleStore((s) => s.activeCircle?.role);
+  const isCircleAdmin = activeCircleRole === 'OWNER' || activeCircleRole === 'ADMIN';
   const attachment = useCircleAttachment(message.fileUrl, currentUserId, activeCircleId ?? undefined);
   const [showTimestamp, setShowTimestamp] = useState(false);
   const [previewMedia, setPreviewMedia] = useState<{
@@ -1235,7 +1237,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     <div className="my-1 border-t border-circle-hairline dark:border-circle-dark-hairline" />
 
                     {/* Unified Delete / Unsend Action (Opens selection modal - CHT-10 & CHT-11) */}
-                    {(onDeleteForMe || (isSenderMe && onRecall)) && (
+                    {(onDeleteForMe || ((isSenderMe || isCircleAdmin) && onRecall)) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1370,7 +1372,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
         <DeleteMessageModal
           isOpen={isDeleteModalOpen}
           onClose={() => setIsDeleteModalOpen(false)}
-          canRecallForEveryone={Boolean(isSenderMe && onRecall && !isRecalled)}
+          canRecallForEveryone={Boolean((isSenderMe || isCircleAdmin) && onRecall && !isRecalled)}
           onDeleteForMe={() => onDeleteForMe && onDeleteForMe(message.id)}
           onRecallEveryone={() => onRecall && onRecall(message.id)}
         />

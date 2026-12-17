@@ -9,7 +9,7 @@ import { usePollDetailQuery, useVotePollMutation, useAddPollOptionMutation, TOOL
 import { playReactionPopSound } from '../../utils/sound-effects';
 import { getSocket } from '../../lib/socket';
 import { ApiError } from '../../lib/api';
-import { formatCollabActivityLog } from '@circle/shared';
+import { formatCollabActivityLog, hasPollEnded, schedulePollDeadlineTick } from '@circle/shared';
 import { ChatActivityCard } from './ChatActivityCard';
 import { PollVoterStack, PollVotersModal } from '../tools/PollVoters';
 
@@ -65,8 +65,11 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
     };
   }, [circleId, pollId, queryClient]);
 
+  const [pollClock, setPollClock] = useState(() => Date.now());
+  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll?.deadline, poll?.isClosed]);
+
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
-  const isClosed = Boolean(poll?.isClosed || (poll?.deadline && new Date(poll.deadline) <= new Date()));
+  const isClosed = Boolean(poll && hasPollEnded(poll, pollClock));
   const options = poll?.options || initialOptions.map((opt, idx) => ({
     id: `opt-${idx}`,
     pollId,
@@ -367,9 +370,9 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                   onPress={() => setShowVoters(true)}
                 />
 
-                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80">
+                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80 tabular-nums">
                   <span>{percentage}%</span>
-                  <span className="text-[10px]">({voteCount})</span>
+                  <span className="text-[10px] opacity-75">· {voteCount}</span>
                 </div>
               </div>
             </button>

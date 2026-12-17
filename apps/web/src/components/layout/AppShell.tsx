@@ -36,7 +36,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   return (
     <AuthGuard mode="require-auth">
-      <div className="h-screen w-full flex flex-col bg-white dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text overflow-hidden transition-colors relative">
+      <div className="h-[100dvh] w-full flex flex-col bg-white dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text overflow-hidden transition-colors relative">
         <Header />
         <div className="flex-1 flex w-full h-full min-h-0 overflow-hidden">
           {children}

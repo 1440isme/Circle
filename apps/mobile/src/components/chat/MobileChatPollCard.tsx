@@ -14,7 +14,7 @@ import { getPollApi, votePollApi, addPollOptionApi } from '../../services/circle
 import { ApiError } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity } from '@circle/types';
-import { formatCollabActivityLog, locales, getUiExt } from '@circle/shared';
+import { formatCollabActivityLog, hasPollEnded, schedulePollDeadlineTick, locales, getUiExt } from '@circle/shared';
 import { MobileChatActivityCard } from './MobileChatActivityCard';
 import { MobilePollVoterStack, MobilePollVotersSheet } from '../tools/MobilePollVoters';
 
@@ -99,8 +99,11 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     };
   }, [circleId, pollId, t.collab.loadPollsError]);
 
+  const [pollClock, setPollClock] = useState(() => Date.now());
+  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll?.deadline, poll?.isClosed]);
+
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
-  const isClosed = Boolean(poll?.isClosed || (poll?.deadline && new Date(poll.deadline) <= new Date()));
+  const isClosed = Boolean(poll && hasPollEnded(poll, pollClock));
   const statusBadge = (
     <View
       style={[

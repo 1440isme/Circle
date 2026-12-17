@@ -4375,14 +4375,13 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Edit Action (Author only) */}
+                  {/* Edit Action (Author only, TEXT messages) */}
                   {Boolean(
                     (activeActionMessage.memberId === currentCircleMember?.id ||
                       activeActionMessage.sender?.userId === user?.id) &&
                       !activeActionMessage.deletedAt &&
-                      activeActionMessage.content &&
-                      !activeActionMessage.fileUrl &&
-                      !activeActionMessage.content.startsWith('['),
+                      activeActionMessage.type === MessageType.TEXT &&
+                      activeActionMessage.content,
                   ) && (
                     <TouchableOpacity
                       activeOpacity={0.7}
@@ -4614,7 +4613,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         canRecallForEveryone={Boolean(
           targetDeleteMessage &&
           (targetDeleteMessage.memberId === currentCircleMember?.id ||
-            targetDeleteMessage.sender?.userId === user?.id) &&
+            targetDeleteMessage.sender?.userId === user?.id ||
+            currentCircleMember?.role === 'OWNER' ||
+            currentCircleMember?.role === 'ADMIN') &&
           !targetDeleteMessage.deletedAt
         )}
         onDeleteForMe={() => targetDeleteMessage && handleDeleteForMe(targetDeleteMessage.id)}
