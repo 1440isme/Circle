@@ -2818,16 +2818,12 @@ export function MomentsView({
                   {dualPipPhotoUrl && capturedMediaType !== 'VIDEO' && (
                     <GestureDetector gesture={livePipGesture}>
 <Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary }, livePipAnimatedStyle]}>
-                      <TouchableOpacity
-                        activeOpacity={0.92}
-                        onPress={handlePipTapSwap}
-                        style={StyleSheet.absoluteFill}
-                      >
+                      <View style={StyleSheet.absoluteFill}>
                         <RNImage source={{ uri: dualPipPhotoUrl }} style={styles.momentWindowImage} resizeMode="cover" />
                         <View style={[styles.pipFlipBtn, { backgroundColor: 'rgba(0,0,0,0.6)' }]} pointerEvents="none">
                           <RefreshCw size={10} color={MOBILE_PALETTE.white} />
                         </View>
-                      </TouchableOpacity>
+                      </View>
                     </Reanimated.View></GestureDetector>
                   )}
                 </>
@@ -2883,11 +2879,7 @@ export function MomentsView({
                           {/* Khung PiP nổi vuông: Camera trước Live, vuốt để chạy 4 góc, chạm để đổi camera */}
                           <GestureDetector gesture={livePipGesture}>
 <Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary }, livePipAnimatedStyle]}>
-                            <TouchableOpacity
-                              activeOpacity={0.92}
-                              onPress={handlePipTapSwap}
-                              style={StyleSheet.absoluteFill}
-                            >
+                            <View style={StyleSheet.absoluteFill}>
                               <DualCameraFrontView
                                 style={styles.momentWindowImage}
                                 mirror={true}
@@ -2899,7 +2891,7 @@ export function MomentsView({
                               <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                                 <RefreshCw size={11} color={colors.onPrimary} />
                               </View>
-                            </TouchableOpacity>
+                            </View>
                           </Reanimated.View></GestureDetector>
                         </>
                       ) : (
@@ -2915,11 +2907,7 @@ export function MomentsView({
                           {/* Khung PiP ná»•i vuÃ´ng: Camera sau Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                           <GestureDetector gesture={livePipGesture}>
 <Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary }, livePipAnimatedStyle]}>
-                            <TouchableOpacity
-                              activeOpacity={0.92}
-                              onPress={handlePipTapSwap}
-                              style={StyleSheet.absoluteFill}
-                            >
+                            <View style={StyleSheet.absoluteFill}>
                               <DualCameraBackView
                                 style={styles.momentWindowImage}
                                 lens="wide"
@@ -2931,7 +2919,7 @@ export function MomentsView({
                               <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                                 <RefreshCw size={11} color={colors.onPrimary} />
                               </View>
-                            </TouchableOpacity>
+                            </View>
                           </Reanimated.View></GestureDetector>
                         </>
                       )}
@@ -3003,16 +2991,12 @@ export function MomentsView({
                       {isDualMode && (
                         <GestureDetector gesture={livePipGesture}>
 <Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary, backgroundColor: 'rgba(20,20,20,0.85)' }, livePipAnimatedStyle]}>
-                          <TouchableOpacity
-                            activeOpacity={0.92}
-                            onPress={handlePipTapSwap}
-                            style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}
-                          >
+                          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
                             <Camera size={26} color={colors.primary} pointerEvents="none" />
                             <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                               <RefreshCw size={11} color={colors.onPrimary} />
                             </View>
-                          </TouchableOpacity>
+                          </View>
                         </Reanimated.View></GestureDetector>
                       )}
                     </>

@@ -10619,39 +10619,38 @@
 
 ---
 
-## AI-0330: Add Web Push (VAPID + PWA) notifications, mobile web responsive fixes, and button geometry stabilization
+## AI-0330: Add Web Push (VAPID + PWA), cross-platform parity fixes, mobile web responsive polish, and review resolution (#282)
 
-- **Date:** 2026-12-16 16:23:00
+- **Date:** 2026-12-16 16:23:00 (updated 2026-12-17)
 - **Developer:** Trương Công Bình
 - **Tool:** Antigravity
 - **Model:** Gemini
 - **Related Issue:** #282
-- **Purpose:** Enable zero-cost Web Push notifications (VAPID + Service Worker + PWA manifest for Desktop and iOS 16.4+ Add to Home Screen) alongside existing Expo Push, fix mobile web responsive layout issues at `360px`/`768px` (`100dvh`, iOS safe-area, horizontal modal tabs, popover anchoring), and stabilize button geometry / remove redundant parenthesized count wrappers across chat cards and modals.
-- **Prompt Summary:** Implement Web Push notifications (VAPID + PWA), audit and fix mobile web responsive layouts, and eliminate shifting button forms and redundant `(...)` count wrappers across web components.
+- **Purpose:** Enable zero-cost Web Push notifications (VAPID + Service Worker + PWA manifest for Desktop and iOS 16.4+ Add to Home Screen) alongside existing Expo Push; fix mobile web responsive layout issues (`360px`/`768px`, `100dvh`, iOS safe-area, horizontal modal tabs, popover anchoring) and button geometry / redundant `(...)` count wrappers; align cross-platform Web & Mobile parity (`MomentsView` RNGH `GestureDetector` PiP, `patch-expo-camera.mjs` native Android/iOS zoom patch, Mobile Calendar RSVP lock for past/cancelled events, `CircleManagementModal` mute persistence, `OWNER`/`ADMIN` recall parity, Wheel 2-option minimum & `6000ms` spin, `MobileLocationView` 60s polling, shared `schedulePollDeadlineTick` helper); and resolve PR #283 peer review findings (`auth.store.ts` logout revocation and `MomentsView` duplicate PiP tap handler).
+- **Prompt Summary:** Implement Web Push notifications (VAPID + PWA), audit and fix mobile web responsive layouts, eliminate shifting button forms and redundant `(...)` count wrappers, align cross-platform mobile/web parity, and resolve PR #283 review comments.
 - **Files Affected:**
   - `apps/backend/package.json`, `package-lock.json`, `.env.example`, `docker-compose.prod.yml`
-  - `apps/backend/src/modules/notifications/push-notification.service.ts`
-  - `apps/backend/src/modules/notifications/push-notification.service.spec.ts`
-  - `apps/backend/src/modules/notifications/notifications.service.ts`
-  - `apps/backend/src/modules/notifications/notifications.controller.ts`
+  - `apps/backend/src/modules/notifications/push-notification.service.ts`, `push-notification.service.spec.ts`, `notifications.service.ts`, `notifications.controller.ts`
   - `apps/web/public/manifest.json`, `apps/web/public/sw.js`, `apps/web/src/lib/web-push.ts`
   - `apps/web/src/app/layout.tsx`, `apps/web/src/app/(auth)/layout.tsx`
-  - `apps/web/src/hooks/use-auth-mutations.ts`
+  - `apps/web/src/stores/auth.store.ts`, `apps/web/src/hooks/use-auth-mutations.ts`
   - `apps/web/src/components/layout/AppShell.tsx`, `apps/web/src/components/header/Header.tsx`
   - `apps/web/src/components/common/LanguageSwitcher.tsx`, `apps/web/src/components/ui/Button.tsx`
   - `apps/web/src/components/notifications/NotificationCenterPopover.tsx`
   - `apps/web/src/components/settings/SystemSettingsModal.tsx`
   - `apps/web/src/components/circle/CircleManagementModal.tsx`, `CreateCircleModal.tsx`, `JoinCircleModal.tsx`
   - `apps/web/src/components/call/CallStageModal.tsx`
-  - `apps/web/src/components/chat/ChannelChatView.tsx`, `ChatComposer.tsx`, `CalendarEventChatEmbed.tsx`, `ChatPollCard.tsx`, `LiveWheelModals.tsx`, `LiveWheelOverlay.tsx`
-  - `apps/web/src/components/tools/CircleEventDetailModal.tsx`, `CircleWheelView.tsx`
-  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
-  - `docs/ai-usage/log.md`
-- **AI-Generated Portion:** ~85% (VAPID backend/web integration, PWA service worker, mobile responsive & button geometry audit and fixes, unit tests).
-- **Human Modifications:** Directed feature priorities, reviewed mobile screenshots, identified specific button-wrapping and redundant `(...)` regressions across chat cards and wheel modals, and approved PR creation.
-- **Verification Method:** `npm run build -w @circle/shared`, `npm run build -w @circle/backend`, `npm test -w @circle/backend -- notifications` (5/5 suites, 25/25 tests passed), `cd apps/web && npx tsc --noEmit` (0 errors), Brave headless mobile screenshot verification (`360×800` & `390×844`), and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
-- **Official Source Checked:** Web Push Protocol (RFC 8030 / VAPID), iOS 16.4+ Safari Web Push PWA documentation, and MDN Service Worker Push API.
-- **Security & License Check:** SSRF guard enforces HTTPS public endpoints for Web Push subscriptions; NOT-08 lock-screen privacy safeguard preserved; zero secrets leaked.
-- **AI Errors / Hallucinations Found:** Initially installed ESM-only `web-push@4` which failed under CommonJS Jest; pinned to CommonJS-compatible `web-push@3.6.7`. Visual inspection also caught duplicate mobile modal close buttons and `min-w-0` clipping in `ChatComposer`, both fixed before commit. SonarCloud PR scan flagged `Math.random()` fallback (`typescript:S2245`) in `web-push.ts` and 69.4% new-code coverage; replaced with `crypto.getRandomValues` and expanded notification unit tests to 100% new-line coverage.
-- **Commit:** Pending commit on `feat/web-push-and-mobile-responsive`
-- **PR:** Pending PR targeting `develop`
+  - `apps/web/src/components/home/WelcomeOnboardingHub.tsx`
+  - `apps/web/src/components/chat/ChannelChatView.tsx`, `ChatComposer.tsx`, `ChatActivityCard.tsx`, `CalendarEventChatEmbed.tsx`, `ChatPollCard.tsx`, `MessageBubble.tsx`, `LiveWheelModals.tsx`, `LiveWheelOverlay.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`, `CircleEventDetailModal.tsx`, `CirclePollView.tsx`, `CircleWheelView.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`, `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`, `MobileChatPollCard.tsx`, `apps/mobile/src/components/circle/CircleManagementModal.tsx`, `CreateCircleModal.tsx`, `apps/mobile/src/components/tools/MobileCalendarView.tsx`, `MobileEventDetailSheet.tsx`, `MobileLocationView.tsx`, `MobileWheelView.tsx`
+  - `packages/shared/src/utils/poll-deadline.ts`, `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `scripts/patch-expo-camera.mjs`, `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (VAPID backend/web integration, PWA service worker, mobile responsive & button geometry fixes, cross-platform parity & shared helper refactors, unit tests, and review fixes).
+- **Human Modifications:** Directed feature priorities, reviewed mobile screenshots, identified button-wrapping and `(...)` regressions, contributed cross-platform parity & camera zoom fixes, and reviewed PR #283.
+- **Verification Method:** `npm run build -w @circle/shared`, `npm run build -w @circle/backend`, `npm test -w @circle/backend -- notifications` (5/5 suites, 28/28 tests passed), `cd apps/web && npx tsc --noEmit` (0 errors), `cd apps/mobile && npx tsc --noEmit` (0 errors), Brave headless mobile screenshot verification (`360×800` & `390×844`), and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** Web Push Protocol (RFC 8030 / VAPID), iOS 16.4+ Safari Web Push PWA documentation, MDN Service Worker Push API, and React Native Gesture Handler docs.
+- **Security & License Check:** SSRF guard enforces HTTPS public endpoints for Web Push subscriptions; NOT-08 lock-screen privacy safeguard preserved; logout revocation enforced in `useAuthStore.logout()`; zero secrets leaked.
+- **AI Errors / Hallucinations Found:** Initially installed ESM-only `web-push@4` which failed under CommonJS Jest; pinned to CommonJS-compatible `web-push@3.6.7`. Visual inspection also caught duplicate mobile modal close buttons and `min-w-0` clipping in `ChatComposer`. SonarCloud PR scan flagged `Math.random()` fallback (`typescript:S2245`) in `web-push.ts` and 69.4% new-code coverage; replaced with `crypto.getRandomValues` and expanded notification unit tests. Peer review caught `Header.tsx` bypassing `useLogoutMutation` for Web Push revocation and duplicate `onPress={handlePipTapSwap}` inside `MomentsView` `GestureDetector`; both fixed.
+- **Commit:** `ddf1f53`, `2d6070c`, `2924ca8`, `0ad8ce2`, plus review-fix commit on `feat/web-push-and-mobile-responsive`
+- **PR:** https://github.com/1440isme/Circle/pull/283
