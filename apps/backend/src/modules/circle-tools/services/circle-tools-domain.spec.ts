@@ -950,5 +950,71 @@ describe('CircleTools domain services', () => {
         expect.objectContaining({ id: 'msg-cal-new' }),
       );
     });
+
+    it('auto-resets expired spinning liveWheel session, enforces edit lock, and cleans up timers', async () => {
+      jest.useFakeTimers();
+      try {
+        const chatGateway = {
+          broadcastLiveWheel: jest.fn(),
+          broadcastLiveWheelUpdated: jest.fn(),
+        } as any;
+        const prisma = {
+          circleMember: { findUnique: jest.fn().mockResolvedValue(makeMember({ role: MemberRole.MEMBER })) },
+          channel: { findFirst: jest.fn().mockResolvedValue({ id: 'ch-1', circleId: 'circle-1' }) },
+          decisionWheel: {
+            findMany: jest.fn().mockResolvedValue([
+              {
+                id: 'w-1',
+                title: 'Vòng 1',
+                initialOptions: ['A', 'B'],
+                options: [
+                  { optionLabel: 'A', color: '#111', sortOrder: 0 },
+                  { optionLabel: 'B', color: '#222', sortOrder: 1 },
+                ],
+              },
+            ]),
+          },
+        } as any;
+
+        const support = new CircleToolsSupportService(prisma);
+        const decisionWheel = new DecisionWheelService(prisma, support, chatGateway);
+        const liveWheel = new LiveWheelService(prisma, support, decisionWheel, chatGateway);
+
+        // Expired spinning session resets to idle on getActiveLiveWheel
+        support.activeLiveWheelSessions.set('circle-1', {
+          id: 's-exp',
+          circleId: 'circle-1',
+          creatorId: 'host-1',
+          channelId: 'ch-1',
+          wheelTitle: 'Vòng quay',
+          options: [],
+          winningIndex: -1,
+          startedAt: Date.now() - 10_000,
+          durationMs: 6000,
+          stageStatus: 'spinning',
+          allowMembersToEdit: false,
+          spunBy: { userId: 'host-1', displayName: 'Host' },
+        });
+        const active = await liveWheel.getActiveLiveWheel('circle-1', 'user-1');
+        expect(active?.stageStatus).toBe('idle');
+
+        // Locked session rejects non-host spin
+        await expect(
+          liveWheel.liveSpinWheel('circle-1', 'user-1', { isAll: true }),
+        ).rejects.toThrow(ForbiddenException);
+
+        // Host spin starts spinning, timer resets to idle, onModuleDestroy cleans timers
+        prisma.circleMember.findUnique.mockResolvedValue(makeMember({ userId: 'host-1', role: MemberRole.OWNER }));
+        const spun = await liveWheel.liveSpinWheel('circle-1', 'host-1', { isAll: true });
+        expect(spun.stageStatus).toBe('spinning');
+        jest.advanceTimersByTime(6000);
+        expect(support.activeLiveWheelSessions.get('circle-1')?.stageStatus).toBe('idle');
+
+        await liveWheel.liveSpinWheel('circle-1', 'host-1', { isAll: true });
+        liveWheel.onModuleDestroy();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 });
