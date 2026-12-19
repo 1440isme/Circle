@@ -13,6 +13,7 @@ import { Text } from './UserTypography';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { MOBILE_PALETTE } from '../../constants/theme';
+import { useMobileSheetPortal, useRegisterOverlayPortal } from '../../contexts/MobileSheetPortalContext';
 
 export type MobilePopupOptionTone = 'default' | 'danger' | 'warning' | 'primary';
 
@@ -77,8 +78,6 @@ export const MobileCenterPopupModal: React.FC<MobileCenterPopupModalProps> = ({
   const isDark = resolvedTheme === 'dark';
   const { t } = useLanguageStore();
 
-  if (!visible) return null;
-
   const getToneColors = (tone: MobilePopupOptionTone = 'default') => {
     switch (tone) {
       case 'danger':
@@ -108,11 +107,11 @@ export const MobileCenterPopupModal: React.FC<MobileCenterPopupModalProps> = ({
     }
   };
 
-  const content = (
+  const content = visible ? (
     <View
       style={[
         styles.backdrop,
-        inModal && StyleSheet.absoluteFill,
+        StyleSheet.absoluteFill,
         { backgroundColor: colors.scrim },
       ]}
     >
@@ -256,10 +255,20 @@ export const MobileCenterPopupModal: React.FC<MobileCenterPopupModalProps> = ({
         ) : null}
       </View>
     </View>
-  );
+  ) : null;
+
+  const activePortal = useMobileSheetPortal();
+  const shouldPortal = Boolean(visible && !inModal && activePortal?.isInsideModal);
+  const portal = useRegisterOverlayPortal(shouldPortal, content, onClose);
+
+  if (!visible) return null;
 
   if (inModal) {
     return content;
+  }
+
+  if (shouldPortal && portal?.isInsideModal) {
+    return null;
   }
 
   return (

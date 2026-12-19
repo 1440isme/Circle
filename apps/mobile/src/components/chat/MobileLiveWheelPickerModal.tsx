@@ -5,20 +5,15 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Modal,
-  Platform,
-  KeyboardAvoidingView,
   Alert,
   useWindowDimensions,
   DeviceEventEmitter,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
-import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { MobileUtilitySheetModal, useSheetKeyboardAutoScroll } from '../common/MobileUtilitySheetModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
-  Compass,
-  X,
   Plus,
   Trash2,
   Shuffle,
@@ -27,7 +22,6 @@ import {
   Check,
   ArrowDownAZ,
   BookmarkCheck,
-  Sparkles,
 } from 'lucide-react-native';
 import { DecisionWheelEntity } from '@circle/types';
 import {
@@ -81,7 +75,9 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [saveInitialFeedback, setSaveInitialFeedback] = useState(false);
 
-  const scrollViewRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const scrollViewRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  const { onScroll: onWheelScroll, scrollFocusedIntoView: scrollWheelFocusedIntoView, keyboardHeight: wheelKeyboardHeight } =
+    useSheetKeyboardAutoScroll(scrollViewRef);
 
   const parseOptions = useCallback((text: string) => {
     return text
@@ -377,44 +373,34 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
   return (
     <MobileUtilitySheetModal
       visible={visible}
+      title={t.luckyWheel.createRandomWheel || getUiExt(locale).createRandomWheel}
+      submitLabel={t.common.create}
       onClose={onClose}
+      onSubmit={handleCreateStage}
+      isSubmitting={isSubmitting}
+      submitDisabled={wheels.length === 0 || isSubmitting}
       heightPreset="full"
-      hideNavBar
       scrollable={false}
     >
       <View
         style={{
           flex: 1,
-          backgroundColor: isDark ? colors.elevated : MOBILE_PALETTE.white,
-          paddingBottom: 12,
+          backgroundColor: colors.groupedCanvas,
+          paddingBottom: Math.max(insets.bottom, 12),
         }}
       >
-            {/* Header */}
-            <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
-              <View style={styles.headerLeft}>
-                <View style={[styles.iconCircle, { backgroundColor: 'rgba(37, 99, 235, 0.12)' }]}>
-                  <Compass size={18} color={MOBILE_PALETTE.token_2563EB} />
-                </View>
-                <View>
-                  <Text style={[styles.headerTitle, { color: colors.text }]}>
-                    {t.luckyWheel.createRandomWheel || (getUiExt(locale).createRandomWheel)}
-                  </Text>
-                  <Text style={[styles.headerSubtitle, { color: colors.subtle }]}>
-                    {getUiExt(locale).configureOptionsForRandomWheel}
-                  </Text>
-                </View>
-              </View>
-
-              <TouchableOpacity style={styles.closeBtn} disabled={isSubmitting} onPress={onClose}>
-                <X size={20} color={colors.subtle} />
-              </TouchableOpacity>
-            </View>
 
             {/* Dãy Tabs các vòng */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={[styles.tabsBar, { borderBottomColor: colors.hairline }]}
+              style={[
+                styles.tabsBar,
+                {
+                  backgroundColor: colors.surface,
+                  borderBottomColor: colors.hairline,
+                },
+              ]}
               contentContainerStyle={styles.tabsBarContent}
             >
               {wheels.map((wheel) => {
@@ -456,8 +442,13 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
             {/* Content Body Setup */}
             <ScrollView
               ref={scrollViewRef}
+              onScroll={onWheelScroll}
+              scrollEventThrottle={16}
               style={styles.scrollBody}
-              contentContainerStyle={styles.scrollContent}
+              contentContainerStyle={[
+                styles.scrollContent,
+                wheelKeyboardHeight > 0 ? { paddingBottom: wheelKeyboardHeight + 40 } : undefined,
+              ]}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
             >
@@ -470,7 +461,18 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                 </View>
               ) : (
                 activeWheel && (
-                  <View style={styles.wheelSetupSection}>
+                  <View
+                    style={[
+                      styles.wheelSetupSection,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.hairline,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderRadius: 14,
+                        padding: 14,
+                      },
+                    ]}
+                  >
                     {/* Wheel Title Row */}
                     <View style={styles.titleRow}>
                       {isEditingTitle ? (
@@ -545,12 +547,10 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                       value={activeLocalState?.optionsText || ''}
                       onChangeText={handleOptionsChange}
                       onFocus={() => {
-                        setTimeout(() => {
-                          scrollViewRef.current?.scrollToEnd({ animated: true });
-                        }, 200);
+                        setTimeout(() => scrollWheelFocusedIntoView(), 80);
                       }}
                       multiline
-                      numberOfLines={5}
+                      numberOfLines={8}
                       placeholder={t.luckyWheel.optionsPlaceholder}
                       placeholderTextColor={isDark ? MOBILE_PALETTE.textMuted : MOBILE_PALETTE.textSubtle}
                       style={[
@@ -628,70 +628,51 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
                         <RotateCcw size={16} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
+
+                    {/* 2 Action Buttons Row below the 4 buttons: Thêm vòng & Xóa tất cả vòng */}
+                    <View style={[styles.secondaryActionsRow, { borderTopColor: colors.hairline }]}>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        disabled={wheels.length >= 4 || isSubmitting}
+                        onPress={handleAddDefaultWheel}
+                        style={[
+                          styles.secondaryActionBtn,
+                          {
+                            backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceSubtle,
+                            borderColor: colors.hairline,
+                          },
+                          wheels.length >= 4 && { opacity: 0.4 },
+                        ]}
+                      >
+                        <Plus size={15} color={colors.primary} />
+                        <Text style={[styles.secondaryActionText, { color: colors.text }]} numberOfLines={1}>
+                          {t.luckyWheel.addWheel}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        disabled={wheels.length === 0 || isSubmitting}
+                        onPress={handleDeleteAllWheels}
+                        style={[
+                          styles.secondaryActionBtn,
+                          {
+                            backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceSubtle,
+                            borderColor: colors.hairline,
+                          },
+                          wheels.length === 0 && { opacity: 0.4 },
+                        ]}
+                      >
+                        <Trash2 size={15} color={MOBILE_PALETTE.danger} />
+                        <Text style={[styles.secondaryActionText, { color: MOBILE_PALETTE.danger }]} numberOfLines={1}>
+                          {t.luckyWheel.deleteAllWheels}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 )
               )}
             </ScrollView>
-
-            {/* Hàng thiết lập: Xóa tất cả vòng (Cố định phía trên bottom action bar, giống Web) */}
-            <View style={[styles.togglesRow, { borderTopColor: colors.hairline, justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }]}>
-              <TouchableOpacity
-                style={styles.toggleItem}
-                onPress={handleDeleteAllWheels}
-                disabled={wheels.length === 0}
-              >
-                <Trash2 size={15} color={MOBILE_PALETTE.danger} />
-                <Text style={[styles.toggleItemText, { color: MOBILE_PALETTE.danger, fontWeight: 'bold' }]}>
-                  {t.luckyWheel.deleteAllWheels}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* HÀNG NÚT DƯỚI CÙNG: [Thêm vòng xoay] & [Tạo vòng quay] */}
-            <View style={[styles.actionButtonsRow, { borderTopColor: colors.hairline }]}>
-              {/* Nút Thêm vòng xoay */}
-              <TouchableOpacity
-                activeOpacity={0.8}
-                disabled={wheels.length >= 4 || isSubmitting}
-                onPress={handleAddDefaultWheel}
-                style={[
-                  styles.addWheelBtn,
-                  {
-                    backgroundColor: isDark ? colors.surface : MOBILE_PALETTE.surfaceSubtle,
-                    borderColor: colors.hairline,
-                  },
-                  wheels.length >= 4 && { opacity: 0.4 },
-                ]}
-              >
-                <Plus size={16} color={colors.primary} />
-                <Text style={[styles.addWheelBtnText, { color: colors.text }]}>
-                  {t.luckyWheel.addWheel}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Nút TẠO VÒNG QUAY (Hiển thị icon Sparkles / ActivityIndicator và text đầy đủ giống Web) */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={wheels.length === 0 || isSubmitting}
-                onPress={handleCreateStage}
-                style={[
-                  styles.spinAllBtn,
-                  { backgroundColor: colors.primary },
-                  (wheels.length === 0 || isSubmitting) && { opacity: 0.5 },
-                ]}
-              >
-                {isSubmitting ? (
-                  <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
-                ) : (
-                  <Sparkles size={16} color={MOBILE_PALETTE.white} />
-                )}
-                <Text style={styles.spinAllBtnText}>
-                  {isSubmitting
-                    ? (getUiExt(locale).creating)
-                    : (getUiExt(locale).createWheel)}
-                </Text>
-              </TouchableOpacity>
-            </View>
       </View>
     </MobileUtilitySheetModal>
   );
@@ -870,9 +851,9 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   optionsTextarea: {
-    height: 120,
-    minHeight: 120,
-    maxHeight: 120,
+    height: 190,
+    minHeight: 190,
+    maxHeight: 220,
     borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 12,
@@ -889,6 +870,29 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     flexShrink: 0,
+  },
+  secondaryActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexShrink: 0,
+  },
+  secondaryActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 40,
+    minHeight: 40,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  secondaryActionText: {
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   boardActionBtnIconOnly: {
     flex: 1,

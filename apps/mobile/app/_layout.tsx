@@ -23,6 +23,7 @@ import { useAuthStore } from '../src/stores/auth.store';
 import { useThemeStore } from '../src/stores/theme.store';
 import { useLanguageStore } from '../src/stores/language.store';
 import { useCircleStore } from '../src/stores/circle.store';
+import { getStorageItem } from '../src/services/storage';
 import { useCircleMembershipRealtime, useMyCirclesQuery } from '../src/hooks/use-circle-queries';
 import { getGlassTheme } from '../src/constants/glass-theme';
 import { getMobileSocket } from '../src/services/socket';
@@ -34,6 +35,7 @@ import {
 import { initPushNotifications, markNotificationAsReadApi } from '../src/services/notifications.service';
 import { MobileBrandLogo } from '../src/components/ui/MobileBrandLogo';
 import { openMobileNotification } from '../src/services/notification-navigation';
+import { MobileOverlayHost } from '../src/contexts/MobileSheetPortalContext';
 
 const JoinCircleModal = React.lazy(() =>
   import('../src/components/circle/JoinCircleModal').then((m) => ({ default: m.JoinCircleModal })),
@@ -87,6 +89,8 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const circlePickerVisible = useCircleStore((s) => s.circlePickerVisible);
   const createModalVisible = useCircleStore((s) => s.createModalVisible);
   const joinModalVisible = useCircleStore((s) => s.joinModalVisible);
+  const callsMutedByCircleId = useCircleStore((s) => s.callsMutedByCircleId);
+  const setCircleCallsMuted = useCircleStore((s) => s.setCircleCallsMuted);
   const segmentsRef = useRef(segments);
   segmentsRef.current = segments;
 
@@ -157,8 +161,25 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
     let activeSocket: Awaited<ReturnType<typeof getMobileSocket>> = null;
 
     const handleIncomingCall = (payload: GlobalIncomingCallPayload) => {
-      if (!payload?.circleId || payload.caller?.userId === user.id) return;
-      if (payload.callSessionId) setGlobalIncomingCall(payload);
+      if (!payload?.circleId || payload.caller?.userId === user.id || !payload.callSessionId) return;
+      const storeMuted = useCircleStore.getState().callsMutedByCircleId[payload.circleId];
+      if (storeMuted === true) return;
+      if (storeMuted === false) {
+        setGlobalIncomingCall(payload);
+        return;
+      }
+      void getStorageItem(`circle_${payload.circleId}_calls_muted`)
+        .then((val) => {
+          if (isCancelled) return;
+          const muted = val === 'true';
+          setCircleCallsMuted(payload.circleId, muted);
+          if (!muted) {
+            setGlobalIncomingCall(payload);
+          }
+        })
+        .catch(() => {
+          if (!isCancelled) setGlobalIncomingCall(payload);
+        });
     };
 
     const handleCallEnded = (payload: { callSessionId?: string; circleId?: string }) => {
@@ -188,7 +209,13 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
         activeSocket.off('call:ended', handleCallEnded);
       }
     };
-  }, [isAuthenticated, isLoading, isBiometricLocked, user?.id]);
+  }, [isAuthenticated, isLoading, isBiometricLocked, user?.id, setCircleCallsMuted]);
+
+  useEffect(() => {
+    if (globalIncomingCall && callsMutedByCircleId[globalIncomingCall.circleId] === true) {
+      setGlobalIncomingCall(null);
+    }
+  }, [globalIncomingCall, callsMutedByCircleId]);
 
   // Check biometric unlock state upon authentication
   useEffect(() => {
@@ -545,7 +572,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <UserTypographyContext.Provider value={hasInter}>
-            <RootNavigator fontsReady={fontsReady} />
+            <MobileOverlayHost>
+              <RootNavigator fontsReady={fontsReady} />
+            </MobileOverlayHost>
           </UserTypographyContext.Provider>
         </QueryClientProvider>
       </SafeAreaProvider>

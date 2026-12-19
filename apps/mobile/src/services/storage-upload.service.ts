@@ -2,6 +2,7 @@ import { maxStorageBytesForContentType } from '@circle/shared';
 import { File } from 'expo-file-system';
 import { StorageFolder, DirectUploadResponse, PresignedUploadResponse } from '@circle/types';
 import { mobileApiRequest, getApiBaseUrl, ApiError, DEFAULT_REQUEST_TIMEOUT_MS } from './api';
+import { getAuthTokens } from './storage';
 import { useLanguageStore } from '../stores/language.store';
 
 export interface MobileUploadOptions {
@@ -14,6 +15,7 @@ export interface MobileUploadOptions {
   momentDraftId?: string;
   momentPart?: 'main' | 'pip';
   onTiming?: (timing: MomentUploadBreakdown) => void;
+  onProgress?: (progress: number) => void;
 }
 
 export interface MomentUploadBreakdown {
@@ -71,6 +73,41 @@ async function requestPresignedUpload(payload: {
   }
 }
 
+function uploadWithXhr(
+  url: string,
+  method: 'PUT' | 'POST',
+  headers: Record<string, string>,
+  body: XMLHttpRequestBodyInit,
+  timeoutMs: number,
+  onProgress?: (ratio: number) => void,
+): Promise<{ status: number; responseText: string; serverTiming: string | null }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url, true);
+    xhr.timeout = timeoutMs;
+    for (const [k, v] of Object.entries(headers)) {
+      xhr.setRequestHeader(k, v);
+    }
+    if (xhr.upload && onProgress) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress(Math.min(1, Math.max(0, event.loaded / event.total)));
+        }
+      };
+    }
+    xhr.onload = () => {
+      resolve({
+        status: xhr.status,
+        responseText: xhr.responseText ?? '',
+        serverTiming: xhr.getResponseHeader('Server-Timing'),
+      });
+    };
+    xhr.onerror = () => reject(new Error('Network upload error'));
+    xhr.ontimeout = () => reject(new Error('Upload timed out'));
+    xhr.send(body);
+  });
+}
+
 async function tryPresignedDirectUpload(params: {
   folder: StorageFolder;
   circleId?: string;
@@ -78,8 +115,9 @@ async function tryPresignedDirectUpload(params: {
   fileName: string;
   contentType: string;
   fileTooLargeMessage: string;
+  onProgress?: (progress: number) => void;
 }): Promise<{ publicUrl: string; key: string } | null> {
-  const { folder, circleId, sourceUri, fileName, contentType, fileTooLargeMessage } = params;
+  const { folder, circleId, sourceUri, fileName, contentType, fileTooLargeMessage, onProgress } = params;
 
   // Read binary blob from local URI without base64 bloat
   let blob: Blob;
@@ -113,8 +151,36 @@ async function tryPresignedDirectUpload(params: {
     return null;
   }
 
+  const timeoutMs = Math.max(DEFAULT_REQUEST_TIMEOUT_MS, 45_000);
+  if (onProgress && typeof XMLHttpRequest !== 'undefined') {
+    onProgress(0.08);
+    try {
+      const xhrRes = await uploadWithXhr(
+        presign.uploadUrl,
+        'PUT',
+        {
+          'Content-Type': contentType,
+          ...(presign.headers ?? {}),
+        },
+        blob,
+        timeoutMs,
+        (ratio) => onProgress(0.1 + ratio * 0.9),
+      );
+      if (xhrRes.status < 200 || xhrRes.status >= 300) {
+        return null;
+      }
+      onProgress(1);
+      return {
+        publicUrl: resolveMobilePublicUrl(presign.publicUrl),
+        key: presign.key,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), Math.max(DEFAULT_REQUEST_TIMEOUT_MS, 45_000));
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const uploadRes = await fetch(presign.uploadUrl, {
       method: 'PUT',
@@ -148,6 +214,7 @@ export async function uploadMobileMedia({
   momentDraftId,
   momentPart,
   onTiming,
+  onProgress,
   contentType = 'image/jpeg',
 }: MobileUploadOptions): Promise<{ publicUrl: string; key: string }> {
   const { storage: t } = useLanguageStore.getState().t;
@@ -175,8 +242,11 @@ export async function uploadMobileMedia({
 
   // If already an HTTP/HTTPS URL, return directly
   if (uri && (uri.startsWith('http://') || uri.startsWith('https://'))) {
+    onProgress?.(1);
     return { publicUrl: resolveMobilePublicUrl(uri), key: uri };
   }
+
+  onProgress?.(0.05);
 
   // Resolve bare absolute paths (e.g., ViewShot or audio recorder) as file:// URIs
   const localFileUri = uri
@@ -199,6 +269,7 @@ export async function uploadMobileMedia({
       fileName: resolvedFileName,
       contentType,
       fileTooLargeMessage: t.fileTooLarge,
+      onProgress,
     });
     if (presignedResult) {
       return presignedResult;
@@ -255,6 +326,7 @@ export async function uploadMobileMedia({
   if (byteLength > maxStorageBytesForContentType(contentType)) throw new Error(t.fileTooLarge);
 
   const serializeStartedAt = performance.now();
+  onProgress?.(0.15);
   const body = JSON.stringify({
     folder,
     circleId,
@@ -267,11 +339,54 @@ export async function uploadMobileMedia({
   });
   const requestStartedAt = performance.now();
   let serverTiming: string | null = null;
-  const { data } = await mobileApiRequest<DirectUploadResponse>('/storage/upload', {
-    method: 'POST',
-    body,
-    onResponse: onTiming ? (response) => { serverTiming = response.headers.get('Server-Timing'); } : undefined,
-  });
+  let data: DirectUploadResponse | null = null;
+
+  if (onProgress && typeof XMLHttpRequest !== 'undefined') {
+    const { accessToken } = await getAuthTokens();
+    const { locale } = useLanguageStore.getState();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'Accept-Language': locale,
+    };
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+    try {
+      const xhrRes = await uploadWithXhr(
+        `${getApiBaseUrl()}/storage/upload`,
+        'POST',
+        headers,
+        body,
+        Math.max(DEFAULT_REQUEST_TIMEOUT_MS, 60_000),
+        (ratio) => onProgress(0.15 + ratio * 0.85),
+      );
+      if (xhrRes.status >= 200 && xhrRes.status < 300) {
+        serverTiming = xhrRes.serverTiming;
+        const parsed = xhrRes.responseText ? JSON.parse(xhrRes.responseText) : null;
+        data = (parsed && typeof parsed === 'object' && 'data' in parsed ? parsed.data : parsed) as DirectUploadResponse;
+        onProgress(1);
+      } else if (xhrRes.status !== 401) {
+        const parsed = xhrRes.responseText ? (() => { try { return JSON.parse(xhrRes.responseText); } catch { return null; } })() : null;
+        throw new ApiError(
+          parsed?.message || t.uploadFailed,
+          xhrRes.status,
+          parsed?.code,
+        );
+      }
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+    }
+  }
+
+  if (!data) {
+    const res = await mobileApiRequest<DirectUploadResponse>('/storage/upload', {
+      method: 'POST',
+      body,
+      onResponse: onTiming ? (response) => { serverTiming = response.headers.get('Server-Timing'); } : undefined,
+    });
+    data = res.data;
+    onProgress?.(1);
+  }
   if (!data?.publicUrl) throw new Error(t.uploadFailed);
   if (onTiming) {
     const requestMs = Math.round(performance.now() - requestStartedAt);

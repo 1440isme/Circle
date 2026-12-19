@@ -10654,3 +10654,37 @@
 - **AI Errors / Hallucinations Found:** Initially installed ESM-only `web-push@4` which failed under CommonJS Jest; pinned to CommonJS-compatible `web-push@3.6.7`. Visual inspection also caught duplicate mobile modal close buttons and `min-w-0` clipping in `ChatComposer`. SonarCloud PR scan flagged `Math.random()` fallback (`typescript:S2245`) in `web-push.ts` and 69.4% new-code coverage; replaced with `crypto.getRandomValues` and expanded notification unit tests. Peer review caught `Header.tsx` bypassing `useLogoutMutation` for Web Push revocation and duplicate `onPress={handlePipTapSwap}` inside `MomentsView` `GestureDetector`; both fixed.
 - **Commit:** `ddf1f53`, `2d6070c`, `2924ca8`, `0ad8ce2`, plus review-fix commit on `feat/web-push-and-mobile-responsive`
 - **PR:** https://github.com/1440isme/Circle/pull/283
+
+
+## AI-0331: Cross-platform bug fixes for Calendar, Live Wheel, Media previews/progress, Circle settings, and Mobile sheet parity (#282)
+
+- **Date:** 2026-12-20 03:30:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #282
+- **Purpose:** Resolve miscellaneous bugs across Backend, Shared, Web, and Mobile: preserve per-occurrence `masterReminderTime` & fix `CalendarReminderService` 0-minute and explicit `REMINDER` milestones; fix Live Wheel permissions, spin-completion lock, shared results persistence (`sentResultsCount`, `'shared'` card status), and 4-option winner popup scrolling; bump calendar event cards on RSVP updates and live wheel close; add `CircleMember.muteCalls` & `showTypingIndicator` persistence and remove deprecated `@handle`; unify Mobile compact sheets via `MobileCompactSheetModal` & `MobilePortalModalHost`; align Mobile notification filter pills and album/media transfer progress banners; and satisfy SonarCloud Quality Gate (reliability, duplication, >=80% new-code coverage).
+- **Prompt Summary:** Fix Web/Mobile UI, calendar reminder, live wheel, media preview/progress, and notification bugs on #282, resolve SonarCloud Quality Gate issues, and open PR for peer review.
+- **Files Affected:**
+  - `apps/backend/prisma/schema.prisma`, `apps/backend/prisma/migrations/20261216172000_remove_circle_handle/`, `apps/backend/prisma/migrations/20261216172100_add_circle_member_call_mute_and_typing/`
+  - `apps/backend/src/modules/circle-tools/services/calendar-event.service.ts`, `decision-wheel.service.ts`, `live-wheel.service.ts`, `circle-tools-domain.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`, `calendar-reminder.service.spec.ts`, `notifications.service.ts`
+  - `apps/backend/src/modules/calls/calls.gateway.ts`, `calls.service.ts`, `apps/backend/src/modules/circles/circles.service.ts`
+  - `packages/shared/src/utils/calendar-recurrence.ts`, `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`, `packages/types/src/index.ts`
+  - `apps/web/src/components/chat/LiveWheelOverlay.tsx`, `LiveWheelChatEmbed.tsx`, `apps/web/src/components/circle/CircleManagementModal.tsx`, `apps/web/src/components/tools/CircleAlbumsView.tsx`, `CircleCalendarView.tsx`, `CircleEventDetailModal.tsx`, `apps/web/src/components/ui/MediaPreviewModal.tsx`
+  - `apps/mobile/src/components/common/MobileCompactSheetModal.tsx`, `MobileUtilitySheetModal.tsx`, `apps/mobile/src/contexts/MobileSheetPortalContext.tsx`, `apps/mobile/src/components/ui/MobileConfirmModal.tsx`, `MobileActionChoiceModal.tsx`, `MobileTransferProgressBanner.tsx`
+  - `apps/mobile/src/components/chat/MobileLiveWheelOverlay.tsx`, `MobileLiveWheelPickerModal.tsx`, `MobileLiveWheelChatEmbed.tsx`, `apps/mobile/src/components/notifications/MobileNotificationCenterModal.tsx`, `apps/mobile/src/components/tools/MobileCalendarView.tsx`, `MobileAlbumsView.tsx`, `MobileLocationView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (bug fixes, shared sheet/portal helpers, Prisma migrations, and backend/frontend unit tests).
+- **Human Modifications:** Tested live Web & Mobile flows, caught UI regressions (sheet keyboard scroll, wheel 4-option popup, album duplicate progress bar, PR description/SonarQube checks), and directed final UX behavior.
+- **Verification Method:** `npm test --workspace=@circle/backend -- src/modules/notifications/calendar-reminder.service.spec.ts src/modules/circle-tools/services/circle-tools-domain.spec.ts src/modules/circle-tools/circle-tools.service.spec.ts`, `npm run build --workspace=@circle/backend`, `npm run lint --workspace=@circle/web`, `npm run lint --workspace=@circle/mobile`, `npx tsc --noEmit` across backend/web/mobile, and `bash scripts/verify-ai-log.sh --pr`.
+- **Official Source Checked:** NestJS, Prisma Migrate, React Native KeyboardAvoidingView/Modal, SonarCloud TypeScript rules (`S9383`, `S6848`).
+- **Security & License Check:** No secrets, tokens, or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial PR commit omitted `docs/ai-usage/log.md`, `MobileConfirmModal.tsx` left an un-voided Promise call (`S9383`), and repeated portal/prefs blocks triggered SonarCloud duplication & coverage thresholds.
+  - **Root Cause:** Missed `ai-log-entry` before initial push and duplicated modal portal/notification preference code.
+  - **Resolution / Fix:** Added `AI-0331`, extracted `MobilePortalModalHost` & `applyNotificationPrefs`, added `void` & `role="presentation"`, and expanded unit tests in `circle-tools-domain.spec.ts` and `calendar-reminder.service.spec.ts`.
+- **Commit:** `a1b2eba` (initial) + follow-up fix commit on `fix/282-misc-minor-bugs`
+- **PR:** https://github.com/1440isme/Circle/pull/284
+
+---

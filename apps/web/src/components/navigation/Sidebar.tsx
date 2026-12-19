@@ -82,6 +82,7 @@ export const Sidebar: React.FC = () => {
   const activeCircleView = useCircleStore((s) => s.activeCircleView);
   const setActiveCircleView = useCircleStore((s) => s.setActiveCircleView);
   const setActiveChannelId = useCircleStore((s) => s.setActiveChannelId);
+  const resetCalendarView = useCircleStore((s) => s.resetCalendarView);
   const isMobileDrawerOpen = useCircleStore((s) => s.isMobileDrawerOpen);
   const setMobileDrawerOpen = useCircleStore((s) => s.setMobileDrawerOpen);
 
@@ -471,7 +472,10 @@ export const Sidebar: React.FC = () => {
               label={t.nav.calendarEvents}
               active={pathname === '/calendar'}
               onPrefetch={() => prefetchToolView('calendar')}
-              onClick={() => navigateTo('calendar')}
+              onClick={() => {
+                resetCalendarView();
+                navigateTo('calendar');
+              }}
             />
             <NavItem
               icon={<FileSpreadsheet className="h-4 w-4" />}

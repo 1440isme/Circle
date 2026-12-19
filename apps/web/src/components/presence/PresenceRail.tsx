@@ -61,6 +61,7 @@ export const PresenceRail: React.FC = () => {
   const setActiveCircleView = useCircleStore((s) => s.setActiveCircleView);
   const activeCircleView = useCircleStore((s) => s.activeCircleView);
   const setTargetCalendarEvent = useCircleStore((s) => s.setTargetCalendarEvent);
+  const resetCalendarView = useCircleStore((s) => s.resetCalendarView);
   const setTargetLocationCoords = useCircleStore((s) => s.setTargetLocationCoords);
   const setNotificationPollId = useCircleStore((s) => s.setNotificationPollId);
   const [isRailVisible, setIsRailVisible] = React.useState(false);
@@ -133,7 +134,12 @@ export const PresenceRail: React.FC = () => {
   const upcomingEvents = React.useMemo(() => {
     const now = Date.now();
     return calendarEvents
-      .filter((ev) => !ev.isCancelled && new Date(ev.startTime).getTime() >= now - 1000 * 60 * 30)
+      .filter((ev) => {
+        if (ev.isCancelled) return false;
+        const startMs = new Date(ev.startTime).getTime();
+        const endMs = ev.endTime ? new Date(ev.endTime).getTime() : startMs + 1000 * 60 * 30;
+        return endMs >= now;
+      })
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
       .slice(0, 4);
   }, [calendarEvents]);
@@ -476,6 +482,7 @@ export const PresenceRail: React.FC = () => {
             <button
               type="button"
               onClick={() => {
+                resetCalendarView();
                 setActiveCircleView('calendar');
                 router.push('/calendar');
               }}

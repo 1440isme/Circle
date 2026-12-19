@@ -170,12 +170,12 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
   };
 
   return (
-    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }} onClick={handleOpenSheet} className="w-full max-w-sm cursor-pointer">
+    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }} onClick={handleOpenSheet} className="w-full max-w-md cursor-pointer">
       <ChatActivityCard
         id={`message-planning-${sheetData.sheetId}`}
         title={title}
         status={
-          <span className="inline-flex rounded-full bg-circle-primary/10 px-2 py-1 text-[10px] font-semibold text-circle-primary dark:text-circle-dark-primary">
+          <span className="inline-flex whitespace-nowrap rounded-full bg-circle-primary/10 px-2 py-1 text-[10px] font-semibold text-circle-primary dark:text-circle-dark-primary">
             {getTemplateBadge(templateType)}
           </span>
         }

@@ -117,7 +117,7 @@ export class CreateCalendarEventDto implements CreateCalendarEventInput {
   location?: string;
   startTime: string;
   endTime?: string;
-  reminderTime?: string;
+  reminderTime?: string | null;
   isAllDay?: boolean;
 }
 
@@ -127,7 +127,7 @@ export class UpdateCalendarEventDto implements UpdateCalendarEventInput {
   location?: string;
   startTime?: string;
   endTime?: string;
-  reminderTime?: string;
+  reminderTime?: string | null;
   isAllDay?: boolean;
   isCancelled?: boolean;
 }

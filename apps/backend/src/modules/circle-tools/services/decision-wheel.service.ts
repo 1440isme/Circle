@@ -47,6 +47,20 @@ export class DecisionWheelService {
     this.liveWheelService = liveWheelService;
   }
 
+  private async ensureCanEditWheel(
+    circleId: string,
+    userId: string,
+    memberRole?: string,
+    message = 'Chủ phòng đã khóa quyền chỉnh sửa nội dung vòng quay',
+  ): Promise<void> {
+    if (!this.support.activeLiveWheelSessions.has(circleId) && this.liveWheelService) {
+      await this.liveWheelService.getActiveLiveWheel(circleId, userId);
+    }
+    if (!this.support.canEditLiveWheel(circleId, userId, memberRole)) {
+      throw new ForbiddenException(message);
+    }
+  }
+
   async getWheels(circleId: string, userId: string) {
     await this.support.getMemberOrThrow(circleId, userId);
 
@@ -85,9 +99,7 @@ export class DecisionWheelService {
   async createWheel(circleId: string, userId: string, dto: CreateWheelDto) {
     const member = await this.support.getMemberOrThrow(circleId, userId);
 
-    if (!this.support.canEditLiveWheel(circleId, userId, member.role)) {
-      throw new ForbiddenException('Chủ phòng đã khóa quyền thêm vòng quay mới');
-    }
+    await this.ensureCanEditWheel(circleId, userId, member.role, 'Chủ phòng đã khóa quyền thêm vòng quay mới');
 
     const existingCount = await this.prisma.decisionWheel.count({
       where: { circleId },
@@ -152,9 +164,7 @@ export class DecisionWheelService {
   ) {
     const member = await this.support.getMemberOrThrow(circleId, userId);
 
-    if (!this.support.canEditLiveWheel(circleId, userId, member.role)) {
-      throw new ForbiddenException('Chủ phòng đã khóa quyền chỉnh sửa nội dung vòng quay');
-    }
+    await this.ensureCanEditWheel(circleId, userId, member.role);
 
     let wheel = await this.prisma.decisionWheel.findFirst({
       where: { id: wheelId, circleId },
@@ -247,6 +257,7 @@ export class DecisionWheelService {
 
   async spinAllWheels(circleId: string, userId: string): Promise<SpinWheelResult[]> {
     const member = await this.support.getMemberOrThrow(circleId, userId);
+    await this.ensureCanEditWheel(circleId, userId, member.role, 'Chủ phòng đã khóa quyền quay và chỉnh sửa vòng quay');
 
     const wheels = await this.prisma.decisionWheel.findMany({
       where: { circleId },
@@ -299,6 +310,7 @@ export class DecisionWheelService {
 
   async spinWheel(circleId: string, wheelId: string, userId: string): Promise<SpinWheelResult> {
     const member = await this.support.getMemberOrThrow(circleId, userId);
+    await this.ensureCanEditWheel(circleId, userId, member.role, 'Chủ phòng đã khóa quyền quay và chỉnh sửa vòng quay');
 
     const wheel = await this.prisma.decisionWheel.findFirst({
       where: { id: wheelId, circleId },
@@ -354,9 +366,7 @@ export class DecisionWheelService {
   async deleteAllWheels(circleId: string, userId: string, defaultTitle?: string) {
     const member = await this.support.getMemberOrThrow(circleId, userId);
 
-    if (!this.support.canEditLiveWheel(circleId, userId, member.role)) {
-      throw new ForbiddenException('Chủ phòng đã khóa quyền xóa tất cả vòng quay');
-    }
+    await this.ensureCanEditWheel(circleId, userId, member.role, 'Chủ phòng đã khóa quyền xóa tất cả vòng quay');
 
     await this.prisma.decisionWheel.deleteMany({
       where: { circleId },
@@ -403,9 +413,7 @@ export class DecisionWheelService {
   async deleteWheel(circleId: string, wheelId: string, userId: string) {
     const member = await this.support.getMemberOrThrow(circleId, userId);
 
-    if (!this.support.canEditLiveWheel(circleId, userId, member.role)) {
-      throw new ForbiddenException('Chủ phòng đã khóa quyền xóa vòng quay');
-    }
+    await this.ensureCanEditWheel(circleId, userId, member.role, 'Chủ phòng đã khóa quyền xóa vòng quay');
 
     const wheel = await this.prisma.decisionWheel.findFirst({
       where: { id: wheelId, circleId },
@@ -439,6 +447,7 @@ export class DecisionWheelService {
     results: { wheelTitle: string; winner: string }[],
   ) {
     const member = await this.support.getMemberOrThrow(circleId, userId);
+    await this.ensureCanEditWheel(circleId, userId, member.role);
 
     if (!results || results.length === 0) {
       throw new BadRequestException('Danh sách kết quả không được để trống');
@@ -459,35 +468,39 @@ export class DecisionWheelService {
       member.nickname ||
       'Thành viên';
 
-    const existingCard = await this.prisma.message.findFirst({
-      where: {
-        channelId: channel.id,
-        deletedAt: null,
-        content: { startsWith: '[LIVE_WHEEL]:' },
-      },
-      orderBy: { sentAt: 'desc' },
-    });
+    const activeSession = this.support.activeLiveWheelSessions.get(circleId);
 
-    if (existingCard?.content) {
-      try {
-        const payload = JSON.parse(existingCard.content.replace('[LIVE_WHEEL]:', ''));
-        payload.results = results;
-        payload.stageStatus = 'finished';
-        const updatedMsg = await this.prisma.message.update({
-          where: { id: existingCard.id },
-          data: { content: `[LIVE_WHEEL]:${JSON.stringify(payload)}` },
-          include: {
-            sender: { include: { user: { select: PUBLIC_TOOL_USER_SELECT } } },
-            reactions: { include: { member: { include: { user: { select: PUBLIC_TOOL_USER_SELECT } } } } },
-            pinnedRecord: true,
-          },
-        });
-        if (this.chatGateway && updatedMsg) {
-          this.chatGateway.broadcastMessageUpdated(channel.id, updatedMsg);
+    if (!activeSession) {
+      const existingCard = await this.prisma.message.findFirst({
+        where: {
+          channelId: channel.id,
+          deletedAt: null,
+          content: { startsWith: '[LIVE_WHEEL]:' },
+        },
+        orderBy: { sentAt: 'desc' },
+      });
+
+      if (existingCard?.content) {
+        try {
+          const payload = JSON.parse(existingCard.content.replace('[LIVE_WHEEL]:', ''));
+          payload.results = results;
+          payload.stageStatus = 'finished';
+          const updatedMsg = await this.prisma.message.update({
+            where: { id: existingCard.id },
+            data: { content: `[LIVE_WHEEL]:${JSON.stringify(payload)}` },
+            include: {
+              sender: { include: { user: { select: PUBLIC_TOOL_USER_SELECT } } },
+              reactions: { include: { member: { include: { user: { select: PUBLIC_TOOL_USER_SELECT } } } } },
+              pinnedRecord: true,
+            },
+          });
+          if (this.chatGateway && updatedMsg) {
+            this.chatGateway.broadcastMessageUpdated(channel.id, updatedMsg);
+          }
+          return { success: true, message: updatedMsg };
+        } catch (err) {
+          this.logger.warn(`Failed to update existing live wheel card: ${err instanceof Error ? err.message : String(err)}`);
         }
-        return { success: true, message: updatedMsg };
-      } catch (err) {
-        this.logger.warn(`Failed to update existing live wheel card: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -501,7 +514,7 @@ export class DecisionWheelService {
       creatorName: senderName,
       creatorAvatar: member.user?.profile?.avatarUrl ?? null,
       participants: [],
-      stageStatus: 'finished',
+      stageStatus: activeSession ? 'shared' : 'finished',
       startedAt: Date.now(),
       results,
     };
@@ -585,6 +598,13 @@ export class DecisionWheelService {
     };
 
     this.chatGateway?.broadcastNewMessage(channel.id, formattedMessage);
+
+    if (activeSession) {
+      activeSession.sentResultsCount = (activeSession.sentResultsCount || 0) + results.length;
+      activeSession.resultsHistory = [];
+      this.support.activeLiveWheelSessions.set(circleId, activeSession);
+      this.chatGateway?.broadcastLiveWheelUpdated(circleId, activeSession);
+    }
 
     return { success: true, messageId: rawMessage.id };
   }
@@ -676,6 +696,7 @@ export class DecisionWheelService {
 
   async createWheelFolder(circleId: string, userId: string, dto: CreateWheelFolderDto) {
     const member = await this.support.getMemberOrThrow(circleId, userId);
+    await this.ensureCanEditWheel(circleId, userId, member.role);
 
     const name = dto.name?.trim();
     if (!name) {
@@ -732,9 +753,7 @@ export class DecisionWheelService {
   async restoreWheelFolder(circleId: string, folderId: string, userId: string) {
     const member = await this.support.getMemberOrThrow(circleId, userId);
 
-    if (!this.support.canEditLiveWheel(circleId, userId, member.role)) {
-      throw new ForbiddenException('Chủ phòng đã khóa quyền chỉnh sửa nội dung vòng quay');
-    }
+    await this.ensureCanEditWheel(circleId, userId, member.role);
 
     const folder = await this.prisma.wheelFolder.findFirst({
       where: { id: folderId, circleId },
@@ -806,7 +825,8 @@ export class DecisionWheelService {
     userId: string,
     dto: UpdateWheelFolderDto,
   ) {
-    await this.support.getMemberOrThrow(circleId, userId);
+    const member = await this.support.getMemberOrThrow(circleId, userId);
+    await this.ensureCanEditWheel(circleId, userId, member.role);
 
     const folder = await this.prisma.wheelFolder.findFirst({
       where: { id: folderId, circleId },
@@ -850,6 +870,7 @@ export class DecisionWheelService {
 
   async deleteWheelFolder(circleId: string, folderId: string, userId: string) {
     const member = await this.support.getMemberOrThrow(circleId, userId);
+    await this.ensureCanEditWheel(circleId, userId, member.role);
 
     const folder = await this.prisma.wheelFolder.findFirst({
       where: { id: folderId, circleId },

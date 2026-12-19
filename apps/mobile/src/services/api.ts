@@ -107,13 +107,17 @@ export function buildImageKitThumbnailUrl(
   ) {
     return resolved;
   }
-  // Avoid duplicating transform query param if already transformed
-  if (/[?&]tr=/.test(resolved)) {
+  // Never mutate already-signed (`ik-s=`) or already-transformed (`tr=` / `/tr:`) ImageKit URLs:
+  // appending query params invalidates ImageKit's HMAC signature and breaks thumbnails with 403.
+  if (/[?&](?:ik-s|tr)=/.test(resolved) || /\/tr:/.test(resolved)) {
     return resolved;
   }
   const transform = IMAGEKIT_TRANSFORM_MAP[preset];
-  const separator = resolved.includes('?') ? '&' : '?';
-  return `${resolved}${separator}tr=${transform}`;
+  const hashIdx = resolved.indexOf('#');
+  const base = hashIdx >= 0 ? resolved.slice(0, hashIdx) : resolved;
+  const hash = hashIdx >= 0 ? resolved.slice(hashIdx) : '';
+  const separator = base.includes('?') ? '&' : '?';
+  return `${base}${separator}tr=${transform}${hash}`;
 }
 
 export class ApiError extends Error {

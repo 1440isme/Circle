@@ -2204,127 +2204,86 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
           }
         />
 
-        <MobileUtilitySheetModal
+        <MobileCenterPopupModal
           visible={isExpenseParticipantsOpen}
-          heightPreset="half"
           title={t.collab.selectPlanningParticipants}
-          submitLabel={t.common.save}
+          closeLabel={t.common.cancel}
           onClose={() => setIsExpenseParticipantsOpen(false)}
-          onSubmit={saveExpenseParticipants}
-          isSubmitting={isSavingParticipants}
-          submitDisabled={
-            expenseMembers.length === 0 || participantDraftIds.length === 0
-          }
-        >
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderColor: colors.hairline,
-              borderWidth: 1,
-              borderRadius: 16,
-              overflow: 'hidden',
-            }}
-          >
-                {isLoadingMembers && expenseMembers.length === 0 ? (
-                  <View style={styles.memberPickerEmptyState}>
-                    <ActivityIndicator size="small" color={colors.primary} />
-                    <Text style={[styles.memberPickerStatusText, { color: colors.subtle }]}>
-                      {t.collab.expenseMembersLoading}
-                    </Text>
-                  </View>
-                ) : membersLoadError ? (
-                  <View style={styles.memberPickerEmptyState}>
-                    <Text style={[styles.memberPickerStatusText, { color: colors.coral }]}>
-                      {membersLoadError}
-                    </Text>
-                    <TouchableOpacity
-                      onPress={loadMembers}
-                      accessibilityRole="button"
-                      style={styles.memberPickerRetry}
-                    >
-                      <Text style={[styles.memberPickerRetryText, { color: colors.primary }]}>
-                        {t.collab.retryExpenseMembers}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : expenseMembers.length === 0 ? (
-                  <View style={styles.memberPickerEmptyState}>
-                    <Text style={[styles.memberPickerStatusText, { color: colors.subtle }]}>
-                      {t.collab.expenseMembersEmpty}
-                    </Text>
-                  </View>
-                ) : (
-                  <>
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() =>
-                        setParticipantDraftIds(
-                          expenseMembers.every((member) =>
-                            participantDraftIds.includes(member.id),
-                          )
-                            ? []
-                            : expenseMembers.map((member) => member.id),
-                        )
-                      }
-                      accessibilityRole="checkbox"
-                      accessibilityState={{
-                        checked: expenseMembers.every((member) =>
+          selectItems={
+            expenseMembers.length > 0
+              ? [
+                  {
+                    id: '__all_participants__',
+                    label: t.collab.allParticipantsLabel,
+                    selected: expenseMembers.every((member) =>
+                      participantDraftIds.includes(member.id),
+                    ),
+                    onPress: () =>
+                      setParticipantDraftIds(
+                        expenseMembers.every((member) =>
                           participantDraftIds.includes(member.id),
-                        ),
-                      }}
-                      style={[
-                        styles.memberPickerRow,
-                        { borderBottomColor: colors.hairline, backgroundColor: colors.wash },
-                      ]}
-                    >
-                      <Users size={18} color={colors.primary} />
-                      <Text style={[styles.memberNameText, { color: colors.text, fontWeight: '700' }]}>
-                        {t.collab.allParticipantsLabel}
-                      </Text>
-                      {expenseMembers.every((member) =>
-                        participantDraftIds.includes(member.id),
-                      ) ? (
-                        <CheckSquare size={18} color={colors.primary} />
-                      ) : (
-                        <Square size={18} color={colors.subtle} />
-                      )}
-                    </TouchableOpacity>
-                    {expenseMembers.map((member) => {
-                      const isSelected = participantDraftIds.includes(member.id);
-                      return (
-                        <TouchableOpacity
-                          key={member.id}
-                          activeOpacity={0.7}
-                          onPress={() =>
-                            setParticipantDraftIds((current) =>
-                              current.includes(member.id)
-                                ? current.filter((id) => id !== member.id)
-                                : [...current, member.id],
-                            )
-                          }
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: isSelected }}
-                          style={[styles.memberPickerRow, { borderBottomColor: colors.hairline }]}
-                        >
-                          {isSelected ? (
-                            <CheckSquare size={18} color={colors.primary} />
-                          ) : (
-                            <Square size={18} color={colors.subtle} />
-                          )}
-                          <Text style={[styles.memberNameText, { color: colors.text }]}>
-                            {member.displayName}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </>
-                )}
-          </View>
-        </MobileUtilitySheetModal>
+                        )
+                          ? []
+                          : expenseMembers.map((member) => member.id),
+                      ),
+                  },
+                  ...expenseMembers.map((member) => ({
+                    id: member.id,
+                    label: member.displayName,
+                    selected: participantDraftIds.includes(member.id),
+                    onPress: () =>
+                      setParticipantDraftIds((current) =>
+                        current.includes(member.id)
+                          ? current.filter((id) => id !== member.id)
+                          : [...current, member.id],
+                      ),
+                  })),
+                ]
+              : []
+          }
+          subtitle={
+            expenseMembers.length === 0
+              ? isLoadingMembers
+                ? t.collab.expenseMembersLoading
+                : membersLoadError || t.collab.expenseMembersEmpty
+              : undefined
+          }
+          footerRight={
+            <TouchableOpacity
+              activeOpacity={0.8}
+              disabled={
+                isSavingParticipants ||
+                expenseMembers.length === 0 ||
+                participantDraftIds.length === 0
+              }
+              onPress={saveExpenseParticipants}
+              style={{
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 10,
+                backgroundColor: colors.primary,
+                opacity:
+                  isSavingParticipants ||
+                  expenseMembers.length === 0 ||
+                  participantDraftIds.length === 0
+                    ? 0.5
+                    : 1,
+              }}
+            >
+              {isSavingParticipants ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Text style={{ fontSize: 13, fontWeight: '700', color: colors.onPrimary }}>
+                  {t.common.save}
+                </Text>
+              )}
+            </TouchableOpacity>
+          }
+        />
 
         <MobileUtilitySheetModal
           visible={!!settlementSheet}
-          heightPreset="half"
+          heightPreset="full"
           title={t.collab.settlementTitle}
           submitLabel={t.common.close}
           onClose={closeSettlementDetails}
@@ -2465,7 +2424,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         {/* Modal: Rename Sheet Title (CRUD Sheet Update) */}
         <MobileUtilitySheetModal
           visible={isRenameSheetModalOpen}
-          heightPreset="half"
+          heightPreset="full"
           title={t.collab.renameSheet || (getUiExt(locale).renamePlanningSheet)}
           submitLabel={t.common.save}
           onClose={() => setIsRenameSheetModalOpen(false)}
@@ -2580,6 +2539,48 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
               ]}
             />
 
+            <Text style={[styles.inputLabel, { color: colors.subtle, marginTop: 14 }]}>
+              {getUiExt(locale).columnDataType}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6 }}
+            >
+              {SHEET_COLUMN_TYPES.map((typeValue) => {
+                const isTypeSelected = newColumnType === typeValue;
+                return (
+                  <TouchableOpacity
+                    key={typeValue}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setNewColumnType(typeValue);
+                    }}
+                    style={[
+                      styles.columnTypeChip,
+                      {
+                        borderColor: isTypeSelected ? colors.primary : colors.hairline,
+                        backgroundColor: isTypeSelected ? colors.wash : colors.canvas,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.columnTypeChipText,
+                        {
+                          fontWeight: isTypeSelected ? '700' : '500',
+                          color: isTypeSelected ? colors.primary : colors.subtle,
+                        },
+                      ]}
+                    >
+                      {getColumnTypeLabel(typeValue)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
             {addColError && (
               <Text style={[styles.inlineErrorText, { color: MOBILE_PALETTE.dangerDark }]}>
                 {addColError}
@@ -2591,7 +2592,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
         {/* Unified Column Management & Edit Sheet (Reuses MobileUtilitySheetModal) */}
         <MobileUtilitySheetModal
           visible={isManageColumnsOpen || !!editingColumn}
-          heightPreset={editingColumn ? 'half' : 'full'}
+          heightPreset="full"
           title={editingColumn ? t.collab.editColumnTitle : t.collab.createSheetColumnsLabel}
           submitLabel={editingColumn ? t.common.save : undefined}
           submitDisabled={editingColumn ? !editingColumn.title.trim() || isRenamingColumn : false}

@@ -42,7 +42,7 @@ import {
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import { File, Paths } from 'expo-file-system';
-import { downloadAsync, EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
+import { createDownloadResumable, downloadAsync, EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { captureRef } from 'react-native-view-shot';
 
@@ -99,6 +99,7 @@ import {
 } from '../../hooks/use-circle-queries';
 import { getItem, setItem } from '../../services/storage';
 import { uploadMobileMedia, type MomentUploadBreakdown } from '../../services/storage-upload.service';
+import { MobileTransferProgressBanner } from '../ui/MobileTransferProgressBanner';
 import { resolveMobileMediaUrl } from '../../services/api';
 import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
@@ -1015,6 +1016,8 @@ export function MomentsView({
   const momentDraftId = useRef<string | null>(null);
   const draftUploads = useRef<Partial<Record<"main" | "pip", Awaited<ReturnType<typeof uploadMobileMedia>>>>>({});
   const [isSendingMoment, setIsSendingMoment] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [saveProgress, setSaveProgress] = useState<number | null>(null);
   const [outgoingDraft, setOutgoingDraft] = useState<MomentDraftPreview | null>(null);
   const saveInProgress = useRef(false);
   const [containerHeight, setContainerHeight] = useState<number>(windowHeight - 170);
@@ -1684,6 +1687,7 @@ export function MomentsView({
     onDragEnd: handleLivePipDragEnd,
     onTapSwap: handlePipTapSwap,
   });
+  const disabledPipGesture = useMemo(() => Gesture.Pan().enabled(false), []);
 
   const [isTakingPhoto, setIsTakingPhoto] = useState<boolean>(false);
   const [isScreenFlashing, setIsScreenFlashing] = useState<boolean>(false);
@@ -1760,7 +1764,7 @@ export function MomentsView({
       setIsRetryingDual(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldMountNativeDual, cameraFacing]);
+  }, [shouldMountNativeDual]);
 
   useEffect(() => {
     if (dualCameraReady.isReady && shouldMountNativeDual) {
@@ -2004,11 +2008,15 @@ export function MomentsView({
   };
 
   const startVideoRecording = async () => {
+    if (isDualMode) {
+      triggerMediumHaptic();
+      showStatusNotice(t.moments.dualRecordingUnavailable);
+      return;
+    }
     const camera = cameraRef.current;
     if (
       !camera ||
       !isActive ||
-      isDualMode ||
       captureMode !== 'video' ||
       recordingStateRef.current !== 'idle' ||
       recordingRef.current
@@ -2172,10 +2180,19 @@ export function MomentsView({
           locationTimeout = setTimeout(() => resolve(null), 1500);
         }),
       ]) : Promise.resolve(locationAtSend);
+      let mainProgress = 0;
+      let pipProgress = pip ? 0 : 1;
+      const updateCombinedUploadProgress = () => {
+        setUploadProgress(pip ? (mainProgress + pipProgress) / 2 : mainProgress);
+      };
+      setUploadProgress(0);
       const uploadPart = async (part: 'main' | 'pip', uri: string, contentType: string, fileName?: string) => {
         const cached = draftUploads.current[part];
         if (cached) {
           if (__DEV__) uploadBreakdown[part] = { cached: true };
+          if (part === 'main') mainProgress = 1;
+          else pipProgress = 1;
+          updateCombinedUploadProgress();
           return cached;
         }
         const prepareStartedAt = performance.now();
@@ -2193,6 +2210,11 @@ export function MomentsView({
           momentDraftId: isVideo ? undefined : draftId,
           momentPart: isVideo ? undefined : part,
           onTiming,
+          onProgress: (p) => {
+            if (part === 'main') mainProgress = p;
+            else pipProgress = p;
+            updateCombinedUploadProgress();
+          },
         });
         draftUploads.current[part] = uploaded;
         return uploaded;
@@ -2269,6 +2291,7 @@ export function MomentsView({
     } finally {
       clearTimeout(locationTimeout);
       setIsSendingMoment(false);
+      setUploadProgress(null);
     }
   };
 
@@ -2520,7 +2543,16 @@ export function MomentsView({
       const expected = extension ?? (prefix === 'moment_video' ? 'mp4' : 'jpg');
       const name = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const target = new File(Paths.cache, `${name}.${expected}`);
-      let response = await downloadAsync(url, target.uri);
+      let response = await (async () => {
+        const resumable = createDownloadResumable(url, target.uri, {}, (progress) => {
+          const expected = progress.totalBytesExpectedToWrite;
+          if (expected > 0) {
+            setSaveProgress(Math.min(1, Math.max(0, progress.totalBytesWritten / expected)));
+          }
+        });
+        const dl = await resumable.downloadAsync();
+        return dl ?? downloadAsync(url, target.uri);
+      })();
       const isPreparing = () => response.status === 202 || Object.entries(response.headers ?? {}).some(
         ([name, value]) => name.toLowerCase() === 'is-intermediate-response' && value === 'true',
       );
@@ -2621,6 +2653,7 @@ export function MomentsView({
         return 'permissionDenied';
       }
 
+      setSaveProgress(0);
       const compatibleVideoUrl = selection?.photoLibraryVideoUrl ?? targetActionMoment?.photoLibraryVideoUrl;
       const rawUrl = selection?.mainUrl ?? targetActionMoment?.photoUrl;
       const shouldConvertFirst = Boolean(compatibleVideoUrl && Platform.OS === 'ios' && /[.]webm(?:[?#]|$)/i.test(rawUrl ?? ''));
@@ -2672,6 +2705,7 @@ export function MomentsView({
     } finally {
       saveInProgress.current = false;
       setIsActionProcessing(false);
+      setSaveProgress(null);
     }
   };
 
@@ -2864,65 +2898,93 @@ export function MomentsView({
                   ) : isDualMode && canUseNativeConcurrent ? (
                     /* Dual Mode trÃªn Development Build cÃ³ há»— trá»£ hardware concurrent: Live tháº­t Ä‘á»“ng thá»i cáº£ 2 camera báº±ng expo-dual-camera */
                     <>
-                      {cameraFacing === 'back' ? (
-                        <>
-                          {/* Khung lớn chính: Camera sau Live */}
+                      <GestureDetector gesture={cameraFacing === 'front' ? livePipGesture : disabledPipGesture}>
+                        <Reanimated.View
+                          key="dual-back-layer"
+                          style={
+                            cameraFacing === 'back'
+                              ? [
+                                  StyleSheet.absoluteFill,
+                                  {
+                                    zIndex: 1,
+                                    width: undefined,
+                                    height: undefined,
+                                    borderRadius: 0,
+                                    borderWidth: 0,
+                                    transform: [],
+                                  },
+                                ]
+                              : [
+                                  styles.pipFloatingBox,
+                                  {
+                                    zIndex: 20,
+                                    borderColor: colors.primary,
+                                  },
+                                  livePipAnimatedStyle,
+                                ]
+                          }
+                        >
+                        <View style={StyleSheet.absoluteFill} pointerEvents="none">
                           <DualCameraBackView
-                            style={StyleSheet.absoluteFill}
+                            style={styles.momentWindowImage}
                             lens={stableBackLens}
-                            zoom={cameraZoom}
+                            zoom={cameraFacing === 'back' ? cameraZoom : 0.12}
                             flash={flashMode ? 'on' : 'off'}
                             enableTorch={false}
                             onCameraReady={handleDualBackReady}
                             onMountError={handleDualBackError}
                           />
-                          {/* Khung PiP nổi vuông: Camera trước Live, vuốt để chạy 4 góc, chạm để đổi camera */}
-                          <GestureDetector gesture={livePipGesture}>
-<Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary }, livePipAnimatedStyle]}>
-                            <View style={StyleSheet.absoluteFill}>
-                              <DualCameraFrontView
-                                style={styles.momentWindowImage}
-                                mirror={true}
-                                zoom={0.06}
-                                pointerEvents="none"
-                                onCameraReady={handleDualFrontReady}
-                                onMountError={handleDualFrontError}
-                              />
-                              <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
-                                <RefreshCw size={11} color={colors.onPrimary} />
-                              </View>
-                            </View>
-                          </Reanimated.View></GestureDetector>
-                        </>
-                      ) : (
-                        <>
-                          {/* Khung lớn chính: Camera trước Live */}
+                        </View>
+                        {cameraFacing === 'front' && (
+                          <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
+                            <RefreshCw size={11} color={colors.onPrimary} />
+                          </View>
+                        )}
+                      </Reanimated.View>
+                    </GestureDetector>
+
+                      <GestureDetector gesture={cameraFacing === 'back' ? livePipGesture : disabledPipGesture}>
+                        <Reanimated.View
+                          key="dual-front-layer"
+                          style={
+                            cameraFacing === 'front'
+                              ? [
+                                  StyleSheet.absoluteFill,
+                                  {
+                                    zIndex: 1,
+                                    width: undefined,
+                                    height: undefined,
+                                    borderRadius: 0,
+                                    borderWidth: 0,
+                                    transform: [],
+                                  },
+                                ]
+                              : [
+                                  styles.pipFloatingBox,
+                                  {
+                                    zIndex: 20,
+                                    borderColor: colors.primary,
+                                  },
+                                  livePipAnimatedStyle,
+                                ]
+                          }
+                        >
+                        <View style={StyleSheet.absoluteFill} pointerEvents="none">
                           <DualCameraFrontView
-                            style={StyleSheet.absoluteFill}
+                            style={styles.momentWindowImage}
                             mirror={true}
-                            zoom={cameraZoom}
+                            zoom={cameraFacing === 'front' ? cameraZoom : 0.06}
                             onCameraReady={handleDualFrontReady}
                             onMountError={handleDualFrontError}
                           />
-                          {/* Khung PiP ná»•i vuÃ´ng: Camera sau Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
-                          <GestureDetector gesture={livePipGesture}>
-<Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary }, livePipAnimatedStyle]}>
-                            <View style={StyleSheet.absoluteFill}>
-                              <DualCameraBackView
-                                style={styles.momentWindowImage}
-                                lens="wide"
-                                zoom={0.12}
-                                pointerEvents="none"
-                                onCameraReady={handleDualBackReady}
-                                onMountError={handleDualBackError}
-                              />
-                              <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
-                                <RefreshCw size={11} color={colors.onPrimary} />
-                              </View>
-                            </View>
-                          </Reanimated.View></GestureDetector>
-                        </>
-                      )}
+                        </View>
+                        {cameraFacing === 'back' && (
+                          <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
+                            <RefreshCw size={11} color={colors.onPrimary} />
+                          </View>
+                        )}
+                      </Reanimated.View>
+                    </GestureDetector>
                     </>
                   ) : (
                     /* Normal Mode HOáº¶C Dual Mode khi khÃ´ng cÃ³ native dual cam */
@@ -2933,6 +2995,13 @@ export function MomentsView({
                           ref={cameraRef}
                           style={StyleSheet.absoluteFill}
                           facing={cameraFacing}
+                          selectedLens={
+                            Platform.OS === 'ios' && cameraFacing === 'back'
+                              ? stableBackLens === 'ultraWide'
+                                ? 'AVCaptureDeviceTypeBuiltInUltraWideCamera'
+                                : 'AVCaptureDeviceTypeBuiltInWideAngleCamera'
+                              : undefined
+                          }
                           mirror={cameraFacing === 'front'}
                           flash={flashMode ? 'on' : 'off'}
                           enableTorch={isTorchArmed}
@@ -2973,20 +3042,6 @@ export function MomentsView({
                         />
                       </View>
 
-                      {/* In-viewfinder Screen Flash Whiteout (Photo) */}
-                      {isScreenFlashing && (
-                        <View
-                          pointerEvents="none"
-                          style={[
-                            StyleSheet.absoluteFill,
-                            {
-                              backgroundColor: MOBILE_PALETTE.white,
-                              zIndex: 99,
-                            },
-                          ]}
-                        />
-                      )}
-
                       {/* Khi báº­t Dual Mode: Hiá»ƒn thá»‹ khung PiP vuÃ´ng, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                       {isDualMode && (
                         <GestureDetector gesture={livePipGesture}>
@@ -3000,6 +3055,19 @@ export function MomentsView({
                         </Reanimated.View></GestureDetector>
                       )}
                     </>
+                  )}
+                  {/* In-viewfinder Screen Flash Whiteout (Normal & Native Dual Photo) */}
+                  {isScreenFlashing && (
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        StyleSheet.absoluteFill,
+                        {
+                          backgroundColor: MOBILE_PALETTE.white,
+                          zIndex: 99,
+                        },
+                      ]}
+                    />
                   )}
                 </>
               ) : (
@@ -3171,7 +3239,7 @@ export function MomentsView({
                       if (recordingStateRef.current !== 'idle' || isRecordingVideo || recordingRef.current) {
                         return;
                       }
-                      if (isDualMode) {
+                      if (isDualMode && captureMode !== 'video') {
                         showStatusNotice(t.moments.dualRecordingUnavailable);
                         return;
                       }
@@ -3191,6 +3259,9 @@ export function MomentsView({
                       if (captureMode === 'video') {
                         if (recordingRef.current || isRecordingVideo) {
                           handleStopRecording();
+                        } else if (isDualMode) {
+                          triggerMediumHaptic();
+                          showStatusNotice(t.moments.dualRecordingUnavailable);
                         } else {
                           void startVideoRecording();
                         }
@@ -3679,6 +3750,15 @@ export function MomentsView({
           />
         </View>
       )}
+      {((isSendingMoment && uploadProgress !== null) || saveProgress !== null) && (
+        <View pointerEvents="box-none" style={styles.statusNoticeWrapper}>
+          <MobileTransferProgressBanner
+            mode={isSendingMoment && uploadProgress !== null ? 'upload' : 'download'}
+            progress={(isSendingMoment && uploadProgress !== null ? uploadProgress : saveProgress) ?? 0}
+            style={{ maxWidth: 400, width: '100%' }}
+          />
+        </View>
+      )}
       {/* Khung ghÃ©p áº£nh Dual cháº¡y ngáº§m hoÃ n toÃ n phÃ­a sau UI (100% silent, khÃ´ng hiá»ƒn thá»‹ báº¥t ká»³ Ä‘á»™ng tÃ¡c giáº£ hay popup nÃ o lÃªn mÃ n hÃ¬nh) */}
       {exportingCompositeData && (
         <View
@@ -3908,6 +3988,7 @@ export function MomentsView({
             viewMode={historyViewMode}
             onViewModeChange={setHistoryViewMode}
             onSaveImage={handleSaveImage}
+            saveProgress={saveProgress}
           />
         </View>
       )}
@@ -3993,13 +4074,23 @@ export function MomentsView({
                     opacity: hiddenArtworkId === item.id && incomingGrid && transition?.to ? targetArtworkOpacity : 1,
                   }]}>
                     {displayPhoto ? (
-                      <RNImage
-                        source={{ uri: displayPhoto, cache: 'force-cache' }}
-                        style={styles.gridItemPhoto}
-                        resizeMode="cover"
-                        fadeDuration={0}
-                        onLoad={() => markArtworkLoaded('grid', item.id, 'main')}
-                      />
+                      item.mediaType === 'VIDEO' || isMomentVideoUrl(displayPhoto, item.mediaType) ? (
+                        <MomentVideoPlayer
+                          uri={displayPhoto}
+                          style={styles.gridItemPhoto}
+                          surfaceType="textureView"
+                          firstFrameOnly
+                          onFirstFrame={() => markArtworkLoaded('grid', item.id, 'main')}
+                        />
+                      ) : (
+                        <RNImage
+                          source={{ uri: displayPhoto, cache: 'force-cache' }}
+                          style={styles.gridItemPhoto}
+                          resizeMode="cover"
+                          fadeDuration={0}
+                          onLoad={() => markArtworkLoaded('grid', item.id, 'main')}
+                        />
+                      )
                     ) : (
                       <View style={[styles.gridItemPhoto, { backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' }]}>
                         <ImageIcon size={22} color={colors.subtle} />
@@ -4246,7 +4337,16 @@ export function MomentsView({
             <View style={[styles.actionSheetHeader, { borderBottomColor: colors.hairline }]}>
               <View style={styles.actionHeaderLeft}>
                 {currentActivePhotoUrl ? (
-                  <RNImage source={{ uri: resolveMobileMediaUrl(currentActivePhotoUrl) }} style={styles.actionHeaderThumb} resizeMode="cover" />
+                  isMomentVideoUrl(currentActivePhotoUrl, targetActionMoment?.mediaType) ? (
+                    <MomentVideoPlayer
+                      uri={parseMomentPhotos(currentActivePhotoUrl).mainUrl}
+                      style={styles.actionHeaderThumb}
+                      surfaceType="textureView"
+                      firstFrameOnly
+                    />
+                  ) : (
+                    <RNImage source={{ uri: parseMomentPhotos(currentActivePhotoUrl).mainUrl }} style={styles.actionHeaderThumb} resizeMode="cover" />
+                  )
                 ) : (
                   <View style={[styles.actionHeaderThumb, { backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' }]}>
                     <ImageIcon size={20} color={colors.subtle} />

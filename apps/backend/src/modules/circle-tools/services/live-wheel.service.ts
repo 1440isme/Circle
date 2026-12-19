@@ -7,6 +7,7 @@ import {
   Optional,
   forwardRef,
   Logger,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { randomInt, randomUUID } from 'node:crypto';
 import { MemberStatus } from '@prisma/client';
@@ -29,8 +30,9 @@ import {
 import { DecisionWheelService } from './decision-wheel.service';
 
 @Injectable()
-export class LiveWheelService {
+export class LiveWheelService implements OnModuleDestroy {
   private readonly logger = new Logger(LiveWheelService.name);
+  private readonly spinTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -41,6 +43,27 @@ export class LiveWheelService {
     @Inject(forwardRef(() => ChatGateway))
     private readonly chatGateway?: ChatGateway,
   ) {}
+
+  onModuleDestroy() {
+    for (const timer of this.spinTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.spinTimers.clear();
+  }
+
+  private async ensureCanEditLiveWheel(
+    circleId: string,
+    userId: string,
+    memberRole?: string,
+    message = 'Chủ phòng đã khóa quyền chỉnh sửa nội dung vòng quay',
+  ): Promise<void> {
+    if (!this.support.activeLiveWheelSessions.has(circleId)) {
+      await this.getActiveLiveWheel(circleId, userId);
+    }
+    if (!this.support.canEditLiveWheel(circleId, userId, memberRole)) {
+      throw new ForbiddenException(message);
+    }
+  }
 
   // --- Live Wheel Spin (Synchronized Realtime Interactive Wheel for Group Chat) ---
   async getActiveLiveWheel(circleId: string, userId: string): Promise<LiveWheelSession | null> {
@@ -61,7 +84,7 @@ export class LiveWheelService {
           const payload: LiveWheelMessagePayload = JSON.parse(
             liveMsg.content.replace('[LIVE_WHEEL]:', '')
           );
-          if (payload.stageStatus === 'finished') {
+          if (payload.stageStatus === 'finished' || payload.stageStatus === 'shared') {
             return null;
           }
           if (Date.now() - (payload.startedAt || 0) < 4 * 60 * 60 * 1000) {
@@ -105,6 +128,8 @@ export class LiveWheelService {
                 avatarUrl: payload.creatorAvatar || null,
               },
               messageId: liveMsg.id,
+              allowMembersToEdit: Boolean(payload.allowMembersToEdit),
+              resultsHistory: [],
             };
             this.support.activeLiveWheelSessions.set(circleId, session);
           }
@@ -121,6 +146,11 @@ export class LiveWheelService {
     if (elapsed > 4 * 60 * 60 * 1000) {
       this.support.activeLiveWheelSessions.delete(circleId);
       return null;
+    }
+
+    if (session.stageStatus === 'spinning' && elapsed >= (session.durationMs || 6000)) {
+      session.stageStatus = 'idle';
+      this.support.activeLiveWheelSessions.set(circleId, session);
     }
 
     return session;
@@ -386,7 +416,7 @@ export class LiveWheelService {
         });
         if (lastMsg && lastMsg.content) {
           const payload = JSON.parse(lastMsg.content.replace('[LIVE_WHEEL]:', ''));
-          if (payload.stageStatus === 'finished') {
+          if (payload.stageStatus === 'finished' || payload.stageStatus === 'shared') {
             return null;
           }
         }
@@ -514,9 +544,7 @@ export class LiveWheelService {
       throw new NotFoundException('Không tìm thấy phiên vòng quay đang hoạt động');
     }
 
-    if (!this.support.canEditLiveWheel(circleId, userId, member.role)) {
-      throw new ForbiddenException('Chủ phòng đã khóa quyền chỉnh sửa nội dung vòng quay');
-    }
+    await this.ensureCanEditLiveWheel(circleId, userId, member.role);
 
     if (!session.wheels || session.wheels.length === 0) {
       return session;
@@ -605,9 +633,7 @@ export class LiveWheelService {
       throw new NotFoundException('Không tìm thấy phiên vòng quay đang hoạt động');
     }
 
-    if (!this.support.canEditLiveWheel(circleId, userId, member.role)) {
-      throw new ForbiddenException('Chủ phòng đã khóa quyền chỉnh sửa nội dung vòng quay');
-    }
+    await this.ensureCanEditLiveWheel(circleId, userId, member.role);
 
     session.resultsHistory = [];
     this.support.activeLiveWheelSessions.set(circleId, session);
@@ -625,6 +651,12 @@ export class LiveWheelService {
     dto: LiveSpinWheelDto,
   ): Promise<LiveWheelSession> {
     const member = await this.support.getMemberOrThrow(circleId, userId);
+    await this.ensureCanEditLiveWheel(
+      circleId,
+      userId,
+      member.role,
+      'Chủ phòng đã khóa quyền quay và chỉnh sửa vòng quay',
+    );
 
     const currentDbWheels = (await this.decisionWheelService.ensureFourWheels(circleId)).slice(0, 4);
     const previousSession = this.support.activeLiveWheelSessions.get(circleId);
@@ -797,9 +829,30 @@ export class LiveWheelService {
       messageId: previousSession?.messageId || messageId,
       allowMembersToEdit: previousSession?.allowMembersToEdit ?? false,
       resultsHistory,
+      sentResultsCount: previousSession?.sentResultsCount || 0,
     };
 
     this.support.activeLiveWheelSessions.set(circleId, session);
+
+    const existingTimer = this.spinTimers.get(circleId);
+    if (existingTimer) clearTimeout(existingTimer);
+    const spinStartedAt = session.startedAt;
+    const spinSessionId = session.id;
+    const timer = setTimeout(() => {
+      this.spinTimers.delete(circleId);
+      const current = this.support.activeLiveWheelSessions.get(circleId);
+      if (
+        current &&
+        current.id === spinSessionId &&
+        current.startedAt === spinStartedAt &&
+        current.stageStatus === 'spinning'
+      ) {
+        current.stageStatus = 'idle';
+        this.support.activeLiveWheelSessions.set(circleId, current);
+      }
+    }, session.durationMs);
+    timer.unref();
+    this.spinTimers.set(circleId, timer);
 
     // Realtime broadcast to everyone in circle
     if (this.chatGateway) {
@@ -946,7 +999,8 @@ export class LiveWheelService {
       }
     }
 
-    // 1. Cập nhật TẤT CẢ các tin nhắn interactive card chưa finished thành finished và gắn kết quả trực tiếp vào card
+    // 1. Cập nhật TẤT CẢ các tin nhắn interactive card chưa finished thành finished
+    let targetChannelId: string | undefined = session?.channelId;
     try {
       const activeMsgs = await this.prisma.message.findMany({
         where: {
@@ -956,15 +1010,15 @@ export class LiveWheelService {
         orderBy: { sentAt: 'desc' },
         take: 10,
       });
+      if (!targetChannelId && activeMsgs[0]?.channelId) {
+        targetChannelId = activeMsgs[0].channelId;
+      }
       for (const msg of activeMsgs) {
         if (msg.content) {
           try {
             const payload = JSON.parse(msg.content.replace('[LIVE_WHEEL]:', ''));
-            if (payload.stageStatus !== 'finished') {
+            if (payload.stageStatus !== 'finished' && payload.stageStatus !== 'shared') {
               payload.stageStatus = 'finished';
-              if (results && results.length > 0) {
-                payload.results = results;
-              }
               const updatedMsg = await this.prisma.message.update({
                 where: { id: msg.id },
                 data: { content: `[LIVE_WHEEL]:${JSON.stringify(payload)}` },
@@ -995,11 +1049,73 @@ export class LiveWheelService {
           }
         }
       }
+
+      // 2. Nếu có kết quả khi kết thúc, gửi 1 thẻ kết quả cuối cùng xuống cuối đoạn chat để nhảy xuống tin nhắn mới nhất
+      if (results && results.length > 0 && this.prisma.channel?.findFirst) {
+        const channel = targetChannelId
+          ? await this.prisma.channel.findFirst({ where: { id: targetChannelId, circleId } })
+          : await this.prisma.channel.findFirst({ where: { circleId }, orderBy: { createdAt: 'asc' } });
+
+        if (channel) {
+          const senderName =
+            member.user?.profile?.displayName ||
+            member.user?.email?.split('@')[0] ||
+            member.nickname ||
+            'Thành viên';
+          const closingPayload: LiveWheelMessagePayload = {
+            type: 'LIVE_WHEEL',
+            sessionId: session?.id || `live-wheel-closed-${Date.now()}`,
+            circleId,
+            channelId: channel.id,
+            wheelTitle: session?.wheelTitle || results[0]?.wheelTitle || 'Vòng quay ngẫu nhiên',
+            creatorId: session?.creatorId || userId,
+            creatorName: senderName,
+            creatorAvatar: member.user?.profile?.avatarUrl ?? null,
+            participants: session?.participants || [],
+            stageStatus: 'finished',
+            startedAt: Date.now(),
+            results,
+          };
+          const createdClosingMsg = await this.prisma.message.create({
+            data: {
+              channelId: channel.id,
+              memberId: member.id,
+              type: 'TEXT',
+              content: `[LIVE_WHEEL]:${JSON.stringify(closingPayload)}`,
+            },
+            include: {
+              sender: {
+                include: {
+                  user: { select: PUBLIC_TOOL_USER_SELECT },
+                },
+              },
+              reactions: {
+                include: {
+                  member: {
+                    include: {
+                      user: { select: PUBLIC_TOOL_USER_SELECT },
+                    },
+                  },
+                },
+              },
+              pinnedRecord: true,
+            },
+          });
+          if (this.chatGateway && createdClosingMsg) {
+            this.chatGateway.broadcastNewMessage(channel.id, createdClosingMsg);
+          }
+        }
+      }
     } catch (err) {
       this.logger.warn(`Failed to query live wheel messages on close: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     // 3. Xoá phiên khỏi active sessions
+    const existingTimer = this.spinTimers.get(circleId);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      this.spinTimers.delete(circleId);
+    }
     this.support.activeLiveWheelSessions.delete(circleId);
 
     // 4. Broadcast thông báo đóng phòng quay cho toàn bộ thành viên
@@ -1015,7 +1131,8 @@ export class LiveWheelService {
     circleId: string,
     userId: string,
   ): Promise<{ success: boolean }> {
-    await this.support.getMemberOrThrow(circleId, userId);
+    const member = await this.support.getMemberOrThrow(circleId, userId);
+    await this.ensureCanEditLiveWheel(circleId, userId, member.role);
 
     const session = this.support.activeLiveWheelSessions.get(circleId);
     if (session) {

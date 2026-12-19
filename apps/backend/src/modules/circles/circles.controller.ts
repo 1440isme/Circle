@@ -142,18 +142,18 @@ export class CirclesController {
   }
 
   /**
-   * GET /api/v1/circles/:idOrHandle — Get Circle details by ID or Handle
+   * GET /api/v1/circles/:id — Get Circle details by ID
    */
-  @Get(':idOrHandle')
+  @Get(':id')
   @HttpCode(HttpStatus.OK)
-  async findByIdOrHandle(
+  async findById(
     @CurrentUser() user: AuthUserData,
-    @Param('idOrHandle') idOrHandle: string,
+    @Param('id') id: string,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    return this.circlesService.findByIdOrHandle(idOrHandle, user.id, locale);
+    return this.circlesService.findById(id, user.id, locale);
   }
 
   /**

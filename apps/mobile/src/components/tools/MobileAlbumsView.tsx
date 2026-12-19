@@ -78,13 +78,15 @@ import {
 } from '../../services/circle-tools.service';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
 import { buildImageKitThumbnailUrl } from '../../services/api';
+import { MobileTransferProgressBanner } from '../ui/MobileTransferProgressBanner';
+import { parseMomentPhotoParts } from '@circle/shared';
 import { SharedAlbumEntity, PhotoEntity, MediaHubPage, MediaHubLinkItem, MediaHubMediaItem, MediaHubFileItem } from '@circle/types';
 import { CircleColors } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobileActionChoiceModal } from '../ui/MobileActionChoiceModal';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
-import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { MobileCompactSheetModal, compactSheetFormStyles } from '../common/MobileCompactSheetModal';
 import { copyTextSafe } from '../../utils/clipboard';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
@@ -540,8 +542,8 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const [selectedAlbum, setSelectedAlbum] = useState<SharedAlbumEntity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number; ratio: number } | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<{ completed: number; total: number; ratio: number } | null>(null);
   // Failed uploads stay bound to the album they were uploading to
   // (PR #259 review): retrying must never land photos in whichever
   // album is selected later.
@@ -1069,7 +1071,16 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     if (!targetAlbumId || assets.length === 0) return;
 
     setIsUploading(true);
-    setUploadProgress({ completed: 0, total: assets.length });
+    setUploadProgress({ completed: 0, total: assets.length, ratio: 0 });
+    const itemRatios = new Array<number>(assets.length).fill(0);
+    const updateOverallUpload = () => {
+      const sum = itemRatios.reduce((acc, v) => acc + v, 0);
+      setUploadProgress({
+        completed: completedCount,
+        total: assets.length,
+        ratio: sum / Math.max(1, assets.length),
+      });
+    };
     const failed: any[] = [];
     let completedCount = 0;
     let cursor = 0;
@@ -1087,7 +1098,12 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             uri: asset.uri,
             fileName: asset.fileName ?? undefined,
             contentType: asset.mimeType ?? undefined,
+            onProgress: (ratio) => {
+              itemRatios[index] = ratio;
+              updateOverallUpload();
+            },
           });
+          itemRatios[index] = 1;
           // Progressive commit: the photo appears in the album right away.
           await addPhotosApi(circleId, targetAlbumId, {
             photos: [{ fileUrl: uploadedRes.publicUrl }],
@@ -1097,7 +1113,8 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           failed.push(asset);
         } finally {
           completedCount++;
-          setUploadProgress({ completed: completedCount, total: assets.length });
+          itemRatios[index] = 1;
+          updateOverallUpload();
         }
       }
     };
@@ -1218,7 +1235,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     const selected = mediaItems.filter((item) => hubSelection.has(item.id));
     if (!selected.length) return;
     setIsSavingHubPhotos(true);
-    setDownloadProgress({ completed: 0, total: selected.length });
+    setDownloadProgress({ completed: 0, total: selected.length, ratio: 0 });
     try {
       const permitted = await savePreviewPhotos(selected.map((item) => ({
         id: item.id,
@@ -1229,6 +1246,8 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           [...remaining].filter((id) => id !== photo.id),
         ));
         setDownloadProgress((prev) => (prev ? { ...prev, completed: prev.completed + 1 } : null));
+      }, (ratio) => {
+        setDownloadProgress((prev) => (prev ? { ...prev, ratio } : null));
       });
       if (!permitted) {
         Alert.alert(t.collab.permissionDenied);
@@ -1266,12 +1285,19 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   const saveSelectedAlbumPhotos = async () => {
     if (!selectedAlbumPhotos.length || isSavingAlbumPhotos || isBatchDeleting) return;
     setIsSavingAlbumPhotos(true);
+    setDownloadProgress({ completed: 0, total: selectedAlbumPhotos.length, ratio: 0 });
     try {
       const permitted = await savePreviewPhotos(
         selectedAlbumPhotos.map((photo) => ({
           uri: photo.fileUrl,
           name: photo.fileUrl.split(/[?#]/)[0].split('/').pop() || 'photo.jpg',
         })),
+        () => {
+          setDownloadProgress((prev) => (prev ? { ...prev, completed: prev.completed + 1 } : null));
+        },
+        (ratio) => {
+          setDownloadProgress((prev) => (prev ? { ...prev, ratio } : null));
+        },
       );
       if (!permitted) {
         Alert.alert(t.collab.permissionDenied);
@@ -1282,6 +1308,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
       showNotice(t.chat.fileLoadError, 'error');
     } finally {
       setIsSavingAlbumPhotos(false);
+      setDownloadProgress(null);
     }
   };
 
@@ -1919,36 +1946,38 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         {/* Upload progress + failed-retry bar (issue #250, parity with web) */}
         {uploadProgress && (
           <View
-            style={[
-              styles.inlineConfirmCard,
-              {
-                top: topHeaderTop + 48,
-                backgroundColor: colors.surface,
-                borderColor: colors.hairline,
-              },
-            ]}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: topHeaderTop + 52,
+              left: 16,
+              right: 16,
+              zIndex: 42,
+            }}
           >
-            <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
-              {`${t.common.uploading} (${uploadProgress.completed}/${uploadProgress.total})`}
-            </Text>
+            <MobileTransferProgressBanner
+              mode="upload"
+              progress={uploadProgress.ratio}
+              batchLabel={`${uploadProgress.completed}/${uploadProgress.total}`}
+            />
           </View>
         )}
         {downloadProgress && (
           <View
-            style={[
-              styles.inlineConfirmCard,
-              {
-                top: topHeaderTop + (uploadProgress ? 96 : 48),
-                backgroundColor: colors.surface,
-                borderColor: colors.hairline,
-              },
-            ]}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: topHeaderTop + (uploadProgress ? 142 : 52),
+              left: 16,
+              right: 16,
+              zIndex: 42,
+            }}
           >
-            <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.inlineConfirmText, { color: colors.text }]}>
-              {`${t.collab.savePhotosAction} (${downloadProgress.completed}/${downloadProgress.total})`}
-            </Text>
+            <MobileTransferProgressBanner
+              mode="download"
+              progress={downloadProgress.ratio}
+              batchLabel={downloadProgress.total > 1 ? `${downloadProgress.completed}/${downloadProgress.total}` : undefined}
+            />
           </View>
         )}
         {!uploadProgress && shouldShowRetryBar(failedUploadBatch, selectedAlbum?.id) && (
@@ -2083,7 +2112,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   style={[styles.photoThumbWrapper, isSelected && { borderWidth: 2, borderColor: colors.primary }]}
                 >
                   <Image
-                    source={{ uri: buildImageKitThumbnailUrl(item.fileUrl, 'grid'), cache: 'force-cache' }}
+                    source={{ uri: buildImageKitThumbnailUrl(parseMomentPhotoParts(item.fileUrl).mainPart || item.fileUrl, 'grid'), cache: 'force-cache' }}
                     style={styles.photoThumb}
                   />
                   <MediaUploaderAvatar name={uploaderName} uri={uploader?.avatarUrl} />
@@ -2578,7 +2607,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                             <View style={{ flex: 1, backgroundColor: colors.wash }}>
                               {coverUrl ? (
                                 <Image
-                                  source={{ uri: buildImageKitThumbnailUrl(coverUrl, 'grid'), cache: 'force-cache' }}
+                                  source={{ uri: buildImageKitThumbnailUrl(parseMomentPhotoParts(coverUrl).mainPart || coverUrl, 'grid'), cache: 'force-cache' }}
                                   style={{ width: '100%', height: '100%' }}
                                   resizeMode="cover"
                                 />
@@ -2699,7 +2728,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                     />
                   ) : (
                     <Image
-                      source={{ uri: buildImageKitThumbnailUrl(item.fileUrl, 'grid'), cache: 'force-cache' }}
+                      source={{ uri: buildImageKitThumbnailUrl(parseMomentPhotoParts(item.fileUrl).mainPart || item.fileUrl, 'grid'), cache: 'force-cache' }}
                       style={previewStyles.photoImage}
                       resizeMode="cover"
                     />
@@ -2970,45 +2999,32 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
         })}
       </Modal>
 
-      {/* Create Album Modal (reuses MobileUtilitySheetModal for Create Event fade+slide animation) */}
-      <MobileUtilitySheetModal
+      {/* Create Album Modal (shares MobileCompactSheetModal with CreateCircleModal) */}
+      <MobileCompactSheetModal
         visible={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        heightPreset="auto"
-        hideNavBar
-        scrollable={false}
+        title={t.collab.albumCreateModalTitle}
+        errorMessage={formError}
+        primaryAction={{
+          label: t.collab.albumCreateSubmit,
+          onPress: handleCreateAlbum,
+          disabled: !albumTitle.trim(),
+          loading: isCreating,
+        }}
       >
-        <View
-          style={[
-            styles.modalContent,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.hairline,
-              paddingBottom: Math.max(insets.bottom + 16, 20),
-            },
-          ]}
-        >
-          <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>{t.collab.albumCreateModalTitle}</Text>
-            <TouchableOpacity
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              onPress={() => setIsCreateModalOpen(false)}
-              accessibilityLabel={t.common.close}
-            >
-              <X size={20} color={colors.subtle} />
-            </TouchableOpacity>
-          </View>
-
-          {formError && (
-            <View style={styles.formErrorBox}>
-              <Text style={styles.formErrorText}>{formError}</Text>
-            </View>
-          )}
-
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>{t.collab.albumNameRequiredLabel}</Text>
+          <View style={compactSheetFormStyles.fieldGroup}>
+            <Text style={[compactSheetFormStyles.label, { color: colors.text }]}>
+              {t.collab.albumNameRequiredLabel}
+            </Text>
             <TextInput
-              style={[styles.input, { backgroundColor: colors.canvas, borderColor: colors.hairline, color: colors.text }]}
+              style={[
+                compactSheetFormStyles.input,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.hairline,
+                  color: colors.text,
+                },
+              ]}
               placeholder={t.collab.albumNameExample}
               placeholderTextColor={colors.subtle}
               value={albumTitle}
@@ -3018,31 +3034,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
               }}
             />
           </View>
-
-          <View style={styles.modalButtons}>
-            <TouchableOpacity
-              style={styles.cancelBtn}
-              disabled={isCreating}
-              onPress={() => setIsCreateModalOpen(false)}
-            >
-              <Text style={styles.cancelText}>{t.common.cancel}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.submitBtn, { backgroundColor: colors.primary }]}
-              disabled={isCreating}
-              onPress={handleCreateAlbum}
-            >
-              {isCreating ? (
-                <ActivityIndicator size="small" color={colors.onPrimary} />
-              ) : (
-                <Text style={[styles.submitText, { color: colors.onPrimary }]}>
-                  {t.collab.albumCreateSubmit}
-                </Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      </MobileUtilitySheetModal>
+      </MobileCompactSheetModal>
 
       {hubMenu && !hubUnavailable && (() => {
         const { anchor } = hubMenu;
@@ -3058,8 +3050,12 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           ...(messageId && onViewSource ? [{ label: t.collab.actionViewOriginalMessage, icon: MessageSquare,
             run: () => onViewSource(messageId, item.channelId) }] : []),
           ...(!isLink ? [{ label: t.collab.actionSaveToDevice, icon: Download, run: () => {
-            void savePreviewFile(item.fileUrl, item.fileName || t.chat.attachDocument)
-              .catch(() => showNotice(t.chat.fileLoadError, 'error'));
+            setDownloadProgress({ completed: 0, total: 1, ratio: 0 });
+            void savePreviewFile(item.fileUrl, item.fileName || t.chat.attachDocument, (ratio) => {
+              setDownloadProgress({ completed: ratio >= 1 ? 1 : 0, total: 1, ratio });
+            })
+              .catch(() => showNotice(t.chat.fileLoadError, 'error'))
+              .finally(() => setDownloadProgress(null));
           } }] : []),
           { label: t.collab.actionDeleteForMe, icon: EyeOff, run: () => confirmHideItem(item) },
           ...(messageId && accountId && senderId === accountId
@@ -3122,6 +3118,24 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
             ? () => confirmRecallItem(selectedHubPhoto.messageId!)
             : undefined}
         />
+      )}
+      {downloadProgress && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: topHeaderTop + 52,
+            left: 16,
+            right: 16,
+            zIndex: 42,
+          }}
+        >
+          <MobileTransferProgressBanner
+            mode="download"
+            progress={downloadProgress.ratio}
+            batchLabel={downloadProgress.total > 1 ? `${downloadProgress.completed}/${downloadProgress.total}` : undefined}
+          />
+        </View>
       )}
     </View>
   );

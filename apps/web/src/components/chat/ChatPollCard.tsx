@@ -273,7 +273,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
       id={`message-poll-${pollId}`}
       title={question}
       status={
-        <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${
+        <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-semibold ${
           isClosed || isDeleted
             ? 'bg-circle-wash text-circle-slate dark:bg-circle-dark-wash dark:text-circle-dark-muted'
             : 'bg-circle-primary/10 text-circle-primary dark:text-circle-dark-primary'
@@ -470,7 +470,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
 
       {canVote && !isError && (
         <button type="button" disabled={!hasBallotChange || voteMutation.isPending} onClick={handleVote}
-          className="min-h-11 rounded-xl bg-circle-primary px-3 text-xs font-semibold text-circle-charcoal disabled:opacity-50">
+          className="min-h-11 whitespace-nowrap rounded-xl bg-circle-primary px-3 text-xs font-semibold text-circle-charcoal disabled:opacity-50">
           {myVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}
         </button>
       )}

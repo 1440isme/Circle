@@ -1449,7 +1449,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
       <MobileUtilitySheetModal
         visible={!!combinedWinnersModal && combinedWinnersModal.length > 0}
         onClose={() => setCombinedWinnersModal(null)}
-        heightPreset="half"
+        heightPreset="full"
         hideNavBar
         scrollable={false}
       >

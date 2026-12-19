@@ -20,6 +20,8 @@ interface CircleState {
   clearChatRequested: boolean;
   revokedCircleNotice: { circleId: string; circleName?: string } | null;
   entryRedirectConsumed: boolean;
+  typingIndicatorByCircleId: Record<string, boolean>;
+  callsMutedByCircleId: Record<string, boolean>;
   setActiveCircleId: (id: string | null) => void;
   setActiveCircle: (circle: CircleEntity | null) => void;
   setCreateModalVisible: (open: boolean) => void;
@@ -35,6 +37,8 @@ interface CircleState {
   setRevokedCircleNotice: (notice: { circleId: string; circleName?: string } | null) => void;
   consumeEntryRedirect: () => void;
   resetEntryRedirect: () => void;
+  setCircleTypingIndicator: (circleId: string, enabled: boolean) => void;
+  setCircleCallsMuted: (circleId: string, muted: boolean) => void;
 }
 
 export const useCircleStore = create<CircleState>((set) => ({
@@ -48,6 +52,8 @@ export const useCircleStore = create<CircleState>((set) => ({
   clearChatRequested: false,
   revokedCircleNotice: null,
   entryRedirectConsumed: false,
+  typingIndicatorByCircleId: {},
+  callsMutedByCircleId: {},
   setActiveCircleId: (id) => set({ activeCircleId: id }),
   setActiveCircle: (circle) =>
     set({
@@ -69,4 +75,12 @@ export const useCircleStore = create<CircleState>((set) => ({
   setRevokedCircleNotice: (notice) => set({ revokedCircleNotice: notice }),
   consumeEntryRedirect: () => set({ entryRedirectConsumed: true }),
   resetEntryRedirect: () => set({ entryRedirectConsumed: false }),
+  setCircleTypingIndicator: (circleId, enabled) =>
+    set((state) => ({
+      typingIndicatorByCircleId: { ...state.typingIndicatorByCircleId, [circleId]: enabled },
+    })),
+  setCircleCallsMuted: (circleId, muted) =>
+    set((state) => ({
+      callsMutedByCircleId: { ...state.callsMutedByCircleId, [circleId]: muted },
+    })),
 }));

@@ -91,19 +91,15 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
     const userId = 'user-cuid-1';
     const createInput = {
       name: 'Nhóm Bạn Thân',
-      handle: 'nhom-ban-than',
       isPrivate: false,
     };
 
     it('TC-CIRCLE-001: should create Circle, assign creator as OWNER, and create default #general channel', async () => {
-      // Handle is available
-      mockPrisma.circle.findUnique.mockResolvedValueOnce(null); // handle check
       mockPrisma.circle.findUnique.mockResolvedValueOnce(null); // inviteCode check
 
       const createdCircle = {
         id: 'circle-1',
         name: createInput.name,
-        handle: createInput.handle,
         avatarUrl: null,
         isPrivate: false,
         inviteCode: 'ABCDEF12',
@@ -146,16 +142,14 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
 
       expect(result.success).toBe(true);
       expect(result.statusCode).toBe(201);
-      expect(result.data.handle).toBe('nhom-ban-than');
+      expect(result.data.name).toBe('Nhóm Bạn Thân');
       expect(result.data.role).toBe(MemberRole.OWNER);
       expect(result.data.memberCount).toBe(1);
       expect(result.data.channels).toHaveLength(1);
       expect(result.data.channels[0]!.name).toBe('general');
     });
 
-    it('should create Circle with only name, automatically generating unique handle', async () => {
-      // Candidate handle check returns null (available)
-      mockPrisma.circle.findUnique.mockResolvedValueOnce(null); // auto-handle check
+    it('should create Circle with only name without handle', async () => {
       mockPrisma.circle.findUnique.mockResolvedValueOnce(null); // inviteCode check
 
       mockPrisma.$transaction.mockImplementation(async (callback) => {
@@ -194,7 +188,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       expect(result.success).toBe(true);
       expect(result.statusCode).toBe(201);
       expect(result.data.name).toBe('Hội K23 ĐH SPKT');
-      expect(result.data.handle).toMatch(/^hoi-k23-dh-spkt-[a-z0-9]+$/);
+      expect((result.data as any).handle).toBeUndefined();
     });
 
     it('should throw BadRequestException if name is missing or empty', async () => {
@@ -207,7 +201,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       const friendId1 = 'friend-cuid-1';
       const friendId2 = 'friend-cuid-2';
 
-      mockPrisma.circle.findUnique.mockResolvedValueOnce(null); // candidate handle
       mockPrisma.circle.findUnique.mockResolvedValueOnce(null); // inviteCode
 
       const mockCircleMemberCreate = jest.fn();
@@ -244,13 +237,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       expect(result.data.name).toBe('Nhóm K23');
       expect(result.data.memberCount).toBe(1); // Owner only initially; friends receive invites
       expect(mockCircleMemberCreate).toHaveBeenCalledTimes(1);
-    });
-
-    it('TC-CIRCLE-002: should throw ConflictException (409) if handle is already taken', async () => {
-      mockPrisma.circle.findUnique.mockResolvedValueOnce({ id: 'existing-circle-id' });
-
-      await expect(service.create(userId, createInput)).rejects.toThrow(ConflictException);
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
   });
 
@@ -299,7 +285,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
         {
           id: 'circle-1',
           name: 'Tech Enthusiasts',
-          handle: 'tech-enthusiasts',
           avatarUrl: null,
           inviteCode: 'TECH1234',
           isPrivate: false,
@@ -322,14 +307,13 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
     });
   });
 
-  describe('findByIdOrHandle (TC-CIRCLE-004)', () => {
+  describe('findById (TC-CIRCLE-004)', () => {
     const userId = 'user-cuid-1';
 
     it('should return Circle details when found and user is a member', async () => {
       const mockCircle = {
         id: 'circle-1',
         name: 'Open Group',
-        handle: 'open-group',
         avatarUrl: null,
         inviteCode: 'OPEN1234',
         isPrivate: false,
@@ -351,17 +335,17 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
 
       mockPrisma.circle.findFirst.mockResolvedValue(mockCircle);
 
-      const result = await service.findByIdOrHandle('open-group', userId);
+      const result = await service.findById('circle-1', userId);
 
       expect(result.success).toBe(true);
-      expect(result.data.handle).toBe('open-group');
+      expect(result.data.id).toBe('circle-1');
       expect(result.data.role).toBe(MemberRole.MEMBER);
     });
 
     it('should throw NotFoundException if circle does not exist', async () => {
       mockPrisma.circle.findFirst.mockResolvedValue(null);
 
-      await expect(service.findByIdOrHandle('non-existent', userId)).rejects.toThrow(
+      await expect(service.findById('non-existent', userId)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -370,7 +354,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       const mockPrivateCircle = {
         id: 'circle-private',
         name: 'Private Club',
-        handle: 'private-club',
         isPrivate: true,
         members: [
           {
@@ -386,7 +369,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
 
       mockPrisma.circle.findFirst.mockResolvedValue(mockPrivateCircle);
 
-      await expect(service.findByIdOrHandle('private-club', userId)).rejects.toThrow(
+      await expect(service.findById('circle-private', userId)).rejects.toThrow(
         ForbiddenException,
       );
     });
@@ -508,7 +491,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       mockPrisma.circle.findUnique.mockResolvedValue({
         id: 'circle-join-123',
         name: 'Nhóm Leo Núi',
-        handle: 'nhom-leo-nui',
         avatarUrl: null,
         inviteCode,
         isPrivate: false,
@@ -572,7 +554,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       mockPrisma.circle.findUnique.mockResolvedValue({
         id: 'circle-private-123',
         name: 'Nhóm Riêng Tư',
-        handle: 'nhom-rieng-tu',
         inviteCode,
         isPrivate: true,
         deletedAt: null,
@@ -629,7 +610,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
         circle: {
           id: 'circle-join-123',
           name: 'Nhóm Custom Invite',
-          handle: 'custom-invite',
           deletedAt: null,
           members: [],
           _count: { members: 2 },
@@ -1409,7 +1389,7 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
         mockTools as any,
       );
       mockRedis.get.mockResolvedValueOnce(JSON.stringify([
-        { id: 'c1', name: 'Alpha', handle: 'alpha', avatarUrl: null, themeColor: 'sage', role: MemberRole.OWNER, memberCount: 4, channels: [] },
+        { id: 'c1', name: 'Alpha', avatarUrl: null, themeColor: 'sage', role: MemberRole.OWNER, memberCount: 4, channels: [] },
       ]));
 
       const summary = await bffService.getHomeSummary('user-1');

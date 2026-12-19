@@ -162,7 +162,7 @@ export class NotificationsService {
   async getCircleSettings(userId: string, circleId: string) {
     const member = await this.prisma.circleMember.findFirst({
       where: { circleId, userId, status: MemberStatus.ACTIVE, circle: { deletedAt: null } },
-      select: { notificationLevel: true, mutedUntil: true },
+      select: { notificationLevel: true, mutedUntil: true, muteCalls: true, showTypingIndicator: true },
     });
     if (!member) throw new NotFoundException('Circle membership not found');
     return member;
@@ -173,12 +173,27 @@ export class NotificationsService {
     const durations = { '15m': 15, '1h': 60, '8h': 480, '24h': 1440 };
     const level = input?.notificationLevel;
     const mute = input?.mute;
-    if (level === undefined && mute === undefined) throw new BadRequestException('Missing notification settings');
+    const muteCalls = input?.muteCalls;
+    const showTypingIndicator = input?.showTypingIndicator;
+    if (
+      level === undefined &&
+      mute === undefined &&
+      muteCalls === undefined &&
+      showTypingIndicator === undefined
+    ) {
+      throw new BadRequestException('Missing notification settings');
+    }
     if (level !== undefined && !['ALL', 'MENTIONS', 'NONE'].includes(level)) {
       throw new BadRequestException('Invalid notification level');
     }
     if (mute !== undefined && mute !== null && mute !== 'forever' && !Object.hasOwn(durations, mute)) {
       throw new BadRequestException('Invalid mute duration');
+    }
+    if (muteCalls !== undefined && typeof muteCalls !== 'boolean') {
+      throw new BadRequestException('Invalid muteCalls setting');
+    }
+    if (showTypingIndicator !== undefined && typeof showTypingIndicator !== 'boolean') {
+      throw new BadRequestException('Invalid showTypingIndicator setting');
     }
 
     return this.prisma.circleMember.update({
@@ -188,8 +203,10 @@ export class NotificationsService {
         mutedUntil: mute === undefined ? undefined : mute === null ? null :
           mute === 'forever' ? new Date('9999-12-31T00:00:00.000Z') :
           new Date(Date.now() + durations[mute] * 60_000),
+        muteCalls,
+        showTypingIndicator,
       },
-      select: { notificationLevel: true, mutedUntil: true },
+      select: { notificationLevel: true, mutedUntil: true, muteCalls: true, showTypingIndicator: true },
     });
   }
 

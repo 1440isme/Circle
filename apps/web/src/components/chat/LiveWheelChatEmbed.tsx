@@ -57,10 +57,11 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
 
   const results = payload.results || [];
   const hasResults = results.length > 0;
-  const isFinished = payload.stageStatus === 'finished' || isSessionClosed || hasResults;
+  const isSharedBatch = payload.stageStatus === 'shared';
+  const isFinished = !isSharedBatch && (payload.stageStatus === 'finished' || isSessionClosed || hasResults);
 
   const handleJoin = async () => {
-    if (isFinished) return;
+    if (isFinished || isSharedBatch) return;
     let joinedSession: LiveWheelSession | null = null;
     try {
       joinedSession = await joinMutation.mutateAsync({ sessionId: payload.sessionId });
@@ -101,7 +102,9 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
           {payload.creatorName}
         </strong>{' '}
         {hasResults
-          ? getUiExt(locale).completedTheRandomWheel
+          ? isSharedBatch
+            ? getUiExt(locale).wheelResults
+            : getUiExt(locale).completedTheRandomWheel
           : getUiExt(locale).startedARandomWheelSession}
       </span>
     </div>

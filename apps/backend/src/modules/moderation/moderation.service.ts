@@ -70,7 +70,7 @@ export class ModerationService implements OnModuleInit, OnModuleDestroy {
   private async evidence(db: Prisma.TransactionClient, reporterId: string, input: z.infer<typeof target>) {
     const member = await db.circleMember.findFirst({
       where: { userId: reporterId, circleId: input.circleId, status: MemberStatus.ACTIVE, circle: { deletedAt: null } },
-      select: { clearedChatAt: true, circle: { select: { name: true, handle: true, avatarUrl: true } } },
+      select: { clearedChatAt: true, circle: { select: { name: true, avatarUrl: true } } },
     });
     if (!member) throw new NotFoundException();
     if (input.kind === 'CIRCLE') {

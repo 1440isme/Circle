@@ -590,6 +590,7 @@ export const CircleManagementModal: React.FC = () => {
     try {
       localStorage.setItem(`circle_${circleId}_typing_indicator`, String(next));
     } catch {}
+    void saveNotificationSettings({ showTypingIndicator: next });
   };
 
   const handleToggleAiProcessing = () => {
@@ -600,6 +601,37 @@ export const CircleManagementModal: React.FC = () => {
     } catch {}
   };
 
+  const applyNotificationPrefs = (
+    targetCircleId: string,
+    data: CircleNotificationSettings,
+    resetDurationWhenUnmuted: boolean,
+  ) => {
+    const duration = getActiveCircleMute(data.mutedUntil);
+    setIsChatMuted(Boolean(duration));
+    if (duration || resetDurationWhenUnmuted) {
+      setMuteDuration(duration ?? '8h');
+    }
+    setMessageNotificationLevel(
+      data.notificationLevel === 'MENTIONS'
+        ? 'mentions'
+        : data.notificationLevel === 'NONE'
+        ? 'none'
+        : 'all',
+    );
+    const nextCallsMuted = Boolean(data.muteCalls);
+    setIsCallsMuted(nextCallsMuted);
+    try {
+      localStorage.setItem(`circle_${targetCircleId}_calls_muted`, String(nextCallsMuted));
+    } catch {}
+    if (data.showTypingIndicator !== undefined) {
+      const nextTyping = Boolean(data.showTypingIndicator);
+      setShowTypingIndicator(nextTyping);
+      try {
+        localStorage.setItem(`circle_${targetCircleId}_typing_indicator`, String(nextTyping));
+      } catch {}
+    }
+  };
+
   useEffect(() => {
     if (!isManageModalOpen || !circleId) return;
     let active = true;
@@ -607,10 +639,7 @@ export const CircleManagementModal: React.FC = () => {
     apiRequest<CircleNotificationSettings>(`/notifications/circles/${circleId}/settings`)
       .then(({ data }) => {
         if (!active || !data) return;
-        const duration = getActiveCircleMute(data.mutedUntil);
-        setIsChatMuted(Boolean(duration));
-        setMuteDuration(duration ?? '8h');
-        setMessageNotificationLevel(data.notificationLevel === 'MENTIONS' ? 'mentions' : data.notificationLevel === 'NONE' ? 'none' : 'all');
+        applyNotificationPrefs(circleId, data, true);
       })
       .catch(() => { if (active) setErrorMessage(t.notificationsCenter.settingsError); })
       .finally(() => { if (active) setNotificationBusy(false); });
@@ -626,10 +655,8 @@ export const CircleManagementModal: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify(input),
       });
-      const duration = getActiveCircleMute(data.mutedUntil);
-      setIsChatMuted(Boolean(duration));
-      if (duration) setMuteDuration(duration);
-      setMessageNotificationLevel(data.notificationLevel === 'MENTIONS' ? 'mentions' : data.notificationLevel === 'NONE' ? 'none' : 'all');
+      applyNotificationPrefs(circleId, data, false);
+      queryClient.setQueryData(['notifications', 'circle-settings', circleId], data);
       return true;
     } catch {
       setErrorMessage(t.notificationsCenter.settingsError);
@@ -657,6 +684,7 @@ export const CircleManagementModal: React.FC = () => {
     try {
       localStorage.setItem(`circle_${circleId}_calls_muted`, String(next));
     } catch {}
+    void saveNotificationSettings({ muteCalls: next });
   };
 
   const handleToggleMuteMember = (memberUserId: string) => {
@@ -1465,7 +1493,7 @@ export const CircleManagementModal: React.FC = () => {
               <div className="space-y-5">
                 {/* Cụm 1: CÀI ĐẶT THÔNG BÁO */}
                 <div className="space-y-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-circle-slate dark:text-white/60 px-1">
+                  <span className="block font-sans text-xs font-semibold uppercase leading-relaxed tracking-wide text-circle-slate dark:text-white/60 px-1">
                     {t.circle.notificationsTitle}
                   </span>
                   <div className="rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/30 dark:bg-circle-dark-surface p-4 sm:p-5 divide-y divide-circle-hairline/60 dark:divide-circle-dark-hairline/60">
@@ -1583,8 +1611,9 @@ export const CircleManagementModal: React.FC = () => {
 
                         <button
                           type="button"
+                          disabled={notificationBusy}
                           onClick={handleToggleCallsMute}
-                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 ${
                             isCallsMuted ? 'bg-circle-danger' : 'bg-circle-hairline dark:bg-circle-dark-surface'
                           }`}
                         >
@@ -1714,7 +1743,7 @@ export const CircleManagementModal: React.FC = () => {
 
                 {/* Cụm 2: QUYỀN RIÊNG TƯ TRONG NHÓM */}
                 <div className="space-y-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-circle-slate dark:text-white/60 px-1">
+                  <span className="block font-sans text-xs font-semibold uppercase leading-relaxed tracking-wide text-circle-slate dark:text-white/60 px-1">
                     {t.circle.privacySection}
                   </span>
                   <div className="rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/30 dark:bg-circle-dark-surface p-4 sm:p-5 divide-y divide-circle-hairline/60 dark:divide-circle-dark-hairline/60">

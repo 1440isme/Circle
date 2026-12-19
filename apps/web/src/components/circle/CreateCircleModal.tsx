@@ -206,14 +206,14 @@ export const CreateCircleModal: React.FC = () => {
           />
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
+          <div className="flex flex-row max-[520px]:flex-col items-center max-[520px]:items-stretch justify-between gap-4 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
             <button
               type="button"
               onClick={() => {
                 handleClose();
                 setJoinModalOpen(true);
               }}
-              className="text-xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary font-medium hover:underline transition-colors"
+              className="shrink-0 whitespace-nowrap text-xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary font-medium hover:underline transition-colors"
             >
               {t.circle.alreadyHaveInviteCode} <span className="font-semibold text-circle-sage dark:text-circle-primary">{t.home.joinWithCodeBtn}</span>
             </button>
