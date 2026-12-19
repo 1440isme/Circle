@@ -8,16 +8,16 @@ import {
   Clock,
   MapPin,
   Bell,
-  Check,
-  HelpCircle,
   Lock,
-  X,
   Repeat,
   FileText,
   ArrowRight,
   ChevronDown,
   ChevronUp,
   Sparkles,
+  Check,
+  HelpCircle,
+  X,
 } from 'lucide-react';
 import { CalendarEventMessagePayload, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import { useCircleStore } from '../../stores/circle.store';
@@ -572,7 +572,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
   );
 
   return (
-    <div className="w-full max-w-sm mx-auto transition-all select-text">
+    <div className="w-full max-w-md mx-auto transition-all select-text">
       <ChatActivityCard
         icon={
           (eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.REMINDER ? (

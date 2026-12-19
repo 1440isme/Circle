@@ -19,6 +19,7 @@ const MAX_BATCHES_PER_SWEEP = 25;
 export class CalendarReminderService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(CalendarReminderService.name);
   private timer?: ReturnType<typeof setInterval>;
+  private startupTimer?: ReturnType<typeof setTimeout>;
   private inFlight?: Promise<void>;
 
   constructor(
@@ -34,11 +35,14 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
           .finally(() => { this.inFlight = undefined; });
       }
     };
+    this.startupTimer = setTimeout(tick, 5_000);
+    this.startupTimer.unref();
     this.timer = setInterval(tick, 60_000);
     this.timer.unref();
   }
 
   async onModuleDestroy() {
+    if (this.startupTimer) clearTimeout(this.startupTimer);
     clearInterval(this.timer);
     await this.inFlight;
   }
@@ -49,14 +53,16 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
   }
 
   async sendDueReminders(now = new Date()): Promise<void> {
-    // 1. EVENT reminders (to YES RSVPs when reminderTime <= now and startTime > now)
+    const lookbackCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+    // 1. EVENT reminders (to YES RSVPs when reminderTime <= now; allow 0-minute reminders where reminderTime === startTime)
     let eventCursorId: string | undefined;
     for (let batch = 0; batch < MAX_BATCHES_PER_SWEEP; batch++) {
       const events = await this.prisma.calendarEvent.findMany({
         where: {
           eventType: 'EVENT',
-          reminderTime: { lte: now },
-          startTime: { gt: now },
+          reminderTime: { gte: lookbackCutoff, lte: now },
+          startTime: { gte: lookbackCutoff },
           isCancelled: false,
           circle: { deletedAt: null },
         },
@@ -80,9 +86,8 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
       if (!eventCursorId) break;
     }
 
-    // 2. REMINDER notifications (15m before + at remindAt, to all ACTIVE circle members)
+    // 2. REMINDER notifications (explicit reminderTime < startTime -> at reminderTime & startTime; otherwise 15m before + at startTime)
     const fifteenMinsLater = new Date(now.getTime() + 15 * 60 * 1000);
-    const lookbackCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     let reminderCursorId: string | undefined;
     for (let batch = 0; batch < MAX_BATCHES_PER_SWEEP; batch++) {
       const reminders = await this.prisma.calendarEvent.findMany({
@@ -90,7 +95,10 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
           eventType: 'REMINDER',
           isCancelled: false,
           circle: { deletedAt: null },
-          startTime: { gte: lookbackCutoff, lte: fifteenMinsLater },
+          OR: [
+            { startTime: { gte: lookbackCutoff, lte: fifteenMinsLater } },
+            { reminderTime: { gte: lookbackCutoff, lte: fifteenMinsLater } },
+          ],
         },
         select: {
           id: true,
@@ -110,8 +118,16 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
         if (preRemindAt <= now && remindAt > now) {
           dueMilestones.push(preRemindAt);
         }
-        if (remindAt <= now) {
+        if (remindAt <= now && remindAt >= lookbackCutoff) {
           dueMilestones.push(remindAt);
+        }
+        if (
+          rem.reminderTime &&
+          rem.startTime.getTime() !== remindAt.getTime() &&
+          rem.startTime <= now &&
+          rem.startTime >= lookbackCutoff
+        ) {
+          dueMilestones.push(rem.startTime);
         }
         for (const milestone of dueMilestones) {
           const outcome = await Promise.allSettled(
@@ -149,6 +165,7 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
           description: true,
           startTime: true,
           endTime: true,
+          reminderTime: true,
           isCancelled: true,
           circle: { select: { members: { where: { status: MemberStatus.ACTIVE }, select: { userId: true } } } },
         },
@@ -192,6 +209,14 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
           );
           if (outcome.some((entry) => entry.status === 'rejected')) {
             this.logger.warn(`Some reminders for anniversary ${ann.id} were not saved`);
+          }
+        }
+        if (ann.reminderTime && ann.reminderTime <= now && ann.reminderTime >= lookbackCutoff) {
+          const outcome = await Promise.allSettled(
+            ann.circle.members.map(({ userId }) => this.deliverGeneric(ann.id, userId, ann.reminderTime!)),
+          );
+          if (outcome.some((entry) => entry.status === 'rejected')) {
+            this.logger.warn(`Some custom reminders for anniversary ${ann.id} were not saved`);
           }
         }
       }
@@ -242,11 +267,12 @@ export class CalendarReminderService implements OnApplicationBootstrap, OnModule
   private async deliver(eventId: string, userId: string, reminderAt: Date): Promise<void> {
     const result = await this.prisma.$transaction(async (tx) => {
       const now = new Date();
+      const lookbackCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
       const event = await tx.calendarEvent.findFirst({
         where: {
           id: eventId,
           reminderTime: { equals: reminderAt, lte: now },
-          startTime: { gt: now },
+          startTime: { gte: lookbackCutoff },
           isCancelled: false,
           rsvps: { some: { userId, status: 'YES' } },
           circle: { deletedAt: null, members: { some: { userId, status: MemberStatus.ACTIVE } } },

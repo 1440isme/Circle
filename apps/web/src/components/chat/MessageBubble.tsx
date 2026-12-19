@@ -135,6 +135,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     fileSize?: number | null;
   } | null>(null);
   const [isDownloadingFile, setIsDownloadingFile] = useState(false);
+  const [downloadPercent, setDownloadPercent] = useState<number | null>(null);
   const [isFullEmojiOpen, setIsFullEmojiOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -251,18 +252,21 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     e?.stopPropagation();
     if (isDownloadingFile) return;
     setIsDownloadingFile(true);
+    setDownloadPercent(0);
     try {
       const url = await attachment.resolve();
       if (!url) throw new Error(t.chat.fileLoadError);
       await downloadFileToDevice(
         url,
         message.fileName || (isImageAttachment ? 'circle-photo.jpg' : 'download'),
+        (pct) => setDownloadPercent(pct),
       );
       setAttachmentActionError(false);
     } catch {
       setAttachmentActionError(true);
     } finally {
       setIsDownloadingFile(false);
+      setDownloadPercent(null);
     }
   };
   const isForcedFile = fileUrlStr.includes(AS_FILE_FRAGMENT);
@@ -900,6 +904,11 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                   loading="lazy"
                   decoding="async"
                   alt={message.fileName || 'Attachment'}
+                  onError={(e) => {
+                    if (attachment.url && e.currentTarget.src !== attachment.url) {
+                      e.currentTarget.src = attachment.url;
+                    }
+                  }}
                   className="max-h-72 w-auto object-cover rounded-2xl block"
                 />
               </button>
@@ -959,6 +968,27 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
                   {formatFileSize(message.fileSize)}
                 </p>
+                {isDownloadingFile && (
+                  <div className="mt-1.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-circle-sage dark:text-circle-primary">
+                      <span>
+                        {downloadPercent !== null
+                          ? t.storage.downloadProgress.replace('{percent}', String(downloadPercent))
+                          : t.storage.saving}
+                      </span>
+                      {downloadPercent !== null && <span>{downloadPercent}%</span>}
+                    </div>
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-circle-hairline dark:bg-circle-dark-hairline">
+                      <div
+                        className={`h-full rounded-full bg-circle-primary transition-all duration-200 ${downloadPercent === null ? 'w-1/2 animate-pulse' : ''}`}
+                        style={downloadPercent !== null ? { width: `${downloadPercent}%` } : undefined}
+                      />
+                    </div>
+                    <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
+                      {t.storage.loadingStayNotice}
+                    </p>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
@@ -982,7 +1012,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
             isOpen={Boolean(previewMedia)}
             onClose={() => setPreviewMedia(null)}
             url={previewMedia?.url ?? null}
-            fileName={previewMedia?.fileName}
+            fileName={previewMedia?.fileName || (isImageAttachment ? 'circle-photo.jpg' : 'download')}
             fileSize={previewMedia?.fileSize}
             senderName={
               message.sender?.user?.profile?.displayName ||
@@ -991,14 +1021,6 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
             }
             senderAvatar={message.sender?.user?.profile?.avatarUrl || null}
             sentAt={message.sentAt}
-            onDownload={async () => {
-              if (previewMedia?.url) {
-                await downloadFileToDevice(
-                  previewMedia.url,
-                  previewMedia.fileName || (isImageAttachment ? 'circle-photo.jpg' : 'download'),
-                );
-              }
-            }}
           />
 
           {/* Overlapping Reaction Badge (Bottom-Right Corner, High-Quality Vector Emojis, No Counts, Flat) */}

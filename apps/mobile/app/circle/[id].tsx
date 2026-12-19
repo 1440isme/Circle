@@ -21,6 +21,7 @@ import PagerView, {
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Text } from '../../src/components/ui/UserTypography';
 import { PagerLockProvider, usePagerLock } from '../../src/contexts/PagerLockContext';
+import { MobileOverlayHost } from '../../src/contexts/MobileSheetPortalContext';
 import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -758,6 +759,7 @@ function CircleWorkspaceScreenContent() {
         onRequestClose={handleHierarchicalBack}
       >
         <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.canvas }}>
+          <MobileOverlayHost isModal>
           <View style={{ flex: 1, backgroundColor: colors.canvas }} {...toolEdgePan.panHandlers}>
           <View style={{ flex: 1 }}>
             {selectedTool === 'album' ? (
@@ -832,6 +834,7 @@ function CircleWorkspaceScreenContent() {
             ) : null}
           </View>
         </View>
+          </MobileOverlayHost>
         </GestureHandlerRootView>
       </Modal>
 

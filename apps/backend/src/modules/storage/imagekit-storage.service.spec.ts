@@ -257,5 +257,10 @@ describe(ImageKitStorageService.name, () => {
     expect(resolved['https://ik.imagekit.io/example/avatar.jpg']).toBe(
       'https://ik.imagekit.io/example/avatar.jpg?tr=w-200,q-75',
     );
+
+    const pipMomentPath = '/api/v1/storage/private-media/moments/owner/66666666-6666-4666-8666-666666666666.jpg';
+    momentFindMany.mockResolvedValueOnce([{ photoUrl: `${pipMomentPath}#pip=abc` }]);
+    const pipResolved = await service.resolveMediaBatch('member', [pipMomentPath], 'en', { variant: 'thumb' });
+    expect(pipResolved[pipMomentPath]).toContain('/tr:w-200,q-75/');
   });
 });

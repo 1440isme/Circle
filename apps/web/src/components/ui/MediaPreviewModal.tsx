@@ -19,12 +19,47 @@ import { Avatar } from './Avatar';
 
 import { getUiExt } from '@circle/shared';
 
-export async function downloadFileToDevice(url: string, fileName?: string | null) {
+export async function downloadFileToDevice(
+  url: string,
+  fileName?: string | null,
+  onProgress?: (percent: number | null) => void,
+) {
   const safeName = fileName || 'download';
   try {
+    onProgress?.(0);
     const response = await fetch(url);
     if (!response.ok) throw new Error('Fetch failed');
-    const blob = await response.blob();
+
+    const totalHeader = response.headers.get('content-length');
+    const total = totalHeader ? Number.parseInt(totalHeader, 10) : 0;
+    let blob: Blob;
+
+    if (response.body?.getReader) {
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let loaded = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          loaded += value.byteLength;
+          if (total > 0) {
+            onProgress?.(Math.min(100, Math.round((loaded / total) * 100)));
+          } else {
+            onProgress?.(null);
+          }
+        }
+      }
+      blob = new Blob(chunks as BlobPart[], {
+        type: response.headers.get('content-type') || undefined,
+      });
+    } else {
+      onProgress?.(null);
+      blob = await response.blob();
+    }
+
+    onProgress?.(100);
     const blobUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = blobUrl;
@@ -34,6 +69,7 @@ export async function downloadFileToDevice(url: string, fileName?: string | null
     link.remove();
     setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
   } catch {
+    onProgress?.(100);
     const link = document.createElement('a');
     link.href = url;
     link.download = safeName;
@@ -141,6 +177,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
 }) => {
   const { t, locale } = useLanguageStore();
   const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadPercent, setDownloadPercent] = useState<number | null>(null);
   const [isFrameLoading, setIsFrameLoading] = useState(true);
   const [textContent, setTextContent] = useState<string | null>(null);
   const [textError, setTextError] = useState(false);
@@ -205,14 +242,16 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
     e.stopPropagation();
     if (isDownloading) return;
     setIsDownloading(true);
+    setDownloadPercent(0);
     try {
       if (onDownload) {
         await onDownload();
       } else if (url) {
-        await downloadFileToDevice(url, fileName);
+        await downloadFileToDevice(url, fileName, (pct) => setDownloadPercent(pct));
       }
     } finally {
       setIsDownloading(false);
+      setDownloadPercent(null);
     }
   };
 
@@ -323,6 +362,42 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Download Progress & Warning Notice */}
+      {isDownloading && (
+        <div
+          className={`w-full ${contentMaxWidthClass} mb-2.5 z-10`}
+          style={contentStyle}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="rounded-2xl bg-black/75 border border-white/15 px-3.5 py-2.5 text-white backdrop-blur-md space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+              <div className="flex items-center gap-2 min-w-0">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-primary shrink-0" />
+                <span className="truncate">
+                  {downloadPercent !== null
+                    ? t.storage.downloadProgress.replace('{percent}', String(downloadPercent))
+                    : t.storage.saving}
+                </span>
+              </div>
+              {downloadPercent !== null && (
+                <span className="text-[11px] font-bold text-circle-primary shrink-0">
+                  {downloadPercent}%
+                </span>
+              )}
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className={`h-full rounded-full bg-circle-primary transition-all duration-200 ${downloadPercent === null ? 'w-1/2 animate-pulse' : ''}`}
+                style={downloadPercent !== null ? { width: `${downloadPercent}%` } : undefined}
+              />
+            </div>
+            <p className="text-[11px] text-white/80">
+              {t.storage.loadingStayNotice}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Optional SubHeader (inline confirmation / error banner) */}
       {subHeader && (

@@ -18,15 +18,6 @@ export function createCircleSchemas(locale: Locale = 'vi') {
       .trim()
       .min(2, v.circleNameMinLength)
       .max(50, v.circleNameMaxLength),
-    handle: z
-      .string()
-      .trim()
-      .min(3, v.circleHandleMinLength)
-      .max(30, v.circleHandleMaxLength)
-      .toLowerCase()
-      .regex(handleRegex, v.circleHandleInvalid)
-      .optional()
-      .or(z.literal('')),
     memberIds: z.array(z.string()).max(CIRCLE_MAX_MEMBERS - 1).optional(),
     avatarUrl: z
       .string()

@@ -169,4 +169,42 @@ describe('CalendarReminderService', () => {
       expect.objectContaining({ take: 200 }),
     );
   });
+
+  it('scans REMINDER events by reminderTime even when startTime is beyond 15m window', async () => {
+    const now = new Date('2027-05-10T02:50:00.000Z');
+    const remindAt = new Date('2027-05-10T03:00:00.000Z');
+    const farStart = new Date('2027-05-11T03:00:00.000Z');
+    prisma.calendarEvent.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          id: 'rem-early',
+          startTime: farStart,
+          reminderTime: remindAt,
+          circle: { members: [{ userId: 'u1' }] },
+        },
+      ])
+      .mockResolvedValueOnce([]);
+
+    prisma.calendarEvent.findFirst.mockResolvedValueOnce({
+      circleId: 'c1',
+      startTime: farStart,
+      circle: { name: 'Team' },
+    });
+    prisma.calendarReminderDelivery.createMany.mockResolvedValueOnce({ count: 1 });
+    prisma.circleMember.findUnique.mockResolvedValueOnce({ mutedUntil: null, status: MemberStatus.ACTIVE });
+    prisma.notification.create.mockResolvedValueOnce({ id: 'n-rem-early', userId: 'u1' });
+
+    await service.sendDueReminders(now);
+    expect(prisma.calendarEvent.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: expect.objectContaining({
+          eventType: 'REMINDER',
+          OR: expect.any(Array),
+        }),
+      }),
+    );
+    expect(notifications.publishNotification).toHaveBeenCalledTimes(1);
+  });
 });

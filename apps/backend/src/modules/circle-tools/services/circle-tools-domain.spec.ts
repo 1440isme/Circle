@@ -452,6 +452,19 @@ describe('CircleTools domain services', () => {
       (chatGateway as any).broadcastLiveWheel = jest.fn();
       const spun = await service.liveSpinWheel('circle-1', 'user-1', { isAll: false, wheelId: 'w-1' });
       expect(spun.winningOption).toBeTruthy();
+      expect(spun.stageStatus).toBe('spinning');
+
+      // Spectator without edit permission cannot spin, dismiss celebration, or mutate live wheel
+      support.activeLiveWheelSessions.get('circle-1')!.creatorId = 'other-host';
+      support.activeLiveWheelSessions.get('circle-1')!.allowMembersToEdit = false;
+      (prisma.circleMember.findUnique as any).mockResolvedValue(makeMember({ userId: 'user-2', role: MemberRole.MEMBER }));
+      await expect(service.liveSpinWheel('circle-1', 'user-2', { isAll: true })).rejects.toThrow(ForbiddenException);
+      await expect(service.dismissLiveCelebration('circle-1', 'user-2')).rejects.toThrow(ForbiddenException);
+
+      // Expired spinning session transitions back to idle on getActiveLiveWheel
+      support.activeLiveWheelSessions.get('circle-1')!.startedAt = Date.now() - 10_000;
+      const afterSpin = await service.getActiveLiveWheel('circle-1', 'user-2');
+      expect(afterSpin?.stageStatus).toBe('idle');
     });
   });
 
@@ -529,7 +542,7 @@ describe('CircleTools domain services', () => {
       expect(updatedFolder.name).toBe('Drinks');
       expect(await service.deleteWheelFolder('circle-1', 'f-1', 'user-1')).toEqual({ success: true });
 
-      // Locked createWheel throws ForbiddenException
+      // Locked createWheel / spinWheel / spinAllWheels / folder mutations throw ForbiddenException
       support.activeLiveWheelSessions.set('circle-1', {
         id: 'lw-lock',
         circleId: 'circle-1',
@@ -544,13 +557,19 @@ describe('CircleTools domain services', () => {
         winningIndex: -1,
         durationMs: 3000,
       });
-      (prisma.circleMember.findUnique as any).mockResolvedValueOnce(makeMember({ role: MemberRole.MEMBER }));
+      (prisma.circleMember.findUnique as any).mockResolvedValue(makeMember({ userId: 'user-2', role: MemberRole.MEMBER }));
       await expect(
         service.createWheel('circle-1', 'user-2', {
           title: 'Locked',
           options: [{ optionLabel: 'A' }, { optionLabel: 'B' }],
         }),
       ).rejects.toThrow(ForbiddenException);
+      await expect(service.spinWheel('circle-1', 'w-1', 'user-2')).rejects.toThrow(ForbiddenException);
+      await expect(service.spinAllWheels('circle-1', 'user-2')).rejects.toThrow(ForbiddenException);
+      await expect(service.createWheelFolder('circle-1', 'user-2', { name: 'Locked' })).rejects.toThrow(ForbiddenException);
+      await expect(service.updateWheelFolder('circle-1', 'f-1', 'user-2', { name: 'Locked' })).rejects.toThrow(ForbiddenException);
+      await expect(service.deleteWheelFolder('circle-1', 'f-1', 'user-2')).rejects.toThrow(ForbiddenException);
+      await expect(service.shareWheelResultsToChat('circle-1', 'user-2', [{ wheelTitle: 'A', winner: 'B' }])).rejects.toThrow(ForbiddenException);
     });
   });
 
@@ -628,6 +647,7 @@ describe('CircleTools domain services', () => {
       const support = new CircleToolsSupportService(prisma);
       const service = new CalendarEventService(prisma, support, chatGateway);
 
+      (prisma as any).calendarReminderDelivery = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
       await service.updateCalendarEvent('circle-1', 'ev-1', 'user-1', {
         eventTitle: 'Standup Updated',
         description: 'Daily sync',
@@ -637,6 +657,9 @@ describe('CircleTools domain services', () => {
         reminderTime: new Date(Date.now() + 1800_000).toISOString(),
       });
       expect(chatGateway.broadcastMessageUpdated).toHaveBeenCalled();
+      expect((prisma as any).calendarReminderDelivery.deleteMany).toHaveBeenCalledWith({
+        where: { eventId: 'ev-1' },
+      });
 
       await service.deleteCalendarEvent('circle-1', 'ev-1', 'user-1');
       expect(prisma.message.deleteMany).toHaveBeenCalled();

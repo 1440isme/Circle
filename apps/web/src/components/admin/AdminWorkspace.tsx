@@ -13,7 +13,7 @@ import { useLanguageStore } from '../../stores/language.store';
 const AdminDashboard = dynamic(() => import('./AdminDashboard').then((mod) => mod.AdminDashboard));
 
 type DirectoryUser = { id: string; createdAt: string; email: string; globalRole: string; isActivated: boolean; suspendedAt: string | null; profile: { displayName: string; handle: string | null } | null };
-type DirectoryCircle = { id: string; name: string; handle: string; isPrivate: boolean; deletedAt: string | null; createdAt: string; _count: { members: number } };
+type DirectoryCircle = { id: string; name: string; isPrivate: boolean; deletedAt: string | null; createdAt: string; _count: { members: number } };
 type Directory = { items: (DirectoryUser | DirectoryCircle)[]; hasNext: boolean };
 type UserDetails = {
   profile: DirectoryUser & { createdAt: string };
@@ -260,11 +260,10 @@ function DirectoryView({ section }: { section: 'users' | 'circles' }) {
                   const rows = items.filter((item): item is DirectoryCircle => !('email' in item));
                   exportAdminCsv(
                     `circle-groups-p${page}.csv`,
-                    ['ID', t.admin.circleName, 'Handle', t.support.kind, t.admin.memberCount, t.admin.status, t.admin.createdAt],
+                    ['ID', t.admin.circleName, t.support.kind, t.admin.memberCount, t.admin.status, t.admin.createdAt],
                     rows.map((c) => [
                       c.id,
                       c.name,
-                      c.handle,
                       c.isPrivate ? t.admin.privateCircle : t.admin.publicCircle,
                       c._count.members,
                       c.deletedAt ? t.admin.archived : t.admin.active,
@@ -330,7 +329,7 @@ function DirectoryView({ section }: { section: 'users' | 'circles' }) {
         { key: 'name', label: section === 'users' ? t.admin.account : t.admin.circleName, primary: true, render: (item) => 'email' in item ? <Link className="block py-1 hover:underline focus-visible:outline-circle-primary" href={`/admin/users/${encodeURIComponent(item.id)}`}>
           <span className="block break-words font-semibold">{item.profile?.displayName || item.email}</span>
           {item.profile?.displayName && <span className="block break-all text-xs font-normal text-circle-slate dark:text-circle-dark-muted">{item.email}</span>}
-        </Link> : <Link className="block py-1 hover:underline" href={`/admin/circles/${encodeURIComponent(item.id)}`}><p className="font-semibold">{item.name}</p><p className="text-xs font-normal text-circle-slate dark:text-circle-dark-muted">@{item.handle}</p></Link> },
+        </Link> : <Link className="block py-1 hover:underline" href={`/admin/circles/${encodeURIComponent(item.id)}`}><p className="font-semibold">{item.name}</p></Link> },
         ...(section === 'users'
           ? [{ key: 'role', label: t.admin.role, render: (item: DirectoryUser | DirectoryCircle) => 'email' in item ? <AdminBadge tone={item.globalRole === 'ADMIN' ? 'active' : 'neutral'}>{item.globalRole === 'ADMIN' ? t.admin.adminRole : t.admin.userRole}</AdminBadge> : null }]
           : [{ key: 'visibility', label: t.support.kind, render: (item: DirectoryUser | DirectoryCircle) => !('email' in item) ? <AdminKindBadge>{item.isPrivate ? t.admin.privateCircle : t.admin.publicCircle}</AdminKindBadge> : null }]),
@@ -575,7 +574,7 @@ export function AdminCircleDetails({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [successBanner, setSuccessBanner] = useState(false);
-  const state = useAdminData<{id:string;name:string;handle:string;deletedAt:string|null;createdAt:string;updatedAt:string;isPrivate:boolean;moderationCases:number;members:{role:string;joinedAt:string;user:{id:string;email:string;profile:{displayName:string}|null}}[]}>(`circles/${encodeURIComponent(id)}`);
+  const state = useAdminData<{id:string;name:string;deletedAt:string|null;createdAt:string;updatedAt:string;isPrivate:boolean;moderationCases:number;members:{role:string;joinedAt:string;user:{id:string;email:string;profile:{displayName:string}|null}}[]}>(`circles/${encodeURIComponent(id)}`);
   const circle = state.data;
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale]);
   const keywordOk = Boolean(circle?.deletedAt) || confirmText.trim().toUpperCase() === t.admin.confirmWord;
@@ -586,7 +585,7 @@ export function AdminCircleDetails({ id }: { id: string }) {
     catch(e){if(!redirectExpired(e,pathname))setError(true)}finally{setBusy(false)}
   }
   const circleCreated = circle?.createdAt ? Date.parse(circle.createdAt) : Number.NaN;
-  return !circle ? <LoadState error={state.isError} retry={()=>{ void state.refetch(); }}/> : <AdminDetailLayout backHref="/admin/circles" backLabel={t.admin.circles} eyebrow={`@${circle.handle}`} title={circle.name} badges={<><AdminKindBadge>{circle.isPrivate?t.admin.privateCircle:t.admin.publicCircle}</AdminKindBadge><AdminBadge tone={circle.deletedAt?'danger':'active'}>{circle.deletedAt?t.admin.archived:t.admin.active}</AdminBadge></>} actions={<button type="button" className={`h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${circle.deletedAt ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal' : 'border border-circle-danger/30 bg-circle-danger/10 text-circle-danger hover:bg-circle-danger/20 dark:text-circle-dark-danger'}`} onClick={()=>{setConfirming(!confirming);setReason('');setConfirmText('');setSuccessBanner(false)}}>{circle.deletedAt?t.admin.restoreCircle:t.admin.archiveCircle}</button>}>
+  return !circle ? <LoadState error={state.isError} retry={()=>{ void state.refetch(); }}/> : <AdminDetailLayout backHref="/admin/circles" backLabel={t.admin.circles} title={circle.name} badges={<><AdminKindBadge>{circle.isPrivate?t.admin.privateCircle:t.admin.publicCircle}</AdminKindBadge><AdminBadge tone={circle.deletedAt?'danger':'active'}>{circle.deletedAt?t.admin.archived:t.admin.active}</AdminBadge></>} actions={<button type="button" className={`h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${circle.deletedAt ? 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal' : 'border border-circle-danger/30 bg-circle-danger/10 text-circle-danger hover:bg-circle-danger/20 dark:text-circle-dark-danger'}`} onClick={()=>{setConfirming(!confirming);setReason('');setConfirmText('');setSuccessBanner(false)}}>{circle.deletedAt?t.admin.restoreCircle:t.admin.archiveCircle}</button>}>
 
     {successBanner && (
       <p className="mt-3 rounded-xl border border-circle-primary/30 bg-circle-primary/10 px-4 py-2.5 text-sm font-medium text-circle-charcoal dark:text-circle-primary" role="status">

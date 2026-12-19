@@ -206,34 +206,6 @@ export class CirclesService {
   }
 
   /**
-   * Generates an automatic, clean, URL-friendly unique handle based on Circle name
-   */
-  private async generateUniqueHandle(baseName: string): Promise<string> {
-    const rawSlug = __stripEdgeChars(baseName
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd')
-      .replace(/[^a-z0-9]+/g, '-'), '-', true);
-
-    const baseSlug = __stripEdgeChars((rawSlug.length >= 2 ? rawSlug : 'circle').slice(0, 20), '-');
-
-    for (let attempts = 0; attempts < 5; attempts++) {
-      const suffix = crypto.randomBytes(2).toString('hex'); // 4 hex chars e.g. 4a8b
-      const candidate = `${baseSlug}-${suffix}`;
-      const existing = await this.prisma.circle.findUnique({
-        where: { handle: candidate },
-        select: { id: true },
-      });
-      if (!existing) {
-        return candidate;
-      }
-    }
-
-    return `${baseSlug}-${crypto.randomBytes(4).toString('hex')}`;
-  }
-
-  /**
    * Creates a new Circle with an OWNER role for creator, initial members if any, and a default #general channel
    */
   async create(userId: string, input: CreateCircleInput, locale: Locale = 'vi') {
@@ -258,20 +230,6 @@ export class CirclesService {
       throw new BadRequestException(t.circle.circleFull);
     }
 
-    // 2. Resolve Handle
-    let normalizedHandle = input.handle?.toLowerCase().trim() || '';
-    if (normalizedHandle) {
-      const existingCircle = await this.prisma.circle.findUnique({
-        where: { handle: normalizedHandle },
-        select: { id: true },
-      });
-      if (existingCircle) {
-        throw new ConflictException(t.circle.handleTakenError);
-      }
-    } else {
-      normalizedHandle = await this.generateUniqueHandle(circleName);
-    }
-
     const inviteCode = await this.generateUniqueInviteCode();
 
     // Perform atomic creation of Circle, CircleMembers, and #general Channel
@@ -280,7 +238,6 @@ export class CirclesService {
       const circle = await tx.circle.create({
         data: {
           name: circleName,
-          handle: normalizedHandle,
           avatarUrl: input.avatarUrl || null,
           isPrivate: input.isPrivate ?? false,
           maxMembers,
@@ -424,7 +381,6 @@ export class CirclesService {
       select: {
         id: true,
         name: true,
-        handle: true,
         avatarUrl: true,
         inviteCode: true,
         isPrivate: true,
@@ -462,7 +418,6 @@ export class CirclesService {
     const data = circles.map((circle) => ({
       id: circle.id,
       name: circle.name,
-      handle: circle.handle,
       avatarUrl: circle.avatarUrl,
       inviteCode: circle.inviteCode,
       isPrivate: circle.isPrivate,
@@ -730,7 +685,6 @@ export class CirclesService {
     const summaryCircles: HomeSummaryCircleItem[] = circles.map((circle) => ({
       circleId: circle.id,
       name: circle.name,
-      handle: circle.handle,
       avatarUrl: circle.avatarUrl ?? null,
       themeColor: circle.themeColor ?? 'sage',
       role: circle.role,
@@ -755,13 +709,13 @@ export class CirclesService {
   }
 
   /**
-   * Retrieves Circle details by ID or Handle
+   * Retrieves Circle details by ID
    */
-  async findByIdOrHandle(idOrHandle: string, userId: string, locale: Locale = 'vi') {
+  async findById(id: string, userId: string, locale: Locale = 'vi') {
     const t = locales[locale] || locales.vi;
     const circle = await this.prisma.circle.findFirst({
       where: {
-        OR: [{ id: idOrHandle }, { handle: idOrHandle.toLowerCase().trim() }],
+        id,
         deletedAt: null,
       },
       include: {
@@ -807,7 +761,6 @@ export class CirclesService {
       data: {
         id: circle.id,
         name: circle.name,
-        handle: circle.handle,
         avatarUrl: circle.avatarUrl,
         inviteCode: circle.inviteCode,
         isPrivate: circle.isPrivate,
@@ -1076,7 +1029,6 @@ export class CirclesService {
           data: {
             id: circle.id,
             name: circle.name,
-            handle: circle.handle,
             avatarUrl: circle.avatarUrl,
             inviteCode: customInvite.code,
             isPrivate: circle.isPrivate,
@@ -1128,7 +1080,6 @@ export class CirclesService {
         data: {
           id: circle.id,
           name: circle.name,
-          handle: circle.handle,
           avatarUrl: circle.avatarUrl,
           inviteCode: circle.inviteCode,
           isPrivate: circle.isPrivate,
@@ -1210,7 +1161,6 @@ export class CirclesService {
         data: {
           id: circle.id,
           name: circle.name,
-          handle: circle.handle,
           avatarUrl: circle.avatarUrl,
           inviteCode: circle.inviteCode,
           isPrivate: circle.isPrivate,
@@ -1256,7 +1206,6 @@ export class CirclesService {
       data: {
         id: circle.id,
         name: circle.name,
-        handle: circle.handle,
         avatarUrl: circle.avatarUrl,
         inviteCode: circle.inviteCode,
         isPrivate: circle.isPrivate,
@@ -1457,7 +1406,6 @@ export class CirclesService {
       return {
         id: circle.id,
         name: circle.name,
-        handle: circle.handle,
         avatarUrl: circle.avatarUrl,
         inviteCode: circle.inviteCode,
         isPrivate: circle.isPrivate,
@@ -2107,11 +2055,4 @@ export class CirclesService {
       data,
     };
   }
-}
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
 }

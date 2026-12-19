@@ -20,7 +20,7 @@ integration('Moment processing with PostgreSQL', () => {
     const viewer = await prisma.user.create({ data: { email: fixture + '-viewer@example.test' } });
     const circle = await prisma.circle.create({
       data: {
-        name: 'Test Circle', handle: fixture, inviteCode: fixture,
+        name: 'Test Circle', inviteCode: fixture,
         members: { create: [{ userId: actor.id, role: 'OWNER' }, { userId: viewer.id }] },
       },
     });

@@ -205,17 +205,22 @@ describe('CallsGateway', () => {
       await expect(gateway.handleDisconnect(errClient)).resolves.toBeUndefined();
     });
 
-    it('broadcasts incoming call with and without excluded socket', () => {
+    it('broadcasts incoming call with and without excluded socket and excludes muted users', async () => {
       const exceptEmit = { emit: jest.fn() };
       (mockServer as any).except = jest.fn().mockReturnValue(exceptEmit);
       const payload: any = { callSessionId: 'call_1', circleId: 'c1' };
 
-      gateway.broadcastIncomingCall('c1', payload);
+      await gateway.broadcastIncomingCall('c1', payload);
       expect(mockServer.emit).toHaveBeenCalledWith('call:incoming', payload);
 
-      gateway.broadcastIncomingCall('c1', payload, 'sock-9');
+      await gateway.broadcastIncomingCall('c1', payload, 'sock-9');
       expect((mockServer as any).except).toHaveBeenCalledWith('sock-9');
       expect(exceptEmit.emit).toHaveBeenCalledWith('call:incoming', payload);
+
+      (mockCallsService as any).getCallMutedUserIds = jest.fn().mockResolvedValue(['u-muted']);
+      await gateway.broadcastIncomingCall('c1', payload, 'sock-9');
+      expect((mockServer as any).except).toHaveBeenCalledWith(['sock-9', 'user:u-muted']);
+      delete (mockCallsService as any).getCallMutedUserIds;
     });
 
     it('handles error branches in initiate, join, signal, mesh-ready, leave, and end', async () => {

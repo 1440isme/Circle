@@ -119,7 +119,7 @@ describe('CallsService', () => {
         status: CallStatus.ACTIVE,
         startedAt: new Date(),
         endedAt: null,
-        circle: { id: 'circle_1', name: 'Circle One', handle: 'one', avatarUrl: null },
+        circle: { id: 'circle_1', name: 'Circle One', avatarUrl: null },
         participants: [],
       };
       mockPrisma.callSession.create.mockResolvedValue(createdSession);

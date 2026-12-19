@@ -1,27 +1,23 @@
 import React, { useState } from 'react';
-import { mobileIconButtonStyle } from '../ui/control-styles';
 import {
   View,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, AlertCircle, Clock } from 'lucide-react-native';
+import { Clock } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { useJoinCircleMutation } from '../../hooks/use-circle-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { createCircleSchemas, extractInviteCode } from '@circle/shared';
-import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { MobileCompactSheetModal } from '../common/MobileCompactSheetModal';
 
 export function JoinCircleModal() {
   const { colors } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
-  const insets = useSafeAreaInsets();
 
   const visible = useCircleStore((s) => s.joinModalVisible);
   const setVisible = useCircleStore((s) => s.setJoinModalVisible);
@@ -83,62 +79,42 @@ export function JoinCircleModal() {
   const canSubmit = inviteCode.trim().length >= 4;
 
   return (
-    <MobileUtilitySheetModal
+    <MobileCompactSheetModal
       visible={visible}
       onClose={handleClose}
-      heightPreset="auto"
-      hideNavBar
-      scrollable={false}
-    >
-      <View
-        {...edgePan.panHandlers}
-        style={[
-          styles.dialogContainer,
-          {
-            backgroundColor: colors.surface,
-            paddingBottom: Math.max(insets.bottom, 20),
-          },
-        ]}
-      >
-          {/* Sheet Handle */}
-          <View style={[styles.sheetHandle, { backgroundColor: colors.hairline }]} />
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <View style={styles.headerTextGroup}>
-                <Text style={[styles.title, { color: colors.text }]}>
-                  {t.circle.joinModalTitle}
-                </Text>
-              </View>
-            </View>
-            <TouchableOpacity
-              onPress={handleClose}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={mobileIconButtonStyle(colors)}
-              accessibilityLabel={t.common.close}
-            >
-              <X size={18} color={colors.subtle} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Server Error Banner */}
-          {serverError && (
-            <View
-              style={[
-                styles.errorBanner,
-                {
-                  backgroundColor: `${colors.danger}15`,
-                  borderColor: `${colors.danger}35`,
-                },
-              ]}
-            >
-              <AlertCircle size={16} color={colors.danger} />
-              <Text style={[styles.errorBannerText, { color: colors.danger }]}>
-                {serverError}
+      title={t.circle.joinModalTitle}
+      errorMessage={serverError}
+      panHandlers={edgePan.panHandlers}
+      secondaryAction={
+        !pendingNotice ? (
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => {
+              handleClose();
+              setTimeout(() => setCreateModalVisible(true), 220);
+            }}
+            style={styles.switchLinkBtn}
+          >
+            <Text style={[styles.switchLinkText, { color: colors.subtle }]}>
+              {t.circle.dontHaveCircleYet}{' '}
+              <Text style={{ color: colors.sage, fontWeight: '700' }}>
+                {t.nav.createCircle}
               </Text>
-            </View>
-          )}
-
+            </Text>
+          </TouchableOpacity>
+        ) : undefined
+      }
+      primaryAction={
+        !pendingNotice
+          ? {
+              label: t.circle.joinCircleBtn,
+              onPress: handleSubmit,
+              disabled: !canSubmit,
+              loading: joinCircleMutation.isPending,
+            }
+          : undefined
+      }
+    >
           {/* Input field */}
           <View style={styles.inputGroup}>
             {pendingNotice ? (
@@ -206,57 +182,7 @@ export function JoinCircleModal() {
               </>
             )}
           </View>
-
-          {/* Action buttons */}
-          {!pendingNotice && (
-          <View style={styles.footer}>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                handleClose();
-                setTimeout(() => setCreateModalVisible(true), 220);
-              }}
-              style={styles.switchLinkBtn}
-            >
-              <Text style={[styles.switchLinkText, { color: colors.subtle }]}>
-                {t.circle.dontHaveCircleYet}{' '}
-                <Text style={{ color: colors.sage, fontWeight: '700' }}>
-                  {t.nav.createCircle}
-                </Text>
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              disabled={!canSubmit || joinCircleMutation.isPending}
-              onPress={handleSubmit}
-              style={[
-                styles.submitBtn,
-                {
-                  backgroundColor:
-                    canSubmit && !joinCircleMutation.isPending
-                      ? colors.primary
-                      : colors.border,
-                },
-              ]}
-            >
-              {joinCircleMutation.isPending ? (
-                <ActivityIndicator color={colors.onPrimary} size="small" />
-              ) : (
-                <Text
-                  style={[
-                    styles.submitBtnText,
-                    { color: canSubmit ? colors.onPrimary : colors.subtle },
-                  ]}
-                >
-                  {t.circle.joinCircleBtn}
-                </Text>
-              )}
-            </TouchableOpacity>
-          </View>
-          )}
-      </View>
-    </MobileUtilitySheetModal>
+    </MobileCompactSheetModal>
   );
 }
 

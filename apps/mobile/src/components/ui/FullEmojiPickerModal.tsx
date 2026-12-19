@@ -116,7 +116,7 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
     <MobileUtilitySheetModal
       visible={visible}
       onClose={onClose}
-      heightPreset="half"
+      heightPreset="full"
       hideNavBar
       scrollable={false}
     >

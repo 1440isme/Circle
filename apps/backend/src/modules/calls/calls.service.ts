@@ -149,7 +149,6 @@ export class CallsService implements OnModuleInit {
           select: {
             id: true,
             name: true,
-            handle: true,
             avatarUrl: true,
           },
         },
@@ -192,7 +191,6 @@ export class CallsService implements OnModuleInit {
             select: {
               id: true,
               name: true,
-              handle: true,
               avatarUrl: true,
             },
           },
@@ -702,7 +700,6 @@ export class CallsService implements OnModuleInit {
           select: {
             id: true,
             name: true,
-            handle: true,
             avatarUrl: true,
           },
         },
@@ -760,7 +757,6 @@ export class CallsService implements OnModuleInit {
           select: {
             id: true,
             name: true,
-            handle: true,
             avatarUrl: true,
           },
         },
@@ -801,7 +797,6 @@ export class CallsService implements OnModuleInit {
           select: {
             id: true,
             name: true,
-            handle: true,
             avatarUrl: true,
           },
         },
@@ -836,6 +831,19 @@ export class CallsService implements OnModuleInit {
     return this.mapSessionToDetailEntity(session);
   }
 
+  async getCallMutedUserIds(circleId: string): Promise<string[]> {
+    if (!this.prisma.circleMember?.findMany) return [];
+    const muted = await this.prisma.circleMember.findMany({
+      where: {
+        circleId,
+        status: MemberStatus.ACTIVE,
+        muteCalls: true,
+      },
+      select: { userId: true },
+    });
+    return muted.map((m) => m.userId);
+  }
+
   private mapSessionToDetailEntity(raw: any): CallSessionDetailEntity {
     return {
       id: raw.id,
@@ -848,7 +856,6 @@ export class CallsService implements OnModuleInit {
         ? {
             id: raw.circle.id,
             name: raw.circle.name,
-            handle: raw.circle.handle,
             avatarUrl: raw.circle.avatarUrl,
           }
         : undefined,

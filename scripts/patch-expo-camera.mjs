@@ -126,19 +126,19 @@ patchFile('android/src/main/java/expo/modules/camera/ExpoCameraView.kt', [
         }`,
   },
   {
-    marker: '// Patched: match expo-dual-camera linear hardware zoomRange',
+    marker: '// Patched: linear [minZoomRatio, maxZoomRatio] mapping to match DualCamera zoom parity',
     find: `  private fun setCameraZoom(value: Float) {
     val maxZoomRatio = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
     val targetZoomRatio = max(1f, min(maxZoomRatio, value.coerceIn(0f, 1f) * maxZoomRatio))
     camera?.cameraControl?.setZoomRatio(targetZoomRatio)
   }`,
     replace: `  private fun setCameraZoom(value: Float) {
-    // Patched: match expo-dual-camera linear hardware zoomRange
+    // Patched: linear [minZoomRatio, maxZoomRatio] mapping to match DualCamera zoom parity
     val zoomState = camera?.cameraInfo?.zoomState?.value ?: return
-    val minZoom = zoomState.minZoomRatio
-    val maxZoom = zoomState.maxZoomRatio
-    val targetZoomRatio = (minZoom + value.coerceIn(0f, 1f) * (maxZoom - minZoom)).coerceIn(minZoom, maxZoom)
-    camera?.cameraControl?.setZoomRatio(targetZoomRatio)
+    val minZoomRatio = zoomState.minZoomRatio
+    val maxZoomRatio = zoomState.maxZoomRatio
+    val targetZoomRatio = minZoomRatio + value.coerceIn(0f, 1f) * (maxZoomRatio - minZoomRatio)
+    camera?.cameraControl?.setZoomRatio(max(minZoomRatio, min(maxZoomRatio, targetZoomRatio)))
   }`,
   },
 ]);
@@ -155,12 +155,12 @@ patchFile('ios/Current/CameraSessionManager.swift', [
     }`,
   },
   {
-    marker: '// Patched: match expo-dual-camera linear hardware zoom',
+    marker: '// Patched: linear [minZoom, maxZoom] mapping to match DualCamera zoom parity',
     find: `      device.videoZoomFactor = minZoomFactor * pow(device.activeFormat.videoMaxZoomFactor / minZoomFactor, delegate.zoom)`,
-    replace: `      // Patched: match expo-dual-camera linear hardware zoom
-      let minZoom = device.minAvailableVideoZoomFactor
-      let maxZoom = device.maxAvailableVideoZoomFactor
-      let factor = minZoom + delegate.zoom * (maxZoom - minZoom)
-      device.videoZoomFactor = min(max(factor, minZoom), maxZoom)`,
+    replace: `      // Patched: linear [minZoom, maxZoom] mapping to match DualCamera zoom parity
+      let minZoom = max(minZoomFactor, device.minAvailableVideoZoomFactor)
+      let maxZoom = max(minZoom, device.maxAvailableVideoZoomFactor)
+      let clampedZoom = max(0.0, min(1.0, delegate.zoom))
+      device.videoZoomFactor = max(minZoom, min(maxZoom, minZoom + clampedZoom * (maxZoom - minZoom)))`,
   },
 ]);

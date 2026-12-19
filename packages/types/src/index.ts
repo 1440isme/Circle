@@ -150,7 +150,6 @@ export interface UserEntity extends BaseEntity {
 
 export interface CircleEntity extends BaseEntity {
   name: string;
-  handle: string;
   avatarUrl?: string | null;
   inviteCode: string;
   isPrivate: boolean;
@@ -447,7 +446,6 @@ export interface ResolveStorageMediaBatchResponse {
 export interface HomeSummaryCircleItem {
   circleId: string;
   name: string;
-  handle: string;
   avatarUrl?: string | null;
   themeColor?: string | null;
   role: MemberRole;
@@ -604,7 +602,6 @@ export interface CallSessionDetailEntity extends CallSessionEntity {
   circle?: {
     id: string;
     name: string;
-    handle: string;
     avatarUrl?: string | null;
   };
   participants: CallParticipantEntity[];
@@ -973,6 +970,7 @@ export interface LiveWheelSession {
   messageId?: string;
   allowMembersToEdit?: boolean;
   resultsHistory?: string[];
+  sentResultsCount?: number;
 }
 
 export interface UpdateLiveWheelSettingsInput {
@@ -990,7 +988,7 @@ export interface LiveWheelMessagePayload {
   creatorName: string;
   creatorAvatar?: string | null;
   participants: LiveWheelParticipant[];
-  stageStatus: 'idle' | 'spinning' | 'finished';
+  stageStatus: 'idle' | 'spinning' | 'finished' | 'shared';
   startedAt: number;
   allowMembersToEdit?: boolean;
   results?: { wheelTitle: string; winner: string }[];
@@ -1125,7 +1123,7 @@ export interface CreateCalendarEventInput {
   location?: string;
   startTime: string;
   endTime?: string;
-  reminderTime?: string;
+  reminderTime?: string | null;
   isAllDay?: boolean;
 }
 
@@ -1529,11 +1527,15 @@ export type CircleMuteDuration = '15m' | '1h' | '8h' | '24h' | 'forever';
 export interface CircleNotificationSettings {
   notificationLevel: CircleNotificationLevel;
   mutedUntil: string | null;
+  muteCalls: boolean;
+  showTypingIndicator: boolean;
 }
 
 export interface UpdateCircleNotificationSettingsInput {
   notificationLevel?: CircleNotificationLevel;
   mute?: CircleMuteDuration | null;
+  muteCalls?: boolean;
+  showTypingIndicator?: boolean;
 }
 
 export type DevicePlatform = 'IOS' | 'ANDROID' | 'WEB';

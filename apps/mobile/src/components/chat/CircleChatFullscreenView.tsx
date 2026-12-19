@@ -93,6 +93,7 @@ import {
 } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
+import { createDownloadResumable } from 'expo-file-system/legacy';
 import { MobileInlineComposerBar } from '../common/MobileInlineComposerBar';
 import * as MediaLibrary from 'expo-media-library';
 import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
@@ -134,6 +135,8 @@ import {
 } from '../../hooks/use-call-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
+import { savePreviewPhotos } from '../ui/MobilePreviewAttachment';
+import { MobileTransferProgressBanner } from '../ui/MobileTransferProgressBanner';
 import { useCircleAttachment } from '../../services/circle-attachment.service';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
 import {
@@ -145,7 +148,7 @@ import {
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { mobileApiRequest } from '../../services/api';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
-import { MessageType, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, EventRsvpStatus } from '@circle/types';
+import { MessageType, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, EventRsvpStatus, CircleNotificationSettings } from '@circle/types';
 import { CircleManagementModal } from '../../components/circle/CircleManagementModal';
 import { parseMomentPhotos, MomentFeedPipView, formatMomentRelativeTime } from '../../components/moment/MomentsView';
 import { MomentVideoPlayer } from '../../components/moment/MomentVideoPlayer';
@@ -1207,7 +1210,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                   </View>
                   {preview.thumbnailUrl && replyAttachment.url ? (
                     <RNImage
-                      source={{ uri: replyAttachment.url }}
+                      source={{ uri: parseMomentPhotos(replyAttachment.url).mainUrl }}
                       style={{ width: 14, height: 14, borderRadius: 3, marginRight: 4 }}
                     />
                   ) : preview.kind === 'location' ? (
@@ -1924,6 +1927,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [messageInput, setMessageInput] = useState('');
   const [selectedAttachment, setSelectedAttachment] = useState<ComposerAttachment | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [isEditingSubmitting, setIsEditingSubmitting] = useState(false);
 
   // Voice message recording state (CHT-07) — metering ticks are isolated inside MobileVoiceRecorderBar
@@ -1943,6 +1948,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [confirmRecallId, setConfirmRecallId] = useState<string | null>(null);
   const [clearChatError, setClearChatError] = useState<string | null>(null);
   const typingIndicatorEnabledRef = useRef<boolean>(true);
+  const storeTypingIndicator = useCircleStore((s) =>
+    circleId ? s.typingIndicatorByCircleId[circleId] : undefined,
+  );
+  const setCircleTypingIndicator = useCircleStore((s) => s.setCircleTypingIndicator);
+  const setCircleCallsMuted = useCircleStore((s) => s.setCircleCallsMuted);
 
   useEffect(() => {
     if (!circleId) {
@@ -1952,13 +1962,36 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     let active = true;
     getStorageItem(`circle_${circleId}_typing_indicator`)
       .then((v) => {
-        if (active) typingIndicatorEnabledRef.current = v !== 'false';
+        if (active && v !== null) {
+          const enabled = v !== 'false';
+          typingIndicatorEnabledRef.current = enabled;
+          setCircleTypingIndicator(circleId, enabled);
+        }
+      })
+      .catch(() => {});
+    getStorageItem(`circle_${circleId}_calls_muted`)
+      .then((v) => {
+        if (active && v !== null) {
+          setCircleCallsMuted(circleId, v === 'true');
+        }
+      })
+      .catch(() => {});
+    mobileApiRequest<CircleNotificationSettings>(`/notifications/circles/${circleId}/settings`)
+      .then(({ data }) => {
+        if (!active || !data) return;
+        const typingEnabled = data.showTypingIndicator !== false;
+        typingIndicatorEnabledRef.current = typingEnabled;
+        setCircleTypingIndicator(circleId, typingEnabled);
+        void setStorageItem(`circle_${circleId}_typing_indicator`, String(typingEnabled));
+        const callsMuted = Boolean(data.muteCalls);
+        setCircleCallsMuted(circleId, callsMuted);
+        void setStorageItem(`circle_${circleId}_calls_muted`, String(callsMuted));
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [circleId]);
+  }, [circleId, setCircleCallsMuted, setCircleTypingIndicator]);
 
   const showChatNotice = useCallback((message: string, variant: 'info' | 'error' = 'info') => {
     setChatNotice({ message, variant });
@@ -1997,14 +2030,22 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const handleDownloadImage = async (url: string) => {
     if (!url) return;
     triggerSelectionHaptic();
+    setDownloadProgress(0);
     try {
       const { status } = await MediaLibrary.requestPermissionsAsync(true);
       if (status === 'granted') {
         const ext = url.includes('.png') ? 'png' : 'jpg';
         const targetFile = new File(Paths.cache, `circle_img_${Date.now()}.${ext}`);
-        const downloaded = await File.downloadFileAsync(url, targetFile, { idempotent: true });
-        const localUri = downloaded.uri;
+        const resumable = createDownloadResumable(url, targetFile.uri, {}, (progress) => {
+          const expected = progress.totalBytesExpectedToWrite;
+          if (expected > 0) {
+            setDownloadProgress(Math.min(1, Math.max(0, progress.totalBytesWritten / expected)));
+          }
+        });
+        const downloaded = await resumable.downloadAsync();
+        const localUri = downloaded?.uri;
         if (localUri) {
+          setDownloadProgress(1);
           if (MediaLibrary.Asset && typeof MediaLibrary.Asset.create === 'function') {
             await MediaLibrary.Asset.create(localUri);
           } else if (typeof (MediaLibrary as any).createAssetAsync === 'function') {
@@ -2020,6 +2061,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       Linking.openURL(url).catch(() => showChatNotice(t.chat.fileLoadError, 'error'));
     } catch {
       Linking.openURL(url).catch(() => showChatNotice(t.chat.fileLoadError, 'error'));
+    } finally {
+      setDownloadProgress(null);
     }
   };
   const [isSocketConnected, setIsSocketConnected] = useState(true);
@@ -2304,6 +2347,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     if (!currentChannelId || isUploadingMedia || sendMessageMutation.isPending) return;
     const replyToId = replyingMessage?.id;
     setIsUploadingMedia(true);
+    setUploadProgress(0);
     setReplyingMessage(null);
     triggerSendHaptic();
     try {
@@ -2314,8 +2358,10 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         uri,
         fileName,
         contentType: 'audio/mp4',
+        onProgress: (progress) => setUploadProgress(progress),
       });
       setIsUploadingMedia(false);
+      setUploadProgress(null);
       await sendMessageMutation.mutateAsync({
         type: MessageType.VOICE,
         fileUrl: uploaded.publicUrl,
@@ -2331,6 +2377,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       }, 50);
     } catch (error) {
       setIsUploadingMedia(false);
+      setUploadProgress(null);
       showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
     }
   }, [currentChannelId, isUploadingMedia, sendMessageMutation, replyingMessage?.id, circleId, showChatNotice, t.chat.sendFailedAlert]);
@@ -2382,6 +2429,14 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const pinnedCount = pinnedMessages.length.toLocaleString(locale);
   const edgePan = useEdgeSwipeDismiss({ onDismiss: onClose });
   const { typingUsers, reportTyping } = useMobileChannelTyping(currentChannelId);
+
+  useEffect(() => {
+    if (storeTypingIndicator === undefined) return;
+    typingIndicatorEnabledRef.current = storeTypingIndicator;
+    if (!storeTypingIndicator) {
+      reportTyping(false, user?.profile?.displayName || user?.email);
+    }
+  }, [storeTypingIndicator, reportTyping, user?.profile?.displayName, user?.email]);
 
   // Mark message as read when channel is viewed or new messages arrive
   useEffect(() => {
@@ -3007,12 +3062,15 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     try {
       if (attachmentToUpload) {
         setIsUploadingMedia(true);
+        setUploadProgress(0);
         const uploaded = await uploadMobileMedia({
           folder: 'attachments',
           circleId,
           ...attachmentToUpload,
+          onProgress: (progress) => setUploadProgress(progress),
         });
         setIsUploadingMedia(false);
+        setUploadProgress(null);
 
         await sendMessageMutation.mutateAsync({
           content: content || undefined,
@@ -3031,6 +3089,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       }
     } catch (error) {
       setIsUploadingMedia(false);
+      setUploadProgress(null);
       setSelectedAttachment((current) => current ?? attachmentToUpload);
       setMessageInput((current) => current || content);
       showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
@@ -3635,6 +3694,12 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
               );
             })()}
 
+            {isUploadingMedia && uploadProgress !== null && (
+              <View style={{ paddingHorizontal: 14, marginBottom: 6 }}>
+                <MobileTransferProgressBanner mode="upload" progress={uploadProgress} />
+              </View>
+            )}
+
             {/* Realtime Typing Indicator Bar */}
             {typingUsers.length > 0 && (
               <View
@@ -3744,7 +3809,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     </View>
                     {preview.thumbnailUrl && composerReplyAttachment.url ? (
                       <RNImage
-                        source={{ uri: composerReplyAttachment.url }}
+                        source={{ uri: parseMomentPhotos(composerReplyAttachment.url).mainUrl }}
                         style={{ width: 24, height: 24, borderRadius: 5, marginRight: 5 }}
                       />
                     ) : preview.kind === 'location' ? (
@@ -4210,11 +4275,20 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       </View>
                     ) : (
                       <View style={{ marginTop: previewText ? 6 : 0 }}>
-                        <RNImage
-                          source={actionAttachment.url ? { uri: actionAttachment.url } : undefined}
-                          style={{ width: 220, height: 160, borderRadius: 12 }}
-                          resizeMode="cover"
-                        />
+                        {actionAttachment.url && isMomentVideoUrl(activeActionMessage.fileUrl) ? (
+                          <MomentVideoPlayer
+                            uri={parseMomentPhotos(actionAttachment.url).mainUrl}
+                            style={{ width: 220, height: 160, borderRadius: 12 }}
+                            surfaceType="textureView"
+                            firstFrameOnly
+                          />
+                        ) : (
+                          <RNImage
+                            source={actionAttachment.url ? { uri: parseMomentPhotos(actionAttachment.url).mainUrl } : undefined}
+                            style={{ width: 220, height: 160, borderRadius: 12 }}
+                            resizeMode="cover"
+                          />
+                        )}
                       </View>
                     )
                   )}
@@ -4484,6 +4558,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             ) : undefined}
           >
             {!isFile && previewFileError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{previewFileError}</Text>}
+            {downloadProgress !== null && (
+              <View style={{ width: '100%', paddingHorizontal: 16, marginTop: 12 }}>
+                <MobileTransferProgressBanner mode="download" progress={downloadProgress} overlayDark />
+              </View>
+            )}
           </MobileMediaPreview>
         );
       })()}

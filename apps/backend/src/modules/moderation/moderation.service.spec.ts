@@ -59,30 +59,30 @@ describe('ModerationService', () => {
     await expect(service.preview('u1', { kind: 'CIRCLE', circleId: 'c1', targetId: 'c1' })).rejects.toThrow(NotFoundException);
 
     // CIRCLE mismatch
-    db.circleMember.findFirst.mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', handle: 'alpha', avatarUrl: 'a.png' } });
+    db.circleMember.findFirst.mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', avatarUrl: 'a.png' } });
     await expect(service.preview('u1', { kind: 'CIRCLE', circleId: 'c1', targetId: 'c2' })).rejects.toThrow(NotFoundException);
 
     // CIRCLE valid
-    db.circleMember.findFirst.mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', handle: 'alpha', avatarUrl: 'a.png' } });
+    db.circleMember.findFirst.mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', avatarUrl: 'a.png' } });
     const circlePrev = await service.preview('u1', { kind: 'CIRCLE', circleId: 'c1', targetId: 'c1' });
     expect(circlePrev.snapshot.mediaUrl).toBe('https://cdn.example.com/a.png');
     expect(circlePrev.fingerprint).toHaveLength(64);
 
     // USER self-report rejected
     db.circleMember.findFirst
-      .mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', handle: 'alpha', avatarUrl: null } })
+      .mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', avatarUrl: null } })
       .mockResolvedValueOnce({ nickname: 'Self', user: { profile: { displayName: 'Self', handle: 'self', avatarUrl: null } } });
     await expect(service.preview('u1', { kind: 'USER', circleId: 'c1', targetId: 'u1' })).rejects.toThrow(NotFoundException);
 
     // USER valid
     db.circleMember.findFirst
-      .mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', handle: 'alpha', avatarUrl: null } })
+      .mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', avatarUrl: null } })
       .mockResolvedValueOnce({ nickname: 'Bob', user: { profile: { displayName: 'Bobby', handle: 'bob', avatarUrl: 'b.png' } } });
     const userPrev = await service.preview('u1', { kind: 'USER', circleId: 'c1', targetId: 'u2' });
     expect(userPrev.snapshot.content).toBe('Bob');
 
     // MOMENT valid
-    db.circleMember.findFirst.mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', handle: 'alpha', avatarUrl: null } });
+    db.circleMember.findFirst.mockResolvedValueOnce({ clearedChatAt: null, circle: { name: 'Alpha', avatarUrl: null } });
     db.moment.findFirst.mockResolvedValueOnce({
       id: 'm1', caption: 'Hi', photoUrl: 'm.jpg', mediaType: 'IMAGE', authorId: 'u2', createdAt: new Date('2026-12-01T00:00:00Z'),
     });
@@ -90,7 +90,7 @@ describe('ModerationService', () => {
     expect(momentPrev.snapshot.id).toBe('m1');
 
     // MESSAGE valid with nearby and structured message masking
-    db.circleMember.findFirst.mockResolvedValueOnce({ clearedChatAt: new Date('2026-11-01T00:00:00Z'), circle: { name: 'Alpha', handle: 'alpha', avatarUrl: null } });
+    db.circleMember.findFirst.mockResolvedValueOnce({ clearedChatAt: new Date('2026-11-01T00:00:00Z'), circle: { name: 'Alpha', avatarUrl: null } });
     const sentAt = new Date('2026-12-01T10:00:00Z');
     db.message.findFirst.mockResolvedValueOnce({
       id: 'msg2', content: 'Bad words', fileUrl: null, fileName: null, sentAt, sender: { userId: 'u2' }, channelId: 'ch1',
@@ -105,7 +105,7 @@ describe('ModerationService', () => {
   });
 
   it('submits reports, validates fingerprint/context, and retries serialization conflicts', async () => {
-    const baseMember = { clearedChatAt: null, circle: { name: 'Alpha', handle: 'alpha', avatarUrl: null } };
+    const baseMember = { clearedChatAt: null, circle: { name: 'Alpha', avatarUrl: null } };
     db.circleMember.findFirst.mockResolvedValue(baseMember);
     db.moment.findFirst.mockResolvedValue({
       id: 'm1', caption: 'Hi', photoUrl: 'm.jpg', mediaType: 'IMAGE', authorId: 'u2', createdAt: new Date('2026-12-01T00:00:00Z'),

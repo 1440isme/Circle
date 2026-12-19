@@ -154,23 +154,44 @@ export function useUploadMedia() {
             const { uploadUrl, publicUrl, key, method, headers } = presignedData.data;
 
             if (method === 'PUT' && uploadUrl) {
-              const putRes = await fetch(uploadUrl, {
-                method: 'PUT',
-                headers: {
-                  'Content-Type': contentType,
-                  ...(headers || {}),
-                },
-                body: uploadFile,
+              const putOk = await new Promise<boolean>((resolve) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open('PUT', uploadUrl);
+                xhr.setRequestHeader('Content-Type', contentType);
+                if (headers) {
+                  for (const [k, v] of Object.entries(headers)) {
+                    if (k.toLowerCase() !== 'content-type') {
+                      xhr.setRequestHeader(k, v);
+                    }
+                  }
+                }
+                xhr.upload.onprogress = (evt) => {
+                  if (evt.lengthComputable && evt.total > 0) {
+                    const pct = Math.min(98, Math.max(15, Math.round(15 + (evt.loaded / evt.total) * 80)));
+                    setProgress(pct);
+                    onProgress?.(pct);
+                  }
+                };
+                xhr.onload = () => {
+                  if (xhr.status >= 200 && xhr.status < 300) {
+                    resolve(true);
+                  } else {
+                    console.warn(
+                      `[useUploadMedia] Presigned PUT failed (${xhr.status}), falling back to base64 upload`,
+                    );
+                    resolve(false);
+                  }
+                };
+                xhr.onerror = () => resolve(false);
+                xhr.ontimeout = () => resolve(false);
+                xhr.send(uploadFile);
               });
 
-              if (putRes.ok) {
+              if (putOk) {
                 setProgress(100);
                 onProgress?.(100);
                 return { publicUrl, key, savingsPercent };
               }
-              console.warn(
-                `[useUploadMedia] Presigned PUT failed (${putRes.status}), falling back to base64 upload`,
-              );
             } else {
               presignedFallbackUrl = uploadUrl;
               presignedFallbackKey = key;

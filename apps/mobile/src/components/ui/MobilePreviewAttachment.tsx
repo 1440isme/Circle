@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
+import { createDownloadResumable } from 'expo-file-system/legacy';
 import { fetch } from 'expo/fetch';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
@@ -10,6 +11,8 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
 import { Text } from './UserTypography';
+import { MobileTransferProgressBanner } from './MobileTransferProgressBanner';
+import { useRegisterOverlayPortal } from '../../contexts/MobileSheetPortalContext';
 
 const MAX_TEXT_BYTES = 256 * 1024;
 type PreviewKind = 'image' | 'text' | 'playback' | 'document';
@@ -127,62 +130,122 @@ export function MobilePreviewAttachment({ uri, name }: { uri: string; name: stri
   );
 }
 
-async function withDownloadedAttachment(uri: string, name: string, consume: (localUri: string) => Promise<void>) {
+async function withDownloadedAttachment(
+  uri: string,
+  name: string,
+  consume: (localUri: string) => Promise<void>,
+  onProgress?: (progress: number) => void,
+) {
   const filename = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '');
   const directory = new Directory(Paths.cache, 'circle-preview', `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   directory.create({ intermediates: true });
   try {
-    const localFile = await File.downloadFileAsync(uri, new File(directory, filename || 'attachment'));
-    await consume(localFile.uri);
+    const targetFile = new File(directory, filename || 'attachment');
+    if (onProgress) {
+      onProgress(0);
+      const resumable = createDownloadResumable(uri, targetFile.uri, {}, (downloadProgress) => {
+        const expected = downloadProgress.totalBytesExpectedToWrite;
+        if (expected > 0) {
+          onProgress(Math.min(1, Math.max(0, downloadProgress.totalBytesWritten / expected)));
+        }
+      });
+      const result = await resumable.downloadAsync();
+      if (!result?.uri) {
+        throw new Error('Download failed');
+      }
+      onProgress(1);
+      await consume(result.uri);
+    } else {
+      const localFile = await File.downloadFileAsync(uri, targetFile);
+      await consume(localFile.uri);
+    }
   } finally {
     if (directory.exists) directory.delete();
   }
 }
 
-export async function savePreviewFile(uri: string, name: string) {
+export async function savePreviewFile(
+  uri: string,
+  name: string,
+  onProgress?: (progress: number) => void,
+) {
   if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing unavailable');
-  await withDownloadedAttachment(uri, name, (localUri) => Sharing.shareAsync(localUri));
+  await withDownloadedAttachment(uri, name, (localUri) => Sharing.shareAsync(localUri), onProgress);
 }
 
 export async function savePreviewPhotos<T extends { uri: string; name: string }>(
   photos: T[],
   onSaved?: (photo: T) => void,
+  onProgress?: (progress: number, index: number, total: number) => void,
 ) {
   const permission = await MediaLibrary.requestPermissionsAsync(true);
   if (!permission.granted) return false;
 
-  for (const photo of photos) {
-    await withDownloadedAttachment(photo.uri, photo.name, async (localUri) => {
-      await MediaLibrary.Asset.create(localUri);
-    });
+  const total = photos.length;
+  for (let idx = 0; idx < total; idx++) {
+    const photo = photos[idx];
+    await withDownloadedAttachment(
+      photo.uri,
+      photo.name,
+      async (localUri) => {
+        await MediaLibrary.Asset.create(localUri);
+      },
+      onProgress
+        ? (itemProgress) => {
+            const overall = (idx + itemProgress) / Math.max(1, total);
+            onProgress(overall, idx, total);
+          }
+        : undefined,
+    );
     onSaved?.(photo);
   }
 
   return true;
 }
 
-export function MobilePreviewSave({ uri, name, photo = false }: { uri: string; name: string; photo?: boolean }) {
+export function MobilePreviewSave({
+  uri,
+  name,
+  photo = false,
+}: {
+  uri: string;
+  name: string;
+  photo?: boolean;
+}) {
   const t = useLanguageStore((state) => state.t);
   const [sharing, setSharing] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
 
+  useRegisterOverlayPortal(
+    sharing && downloadProgress !== null,
+    <View pointerEvents="none" style={styles.progressFloatingHost}>
+      <MobileTransferProgressBanner
+        mode="download"
+        progress={downloadProgress ?? 0}
+        overlayDark
+      />
+    </View>,
+  );
 
   async function saveFile() {
     if (sharing) return;
     setSharing(true);
+    setDownloadProgress(0);
     try {
       if (photo) {
-        if (!(await savePreviewPhotos([{ uri, name }]))) {
+        if (!(await savePreviewPhotos([{ uri, name }], undefined, (progress) => setDownloadProgress(progress)))) {
           Alert.alert(t.collab.permissionDenied);
           return;
         }
         Alert.alert(t.chat.downloadImageSuccess);
       } else {
-        await savePreviewFile(uri, name);
+        await savePreviewFile(uri, name, (progress) => setDownloadProgress(progress));
       }
     } catch {
       Alert.alert(t.chat.fileLoadError);
     } finally {
       setSharing(false);
+      setDownloadProgress(null);
     }
   }
 
@@ -210,4 +273,11 @@ const styles = StyleSheet.create({
   textPreview: { flexGrow: 0, flexShrink: 1 },
   save: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: CircleColors.dark.elevated },
   action: { minHeight: 48, paddingHorizontal: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  progressFloatingHost: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    bottom: 92,
+    zIndex: 90,
+  },
 });

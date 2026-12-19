@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -33,21 +33,18 @@ export function CircleSwitcherModal() {
   const setCreateModalVisible = useCircleStore((state) => state.setCreateModalVisible);
   const setJoinModalVisible = useCircleStore((state) => state.setJoinModalVisible);
   const activeCircleId = useCircleStore((state) => state.activeCircleId);
-  const pendingAction = useRef<(() => void) | null>(null);
   const { data: circles = [], isLoading, isError, refetch } = useMyCirclesQuery();
 
-  useEffect(() => {
-    if (!visible && pendingAction.current) {
-      const action = pendingAction.current;
-      pendingAction.current = null;
-      const timer = setTimeout(action, 220);
-      return () => clearTimeout(timer);
-    }
-  }, [visible]);
-
-  const runAfterClose = (action: () => void) => {
-    pendingAction.current = action;
+  const handleOpenCreate = () => {
+    triggerSelectionHaptic();
     setVisible(false);
+    setCreateModalVisible(true);
+  };
+
+  const handleOpenJoin = () => {
+    triggerSelectionHaptic();
+    setVisible(false);
+    setJoinModalVisible(true);
   };
 
   const handleSelectCircle = (circle: CircleListItem) => {
@@ -66,7 +63,7 @@ export function CircleSwitcherModal() {
     <MobileUtilitySheetModal
       visible={visible}
       onClose={() => setVisible(false)}
-      heightPreset="auto"
+      heightPreset="full"
       hideNavBar
       scrollable={false}
     >
@@ -75,6 +72,7 @@ export function CircleSwitcherModal() {
         style={[
           styles.sheet,
           {
+            flex: 1,
             backgroundColor: colors.sheetBg,
             paddingBottom: Math.max(insets.bottom, 16),
           },
@@ -154,7 +152,7 @@ export function CircleSwitcherModal() {
             <TouchableOpacity
               activeOpacity={0.75}
               accessibilityRole="button"
-              onPress={() => runAfterClose(() => setCreateModalVisible(true))}
+              onPress={handleOpenCreate}
               style={styles.actionRow}
             >
               <Plus size={18} color={colors.primary} />
@@ -164,7 +162,7 @@ export function CircleSwitcherModal() {
             <TouchableOpacity
               activeOpacity={0.75}
               accessibilityRole="button"
-              onPress={() => runAfterClose(() => setJoinModalVisible(true))}
+              onPress={handleOpenJoin}
               style={styles.actionRow}
             >
               <KeyRound size={18} color={colors.text} />
