@@ -207,4 +207,37 @@ describe('CalendarReminderService', () => {
     );
     expect(notifications.publishNotification).toHaveBeenCalledTimes(1);
   });
+
+  it('delivers both explicit reminderTime and startTime milestones for due REMINDER events', async () => {
+    const now = new Date('2027-05-10T03:05:00.000Z');
+    const remindAt = new Date('2027-05-10T02:50:00.000Z');
+    const startAt = new Date('2027-05-10T03:00:00.000Z');
+    prisma.calendarEvent.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          id: 'rem-both',
+          startTime: startAt,
+          reminderTime: remindAt,
+          circle: { members: [{ userId: 'u1' }] },
+        },
+      ])
+      .mockResolvedValueOnce([]);
+
+    prisma.calendarEvent.findFirst
+      .mockResolvedValueOnce({ circleId: 'c1', startTime: startAt, circle: { name: 'Team' } })
+      .mockResolvedValueOnce({ circleId: 'c1', startTime: startAt, circle: { name: 'Team' } });
+    prisma.calendarReminderDelivery.createMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 1 });
+    prisma.circleMember.findUnique
+      .mockResolvedValueOnce({ mutedUntil: null, status: MemberStatus.ACTIVE })
+      .mockResolvedValueOnce({ mutedUntil: null, status: MemberStatus.ACTIVE });
+    prisma.notification.create
+      .mockResolvedValueOnce({ id: 'n-rem-1', userId: 'u1' })
+      .mockResolvedValueOnce({ id: 'n-rem-2', userId: 'u1' });
+
+    await service.sendDueReminders(now);
+    expect(notifications.publishNotification).toHaveBeenCalledTimes(2);
+  });
 });

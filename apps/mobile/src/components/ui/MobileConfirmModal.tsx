@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Modal,
   View,
   TouchableOpacity,
   StyleSheet,
@@ -16,7 +15,7 @@ import { useLanguageStore } from '../../stores/language.store';
 import { Button } from '../common/Button';
 import { MobileIconButton } from '../common/MobileIconButton';
 import { webUserRadius } from './control-styles';
-import { useMobileSheetPortal, useRegisterOverlayPortal } from '../../contexts/MobileSheetPortalContext';
+import { MobilePortalModalHost } from '../../contexts/MobileSheetPortalContext';
 
 export interface MobileConfirmModalProps {
   visible: boolean;
@@ -56,7 +55,7 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
 
   const handleConfirmPress = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    onConfirm();
+    void onConfirm();
   };
 
   const overlayContent = visible ? (
@@ -133,22 +132,13 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
     </View>
   ) : null;
 
-  const activePortal = useMobileSheetPortal();
-  const shouldPortal = Boolean(visible && activePortal?.isInsideModal);
-  const portal = useRegisterOverlayPortal(shouldPortal, overlayContent, isLoading ? undefined : onClose);
-
-  if (!visible) return null;
-  if (shouldPortal && portal?.isInsideModal) return null;
-
   return (
-    <Modal
+    <MobilePortalModalHost
       visible={visible}
-      transparent
-      animationType="fade"
       onRequestClose={isLoading ? undefined : onClose}
     >
       {overlayContent}
-    </Modal>
+    </MobilePortalModalHost>
   );
 };
 

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, View, type ViewProps } from 'react-native';
+import { BackHandler, Modal, StyleSheet, View, type ViewProps } from 'react-native';
 
 type PortalNode = ViewProps['children'];
 
@@ -174,6 +174,38 @@ export function useRegisterOverlayPortal(
   }, [key, portal]);
 
   return portal;
+}
+
+/**
+ * Renders overlay content either via the enclosing MobileOverlayHost portal (when nested inside a Modal)
+ * or inside a standalone transparent fade Modal.
+ */
+export function MobilePortalModalHost({
+  visible,
+  onRequestClose,
+  children,
+}: {
+  visible: boolean;
+  onRequestClose?: () => void;
+  children: PortalNode;
+}) {
+  const activePortal = useMobileSheetPortal();
+  const shouldPortal = Boolean(visible && activePortal?.isInsideModal);
+  const portal = useRegisterOverlayPortal(shouldPortal, visible ? children : null, onRequestClose);
+
+  if (!visible) return null;
+  if (shouldPortal && portal?.isInsideModal) return null;
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onRequestClose}
+    >
+      {children}
+    </Modal>
+  );
 }
 
 const styles = StyleSheet.create({

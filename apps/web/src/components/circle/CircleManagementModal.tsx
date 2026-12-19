@@ -601,6 +601,37 @@ export const CircleManagementModal: React.FC = () => {
     } catch {}
   };
 
+  const applyNotificationPrefs = (
+    targetCircleId: string,
+    data: CircleNotificationSettings,
+    resetDurationWhenUnmuted: boolean,
+  ) => {
+    const duration = getActiveCircleMute(data.mutedUntil);
+    setIsChatMuted(Boolean(duration));
+    if (duration || resetDurationWhenUnmuted) {
+      setMuteDuration(duration ?? '8h');
+    }
+    setMessageNotificationLevel(
+      data.notificationLevel === 'MENTIONS'
+        ? 'mentions'
+        : data.notificationLevel === 'NONE'
+        ? 'none'
+        : 'all',
+    );
+    const nextCallsMuted = Boolean(data.muteCalls);
+    setIsCallsMuted(nextCallsMuted);
+    try {
+      localStorage.setItem(`circle_${targetCircleId}_calls_muted`, String(nextCallsMuted));
+    } catch {}
+    if (data.showTypingIndicator !== undefined) {
+      const nextTyping = Boolean(data.showTypingIndicator);
+      setShowTypingIndicator(nextTyping);
+      try {
+        localStorage.setItem(`circle_${targetCircleId}_typing_indicator`, String(nextTyping));
+      } catch {}
+    }
+  };
+
   useEffect(() => {
     if (!isManageModalOpen || !circleId) return;
     let active = true;
@@ -608,22 +639,7 @@ export const CircleManagementModal: React.FC = () => {
     apiRequest<CircleNotificationSettings>(`/notifications/circles/${circleId}/settings`)
       .then(({ data }) => {
         if (!active || !data) return;
-        const duration = getActiveCircleMute(data.mutedUntil);
-        setIsChatMuted(Boolean(duration));
-        setMuteDuration(duration ?? '8h');
-        setMessageNotificationLevel(data.notificationLevel === 'MENTIONS' ? 'mentions' : data.notificationLevel === 'NONE' ? 'none' : 'all');
-        const nextCallsMuted = Boolean(data.muteCalls);
-        setIsCallsMuted(nextCallsMuted);
-        try {
-          localStorage.setItem(`circle_${circleId}_calls_muted`, String(nextCallsMuted));
-        } catch {}
-        if (data.showTypingIndicator !== undefined) {
-          const nextTyping = Boolean(data.showTypingIndicator);
-          setShowTypingIndicator(nextTyping);
-          try {
-            localStorage.setItem(`circle_${circleId}_typing_indicator`, String(nextTyping));
-          } catch {}
-        }
+        applyNotificationPrefs(circleId, data, true);
       })
       .catch(() => { if (active) setErrorMessage(t.notificationsCenter.settingsError); })
       .finally(() => { if (active) setNotificationBusy(false); });
@@ -639,22 +655,7 @@ export const CircleManagementModal: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify(input),
       });
-      const duration = getActiveCircleMute(data.mutedUntil);
-      setIsChatMuted(Boolean(duration));
-      if (duration) setMuteDuration(duration);
-      setMessageNotificationLevel(data.notificationLevel === 'MENTIONS' ? 'mentions' : data.notificationLevel === 'NONE' ? 'none' : 'all');
-      const nextCallsMuted = Boolean(data.muteCalls);
-      setIsCallsMuted(nextCallsMuted);
-      try {
-        localStorage.setItem(`circle_${circleId}_calls_muted`, String(nextCallsMuted));
-      } catch {}
-      if (data.showTypingIndicator !== undefined) {
-        const nextTyping = Boolean(data.showTypingIndicator);
-        setShowTypingIndicator(nextTyping);
-        try {
-          localStorage.setItem(`circle_${circleId}_typing_indicator`, String(nextTyping));
-        } catch {}
-      }
+      applyNotificationPrefs(circleId, data, false);
       queryClient.setQueryData(['notifications', 'circle-settings', circleId], data);
       return true;
     } catch {

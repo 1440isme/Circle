@@ -366,6 +366,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
       {/* Download Progress & Warning Notice */}
       {isDownloading && (
         <div
+          role="presentation"
           className={`w-full ${contentMaxWidthClass} mb-2.5 z-10`}
           style={contentStyle}
           onClick={(e) => e.stopPropagation()}

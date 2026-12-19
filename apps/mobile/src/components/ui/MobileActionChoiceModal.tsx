@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Modal,
   View,
   TouchableOpacity,
   StyleSheet,
@@ -13,7 +12,7 @@ import { X, AlertTriangle } from 'lucide-react-native';
 
 import { mobileIconButtonStyle, mobileIconHitSlop, mobileControlStyles, webUserRadius } from './control-styles';
 import { useLanguageStore } from '../../stores/language.store';
-import { useMobileSheetPortal, useRegisterOverlayPortal } from '../../contexts/MobileSheetPortalContext';
+import { MobilePortalModalHost } from '../../contexts/MobileSheetPortalContext';
 
 export interface MobileActionChoiceOption {
   id: string;
@@ -277,22 +276,13 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
       </View>
   ) : null;
 
-  const activePortal = useMobileSheetPortal();
-  const shouldPortal = Boolean(visible && activePortal?.isInsideModal);
-  const portal = useRegisterOverlayPortal(shouldPortal, overlayContent, isLoading ? undefined : onClose);
-
-  if (!visible) return null;
-  if (shouldPortal && portal?.isInsideModal) return null;
-
   return (
-    <Modal
+    <MobilePortalModalHost
       visible={visible}
-      transparent
-      animationType="fade"
       onRequestClose={isLoading ? undefined : onClose}
     >
       {overlayContent}
-    </Modal>
+    </MobilePortalModalHost>
   );
 };
 
