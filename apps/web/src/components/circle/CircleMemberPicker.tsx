@@ -246,6 +246,7 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
       </div>
 
       {/* Dynamic Results / Recent Searches Container */}
+      {(friendSearch.trim().length > 0 || availableRecentUsers.length > 0) && (
       <div className="max-h-44 overflow-y-auto rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/40 dark:bg-circle-dark-canvas/40 p-1.5 space-y-1">
         {friendSearch.trim().length > 0 ? (
           isSearching ? (
@@ -358,13 +359,9 @@ export const CircleMemberPicker: React.FC<CircleMemberPickerProps> = ({
               );
             })}
           </div>
-        ) : (
-          <div className="p-5 text-center text-xs text-circle-slate dark:text-circle-dark-muted flex flex-col items-center justify-center gap-1.5">
-            <Search className="h-4 w-4 opacity-40 text-circle-slate dark:text-circle-dark-muted" />
-            <span>{t.circle.searchPrompt}</span>
-          </div>
-        )}
+        ) : null}
       </div>
+      )}
     </div>
   );
 };

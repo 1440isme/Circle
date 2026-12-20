@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   MessageSquare,
   Image as ImageIcon,
@@ -28,6 +28,7 @@ import { TOOLS_KEYS } from '../../hooks/use-circle-tools';
 import { CHAT_KEYS } from '../../hooks/use-chat-queries';
 import { MOMENT_KEYS } from '../../hooks/use-moment-queries';
 import { createMomentApi, buildCircleInviteLink } from '@circle/shared';
+import type { HomeSummaryResponse } from '@circle/types';
 import { apiRequest } from '../../lib/api';
 import { Avatar } from '../ui/Avatar';
 
@@ -62,7 +63,7 @@ const NavItem: React.FC<NavItemProps> = ({ icon, label, count, active, onClick, 
           active ? 'bg-circle-primary text-circle-charcoal' : 'bg-circle-canvas dark:bg-circle-dark-elevated text-circle-slate dark:text-circle-dark-muted'
         }`}
       >
-        {count}
+        {count > 99 ? '99+' : count}
       </span>
     )}
   </button>
@@ -87,6 +88,45 @@ export const Sidebar: React.FC = () => {
   const setMobileDrawerOpen = useCircleStore((s) => s.setMobileDrawerOpen);
 
   const { data: circles = [], isLoading } = useMyCirclesQuery();
+  const { data: homeSummary } = useQuery({
+    queryKey: ['home-summary'],
+    queryFn: async () => (await apiRequest<HomeSummaryResponse>('/circles/home-summary')).data,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+  const activeCircleSummary = homeSummary?.circles?.find((c) => c.circleId === activeCircle?.id);
+  const rawChatUnread = activeCircleSummary?.unreadChatCount ?? 0;
+  const rawMomentUnread = activeCircleSummary?.unreadMomentCount ?? 0;
+  const unreadChatCount = pathname === '/chat' ? 0 : rawChatUnread;
+  const unreadMomentCount = pathname === '/moments' ? 0 : rawMomentUnread;
+
+  useEffect(() => {
+    const circleId = activeCircle?.id;
+    if (!circleId) return;
+    const scope = pathname === '/chat' ? 'chat' : pathname === '/moments' ? 'moments' : null;
+    if (!scope) return;
+    const currentCount = scope === 'chat' ? rawChatUnread : rawMomentUnread;
+    if (currentCount <= 0) return;
+
+    queryClient.setQueryData<HomeSummaryResponse>(['home-summary'], (prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        circles: prev.circles.map((c) =>
+          c.circleId === circleId
+            ? scope === 'chat'
+              ? { ...c, unreadChatCount: 0 }
+              : { ...c, unreadMomentCount: 0 }
+            : c,
+        ),
+      };
+    });
+    void apiRequest(`/circles/${circleId}/mark-seen`, {
+      method: 'POST',
+      body: JSON.stringify({ scope }),
+    }).catch(() => {});
+  }, [activeCircle?.id, pathname, queryClient, rawChatUnread, rawMomentUnread]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -132,12 +172,12 @@ export const Sidebar: React.FC = () => {
               queryKey: CHAT_KEYS.messages(firstChannelId),
               queryFn: async () => (await apiRequest(`/channels/${firstChannelId}/messages?limit=50`)).data,
               initialPageParam: null as string | null,
-              staleTime: 30 * 1000,
+              staleTime: 5 * 60 * 1000,
             });
             void queryClient.prefetchQuery({
               queryKey: CHAT_KEYS.pins(firstChannelId),
               queryFn: async () => (await apiRequest(`/channels/${firstChannelId}/pins`)).data,
-              staleTime: 60 * 1000,
+              staleTime: 5 * 60 * 1000,
             });
           }
           break;
@@ -147,14 +187,14 @@ export const Sidebar: React.FC = () => {
             queryKey: MOMENT_KEYS.circle(circleId),
             queryFn: async () => createMomentApi(apiRequest).circle(circleId),
             initialPageParam: undefined as string | undefined,
-            staleTime: 30 * 1000,
+            staleTime: 5 * 60 * 1000,
           });
           break;
         case 'albums':
           void queryClient.prefetchQuery({
             queryKey: TOOLS_KEYS.albums(circleId),
             queryFn: async () => (await apiRequest(`/circles/${circleId}/albums`)).data,
-            staleTime: 60 * 1000,
+            staleTime: 5 * 60 * 1000,
           });
           break;
         case 'calendar': {
@@ -165,12 +205,12 @@ export const Sidebar: React.FC = () => {
             queryKey: TOOLS_KEYS.calendar(circleId, month, year),
             queryFn: async () =>
               (await apiRequest(`/circles/${circleId}/calendar-events?month=${month}&year=${year}`)).data,
-            staleTime: 60 * 1000,
+            staleTime: 5 * 60 * 1000,
           });
           void queryClient.prefetchQuery({
             queryKey: TOOLS_KEYS.upcomingCalendar(circleId),
             queryFn: async () => (await apiRequest(`/circles/${circleId}/calendar-events/upcoming`)).data,
-            staleTime: 60 * 1000,
+            staleTime: 5 * 60 * 1000,
           });
           break;
         }
@@ -178,21 +218,21 @@ export const Sidebar: React.FC = () => {
           void queryClient.prefetchQuery({
             queryKey: TOOLS_KEYS.planningSheets(circleId),
             queryFn: async () => (await apiRequest(`/circles/${circleId}/planning-sheets`)).data,
-            staleTime: 60 * 1000,
+            staleTime: 5 * 60 * 1000,
           });
           break;
         case 'location':
           void queryClient.prefetchQuery({
             queryKey: TOOLS_KEYS.liveLocations(circleId),
             queryFn: async () => (await apiRequest(`/circles/${circleId}/live-locations`)).data,
-            staleTime: 30 * 1000,
+            staleTime: 60 * 1000,
           });
           break;
         case 'polls':
           void queryClient.prefetchQuery({
             queryKey: TOOLS_KEYS.polls(circleId),
             queryFn: async () => (await apiRequest(`/circles/${circleId}/polls`)).data,
-            staleTime: 60 * 1000,
+            staleTime: 5 * 60 * 1000,
           });
           break;
         case 'anonymous':
@@ -200,7 +240,7 @@ export const Sidebar: React.FC = () => {
             queryKey: TOOLS_KEYS.anonymous(circleId),
             queryFn: async () => (await apiRequest(`/circles/${circleId}/anonymous-posts/page`)).data,
             initialPageParam: '',
-            staleTime: 60 * 1000,
+            staleTime: 5 * 60 * 1000,
           });
           break;
         default:
@@ -241,6 +281,15 @@ export const Sidebar: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isMobileDrawerOpen, setMobileDrawerOpen]);
+
+  useEffect(() => {
+    if (!activeCircle?.id) return;
+    const routes = ['/chat', '/moments', '/albums', '/calendar', '/planning', '/location', '/polls', '/anonymous'];
+    const timer = setTimeout(() => {
+      routes.forEach((route) => router.prefetch(route));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [activeCircle?.id, router]);
 
   useEffect(() => {
     if (!isDropdownOpen) return;
@@ -433,6 +482,7 @@ export const Sidebar: React.FC = () => {
             <NavItem
               icon={<MessageSquare className="h-4 w-4" />}
               label={t.chat.title}
+              count={unreadChatCount > 0 ? unreadChatCount : undefined}
               active={pathname === '/chat' || (pathname === '/' && activeCircleView === 'chat')}
               onPrefetch={() => prefetchToolView('chat')}
               onClick={() => {
@@ -446,6 +496,7 @@ export const Sidebar: React.FC = () => {
             <NavItem
               icon={<Camera className="h-4 w-4" />}
               label={t.moments.momentWidgetTitle}
+              count={unreadMomentCount > 0 ? unreadMomentCount : undefined}
               active={pathname === '/moments'}
               onPrefetch={() => prefetchToolView('moments')}
               onClick={() => navigateTo('moments')}

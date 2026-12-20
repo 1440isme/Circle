@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import {
+  Activity,
   Plus,
   Bell,
   Calendar,
@@ -519,7 +520,11 @@ export default function HomeScreen() {
           >
             <Bell size={17} color={colors.text} />
             {unreadCount > 0 && (
-              <View style={[styles.headerCoralDot, { backgroundColor: colors.coral }]} />
+              <View style={[styles.headerUnreadBadge, { backgroundColor: colors.coral }]}>
+                <Text style={styles.headerUnreadBadgeText}>
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </Text>
+              </View>
             )}
           </TouchableOpacity>
         </View>
@@ -542,7 +547,7 @@ export default function HomeScreen() {
         <View style={styles.openActivitiesSection}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionTitleWithIcon}>
-              <Sparkles size={15} color={colors.text} />
+              <Activity size={15} color={colors.text} />
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
                 {t.home.activeActivitiesTitle}
               </Text>
@@ -1220,13 +1225,22 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 2,
   },
-  headerCoralDot: {
+  headerUnreadBadge: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerUnreadBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+    lineHeight: 12,
   },
   scrollContent: {
     paddingHorizontal: 16,

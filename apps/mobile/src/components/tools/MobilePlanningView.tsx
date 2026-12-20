@@ -1243,7 +1243,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
               {isCreatingTripFund ? (
                 <ActivityIndicator size="small" color={colors.onPrimary} />
               ) : (
-                <Wallet size={14} color={colors.onPrimary} />
+                <Wallet size={15} strokeWidth={2.2} color={colors.onPrimary} />
               )}
               <Text style={{ color: colors.onPrimary, fontSize: 11, fontWeight: '700' }}>
                 {t.collab.createTripFund}

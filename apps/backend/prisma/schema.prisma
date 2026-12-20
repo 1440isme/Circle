@@ -279,6 +279,8 @@ model CircleMember {
   muteCalls           Boolean      @default(false)
   showTypingIndicator Boolean      @default(true)
   clearedChatAt       DateTime?
+  lastReadChatAt      DateTime?
+  lastViewedMomentsAt DateTime?
   joinedAt          DateTime     @default(now())
   leftAt            DateTime?
   removedAt         DateTime?

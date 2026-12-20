@@ -1186,14 +1186,68 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
         memberCount: 5,
         maxMembers: 20,
         isPrivate: true,
+        isFull: false,
       });
       expect(Object.keys(res.data).sort()).toEqual([
         'avatarUrl',
+        'isFull',
         'isPrivate',
         'maxMembers',
         'memberCount',
         'name',
       ]);
+    });
+
+    it('returns membershipStatus ACTIVE and circleId for an existing member even when circle is full', async () => {
+      mockPrisma.circleInvite.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circle.findUnique.mockResolvedValueOnce({
+        id: 'circle-full',
+        name: 'Full Group',
+        avatarUrl: null,
+        isPrivate: true,
+        maxMembers: 5,
+        deletedAt: null,
+        _count: { members: 5 },
+      });
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce({ status: 'ACTIVE' });
+
+      const res = await service.getInvitePreview('FULL5555', 'vi', 'user-1');
+      expect(res.data).toEqual({
+        name: 'Full Group',
+        avatarUrl: null,
+        memberCount: 5,
+        maxMembers: 5,
+        isPrivate: true,
+        isFull: true,
+        membershipStatus: 'ACTIVE',
+        circleId: 'circle-full',
+      });
+    });
+
+    it('returns membershipStatus PENDING without circleId for a pending join request', async () => {
+      mockPrisma.circleInvite.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circle.findUnique.mockResolvedValueOnce({
+        id: 'circle-priv',
+        name: 'Private Group',
+        avatarUrl: null,
+        isPrivate: true,
+        maxMembers: 10,
+        deletedAt: null,
+        _count: { members: 3 },
+      });
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circleJoinRequest.findUnique.mockResolvedValueOnce({ status: 'PENDING' });
+
+      const res = await service.getInvitePreview('PRIV1234', 'vi', 'user-2');
+      expect(res.data).toEqual({
+        name: 'Private Group',
+        avatarUrl: null,
+        memberCount: 3,
+        maxMembers: 10,
+        isPrivate: true,
+        isFull: false,
+        membershipStatus: 'PENDING',
+      });
     });
 
     it('rejects invalid or deleted invite codes with NotFoundException', async () => {

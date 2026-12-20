@@ -111,8 +111,15 @@ function VerifyOtpContent() {
     try {
       await verifyMutation.mutateAsync({ email, otp: fullOtp });
       setSuccessMsg(t.auth.accountActivatedSuccess);
+      const requested = searchParams.get('redirect') ?? searchParams.get('next') ?? '';
+      const isSafeRedirect =
+        requested.startsWith('/') &&
+        !requested.startsWith('//') &&
+        !/[\\\u0000-\u001f\u007f]/.test(requested) &&
+        !/^\/admin(?:\/|$)/.test(requested);
+      const target = isSafeRedirect ? requested : '/';
       setTimeout(() => {
-        router.push('/');
+        router.push(target);
       }, 1200);
     } catch (err: any) {
       setApiError(err?.message || t.auth.otpExpiredOrInvalid);

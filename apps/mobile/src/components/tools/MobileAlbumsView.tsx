@@ -2716,9 +2716,19 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
                   style={[styles.hubMediaTile, { width: photoSize, height: photoSize, backgroundColor: colors.wash }]}
                 >
                   {isVideo ? (
-                    <View pointerEvents="none" style={styles.hubPlayIcon}>
-                      <Play size={22} color={colors.text} />
-                    </View>
+                    <>
+                      <MomentVideoPlayer
+                        uri={item.fileUrl.split('#')[0] || item.fileUrl}
+                        style={previewStyles.photoImage}
+                        surfaceType="textureView"
+                        firstFrameOnly
+                      />
+                      <View pointerEvents="none" style={styles.hubPlayIcon}>
+                        <View style={styles.hubPlayBadge}>
+                          <Play size={16} color={MOBILE_PALETTE.white} fill={MOBILE_PALETTE.white} />
+                        </View>
+                      </View>
+                    </>
                   ) : mediaHubExtension(item.fileName, item.fileUrl) === 'SVG' ? (
                     <SvgUri
                       uri={item.fileUrl}
@@ -3449,6 +3459,15 @@ const createStyles = (colors: any, isDark: boolean, photoSize: number) =>
     hubPageSpinner: { minHeight: 48, marginVertical: 4 },
     hubPageError: { alignItems: 'center', paddingTop: 8 },
     hubPlayIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+    hubPlayBadge: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingLeft: 2,
+    },
     hubStateAction: { minHeight: 48, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 16 },
     hubDivider: { height: StyleSheet.hairlineWidth },
     hubRow: { flexDirection: 'row', alignItems: 'center', minHeight: 64 },

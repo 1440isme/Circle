@@ -178,6 +178,10 @@ services:
       NODE_OPTIONS: "--max-old-space-size=384"
       CIRCLE_API_INTERNAL_URL: http://backend:4000/api/v1
       WEB_LOGIN_PROXY_SECRET: ${WEB_LOGIN_PROXY_SECRET:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      IOS_BUNDLE_ID: ${IOS_BUNDLE_ID:-com.circle.mobile}
+      ANDROID_PACKAGE_NAME: ${ANDROID_PACKAGE_NAME:-com.circle.mobile}
+      ANDROID_SHA256_CERT_FINGERPRINTS: ${ANDROID_SHA256_CERT_FINGERPRINTS:-}
     mem_limit: 512m
     logging: *default-logging
     healthcheck:

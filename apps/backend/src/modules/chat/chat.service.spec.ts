@@ -613,9 +613,14 @@ describe('ChatService — Module 4 Realtime Group Messaging', () => {
           skip: 1,
           cursor: { id: 'cursor-0' },
           where: expect.objectContaining({
+            type: MessageType.TEXT,
             NOT: expect.arrayContaining([
               { content: { startsWith: '[CALL_SUMMARY]:' } },
               { content: { startsWith: '[GROUP_POLL]:' } },
+              { content: { startsWith: '[LOCATION_PIN]:' } },
+              { content: { startsWith: '[PLANNING_SHEET]:' } },
+              { content: { startsWith: '[CALENDAR_EVENT]:' } },
+              { content: { startsWith: '[LIVE_WHEEL]:' } },
             ]),
           }),
         }),

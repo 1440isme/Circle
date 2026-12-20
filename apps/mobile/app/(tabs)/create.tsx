@@ -13,7 +13,7 @@ import {
   Camera,
   ChevronRight,
   KeyRound,
-  Sparkles,
+  PlusCircle,
   X,
 } from 'lucide-react-native';
 import { Text } from '../../src/components/ui/UserTypography';
@@ -137,7 +137,7 @@ export default function CreateScreen() {
               setCircleCreateModalVisible(true);
             }}
           >
-            <Sparkles size={20} color={colors.subtle} />
+            <PlusCircle size={20} color={colors.subtle} />
             <View style={styles.optionContent}>
               <Text style={[styles.optionTitle, { color: colors.text }]}>
                 {t.composer.newCircleTitle}

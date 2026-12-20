@@ -69,6 +69,7 @@ import { copyTextSafe } from '../../utils/clipboard';
 import { MobileConfirmModal } from '../ui/MobileConfirmModal';
 import { CircleMemberPicker } from './CircleMemberPicker';
 import { MobileOverlayHost } from '../../contexts/MobileSheetPortalContext';
+import { MobileCompactSheetModal } from '../common/MobileCompactSheetModal';
 import { MobileUtilityHeader, MobileUtilityFab } from '../common/MobileUtilityHeader';
 import {
   useCircleDetailQuery,
@@ -2479,111 +2480,36 @@ export function CircleManagementModal() {
           </MobileCenterPopupModal>
 
           {/* =========================================================================
-              SUBMODAL: ADD FRIENDS
+              SUBMODAL: ADD FRIENDS (Sliding Bottom Sheet via MobileCompactSheetModal)
              ========================================================================= */}
-          {isAddFriendsOpen && (
-            <Modal
-              transparent
-              animationType="slide"
-              visible={isAddFriendsOpen}
-              onRequestClose={() => setIsAddFriendsOpen(false)}
-            >
-              <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                style={styles.subModalOverlay}
-              >
-                <View
-                  style={[
-                    styles.addFriendsCard,
-                    {
-                      backgroundColor: glassTheme.colors.glassBgSheet,
-                      borderColor: glassTheme.colors.glassBorder,
-                      overflow: 'hidden',
-                    },
-                  ]}
-                >
-                  {isGlass ? (
-                    <BlurView
-                      intensity={glassTheme.blur.intensity}
-                      tint={glassTheme.blur.tint}
-                      style={StyleSheet.absoluteFill}
-                    />
-                  ) : null}
-                  <View style={styles.header}>
-                    <Text style={[styles.title, { color: colors.text }]}>
-                      {t.circle.addMembersTitle}
-                    </Text>
-                    <TouchableOpacity
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      onPress={() => {
-                        setSubModalError(null);
-                        setSelectedAddUsers([]);
-                        setIsAddFriendsOpen(false);
-                      }}
-                      style={mobileIconButtonStyle(colors)}
-                    >
-                      <X size={18} color={colors.subtle} />
-                    </TouchableOpacity>
-                  </View>
-
-                  {subModalError && (
-                    <View style={[styles.bannerBox, { backgroundColor: `${colors.danger}15`, borderColor: `${colors.danger}40`, marginBottom: 4 }]}>
-                      <AlertTriangle size={15} color={colors.danger} />
-                      <Text style={[styles.bannerText, { color: colors.danger }]}>{subModalError}</Text>
-                    </View>
-                  )}
-
-                  <ScrollView style={{ maxHeight: 360 }} keyboardShouldPersistTaps="handled">
-                    <CircleMemberPicker
-                      selectedUsers={selectedAddUsers}
-                      onChange={setSelectedAddUsers}
-                      excludeUserIds={members.map((m) => m.userId)}
-                      maxSelectable={Math.max(
-                        0,
-                        getEffectiveCircleCapacity(circle.maxMembers) - members.length,
-                      )}
-                      onLimitReached={() => setSubModalError(t.circle.circleFull)}
-                      isOpen={isAddFriendsOpen}
-                    />
-                  </ScrollView>
-
-                  <View style={styles.btnRow}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setSubModalError(null);
-                        setSelectedAddUsers([]);
-                        setIsAddFriendsOpen(false);
-                      }}
-                      style={[styles.actionBtn, { backgroundColor: colors.wash }]}
-                    >
-                      <Text style={[styles.actionBtnText, { color: colors.text }]}>{t.common.cancel}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={handleConfirmAddMembers}
-                      disabled={selectedAddUsers.length === 0 || addMembersMutation.isPending}
-                      style={[
-                        styles.actionBtn,
-                        {
-                          backgroundColor:
-                            selectedAddUsers.length > 0 && !addMembersMutation.isPending
-                              ? colors.primary
-                              : `${colors.primary}50`,
-                        },
-                      ]}
-                    >
-                      {addMembersMutation.isPending ? (
-                        <ActivityIndicator color={colors.onPrimary} size="small" />
-                      ) : (
-                        <Text style={[styles.actionBtnText, { color: colors.onPrimary }]}>
-                          {t.circle.addMembersSubmit} ({selectedAddUsers.length})
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </KeyboardAvoidingView>
-            </Modal>
-          )}
+          <MobileCompactSheetModal
+            visible={isAddFriendsOpen}
+            onClose={() => {
+              setSubModalError(null);
+              setSelectedAddUsers([]);
+              setIsAddFriendsOpen(false);
+            }}
+            title={t.circle.addMembersTitle}
+            errorMessage={subModalError}
+            primaryAction={{
+              label: `${t.circle.addMembersSubmit} (${selectedAddUsers.length})`,
+              onPress: handleConfirmAddMembers,
+              disabled: selectedAddUsers.length === 0,
+              loading: addMembersMutation.isPending,
+            }}
+          >
+            <CircleMemberPicker
+              selectedUsers={selectedAddUsers}
+              onChange={setSelectedAddUsers}
+              excludeUserIds={members.map((m) => m.userId)}
+              maxSelectable={Math.max(
+                0,
+                getEffectiveCircleCapacity(circle.maxMembers) - members.length,
+              )}
+              onLimitReached={() => setSubModalError(t.circle.circleFull)}
+              isOpen={isAddFriendsOpen}
+            />
+          </MobileCompactSheetModal>
 
           {viewingMember && (
             <Modal

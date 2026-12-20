@@ -31,10 +31,10 @@ class ExpoAppAttestationModule : Module() {
       val context = appContext.reactContext
         ?: throw CodedException("NO_CONTEXT", "React context is not available", null)
       val manager = IntegrityManagerFactory.createStandard(context)
-      val request = StandardIntegrityManager.PrepareIntegrityTokenProviderRequest.builder()
+      val request = StandardIntegrityManager.PrepareIntegrityTokenRequest.builder()
         .setCloudProjectNumber(cloudProjectNumber)
         .build()
-      tokenProvider = Tasks.await(manager.prepareIntegrityTokenProvider(request))
+      tokenProvider = Tasks.await(manager.prepareIntegrityToken(request))
       null
     }
 

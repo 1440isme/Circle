@@ -1,229 +1,71 @@
-'use client';
+import type { Metadata } from 'next';
+import { extractInviteCode, locales } from '@circle/shared';
+import type { CircleInvitePreview } from '@circle/types';
+import { JoinCircleByLinkClient } from './JoinCircleByLinkClient';
 
-import React, { useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import {
-  Users,
-  Lock,
-  Globe,
-  Loader2,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  ArrowRight,
-  X,
-} from 'lucide-react';
-import { extractInviteCode } from '@circle/shared';
-import { AuthGuard } from '@/components/auth/AuthGuard';
-import {
-  useCircleInvitePreviewQuery,
-  useJoinCircleMutation,
-} from '@/hooks/use-circle-queries';
-import { useLanguageStore } from '@/stores/language.store';
-import { Avatar } from '@/components/ui/Avatar';
+const API_INTERNAL_URL =
+  process.env.CIRCLE_API_INTERNAL_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'http://localhost:4000/api/v1';
 
-function JoinCircleByLinkContent() {
-  const params = useParams<{ code: string }>();
-  const router = useRouter();
-  const t = useLanguageStore((s) => s.t);
-  const joinMutation = useJoinCircleMutation();
+const APP_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || 'https://joincircle.live').replace(/\/+$/, '');
 
-  const rawCode = typeof params?.code === 'string' ? extractInviteCode(params.code) : '';
-  const {
-    data: preview,
-    isLoading: isLoadingPreview,
-    error: previewError,
-  } = useCircleInvitePreviewQuery(rawCode || null);
+async function fetchInvitePreview(code: string): Promise<CircleInvitePreview | null> {
+  if (!code) return null;
+  try {
+    const res = await fetch(
+      `${API_INTERNAL_URL}/circles/invite-preview/${encodeURIComponent(code)}`,
+      { cache: 'no-store' },
+    );
+    if (!res.ok) return null;
+    const body = (await res.json()) as { success?: boolean; data?: CircleInvitePreview };
+    return body?.success && body.data ? body.data : null;
+  } catch {
+    return null;
+  }
+}
 
-  const [status, setStatus] = useState<'ready' | 'joined' | 'pending' | 'error'>(
-    rawCode ? 'ready' : 'error',
-  );
-  const [circleName, setCircleName] = useState<string>('');
-  const [errorMessage, setErrorMessage] = useState<string>(
-    rawCode ? '' : t.circle.inviteCodeNotFound,
-  );
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code } = await params;
+  const cleanCode = extractInviteCode(code || '');
+  const preview = await fetchInvitePreview(cleanCode);
+  const t = locales.vi;
 
-  const handleJoin = async () => {
-    if (!rawCode || joinMutation.isPending) return;
-    setErrorMessage('');
-    try {
-      const result = await joinMutation.mutateAsync({ inviteCode: rawCode });
-      setCircleName(result?.name || preview?.name || '');
-      if (result?.isPending) {
-        setStatus('pending');
-      } else {
-        setStatus('joined');
-        setTimeout(() => {
-          router.replace('/chat');
-        }, 700);
-      }
-    } catch (err: any) {
-      setStatus('error');
-      setErrorMessage(err?.message || t.circle.actionFailed);
-    }
+  const title = preview?.name
+    ? `${preview.name} · CIRCLE`
+    : `${t.circle.joinCircleBtn} · CIRCLE`;
+  const description = preview
+    ? t.circle.inviteMetaDescription
+        .replace('{count}', String(preview.memberCount))
+        .replace('{max}', String(preview.maxMembers))
+    : t.circle.joinCircleDesc;
+  const url = `${APP_ORIGIN}/join/${encodeURIComponent(cleanCode || code || '')}`;
+  const images = preview?.avatarUrl ? [{ url: preview.avatarUrl }] : [];
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      url,
+      type: 'website',
+      siteName: 'CIRCLE',
+      ...(images.length > 0 ? { images } : {}),
+    },
+    twitter: {
+      card: images.length > 0 ? 'summary_large_image' : 'summary',
+      title,
+      description,
+      ...(images.length > 0 ? { images: images.map((i) => i.url) } : {}),
+    },
   };
-
-  const resolvedError =
-    status === 'error'
-      ? errorMessage
-      : previewError
-        ? (previewError as Error).message || t.circle.inviteCodeNotFound
-        : '';
-
-  return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-[var(--bg-canvas)] px-4 py-10">
-      <div className="relative w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-lg text-center space-y-5">
-        <button
-          type="button"
-          onClick={() => router.replace('/chat')}
-          aria-label={t.common.close}
-          className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:bg-[var(--bg-wash)] hover:text-[var(--text-primary)]"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        {status === 'ready' && isLoadingPreview && (
-          <div className="py-8 flex flex-col items-center gap-3">
-            <Loader2 className="h-7 w-7 animate-spin text-[var(--accent-primary)]" />
-            <p className="text-sm text-[var(--text-secondary)]">{t.common.loading}</p>
-          </div>
-        )}
-
-        {status === 'ready' && !isLoadingPreview && !resolvedError && (
-          <>
-            <Avatar
-              name={preview?.name}
-              src={preview?.avatarUrl}
-              size={64}
-              variant="circle"
-              className="mx-auto border border-[var(--border-subtle)]"
-            />
-
-            <div className="space-y-1.5">
-              <h1 className="text-lg font-bold text-[var(--text-primary)]">
-                {preview?.name || t.circle.joinCircleBtn}
-              </h1>
-              {preview && (
-                <div className="flex items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-wash)] px-2.5 py-1">
-                    {preview.isPrivate ? (
-                      <Lock className="h-3 w-3" />
-                    ) : (
-                      <Globe className="h-3 w-3" />
-                    )}
-                    {preview.isPrivate ? t.circle.privacyPrivate : t.circle.privacyPublic}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-wash)] px-2.5 py-1">
-                    <Users className="h-3 w-3" />
-                    {preview.memberCount}/{preview.maxMembers}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-wash)] px-4 py-2.5">
-              <p className="text-xs text-[var(--text-secondary)]">{t.circle.inviteCodeLabel}</p>
-              <p className="mt-0.5 font-mono text-sm font-bold tracking-widest text-[var(--text-primary)]">
-                {rawCode}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleJoin}
-              disabled={joinMutation.isPending}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
-            >
-              {joinMutation.isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>{t.common.loading}</span>
-                </>
-              ) : (
-                <>
-                  <span>
-                    {preview?.isPrivate ? t.circle.sendJoinRequest : t.circle.joinCircleBtn}
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
-          </>
-        )}
-
-        {status === 'joined' && (
-          <>
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-circle-success/10 text-circle-success dark:text-circle-dark-success">
-              <CheckCircle2 className="h-7 w-7" />
-            </div>
-            <div className="space-y-1.5">
-              <h1 className="text-lg font-bold text-[var(--text-primary)]">
-                {circleName || t.circle.joinSuccess}
-              </h1>
-              <p className="text-sm text-[var(--text-secondary)]">{t.circle.joinSuccess}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => router.replace('/chat')}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
-            >
-              <span>{t.nav.activeCircle}</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </>
-        )}
-
-        {status === 'pending' && (
-          <>
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-circle-warning/10 text-circle-warning dark:text-circle-dark-warning">
-              <Clock className="h-7 w-7" />
-            </div>
-            <div className="space-y-1.5">
-              <h1 className="text-lg font-bold text-[var(--text-primary)]">
-                {circleName || t.circle.joinRequestSent}
-              </h1>
-              <p className="text-sm text-[var(--text-secondary)]">{t.circle.joinRequestSent}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => router.replace('/chat')}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
-            >
-              <span>{t.common.back}</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </>
-        )}
-
-        {resolvedError && (status === 'error' || status === 'ready') && (
-          <>
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-circle-danger/10 text-circle-danger dark:text-circle-dark-danger">
-              <AlertCircle className="h-7 w-7" />
-            </div>
-            <div className="space-y-1.5">
-              <h1 className="text-lg font-bold text-[var(--text-primary)]">
-                {t.circle.actionFailed}
-              </h1>
-              <p className="text-sm text-[var(--text-secondary)]">{resolvedError}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => router.replace('/chat')}
-              className="inline-flex w-full items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-wash)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:opacity-90"
-            >
-              {t.common.back}
-            </button>
-          </>
-        )}
-      </div>
-    </div>
-  );
 }
 
 export default function JoinCircleByLinkPage() {
-  return (
-    <AuthGuard>
-      <JoinCircleByLinkContent />
-    </AuthGuard>
-  );
+  return <JoinCircleByLinkClient />;
 }

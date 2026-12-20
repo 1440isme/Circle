@@ -154,7 +154,11 @@ describe('NotificationsService', () => {
       const result = await service.getUnreadCount('user-1');
       expect(result).toEqual({ unreadCount: 3 });
       expect(prisma.notification.count).toHaveBeenCalledWith({
-        where: { userId: 'user-1', isRead: false },
+        where: {
+          userId: 'user-1',
+          isRead: false,
+          type: { notIn: [NotificationType.CHAT_MESSAGE, NotificationType.MOMENT_NEW] },
+        },
       });
     });
   });
