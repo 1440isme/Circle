@@ -10695,7 +10695,7 @@
 - **Developer:** Trương Công Bình
 - **Tool:** Antigravity IDE
 - **Model:** Gemini
-- **Related Issue:** N/A (production hardening & UX parity batch)
+- **Related Issue:** #285
 - **Purpose:** Harden production circle invite links and domain verification (AASA/assetlinks, SSR OG metadata, optional auth preview, redirect preservation); enforce JWT session revocation via shared `jwtid` + Redis check; add `lastReadChatAt`/`lastViewedMomentsAt` unread counts, `mark-seen` endpoint, numeric badges, ETag `304` caching (stripping volatile `timestamp`), and exclude chat/moment noise from the system notification center; add Web Document Picture-in-Picture pop-out window, mobile `expo-audio` call routing, custom `expo-native-pip` native module (iOS/Android), and native dual-camera wide-angle/zoom patch; fix Android EAS build errors in `expo-app-attestation` (`build.gradle` `group`/`version` and Play Integrity 1.4.0 `PrepareIntegrityTokenRequest` / `prepareIntegrityToken` API); standardize mobile bottom sheets, empty search prompt removal, video first-frame thumbnails, Moments pill bar, PiP tap isolation, scroll guard, and message-only chat search; add zero-mock live platform verification script (`scripts/verify-live-quality.mjs`).
 - **Prompt Summary:** Fix production circle invite links, mobile/web UI consistency, unread counts, caching performance, logout session revocation, Web pop-out calls, native mobile PiP/dual camera, run real verification, fix Android EAS Gradle/Kotlin build errors, and push a branch for peer review.
 - **Files Affected:**
