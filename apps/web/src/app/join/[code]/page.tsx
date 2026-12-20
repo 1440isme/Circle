@@ -8,7 +8,15 @@ const API_INTERNAL_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   'http://localhost:4000/api/v1';
 
-const APP_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || 'https://joincircle.live').replace(/\/+$/, '');
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+const APP_ORIGIN = stripTrailingSlashes(process.env.NEXT_PUBLIC_APP_URL || 'https://joincircle.live');
 
 async function fetchInvitePreview(code: string): Promise<CircleInvitePreview | null> {
   if (!code) return null;
