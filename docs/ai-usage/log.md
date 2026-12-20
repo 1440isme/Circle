@@ -10725,6 +10725,35 @@
 
 ---
 
+## AI-0333: Release v1.1.2 version alignment across CHANGELOG, package.json, app.json, and shared locales
+
+- **Date:** 2026-12-20 15:29:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #285
+- **Purpose:** Ensure release `v1.1.2` is consistently reflected across `CHANGELOG.md`, all workspace `package.json` files, `apps/mobile/app.json`, and `t.common.appVersion` in `packages/shared/src/locales/{vi,en}.ts` (displayed in Web and Mobile `SystemSettingsModal`).
+- **Prompt Summary:** Update `CHANGELOG.md`, `package.json`, `app.json`, and Settings displayed version strings to match patch release `1.1.2` before merging release PR `#287` into `main`.
+- **Files Affected:**
+  - `CHANGELOG.md`
+  - `package.json`, `apps/backend/package.json`, `apps/mobile/package.json`, `apps/web/package.json`, `apps/mobile/app.json`
+  - `packages/config/package.json`, `packages/shared/package.json`, `packages/types/package.json`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (version edits and changelog summary).
+- **Human Modifications:** Caught that `package.json`, `app.json`, and Settings `t.common.appVersion` were still out of sync (`0.1.0` / `1.0.0`).
+- **Verification Method:** Pre-commit hooks (`check-agent-map.sh`, `check-secrets.sh`, `ai-log-check`), plus grep verification across `apps/` and `packages/`.
+- **Official Source Checked:** Keep a Changelog & Semantic Versioning 2.0.0.
+- **Security & License Check:** No secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initially only renamed release PR `#287` title/body to `v1.1.2` without updating `CHANGELOG.md`, `package.json`/`app.json`, or `t.common.appVersion`.
+  - **Root Cause:** Followed the old `0.1.0` manifest pattern without checking `SystemSettingsModal` locale strings (`1.0.0`).
+  - **Resolution / Fix:** Added `## [1.1.2]` in `CHANGELOG.md`, bumped all 8 manifests to `"1.1.2"`, and updated `t.common.appVersion` to `'Version 1.1.2'` in both `vi.ts` and `en.ts`.
+- **Commit:** `7523299`, `08c7c78`, `3c3ca93` on `docs/release-v1-1-2-changelog`
+- **PR:** https://github.com/1440isme/Circle/pull/288
+
+---
+
 ## AI-0334: Sync incoming Call Summary, Voice, and File card colors with active Circle theme (Web + Mobile)
 
 - **Date:** 2026-12-20 15:35:00
@@ -10745,7 +10774,7 @@
 - **Official Source Checked:** Existing Circle bubble CSS variables in `apps/web/src/app/globals.css` and `packages/shared/src/theme/colors.ts`.
 - **Security & License Check:** No secrets or restricted licenses introduced.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** pending commit on `fix/circle-theme-chat-cards`
-- **PR:** pending PR for peer review by Ninh Thị Mỹ Hạnh
+- **Commit:** `e9a36bd`, `3338f79` on `fix/circle-theme-chat-cards`
+- **PR:** https://github.com/1440isme/Circle/pull/290
 
 ---
