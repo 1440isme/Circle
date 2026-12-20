@@ -26,6 +26,7 @@ import {
   MoreVertical,
   Copy,
   X,
+  XCircle,
   Navigation,
   Maximize2,
   Share2,
@@ -1299,10 +1300,11 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                       e.stopPropagation();
                       onRetry?.(message);
                     }}
-                    className="inline-flex items-center text-circle-danger hover:opacity-80 cursor-pointer"
-                    title={t.chat.retryAction}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-circle-danger hover:opacity-80 cursor-pointer"
+                    title={t.common.retry}
                   >
-                    <AlertCircle className="w-3 h-3 text-circle-danger" />
+                    <XCircle className="w-3.5 h-3.5 text-circle-danger" />
+                    <span>{t.common.retry}</span>
                   </button>
                 )}
               </span>
@@ -1363,7 +1365,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
         ) : isSenderMe && (message.status === 'SENDING' || message.status === 'FAILED') ? (
           <div className="w-full flex items-center justify-end mt-1 px-1">
             {message.status === 'SENDING' ? (
-              <Clock className="w-3 h-3 text-circle-primary animate-spin" />
+              <Loader2 className="w-3 h-3 text-circle-primary animate-spin" />
             ) : (
               <button
                 type="button"
@@ -1371,8 +1373,11 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                   e.stopPropagation();
                   onRetry?.(message);
                 }}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-circle-danger hover:opacity-80 cursor-pointer"
+                title={t.common.retry}
               >
-                <AlertCircle className="w-3 h-3 text-circle-danger" />
+                <XCircle className="w-3.5 h-3.5 text-circle-danger" />
+                <span>{t.common.retry}</span>
               </button>
             )}
           </div>

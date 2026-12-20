@@ -3,8 +3,9 @@ import { AppState } from 'react-native';
 import { useAuthStore } from '../stores/auth.store';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useMutation, useQuery, useInfiniteQuery, InfiniteData, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { markMessageRecalled, removeRecalledMedia } from '@circle/shared';
+import { markMessageRecalled, removeRecalledMedia, upsertOptimisticChatMessage } from '@circle/shared';
 import { mobileApiRequest } from '../services/api';
+import { uploadMobileMedia } from '../services/storage-upload.service';
 import { recallMessageApi } from '../services/chat.service';
 import {
   getCalendarEventDetailApi,
@@ -1214,6 +1215,15 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
   };
 }
 
+export type PendingMobileUpload = {
+  folder: 'attachments' | 'moments' | 'avatars';
+  circleId: string;
+  uri: string;
+  fileName: string;
+  contentType: string;
+  fileSize?: number;
+};
+
 export type SendMobileMessageInput =
   | string
   | {
@@ -1225,6 +1235,7 @@ export type SendMobileMessageInput =
       audioDuration?: number;
       replyToId?: string;
       tempId?: string;
+      pendingUpload?: PendingMobileUpload;
     };
 
 export function useSendMessageMutation(channelId: string | null) {
@@ -1234,7 +1245,17 @@ export function useSendMessageMutation(channelId: string | null) {
     mutationFn: async (input: SendMobileMessageInput) => {
       if (!channelId) throw new Error('No channel ID');
       const payload = typeof input === 'string' ? { content: input.trim() } : input;
-      const { tempId, ...cleanPayload } = payload as any;
+      const { tempId, pendingUpload, ...cleanPayload } = payload as any;
+      if (pendingUpload && !cleanPayload.fileUrl) {
+        const uploaded = await uploadMobileMedia({
+          folder: pendingUpload.folder,
+          circleId: pendingUpload.circleId,
+          uri: pendingUpload.uri,
+          fileName: pendingUpload.fileName,
+          contentType: pendingUpload.contentType,
+        });
+        cleanPayload.fileUrl = uploaded.publicUrl;
+      }
       const res = await mobileApiRequest<any>(`/channels/${channelId}/messages`, {
         method: 'POST',
         body: JSON.stringify(cleanPayload),
@@ -1249,39 +1270,33 @@ export function useSendMessageMutation(channelId: string | null) {
           ? input.tempId
           : `temp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-      const optimisticMsg: MessageEntity = {
+      const optimisticMsg: MessageEntity & { pendingUpload?: PendingMobileUpload } = {
         id: tempId,
         tempId,
         channelId,
         memberId: 'optimistic_me',
         type: typeof input === 'object' && input.type ? input.type : MessageType.TEXT,
         content: typeof input === 'string' ? input.trim() : input.content?.trim() || null,
-        fileUrl: typeof input === 'object' ? input.fileUrl : null,
-        fileName: typeof input === 'object' ? input.fileName : null,
-        fileSize: typeof input === 'object' ? input.fileSize : null,
+        fileUrl:
+          typeof input === 'object'
+            ? (input.fileUrl ?? input.pendingUpload?.uri ?? null)
+            : null,
+        fileName: typeof input === 'object' ? (input.fileName ?? input.pendingUpload?.fileName ?? null) : null,
+        fileSize: typeof input === 'object' ? (input.fileSize ?? input.pendingUpload?.fileSize ?? null) : null,
         audioDuration: typeof input === 'object' ? (input.audioDuration ?? null) : null,
         replyToId: typeof input === 'object' ? input.replyToId : null,
         sentAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         status: 'SENDING',
+        ...(typeof input === 'object' && input.pendingUpload ? { pendingUpload: input.pendingUpload } : {}),
       };
 
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
         ['messages', 'channel', channelId],
-        (oldData) => {
-          if (!oldData || oldData.pages.length === 0) {
-            return {
-              pageParams: [null],
-              pages: [{ messages: [optimisticMsg], nextCursor: null, hasMore: false }],
-            };
-          }
-          const updatedPages = [...oldData.pages];
-          updatedPages[0] = {
-            ...updatedPages[0],
-            messages: deduplicateMessages([...updatedPages[0].messages, optimisticMsg]),
-          };
-          return { ...oldData, pages: updatedPages };
-        },
+        (oldData) =>
+          upsertOptimisticChatMessage(oldData, optimisticMsg, tempId, deduplicateMessages) as
+            | InfiniteData<CursorPaginatedMessages>
+            | undefined,
       );
 
       return { tempId };
@@ -1359,12 +1374,14 @@ export function useSendMessageMutation(channelId: string | null) {
       const activeTempId = context?.tempId;
       if (channelId && isNetworkOrOfflineError(err)) {
         const rawPayload = typeof input === 'string' ? { content: input.trim() } : input;
-        const { tempId: _ignored, ...cleanPayload } = (rawPayload ?? {}) as Record<string, unknown>;
-        void enqueueOfflineMutation({
-          kind: 'chat_message',
-          channelId,
-          payload: cleanPayload,
-        }).catch(() => {});
+        const { tempId: _ignored, pendingUpload, ...cleanPayload } = (rawPayload ?? {}) as Record<string, unknown>;
+        if (!pendingUpload) {
+          void enqueueOfflineMutation({
+            kind: 'chat_message',
+            channelId,
+            payload: cleanPayload,
+          }).catch(() => {});
+        }
       }
       if (channelId && activeTempId) {
         queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(

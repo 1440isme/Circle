@@ -10778,3 +10778,35 @@
 - **PR:** https://github.com/1440isme/Circle/pull/290
 
 ---
+
+## AI-0335: Apple-native camera zoom/hold-to-record, Dual PiP UX, and Messenger-style chat upload parity (Web + Mobile)
+
+- **Date:** 2026-12-20 20:32:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #292
+- **Purpose:** Fix iOS camera zoom reference scale (`0.5x–5.0x` back via virtual `builtInTripleCamera`/`builtInDualWideCamera` `virtualDeviceSwitchOverVideoZoomFactors`, `0.8x–4.0x` front full 4:3 sensor), enable Locket-style tap-to-snap / hold-to-record with a 12-o'clock circular progress ring, fix `AVCaptureMultiCamSession` + Dual PiP layout/drag overlay, and implement Messenger-style optimistic chat uploads with inline loading/retry on both Mobile and Web.
+- **Prompt Summary:** Align iOS Normal & Dual camera zoom/FOV with Apple Camera, simplify Moment zoom toggle to `0.5x <-> 1x` / `0.8x <-> 1x`, add hold-to-record on the shutter button, fix Dual PiP drag & instant swap, remove Moment upload banner, and apply optimistic Messenger-style upload/retry UX to both Mobile and Web chat.
+- **Files Affected:**
+  - `scripts/patch-expo-camera.mjs`
+  - `scripts/patch-expo-dual-camera.mjs`
+  - `apps/mobile/modules/expo-app-attestation/ios/ExpoAppAttestationModule.swift`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/hooks/use-circle-queries.ts`
+  - `apps/web/src/hooks/use-chat-queries.ts`
+  - `apps/web/src/components/chat/ChatComposer.tsx`
+  - `apps/web/src/components/chat/ChannelChatView.tsx`
+  - `apps/web/src/components/chat/MessageBubble.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (Swift AVFoundation patches, Reanimated PiP overlay, optimistic upload mutations).
+- **Human Modifications:** Directed real-device testing on iPhone 17 Pro Max (`1440isme`) and iPhone 14 Pro (`Ninh Hạnh`), caught Dual MultiCam virtual camera failure, PiP drag/swap glitches, back camera video recording issue, and requested Web parity.
+- **Verification Method:** Real-device Release builds (`xcodebuild` + `xcrun devicectl`) on both iOS devices, `apps/mobile` `npx tsc --noEmit` + `npm test` (23/23 pass), `apps/web` `npx tsc --noEmit` + `npm run lint`, and `./scripts/check-secrets.sh`.
+- **Official Source Checked:** Apple AVFoundation (`AVCaptureMultiCamSession`, `virtualDeviceSwitchOverVideoZoomFactors`, `CATransaction`), Expo Camera 58.0.14 source.
+- **Security & License Check:** No secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:** Initially attempted to use virtual `.builtInTripleCamera` inside `AVCaptureMultiCamSession` (unsupported by iOS MultiCam) and `.inputPriority` 4:3 format on `builtInTripleCamera` for video recording; resolved by keeping physical cameras in MultiCam and limiting `.inputPriority` 4:3 video format to single-sensor cameras.
+- **Commit:** `fix/292-camera-zoom-dual-pip-and-upload-ux`
+- **PR:** Pending peer review
+
+---

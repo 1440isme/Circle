@@ -341,48 +341,49 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         setComposerNotice(t.chat.fileSizeLimit);
         return;
       }
-      setIsSubmitting(true);
+      const cleanMime = (mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
+      const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
+        ? 'm4a'
+        : cleanMime.includes('ogg')
+        ? 'ogg'
+        : cleanMime.includes('wav')
+        ? 'wav'
+        : 'webm';
+      const fileName = `voice_${Date.now()}.${ext}`;
+      const voiceFile = new File([blob], fileName, { type: cleanMime });
+      const previewUrl = URL.createObjectURL(blob);
+      const replyToId = replyingMessage?.id;
+
+      clearRecordedVoice();
+      onCancelReply();
+
       try {
-        const cleanMime = (mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
-        const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
-          ? 'm4a'
-          : cleanMime.includes('ogg')
-          ? 'ogg'
-          : cleanMime.includes('wav')
-          ? 'wav'
-          : 'webm';
-        const fileName = `voice_${Date.now()}.${ext}`;
-        const voiceFile = new File([blob], fileName, { type: cleanMime });
-
-        const uploadRes = await uploadMedia({
-          folder: 'attachments',
-          circleId,
-          file: voiceFile,
-          fileName,
-        });
-
-        await onSendMessage({
+        await (onSendMessage as any)({
           type: MessageType.VOICE,
-          fileUrl: uploadRes.publicUrl,
           fileName,
           fileSize: voiceFile.size,
           audioDuration: Math.max(1, Math.round(durationSec)),
-          replyToId: replyingMessage?.id,
+          replyToId,
+          pendingUpload: {
+            previewUrl,
+            uploadFn: async () =>
+              (
+                await uploadMedia({
+                  folder: 'attachments',
+                  circleId,
+                  file: voiceFile,
+                  fileName,
+                })
+              ).publicUrl,
+          },
         });
-
-        clearRecordedVoice();
-        onCancelReply();
-      } catch (err: any) {
-        setComposerNotice(err?.message || t.chat.sendFailedAlert);
-      } finally {
-        setIsSubmitting(false);
+      } catch {
+        // Failed message remains in chat with red X + retry button
       }
     },
     [
       isSubmitting,
-      isUploading,
       t.chat.fileSizeLimit,
-      t.chat.sendFailedAlert,
       uploadMedia,
       circleId,
       onSendMessage,
@@ -698,26 +699,42 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       }
 
       if (attachedFile) {
-        const uploadRes = await uploadMedia({
-          folder: 'attachments',
-          circleId,
-          file: attachedFile.file,
-          fileName: attachedFile.file.name,
-        });
+        const pendingAttachment = attachedFile;
+        const replyToId = replyingMessage?.id;
+        setAttachedFile(null);
+        setContent('');
+        onCancelReply();
+        reportTyping(false);
+        setShowEmojiPicker(false);
+        setMentionQuery(null);
+        setMentionStartIndex(null);
+        if (channelId) {
+          try {
+            localStorage.removeItem(`circle_draft_${channelId}`);
+          } catch {}
+        }
 
-        await onSendMessage({
+        await (onSendMessage as any)({
           content: trimmed || undefined,
           type: MessageType.FILE,
-          fileUrl: !attachedFile.isImage && !attachedFile.isVideo
-            ? `${uploadRes.publicUrl}${AS_FILE_FRAGMENT}`
-            : uploadRes.publicUrl,
-          fileName: attachedFile.file.name,
-          fileSize: attachedFile.file.size,
-          replyToId: replyingMessage?.id,
+          fileName: pendingAttachment.file.name,
+          fileSize: pendingAttachment.file.size,
+          replyToId,
+          pendingUpload: {
+            previewUrl: pendingAttachment.previewUrl,
+            appendAsFileFragment: !pendingAttachment.isImage && !pendingAttachment.isVideo,
+            uploadFn: async () =>
+              (
+                await uploadMedia({
+                  folder: 'attachments',
+                  circleId,
+                  file: pendingAttachment.file,
+                  fileName: pendingAttachment.file.name,
+                })
+              ).publicUrl,
+          },
         });
-
-        revokePreviewUrl(attachedFile.previewUrl);
-        setAttachedFile(null);
+        return;
       } else {
         await onSendMessage({
           content: trimmed,
@@ -1012,33 +1029,6 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           onClose={() => setShowEmojiPicker(false)}
           onSelectEmoji={(emoji) => handleAddEmoji(emoji)}
         />
-      )}
-
-      {/* Upload Progress & Stay Notice */}
-      {isUploading && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mb-2 rounded-2xl border border-circle-primary/25 bg-circle-primary/10 px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text space-y-1.5"
-        >
-          <div className="flex items-center justify-between gap-2 font-semibold">
-            <span className="text-circle-sage dark:text-circle-primary truncate">
-              {t.storage.uploading.replace('{percent}', String(progress))}
-            </span>
-            <span className="text-[11px] font-bold text-circle-sage dark:text-circle-primary shrink-0">
-              {progress}%
-            </span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-circle-hairline dark:bg-circle-dark-hairline">
-            <div
-              className="h-full rounded-full bg-circle-primary transition-all duration-200"
-              style={{ width: `${Math.max(5, Math.min(100, progress))}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted">
-            {t.storage.loadingStayNotice}
-          </p>
-        </div>
       )}
 
       {/* Mention Autocomplete Popup (Minimalism: Name only) */}
