@@ -894,7 +894,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           senderAvatarUrl={senderAvatar}
           sentAt={msg.sentAt || msg.createdAt}
           senderTextColor={senderTextColor}
-          colors={colors}
+          colors={{
+            ...colors,
+            primary: otherAccentColor,
+            sage: otherAccentColor,
+            wash: otherReplyBg,
+          }}
           onViewOnCalendar={onViewOnCalendar}
         />
       </View>
@@ -911,6 +916,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           initialOptions={groupPollData.options}
           isSenderMe={false}
           senderTextColor={colors.text}
+          accentColor={otherAccentColor}
+          accentSoftBg={otherReplyBg}
         />
       </View>
     );
@@ -923,6 +930,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           content={msg.content || ''}
           circleId={msg.circleId || circleId || ''}
           isSenderMe={isSenderMe}
+          accentColor={otherAccentColor}
+          accentSoftBg={otherReplyBg}
         />
       </View>
     );
@@ -934,7 +943,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
         <MobileChatPlanningCard
           payload={planningSheetData}
           circleId={msg.circleId || circleId || ''}
-          colors={colors}
+          colors={{
+            ...colors,
+            primary: otherAccentColor,
+            sage: otherAccentColor,
+            wash: otherReplyBg,
+          }}
           isDark={isDark}
           onPressSheet={handlePressPlanningSheet}
         />
@@ -1336,7 +1350,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                         borderRadius: 14,
                         backgroundColor: isSenderMe
                           ? 'rgba(0,0,0,0.12)'
-                          : colors.wash,
+                          : otherReplyBg,
                         borderWidth: StyleSheet.hairlineWidth,
                         borderColor: isSenderMe ? 'rgba(255,255,255,0.18)' : colors.hairline,
                         marginBottom: hasText ? 6 : 0,
@@ -1344,14 +1358,14 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                         maxWidth: 250,
                       }}
                     >
-                      <FileText size={22} color={isSenderMe ? senderTextColor : colors.sage} />
+                      <FileText size={22} color={isSenderMe ? senderTextColor : otherAccentColor} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text
                           numberOfLines={1}
                           style={{
                             fontSize: 13,
                             fontWeight: '700',
-                            color: isSenderMe ? senderTextColor : colors.text,
+                            color: isSenderMe ? senderTextColor : otherTextColor,
                           }}
                         >
                           {docName}
@@ -1360,7 +1374,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                           numberOfLines={1}
                           style={{
                             fontSize: 11,
-                            color: isSenderMe ? senderTextColor : colors.sage,
+                            color: isSenderMe ? senderTextColor : otherAccentColor,
                             opacity: 0.85,
                             marginTop: 2,
                           }}
@@ -1443,6 +1457,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     address={locData.address}
                     isSenderMe={isSenderMe}
                     senderTextColor={senderTextColor}
+                    accentColor={otherAccentColor}
+                    accentSoftBg={otherReplyBg}
                     onLongPress={() => {
                       triggerSelectionHaptic();
                       onLongPress();
@@ -1471,7 +1487,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     null
                   }
                   sentAt={msg.sentAt || msg.createdAt}
-                  colors={colors}
+                  colors={{
+                    ...colors,
+                    primary: otherAccentColor,
+                    sage: otherAccentColor,
+                    wash: otherReplyBg,
+                  }}
                   onViewOnCalendar={onViewOnCalendar}
                 />
               ) : Boolean(msg.content?.startsWith('[LIVE_WHEEL]:')) ? (
@@ -1479,6 +1500,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                   content={msg.content}
                   circleId={msg.circleId || circleId || ''}
                   isSenderMe={isSenderMe}
+                  accentColor={otherAccentColor}
+                  accentSoftBg={otherReplyBg}
                 />
               ) : callSummaryData ? (
                 <View style={styles.callSummaryCard}>
@@ -1491,7 +1514,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                             callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
                               ? isSenderMe
                                 ? 'rgba(0, 0, 0, 0.12)'
-                                : colors.wash
+                                : otherReplyBg
                               : isSenderMe
                               ? 'rgba(0, 0, 0, 0.12)'
                               : 'rgba(133, 77, 14, 0.15)',
@@ -1505,7 +1528,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                             callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
                               ? isSenderMe
                                 ? senderTextColor
-                                : colors.sage
+                                : otherAccentColor
                               : isSenderMe
                               ? senderTextColor
                               : MOBILE_PALETTE.warning
@@ -1518,7 +1541,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                             callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
                               ? isSenderMe
                                 ? senderTextColor
-                                : colors.sage
+                                : otherAccentColor
                               : isSenderMe
                               ? senderTextColor
                               : MOBILE_PALETTE.warning
@@ -1532,7 +1555,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                         numberOfLines={1}
                         style={[
                           styles.callNotificationTitle,
-                          { color: isSenderMe ? senderTextColor : colors.text },
+                          { color: isSenderMe ? senderTextColor : otherTextColor },
                         ]}
                       >
                         {callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
@@ -1581,25 +1604,25 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                           {
                             backgroundColor: isSenderMe
                               ? 'rgba(0, 0, 0, 0.12)'
-                              : colors.primary,
+                              : otherReplyBg,
                           },
                         ]}
                       >
                         {callSummaryData.callType === 'VIDEO' ? (
                           <Video
                             size={12}
-                            color={isSenderMe ? senderTextColor : colors.onPrimary}
+                            color={isSenderMe ? senderTextColor : otherAccentColor}
                           />
                         ) : (
                           <PhoneCall
                             size={12}
-                            color={isSenderMe ? senderTextColor : colors.onPrimary}
+                            color={isSenderMe ? senderTextColor : otherAccentColor}
                           />
                         )}
                         <Text
                           style={[
                             styles.callSummaryBtnText,
-                            { color: isSenderMe ? senderTextColor : colors.onPrimary },
+                            { color: isSenderMe ? senderTextColor : otherAccentColor },
                           ]}
                         >
                           {t.calls.callbackAction}

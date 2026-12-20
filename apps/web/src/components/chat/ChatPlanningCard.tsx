@@ -102,7 +102,7 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
       <div className="flex flex-col items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted">
         {(isExpandedLogs ? logs : [logs[0]]).map((log) => (
           <div key={log.id} className="flex max-w-full items-center justify-center gap-1.5">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-circle-primary opacity-80" />
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full chat-theme-accent-bg opacity-80" />
             <span className="truncate">{log.text}</span>
           </div>
         ))}
@@ -113,7 +113,7 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
               event.stopPropagation();
               setIsExpandedLogs(!isExpandedLogs);
             }}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold text-circle-primary transition-colors hover:bg-circle-primary/10 active:scale-95 dark:text-circle-dark-primary"
+            className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold chat-theme-accent-text transition-opacity hover:opacity-80 active:scale-95"
           >
             <span>
               {isExpandedLogs
@@ -134,7 +134,7 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
   const getTemplateIcon = (tpl: string) => {
     switch (tpl) {
       case 'expense':
-        return <Wallet className="h-5 w-5 text-circle-success" />;
+        return <Wallet className="h-5 w-5 chat-theme-accent-text" />;
       case 'packing':
         return <Luggage className="h-5 w-5 text-circle-warning" />;
       case 'trip':
@@ -142,7 +142,7 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
       case 'task':
         return <CheckSquare className="h-5 w-5 text-indigo-500" />;
       default:
-        return <Table2 className="h-5 w-5 text-circle-primary" />;
+        return <Table2 className="h-5 w-5 chat-theme-accent-text" />;
     }
   };
 
@@ -175,7 +175,7 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
         id={`message-planning-${sheetData.sheetId}`}
         title={title}
         status={
-          <span className="inline-flex whitespace-nowrap rounded-full bg-circle-primary/10 px-2 py-1 text-[10px] font-semibold text-circle-primary dark:text-circle-dark-primary">
+          <span className="inline-flex whitespace-nowrap rounded-full chat-theme-chip px-2 py-1 text-[10px] font-semibold">
             {getTemplateBadge(templateType)}
           </span>
         }
@@ -193,7 +193,7 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
                   <span className="truncate font-medium">{summaryText}</span>
                 </div>
                 {percent !== null && percent > 0 && (
-                  <span className="ml-2 shrink-0 text-[11px] font-bold text-circle-primary dark:text-circle-dark-primary">
+                  <span className="ml-2 shrink-0 text-[11px] font-bold chat-theme-accent-text">
                     {percent}%
                   </span>
                 )}
@@ -204,13 +204,13 @@ export const ChatPlanningCard: React.FC<ChatPlanningCardProps> = ({
           {percent !== null && (
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-circle-wash dark:bg-circle-dark-wash">
               <div
-                className="h-1.5 rounded-full bg-circle-primary transition-all duration-300 dark:bg-circle-dark-primary"
+                className="h-1.5 rounded-full chat-theme-accent-bg transition-all duration-300"
                 style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
               />
             </div>
           )}
 
-          <div className="flex items-center justify-between border-t border-circle-hairline pt-2 text-xs font-semibold text-circle-primary dark:border-circle-dark-hairline dark:text-circle-dark-primary">
+          <div className="flex items-center justify-between border-t border-circle-hairline pt-2 text-xs font-semibold chat-theme-accent-text dark:border-circle-dark-hairline">
             <span>{t.hub.openPlanningSheet}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </div>

@@ -27,6 +27,8 @@ interface MobileChatPollCardProps {
   initialOptions?: string[];
   isSenderMe?: boolean;
   senderTextColor?: string;
+  accentColor?: string;
+  accentSoftBg?: string;
 }
 
 export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
@@ -36,8 +38,23 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   initialOptions = [],
   isSenderMe = false,
   senderTextColor,
+  accentColor,
+  accentSoftBg,
 }) => {
-  const { colors, resolvedTheme } = useThemeStore();
+  const { colors: baseColors, resolvedTheme } = useThemeStore();
+  const colors = React.useMemo(
+    () =>
+      accentColor
+        ? {
+            ...baseColors,
+            primary: accentColor,
+            sage: accentColor,
+            wash: accentSoftBg || baseColors.wash,
+            onPrimary: '#FFFFFF',
+          }
+        : baseColors,
+    [baseColors, accentColor, accentSoftBg],
+  );
   const isDark = resolvedTheme === 'dark';
   const { t, locale } = useLanguageStore();
   const user = useAuthStore((s) => s.user);

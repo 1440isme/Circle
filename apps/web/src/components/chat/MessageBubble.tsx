@@ -765,7 +765,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
                       ? isSenderMe
                         ? 'bg-black/15 dark:bg-white/15 text-current'
-                        : 'bg-circle-success/10 dark:bg-circle-dark-success/20 text-circle-success dark:text-circle-dark-success'
+                        : 'msg-bubble-mention-other'
                       : isSenderMe
                       ? 'bg-black/15 dark:bg-white/15 text-current'
                       : 'bg-circle-warning/10 dark:bg-circle-dark-warning/20 text-circle-warning dark:text-circle-dark-warning'
@@ -816,7 +816,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all active:scale-95 ${
                       isSenderMe
                         ? 'bg-black/15 hover:bg-black/25 dark:bg-white/15 dark:hover:bg-white/25 text-current'
-                        : 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-charcoal shadow-xs'
+                        : 'msg-bubble-mention-other hover:opacity-85 shadow-xs'
                     }`}
                   >
                     {callSummaryData.callType === 'VIDEO' ? (

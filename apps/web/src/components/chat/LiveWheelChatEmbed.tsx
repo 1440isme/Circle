@@ -84,7 +84,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
       isFinished
         ? 'bg-circle-wash text-circle-slate dark:bg-circle-dark-wash dark:text-circle-dark-muted'
-        : 'bg-circle-primary/15 text-circle-sage dark:text-circle-primary'
+        : 'chat-theme-chip'
     }`}>
       {isFinished ? t.collab.pollClosedBadge : t.collab.liveBadge}
     </span>
@@ -115,7 +115,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
       {hasResults ? (
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-circle-slate dark:text-circle-dark-muted">
-            <Trophy className="h-3.5 w-3.5 text-circle-sage dark:text-circle-primary" />
+            <Trophy className="h-3.5 w-3.5 chat-theme-accent-text" />
             <span>{getUiExt(locale).wheelResults}</span>
           </div>
           <ul className="space-y-1.5">
@@ -137,7 +137,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
       ) : (
         <>
           <div className="flex items-center gap-2 text-xs text-circle-slate dark:text-circle-dark-muted">
-            <Users className="h-4 w-4 text-circle-sage dark:text-circle-primary" />
+            <Users className="h-4 w-4 chat-theme-accent-text" />
             <span>
               {participantsCount > 0
                 ? locale === 'vi'
@@ -177,7 +177,7 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
               type="button"
               onClick={handleJoin}
               disabled={joinMutation.isPending}
-              className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-circle-primary px-4 py-2 text-xs font-semibold text-circle-charcoal transition-colors hover:bg-circle-sage hover:text-circle-charcoal active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+              className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full chat-theme-btn px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-90 active:scale-[0.99] disabled:opacity-60 cursor-pointer"
             >
               <Compass className="h-4 w-4" />
               <span>{getUiExt(locale).joinWheel}</span>
