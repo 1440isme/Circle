@@ -44,7 +44,12 @@ export class EtagInterceptor implements NestInterceptor {
           return of(body);
         }
 
-        const serialized = typeof body === 'string' ? body : JSON.stringify(body);
+        let hashSource: unknown = body;
+        if (body && typeof body === 'object' && !Array.isArray(body) && 'timestamp' in body) {
+          const { timestamp: _ignored, ...rest } = body as Record<string, unknown>;
+          hashSource = rest;
+        }
+        const serialized = typeof hashSource === 'string' ? hashSource : JSON.stringify(hashSource);
         const hash = createHash('sha256').update(serialized).digest('base64url');
         const etag = `W/"${hash}"`;
 

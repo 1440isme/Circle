@@ -999,6 +999,7 @@ export class ChatService {
     const searchWhere: Prisma.MessageWhereInput = {
       channelId,
       deletedAt: null,
+      type: MessageType.TEXT,
       content: {
         contains: query,
         mode: 'insensitive',
@@ -1009,6 +1010,9 @@ export class ChatService {
         { content: { startsWith: '[PLANNING_SHEET]:' } },
         { content: { startsWith: '[CALENDAR_EVENT]:' } },
         { content: { startsWith: '[LIVE_WHEEL]:' } },
+        { content: { startsWith: '[LOCATION_PIN]:' } },
+        { content: { startsWith: '[MOMENT_REPLY]:' } },
+        { content: { startsWith: '[ANONYMOUS_THOUGHT]:' } },
         { AND: [{ content: { startsWith: '{' } }, { content: { contains: '"callType"' } }] },
         { AND: [{ content: { startsWith: '{' } }, { content: { contains: '"system"' } }] },
       ],

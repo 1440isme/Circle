@@ -510,11 +510,21 @@ patchFile('ios/DualCameraSessionManager.swift', [
         let minZoom = dev.minAvailableVideoZoomFactor
         let maxZoom = dev.maxAvailableVideoZoomFactor
         let clampedNorm = max(0.0, min(1.0, normalizedZoom))
-        let factor = max(minZoom, min(maxZoom, minZoom + CGFloat(clampedNorm) * (maxZoom - minZoom)))
+        // Exponential zoom curve matches perceptual optical zoom (0.5x -> 1x -> 2x)
+        // and smooths transitions across physical ultra-wide / wide lenses on iOS.
+        let safeMin = max(0.01, minZoom)
+        let ratio = max(1.0, maxZoom / safeMin)
+        let factor = max(minZoom, min(maxZoom, safeMin * pow(ratio, CGFloat(clampedNorm))))
 
         do {
             try dev.lockForConfiguration()
-            dev.videoZoomFactor = factor
+            let delta = abs(dev.videoZoomFactor - factor)
+            if delta > 0.18 && !dev.isRampingVideoZoom {
+                dev.ramp(toVideoZoomFactor: factor, withRate: 6.0)
+            } else {
+                dev.cancelVideoZoomRamp()
+                dev.videoZoomFactor = factor
+            }
             dev.unlockForConfiguration()
         } catch {}
     }
@@ -807,6 +817,71 @@ patchFile('ios/DualCameraSessionManager.swift', [
             }
             frontOutput.capturePhoto(with: frontSettings, delegate: frontDelegate)
             backOutput.capturePhoto(with: backSettings, delegate: backDelegate)
+        }`,
+  },
+  {
+    marker: '// Patched: widest uncropped front camera + virtual multi-lens back camera',
+    find: `        guard let frontDev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front),
+              let frontInput = try? AVCaptureDeviceInput(device: frontDev) else {
+            frontView.showError("Front camera unavailable")
+            return
+        }
+
+        let preferredType = backDeviceType()
+        guard let backDev = AVCaptureDevice.default(preferredType, for: .video, position: .back)
+                ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+              let backInput = try? AVCaptureDeviceInput(device: backDev) else {
+            backView.showError("Back camera unavailable")
+            return
+        }`,
+    replace: `        // Patched: widest uncropped front camera + virtual multi-lens back camera
+        let frontDiscovery = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.builtInUltraWideCamera, .builtInTrueDepthCamera, .builtInWideAngleCamera],
+            mediaType: .video,
+            position: .front
+        )
+        guard let frontDev = frontDiscovery.devices.first
+                ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front),
+              let frontInput = try? AVCaptureDeviceInput(device: frontDev) else {
+            frontView.showError("Front camera unavailable")
+            return
+        }
+
+        // Select the widest uncropped activeFormat (highest videoFieldOfView) on the front sensor
+        // so users get the full selfie field of view instead of Apple's cropped default format.
+        if let widestFormat = frontDev.formats
+            .filter({ $0.isMultiCamSupported && $0.videoFieldOfView > 0 })
+            .max(by: { a, b in
+                if abs(a.videoFieldOfView - b.videoFieldOfView) > 0.5 {
+                    return a.videoFieldOfView < b.videoFieldOfView
+                }
+                let dimA = CMVideoFormatDescriptionGetDimensions(a.formatDescription)
+                let dimB = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
+                return (dimA.width * dimA.height) < (dimB.width * dimB.height)
+            }) {
+            do {
+                try frontDev.lockForConfiguration()
+                frontDev.activeFormat = widestFormat
+                frontDev.videoZoomFactor = frontDev.minAvailableVideoZoomFactor
+                frontDev.unlockForConfiguration()
+            } catch {}
+        }
+
+        let preferredType = backDeviceType()
+        let backDiscovery = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.builtInTripleCamera, .builtInDualWideCamera, preferredType, .builtInWideAngleCamera],
+            mediaType: .video,
+            position: .back
+        )
+        let virtualBackCandidate = backDiscovery.devices.first(where: {
+            $0.deviceType == .builtInTripleCamera || $0.deviceType == .builtInDualWideCamera
+        })
+        guard let backDev = virtualBackCandidate
+                ?? AVCaptureDevice.default(preferredType, for: .video, position: .back)
+                ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+              let backInput = try? AVCaptureDeviceInput(device: backDev) else {
+            backView.showError("Back camera unavailable")
+            return
         }`,
   },
 ]);

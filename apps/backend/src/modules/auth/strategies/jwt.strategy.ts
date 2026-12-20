@@ -7,10 +7,28 @@ import { PrismaService } from '../../../database/prisma.service';
 import { RedisService } from '../../../database/redis.service';
 
 export const USER_REVOCATION_KEY_PREFIX = 'user:revocation:';
+export const SESSION_REVOCATION_KEY_PREFIX = 'session:revocation:';
 export const USER_REVOCATION_TTL_SECONDS = 900;
 
 export function getUserRevocationKey(userId: string): string {
   return `${USER_REVOCATION_KEY_PREFIX}${userId}`;
+}
+
+export function getSessionRevocationKey(sessionId: string): string {
+  return `${SESSION_REVOCATION_KEY_PREFIX}${sessionId}`;
+}
+
+export async function markSessionRevoked(
+  redis: Pick<RedisService, 'set'> | undefined,
+  sessionId: string,
+  ttlSeconds: number = USER_REVOCATION_TTL_SECONDS,
+): Promise<void> {
+  if (!redis || !sessionId) return;
+  try {
+    await redis.set(getSessionRevocationKey(sessionId), '1', ttlSeconds);
+  } catch {
+    // Graceful fallback if Redis is down
+  }
 }
 
 export async function markUserRevoked(
@@ -70,12 +88,20 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     if (this.redis) {
+      let sessionRevoked: string | null = null;
       let revokedValue: string | null = null;
       let redisFailed = false;
       try {
+        if (payload.jti) {
+          sessionRevoked = await this.redis.get(getSessionRevocationKey(payload.jti));
+        }
         revokedValue = await this.redis.get(getUserRevocationKey(payload.sub));
       } catch {
         redisFailed = true;
+      }
+
+      if (sessionRevoked) {
+        throw new UnauthorizedException('User account is inactive or not found');
       }
 
       if (redisFailed) {

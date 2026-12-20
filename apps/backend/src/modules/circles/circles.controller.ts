@@ -9,10 +9,13 @@ import {
   Param,
   Patch,
   Post,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { CirclesService } from './circles.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { EtagInterceptor } from '../../common/interceptors/etag.interceptor';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
@@ -29,7 +32,12 @@ import {
   CreateReportInput,
   resolveLocale,
 } from '@circle/shared';
+import { z } from 'zod';
 import { AuthUserData } from '@circle/types';
+
+const markSeenBodySchema = z.object({
+  scope: z.enum(['chat', 'moments']),
+});
 
 @Controller('circles')
 export class CirclesController {
@@ -113,6 +121,22 @@ export class CirclesController {
   }
 
   /**
+   * POST /api/v1/circles/:id/mark-seen — Mark Chat or Moments as viewed for current user
+   */
+  @Post(':id/mark-seen')
+  @HttpCode(HttpStatus.OK)
+  async markSeen(
+    @CurrentUser() user: AuthUserData,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(markSeenBodySchema)) body: { scope: 'chat' | 'moments' },
+    @Headers('x-circle-locale') circleLocale?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    const locale = resolveLocale(circleLocale, acceptLanguage);
+    return this.circlesService.markCircleSeen(id, user.id, body?.scope, locale);
+  }
+
+  /**
    * GET /api/v1/circles/friends/selectable — Get available friends for quick Circle creation
    */
   @Get('friends/selectable')
@@ -130,15 +154,18 @@ export class CirclesController {
   /**
    * GET /api/v1/circles/invite-preview/:code — Public summary preview of a Circle before joining
    */
+  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Get('invite-preview/:code')
   @HttpCode(HttpStatus.OK)
   async getInvitePreview(
     @Param('code') code: string,
+    @CurrentUser() user?: AuthUserData | null,
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
     const locale = resolveLocale(circleLocale, acceptLanguage);
-    return this.circlesService.getInvitePreview(code, locale);
+    return this.circlesService.getInvitePreview(code, locale, user?.id);
   }
 
   /**

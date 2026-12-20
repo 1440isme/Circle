@@ -10688,3 +10688,39 @@
 - **PR:** https://github.com/1440isme/Circle/pull/284
 
 ---
+
+## AI-0332: Production invite links, session revocation, ETag caching, numeric unread badges, Web/Mobile PiP, native dual camera, and mobile UX parity
+
+- **Date:** 2026-12-20 14:45:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #285
+- **Purpose:** Harden production circle invite links and domain verification (AASA/assetlinks, SSR OG metadata, optional auth preview, redirect preservation); enforce JWT session revocation via shared `jwtid` + Redis check; add `lastReadChatAt`/`lastViewedMomentsAt` unread counts, `mark-seen` endpoint, numeric badges, ETag `304` caching (stripping volatile `timestamp`), and exclude chat/moment noise from the system notification center; add Web Document Picture-in-Picture pop-out window, mobile `expo-audio` call routing, custom `expo-native-pip` native module (iOS/Android), and native dual-camera wide-angle/zoom patch; fix Android EAS build errors in `expo-app-attestation` (`build.gradle` `group`/`version` and Play Integrity 1.4.0 `PrepareIntegrityTokenRequest` / `prepareIntegrityToken` API); standardize mobile bottom sheets, empty search prompt removal, video first-frame thumbnails, Moments pill bar, PiP tap isolation, scroll guard, and message-only chat search; add zero-mock live platform verification script (`scripts/verify-live-quality.mjs`).
+- **Prompt Summary:** Fix production circle invite links, mobile/web UI consistency, unread counts, caching performance, logout session revocation, Web pop-out calls, native mobile PiP/dual camera, run real verification, fix Android EAS Gradle/Kotlin build errors, and push a branch for peer review.
+- **Files Affected:**
+  - `.env.example`, `docker-compose.prod.yml`, `packages/types/src/index.ts`, `packages/shared/src/locales/{vi,en}.ts`
+  - `apps/backend/prisma/schema.prisma`, `apps/backend/prisma/migrations/20261220130000_add_member_last_seen_timestamps/`
+  - `apps/backend/src/common/guards/optional-jwt-auth.guard.ts`, `apps/backend/src/common/interceptors/etag.interceptor.{ts,spec.ts}`
+  - `apps/backend/src/modules/auth/auth.service.ts`, `apps/backend/src/modules/auth/strategies/jwt.strategy.{ts,spec.ts}`
+  - `apps/backend/src/modules/chat/chat.service.{ts,spec.ts}`, `apps/backend/src/modules/circle-tools/circle-tools.controller.ts`
+  - `apps/backend/src/modules/circles/circles.{controller,service}.{ts,spec.ts}`, `apps/backend/src/modules/notifications/notifications.service.{ts,spec.ts}`
+  - `apps/web/src/app/(auth)/login/LoginScreen.tsx`, `register/page.tsx`, `verify-otp/page.tsx`, `apps/web/src/app/.well-known/`, `apps/web/src/app/join/[code]/{page.tsx,JoinCircleByLinkClient.tsx}`
+  - `apps/web/src/components/call/CallStageModal.tsx`, `circle/CircleMemberPicker.tsx`, `header/Header.tsx`, `navigation/Sidebar.tsx`, `tools/CirclePlanningView.tsx`, `apps/web/src/hooks/use-circle-queries.ts`, `apps/web/src/providers/QueryProvider.tsx`
+  - `apps/mobile/app.json`, `apps/mobile/app/(tabs)/{create,index}.tsx`, `apps/mobile/app/circle/[id].tsx`, `apps/mobile/app/join/{index,[code]}.tsx`
+  - `apps/mobile/modules/expo-native-pip/`, `apps/mobile/modules/expo-app-attestation/android/{build.gradle,src/main/java/expo/modules/appattestation/ExpoAppAttestationModule.kt}`
+  - `apps/mobile/src/components/circle/{CircleActivityHubView,CircleManagementModal,CircleMemberPicker,CircleSwitcherModal}.tsx`, `common/MobilePillNavigation.tsx`, `moment/{MomentVideoPlayer,MomentsView}.tsx`, `tools/{MobileAlbumsView,MobilePlanningView}.tsx`, `apps/mobile/src/hooks/{use-circle-queries,use-native-circle-call}.ts`
+  - `scripts/patch-expo-dual-camera.mjs`, `scripts/verify-live-quality.mjs`, `agentic/memory/2026-12-20.md`, `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (implementation, migrations, native modules, unit tests, and live QA script).
+- **Human Modifications:** Directed UX/product decisions (Option 2 Album-matched pill bar, native-first camera/PiP, removing redundant search prompt, skipping system notifications for chat/moments), validated live on physical device/browser, and stopped iOS `.ipa` build to sign locally on Mac later.
+- **Verification Method:** `scripts/verify-live-quality.mjs` (65/65 passed against live NestJS/PostgreSQL/Redis/Next.js), backend Jest unit tests (`auth` 106/106, `circles` 68/68, `chat.service` 25/25, `notifications.service` 12/12, `etag.interceptor` 1/1), `npx tsc --noEmit` across web/mobile, web ESLint, Brave browser QA via `chrome-devtools` MCP, TestMu AI test run (`01MA94QTNGPWPB57E9P2K5XK1M`, 4/4 passed), `./scripts/check-secrets.sh`, and `./scripts/check-agent-map.sh`.
+- **Official Source Checked:** Google Play Integrity SDK `1.4.0` (`StandardIntegrityManager.PrepareIntegrityTokenRequest` / `prepareIntegrityToken`), Expo SDK 58 native modules, MDN Document Picture-in-Picture API, Apple Universal Links / Android App Links.
+- **Security & License Check:** Passed `./scripts/check-secrets.sh` (1012 files, 0 leaks); no hardcoded secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** (1) `JwtStrategy` initially threw `UnauthorizedException` for revoked sessions inside a `try/catch` block that swallowed it; (2) `EtagInterceptor` hashed volatile `timestamp`, preventing `304 Not Modified`; (3) `ExpoAppAttestationModule.kt` used nonexistent `PrepareIntegrityTokenProviderRequest` / `prepareIntegrityTokenProvider` names and lacked `group`/`version` in `build.gradle`; (4) `JoinCircleByLinkClient.tsx` used undefined CSS variables on dark theme; (5) `ExpoNativePipModule.swift` had delegate conformance issue and `patch-expo-dual-camera.mjs` clamped `safeMin` to `1.0` instead of `0.01`.
+  - **Root Cause:** Unchecked exception scope, unstripped response timestamp, outdated Play Integrity API symbol names, unverified Tailwind token names, and Swift protocol/zoom clamp oversight.
+  - **Resolution / Fix:** Moved revocation throw outside `try/catch` with regression test; stripped top-level `timestamp` in `EtagInterceptor` with test; updated `build.gradle` and Play Integrity API names; switched to CIRCLE Tailwind tokens; extracted `PipControllerDelegate` and lowered `safeMin` to `max(0.01, minZoom)`.
+- **Commit:** `9813113`, `c8d37cd` on `feat/prod-invite-native-pip-and-ux-fixes`
+- **PR:** https://github.com/1440isme/Circle/pull/286
+
+---

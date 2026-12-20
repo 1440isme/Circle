@@ -85,7 +85,8 @@ import { getMobileSocket } from '../../services/socket';
 import type { CircleEntity, MomentEntity } from '@circle/types';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useLanguageStore } from '../../stores/language.store';
-import { getMobilePillNavigationClearance, MobilePillNavigation } from '../common/MobilePillNavigation';
+import { getMobilePillNavigationClearance, isNativeGlassAvailable } from '../common/MobilePillNavigation';
+import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useAuthStore } from '../../stores/auth.store';
 import {
   useCircleMomentsQuery,
@@ -658,10 +659,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
         </View>
 
         {/* 1:1 Rounded Square Photo / Video with In-photo Caption Overlay & Dual View PiP (Nháº¥n giá»¯ Ä‘á»ƒ má»Ÿ tÃ¹y chá»n) */}
-        <TouchableOpacity
-          activeOpacity={1}
-          delayLongPress={220}
-          onLongPress={() => onOpenActionMenu(m)}
+        <View
           style={[styles.momentPhotoFrame, { backgroundColor: colors.wash, opacity: hideArtwork ? 0 : 1 }]}
         >
           <View
@@ -671,23 +669,30 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
             style={StyleSheet.absoluteFill}
           />
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: revealArtwork ?? 1 }]}>
-            {displayMain ? (
-              m.mediaType === 'VIDEO' || displayMain.includes('.mp4') || displayMain.includes('.webm') ? (
-                <MomentVideoPlayer uri={displayMain} style={styles.momentPhotoImage} surfaceType="textureView" />
+            <TouchableOpacity
+              activeOpacity={1}
+              delayLongPress={260}
+              onLongPress={() => onOpenActionMenu(m)}
+              style={StyleSheet.absoluteFill}
+            >
+              {displayMain ? (
+                m.mediaType === 'VIDEO' || displayMain.includes('.mp4') || displayMain.includes('.webm') ? (
+                  <MomentVideoPlayer uri={displayMain} style={styles.momentPhotoImage} surfaceType="textureView" />
+                ) : (
+                  <RNImage
+                    source={{ uri: displayMain, cache: 'force-cache' }}
+                    style={styles.momentPhotoImage}
+                    resizeMode="cover"
+                    fadeDuration={0}
+                    onLoad={() => onArtworkReady(m.id, 'main')}
+                  />
+                )
               ) : (
-                <RNImage
-                  source={{ uri: displayMain, cache: 'force-cache' }}
-                  style={styles.momentPhotoImage}
-                  resizeMode="cover"
-                  fadeDuration={0}
-                  onLoad={() => onArtworkReady(m.id, 'main')}
-                />
-              )
-            ) : (
-              <View style={styles.noPhotoPlaceholder}>
-                <ImageIcon size={36} color={colors.subtle} />
-              </View>
-            )}
+                <View style={styles.noPhotoPlaceholder}>
+                  <ImageIcon size={36} color={colors.subtle} />
+                </View>
+              )}
+            </TouchableOpacity>
 
             {/* Khung ná»•i Dual View PiP trong Feed: Khá»Ÿi táº¡o Ä‘Ãºng gÃ³c khi chá»¥p vÃ  há»— trá»£ ngÆ°á»i xem vuá»‘t 4 gÃ³c & cháº¡m Ä‘á»•i trÆ°á»›c/sau */}
             {displayPip && (
@@ -760,7 +765,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
               </View>
             )}
           </Animated.View>
-        </TouchableOpacity>
+        </View>
 
         {/* Card Bottom: Reply Into Chat + Reply With Photo + Quick Emoji Reactions */}
         <View style={[styles.momentFeedFooter, { borderTopColor: colors.hairline }]}>
@@ -1377,8 +1382,8 @@ export function MomentsView({
   // Zoom camera:
   // Cam trÆ°á»›c: DÆ°á»›i 1x (< 0.04) lÃ  gÃ³c rá»™ng toÃ n cáº£m biáº¿n (dáº¡ng khung icon), 0.06 tÆ°Æ¡ng á»©ng chuáº©n 1.0x (Ä‘á»¡ gáº§n, tá»± nhiÃªn), phÃ³ng Ä‘áº¡i lÃªn tá»›i 5x (0.85)
   // Cam sau: 0.00 tÆ°Æ¡ng á»©ng 0.5x (siÃªu rá»™ng), 0.12 tÆ°Æ¡ng á»©ng 1.0x, 0.95 tÆ°Æ¡ng á»©ng 5.0x
-  const [cameraZoom, setCameraZoom] = useState<number>(0.06);
-  const cameraZoomRef = useRef<number>(0.06);
+  const [cameraZoom, setCameraZoom] = useState<number>(0);
+  const cameraZoomRef = useRef<number>(0);
   cameraZoomRef.current = cameraZoom;
   const cameraFacingRef = useRef<CameraType>(cameraFacing);
   cameraFacingRef.current = cameraFacing;
@@ -1424,10 +1429,8 @@ export function MomentsView({
   // - Cam sau: ghi sá»‘ bÃ¬nh thÆ°á»ng (0.5x, 1x, 2x...)
   const displayZoomText = (() => {
     if (cameraFacing === 'front') {
-      // DÆ°á»›i 1x (< 0.04): lÃ  gÃ³c rá»™ng hÆ¡n (hiá»ƒn thá»‹ biá»ƒu tÆ°á»£ng khung)
-      if (cameraZoom < 0.04) return '';
-      // Tá»« 1x trá»Ÿ lÃªn:
-      const factor = 1.0 + ((cameraZoom - 0.06) / (0.85 - 0.06)) * 4.0;
+      if (cameraZoom <= 0.01) return '1x';
+      const factor = 1.0 + (cameraZoom / 0.85) * 4.0;
       if (Math.abs(factor - 1.0) < 0.08) return '1x';
       if (Math.abs(factor - 2.0) < 0.08) return '2x';
       return `${factor.toFixed(1)}x`;
@@ -1646,7 +1649,7 @@ export function MomentsView({
     } else {
       setCameraFacing((prev) => {
         const next = prev === 'front' ? 'back' : 'front';
-        const nextZoom = next === 'front' ? 0.06 : 0.12;
+        const nextZoom = next === 'front' ? 0 : 0.12;
         cameraZoomRef.current = nextZoom;
         pinchStartZoomRef.current = nextZoom;
         setCameraZoom(nextZoom);
@@ -2071,7 +2074,7 @@ export function MomentsView({
   const handleFlipCamera = () => {
     setCameraFacing((prev) => {
       const next = prev === 'front' ? 'back' : 'front';
-      const nextZoom = next === 'front' ? 0.06 : 0.12;
+      const nextZoom = next === 'front' ? 0 : 0.12;
       cameraZoomRef.current = nextZoom;
       pinchStartZoomRef.current = nextZoom;
       setCameraZoom(nextZoom);
@@ -2086,11 +2089,9 @@ export function MomentsView({
   const handleToggleZoom = () => {
     triggerSelectionHaptic();
     if (cameraFacing === 'front') {
-      // Cam trÆ°á»›c:
-      // - Náº¿u Ä‘ang á»Ÿ gÃ³c rá»™ng < 1x (dÆ°á»›i 1x lÃ  dáº¡ng khung): báº¥m chuyá»ƒn lÃªn 1x (0.06 - ghi sá»‘ '1x')
-      // - Náº¿u Ä‘ang á»Ÿ 1x trá»Ÿ lÃªn: báº¥m chuyá»ƒn xuá»‘ng gÃ³c rá»™ng hÆ¡n (0.0 - dáº¡ng khung)
+      // Front camera: toggle cleanly between true 1x (0.0) and 2x (0.21).
       setCameraZoom((prev) => {
-        const nextZoom = prev < 0.04 ? 0.06 : 0.0;
+        const nextZoom = prev < 0.05 ? 0.21 : 0.0;
         cameraZoomRef.current = nextZoom;
         return nextZoom;
       });
@@ -2407,8 +2408,16 @@ export function MomentsView({
     ];
   }, [quickCaptureOnly, filteredMoments, visibleDraft]);
 
+  const handledTargetMomentRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!targetMomentId?.id) return;
+    if (!targetMomentId?.id) {
+      handledTargetMomentRef.current = null;
+      return;
+    }
+    const requestKey = `${targetMomentId.id}:${targetMomentId.request ?? ''}`;
+    if (handledTargetMomentRef.current === requestKey) return;
+
     if (controlledHistoryActive && onHistoryActiveChange) {
       onHistoryActiveChange(false);
     }
@@ -2416,6 +2425,7 @@ export function MomentsView({
       (item) => item.type === 'moment' && item.data?.id === targetMomentId.id,
     );
     if (idx < 0) return;
+    handledTargetMomentRef.current = requestKey;
     setCurrentPageIndex(idx);
     const frame = requestAnimationFrame(() => {
       flatListRef.current?.scrollToIndex({ index: idx, animated: false });
@@ -2973,7 +2983,7 @@ export function MomentsView({
                           <DualCameraFrontView
                             style={styles.momentWindowImage}
                             mirror={true}
-                            zoom={cameraFacing === 'front' ? cameraZoom : 0.06}
+                            zoom={cameraFacing === 'front' ? cameraZoom : 0}
                             onCameraReady={handleDualFrontReady}
                             onMountError={handleDualFrontError}
                           />
@@ -4184,31 +4194,56 @@ export function MomentsView({
           - Tá»± Ä‘á»™ng áº©n khi má»Ÿ bÃ n phÃ­m Ä‘á»ƒ khÃ´ng bá»‹ Ä‘áº©y lÃªn trÃªn
          ========================================================================= */}
       {!quickCaptureOnly && !isKeyboardVisible && (
-        <MobilePillNavigation
-          bottomInset={insets.bottom}
-          bottomOffset={4}
-          items={[
-            {
-              key: 'history',
-              accessibilityLabel: isHistoryViewActive ? t.moments.backToFeed : t.moments.myMomentsTitle,
-              Icon: Calendar,
-              sfSymbol: 'calendar',
-              sfSelectedSymbol: 'calendar',
-              active: isHistoryViewActive,
-              onPress: () => {
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            bottom: Math.max(insets.bottom + 4, Platform.OS === 'ios' ? 20 : 12),
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+            zIndex: 40,
+          }}
+        >
+          <MobilePillGroup
+            style={{
+              alignSelf: 'center',
+              padding: 5,
+              shadowColor: colors.scrim,
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: resolvedTheme === 'dark' ? 0.35 : 0.12,
+              shadowRadius: 10,
+              elevation: 6,
+            }}
+          >
+            <MobilePillSegment
+              active={isHistoryViewActive}
+              accessibilityLabel={isHistoryViewActive ? t.moments.backToFeed : t.moments.myMomentsTitle}
+              style={{ minWidth: 68, minHeight: 46, paddingHorizontal: 22 }}
+              onPress={() => {
                 if (transition || isHistoryViewActive) return;
                 if (isGridViewActive) setIsGridViewActive(false);
                 setIsHistoryViewActive(true);
-              },
-            },
-            {
-              key: 'moment-camera',
-              accessibilityLabel: t.moments.cameraOrTopA11y,
-              Icon: Camera,
-              sfSymbol: 'camera',
-              sfSelectedSymbol: 'camera.fill',
-              active: !isHistoryViewActive && !isGridViewActive,
-              onPress: () => {
+              }}
+            >
+              <Calendar
+                size={22}
+                color={
+                  isHistoryViewActive
+                    ? isNativeGlassAvailable
+                      ? colors.text
+                      : colors.onPrimary
+                    : colors.subtle
+                }
+                strokeWidth={isHistoryViewActive ? 2.2 : 1.8}
+              />
+            </MobilePillSegment>
+
+            <MobilePillSegment
+              active={!isHistoryViewActive && !isGridViewActive}
+              accessibilityLabel={t.moments.cameraOrTopA11y}
+              style={{ minWidth: 68, minHeight: 46, paddingHorizontal: 22 }}
+              onPress={() => {
                 if (transition) return;
                 if (isHistoryViewActive || isGridViewActive) {
                   setIsHistoryViewActive(false);
@@ -4217,22 +4252,44 @@ export function MomentsView({
                 if (currentPageIndex !== 0 || isHistoryViewActive || isGridViewActive) {
                   scrollToCamera();
                 }
-              },
-            },
-            {
-              key: 'grid',
-              accessibilityLabel: t.moments.gridModeA11y,
-              Icon: LayoutGrid,
-              sfSymbol: 'square.grid.2x2',
-              sfSelectedSymbol: 'square.grid.2x2.fill',
-              active: isGridViewActive,
-              onPress: () => {
+              }}
+            >
+              <Camera
+                size={22}
+                color={
+                  !isHistoryViewActive && !isGridViewActive
+                    ? isNativeGlassAvailable
+                      ? colors.text
+                      : colors.onPrimary
+                    : colors.subtle
+                }
+                strokeWidth={!isHistoryViewActive && !isGridViewActive ? 2.2 : 1.8}
+              />
+            </MobilePillSegment>
+
+            <MobilePillSegment
+              active={isGridViewActive}
+              accessibilityLabel={t.moments.gridModeA11y}
+              style={{ minWidth: 68, minHeight: 46, paddingHorizontal: 22 }}
+              onPress={() => {
                 if (transition || isGridViewActive) return;
                 toggleGrid();
-              },
-            },
-          ]}
-        />
+              }}
+            >
+              <LayoutGrid
+                size={22}
+                color={
+                  isGridViewActive
+                    ? isNativeGlassAvailable
+                      ? colors.text
+                      : colors.onPrimary
+                    : colors.subtle
+                }
+                strokeWidth={isGridViewActive ? 2.2 : 1.8}
+              />
+            </MobilePillSegment>
+          </MobilePillGroup>
+        </View>
       )}
 
       {!isHistoryViewActive && transition?.artwork && transition.from && (

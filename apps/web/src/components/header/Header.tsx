@@ -175,7 +175,9 @@ export const Header: React.FC = () => {
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-circle-coral ring-2 ring-white dark:ring-circle-dark-surface" />
+                <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-circle-coral px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-circle-dark-surface">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
               )}
             </button>
 

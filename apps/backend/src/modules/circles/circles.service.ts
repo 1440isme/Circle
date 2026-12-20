@@ -682,6 +682,50 @@ export class CirclesService {
       }
     }
 
+    // Compute per-circle unread chat messages and unread moments since last seen.
+    const unreadChatByCircle = new Map<string, number>();
+    const unreadMomentsByCircle = new Map<string, number>();
+    if (this.prisma.circleMember?.findMany) {
+      const memberSeenRows = await this.prisma.circleMember.findMany({
+        where: { userId, circleId: { in: circleIds }, status: MemberStatus.ACTIVE },
+        select: {
+          id: true,
+          circleId: true,
+          joinedAt: true,
+          clearedChatAt: true,
+          lastReadChatAt: true,
+          lastViewedMomentsAt: true,
+        },
+      });
+      await Promise.all(
+        (memberSeenRows ?? []).map(async (member) => {
+          const chatSince = member.lastReadChatAt ?? member.clearedChatAt ?? member.joinedAt;
+          const momentSince = member.lastViewedMomentsAt ?? member.joinedAt;
+          const [chatCount, momentCount] = await Promise.all([
+            this.prisma.message?.count?.({
+              where: {
+                deletedAt: null,
+                channel: { circleId: member.circleId },
+                memberId: { not: member.id },
+                sentAt: { gt: chatSince },
+              },
+            }) ?? 0,
+            this.prisma.moment?.count?.({
+              where: {
+                deletedAt: null,
+                processingStatus: 'READY',
+                authorId: { not: userId },
+                visibilities: { some: { circleId: member.circleId } },
+                createdAt: { gt: momentSince },
+              },
+            }) ?? 0,
+          ]);
+          unreadChatByCircle.set(member.circleId, Math.min(chatCount, 999));
+          unreadMomentsByCircle.set(member.circleId, Math.min(momentCount, 999));
+        }),
+      );
+    }
+
     const summaryCircles: HomeSummaryCircleItem[] = circles.map((circle) => ({
       circleId: circle.id,
       name: circle.name,
@@ -690,6 +734,8 @@ export class CirclesService {
       role: circle.role,
       memberCount: circle.memberCount ?? 0,
       unreadCount: unreadByCircle.get(circle.id) ?? 0,
+      unreadChatCount: unreadChatByCircle.get(circle.id) ?? 0,
+      unreadMomentCount: unreadMomentsByCircle.get(circle.id) ?? 0,
       upcomingEvents: eventsByCircle.get(circle.id) ?? [],
       activePolls: pollsByCircle.get(circle.id) ?? [],
       activeCall: activeCallByCircle.get(circle.id) ?? null,
@@ -705,6 +751,38 @@ export class CirclesService {
         totalUnreadCount: totalUnreadExact || unreadNotifications.length,
       },
       timestamp: now.toISOString(),
+    };
+  }
+
+  /**
+   * Records when the current member last viewed Chat or Moments in a Circle.
+   */
+  async markCircleSeen(
+    circleId: string,
+    userId: string,
+    scope: 'chat' | 'moments',
+    locale: Locale = 'vi',
+  ) {
+    const t = locales[locale] || locales.vi;
+    if (scope !== 'chat' && scope !== 'moments') {
+      throw new BadRequestException(t.circle.actionFailed);
+    }
+    const member = await this.prisma.circleMember.findUnique({
+      where: { circleId_userId: { circleId, userId } },
+      select: { id: true, status: true },
+    });
+    if (!member || !this.isActiveMember(member)) {
+      throw new ForbiddenException(t.circle.privateForbidden);
+    }
+    const seenAt = new Date();
+    await this.prisma.circleMember.update({
+      where: { id: member.id },
+      data: scope === 'chat' ? { lastReadChatAt: seenAt } : { lastViewedMomentsAt: seenAt },
+    });
+    return {
+      success: true,
+      statusCode: 200,
+      data: { circleId, scope, seenAt: seenAt.toISOString() },
     };
   }
 
@@ -862,14 +940,37 @@ export class CirclesService {
 
   /**
    * Returns minimal public preview metadata for an invite code without exposing private data.
+   * When viewerUserId is provided (authenticated request), also returns membershipStatus
+   * (and circleId only if viewer is already an ACTIVE member).
    */
-  async getInvitePreview(code: string, locale: Locale = 'vi') {
+  async getInvitePreview(code: string, locale: Locale = 'vi', viewerUserId?: string) {
     const t = locales[locale] || locales.vi;
     const cleanCode = extractInviteCode(code);
 
     if (!cleanCode) {
       throw new NotFoundException(t.circle.inviteCodeNotFound);
     }
+
+    const resolveMembershipState = async (circleId: string) => {
+      if (!viewerUserId) {
+        return { membershipStatus: 'NONE' as const, isActiveMember: false };
+      }
+      const member = await this.prisma.circleMember.findUnique({
+        where: { circleId_userId: { circleId, userId: viewerUserId } },
+        select: { status: true },
+      });
+      if (member?.status === MemberStatus.ACTIVE) {
+        return { membershipStatus: 'ACTIVE' as const, isActiveMember: true };
+      }
+      const joinRequest = await this.prisma.circleJoinRequest.findUnique({
+        where: { circleId_userId: { circleId, userId: viewerUserId } },
+        select: { status: true },
+      });
+      if (joinRequest?.status === 'PENDING') {
+        return { membershipStatus: 'PENDING' as const, isActiveMember: false };
+      }
+      return { membershipStatus: 'NONE' as const, isActiveMember: false };
+    };
 
     const customInvite = await this.prisma.circleInvite.findUnique({
       where: { code: cleanCode },
@@ -879,6 +980,7 @@ export class CirclesService {
         useCount: true,
         circle: {
           select: {
+            id: true,
             name: true,
             avatarUrl: true,
             isPrivate: true,
@@ -902,7 +1004,9 @@ export class CirclesService {
       }
       const maxMembers = getEffectiveCircleCapacity(customInvite.circle.maxMembers);
       const memberCount = customInvite.circle._count.members;
-      if (memberCount >= maxMembers) {
+      const isFull = memberCount >= maxMembers;
+      const { membershipStatus, isActiveMember } = await resolveMembershipState(customInvite.circle.id);
+      if (isFull && !isActiveMember) {
         throw new BadRequestException(t.circle.circleFull);
       }
       const data: CircleInvitePreview = {
@@ -911,6 +1015,9 @@ export class CirclesService {
         memberCount,
         maxMembers,
         isPrivate: customInvite.circle.isPrivate,
+        isFull,
+        ...(viewerUserId ? { membershipStatus } : {}),
+        ...(isActiveMember ? { circleId: customInvite.circle.id } : {}),
       };
       return { success: true, statusCode: 200, data };
     }
@@ -918,6 +1025,7 @@ export class CirclesService {
     const circle = await this.prisma.circle.findUnique({
       where: { inviteCode: cleanCode },
       select: {
+        id: true,
         name: true,
         avatarUrl: true,
         isPrivate: true,
@@ -933,7 +1041,9 @@ export class CirclesService {
 
     const maxMembers = getEffectiveCircleCapacity(circle.maxMembers);
     const memberCount = circle._count.members;
-    if (memberCount >= maxMembers) {
+    const isFull = memberCount >= maxMembers;
+    const { membershipStatus, isActiveMember } = await resolveMembershipState(circle.id);
+    if (isFull && !isActiveMember) {
       throw new BadRequestException(t.circle.circleFull);
     }
 
@@ -943,6 +1053,9 @@ export class CirclesService {
       memberCount,
       maxMembers,
       isPrivate: circle.isPrivate,
+      isFull,
+      ...(viewerUserId ? { membershipStatus } : {}),
+      ...(isActiveMember ? { circleId: circle.id } : {}),
     };
     return { success: true, statusCode: 200, data };
   }
@@ -952,7 +1065,10 @@ export class CirclesService {
    */
   async joinByInviteCode(userId: string, input: JoinCircleInput, locale: Locale = 'vi') {
     const t = locales[locale] || locales.vi;
-    const cleanCode = input.inviteCode.trim().toUpperCase();
+    const cleanCode = extractInviteCode(input.inviteCode);
+    if (!cleanCode) {
+      throw new NotFoundException(t.circle.inviteCodeNotFound);
+    }
 
     // 1. Check custom invite code first
     const customInvite = await this.prisma.circleInvite.findUnique({

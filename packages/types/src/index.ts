@@ -165,6 +165,9 @@ export interface CircleInvitePreview {
   memberCount: number;
   maxMembers: number;
   isPrivate: boolean;
+  isFull?: boolean;
+  membershipStatus?: 'NONE' | 'ACTIVE' | 'PENDING';
+  circleId?: string;
 }
 
 export interface CircleDetailResponse extends CircleEntity {
@@ -451,6 +454,8 @@ export interface HomeSummaryCircleItem {
   role: MemberRole;
   memberCount: number;
   unreadCount: number;
+  unreadChatCount?: number;
+  unreadMomentCount?: number;
   upcomingEvents: CalendarEventEntity[];
   activePolls: GroupPollEntity[];
   activeCall: CallSessionEntity | null;

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { NativeModules, Platform } from 'react-native';
 import type { MediaStream, RTCIceCandidate, RTCPeerConnection } from 'react-native-webrtc';
+import { setAudioModeAsync } from 'expo-audio';
 import { CallType, type IceServerConfig } from '@circle/types';
+import { setCallPipAutoEnterEnabled } from '../../modules/expo-native-pip/src';
 import { getMobileSocket } from '../services/socket';
 
 type WebRtc = typeof import('react-native-webrtc');
@@ -61,6 +63,20 @@ export function useNativeCircleCall(
     const peers = new Map<string, Peer>();
 
     const start = async () => {
+      try {
+        await setAudioModeAsync({
+          allowsRecording: true,
+          playsInSilentMode: true,
+          shouldPlayInBackground: true,
+          interruptionMode: 'doNotMix',
+          shouldRouteThroughEarpiece: callType === CallType.AUDIO,
+        });
+      } catch {
+        // Non-fatal fallback if audio mode API is unavailable on current runtime
+      }
+      if (callType === CallType.VIDEO) {
+        setCallPipAutoEnterEnabled(true, 9, 16);
+      }
       try {
         local = await rtc.mediaDevices.getUserMedia({
           audio: true,
@@ -208,6 +224,9 @@ export function useNativeCircleCall(
     void start();
     return () => {
       cancelled = true;
+      if (callType === CallType.VIDEO) {
+        setCallPipAutoEnterEnabled(false);
+      }
       unsubscribe?.();
       peers.forEach(({ connection }) => connection.close());
       local?.getTracks().forEach((track) => track.stop());

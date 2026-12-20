@@ -1186,14 +1186,68 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
         memberCount: 5,
         maxMembers: 20,
         isPrivate: true,
+        isFull: false,
       });
       expect(Object.keys(res.data).sort()).toEqual([
         'avatarUrl',
+        'isFull',
         'isPrivate',
         'maxMembers',
         'memberCount',
         'name',
       ]);
+    });
+
+    it('returns membershipStatus ACTIVE and circleId for an existing member even when circle is full', async () => {
+      mockPrisma.circleInvite.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circle.findUnique.mockResolvedValueOnce({
+        id: 'circle-full',
+        name: 'Full Group',
+        avatarUrl: null,
+        isPrivate: true,
+        maxMembers: 5,
+        deletedAt: null,
+        _count: { members: 5 },
+      });
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce({ status: 'ACTIVE' });
+
+      const res = await service.getInvitePreview('FULL5555', 'vi', 'user-1');
+      expect(res.data).toEqual({
+        name: 'Full Group',
+        avatarUrl: null,
+        memberCount: 5,
+        maxMembers: 5,
+        isPrivate: true,
+        isFull: true,
+        membershipStatus: 'ACTIVE',
+        circleId: 'circle-full',
+      });
+    });
+
+    it('returns membershipStatus PENDING without circleId for a pending join request', async () => {
+      mockPrisma.circleInvite.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circle.findUnique.mockResolvedValueOnce({
+        id: 'circle-priv',
+        name: 'Private Group',
+        avatarUrl: null,
+        isPrivate: true,
+        maxMembers: 10,
+        deletedAt: null,
+        _count: { members: 3 },
+      });
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circleJoinRequest.findUnique.mockResolvedValueOnce({ status: 'PENDING' });
+
+      const res = await service.getInvitePreview('PRIV1234', 'vi', 'user-2');
+      expect(res.data).toEqual({
+        name: 'Private Group',
+        avatarUrl: null,
+        memberCount: 3,
+        maxMembers: 10,
+        isPrivate: true,
+        isFull: false,
+        membershipStatus: 'PENDING',
+      });
     });
 
     it('rejects invalid or deleted invite codes with NotFoundException', async () => {
@@ -1415,6 +1469,162 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       mockRedis.get.mockResolvedValueOnce(null);
       const summary = await emptyService.getHomeSummary('user-empty');
       expect(summary.data).toEqual({ circles: [], totalUnreadCount: 3 });
+    });
+
+    it('computes unreadChatCount and unreadMomentCount with timestamp fallbacks and 999 cap', async () => {
+      const joinedAt = new Date('2026-12-01T00:00:00.000Z');
+      const clearedChatAt = new Date('2026-12-02T00:00:00.000Z');
+      const lastReadChatAt = new Date('2026-12-03T00:00:00.000Z');
+      const lastViewedMomentsAt = new Date('2026-12-04T00:00:00.000Z');
+      const messageCount = jest.fn().mockResolvedValueOnce(1200).mockResolvedValueOnce(3);
+      const momentCount = jest.fn().mockResolvedValueOnce(5).mockResolvedValueOnce(1500);
+      const seenPrisma: any = {
+        circleMember: {
+          findMany: jest.fn().mockResolvedValue([
+            { id: 'm1', circleId: 'c1', joinedAt, clearedChatAt, lastReadChatAt: null, lastViewedMomentsAt: null },
+            { id: 'm2', circleId: 'c2', joinedAt, clearedChatAt: null, lastReadChatAt, lastViewedMomentsAt },
+          ]),
+        },
+        message: { count: messageCount },
+        moment: { count: momentCount },
+        callSession: { findMany: jest.fn().mockResolvedValue([]) },
+        notification: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+        liveLocationShare: { findMany: jest.fn().mockResolvedValue([]) },
+      };
+      const seenService = new CirclesService(seenPrisma, mockRedis as any, mockModeration as any);
+      mockRedis.get.mockResolvedValueOnce(JSON.stringify([
+        { id: 'c1', name: 'One', avatarUrl: null, themeColor: 'sage', role: MemberRole.OWNER, memberCount: 2, channels: [] },
+        { id: 'c2', name: 'Two', avatarUrl: null, themeColor: 'sage', role: MemberRole.MEMBER, memberCount: 2, channels: [] },
+      ]));
+
+      const summary = await seenService.getHomeSummary('user-seen');
+      expect(summary.data.circles[0]).toMatchObject({ circleId: 'c1', unreadChatCount: 999, unreadMomentCount: 5 });
+      expect(summary.data.circles[1]).toMatchObject({ circleId: 'c2', unreadChatCount: 3, unreadMomentCount: 999 });
+    });
+  });
+
+  describe('markCircleSeen', () => {
+    it('rejects invalid scope values', async () => {
+      await expect(service.markCircleSeen('c1', 'u1', 'invalid' as any, 'en')).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects non-active members', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce(null);
+      await expect(service.markCircleSeen('c1', 'u1', 'chat', 'en')).rejects.toThrow(ForbiddenException);
+    });
+
+    it('updates lastReadChatAt for chat scope and lastViewedMomentsAt for moments scope', async () => {
+      mockPrisma.circleMember.findUnique.mockResolvedValue({ id: 'm1', status: MemberStatus.ACTIVE });
+      mockPrisma.circleMember.update.mockResolvedValue({});
+
+      const chatRes = await service.markCircleSeen('c1', 'u1', 'chat', 'en');
+      expect(chatRes.data).toMatchObject({ circleId: 'c1', scope: 'chat' });
+      expect(mockPrisma.circleMember.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'm1' },
+          data: expect.objectContaining({ lastReadChatAt: expect.any(Date) }),
+        }),
+      );
+
+      const momentsRes = await service.markCircleSeen('c1', 'u1', 'moments', 'en');
+      expect(momentsRes.data).toMatchObject({ circleId: 'c1', scope: 'moments' });
+      expect(mockPrisma.circleMember.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'm1' },
+          data: expect.objectContaining({ lastViewedMomentsAt: expect.any(Date) }),
+        }),
+      );
+    });
+  });
+
+  describe('getInvitePreview with viewerUserId', () => {
+    it('returns ACTIVE membershipStatus and circleId even when circle is full (default invite code)', async () => {
+      mockPrisma.circleInvite.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circle.findUnique.mockResolvedValueOnce({
+        id: 'c-full',
+        name: 'Full Circle',
+        avatarUrl: null,
+        isPrivate: true,
+        maxMembers: 5,
+        deletedAt: null,
+        _count: { members: 5 },
+      });
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce({ status: MemberStatus.ACTIVE });
+
+      const res = await service.getInvitePreview('FULLCODE', 'en', 'u-member');
+      expect(res.data).toMatchObject({
+        isFull: true,
+        membershipStatus: 'ACTIVE',
+        circleId: 'c-full',
+      });
+    });
+
+    it('returns PENDING membershipStatus without circleId when viewer has a pending join request', async () => {
+      mockPrisma.circleInvite.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circle.findUnique.mockResolvedValueOnce({
+        id: 'c-priv',
+        name: 'Private',
+        avatarUrl: null,
+        isPrivate: true,
+        maxMembers: 10,
+        deletedAt: null,
+        _count: { members: 2 },
+      });
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circleJoinRequest.findUnique.mockResolvedValueOnce({ status: 'PENDING' });
+
+      const res = await service.getInvitePreview('PRIVCODE', 'en', 'u-pending');
+      expect(res.data).toMatchObject({
+        isFull: false,
+        membershipStatus: 'PENDING',
+      });
+      expect(res.data.circleId).toBeUndefined();
+    });
+
+    it('returns NONE membershipStatus on custom invite for non-member and blocks when full', async () => {
+      mockPrisma.circleInvite.findUnique.mockResolvedValueOnce({
+        expiresAt: null,
+        maxUses: null,
+        useCount: 0,
+        circle: {
+          id: 'c-cust',
+          name: 'Custom',
+          avatarUrl: null,
+          isPrivate: false,
+          maxMembers: 10,
+          deletedAt: null,
+          _count: { members: 3 },
+        },
+      });
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circleJoinRequest.findUnique.mockResolvedValueOnce(null);
+      const okRes = await service.getInvitePreview('CUSTCODE', 'en', 'u-new');
+      expect(okRes.data.membershipStatus).toBe('NONE');
+      expect(okRes.data.circleId).toBeUndefined();
+
+      mockPrisma.circleInvite.findUnique.mockResolvedValueOnce({
+        expiresAt: null,
+        maxUses: null,
+        useCount: 0,
+        circle: {
+          id: 'c-cust-full',
+          name: 'Custom Full',
+          avatarUrl: null,
+          isPrivate: false,
+          maxMembers: 5,
+          deletedAt: null,
+          _count: { members: 5 },
+        },
+      });
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.circleJoinRequest.findUnique.mockResolvedValueOnce(null);
+      await expect(service.getInvitePreview('CUSTFULL', 'en', 'u-new')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('joinByInviteCode validation', () => {
+    it('throws NotFoundException when invite code is empty after extraction', async () => {
+      await expect(service.joinByInviteCode('u1', { inviteCode: '   ' }, 'en')).rejects.toThrow(NotFoundException);
     });
   });
 });

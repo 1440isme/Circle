@@ -34,7 +34,7 @@ import {
   AttestationService,
   type MobileAttestationInput,
 } from './attestation/attestation.service';
-import { markUserRevoked } from './strategies/jwt.strategy';
+import { markSessionRevoked, markUserRevoked } from './strategies/jwt.strategy';
 
 @Injectable()
 export class AuthService {
@@ -143,15 +143,17 @@ export class AuthService {
     const accessExpiresIn = this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m';
     const refreshExpiresIn = this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d';
 
+    const sessionId = crypto.randomUUID();
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
         secret: accessSecret,
         expiresIn: accessExpiresIn,
+        jwtid: sessionId,
       }),
       this.jwtService.signAsync(payload, {
         secret: refreshSecret,
         expiresIn: refreshExpiresIn,
-        jwtid: crypto.randomUUID(),
+        jwtid: sessionId,
       }),
     ]);
 
@@ -175,8 +177,12 @@ export class AuthService {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 7); // 7 days
 
+    const decoded = this.jwtService.decode?.(refreshToken) as { jti?: string } | null;
+    const sessionId = typeof decoded?.jti === 'string' && decoded.jti ? decoded.jti : undefined;
+
     await this.prisma.refreshToken.create({
       data: {
+        ...(sessionId ? { id: sessionId } : {}),
         userId,
         tokenHash,
         expiresAt,
@@ -1250,6 +1256,8 @@ return 'ok'`;
       where: { id: sessionId },
       data: { isRevoked: true },
     });
+
+    await markSessionRevoked(this.redis, sessionId);
 
     return { message: t.auth.revokeSessionSuccess };
   }

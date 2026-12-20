@@ -1,6 +1,16 @@
+import { Reflector } from '@nestjs/core';
+import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { CirclesController } from './circles.controller';
 
 describe('CirclesController', () => {
+  it('enforces @Public() metadata only on invite preview and not on authenticated endpoints', () => {
+    const reflector = new Reflector();
+    expect(reflector.get<boolean>(IS_PUBLIC_KEY, CirclesController.prototype.getInvitePreview)).toBe(true);
+    expect(reflector.get<boolean>(IS_PUBLIC_KEY, CirclesController.prototype.join)).toBeUndefined();
+    expect(reflector.get<boolean>(IS_PUBLIC_KEY, CirclesController.prototype.findById)).toBeUndefined();
+    expect(reflector.get<boolean>(IS_PUBLIC_KEY, CirclesController.prototype.markSeen)).toBeUndefined();
+  });
+
   it('delegates all circle endpoints to CirclesService', async () => {
     const svc: any = {
       create: jest.fn().mockResolvedValue({ id: 'c1' }),
@@ -8,6 +18,7 @@ describe('CirclesController', () => {
       joinByInviteCode: jest.fn().mockResolvedValue({ id: 'c1' }),
       findUserCircles: jest.fn().mockResolvedValue([]),
       getHomeSummary: jest.fn().mockResolvedValue({ success: true, data: { circles: [], totalUnreadCount: 0 } }),
+      markCircleSeen: jest.fn().mockResolvedValue({ success: true, data: { circleId: 'c1', scope: 'chat' } }),
       getSelectableFriends: jest.fn().mockResolvedValue([]),
       getInvitePreview: jest.fn().mockResolvedValue({ name: 'Team' }),
       findById: jest.fn().mockResolvedValue({ id: 'c1' }),
@@ -35,8 +46,13 @@ describe('CirclesController', () => {
     await ctrl.findMyCircles(user, 'en');
     await ctrl.getHomeSummary(user, 'en');
     expect(svc.getHomeSummary).toHaveBeenCalledWith('u1', 'en');
+    await ctrl.markSeen(user, 'c1', { scope: 'chat' }, 'en');
+    expect(svc.markCircleSeen).toHaveBeenCalledWith('c1', 'u1', 'chat', 'en');
     expect((await ctrl.getSelectableFriends(user)).success).toBe(true);
-    await ctrl.getInvitePreview('ABC', 'en');
+    await ctrl.getInvitePreview('ABC', undefined, 'en');
+    expect(svc.getInvitePreview).toHaveBeenCalledWith('ABC', 'en', undefined);
+    await ctrl.getInvitePreview('ABC', user, 'en');
+    expect(svc.getInvitePreview).toHaveBeenCalledWith('ABC', 'en', 'u1');
     await ctrl.findById(user, 'c1', 'en');
     await ctrl.update(user, 'c1', {} as any, 'en');
     await ctrl.createInvite(user, 'c1', {} as any, 'en');

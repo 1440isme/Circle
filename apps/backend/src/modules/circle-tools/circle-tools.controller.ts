@@ -63,6 +63,7 @@ export class CircleToolsController {
   // ===========================================================================
 
   @Get('media-hub')
+  @UseInterceptors(EtagInterceptor)
   async getMediaHub(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -118,6 +119,7 @@ export class CircleToolsController {
   }
 
   @Get('albums')
+  @UseInterceptors(EtagInterceptor)
   async getAlbums(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -132,6 +134,7 @@ export class CircleToolsController {
   }
 
   @Get('albums/:albumId')
+  @UseInterceptors(EtagInterceptor)
   async getAlbumById(
     @Param('circleId') circleId: string,
     @Param('albumId') albumId: string,
@@ -230,6 +233,7 @@ export class CircleToolsController {
   // ===========================================================================
 
   @Get('wheels/folders')
+  @UseInterceptors(EtagInterceptor)
   async getWheelFolders(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -307,6 +311,7 @@ export class CircleToolsController {
   }
 
   @Get('wheels')
+  @UseInterceptors(EtagInterceptor)
   async getWheels(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -585,6 +590,7 @@ export class CircleToolsController {
   // ===========================================================================
 
   @Get('anonymous-posts/page')
+  @UseInterceptors(EtagInterceptor)
   async getAnonymousPostsPage(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -598,6 +604,7 @@ export class CircleToolsController {
   }
 
   @Get('anonymous-posts')
+  @UseInterceptors(EtagInterceptor)
   async getAnonymousPosts(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -673,6 +680,7 @@ export class CircleToolsController {
   // ===========================================================================
 
   @Get('calendar-events/upcoming')
+  @UseInterceptors(EtagInterceptor)
   async getUpcomingCalendarEvents(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -711,6 +719,7 @@ export class CircleToolsController {
   }
 
   @Get('calendar-events/:eventId')
+  @UseInterceptors(EtagInterceptor)
   async getCalendarEventById(
     @Param('circleId') circleId: string,
     @Param('eventId') eventId: string,
@@ -822,6 +831,7 @@ export class CircleToolsController {
   // ===========================================================================
 
   @Get('planning-sheets')
+  @UseInterceptors(EtagInterceptor)
   async getPlanningSheets(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -836,6 +846,7 @@ export class CircleToolsController {
   }
 
   @Get('planning-sheets/:sheetId')
+  @UseInterceptors(EtagInterceptor)
   async getPlanningSheetById(
     @Param('circleId') circleId: string,
     @Param('sheetId') sheetId: string,
@@ -1152,6 +1163,7 @@ export class CircleToolsController {
   // ===========================================================================
 
   @Get('polls')
+  @UseInterceptors(EtagInterceptor)
   async getPolls(
     @Param('circleId') circleId: string,
     @CurrentUser('id') userId: string,
@@ -1166,6 +1178,7 @@ export class CircleToolsController {
   }
 
   @Get('polls/:pollId')
+  @UseInterceptors(EtagInterceptor)
   async getPollById(
     @Param('circleId') circleId: string,
     @Param('pollId') pollId: string,

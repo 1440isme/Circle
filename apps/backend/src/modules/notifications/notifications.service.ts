@@ -80,7 +80,11 @@ export class NotificationsService {
       try {
         const grouped = await this.prisma.notification.groupBy({
           by: ['userId'],
-          where: { userId: { in: distinctUserIds }, isRead: false },
+          where: {
+            userId: { in: distinctUserIds },
+            isRead: false,
+            type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+          },
           _count: { _all: true },
         });
         for (const item of grouped) {
@@ -213,10 +217,18 @@ export class NotificationsService {
   /**
    * Cursor-based paginated notification list with filters
    */
+  private readonly SYSTEM_INBOX_EXCLUDED_TYPES: NotificationType[] = [
+    NotificationType.CHAT_MESSAGE,
+    NotificationType.MOMENT_NEW,
+  ];
+
   async getNotifications(userId: string, query: QueryNotificationsDto) {
     const requestedLimit = Number(query.limit);
     const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 20;
-    const where: any = { userId };
+    const where: any = {
+      userId,
+      type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+    };
 
     if (query.type) {
       where.type = query.type;
@@ -255,7 +267,11 @@ export class NotificationsService {
    */
   async getUnreadCount(userId: string) {
     const count = await this.prisma.notification.count({
-      where: { userId, isRead: false },
+      where: {
+        userId,
+        isRead: false,
+        type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+      },
     });
     return { unreadCount: count };
   }
@@ -282,7 +298,11 @@ export class NotificationsService {
       });
 
       const unreadCount = await this.prisma.notification.count({
-        where: { userId, isRead: false },
+        where: {
+          userId,
+          isRead: false,
+          type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+        },
       });
 
       if (this.chatGateway) {
@@ -332,7 +352,11 @@ export class NotificationsService {
 
     if (!notif.isRead) {
       const unreadCount = await this.prisma.notification.count({
-        where: { userId, isRead: false },
+        where: {
+          userId,
+          isRead: false,
+          type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+        },
       });
       if (this.chatGateway) {
         this.chatGateway.sendUnreadCountToUser(userId, unreadCount);
