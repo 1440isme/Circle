@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { useAuthStore } from '../stores/auth.store';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useMutation, useQuery, useInfiniteQuery, InfiniteData, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { markMessageRecalled, removeRecalledMedia } from '@circle/shared';
+import { markMessageRecalled, removeRecalledMedia, upsertOptimisticChatMessage } from '@circle/shared';
 import { mobileApiRequest } from '../services/api';
 import { uploadMobileMedia } from '../services/storage-upload.service';
 import { recallMessageApi } from '../services/chat.service';
@@ -1293,34 +1293,10 @@ export function useSendMessageMutation(channelId: string | null) {
 
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
         ['messages', 'channel', channelId],
-        (oldData) => {
-          if (!oldData || oldData.pages.length === 0) {
-            return {
-              pageParams: [null],
-              pages: [{ messages: [optimisticMsg], nextCursor: null, hasMore: false }],
-            };
-          }
-          const alreadyExists = oldData.pages.some((p) =>
-            p.messages.some((m) => m.tempId === tempId || m.id === tempId),
-          );
-          if (alreadyExists) {
-            return {
-              ...oldData,
-              pages: oldData.pages.map((p) => ({
-                ...p,
-                messages: p.messages.map((m) =>
-                  m.tempId === tempId || m.id === tempId ? { ...m, status: 'SENDING' as const } : m,
-                ),
-              })),
-            };
-          }
-          const updatedPages = [...oldData.pages];
-          updatedPages[0] = {
-            ...updatedPages[0],
-            messages: deduplicateMessages([...updatedPages[0].messages, optimisticMsg]),
-          };
-          return { ...oldData, pages: updatedPages };
-        },
+        (oldData) =>
+          upsertOptimisticChatMessage(oldData, optimisticMsg, tempId, deduplicateMessages) as
+            | InfiniteData<CursorPaginatedMessages>
+            | undefined,
       );
 
       return { tempId };

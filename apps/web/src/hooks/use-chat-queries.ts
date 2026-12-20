@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-query';
 import { markMessageRecalled, removeRecalledMedia, isHiddenChatEmbedMessage } from '@circle/shared';
 import { apiRequest } from '../lib/api';
+import { upsertOptimisticChatMessage } from '@circle/shared';
 import {
   getSocket,
   joinChannelRoom,
@@ -409,34 +410,10 @@ export function useSendMessageMutation(channelId: string | null) {
 
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
         CHAT_KEYS.messages(channelId),
-        (oldData) => {
-          if (!oldData || oldData.pages.length === 0) {
-            return {
-              pageParams: [null],
-              pages: [{ messages: [optimisticMessage], nextCursor: null, hasMore: false }],
-            };
-          }
-          const alreadyExists = oldData.pages.some((p) =>
-            p.messages.some((m) => m.tempId === tempId || m.id === tempId),
-          );
-          if (alreadyExists) {
-            return {
-              ...oldData,
-              pages: oldData.pages.map((p) => ({
-                ...p,
-                messages: p.messages.map((m) =>
-                  m.tempId === tempId || m.id === tempId ? { ...m, status: 'SENDING' as const } : m,
-                ),
-              })),
-            };
-          }
-          const updatedPages = [...oldData.pages];
-          updatedPages[0] = {
-            ...updatedPages[0],
-            messages: [...updatedPages[0].messages, optimisticMessage],
-          };
-          return { ...oldData, pages: updatedPages };
-        },
+        (oldData) =>
+          upsertOptimisticChatMessage(oldData, optimisticMessage, tempId) as
+            | InfiniteData<CursorPaginatedMessages>
+            | undefined,
       );
 
       return { tempId };

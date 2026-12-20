@@ -1687,11 +1687,19 @@ export function MomentsView({
     isFrontMainSv.value = cameraFacing === 'front';
   }, [cameraFacing, isFrontMainSv]);
 
-  const dualBackLayerAnimatedStyle = useAnimatedStyle(() => {
-    if (!isFrontMainSv.value) {
+  const computeDualLayerStyle = (
+    isMain: boolean,
+    frameSize: number,
+    pipSize: number,
+    pipX: number,
+    pipY: number,
+    pipScale: number,
+  ) => {
+    'worklet';
+    if (isMain) {
       return {
-        width: livePipFrameSize.value,
-        height: livePipFrameSize.value,
+        width: frameSize,
+        height: frameSize,
         borderRadius: 0,
         borderWidth: 0,
         zIndex: 1,
@@ -1699,43 +1707,36 @@ export function MomentsView({
       };
     }
     return {
-      width: PIP_SIZE,
-      height: PIP_SIZE,
+      width: pipSize,
+      height: pipSize,
       borderRadius: 18,
       borderWidth: 2.5,
       zIndex: 20,
-      transform: [
-        { translateX: livePipX.value },
-        { translateY: livePipY.value },
-        { scale: livePipScale.value },
-      ],
+      transform: [{ translateX: pipX }, { translateY: pipY }, { scale: pipScale }],
     };
-  });
+  };
 
-  const dualFrontLayerAnimatedStyle = useAnimatedStyle(() => {
-    if (isFrontMainSv.value) {
-      return {
-        width: livePipFrameSize.value,
-        height: livePipFrameSize.value,
-        borderRadius: 0,
-        borderWidth: 0,
-        zIndex: 1,
-        transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }],
-      };
-    }
-    return {
-      width: PIP_SIZE,
-      height: PIP_SIZE,
-      borderRadius: 18,
-      borderWidth: 2.5,
-      zIndex: 20,
-      transform: [
-        { translateX: livePipX.value },
-        { translateY: livePipY.value },
-        { scale: livePipScale.value },
-      ],
-    };
-  });
+  const dualBackLayerAnimatedStyle = useAnimatedStyle(() =>
+    computeDualLayerStyle(
+      !isFrontMainSv.value,
+      livePipFrameSize.value,
+      PIP_SIZE,
+      livePipX.value,
+      livePipY.value,
+      livePipScale.value,
+    ),
+  );
+
+  const dualFrontLayerAnimatedStyle = useAnimatedStyle(() =>
+    computeDualLayerStyle(
+      isFrontMainSv.value,
+      livePipFrameSize.value,
+      PIP_SIZE,
+      livePipX.value,
+      livePipY.value,
+      livePipScale.value,
+    ),
+  );
 
   const disabledPipGesture = useMemo(() => Gesture.Pan().enabled(false), []);
 

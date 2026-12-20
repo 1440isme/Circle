@@ -45,3 +45,42 @@ export function markMessageRecalled<Message extends { id: string }>(
     audioDuration: null,
   };
 }
+
+export function upsertOptimisticChatMessage<
+  Message extends { id: string; tempId?: string; status?: string },
+  Page extends { messages: Message[]; nextCursor?: string | null; hasMore?: boolean },
+>(
+  oldData: { pageParams: unknown[]; pages: Page[] } | undefined,
+  optimisticMessage: Message,
+  tempId: string,
+  dedupe?: (messages: Message[]) => Message[],
+): { pageParams: unknown[]; pages: Page[] } {
+  if (!oldData || oldData.pages.length === 0) {
+    return {
+      pageParams: [null],
+      pages: [{ messages: [optimisticMessage], nextCursor: null, hasMore: false } as Page],
+    };
+  }
+  const alreadyExists = oldData.pages.some((page) =>
+    page.messages.some((m) => m.tempId === tempId || m.id === tempId),
+  );
+  if (alreadyExists) {
+    return {
+      ...oldData,
+      pages: oldData.pages.map((page) => ({
+        ...page,
+        messages: page.messages.map((m) =>
+          m.tempId === tempId || m.id === tempId ? { ...m, status: 'SENDING' } : m,
+        ),
+      })),
+    };
+  }
+  const updatedPages = [...oldData.pages];
+  const firstPage = updatedPages[0]!;
+  const combined = [...firstPage.messages, optimisticMessage];
+  updatedPages[0] = {
+    ...firstPage,
+    messages: dedupe ? dedupe(combined) : combined,
+  } as Page;
+  return { ...oldData, pages: updatedPages };
+}
