@@ -1,6 +1,7 @@
 import CryptoKit
 import DeviceCheck
-import ExpoModulesCore
+import
+ExpoModulesCore
 
 /**
  * App Attest bridge for app attestation (issue #251).
@@ -62,6 +63,7 @@ final class AppAttestException: Exception {
 
   init(_ underlying: Error?) {
     self.underlying = underlying
+    super.init()
   }
 
   override var code: String {

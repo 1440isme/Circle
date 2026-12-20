@@ -356,13 +356,27 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
 /**
  * Mutation to send a message in a channel.
  */
+export type PendingWebUpload = {
+  uploadFn: () => Promise<string>;
+  previewUrl?: string;
+  appendAsFileFragment?: boolean;
+};
+
 export function useSendMessageMutation(channelId: string | null) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: SendMessageInput & { tempId?: string }) => {
+    mutationFn: async (
+      input: SendMessageInput & { tempId?: string; pendingUpload?: PendingWebUpload },
+    ) => {
       if (!channelId) throw new Error('Channel ID is required');
-      const { tempId, ...cleanInput } = input;
+      const { tempId, pendingUpload, ...cleanInput } = input;
+      if (pendingUpload && !cleanInput.fileUrl) {
+        const uploadedUrl = await pendingUpload.uploadFn();
+        cleanInput.fileUrl = pendingUpload.appendAsFileFragment
+          ? `${uploadedUrl}#circle-file`
+          : uploadedUrl;
+      }
       const res = await apiRequest<MessageEntity>(`/channels/${channelId}/messages`, {
         method: 'POST',
         body: JSON.stringify(cleanInput),
@@ -375,14 +389,14 @@ export function useSendMessageMutation(channelId: string | null) {
       const tempId =
         input.tempId || `temp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-      const optimisticMessage: MessageEntity = {
+      const optimisticMessage: MessageEntity & { pendingUpload?: PendingWebUpload } = {
         id: tempId,
         tempId,
         channelId,
         memberId: 'optimistic_me',
         type: (input.type as MessageType) || MessageType.TEXT,
         content: input.content || null,
-        fileUrl: input.fileUrl || null,
+        fileUrl: input.fileUrl || input.pendingUpload?.previewUrl || null,
         fileName: input.fileName || null,
         fileSize: input.fileSize || null,
         audioDuration: input.audioDuration ?? null,
@@ -390,6 +404,7 @@ export function useSendMessageMutation(channelId: string | null) {
         sentAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         status: 'SENDING',
+        ...(input.pendingUpload ? { pendingUpload: input.pendingUpload } : {}),
       };
 
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
@@ -399,6 +414,20 @@ export function useSendMessageMutation(channelId: string | null) {
             return {
               pageParams: [null],
               pages: [{ messages: [optimisticMessage], nextCursor: null, hasMore: false }],
+            };
+          }
+          const alreadyExists = oldData.pages.some((p) =>
+            p.messages.some((m) => m.tempId === tempId || m.id === tempId),
+          );
+          if (alreadyExists) {
+            return {
+              ...oldData,
+              pages: oldData.pages.map((p) => ({
+                ...p,
+                messages: p.messages.map((m) =>
+                  m.tempId === tempId || m.id === tempId ? { ...m, status: 'SENDING' as const } : m,
+                ),
+              })),
             };
           }
           const updatedPages = [...oldData.pages];

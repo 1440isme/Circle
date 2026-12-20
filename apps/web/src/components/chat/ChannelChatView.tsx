@@ -626,14 +626,17 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   }, [pinMessageMutation]);
 
   const handleRetry = useCallback((msg: MessageEntity) => {
-    sendMessageMutation.mutate({
+    const pendingUpload = (msg as any).pendingUpload;
+    (sendMessageMutation.mutate as any)({
       content: msg.content || undefined,
       type: msg.type,
-      fileUrl: msg.fileUrl || undefined,
+      fileUrl: pendingUpload ? undefined : (msg.fileUrl || undefined),
       fileName: msg.fileName || undefined,
       fileSize: msg.fileSize || undefined,
+      audioDuration: msg.audioDuration ?? undefined,
       replyToId: msg.replyToId || undefined,
       tempId: msg.tempId || msg.id,
+      pendingUpload,
     });
   }, [sendMessageMutation]);
 

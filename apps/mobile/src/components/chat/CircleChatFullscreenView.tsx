@@ -63,6 +63,7 @@ import {
   Plus,
   UserPlus,
   X,
+  XCircle,
   Pin,
   Reply,
   Check,
@@ -1768,7 +1769,10 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={styles.retryBtnRow}
                   >
-                    <AlertCircle size={12} color={colors.danger} />
+                    <XCircle size={13} color={colors.danger} />
+                    <Text style={[styles.retryBtnText, { color: colors.danger }]}>
+                      {t.common.retry}
+                    </Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -1847,7 +1851,10 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 style={styles.retryBtnRow}
               >
-                <AlertCircle size={12} color={colors.danger} />
+                <XCircle size={13} color={colors.danger} />
+                <Text style={[styles.retryBtnText, { color: colors.danger }]}>
+                  {t.common.retry}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -2367,43 +2374,35 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const sendMessageMutation = useSendMessageMutation(currentChannelId);
 
   const handleUploadAndSendVoice = useCallback(async (uri: string, durationSec: number) => {
-    if (!currentChannelId || isUploadingMedia || sendMessageMutation.isPending) return;
+    if (!currentChannelId) return;
     const replyToId = replyingMessage?.id;
-    setIsUploadingMedia(true);
-    setUploadProgress(0);
+    const fileName = `voice_${Date.now()}.m4a`;
     setReplyingMessage(null);
+    setRecordedVoice(null);
+    setVoiceMode('idle');
     triggerSendHaptic();
+    isNearBottomRef.current = true;
+    setTimeout(() => {
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }, 50);
     try {
-      const fileName = `voice_${Date.now()}.m4a`;
-      const uploaded = await uploadMobileMedia({
-        folder: 'attachments',
-        circleId,
-        uri,
-        fileName,
-        contentType: 'audio/mp4',
-        onProgress: (progress) => setUploadProgress(progress),
-      });
-      setIsUploadingMedia(false);
-      setUploadProgress(null);
       await sendMessageMutation.mutateAsync({
         type: MessageType.VOICE,
-        fileUrl: uploaded.publicUrl,
         fileName,
         audioDuration: Math.max(1, Math.round(durationSec)),
         replyToId,
+        pendingUpload: {
+          folder: 'attachments',
+          circleId,
+          uri,
+          fileName,
+          contentType: 'audio/mp4',
+        },
       });
-      setRecordedVoice(null);
-      setVoiceMode('idle');
-      isNearBottomRef.current = true;
-      setTimeout(() => {
-        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-      }, 50);
-    } catch (error) {
-      setIsUploadingMedia(false);
-      setUploadProgress(null);
-      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
+    } catch {
+      // Failed message remains in chat with red X + retry button
     }
-  }, [currentChannelId, isUploadingMedia, sendMessageMutation, replyingMessage?.id, circleId, showChatNotice, t.chat.sendFailedAlert]);
+  }, [currentChannelId, sendMessageMutation, replyingMessage?.id, circleId]);
 
   const handleStartVoiceRecording = useCallback(async () => {
     if (voiceMode !== 'idle' || isUploadingMedia || sendMessageMutation.isPending) return;
@@ -3084,24 +3083,20 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
     try {
       if (attachmentToUpload) {
-        setIsUploadingMedia(true);
-        setUploadProgress(0);
-        const uploaded = await uploadMobileMedia({
-          folder: 'attachments',
-          circleId,
-          ...attachmentToUpload,
-          onProgress: (progress) => setUploadProgress(progress),
-        });
-        setIsUploadingMedia(false);
-        setUploadProgress(null);
-
         await sendMessageMutation.mutateAsync({
           content: content || undefined,
           type: MessageType.FILE,
-          fileUrl: uploaded.publicUrl,
           fileName: attachmentToUpload.fileName,
           fileSize: attachmentToUpload.fileSize,
           replyToId,
+          pendingUpload: {
+            folder: 'attachments',
+            circleId,
+            uri: attachmentToUpload.uri,
+            fileName: attachmentToUpload.fileName ?? `attachment_${Date.now()}`,
+            contentType: attachmentToUpload.contentType,
+            fileSize: attachmentToUpload.fileSize,
+          },
         });
       } else {
         await sendMessageMutation.mutateAsync({
@@ -3110,12 +3105,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           replyToId,
         });
       }
-    } catch (error) {
-      setIsUploadingMedia(false);
-      setUploadProgress(null);
-      setSelectedAttachment((current) => current ?? attachmentToUpload);
-      setMessageInput((current) => current || content);
-      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
+    } catch {
+      // Failed message remains in chat with red X + retry button
     }
   };
 
@@ -3124,14 +3115,18 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       await sendMessageMutation.mutateAsync({
         content: msg.content,
         type: msg.type || MessageType.TEXT,
-        fileUrl: msg.fileUrl,
+        fileUrl: msg.pendingUpload ? undefined : msg.fileUrl,
+        fileName: msg.fileName,
+        fileSize: msg.fileSize,
+        audioDuration: msg.audioDuration,
         replyToId: msg.replyToId,
         tempId: msg.tempId || msg.id,
+        pendingUpload: msg.pendingUpload,
       });
     } catch {
-      showChatNotice(t.chat.sendFailedAlert, 'error');
+      // Failed state remains visible in chat for further retry
     }
-  }, [sendMessageMutation, showChatNotice, t.chat.sendFailedAlert]);
+  }, [sendMessageMutation]);
 
   const handleSwipeReplyMessage = useCallback((msg: any) => {
     setReplyingMessage(msg);
@@ -3716,12 +3711,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 </View>
               );
             })()}
-
-            {isUploadingMedia && uploadProgress !== null && (
-              <View style={{ paddingHorizontal: 14, marginBottom: 6 }}>
-                <MobileTransferProgressBanner mode="upload" progress={uploadProgress} />
-              </View>
-            )}
 
             {/* Realtime Typing Indicator Bar */}
             {typingUsers.length > 0 && (
