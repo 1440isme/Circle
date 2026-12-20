@@ -10720,7 +10720,7 @@
   - **Error Description:** (1) `JwtStrategy` initially threw `UnauthorizedException` for revoked sessions inside a `try/catch` block that swallowed it; (2) `EtagInterceptor` hashed volatile `timestamp`, preventing `304 Not Modified`; (3) `ExpoAppAttestationModule.kt` used nonexistent `PrepareIntegrityTokenProviderRequest` / `prepareIntegrityTokenProvider` names and lacked `group`/`version` in `build.gradle`; (4) `JoinCircleByLinkClient.tsx` used undefined CSS variables on dark theme; (5) `ExpoNativePipModule.swift` had delegate conformance issue and `patch-expo-dual-camera.mjs` clamped `safeMin` to `1.0` instead of `0.01`.
   - **Root Cause:** Unchecked exception scope, unstripped response timestamp, outdated Play Integrity API symbol names, unverified Tailwind token names, and Swift protocol/zoom clamp oversight.
   - **Resolution / Fix:** Moved revocation throw outside `try/catch` with regression test; stripped top-level `timestamp` in `EtagInterceptor` with test; updated `build.gradle` and Play Integrity API names; switched to CIRCLE Tailwind tokens; extracted `PipControllerDelegate` and lowered `safeMin` to `max(0.01, minZoom)`.
-- **Commit:** pending commit on `feat/prod-invite-native-pip-and-ux-fixes`
-- **PR:** pending PR for peer review by Ninh Thị Mỹ Hạnh
+- **Commit:** `9813113`, `c8d37cd` on `feat/prod-invite-native-pip-and-ux-fixes`
+- **PR:** https://github.com/1440isme/Circle/pull/286
 
 ---
