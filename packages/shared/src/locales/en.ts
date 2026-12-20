@@ -254,7 +254,7 @@ export const en: TranslationDictionary = {
   },
   common: {
     appName: 'CIRCLE',
-    appVersion: 'Version 1.0.0',
+    appVersion: 'Version 1.1.2',
     slogan: 'Your people. Your moments. One CIRCLE.',
     searchPlaceholder: 'Search messages, memories, events...',
     loading: 'Loading...',
