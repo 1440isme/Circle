@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "CircleMember"
+    ADD COLUMN IF NOT EXISTS "muteCalls" BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS "showTypingIndicator" BOOLEAN NOT NULL DEFAULT true;

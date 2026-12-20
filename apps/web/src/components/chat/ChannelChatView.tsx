@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
 import { MessageSquare, Pin, Users, Hash, WifiOff, Phone, Video, Radio, PhoneCall, PhoneOff, Calendar, Search, X, Loader2, MoreVertical, Trash2, Volume2, VolumeX, ChevronRight } from 'lucide-react';
-import { MessageEntity, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, MessageType } from '@circle/types';
+import { MessageEntity, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, MessageType, CircleNotificationSettings } from '@circle/types';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -183,6 +183,38 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       avatarUrl: string | null;
     };
   } | null>(null);
+  const dismissedCallSessionIdsRef = useRef<Set<string>>(new Set());
+
+  const dismissIncomingCall = useCallback(() => {
+    stopIncomingCallChime();
+    setIncomingCallAlert((prev) => {
+      if (prev?.callSessionId) {
+        dismissedCallSessionIdsRef.current.add(prev.callSessionId);
+      }
+      return null;
+    });
+  }, []);
+
+  const { data: circleNotifSettings } = useQuery({
+    queryKey: ['notifications', 'circle-settings', circleId],
+    queryFn: async () =>
+      (await apiRequest<CircleNotificationSettings>(`/notifications/circles/${circleId}/settings`)).data,
+    enabled: Boolean(circleId && user?.id),
+    staleTime: 60_000,
+  });
+  const callsMutedRef = useRef(false);
+  useEffect(() => {
+    let muted = Boolean(circleNotifSettings?.muteCalls);
+    try {
+      if (circleNotifSettings !== undefined) {
+        localStorage.setItem(`circle_${circleId}_calls_muted`, String(muted));
+      } else {
+        const stored = localStorage.getItem(`circle_${circleId}_calls_muted`);
+        if (stored !== null) muted = stored === 'true';
+      }
+    } catch {}
+    callsMutedRef.current = muted;
+  }, [circleId, circleNotifSettings]);
 
   useEffect(() => {
     if (!isHeaderMenuOpen && !isSearchOpen && !pendingRecallId && !incomingCallAlert) return;
@@ -191,7 +223,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
         setIsHeaderMenuOpen(false);
         setIsSearchOpen(false);
         setPendingRecallId(null);
-        setIncomingCallAlert(null);
+        dismissIncomingCall();
       }
     };
     const handleMouseDown = (e: MouseEvent) => {
@@ -205,7 +237,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handleMouseDown);
     };
-  }, [isHeaderMenuOpen, isSearchOpen, pendingRecallId, incomingCallAlert]);
+  }, [isHeaderMenuOpen, isSearchOpen, pendingRecallId, incomingCallAlert, dismissIncomingCall]);
 
   useEffect(() => {
     if (!chatError) return;
@@ -248,8 +280,19 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     const socket = getSocket();
     if (socket) {
       const handleIncomingCall = (payload: any) => {
-        // Only show incoming call popup if it is for the current circle and not initiated by current user
+        // Only show incoming call popup if it is for the current circle, not initiated by current user, not dismissed, and calls are not muted
         if (payload.circleId === circleId && payload.caller?.userId !== user?.id) {
+          if (payload.callSessionId && dismissedCallSessionIdsRef.current.has(payload.callSessionId)) {
+            return;
+          }
+          let isCallsMuted = callsMutedRef.current;
+          try {
+            const storedMuted = localStorage.getItem(`circle_${circleId}_calls_muted`);
+            if (storedMuted !== null) isCallsMuted = storedMuted === 'true';
+          } catch {}
+          if (isCallsMuted) {
+            return;
+          }
           playIncomingCallChime();
           setIncomingCallAlert(payload);
         }
@@ -356,6 +399,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       socket.on('circle:poll-closed', handlePollVoted);
 
       return () => {
+        stopIncomingCallChime();
         unsub();
         unsubReconnect();
         socket.off('call:incoming', handleIncomingCall);
@@ -368,6 +412,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     }
 
     return () => {
+      stopIncomingCallChime();
       unsub();
       unsubReconnect();
     };
@@ -1035,7 +1080,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
               {/* Decline button */}
               <button
                 type="button"
-                onClick={() => setIncomingCallAlert(null)}
+                onClick={dismissIncomingCall}
                 className="flex flex-col items-center gap-1.5 group"
               >
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-circle-danger/20 group-hover:bg-circle-danger/30 text-circle-danger border border-circle-danger/30 transition-all active:scale-95 shadow-lg shadow-circle-danger/10">
@@ -1049,6 +1094,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
                 type="button"
                 data-testid="accept-incoming-call-btn"
                 onClick={async () => {
+                  stopIncomingCallChime();
                   try {
                     await joinCallMutation.mutateAsync({
                       callSessionId: incomingCallAlert.callSessionId,

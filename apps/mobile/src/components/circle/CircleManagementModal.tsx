@@ -68,6 +68,8 @@ import { getGlassTheme } from '../../constants/glass-theme';
 import { copyTextSafe } from '../../utils/clipboard';
 import { MobileConfirmModal } from '../ui/MobileConfirmModal';
 import { CircleMemberPicker } from './CircleMemberPicker';
+import { MobileOverlayHost } from '../../contexts/MobileSheetPortalContext';
+import { MobileUtilityHeader, MobileUtilityFab } from '../common/MobileUtilityHeader';
 import {
   useCircleDetailQuery,
   useCircleMembersQuery,
@@ -670,6 +672,14 @@ export function CircleManagementModal() {
         setIsChatMuted(Boolean(duration));
         setMuteDuration(duration ?? '8h');
         setMessageNotificationLevel(data.notificationLevel === 'MENTIONS' ? 'mentions' : data.notificationLevel === 'NONE' ? 'none' : 'all');
+        const callsMuted = Boolean(data.muteCalls);
+        setIsCallsMuted(callsMuted);
+        useCircleStore.getState().setCircleCallsMuted(circleId, callsMuted);
+        void setStorageItem(`circle_${circleId}_calls_muted`, String(callsMuted));
+        const typingEnabled = data.showTypingIndicator !== false;
+        setShowTypingIndicator(typingEnabled);
+        useCircleStore.getState().setCircleTypingIndicator(circleId, typingEnabled);
+        void setStorageItem(`circle_${circleId}_typing_indicator`, String(typingEnabled));
       })
       .catch(() => { if (active) setErrorMessage(t.notificationsCenter.settingsError); })
       .finally(() => { if (active) setNotificationBusy(false); });
@@ -689,6 +699,16 @@ export function CircleManagementModal() {
       setIsChatMuted(Boolean(duration));
       if (duration) setMuteDuration(duration);
       setMessageNotificationLevel(data.notificationLevel === 'MENTIONS' ? 'mentions' : data.notificationLevel === 'NONE' ? 'none' : 'all');
+      if (typeof data.muteCalls === 'boolean') {
+        setIsCallsMuted(data.muteCalls);
+        useCircleStore.getState().setCircleCallsMuted(circleId, data.muteCalls);
+        void setStorageItem(`circle_${circleId}_calls_muted`, String(data.muteCalls));
+      }
+      if (typeof data.showTypingIndicator === 'boolean') {
+        setShowTypingIndicator(data.showTypingIndicator);
+        useCircleStore.getState().setCircleTypingIndicator(circleId, data.showTypingIndicator);
+        void setStorageItem(`circle_${circleId}_typing_indicator`, String(data.showTypingIndicator));
+      }
       return true;
     } catch {
       setErrorMessage(t.notificationsCenter.settingsError);
@@ -922,13 +942,6 @@ export function CircleManagementModal() {
     });
   };
 
-  const handleToggleCallsMuted = (val: boolean) => {
-    setIsCallsMuted(val);
-    if (circleId) {
-      void setStorageItem(`circle_${circleId}_calls_muted`, String(val));
-    }
-  };
-
   const handleToggleReadReceipts = (val: boolean) => {
     setReadReceipts(val);
     if (circleId) {
@@ -936,10 +949,37 @@ export function CircleManagementModal() {
     }
   };
 
-  const handleToggleTypingIndicator = (val: boolean) => {
+  const handleToggleCallsMuted = async (val: boolean) => {
+    const prev = isCallsMuted;
+    setIsCallsMuted(val);
+    if (circleId) {
+      useCircleStore.getState().setCircleCallsMuted(circleId, val);
+      void setStorageItem(`circle_${circleId}_calls_muted`, String(val));
+    }
+    const ok = await saveNotificationSettings({ muteCalls: val });
+    if (!ok) {
+      setIsCallsMuted(prev);
+      if (circleId) {
+        useCircleStore.getState().setCircleCallsMuted(circleId, prev);
+        void setStorageItem(`circle_${circleId}_calls_muted`, String(prev));
+      }
+    }
+  };
+
+  const handleToggleTypingIndicator = async (val: boolean) => {
+    const prev = showTypingIndicator;
     setShowTypingIndicator(val);
     if (circleId) {
+      useCircleStore.getState().setCircleTypingIndicator(circleId, val);
       void setStorageItem(`circle_${circleId}_typing_indicator`, String(val));
+    }
+    const ok = await saveNotificationSettings({ showTypingIndicator: val });
+    if (!ok) {
+      setShowTypingIndicator(prev);
+      if (circleId) {
+        useCircleStore.getState().setCircleTypingIndicator(circleId, prev);
+        void setStorageItem(`circle_${circleId}_typing_indicator`, String(prev));
+      }
     }
   };
 
@@ -1074,22 +1114,28 @@ export function CircleManagementModal() {
       statusBarTranslucent
       onRequestClose={handleClose}
     >
+      <MobileOverlayHost isModal>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={[
           styles.modalOverlay,
           {
             backgroundColor: colors.canvas,
-            paddingTop: Math.max(insets.top, 16),
-            paddingBottom: Math.max(insets.bottom, 16),
+            paddingTop: activeTab === 'members' ? 0 : Math.max(insets.top, 16),
+            paddingBottom: activeTab === 'members' ? 0 : Math.max(insets.bottom, 16),
           },
         ]}
       >
         <View
           {...edgePan.panHandlers}
-          style={[styles.sheetContainer, { backgroundColor: colors.canvas }]}
+          style={[
+            styles.sheetContainer,
+            { backgroundColor: colors.canvas },
+            activeTab === 'members' && { paddingHorizontal: 0 },
+          ]}
         >
-          {/* Top Navigation Bar: Single Unified Clean Bar without nested icons in H1 */}
+          {/* Top Navigation Bar: Single Unified Clean Bar (hidden in members tab which uses pushed-up floating header) */}
+          {activeTab !== 'members' && (
           <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
             {activeTab !== 'menu' ? (
               <TouchableOpacity
@@ -1121,6 +1167,7 @@ export function CircleManagementModal() {
               <X size={18} color={colors.subtle} />
             </TouchableOpacity>
           </View>
+          )}
 
           {/* Unified Confirmation Modal (Rule 9) */}
           <MobileConfirmModal
@@ -1491,79 +1538,30 @@ export function CircleManagementModal() {
           {/* =========================================================================
               SUB-VIEW 2: MEMBERS & JOIN REQUESTS (Thành viên)
              ========================================================================= */}
-          {activeTab === 'members' && (
+          {activeTab === 'members' && (() => {
+            const membersTopHeaderTop = Math.max(insets.top + 8, 12);
+            const listTopPadding = isOwner ? membersTopHeaderTop + 104 : membersTopHeaderTop + 56;
+            const listBottomPadding = Math.max(insets.bottom + 92, 104);
+            return (
             <View style={styles.membersContainer}>
-              {/* Segmented Subtabs: Thành viên (X) | Yêu cầu tham gia (Y) - Only for Owner/Admin */}
-              {isOwner && (
-                <View style={[styles.segmentedSubTabs, { backgroundColor: colors.wash, borderColor: colors.hairline }]}>
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={() => setMembersSubTab('roster')}
-                    style={[
-                      styles.segmentBtn,
-                      membersSubTab === 'roster' && [styles.segmentBtnActive, { backgroundColor: colors.surface, borderColor: colors.hairline }],
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentBtnText,
-                        { color: membersSubTab === 'roster' ? colors.sage : colors.subtle },
-                        membersSubTab === 'roster' && { fontWeight: '700' },
-                      ]}
-                    >
-                      {t.circle.settingsTabMembers}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={() => setMembersSubTab('requests')}
-                    style={[
-                      styles.segmentBtn,
-                      membersSubTab === 'requests' && [styles.segmentBtnActive, { backgroundColor: colors.surface, borderColor: colors.hairline }],
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentBtnText,
-                        { color: membersSubTab === 'requests' ? colors.sage : colors.subtle },
-                        membersSubTab === 'requests' && { fontWeight: '700' },
-                      ]}
-                    >
-                      {t.circle.joinRequestsTitle} ({joinRequests.length})
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* Action Toolbar: + Thêm thành viên is ALWAYS visible */}
-              <View style={styles.memberControlsRow}>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    setSubModalError(null);
-                    setIsAddFriendsOpen(true);
-                  }}
-                  style={[styles.addMemberBtn, { backgroundColor: colors.primary }]}
-                >
-                  <UserPlus size={15} color={colors.onPrimary} />
-                  <Text style={[styles.addMemberBtnText, { color: colors.onPrimary }]}>
-                    {t.circle.addMemberBtn}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Subtab 1: Roster (Virtualized FlatList, deferred until modal transition settles) */}
+              {/* Subtab 1: Roster (scrolls under floating header & floating tabs) */}
               {membersSubTab === 'roster' && (
                 !isModalReady || isLoadingMembers ? (
-                  <ActivityIndicator style={{ marginVertical: 30 }} color={colors.sage} />
+                  <ActivityIndicator style={{ marginTop: listTopPadding + 30 }} color={colors.sage} />
                 ) : (
                   <FlatList
                     data={members}
                     keyExtractor={memberKeyExtractor}
                     renderItem={renderMemberItem}
                     showsVerticalScrollIndicator={false}
-                    contentContainerStyle={styles.memberList}
+                    contentContainerStyle={[
+                      styles.memberList,
+                      {
+                        paddingTop: listTopPadding,
+                        paddingBottom: listBottomPadding,
+                        paddingHorizontal: 16,
+                      },
+                    ]}
                     windowSize={7}
                     initialNumToRender={15}
                     maxToRenderPerBatch={10}
@@ -1572,17 +1570,24 @@ export function CircleManagementModal() {
                 )
               )}
 
-              {/* Subtab 2: Join Requests (Virtualized FlatList, deferred until modal transition settles) */}
+              {/* Subtab 2: Join Requests (scrolls under floating header & floating tabs) */}
               {membersSubTab === 'requests' && (
                 !isModalReady || isLoadingRequests ? (
-                  <ActivityIndicator style={{ marginVertical: 30 }} color={colors.sage} />
+                  <ActivityIndicator style={{ marginTop: listTopPadding + 30 }} color={colors.sage} />
                 ) : (
                   <FlatList
                     data={joinRequests}
                     keyExtractor={memberKeyExtractor}
                     renderItem={renderJoinRequestItem}
                     showsVerticalScrollIndicator={false}
-                    contentContainerStyle={styles.memberList}
+                    contentContainerStyle={[
+                      styles.memberList,
+                      {
+                        paddingTop: listTopPadding,
+                        paddingBottom: listBottomPadding,
+                        paddingHorizontal: 16,
+                      },
+                    ]}
                     windowSize={7}
                     initialNumToRender={15}
                     maxToRenderPerBatch={10}
@@ -1597,8 +1602,97 @@ export function CircleManagementModal() {
                   />
                 )
               )}
+
+              {/* Top Floating Glass Header pushed up */}
+              <MobileUtilityHeader
+                title={getSubHeaderTitle()}
+                onBack={() => {
+                  setPendingConfirm(null);
+                  setActiveTab('menu');
+                }}
+                onClose={handleClose}
+                top={membersTopHeaderTop}
+              />
+
+              {/* Floating Glass Pill Tabs: Thành viên | Yêu cầu tham gia */}
+              {isOwner && (
+                <View
+                  pointerEvents="box-none"
+                  style={[styles.floatingSubTabsWrap, { top: membersTopHeaderTop + 46 }]}
+                >
+                  <View
+                    style={[
+                      styles.segmentedSubTabs,
+                      {
+                        backgroundColor: glassTheme.colors.glassBg,
+                        borderColor: glassTheme.colors.glassBorder,
+                        overflow: 'hidden',
+                        shadowColor: '#000',
+                        shadowOffset: { width: 0, height: 4 },
+                        shadowOpacity: isDark ? 0.3 : 0.1,
+                        shadowRadius: 10,
+                        elevation: 5,
+                      },
+                    ]}
+                  >
+                    <BlurView
+                      intensity={glassTheme.blur.intensity}
+                      tint={glassTheme.blur.tint}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => setMembersSubTab('roster')}
+                      style={[
+                        styles.segmentBtn,
+                        membersSubTab === 'roster' && { backgroundColor: colors.primary },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.segmentBtnText,
+                          { color: membersSubTab === 'roster' ? colors.onPrimary : colors.subtle },
+                          membersSubTab === 'roster' && { fontWeight: '700' },
+                        ]}
+                      >
+                        {t.circle.settingsTabMembers}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => setMembersSubTab('requests')}
+                      style={[
+                        styles.segmentBtn,
+                        membersSubTab === 'requests' && { backgroundColor: colors.primary },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.segmentBtnText,
+                          { color: membersSubTab === 'requests' ? colors.onPrimary : colors.subtle },
+                          membersSubTab === 'requests' && { fontWeight: '700' },
+                        ]}
+                      >
+                        {t.circle.joinRequestsTitle} ({joinRequests.length})
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {/* Bottom-right Floating Invite Member FAB matching Create Poll */}
+              <MobileUtilityFab
+                label={t.circle.addMemberBtn}
+                onPress={() => {
+                  setSubModalError(null);
+                  setIsAddFriendsOpen(true);
+                }}
+                bottom={Math.max(insets.bottom + 18, 22)}
+              />
             </View>
-          )}
+            );
+          })()}
 
           {/* =========================================================================
               SUB-VIEW 3: NOTIFICATIONS & PRIVACY (Thông báo & Quyền riêng tư)
@@ -1659,7 +1753,8 @@ export function CircleManagementModal() {
                         </View>
                         <Switch
                           value={isCallsMuted}
-                          onValueChange={handleToggleCallsMuted}
+                          onValueChange={(val) => void handleToggleCallsMuted(val)}
+                          disabled={notificationBusy}
                           trackColor={{ false: colors.hairline, true: colors.primary }}
                         />
                       </View>
@@ -1731,7 +1826,8 @@ export function CircleManagementModal() {
                     </View>
                     <Switch
                       value={showTypingIndicator}
-                      onValueChange={handleToggleTypingIndicator}
+                      onValueChange={(val) => void handleToggleTypingIndicator(val)}
+                      disabled={notificationBusy}
                       trackColor={{ false: colors.hairline, true: colors.primary }}
                     />
                   </View>
@@ -2633,6 +2729,7 @@ export function CircleManagementModal() {
           />
         </View>
       </KeyboardAvoidingView>
+      </MobileOverlayHost>
     </Modal>
   );
 }
@@ -2856,8 +2953,10 @@ const styles = StyleSheet.create({
   },
   sectionGroupTitle: {
     fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.5,
+    fontWeight: '700',
+    lineHeight: 18,
+    paddingTop: 2,
+    letterSpacing: 0.4,
     textTransform: 'uppercase',
     paddingHorizontal: 8,
   },
@@ -2986,10 +3085,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  floatingSubTabsWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    zIndex: 35,
+  },
   segmentedSubTabs: {
     flexDirection: 'row',
     padding: 4,
-    borderRadius: 16,
+    borderRadius: 999,
     borderWidth: 1,
     gap: 4,
   },

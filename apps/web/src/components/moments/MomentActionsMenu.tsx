@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Flag, MoreHorizontal, Trash2 } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Download, Flag, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useLanguageStore } from '@/stores/language.store';
 import { downloadDualMomentImage } from '@/lib/download-dual-moment-image';
 import { downloadFileToDevice } from '@/components/ui/MediaPreviewModal';
@@ -25,6 +26,7 @@ export function MomentActionsMenu({
   const toggle = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savePercent, setSavePercent] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -48,17 +50,23 @@ export function MomentActionsMenu({
   const save = async () => {
     setOpen(false);
     setSaving(true);
+    setSavePercent(0);
     try {
       if (!isVideo && pipUrl && !isMomentVideoUrl(pipUrl)) {
-        await downloadDualMomentImage(mainUrl, pipUrl, corner, caption, momentId);
+        await downloadDualMomentImage(mainUrl, pipUrl, corner, caption, momentId, setSavePercent);
       } else {
         const extension = new URL(mainUrl, window.location.href).pathname.match(/\.([a-z0-9]{2,5})$/i)?.[1];
-        await downloadFileToDevice(mainUrl, `moment-${momentId}.${extension ?? (isVideo ? 'webm' : 'jpg')}`);
+        await downloadFileToDevice(
+          mainUrl,
+          `moment-${momentId}.${extension ?? (isVideo ? 'webm' : 'jpg')}`,
+          setSavePercent,
+        );
       }
     } catch {
       onSaveError();
     } finally {
       setSaving(false);
+      setSavePercent(null);
     }
   };
 
@@ -88,6 +96,31 @@ export function MomentActionsMenu({
             <Flag className="h-4 w-4" aria-hidden="true" />{t.moderation.report}
           </button>}
         </div>
+      )}
+      {saving && typeof document !== 'undefined' && createPortal(
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[130] w-[min(92vw,380px)] rounded-2xl bg-circle-charcoal/95 dark:bg-circle-dark-surface/95 text-white border border-white/15 px-4 py-3 shadow-2xl backdrop-blur-md space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+            <div className="flex items-center gap-2 min-w-0">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-primary shrink-0" />
+              <span className="truncate">
+                {savePercent !== null
+                  ? t.storage.downloading.replace('{percent}', String(savePercent))
+                  : t.storage.saving}
+              </span>
+            </div>
+            {savePercent !== null && (
+              <span className="text-[11px] font-bold text-circle-primary shrink-0">{savePercent}%</span>
+            )}
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+            <div
+              className={`h-full rounded-full bg-circle-primary transition-all duration-200 ${savePercent === null ? 'w-1/2 animate-pulse' : ''}`}
+              style={savePercent !== null ? { width: `${savePercent}%` } : undefined}
+            />
+          </div>
+          <p className="text-[11px] text-white/80">{t.storage.loadingStayNotice}</p>
+        </div>,
+        document.body,
       )}
     </div>
   );

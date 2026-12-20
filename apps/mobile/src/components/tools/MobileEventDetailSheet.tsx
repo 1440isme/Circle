@@ -253,7 +253,7 @@ export const MobileEventDetailSheet: React.FC<MobileEventDetailSheetProps> = ({
         visible={Boolean(target)}
         title={t.collab.calendarTitle}
         onClose={onClose}
-        heightPreset="auto"
+        heightPreset="full"
         scrollable
       >
         {mergedEvent ? (

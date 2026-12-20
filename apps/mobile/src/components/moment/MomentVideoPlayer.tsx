@@ -11,6 +11,7 @@ export interface MomentVideoPlayerProps {
   nativeControls?: boolean;
   contentFit?: 'cover' | 'contain';
   allowsFullscreen?: boolean;
+  onFirstFrame?: () => void;
 }
 
 export const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({
@@ -23,6 +24,7 @@ export const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({
   nativeControls = false,
   contentFit,
   allowsFullscreen = false,
+  onFirstFrame,
 }) => {
   const showControls = Boolean(nativeControls || controls);
   const player = useVideoPlayer(uri, (p: any) => {
@@ -39,7 +41,10 @@ export const MomentVideoPlayer: React.FC<MomentVideoPlayerProps> = React.memo(({
     <VideoView
       player={player}
       surfaceType={surfaceType}
-      onFirstFrameRender={firstFrameOnly ? () => player.pause() : undefined}
+      onFirstFrameRender={firstFrameOnly || onFirstFrame ? () => {
+        if (firstFrameOnly) player.pause();
+        onFirstFrame?.();
+      } : undefined}
       style={style}
       contentFit={contentFit ?? (showControls ? 'contain' : 'cover')}
       nativeControls={showControls}

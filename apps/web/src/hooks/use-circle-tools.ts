@@ -813,7 +813,20 @@ export function useCreateCalendarEventMutation(circleId: string) {
       );
       return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (updatedEvent) => {
+      queryClient.setQueriesData<CalendarEventEntity[]>(
+        { queryKey: TOOLS_KEYS.calendarAll(circleId) },
+        (old) =>
+          Array.isArray(old)
+            ? old.map((ev) => (ev.id === updatedEvent.id ? updatedEvent : ev))
+            : old,
+      );
+      if (updatedEvent?.id) {
+        queryClient.setQueryData(
+          TOOLS_KEYS.calendarEventDetail(circleId, updatedEvent.id),
+          updatedEvent,
+        );
+      }
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
       void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
@@ -839,7 +852,20 @@ export function useUpdateCalendarEventMutation(circleId: string) {
       );
       return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (updatedEvent) => {
+      queryClient.setQueriesData<CalendarEventEntity[]>(
+        { queryKey: TOOLS_KEYS.calendarAll(circleId) },
+        (old) =>
+          Array.isArray(old)
+            ? old.map((ev) => (ev.id === updatedEvent.id ? updatedEvent : ev))
+            : old,
+      );
+      if (updatedEvent?.id) {
+        queryClient.setQueryData(
+          TOOLS_KEYS.calendarEventDetail(circleId, updatedEvent.id),
+          updatedEvent,
+        );
+      }
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
       void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
@@ -858,7 +884,20 @@ export function useCancelCalendarEventMutation(circleId: string) {
       );
       return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (updatedEvent) => {
+      queryClient.setQueriesData<CalendarEventEntity[]>(
+        { queryKey: TOOLS_KEYS.calendarAll(circleId) },
+        (old) =>
+          Array.isArray(old)
+            ? old.map((ev) => (ev.id === updatedEvent.id ? updatedEvent : ev))
+            : old,
+      );
+      if (updatedEvent?.id) {
+        queryClient.setQueryData(
+          TOOLS_KEYS.calendarEventDetail(circleId, updatedEvent.id),
+          updatedEvent,
+        );
+      }
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
       void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },
@@ -877,7 +916,11 @@ export function useDeleteCalendarEventMutation(circleId: string) {
       );
       return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (_result, eventId) => {
+      queryClient.setQueriesData<CalendarEventEntity[]>(
+        { queryKey: TOOLS_KEYS.calendarAll(circleId) },
+        (old) => (Array.isArray(old) ? old.filter((ev) => ev.id !== eventId) : old),
+      );
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
       void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
     },

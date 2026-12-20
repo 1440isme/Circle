@@ -56,7 +56,7 @@ export class CallsController {
       (p: any) => p.member?.userId === user.id,
     );
     const callerProfile = callerParticipant?.member?.user?.profile || user.profile;
-    this.callsGateway.broadcastIncomingCall(circleId, {
+    await this.callsGateway.broadcastIncomingCall(circleId, {
       callSessionId: result.callSession.id,
       circleId,
       circleName: result.callSession.circle?.name || 'Vòng tròn',

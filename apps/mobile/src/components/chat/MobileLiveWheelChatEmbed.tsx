@@ -70,12 +70,13 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
 
   const results = payload.results || [];
   const hasResults = results.length > 0;
-  const isFinished = payload.stageStatus === 'finished' || isSessionClosed || hasResults;
+  const isSharedBatch = payload.stageStatus === 'shared';
+  const isFinished = !isSharedBatch && (payload.stageStatus === 'finished' || isSessionClosed || hasResults);
   const participants = payload.participants || [];
   const participantsCount = participants.length;
 
   const handleJoin = async () => {
-    if (isFinished) return;
+    if (isFinished || isSharedBatch) return;
     let joinedSession: LiveWheelSession | null = null;
     try {
       setIsJoining(true);
@@ -112,7 +113,9 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
       <Text style={[styles.creatorText, { color: colors.subtle }]}>
         <Text style={[styles.creatorNameBold, { color: colors.text }]}>{payload.creatorName}</Text>{' '}
         {hasResults
-          ? getUiExt(locale).completedTheRandomWheel
+          ? isSharedBatch
+            ? getUiExt(locale).wheelResults2
+            : getUiExt(locale).completedTheRandomWheel
           : getUiExt(locale).startedARandomWheelSession}
       </Text>
     </View>

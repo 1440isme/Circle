@@ -27,6 +27,10 @@ describe('NotificationsService', () => {
       upsert: jest.fn(),
       updateMany: jest.fn(),
     },
+    circleMember: {
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
   };
 
   const mockPushService = {
@@ -244,6 +248,44 @@ describe('NotificationsService', () => {
         where: { userId: 'user-1', deviceId: 'phone-123' },
         data: { status: 'INVALID' },
       });
+    });
+  });
+
+  describe('circle notification settings (muteCalls & showTypingIndicator)', () => {
+    it('reads and updates muteCalls and showTypingIndicator', async () => {
+      prisma.circleMember.findFirst.mockResolvedValue({
+        notificationLevel: 'ALL',
+        mutedUntil: null,
+        muteCalls: false,
+        showTypingIndicator: true,
+      });
+      prisma.circleMember.update.mockResolvedValue({
+        notificationLevel: 'ALL',
+        mutedUntil: null,
+        muteCalls: true,
+        showTypingIndicator: false,
+      });
+
+      const current = await service.getCircleSettings('user-1', 'circle-1');
+      expect(current).toEqual({
+        notificationLevel: 'ALL',
+        mutedUntil: null,
+        muteCalls: false,
+        showTypingIndicator: true,
+      });
+
+      const updated = await service.updateCircleSettings('user-1', 'circle-1', {
+        muteCalls: true,
+        showTypingIndicator: false,
+      });
+      expect(updated.muteCalls).toBe(true);
+      expect(updated.showTypingIndicator).toBe(false);
+      expect(prisma.circleMember.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { circleId_userId: { circleId: 'circle-1', userId: 'user-1' } },
+          data: expect.objectContaining({ muteCalls: true, showTypingIndicator: false }),
+        }),
+      );
     });
   });
 });

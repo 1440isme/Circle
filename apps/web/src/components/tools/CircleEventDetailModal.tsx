@@ -56,6 +56,7 @@ interface CircleEventDetailModalProps {
   onCancel: (ev: CalendarEventEntity, occDate: Date) => void;
   onRestore: (ev: CalendarEventEntity, occDate: Date) => void;
   onShareToChat?: (eventId: string) => void;
+  onEventUpdated?: (updated: CalendarEventEntity, activeOccDate?: Date) => void;
 }
 
 export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
@@ -69,6 +70,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   onCancel,
   onRestore,
   onShareToChat,
+  onEventUpdated,
 }) => {
   const { user } = useAuth();
   const activeCircle = useCircleStore((s) => s.activeCircle);
@@ -100,18 +102,47 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   const membersQuery = useCircleMembersQuery(circleId, { enabled: isOpen && showAttendeesModal });
 
   // Sync occurrence date when prop changes
+  const lastSyncedEventKeyRef = React.useRef<string | null>(null);
   React.useEffect(() => {
+    if (!isOpen || !event) {
+      lastSyncedEventKeyRef.current = null;
+      return;
+    }
+    const occMs = occurrenceDate ? occurrenceDate.getTime() : '';
+    const nextKey = `${event.id}:${occMs}`;
+    if (lastSyncedEventKeyRef.current === nextKey) return;
+    lastSyncedEventKeyRef.current = nextKey;
     if (occurrenceDate) {
       setCurrentOccDate(new Date(occurrenceDate));
-    } else if (event) {
+    } else {
       setCurrentOccDate(new Date(event.startTime));
     }
-  }, [occurrenceDate, event]);
+  }, [isOpen, occurrenceDate, event]);
 
   const calculatedDiffMins = (() => {
-    if (!event?.reminderTime) return 'none';
-    const start = new Date((event as any).masterStartTime || event.startTime);
-    const mins = Math.round((start.getTime() - new Date(event.reminderTime).getTime()) / 60000);
+    if (!event) return 'none';
+    const { recurrenceConfig: parsedRec } = parseEventRecurrence(event.description);
+    const occKey = formatDateKey(currentOccDate);
+    const ex = parsedRec?.exceptions?.[occKey];
+    const masterRem =
+      (event as any).masterReminderTime !== undefined
+        ? (event as any).masterReminderTime
+        : event.reminderTime;
+    const effectiveReminder = ex && ex.reminderTime !== undefined ? ex.reminderTime : masterRem;
+    if (!effectiveReminder) return 'none';
+
+    const masterStart = new Date((event as any).masterStartTime || event.startTime);
+    let baseStart = masterStart;
+    if (ex && ex.reminderTime !== undefined) {
+      if (ex.startTime) {
+        baseStart = new Date(ex.startTime);
+      } else {
+        baseStart = new Date(currentOccDate);
+        baseStart.setHours(masterStart.getHours(), masterStart.getMinutes(), 0, 0);
+      }
+    }
+
+    const mins = Math.round((baseStart.getTime() - new Date(effectiveReminder).getTime()) / 60000);
     if (mins <= 0) return '0';
     const standardOptions = [0, 5, 15, 30, 60, 120, 1440, 2880];
     return String(standardOptions.find((option) => Math.abs(option - mins) <= 1) ?? mins);
@@ -257,27 +288,29 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
         };
         const updatedParentDesc = serializeRecurrence(updatedParentRecurrence, cleanDesc);
 
-        await updateMutation.mutateAsync({
+        const updated = await updateMutation.mutateAsync({
           eventId: event.id,
           input: {
             description: updatedParentDesc,
           },
         });
+        onEventUpdated?.(updated, currentOccDate);
       } else {
-        // Apply to all (or standalone event)
+        // Apply to all / future series (or standalone event)
         let newReminderIso: string | null = null;
         if (diffMins !== null) {
-          const s = new Date(event.startTime);
+          const s = new Date((event as any).masterStartTime || event.startTime);
           s.setMinutes(s.getMinutes() - diffMins);
           newReminderIso = s.toISOString();
         }
 
-        await updateMutation.mutateAsync({
+        const updated = await updateMutation.mutateAsync({
           eventId: event.id,
           input: {
             reminderTime: newReminderIso,
           },
         });
+        onEventUpdated?.(updated, currentOccDate);
       }
     } catch (err: any) {
       console.warn('Failed to update reminder:', err);

@@ -1014,6 +1014,33 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         />
       )}
 
+      {/* Upload Progress & Stay Notice */}
+      {isUploading && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-2 rounded-2xl border border-circle-primary/25 bg-circle-primary/10 px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text space-y-1.5"
+        >
+          <div className="flex items-center justify-between gap-2 font-semibold">
+            <span className="text-circle-sage dark:text-circle-primary truncate">
+              {t.storage.uploading.replace('{percent}', String(progress))}
+            </span>
+            <span className="text-[11px] font-bold text-circle-sage dark:text-circle-primary shrink-0">
+              {progress}%
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-circle-hairline dark:bg-circle-dark-hairline">
+            <div
+              className="h-full rounded-full bg-circle-primary transition-all duration-200"
+              style={{ width: `${Math.max(5, Math.min(100, progress))}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted">
+            {t.storage.loadingStayNotice}
+          </p>
+        </div>
+      )}
+
       {/* Mention Autocomplete Popup (Minimalism: Name only) */}
       {mentionCandidates.length > 0 && (
         <div className="absolute bottom-full mb-2 left-4 z-30 w-52 max-h-48 overflow-y-auto rounded-xl glass shadow-lg py-1 animate-in fade-in duration-100">

@@ -16,10 +16,8 @@ import {
   VotePollDto,
   AddPollOptionDto,
 } from '../dto/circle-tools.dto';
-import { NotificationType } from '@circle/types';
 import { getDefaultPollDeadlineIso } from '@circle/shared';
 import { ChatGateway } from '../../chat/chat.gateway';
-import { NotificationEventsService } from '../../notifications/notification-events.service';
 import { CircleToolsSupportService, PUBLIC_TOOL_USER_SELECT } from './circle-tools-support.service';
 
 @Injectable()
@@ -31,7 +29,6 @@ export class PollService {
     @Optional()
     @Inject(forwardRef(() => ChatGateway))
     private readonly chatGateway?: ChatGateway,
-    @Optional() private readonly notificationEvents?: NotificationEventsService,
   ) {}
 
   async getPolls(circleId: string, userId: string) {
@@ -234,9 +231,6 @@ export class PollService {
 
     const fullPoll = await this.getPollById(circleId, poll.id, userId);
     this.chatGateway?.broadcastPollCreated(circleId, this.publicPollEvent(fullPoll));
-    await this.notificationEvents?.notifyCircle({
-      circleId, actorId: userId, targetId: fullPoll.id, type: NotificationType.POLL_NEW,
-    });
     return fullPoll;
   }
 
@@ -530,9 +524,6 @@ export class PollService {
 
     const updatedPoll = await this.getPollById(circleId, pollId, userId);
     this.chatGateway?.broadcastPollClosed(circleId, this.publicPollEvent(updatedPoll));
-    await this.notificationEvents?.notifyCircle({
-      circleId, actorId: userId, targetId: updatedPoll.id, type: NotificationType.POLL_CLOSED,
-    });
     return updatedPoll;
   }
 

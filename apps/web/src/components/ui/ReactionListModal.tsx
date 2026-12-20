@@ -143,10 +143,10 @@ export const ReactionListModal: React.FC<ReactionListModalProps> = ({
   const dialog = (
     <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
       onClick={(e) => {
-        if (memberItems) e.stopPropagation();
+        e.stopPropagation();
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`fixed inset-0 ${memberItems ? 'z-[90]' : 'z-50'} flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn`}
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
     >
       <div
         className="relative w-full max-w-sm max-h-[80vh] flex flex-col rounded-3xl glass-sheet text-circle-charcoal dark:text-white shadow-2xl animate-scaleUp overflow-hidden"
@@ -302,5 +302,5 @@ export const ReactionListModal: React.FC<ReactionListModalProps> = ({
       </div>
     </div>
   );
-  return memberItems ? createPortal(dialog, document.body) : dialog;
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 };
