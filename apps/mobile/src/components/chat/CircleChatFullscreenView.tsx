@@ -894,7 +894,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           senderAvatarUrl={senderAvatar}
           sentAt={msg.sentAt || msg.createdAt}
           senderTextColor={senderTextColor}
-          colors={colors}
+          colors={{
+            ...colors,
+            primary: otherAccentColor,
+            sage: otherAccentColor,
+            wash: otherReplyBg,
+          }}
           onViewOnCalendar={onViewOnCalendar}
         />
       </View>
@@ -911,6 +916,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           initialOptions={groupPollData.options}
           isSenderMe={false}
           senderTextColor={colors.text}
+          accentColor={otherAccentColor}
+          accentSoftBg={otherReplyBg}
         />
       </View>
     );
@@ -923,6 +930,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           content={msg.content || ''}
           circleId={msg.circleId || circleId || ''}
           isSenderMe={isSenderMe}
+          accentColor={otherAccentColor}
+          accentSoftBg={otherReplyBg}
         />
       </View>
     );
@@ -934,7 +943,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
         <MobileChatPlanningCard
           payload={planningSheetData}
           circleId={msg.circleId || circleId || ''}
-          colors={colors}
+          colors={{
+            ...colors,
+            primary: otherAccentColor,
+            sage: otherAccentColor,
+            wash: otherReplyBg,
+          }}
           isDark={isDark}
           onPressSheet={handlePressPlanningSheet}
         />
@@ -1443,6 +1457,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     address={locData.address}
                     isSenderMe={isSenderMe}
                     senderTextColor={senderTextColor}
+                    accentColor={otherAccentColor}
+                    accentSoftBg={otherReplyBg}
                     onLongPress={() => {
                       triggerSelectionHaptic();
                       onLongPress();
@@ -1471,7 +1487,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     null
                   }
                   sentAt={msg.sentAt || msg.createdAt}
-                  colors={colors}
+                  colors={{
+                    ...colors,
+                    primary: otherAccentColor,
+                    sage: otherAccentColor,
+                    wash: otherReplyBg,
+                  }}
                   onViewOnCalendar={onViewOnCalendar}
                 />
               ) : Boolean(msg.content?.startsWith('[LIVE_WHEEL]:')) ? (
@@ -1479,6 +1500,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                   content={msg.content}
                   circleId={msg.circleId || circleId || ''}
                   isSenderMe={isSenderMe}
+                  accentColor={otherAccentColor}
+                  accentSoftBg={otherReplyBg}
                 />
               ) : callSummaryData ? (
                 <View style={styles.callSummaryCard}>
