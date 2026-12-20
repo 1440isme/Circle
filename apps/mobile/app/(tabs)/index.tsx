@@ -1237,7 +1237,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerUnreadBadgeText: {
-    color: '#FFFFFF',
+    color: MOBILE_PALETTE.white,
     fontSize: 10,
     fontWeight: '700',
     lineHeight: 12,

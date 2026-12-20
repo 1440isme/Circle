@@ -32,7 +32,12 @@ import {
   CreateReportInput,
   resolveLocale,
 } from '@circle/shared';
+import { z } from 'zod';
 import { AuthUserData } from '@circle/types';
+
+const markSeenBodySchema = z.object({
+  scope: z.enum(['chat', 'moments']),
+});
 
 @Controller('circles')
 export class CirclesController {
@@ -123,7 +128,7 @@ export class CirclesController {
   async markSeen(
     @CurrentUser() user: AuthUserData,
     @Param('id') id: string,
-    @Body() body: { scope: 'chat' | 'moments' },
+    @Body(new ZodValidationPipe(markSeenBodySchema)) body: { scope: 'chat' | 'moments' },
     @Headers('x-circle-locale') circleLocale?: string,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
