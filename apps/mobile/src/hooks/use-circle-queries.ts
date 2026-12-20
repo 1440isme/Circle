@@ -681,9 +681,9 @@ export function useCalendarEventDetailQuery(
   });
 }
 
-export function useCircleInvitePreviewQuery(code: string | null) {
+export function useCircleInvitePreviewQuery(code: string | null, viewerKey: string = 'anon') {
   return useQuery({
-    queryKey: [...CIRCLE_KEYS.all, 'invite-preview', code || ''] as const,
+    queryKey: [...CIRCLE_KEYS.all, 'invite-preview', code || '', viewerKey] as const,
     queryFn: async () => {
       if (!code) return null;
       const res = await mobileApiRequest<CircleInvitePreview>(

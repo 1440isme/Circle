@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { Avatar } from '../ui/Avatar';
+import { MobileOverlayHost } from '../../contexts/MobileSheetPortalContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, G, Circle, Rect, Text as SvgText } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -41,6 +42,7 @@ import {
   LogOut,
   BookmarkCheck,
   RotateCcw,
+  Share2,
 } from 'lucide-react-native';
 import { LiveWheelSession, LiveWheelItem, LiveWheelParticipant } from '@circle/types';
 import {
@@ -56,6 +58,7 @@ import {
   updateWheelApi,
   deleteWheelApi,
   deleteAllWheelsApi,
+  shareWheelResultsToChatApi,
 } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
 import { useLanguageStore } from '../../stores/language.store';
@@ -143,6 +146,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   // Local state chỉnh sửa options và title cho từng vòng khi có quyền
   const [wheelEditingState, setWheelEditingState] = useState<Record<string, string>>({});
   const [wheelTitleEditingState, setWheelTitleEditingState] = useState<Record<string, string>>({});
+  const [isSharingResults, setIsSharingResults] = useState(false);
+  const [shareSuccess, setShareSuccess] = useState(false);
 
   // ScrollView Ref
   const scrollViewRef = useRef<React.ElementRef<typeof ScrollView>>(null);
@@ -429,6 +434,8 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
           if (wheelsToSpin.length > 0) {
             const duration = incoming.durationMs || 6000;
+            batchResultsAccumulatorRef.current = [];
+            wheelsToSpin.forEach((w) => activeSpinningBatchRef.current.add(w.wheelId));
             wheelsToSpin.forEach((w) => {
               const count = Math.max(w.options.length, 1);
               const winIdx = w.winningIndex;
@@ -467,15 +474,17 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           wheelsListRef.current = incoming.wheels || [];
           sessionResultsHistoryRef.current = incoming.resultsHistory;
 
-          // Đồng bộ danh sách kết quả (resultsText) từ session.resultsHistory
-          if (Array.isArray(incoming.resultsHistory)) {
-            setResultsText(incoming.resultsHistory.join('\n'));
-          } else {
-            const hasAnyWinner =
-              Boolean(incoming.winningOption) ||
-              (incoming.wheels || []).some((w) => Boolean(w.winningOption));
-            if (!hasAnyWinner) {
-              setResultsText('');
+          // Đồng bộ danh sách kết quả (resultsText) từ session.resultsHistory (chỉ khi không đang quay)
+          if (incoming.stageStatus !== 'spinning' && activeSpinningBatchRef.current.size === 0) {
+            if (Array.isArray(incoming.resultsHistory)) {
+              setResultsText(incoming.resultsHistory.join('\n'));
+            } else {
+              const hasAnyWinner =
+                Boolean(incoming.winningOption) ||
+                (incoming.wheels || []).some((w) => Boolean(w.winningOption));
+              if (!hasAnyWinner) {
+                setResultsText('');
+              }
             }
           }
 
@@ -535,7 +544,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           setSession(data.session);
           wheelsListRef.current = data.session.wheels || [];
           sessionResultsHistoryRef.current = data.session.resultsHistory;
-          if (Array.isArray(data.session.resultsHistory)) {
+          if (
+            Array.isArray(data.session.resultsHistory) &&
+            (data.session.stageStatus !== 'spinning' || Date.now() - data.session.startedAt >= (data.session.durationMs || 6000))
+          ) {
             setResultsText(data.session.resultsHistory.join('\n'));
           }
         } else {
@@ -545,7 +557,10 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 setSession(act);
                 wheelsListRef.current = act.wheels || [];
                 sessionResultsHistoryRef.current = act.resultsHistory;
-                if (Array.isArray(act.resultsHistory)) {
+                if (
+                  Array.isArray(act.resultsHistory) &&
+                  (act.stageStatus !== 'spinning' || Date.now() - act.startedAt >= (act.durationMs || 6000))
+                ) {
                   setResultsText(act.resultsHistory.join('\n'));
                 }
               }
@@ -710,6 +725,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
   // 5. Xử lý khi ấn nút Quay Tất Cả
   const handleSpinClick = async () => {
+    if (!canEdit) return;
     const isAnySpinning = Object.values(spinningWheelIds).some(Boolean);
     if (isSubmittingSpinAll || isAnySpinning) return;
 
@@ -734,6 +750,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
   // 6. Xử lý khi ấn nút Quay Riêng Vòng Đang Chọn (độc lập từng vòng)
   const handleSpinSingleWheel = async (wheelId: string) => {
+    if (!canEdit) return;
     // CHỈ KIỂM TRA CHÍNH VÒNG NÀY CÓ ĐANG QUAY HOẶC ĐANG GỬI API KHÔNG - TUYỆT ĐỐI KHÔNG KHÓA VÒNG KHÁC!
     if (Boolean(spinningWheelIds[wheelId]) || submittingSpinRef.current.has(wheelId)) return;
 
@@ -811,6 +828,37 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
         t.common.error,
         err?.response?.data?.message || err?.message || (getUiExt(locale).couldNotRemoveResult),
       );
+    }
+  };
+
+  // 7c. Gửi bảng kết quả vào nhóm chat và xóa danh sách hiện tại
+  const handleShareResultsToChat = async () => {
+    if (!canEdit || isSpinning || isSharingResults || resultLines.length === 0) return;
+    try {
+      setIsSharingResults(true);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const turnOffset = session?.sentResultsCount || 0;
+      await shareWheelResultsToChatApi(
+        circleId,
+        resultLines.map((line, idx) => ({
+          wheelTitle: (t.luckyWheel.turnNumber || 'Lần {number}').replace(
+            '{number}',
+            String(turnOffset + idx + 1),
+          ),
+          winner: line,
+        })),
+      );
+      sessionResultsHistoryRef.current = [];
+      setResultsText('');
+      setShareSuccess(true);
+      setTimeout(() => setShareSuccess(false), 2500);
+    } catch (err: any) {
+      Alert.alert(
+        t.common.error,
+        err?.response?.data?.message || err?.message || t.common.error,
+      );
+    } finally {
+      setIsSharingResults(false);
     }
   };
 
@@ -921,13 +969,20 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 .split('\n')
                 .map((l) => l.trim())
                 .filter((l) => l.length > 0);
+              const turnOffset = session?.sentResultsCount || 0;
               const formattedResults =
                 lines.length > 0
                   ? lines.map((line, idx) => {
                       const sep = line.indexOf(': ');
                       return sep > 0
                         ? { wheelTitle: line.slice(0, sep).trim(), winner: line.slice(sep + 2).trim() }
-                        : { wheelTitle: locale === 'en' ? `Spin ${idx + 1}` : `Lần ${idx + 1}`, winner: line };
+                        : {
+                            wheelTitle: (t.luckyWheel.turnNumber || 'Lần {number}').replace(
+                              '{number}',
+                              String(turnOffset + idx + 1),
+                            ),
+                            winner: line,
+                          };
                     })
                   : undefined;
 
@@ -1070,6 +1125,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   };
 
   const handleShuffleWheel = (wheelId: string) => {
+    if (!canEdit || isSpinning) return;
     const text = wheelEditingState[wheelId] || '';
     const arr = text.split('\n').filter((l) => l.trim().length > 0);
     if (arr.length < 2) return;
@@ -1081,6 +1137,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   };
 
   const handleSortAZWheel = (wheelId: string) => {
+    if (!canEdit || isSpinning) return;
     const text = wheelEditingState[wheelId] || '';
     const arr = text.split('\n').filter((l) => l.trim().length > 0);
     if (arr.length < 2) return;
@@ -1181,7 +1238,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   };
 
   const handleSortResults = () => {
-    if (resultLines.length < 2) return;
+    if (!canEdit || resultLines.length < 2) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const isSortedAZ = resultLines.every(
       (line, idx, arr) => idx === 0 || line.localeCompare(arr[idx - 1]!, 'vi') >= 0,
@@ -1225,7 +1282,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
         <TouchableOpacity
           activeOpacity={0.9}
-          disabled={isThisWheelSpinning || isThisWheelSubmitting}
+          disabled={!canEdit || isThisWheelSpinning || isThisWheelSubmitting}
           onPress={() => handleSpinSingleWheel(wheel.wheelId)}
           style={[styles.cleanSmallWheelCard, isThisWheelSpinning && { opacity: 0.9 }]}
         >
@@ -1332,6 +1389,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       transparent={false}
       onRequestClose={handleLeaveStage}
     >
+      <MobileOverlayHost isModal>
       <View style={styles.container}>
         {/* ============================================================== */}
         {/* FLOATING HEADER BAR: ICON-ONLY FLOATING PILL BUTTONS           */}
@@ -1408,7 +1466,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             )}
 
             {/* Nút Quay Tất Cả (Primary Pill Button ICON ONLY, ĐỔI CHỖ LÊN TRƯỚC NÚT 3 CHẤM) */}
-            {wheelsList.length > 0 && (
+            {wheelsList.length > 0 && canEdit && (
               <TouchableOpacity
                 style={[
                   styles.floatingPillPrimaryIconBtn,
@@ -1508,6 +1566,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   <TouchableOpacity
                     activeOpacity={0.9}
                     disabled={
+                      !canEdit ||
                       Boolean(spinningWheelIds[wheelsList[0]!.wheelId]) ||
                       Boolean(submittingWheelIds[wheelsList[0]!.wheelId])
                     }
@@ -1599,7 +1658,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
             </View>
 
             {/* Nút Quay trung tâm to rõ trên sân khấu (cho phép bấm quay đồng thời 2, 3 hoặc 4 vòng) */}
-            {wheelsList.length > 0 && (
+            {wheelsList.length > 0 && canEdit && (
               <View style={styles.arenaCenterSpinWrapper}>
                 <TouchableOpacity
                   activeOpacity={0.85}
@@ -1763,18 +1822,34 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   </Text>
                 </View>
 
-                {/* Action Buttons: Sort A-Z, Clear Results (Icons only) */}
+                {/* Action Buttons: Sort A-Z, Share Results to Chat, Clear Results (Icons only) */}
                 <View style={styles.boardActionsRow}>
                   <TouchableOpacity
                     style={[
                       styles.boardActionBtnIconOnly,
-                      resultLinesCount < 2 && { opacity: 0.4 },
+                      (!canEdit || resultLinesCount < 2) && { opacity: 0.4 },
                     ]}
-                    disabled={resultLinesCount < 2}
+                    disabled={!canEdit || resultLinesCount < 2}
                     onPress={handleSortResults}
                     accessibilityLabel={t.luckyWheel.sortAZ}
                   >
                     <ArrowDownAZ size={18} color={colors.primary} />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.boardActionBtnIconOnly,
+                      (resultLinesCount === 0 || !canEdit || isSpinning || isSharingResults) && { opacity: 0.4 },
+                    ]}
+                    disabled={resultLinesCount === 0 || !canEdit || isSpinning || isSharingResults}
+                    onPress={handleShareResultsToChat}
+                    accessibilityLabel={t.luckyWheel.shareResultsToChat}
+                  >
+                    {shareSuccess ? (
+                      <Check size={18} color={MOBILE_PALETTE.accent} />
+                    ) : (
+                      <Share2 size={18} color={MOBILE_PALETTE.accent} />
+                    )}
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -1906,9 +1981,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
 
                   {!canEdit && (
                     <Text style={{ fontSize: 12, color: colors.subtle, marginBottom: 6 }}>
-                      {locale === 'vi'
-                        ? 'Chỉ chủ phòng mới có quyền chỉnh sửa nội dung'
-                        : 'Only the room host can edit content'}
+                      {getUiExt(locale).hostOnly}
                     </Text>
                   )}
 
@@ -2019,12 +2092,12 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           animationType="fade"
           onRequestClose={handleDismissCombinedWinnersModal}
         >
-          <TouchableOpacity
-            style={styles.modalBackdrop}
-            activeOpacity={1}
-            onPress={handleDismissCombinedWinnersModal}
-          >
-            <TouchableWithoutFeedback>
+          <View style={styles.modalBackdrop}>
+            <TouchableOpacity
+              style={StyleSheet.absoluteFill}
+              activeOpacity={1}
+              onPress={handleDismissCombinedWinnersModal}
+            />
               <View style={styles.modalBox}>
                 {/* Nút X đóng ở góc trên bên phải */}
                 <TouchableOpacity
@@ -2145,8 +2218,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                   </>
                 )}
               </View>
-            </TouchableWithoutFeedback>
-          </TouchableOpacity>
+          </View>
         </Modal>
 
         {/* ============================================================== */}
@@ -2366,6 +2438,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
           </TouchableOpacity>
         </Modal>
       </View>
+      </MobileOverlayHost>
     </Modal>
   );
 };
@@ -2945,7 +3018,7 @@ function createStyles(colors: any, isDark: boolean) {
     },
     multiWinnersScroll: {
       width: '100%',
-      maxHeight: 200,
+      maxHeight: 320,
       marginBottom: 14,
     },
     multiWinnerRow: {

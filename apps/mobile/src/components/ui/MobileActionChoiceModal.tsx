@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Modal,
   View,
   TouchableOpacity,
   StyleSheet,
@@ -13,6 +12,7 @@ import { X, AlertTriangle } from 'lucide-react-native';
 
 import { mobileIconButtonStyle, mobileIconHitSlop, mobileControlStyles, webUserRadius } from './control-styles';
 import { useLanguageStore } from '../../stores/language.store';
+import { MobilePortalModalHost } from '../../contexts/MobileSheetPortalContext';
 
 export interface MobileActionChoiceOption {
   id: string;
@@ -73,8 +73,6 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
     setSelectedId(initialId);
   }, [visible, initialId]);
 
-  if (!visible) return null;
-
   const currentOption = options.find((o) => o.id === selectedId) || options[0];
   const activeWarning =
     typeof warningText === 'function' ? warningText(selectedId) : warningText;
@@ -90,31 +88,25 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
 
   const confirmTextColor = effectiveConfirmVariant === 'danger' && !isDark ? colors.elevated : colors.onPrimary;
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={isLoading ? undefined : onClose}
-    >
-      <View style={styles.overlay}>
-        <TouchableOpacity
-          style={styles.scrim}
-          activeOpacity={1}
-          onPress={isLoading ? undefined : onClose}
-        />
+  const overlayContent = visible ? (
+    <View style={[styles.overlay, StyleSheet.absoluteFill]}>
+      <TouchableOpacity
+        style={styles.scrim}
+        activeOpacity={1}
+        onPress={isLoading ? undefined : onClose}
+      />
 
-        <View
-          accessibilityViewIsModal
-          style={[
-            styles.card,
-            {
-              backgroundColor: colors.sheetBg,
-              borderColor: colors.hairline,
-              paddingBottom: Math.max(insets.bottom, 20),
-            },
-          ]}
-        >
+      <View
+        accessibilityViewIsModal
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.sheetBg,
+            borderColor: colors.hairline,
+            paddingBottom: Math.max(insets.bottom, 20),
+          },
+        ]}
+      >
           {/* Header */}
           <View style={[styles.headerRow, { borderBottomColor: colors.hairline }]}>
             <View style={styles.headerTitleWrap}>
@@ -282,7 +274,15 @@ export const MobileActionChoiceModal: React.FC<MobileActionChoiceModalProps> = (
           </ScrollView>
         </View>
       </View>
-    </Modal>
+  ) : null;
+
+  return (
+    <MobilePortalModalHost
+      visible={visible}
+      onRequestClose={isLoading ? undefined : onClose}
+    >
+      {overlayContent}
+    </MobilePortalModalHost>
   );
 };
 

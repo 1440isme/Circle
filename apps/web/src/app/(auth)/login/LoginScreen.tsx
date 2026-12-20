@@ -253,7 +253,7 @@ function LoginForm() {
         <p className="text-xs text-circle-slate dark:text-circle-dark-muted">
           {t.auth.noAccount}{' '}
           <Link
-            href="/register"
+            href={redirectUrl !== '/' ? `/register?redirect=${encodeURIComponent(redirectUrl)}` : '/register'}
             className="font-semibold text-circle-sage hover:underline hover:text-circle-charcoal dark:hover:text-white transition-colors ml-1"
           >
             {t.auth.signUpNow}

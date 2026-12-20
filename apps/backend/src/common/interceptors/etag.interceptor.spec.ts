@@ -7,7 +7,12 @@ import { EtagInterceptor } from './etag.interceptor';
 class TestEtagController {
   @Get()
   getPayload() {
-    return { success: true, items: [1, 2, 3] };
+    return { success: true, items: [1, 2, 3], timestamp: new Date().toISOString() };
+  }
+
+  @Get('changing-ts')
+  getChangingTimestampPayload() {
+    return { success: true, data: { items: [1, 2, 3] }, timestamp: `${Date.now()}-${Math.random()}` };
   }
 
   @Post()
@@ -30,7 +35,17 @@ describe('EtagInterceptor', () => {
       expect(first.status).toBe(200);
       const etag = first.headers.get('etag');
       expect(etag).toMatch(/^W\/"[A-Za-z0-9_-]+"$/);
-      expect(await first.json()).toEqual({ success: true, items: [1, 2, 3] });
+      expect(await first.json()).toMatchObject({ success: true, items: [1, 2, 3] });
+
+      const tsFirst = await fetch(`${baseUrl}/etag-test/changing-ts`);
+      expect(tsFirst.status).toBe(200);
+      const tsEtag = tsFirst.headers.get('etag');
+      expect(tsEtag).toBeTruthy();
+
+      const tsSecond = await fetch(`${baseUrl}/etag-test/changing-ts`, {
+        headers: { 'If-None-Match': tsEtag! },
+      });
+      expect(tsSecond.status).toBe(304);
 
       const cached = await fetch(`${baseUrl}/etag-test`, {
         headers: { 'If-None-Match': etag! },

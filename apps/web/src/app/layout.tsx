@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import { QueryProvider } from '../providers/QueryProvider';
@@ -22,6 +22,22 @@ const inter = localFont({
 export const metadata: Metadata = {
   title: 'CIRCLE',
   description: 'Không gian số bình yên, an toàn tâm lý và gắn kết sâu sắc dành cho các nhóm bạn thân và cộng đồng gắn bó.',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    title: 'CIRCLE',
+    statusBarStyle: 'default',
+  },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F9F8F6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0B0C0E' },
+  ],
 };
 
 export default function RootLayout({

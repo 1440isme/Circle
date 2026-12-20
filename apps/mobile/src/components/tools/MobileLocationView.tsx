@@ -50,6 +50,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useSendMessageMutation, useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MobileLocationSearchInput } from './MobileLocationSearchInput';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
+import { MobileCompactSheetModal, compactSheetFormStyles } from '../common/MobileCompactSheetModal';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
@@ -232,6 +233,10 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
   useEffect(() => {
     void loadLocations();
     void loadMeetingPoint();
+    const interval = setInterval(() => {
+      void loadLocations();
+    }, 60_000);
+    return () => clearInterval(interval);
   }, [circleId]);
 
   // Real-time Socket Synchronization
@@ -1112,94 +1117,65 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
       </View>
 
       {/* Modal: Set Meeting Point */}
-      <Modal
+      <MobileCompactSheetModal
         visible={isMeetingModalOpen}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setIsMeetingModalOpen(false)}
+        onClose={() => setIsMeetingModalOpen(false)}
+        title={meetingPoint ? t.collab.editMeetingPoint : t.collab.setMeetingPoint}
+        primaryAction={{
+          label: t.common.save,
+          onPress: handleSaveMeetingPoint,
+          disabled: isSavingMeetingPoint,
+          loading: isSavingMeetingPoint,
+        }}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-            <View style={styles.modalHeaderRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Flag size={18} color={colors.primary} />
-                <Text style={[styles.modalTitle, { color: colors.text }]}>
-                  {meetingPoint ? t.collab.editMeetingPoint : t.collab.setMeetingPoint}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setIsMeetingModalOpen(false)}>
-                <X size={18} color={colors.subtle} />
-              </TouchableOpacity>
-            </View>
+        <View style={compactSheetFormStyles.fieldGroup}>
+          <Text style={[compactSheetFormStyles.label, { color: colors.text }]}>
+            {t.collab.meetingPointTitle}
+          </Text>
+          <TextInput
+            value={meetingTitle}
+            onChangeText={setMeetingTitle}
+            placeholder={getUiExt(locale).eGMainGateCentral}
+            placeholderTextColor={colors.subtle}
+            style={[
+              compactSheetFormStyles.input,
+              {
+                color: colors.text,
+                borderColor: colors.hairline,
+                backgroundColor: colors.surface,
+              },
+            ]}
+          />
+        </View>
 
-            <Text style={[styles.inputLabel, { color: colors.subtle }]}>
-              {t.collab.meetingPointTitle}
+        <View style={compactSheetFormStyles.fieldGroup}>
+          <Text style={[compactSheetFormStyles.label, { color: colors.text }]}>
+            {t.collab.meetingPointAddressPlaceholder}
+          </Text>
+          <MobileLocationSearchInput
+            value={meetingAddress}
+            onChange={setMeetingAddress}
+            onSelectCoords={(coords) => {
+              setMeetingLat(coords.lat);
+              setMeetingLng(coords.lng);
+              if (!meetingTitle) setMeetingTitle(coords.title);
+              webViewRef.current?.injectJavaScript(`
+                if (window.dropTempPin) {
+                  window.dropTempPin(${coords.lat}, ${coords.lng}, '${coords.title}');
+                }
+                true;
+              `);
+            }}
+            placeholder={t.collab.meetingPointAddressPlaceholder}
+          />
+
+          {meetingLat !== null && meetingLng !== null && (
+            <Text style={{ fontSize: 11, color: colors.subtle, marginTop: 4 }}>
+              {getUiExt(locale).pinCoordinates}: {meetingLat.toFixed(4)}, {meetingLng.toFixed(4)}
             </Text>
-            <TextInput
-              value={meetingTitle}
-              onChangeText={setMeetingTitle}
-              placeholder={getUiExt(locale).eGMainGateCentral}
-              placeholderTextColor={colors.subtle}
-              autoFocus
-              style={[styles.input, { color: colors.text, borderColor: colors.hairline, backgroundColor: colors.canvas }]}
-            />
-
-            <Text style={[styles.inputLabel, { color: colors.subtle, marginTop: 12 }]}>
-              {t.collab.meetingPointAddressPlaceholder}
-            </Text>
-            <MobileLocationSearchInput
-              value={meetingAddress}
-              onChange={setMeetingAddress}
-              onSelectCoords={(coords) => {
-                setMeetingLat(coords.lat);
-                setMeetingLng(coords.lng);
-                if (!meetingTitle) setMeetingTitle(coords.title);
-                webViewRef.current?.injectJavaScript(`
-                  if (window.dropTempPin) {
-                    window.dropTempPin(${coords.lat}, ${coords.lng}, '${coords.title}');
-                  }
-                  true;
-                `);
-              }}
-              placeholder={t.collab.meetingPointAddressPlaceholder}
-            />
-
-            {meetingLat !== null && meetingLng !== null && (
-              <Text style={{ fontSize: 11, color: colors.subtle, marginTop: 8 }}>
-                {getUiExt(locale).pinCoordinates}: {meetingLat.toFixed(4)}, {meetingLng.toFixed(4)}
-              </Text>
-            )}
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                onPress={() => setIsMeetingModalOpen(false)}
-                disabled={isSavingMeetingPoint}
-                style={styles.modalCancelBtn}
-              >
-                <Text style={[styles.modalCancelText, { color: colors.subtle }]}>
-                  {t.common.cancel}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleSaveMeetingPoint}
-                disabled={isSavingMeetingPoint}
-                style={[styles.modalSubmitBtn, { backgroundColor: colors.primary }]}
-              >
-                {isSavingMeetingPoint ? (
-                  <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
-                ) : (
-                  <Text style={[styles.modalSubmitText, { color: MOBILE_PALETTE.white }]}>
-                    {t.common.save}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+          )}
+        </View>
+      </MobileCompactSheetModal>
     </View>
   );
 };

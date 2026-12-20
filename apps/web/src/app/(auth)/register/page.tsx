@@ -23,6 +23,17 @@ export default function RegisterPage() {
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | undefined>(undefined);
+  const [loginHref, setLoginHref] = useState<string>('/login');
+
+  React.useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('redirect') ?? '';
+    const isSafe =
+      requested.startsWith('/') &&
+      !requested.startsWith('//') &&
+      !/[\\\u0000-\u001f\u007f]/.test(requested) &&
+      !/^\/admin(?:\/|$)/.test(requested);
+    setLoginHref(isSafe ? `/login?redirect=${encodeURIComponent(requested)}` : '/login');
+  }, []);
 
   const [fieldErrors, setFieldErrors] = useState<{
     displayName?: string[];
@@ -66,7 +77,14 @@ export default function RegisterPage() {
     }
 
     try {
-      const campaign = new URLSearchParams(window.location.search).get('campaign')?.toLowerCase();
+      const params = new URLSearchParams(window.location.search);
+      const campaign = params.get('campaign')?.toLowerCase();
+      const requestedRedirect = params.get('redirect') ?? params.get('next') ?? '';
+      const isSafeRedirect =
+        requestedRedirect.startsWith('/') &&
+        !requestedRedirect.startsWith('//') &&
+        !/[\\\u0000-\u001f\u007f]/.test(requestedRedirect) &&
+        !/^\/admin(?:\/|$)/.test(requestedRedirect);
       await registerMutation.mutateAsync({
         displayName: validationResult.data.displayName,
         email: validationResult.data.email,
@@ -74,7 +92,11 @@ export default function RegisterPage() {
         turnstileToken,
         ...(campaign && /^[a-f0-9]{10}$/.test(campaign) && { campaignCode: campaign }),
       });
-      router.push(`/verify-otp?email=${encodeURIComponent(validationResult.data.email)}`);
+      const otpQuery = new URLSearchParams({ email: validationResult.data.email });
+      if (isSafeRedirect) {
+        otpQuery.set('redirect', requestedRedirect);
+      }
+      router.push(`/verify-otp?${otpQuery.toString()}`);
     } catch (err: any) {
       setApiError(err?.message || t.auth.registerFailed);
     }
@@ -280,7 +302,7 @@ export default function RegisterPage() {
           <p className="text-xs text-circle-slate dark:text-circle-dark-muted">
             {t.auth.hasAccount}{' '}
             <Link
-              href="/login"
+              href={loginHref}
               className="font-semibold text-circle-sage hover:underline hover:text-circle-charcoal dark:hover:text-white transition-colors ml-1"
             >
               {t.auth.signInHere}

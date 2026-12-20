@@ -1,7 +1,7 @@
 'use client';
 
 import { LoadingIndicator } from '../ui/LoadingIndicator';
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import {
   Calendar as CalendarIcon,
   Plus,
@@ -99,9 +99,11 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   const { user } = useAuth();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
-  const setActiveCircleView = useCircleStore((s) => s.setActiveCircleView);
   const targetCalendarDate = useCircleStore((s) => s.targetCalendarDate);
   const targetCalendarEventId = useCircleStore((s) => s.targetCalendarEventId);
+  const setTargetCalendarEvent = useCircleStore((s) => s.setTargetCalendarEvent);
+  const calendarResetNonce = useCircleStore((s) => s.calendarResetNonce);
+  const prevCalendarResetNonceRef = useRef(calendarResetNonce);
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -182,6 +184,11 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   const [isLoadingMorePast, setIsLoadingMorePast] = useState(false);
   const [isLoadingMoreFuture, setIsLoadingMoreFuture] = useState(false);
   const hasInitialScrolledRef = useRef(false);
+  const isScheduleAutoLoadReadyRef = useRef(false);
+  const scheduleScrollRef = useRef<HTMLDivElement>(null);
+  const pastSentinelRef = useRef<HTMLDivElement>(null);
+  const futureSentinelRef = useRef<HTMLDivElement>(null);
+  const pendingPastScrollHeightRef = useRef<number | null>(null);
 
   // Delete & Cancel Scope Modals
   const [deleteModalState, setDeleteModalState] = useState<{
@@ -655,12 +662,21 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     setIsRecurrenceModified(false);
 
     let remVal = 'none';
-    if (ev.reminderTime && ev.startTime) {
+    const occKeyForEdit = targetOcc ? formatDateKey(targetOcc) : '';
+    const exForEdit = occKeyForEdit ? parsedRec?.exceptions?.[occKeyForEdit] : undefined;
+    const effectiveRem = exForEdit && exForEdit.reminderTime !== undefined ? exForEdit.reminderTime : rawMaster.reminderTime;
+    const baseStartForRem = exForEdit && exForEdit.reminderTime !== undefined ? s : new Date(masterStartTime);
+    if (effectiveRem && !Number.isNaN(baseStartForRem.getTime())) {
       const diffMins = Math.round(
-        (new Date(ev.startTime).getTime() - new Date(ev.reminderTime).getTime()) / 60000
+        (baseStartForRem.getTime() - new Date(effectiveRem).getTime()) / 60000
       );
-      if ([0, 5, 15, 30, 60, 120, 1440, 2880].includes(diffMins)) {
-        remVal = String(diffMins);
+      if (diffMins <= 0) {
+        remVal = '0';
+      } else {
+        const matched = [0, 5, 15, 30, 60, 120, 1440, 2880].find((opt) => Math.abs(opt - diffMins) <= 1);
+        if (matched !== undefined) {
+          remVal = String(matched);
+        }
       }
     }
     setReminderMinutes(remVal);
@@ -782,33 +798,51 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   };
 
   // Tải thêm các sự kiện trong quá khứ (+10 sự kiện cũ)
-  const handleLoadMorePast = () => {
+  const handleLoadMorePast = useCallback(() => {
     if (isLoadingMorePast) return;
+    const container = scheduleScrollRef.current;
+    if (container) {
+      pendingPastScrollHeightRef.current = container.scrollHeight;
+    }
     setIsLoadingMorePast(true);
     setTimeout(() => {
       setSchedulePastLimit((prev) => prev + 10);
       setIsLoadingMorePast(false);
     }, 150);
-  };
+  }, [isLoadingMorePast]);
 
   // Tải thêm các sự kiện trong tương lai (+10 sự kiện tiếp theo)
-  const handleLoadMoreFuture = () => {
+  const handleLoadMoreFuture = useCallback(() => {
     if (isLoadingMoreFuture) return;
     setIsLoadingMoreFuture(true);
     setTimeout(() => {
       setScheduleFutureLimit((prev) => prev + 10);
       setIsLoadingMoreFuture(false);
     }, 150);
-  };
+  }, [isLoadingMoreFuture]);
+
+  useLayoutEffect(() => {
+    const prevHeight = pendingPastScrollHeightRef.current;
+    const container = scheduleScrollRef.current;
+    if (prevHeight !== null && container) {
+      const delta = container.scrollHeight - prevHeight;
+      if (delta > 0) {
+        container.scrollTop += delta;
+      }
+      pendingPastScrollHeightRef.current = null;
+    }
+  }, [schedulePastLimit]);
 
   // Auto-scroll to today or next upcoming event when switching to schedule view or searching
   useEffect(() => {
     hasInitialScrolledRef.current = false;
+    isScheduleAutoLoadReadyRef.current = false;
   }, [debouncedSearchQuery]);
 
   useEffect(() => {
     if (viewMode !== 'upcoming') {
       hasInitialScrolledRef.current = false;
+      isScheduleAutoLoadReadyRef.current = false;
     } else if (!hasInitialScrolledRef.current && !isAllEventsLoading && groupedScheduleByDate.length > 0) {
       hasInitialScrolledRef.current = true;
       const timer = setTimeout(() => {
@@ -816,10 +850,38 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+        setTimeout(() => {
+          isScheduleAutoLoadReadyRef.current = true;
+        }, 350);
       }, 100);
       return () => clearTimeout(timer);
     }
   }, [viewMode, isAllEventsLoading, groupedScheduleByDate.length, debouncedSearchQuery]);
+
+  useEffect(() => {
+    if (viewMode !== 'upcoming') return;
+    const root = scheduleScrollRef.current;
+    if (!root) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          if (entry.target === pastSentinelRef.current && isScheduleAutoLoadReadyRef.current && hasMorePast) {
+            handleLoadMorePast();
+          } else if (entry.target === futureSentinelRef.current && hasMoreFuture) {
+            handleLoadMoreFuture();
+          }
+        }
+      },
+      { root, rootMargin: '120px 0px', threshold: 0 },
+    );
+
+    if (pastSentinelRef.current) observer.observe(pastSentinelRef.current);
+    if (futureSentinelRef.current) observer.observe(futureSentinelRef.current);
+
+    return () => observer.disconnect();
+  }, [viewMode, hasMorePast, hasMoreFuture, handleLoadMorePast, handleLoadMoreFuture]);
 
   // Memoize parsed recurrence configs for current month events (10x faster)
   const parsedEvents = useMemo(() => {
@@ -856,15 +918,28 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   }, [eventsByDay, selectedDate, month, year]);
 
   useEffect(() => {
-    if (targetCalendarEventId && selectedDayEvents.length > 0) {
-      const targetEv = selectedDayEvents.find((e) => e.id === targetCalendarEventId);
-      if (targetEv) {
-        setDetailModalState({
-          isOpen: true,
-          event: targetEv,
-          occDate: new Date(selectedDate),
-        });
-      }
+    if (prevCalendarResetNonceRef.current !== calendarResetNonce) {
+      prevCalendarResetNonceRef.current = calendarResetNonce;
+      setDetailModalState({ isOpen: false, event: null, occDate: null });
+      setIsAddModalOpen(false);
+      setEditingEvent(null);
+      setEditingOccurrenceDate(null);
+    }
+  }, [calendarResetNonce]);
+
+  useEffect(() => {
+    if (!targetCalendarEventId) return;
+    const targetEv =
+      selectedDayEvents.find((e) => e.id === targetCalendarEventId) ||
+      events.find((e) => e.id === targetCalendarEventId);
+    if (targetEv) {
+      const targetOcc = targetCalendarDate ? new Date(targetCalendarDate) : new Date(selectedDate);
+      setDetailModalState({
+        isOpen: true,
+        event: targetEv,
+        occDate: Number.isNaN(targetOcc.getTime()) ? new Date(selectedDate) : targetOcc,
+      });
+      setTargetCalendarEvent(null, null);
       const timer = setTimeout(() => {
         const el = document.getElementById(`calendar-event-${targetCalendarEventId}`);
         if (el) {
@@ -873,7 +948,31 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
       }, 150);
       return () => clearTimeout(timer);
     }
-  }, [targetCalendarEventId, selectedDayEvents, selectedDate]);
+  }, [targetCalendarEventId, targetCalendarDate, selectedDayEvents, events, selectedDate, setTargetCalendarEvent]);
+
+  useEffect(() => {
+    setDetailModalState((prev) => {
+      if (!prev.isOpen || !prev.event) return prev;
+      const latest =
+        allCalendarEvents.find((ev) => ev.id === prev.event!.id) ||
+        events.find((ev) => ev.id === prev.event!.id);
+      if (!latest) return prev;
+      const resolved = resolveEventOccurrence(latest, prev.occDate || new Date(latest.startTime));
+      if (
+        resolved.eventTitle === prev.event.eventTitle &&
+        resolved.location === prev.event.location &&
+        resolved.startTime === prev.event.startTime &&
+        resolved.endTime === prev.event.endTime &&
+        resolved.isCancelled === prev.event.isCancelled &&
+        resolved.reminderTime === prev.event.reminderTime &&
+        resolved.description === prev.event.description &&
+        (resolved.rsvps?.length ?? 0) === (prev.event.rsvps?.length ?? 0)
+      ) {
+        return prev;
+      }
+      return { ...prev, event: resolved };
+    });
+  }, [allCalendarEvents, events]);
 
   // Form Submit Handler supporting isolated occurrence scopes
   const handleCreateOrUpdateEvent = async (scope: 'this' | 'future' | 'all' = 'all') => {
@@ -957,6 +1056,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
             eventTitle: hasTitleChange ? title.trim() : undefined,
             location: location.trim() || undefined,
             description: description.trim() || undefined,
+            reminderTime: reminderIso ?? null,
             isCancelled: false,
           };
 
@@ -995,7 +1095,10 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
           const updated = await updateMutation.mutateAsync({
             eventId: editingEvent.id,
-            input: patchInput,
+            input: {
+              ...patchInput,
+              reminderTime: reminderIso ?? null,
+            },
           });
 
           if (previousDetailModalRef.current) {
@@ -1025,7 +1128,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               location: location.trim() || undefined,
               startTime: start.toISOString(),
               endTime: calendarType === CalendarEventType.REMINDER ? undefined : end.toISOString(),
-              reminderTime: reminderIso,
+              reminderTime: reminderIso ?? null,
               isAllDay,
             },
           });
@@ -1049,7 +1152,6 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           reminderTime: reminderIso,
           isAllDay,
         });
-        setActiveCircleView('chat');
       }
 
       setIsAddModalOpen(false);
@@ -1514,7 +1616,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                         );
                       }
                     }}
-                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                       calendarType === opt.type
                         ? 'bg-white dark:bg-circle-dark-surface text-circle-sage dark:text-circle-dark-primary shadow-2xs border border-circle-hairline/60 dark:border-white/10'
                         : 'text-circle-slate dark:text-circle-dark-muted hover:text-circle-charcoal'
@@ -1879,6 +1981,17 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
             });
           }}
           onShareToChat={handleShareToChat}
+          onEventUpdated={(updated, activeOccDate) => {
+            setDetailModalState((prev) => {
+              if (!prev.isOpen || prev.event?.id !== updated.id) return prev;
+              const targetOcc = activeOccDate || prev.occDate || new Date(updated.startTime);
+              return {
+                ...prev,
+                occDate: targetOcc,
+                event: resolveEventOccurrence(updated, targetOcc),
+              };
+            });
+          }}
         />
       ) : (
         <>
@@ -1984,7 +2097,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           </div>
 
           {/* Scroll-under Content Layer */}
-          <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
+          <div ref={scheduleScrollRef} className="flex-1 overflow-y-auto px-4 md:px-6 pt-40 lg:pt-20 pb-12">
             <div className="max-w-6xl mx-auto w-full">
 
       {/* Main Content Area */}
@@ -2029,25 +2142,15 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
             </div>
           ) : (
             <>
-              {/* Nút tải sự kiện cũ hơn ở trên đỉnh (giống cuộn lên xem tin nhắn cũ) */}
+              {/* Auto-load trigger at top for past events */}
               {hasMorePast && (
-                <div className="flex justify-center pt-1 pb-2">
-                  <button
-                    type="button"
-                    disabled={isLoadingMorePast}
-                    onClick={handleLoadMorePast}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary bg-circle-wash/60 dark:bg-circle-dark-surface/60 hover:bg-circle-wash dark:hover:bg-circle-dark-surface border border-circle-hairline dark:border-white/10 transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
-                    title={getUiExt(locale).loadEarlierEvents}
-                  >
-                    {isLoadingMorePast ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-primary" />
-                        <span>Đang tải sự kiện trước đó...</span>
-                      </>
-                    ) : (
-                      <span>Tải sự kiện trước đó (+10 sự kiện)</span>
-                    )}
-                  </button>
+                <div ref={pastSentinelRef} className="flex justify-center pt-1 pb-2 min-h-[28px]">
+                  {isLoadingMorePast && (
+                    <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-circle-slate dark:text-circle-dark-muted bg-circle-wash/60 dark:bg-circle-dark-surface/60 border border-circle-hairline dark:border-white/10">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-primary" />
+                      <span>{getUiExt(locale).loadingEarlierEvents}</span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2089,25 +2192,15 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 );
               })}
 
-              {/* Nút tải thêm sự kiện tương lai ở cuối (giống cuộn xuống tin nhắn mới) */}
+              {/* Auto-load trigger at bottom for future events */}
               {hasMoreFuture && (
-                <div className="flex justify-center pt-3 pb-8">
-                  <button
-                    type="button"
-                    disabled={isLoadingMoreFuture}
-                    onClick={handleLoadMoreFuture}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-dark-primary bg-circle-wash/60 dark:bg-circle-dark-surface/60 hover:bg-circle-wash dark:hover:bg-circle-dark-surface border border-circle-hairline dark:border-white/10 transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
-                    title={getUiExt(locale).loadLaterEvents}
-                  >
-                    {isLoadingMoreFuture ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-primary" />
-                        <span>Đang tải sự kiện tiếp theo...</span>
-                      </>
-                    ) : (
-                      <span>Tải sự kiện tiếp theo (+10 sự kiện)</span>
-                    )}
-                  </button>
+                <div ref={futureSentinelRef} className="flex justify-center pt-3 pb-8 min-h-[36px]">
+                  {isLoadingMoreFuture && (
+                    <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-circle-slate dark:text-circle-dark-muted bg-circle-wash/60 dark:bg-circle-dark-surface/60 border border-circle-hairline dark:border-white/10">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-circle-primary" />
+                      <span>{getUiExt(locale).loadingMoreEvents}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -2119,8 +2212,8 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           {/* Calendar Grid (2 cols) */}
           <div className="lg:col-span-2 rounded-2xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas p-4 shadow-2xs space-y-4">
             {/* Month Navigator */}
-            <div className="flex items-center justify-between pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-circle-hairline dark:border-circle-dark-hairline">
+              <div className="flex items-center gap-0.5 sm:gap-2 min-w-0">
                 <button
                   type="button"
                   onClick={prevMonth}
@@ -2133,10 +2226,10 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 {/* Month & Year Picker (Native browser calendar popup with unlimited years) */}
                 <div className="relative inline-flex items-center">
                   <div
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash border border-transparent hover:border-circle-hairline dark:hover:border-white/10 transition-all pointer-events-none"
+                    className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-wash dark:hover:bg-circle-dark-wash border border-transparent hover:border-circle-hairline dark:hover:border-white/10 transition-all pointer-events-none"
                     title={getUiExt(locale).selectMonthAndYear}
                   >
-                    <span>
+                    <span className="whitespace-nowrap">
                       {locale === 'vi'
                         ? `Tháng ${month} / ${year}`
                         : `${new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date(year, month - 1, 1))} ${year}`}
@@ -2199,7 +2292,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                 </button>
               </div>
 
-              <span className="text-xs text-circle-slate dark:text-circle-dark-muted font-medium">
+              <span className="text-[11px] sm:text-xs text-circle-slate dark:text-circle-dark-muted font-medium whitespace-nowrap shrink-0">
                 {events.length} sự kiện trong tháng
               </span>
             </div>

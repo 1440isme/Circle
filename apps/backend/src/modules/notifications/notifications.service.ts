@@ -80,7 +80,11 @@ export class NotificationsService {
       try {
         const grouped = await this.prisma.notification.groupBy({
           by: ['userId'],
-          where: { userId: { in: distinctUserIds }, isRead: false },
+          where: {
+            userId: { in: distinctUserIds },
+            isRead: false,
+            type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+          },
           _count: { _all: true },
         });
         for (const item of grouped) {
@@ -162,7 +166,7 @@ export class NotificationsService {
   async getCircleSettings(userId: string, circleId: string) {
     const member = await this.prisma.circleMember.findFirst({
       where: { circleId, userId, status: MemberStatus.ACTIVE, circle: { deletedAt: null } },
-      select: { notificationLevel: true, mutedUntil: true },
+      select: { notificationLevel: true, mutedUntil: true, muteCalls: true, showTypingIndicator: true },
     });
     if (!member) throw new NotFoundException('Circle membership not found');
     return member;
@@ -173,12 +177,27 @@ export class NotificationsService {
     const durations = { '15m': 15, '1h': 60, '8h': 480, '24h': 1440 };
     const level = input?.notificationLevel;
     const mute = input?.mute;
-    if (level === undefined && mute === undefined) throw new BadRequestException('Missing notification settings');
+    const muteCalls = input?.muteCalls;
+    const showTypingIndicator = input?.showTypingIndicator;
+    if (
+      level === undefined &&
+      mute === undefined &&
+      muteCalls === undefined &&
+      showTypingIndicator === undefined
+    ) {
+      throw new BadRequestException('Missing notification settings');
+    }
     if (level !== undefined && !['ALL', 'MENTIONS', 'NONE'].includes(level)) {
       throw new BadRequestException('Invalid notification level');
     }
     if (mute !== undefined && mute !== null && mute !== 'forever' && !Object.hasOwn(durations, mute)) {
       throw new BadRequestException('Invalid mute duration');
+    }
+    if (muteCalls !== undefined && typeof muteCalls !== 'boolean') {
+      throw new BadRequestException('Invalid muteCalls setting');
+    }
+    if (showTypingIndicator !== undefined && typeof showTypingIndicator !== 'boolean') {
+      throw new BadRequestException('Invalid showTypingIndicator setting');
     }
 
     return this.prisma.circleMember.update({
@@ -188,18 +207,28 @@ export class NotificationsService {
         mutedUntil: mute === undefined ? undefined : mute === null ? null :
           mute === 'forever' ? new Date('9999-12-31T00:00:00.000Z') :
           new Date(Date.now() + durations[mute] * 60_000),
+        muteCalls,
+        showTypingIndicator,
       },
-      select: { notificationLevel: true, mutedUntil: true },
+      select: { notificationLevel: true, mutedUntil: true, muteCalls: true, showTypingIndicator: true },
     });
   }
 
   /**
    * Cursor-based paginated notification list with filters
    */
+  private readonly SYSTEM_INBOX_EXCLUDED_TYPES: NotificationType[] = [
+    NotificationType.CHAT_MESSAGE,
+    NotificationType.MOMENT_NEW,
+  ];
+
   async getNotifications(userId: string, query: QueryNotificationsDto) {
     const requestedLimit = Number(query.limit);
     const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 20;
-    const where: any = { userId };
+    const where: any = {
+      userId,
+      type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+    };
 
     if (query.type) {
       where.type = query.type;
@@ -238,7 +267,11 @@ export class NotificationsService {
    */
   async getUnreadCount(userId: string) {
     const count = await this.prisma.notification.count({
-      where: { userId, isRead: false },
+      where: {
+        userId,
+        isRead: false,
+        type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+      },
     });
     return { unreadCount: count };
   }
@@ -265,7 +298,11 @@ export class NotificationsService {
       });
 
       const unreadCount = await this.prisma.notification.count({
-        where: { userId, isRead: false },
+        where: {
+          userId,
+          isRead: false,
+          type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+        },
       });
 
       if (this.chatGateway) {
@@ -315,7 +352,11 @@ export class NotificationsService {
 
     if (!notif.isRead) {
       const unreadCount = await this.prisma.notification.count({
-        where: { userId, isRead: false },
+        where: {
+          userId,
+          isRead: false,
+          type: { notIn: this.SYSTEM_INBOX_EXCLUDED_TYPES },
+        },
       });
       if (this.chatGateway) {
         this.chatGateway.sendUnreadCountToUser(userId, unreadCount);
@@ -325,10 +366,17 @@ export class NotificationsService {
     return { success: true };
   }
 
+  getWebPushKey() {
+    return this.pushService.getWebPushPublicKey();
+  }
+
   /**
    * Register or refresh device push token (upsert per deviceId)
    */
   async registerDeviceToken(userId: string, dto: RegisterDeviceTokenDto, locale: Locale = 'vi') {
+    if (dto.platform === 'WEB' && !PushNotificationService.parseWebPushSubscription(dto.token)) {
+      throw new BadRequestException('Invalid web push subscription payload');
+    }
     // Invalidate any other user's active token on this same physical device (NOT-09)
     await this.prisma.deviceToken.updateMany({
       where: {

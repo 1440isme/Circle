@@ -1347,6 +1347,8 @@ export function resolveEventOccurrencesForDate<T extends CalendarEventLike = Cal
 ): CalendarEventOccurrence<T>[] {
   const masterStartTime = (ev as any).masterStartTime || ev.startTime;
   const masterEndTime = (ev as any).masterEndTime !== undefined ? (ev as any).masterEndTime : ev.endTime;
+  const masterReminderTime =
+    (ev as any).masterReminderTime !== undefined ? (ev as any).masterReminderTime : ev.reminderTime;
 
   const targetDateKey = formatDateKey(targetDate);
   const recurrenceConfig =
@@ -1371,6 +1373,7 @@ export function resolveEventOccurrencesForDate<T extends CalendarEventLike = Cal
       ...ev,
       masterStartTime,
       masterEndTime,
+      masterReminderTime,
       originalOccurrenceDate: new Date(masterStartTime),
       isException: false,
       isShifted: false,
@@ -1434,6 +1437,7 @@ export function resolveEventOccurrencesForDate<T extends CalendarEventLike = Cal
       ...ev,
       masterStartTime,
       masterEndTime,
+      masterReminderTime,
       eventTitle: ex.eventTitle || (stageForRule ? stageForRule.eventTitle : ev.eventTitle) || ev.eventTitle,
       location: ex.location !== undefined ? ex.location : (stageForRule?.location !== undefined ? stageForRule.location : ev.location),
       description,
@@ -1571,6 +1575,7 @@ export function resolveEventOccurrencesForDate<T extends CalendarEventLike = Cal
             ...ev,
             masterStartTime,
             masterEndTime,
+            masterReminderTime,
             eventTitle: stage.eventTitle || ev.eventTitle,
             location: stage.location !== undefined ? stage.location : ev.location,
             description,
@@ -1605,6 +1610,7 @@ export function resolveEventOccurrencesForDate<T extends CalendarEventLike = Cal
       ...ev,
       masterStartTime,
       masterEndTime,
+      masterReminderTime,
       description,
       startTime,
       endTime,
@@ -1631,10 +1637,13 @@ export function resolveEventOccurrence<T extends CalendarEventLike = CalendarEve
   }
   const masterStartTime = (ev as any).masterStartTime || ev.startTime;
   const masterEndTime = (ev as any).masterEndTime !== undefined ? (ev as any).masterEndTime : ev.endTime;
+  const masterReminderTime =
+    (ev as any).masterReminderTime !== undefined ? (ev as any).masterReminderTime : ev.reminderTime;
   return {
     ...ev,
     masterStartTime,
     masterEndTime,
+    masterReminderTime,
     originalOccurrenceDate: new Date(masterStartTime),
     isException: false,
     isShifted: false,

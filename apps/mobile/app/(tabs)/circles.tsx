@@ -83,9 +83,11 @@ const CircleListRow = React.memo(function CircleListRow({
           ) : null}
         </View>
 
-        <Text numberOfLines={1} style={[styles.handleText, { color: colors.subtle }]}>
-          @{item.handle} {item.nickname ? `· (${item.nickname})` : ''}
-        </Text>
+        {item.nickname ? (
+          <Text numberOfLines={1} style={[styles.handleText, { color: colors.subtle }]}>
+            {item.nickname}
+          </Text>
+        ) : null}
 
         {/* Badges row */}
         <View style={styles.metaRow}>

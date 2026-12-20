@@ -43,7 +43,7 @@ export const AddCircleModal: React.FC = () => {
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in"
     >
       <div
-        className="w-full max-w-md rounded-3xl glass-sheet p-6 sm:p-7 shadow-2xl transition-all animate-scale-in"
+        className="w-full max-w-lg rounded-3xl glass-sheet p-6 sm:p-7 shadow-2xl transition-all animate-scale-in"
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-circle-modal-title"

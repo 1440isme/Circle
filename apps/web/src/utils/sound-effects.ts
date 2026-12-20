@@ -153,6 +153,7 @@ export function playRoomJoinSound(): void {
 }
 
 let incomingRingTimer: NodeJS.Timeout | null = null;
+let activeIncomingNodes: Array<{ osc: OscillatorNode; gain: GainNode }> = [];
 
 /**
  * Play repeating melodious incoming call chime until dismissed.
@@ -182,6 +183,11 @@ export function playIncomingCallChime(): void {
         osc.connect(gain);
         gain.connect(ctx.destination);
 
+        activeIncomingNodes.push({ osc, gain });
+        osc.onended = () => {
+          activeIncomingNodes = activeIncomingNodes.filter((n) => n.osc !== osc);
+        };
+
         osc.start(time);
         osc.stop(time + 0.3);
       });
@@ -200,4 +206,14 @@ export function stopIncomingCallChime(): void {
     clearInterval(incomingRingTimer);
     incomingRingTimer = null;
   }
+  for (const node of activeIncomingNodes) {
+    try {
+      node.gain.gain.cancelScheduledValues(0);
+      node.gain.gain.value = 0;
+      node.osc.stop();
+      node.osc.disconnect();
+      node.gain.disconnect();
+    } catch {}
+  }
+  activeIncomingNodes = [];
 }

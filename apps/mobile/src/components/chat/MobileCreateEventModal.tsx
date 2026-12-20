@@ -14,7 +14,7 @@ import {
   Alert,
   Switch,
 } from 'react-native';
-import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { MobileUtilitySheetModal, useSheetKeyboardAutoScroll } from '../common/MobileUtilitySheetModal';
 import { MobileReminderPickerPopup } from '../tools/MobileReminderPickerPopup';
 import { MobileRepeatPickerPopup } from '../tools/MobileRepeatPickerPopup';
 import { appleCalendarModalStyles } from '../tools/apple-calendar-modal.styles';
@@ -175,6 +175,8 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   // Reminder states
   const [reminderMinutes, setReminderMinutes] = useState('15');
   const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
+  const formScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  const { onScroll: onFormScroll, scrollFocusedIntoView: scrollFormFocusedIntoView, keyboardHeight: formKeyboardHeight } = useSheetKeyboardAutoScroll(formScrollRef);
 
   // Submitting state & Error
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -213,11 +215,15 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
     }
   }, [visible]);
 
-  const dismissKeyboardAndPickers = () => {
-    Keyboard.dismiss();
+  const closeAllPickers = () => {
     setActivePickerTarget(null);
     setIsPickerMonthYearOpen(false);
     setIsEndRepeatPickerOpen(false);
+  };
+
+  const dismissKeyboardAndPickers = () => {
+    Keyboard.dismiss();
+    closeAllPickers();
   };
 
   const handleClose = () => {
@@ -552,11 +558,17 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
       {/* Scrollable Form Content */}
       <ScrollView
+        ref={formScrollRef}
+        onScroll={onFormScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         onScrollBeginDrag={dismissKeyboardAndPickers}
-        contentContainerStyle={styles.appleScrollView}
+        contentContainerStyle={[
+          styles.appleScrollView,
+          formKeyboardHeight > 0 ? { paddingBottom: formKeyboardHeight + 40 } : undefined,
+        ]}
       >
         {/* Type Selector Bar (Event / Reminder / Anniversary) */}
         <MobileCalendarTypeBar
@@ -1013,7 +1025,10 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
               placeholderTextColor={MOBILE_PALETTE.textIosMuted}
               multiline
               numberOfLines={3}
-              onFocus={dismissKeyboardAndPickers}
+              onFocus={() => {
+                closeAllPickers();
+                setTimeout(() => scrollFormFocusedIntoView(), 80);
+              }}
               style={[styles.appleNotesInput, isDark && { color: colors.text }]}
             />
           </View>

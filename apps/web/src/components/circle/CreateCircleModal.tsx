@@ -206,14 +206,14 @@ export const CreateCircleModal: React.FC = () => {
           />
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
+          <div className="flex flex-row max-[520px]:flex-col items-center max-[520px]:items-stretch justify-between gap-4 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
             <button
               type="button"
               onClick={() => {
                 handleClose();
                 setJoinModalOpen(true);
               }}
-              className="text-xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary font-medium hover:underline transition-colors"
+              className="shrink-0 whitespace-nowrap text-xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary font-medium hover:underline transition-colors"
             >
               {t.circle.alreadyHaveInviteCode} <span className="font-semibold text-circle-sage dark:text-circle-primary">{t.home.joinWithCodeBtn}</span>
             </button>
@@ -221,7 +221,7 @@ export const CreateCircleModal: React.FC = () => {
             <button
               type="submit"
               disabled={createCircleMutation.isPending || !canSubmit}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-dark-primary px-6 py-2.5 text-xs font-semibold text-white dark:text-circle-dark-canvas shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full sm:w-auto h-10 shrink-0 flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-circle-charcoal dark:bg-circle-dark-primary px-6 text-xs font-semibold text-white dark:text-circle-dark-canvas shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               {createCircleMutation.isPending && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

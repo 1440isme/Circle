@@ -27,6 +27,10 @@ describe('NotificationsService', () => {
       upsert: jest.fn(),
       updateMany: jest.fn(),
     },
+    circleMember: {
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
   };
 
   const mockPushService = {
@@ -150,7 +154,11 @@ describe('NotificationsService', () => {
       const result = await service.getUnreadCount('user-1');
       expect(result).toEqual({ unreadCount: 3 });
       expect(prisma.notification.count).toHaveBeenCalledWith({
-        where: { userId: 'user-1', isRead: false },
+        where: {
+          userId: 'user-1',
+          isRead: false,
+          type: { notIn: [NotificationType.CHAT_MESSAGE, NotificationType.MOMENT_NEW] },
+        },
       });
     });
   });
@@ -218,6 +226,21 @@ describe('NotificationsService', () => {
       }));
       expect(result).toEqual(mockDevice);
     });
+
+    it('should reject invalid WEB push subscription payloads', async () => {
+      await expect(
+        service.registerDeviceToken('user-1', {
+          deviceId: 'web-1',
+          token: 'not-valid-json',
+          platform: 'WEB' as any,
+        }),
+      ).rejects.toThrow('Invalid web push subscription payload');
+    });
+
+    it('should delegate getWebPushKey to pushService', () => {
+      pushService.getWebPushPublicKey = jest.fn().mockReturnValue({ enabled: false, publicKey: null });
+      expect(service.getWebPushKey()).toEqual({ enabled: false, publicKey: null });
+    });
   });
 
   describe('revokeDeviceToken', () => {
@@ -229,6 +252,44 @@ describe('NotificationsService', () => {
         where: { userId: 'user-1', deviceId: 'phone-123' },
         data: { status: 'INVALID' },
       });
+    });
+  });
+
+  describe('circle notification settings (muteCalls & showTypingIndicator)', () => {
+    it('reads and updates muteCalls and showTypingIndicator', async () => {
+      prisma.circleMember.findFirst.mockResolvedValue({
+        notificationLevel: 'ALL',
+        mutedUntil: null,
+        muteCalls: false,
+        showTypingIndicator: true,
+      });
+      prisma.circleMember.update.mockResolvedValue({
+        notificationLevel: 'ALL',
+        mutedUntil: null,
+        muteCalls: true,
+        showTypingIndicator: false,
+      });
+
+      const current = await service.getCircleSettings('user-1', 'circle-1');
+      expect(current).toEqual({
+        notificationLevel: 'ALL',
+        mutedUntil: null,
+        muteCalls: false,
+        showTypingIndicator: true,
+      });
+
+      const updated = await service.updateCircleSettings('user-1', 'circle-1', {
+        muteCalls: true,
+        showTypingIndicator: false,
+      });
+      expect(updated.muteCalls).toBe(true);
+      expect(updated.showTypingIndicator).toBe(false);
+      expect(prisma.circleMember.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { circleId_userId: { circleId: 'circle-1', userId: 'user-1' } },
+          data: expect.objectContaining({ muteCalls: true, showTypingIndicator: false }),
+        }),
+      );
     });
   });
 });

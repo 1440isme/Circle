@@ -10,6 +10,7 @@ import {
   Users,
   Maximize2,
   Minimize2,
+  PictureInPicture2,
   Volume2,
   Smartphone,
   Monitor,
@@ -41,6 +42,94 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
   const leaveCallMutation = useLeaveCallMutation();
 
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [popoutWindow, setPopoutWindow] = useState<Window | null>(null);
+  const stageContentRef = useRef<HTMLDivElement>(null);
+  const pipPlaceholderRef = useRef<Comment | null>(null);
+
+  useEffect(() => {
+    return () => {
+      const node = stageContentRef.current;
+      const placeholder = pipPlaceholderRef.current;
+      if (node && placeholder?.parentNode) {
+        placeholder.parentNode.insertBefore(node, placeholder);
+        placeholder.remove();
+        pipPlaceholderRef.current = null;
+      }
+      if (popoutWindow && !popoutWindow.closed) {
+        popoutWindow.close();
+      }
+    };
+  }, [popoutWindow]);
+
+  const handleTogglePopout = async () => {
+    if (popoutWindow && !popoutWindow.closed) {
+      popoutWindow.close();
+      setPopoutWindow(null);
+      return;
+    }
+
+    const docPiP = (window as unknown as {
+      documentPictureInPicture?: {
+        requestWindow: (opts: { width: number; height: number }) => Promise<Window>;
+      };
+    }).documentPictureInPicture;
+
+    if (docPiP && stageContentRef.current) {
+      try {
+        const pipWin = await docPiP.requestWindow({ width: 380, height: 560 });
+        // Copy stylesheets so the pop-out window matches CIRCLE theme/layout.
+        Array.from(document.styleSheets).forEach((sheet) => {
+          try {
+            if (sheet.href) {
+              const link = pipWin.document.createElement('link');
+              link.rel = 'stylesheet';
+              link.href = sheet.href;
+              pipWin.document.head.appendChild(link);
+            } else {
+              const css = Array.from(sheet.cssRules).map((r) => r.cssText).join('\n');
+              const style = pipWin.document.createElement('style');
+              style.textContent = css;
+              pipWin.document.head.appendChild(style);
+            }
+          } catch {
+            // Skip cross-origin stylesheets safely
+          }
+        });
+        pipWin.document.title = callSession.circle?.name || 'CIRCLE Call';
+        pipWin.document.body.style.margin = '0';
+        pipWin.document.body.style.background = '#0B0C0E';
+
+        const node = stageContentRef.current;
+        const placeholder = document.createComment('circle-call-stage-placeholder');
+        pipPlaceholderRef.current = placeholder;
+        node.parentNode?.insertBefore(placeholder, node);
+        pipWin.document.body.appendChild(node);
+        setPopoutWindow(pipWin);
+
+        pipWin.addEventListener('pagehide', () => {
+          if (placeholder.parentNode) {
+            placeholder.parentNode.insertBefore(node, placeholder);
+            placeholder.remove();
+          }
+          pipPlaceholderRef.current = null;
+          setPopoutWindow(null);
+        });
+        return;
+      } catch {
+        // Fallback to standard popup window below
+      }
+    }
+
+    const fallbackWin = window.open(
+      window.location.href,
+      'circle-call-popup',
+      'popup=yes,width=400,height=600',
+    );
+    if (fallbackWin) {
+      fallbackWin.focus();
+      setPopoutWindow(fallbackWin);
+    }
+  };
   const [isLocalPortrait, setIsLocalPortrait] = useState(false);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -151,7 +240,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
       aria-label={isVideo ? t.calls.videoCallTitle : t.calls.voiceRoomTitle}
       className={
         isFullscreen
-          ? 'fixed inset-0 z-50 w-screen h-screen flex flex-col bg-circle-dark-canvas text-white animate-fadeIn'
+          ? 'fixed inset-0 z-50 w-full h-[100dvh] flex flex-col bg-circle-dark-canvas text-white animate-fadeIn'
           : 'fixed inset-0 z-50 flex items-center justify-center p-1 sm:p-3 md:p-4 bg-black/85 backdrop-blur-md animate-fadeIn'
       }
     >
@@ -193,8 +282,21 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
           </div>
 
           {reconnectingSince && <span role="status" className="text-xs font-semibold text-circle-primary">{t.calls.reconnectingMedia}</span>}
-          {/* Header Action: Fullscreen Toggle */}
+          {/* Header Action: Pop-out Window & Fullscreen Toggle */}
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleTogglePopout()}
+              className={`p-2 rounded-xl transition-colors ${
+                popoutWindow && !popoutWindow.closed
+                  ? 'bg-circle-primary text-circle-charcoal'
+                  : 'bg-white/10 hover:bg-white/20 text-white/80 hover:text-white'
+              }`}
+              title={t.calls.minimizeWindow}
+              aria-label={t.calls.minimizeWindow}
+            >
+              <PictureInPicture2 className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={() => setIsFullscreen(!isFullscreen)}
@@ -212,7 +314,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
         </div>
 
         {/* Media Stage Area */}
-        <div className="flex-1 p-2 sm:p-4 overflow-hidden flex items-center justify-center bg-circle-dark-surface">
+        <div ref={stageContentRef} className="flex-1 p-2 sm:p-4 overflow-hidden flex items-center justify-center bg-circle-dark-surface">
           {error ? (
             <div className="text-center p-6 bg-circle-danger/10 border border-circle-danger/20 rounded-2xl max-w-md">
               <p className="text-circle-danger font-semibold mb-2">{t.calls.connectionError}</p>

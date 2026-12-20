@@ -14,7 +14,7 @@ import { getPollApi, votePollApi, addPollOptionApi } from '../../services/circle
 import { ApiError } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity } from '@circle/types';
-import { formatCollabActivityLog, locales, getUiExt } from '@circle/shared';
+import { formatCollabActivityLog, hasPollEnded, schedulePollDeadlineTick, locales, getUiExt } from '@circle/shared';
 import { MobileChatActivityCard } from './MobileChatActivityCard';
 import { MobilePollVoterStack, MobilePollVotersSheet } from '../tools/MobilePollVoters';
 
@@ -27,6 +27,8 @@ interface MobileChatPollCardProps {
   initialOptions?: string[];
   isSenderMe?: boolean;
   senderTextColor?: string;
+  accentColor?: string;
+  accentSoftBg?: string;
 }
 
 export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
@@ -36,8 +38,23 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   initialOptions = [],
   isSenderMe = false,
   senderTextColor,
+  accentColor,
+  accentSoftBg,
 }) => {
-  const { colors, resolvedTheme } = useThemeStore();
+  const { colors: baseColors, resolvedTheme } = useThemeStore();
+  const colors = React.useMemo(
+    () =>
+      accentColor
+        ? {
+            ...baseColors,
+            primary: accentColor,
+            sage: accentColor,
+            wash: accentSoftBg || baseColors.wash,
+            onPrimary: '#FFFFFF',
+          }
+        : baseColors,
+    [baseColors, accentColor, accentSoftBg],
+  );
   const isDark = resolvedTheme === 'dark';
   const { t, locale } = useLanguageStore();
   const user = useAuthStore((s) => s.user);
@@ -99,8 +116,11 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     };
   }, [circleId, pollId, t.collab.loadPollsError]);
 
+  const [pollClock, setPollClock] = useState(() => Date.now());
+  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll?.deadline, poll?.isClosed]);
+
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
-  const isClosed = Boolean(poll?.isClosed || (poll?.deadline && new Date(poll.deadline) <= new Date()));
+  const isClosed = Boolean(poll && hasPollEnded(poll, pollClock));
   const statusBadge = (
     <View
       style={[

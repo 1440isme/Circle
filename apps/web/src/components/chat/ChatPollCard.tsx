@@ -9,7 +9,7 @@ import { usePollDetailQuery, useVotePollMutation, useAddPollOptionMutation, TOOL
 import { playReactionPopSound } from '../../utils/sound-effects';
 import { getSocket } from '../../lib/socket';
 import { ApiError } from '../../lib/api';
-import { formatCollabActivityLog } from '@circle/shared';
+import { formatCollabActivityLog, hasPollEnded, schedulePollDeadlineTick } from '@circle/shared';
 import { ChatActivityCard } from './ChatActivityCard';
 import { PollVoterStack, PollVotersModal } from '../tools/PollVoters';
 
@@ -65,8 +65,11 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
     };
   }, [circleId, pollId, queryClient]);
 
+  const [pollClock, setPollClock] = useState(() => Date.now());
+  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll?.deadline, poll?.isClosed]);
+
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
-  const isClosed = Boolean(poll?.isClosed || (poll?.deadline && new Date(poll.deadline) <= new Date()));
+  const isClosed = Boolean(poll && hasPollEnded(poll, pollClock));
   const options = poll?.options || initialOptions.map((opt, idx) => ({
     id: `opt-${idx}`,
     pollId,
@@ -239,7 +242,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
     <div className="flex flex-col items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted">
       {(isExpandedLogs ? voteLogs : [voteLogs[0]]).map((log) => (
         <div key={log.id} className="flex max-w-full items-center justify-center gap-1.5">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-circle-primary opacity-80" />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full chat-theme-accent-bg opacity-80" />
           <span className="truncate">{log.text}</span>
         </div>
       ))}
@@ -247,7 +250,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
         <button
           type="button"
           onClick={() => setIsExpandedLogs(!isExpandedLogs)}
-          className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold text-circle-primary transition-colors hover:bg-circle-primary/10 active:scale-95 dark:text-circle-dark-primary"
+          className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold chat-theme-accent-text transition-opacity hover:opacity-80 active:scale-95"
         >
           <span>
             {isExpandedLogs
@@ -270,10 +273,10 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
       id={`message-poll-${pollId}`}
       title={question}
       status={
-        <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${
+        <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-semibold ${
           isClosed || isDeleted
             ? 'bg-circle-wash text-circle-slate dark:bg-circle-dark-wash dark:text-circle-dark-muted'
-            : 'bg-circle-primary/10 text-circle-primary dark:text-circle-dark-primary'
+            : 'chat-theme-chip'
         }`}>
           {isClosed || isDeleted ? t.collab.pollClosedBadge : t.collab.pollOpenBadge}
         </span>
@@ -289,7 +292,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
             </span>
           )}
           {poll?.isAnonymous && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-circle-success/15 text-circle-success dark:text-circle-dark-success font-semibold text-[10px]">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded chat-theme-chip font-semibold text-[10px]">
               <Lock className="w-2.5 h-2.5" />
               {t.collab.pollIsAnonymous}
             </span>
@@ -323,7 +326,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                 isSelected
                   ? isSenderMe
                     ? 'border-white/40 bg-white/20 text-current font-bold'
-                    : 'border-circle-primary bg-circle-primary/10 text-circle-sage dark:text-circle-primary font-bold shadow-xs'
+                    : 'chat-theme-accent-border chat-theme-chip font-bold shadow-xs'
                   : isSenderMe
                   ? 'border-white/15 dark:border-white/20 bg-black/10 hover:bg-black/15 dark:bg-white/10 dark:hover:bg-white/15 text-current'
                   : 'border-circle-hairline dark:border-circle-dark-hairline bg-white/60 dark:bg-circle-dark-surface/60 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text'
@@ -336,7 +339,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                   isSelected
                     ? isSenderMe
                       ? 'bg-white/20'
-                      : 'bg-circle-primary/20'
+                      : 'chat-theme-accent-bg opacity-20'
                     : isSenderMe
                     ? 'bg-black/10 dark:bg-white/10'
                     : 'bg-circle-slate/10 dark:bg-white/5'
@@ -349,7 +352,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                     isSelected
                       ? isSenderMe
                         ? 'border-current bg-current text-circle-charcoal'
-                        : 'border-circle-primary bg-circle-primary text-circle-charcoal dark:text-circle-dark-canvas'
+                        : 'chat-theme-accent-border chat-theme-btn'
                       : isSenderMe
                       ? 'border-current/40'
                       : 'border-circle-slate/40 dark:border-circle-dark-muted/40'
@@ -367,9 +370,9 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                   onPress={() => setShowVoters(true)}
                 />
 
-                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80">
+                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] opacity-80 tabular-nums">
                   <span>{percentage}%</span>
-                  <span className="text-[10px]">({voteCount})</span>
+                  <span className="text-[10px] opacity-75">· {voteCount}</span>
                 </div>
               </div>
             </button>
@@ -416,7 +419,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors disabled:opacity-50 ${
                   isSenderMe
                     ? 'bg-white/25 hover:bg-white/35 text-current'
-                    : 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal'
+                    : 'chat-theme-btn hover:opacity-90'
                 }`}
               >
                 <Check className="w-4 h-4" />
@@ -467,7 +470,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
 
       {canVote && !isError && (
         <button type="button" disabled={!hasBallotChange || voteMutation.isPending} onClick={handleVote}
-          className="min-h-11 rounded-xl bg-circle-primary px-3 text-xs font-semibold text-circle-charcoal disabled:opacity-50">
+          className="min-h-11 whitespace-nowrap rounded-xl chat-theme-btn px-3 text-xs font-semibold disabled:opacity-50">
           {myVotes.length ? t.collab.pollChangeVote : t.collab.pollSubmitVote}
         </button>
       )}

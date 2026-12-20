@@ -20,6 +20,7 @@ import {
   isMomentVideoUrl,
   getMomentOsmTileUrl,
   resolveMomentLocationData,
+  toThumbnailPreviewUrl,
 } from '@circle/shared';
 import { MomentActionsMenu } from './MomentActionsMenu';
 import { parseMomentPhotos } from '@/lib/moment-photos';
@@ -591,10 +592,15 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                               />
                             ) : (
                               <img
-                                src={mainUrl}
+                                src={toThumbnailPreviewUrl(mainUrl, 'thumb') ?? mainUrl}
                                 alt=""
                                 className="w-full h-full object-cover"
                                 loading="lazy"
+                                onError={(e) => {
+                                  if (mainUrl && e.currentTarget.src !== mainUrl) {
+                                    e.currentTarget.src = mainUrl;
+                                  }
+                                }}
                               />
                             )
                           ) : (

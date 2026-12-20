@@ -4,11 +4,12 @@ import { NotificationEventsService } from './notification-events.service';
 import { NotificationsService } from './notifications.service';
 
 describe('NotificationEventsService', () => {
-  const member = (userId: string, notificationLevel = 'ALL', mutedUntil: Date | null = null) => ({
+  const member = (userId: string, notificationLevel = 'ALL', mutedUntil: Date | null = null, muteCalls = false) => ({
     userId,
     nickname: null,
     notificationLevel,
     mutedUntil,
+    muteCalls,
     user: { email: `${userId}@example.invalid`, profile: { displayName: userId, handle: userId } },
   });
   const event = { circleId: 'circle', actorId: 'sender', targetId: 'message', channelId: 'channel' };
@@ -112,5 +113,22 @@ describe('NotificationEventsService', () => {
 
     expect(findFirst).toHaveBeenCalledTimes(2);
     expect(createNotification.mock.calls.map(([notification]) => notification.userId)).toEqual(['reader', 'other']);
+  });
+
+  it('suppresses CALL_MISSED notifications for members with muteCalls enabled', async () => {
+    findFirst.mockResolvedValue({
+      name: 'Circle',
+      members: [member('muted', 'ALL', null, true), member('active', 'ALL', null, false)],
+    });
+
+    await service.notifyCircle({
+      circleId: 'circle',
+      actorId: 'caller',
+      targetId: 'call-1',
+      type: NotificationType.CALL_MISSED,
+    });
+
+    expect(createNotification).toHaveBeenCalledTimes(1);
+    expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: 'active' }));
   });
 });

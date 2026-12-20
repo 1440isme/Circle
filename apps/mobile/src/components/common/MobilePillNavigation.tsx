@@ -23,12 +23,12 @@ import {
 import { useThemeStore } from '../../stores/theme.store';
 import { getGlassTheme } from '../../constants/glass-theme';
 
-const PILL_NAVIGATION_HEIGHT = 64;
-const NATIVE_PILL_HEIGHT = 66;
+const PILL_NAVIGATION_HEIGHT = 62;
+const NATIVE_PILL_HEIGHT = 62;
 const PILL_WIDTH = 228;
-const ROW_PADDING_HORIZONTAL = 8;
-const INDICATOR_HEIGHT = 44;
-const INDICATOR_INSET = 3;
+const ROW_PADDING_HORIZONTAL = 6;
+const INDICATOR_HEIGHT = 50;
+const INDICATOR_INSET = 4;
 
 // Props accepted by expo-glass-effect's GlassView (SDK 58). Declaring the
 // component type explicitly keeps JSX usage type-checking even when the
@@ -128,7 +128,7 @@ export function MobilePillNavigation({
     ],
   }));
 
-  // iOS 26+ native Liquid Glass interactive pill bar (supports finger-drag scrubbing across items).
+  // iOS 26+ native Liquid Glass interactive pill bar (NativePillBarView / UITabBar).
   const NativePill = NativePillBarView;
   const canUseNativePill =
     NativePill !== null &&

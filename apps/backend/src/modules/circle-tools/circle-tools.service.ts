@@ -79,7 +79,7 @@ export class CircleToolsService {
     @Optional()
     @Inject(forwardRef(() => ChatGateway))
     chatGateway?: ChatGateway,
-    @Optional() notificationEvents?: NotificationEventsService,
+    @Optional() _notificationEvents?: NotificationEventsService,
     @Optional() imageKit?: ImageKitStorageService,
     @Optional() redis?: RedisService,
     @Optional()
@@ -107,13 +107,13 @@ export class CircleToolsService {
       anonymousPostService ?? new AnonymousPostService(prisma, this.support, chatGateway);
     this.calendarEventService =
       calendarEventService ??
-      new CalendarEventService(prisma, this.support, chatGateway, notificationEvents);
+      new CalendarEventService(prisma, this.support, chatGateway);
     this.planningSheetService =
       planningSheetService ?? new PlanningSheetService(prisma, this.support, chatGateway);
     this.liveLocationService =
       liveLocationService ?? new LiveLocationService(prisma, this.support, chatGateway, redis);
     this.pollService =
-      pollService ?? new PollService(prisma, this.support, chatGateway, notificationEvents);
+      pollService ?? new PollService(prisma, this.support, chatGateway);
     if (!decisionWheelService) {
       this.decisionWheelService.setLiveWheelService(this.liveWheelService);
     }

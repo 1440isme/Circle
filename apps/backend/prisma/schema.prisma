@@ -231,7 +231,6 @@ model DeviceToken {
 model Circle {
   id         String    @id @default(cuid())
   name       String
-  handle     String    @unique
   avatarUrl  String?
   inviteCode String    @unique
   isPrivate  Boolean   @default(false)
@@ -264,7 +263,6 @@ model Circle {
   meetingPoint       CircleMeetingPoint?
   collabActivityLogs CollabActivityLog[]
 
-  @@index([handle])
   @@index([inviteCode])
   @@index([growthCampaignId, createdAt])
 }
@@ -276,9 +274,13 @@ model CircleMember {
   role              MemberRole   @default(MEMBER)
   status            MemberStatus @default(ACTIVE)
   nickname          String?
-  notificationLevel String       @default("ALL") // ALL | MENTIONS | NONE
-  mutedUntil        DateTime?
-  clearedChatAt     DateTime?
+  notificationLevel   String       @default("ALL") // ALL | MENTIONS | NONE
+  mutedUntil          DateTime?
+  muteCalls           Boolean      @default(false)
+  showTypingIndicator Boolean      @default(true)
+  clearedChatAt       DateTime?
+  lastReadChatAt      DateTime?
+  lastViewedMomentsAt DateTime?
   joinedAt          DateTime     @default(now())
   leftAt            DateTime?
   removedAt         DateTime?

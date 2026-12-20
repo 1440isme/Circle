@@ -209,7 +209,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
 
       const text = updatedText !== undefined ? updatedText : state.optionsText;
       const opts = parseOptions(text);
-      if (opts.length < 1) return;
+      if (opts.length < 2) return;
 
       try {
         const formatted = opts.map((label, idx) => ({
@@ -330,7 +330,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
 
       Animated.timing(rotateAnims.current[wheelId]!, {
         toValue: finalRotation,
-        duration: 5200,
+        duration: 6000,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start(({ finished }) => {
@@ -457,7 +457,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
         if (!wheel || !state) return;
 
         const opts = parseOptions(state.optionsText);
-        if (opts.length < 1) return;
+        if (opts.length < 2) return;
 
         let targetIdx = opts.indexOf(r.selectedOption.optionLabel);
         if (targetIdx === -1) {
@@ -1449,7 +1449,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
       <MobileUtilitySheetModal
         visible={!!combinedWinnersModal && combinedWinnersModal.length > 0}
         onClose={() => setCombinedWinnersModal(null)}
-        heightPreset="half"
+        heightPreset="full"
         hideNavBar
         scrollable={false}
       >
