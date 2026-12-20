@@ -531,7 +531,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${
       isCancelled || isEnded
         ? 'bg-circle-wash text-circle-slate dark:bg-circle-dark-wash dark:text-circle-dark-muted'
-        : 'bg-circle-primary/10 text-circle-primary dark:text-circle-dark-primary'
+        : 'chat-theme-chip'
     }`}>
       {isCancelled
         ? t.collab.eventCancelledTag
@@ -546,7 +546,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     <div className="flex w-full flex-col items-center gap-1 text-[11px] font-medium text-circle-slate dark:text-circle-dark-muted">
       {displayedEventLogs.map((log) => (
         <div key={log.id} className="flex max-w-full items-center justify-center gap-1.5">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-circle-primary opacity-80" />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full chat-theme-accent-bg opacity-80" />
           <span className="truncate">{log.text}</span>
         </div>
       ))}
@@ -554,7 +554,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
         <button
           type="button"
           onClick={() => setIsExpandedLogs(!isExpandedLogs)}
-          className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold text-circle-primary transition-colors hover:bg-circle-primary/10 active:scale-95 dark:text-circle-dark-primary"
+          className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold chat-theme-accent-text transition-opacity hover:opacity-80 active:scale-95"
         >
           <span>
             {isExpandedLogs
@@ -576,11 +576,11 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
       <ChatActivityCard
         icon={
           (eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.REMINDER ? (
-            <Bell className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+            <Bell className="h-4 w-4 chat-theme-accent-text shrink-0" />
           ) : (eventData.eventType || CalendarEventType.EVENT) === CalendarEventType.ANNIVERSARY ? (
-            <Sparkles className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+            <Sparkles className="h-4 w-4 chat-theme-accent-text shrink-0" />
           ) : (
-            <CalendarDays className="h-4 w-4 text-circle-sage dark:text-circle-dark-primary shrink-0" />
+            <CalendarDays className="h-4 w-4 chat-theme-accent-text shrink-0" />
           )
         }
         title={eventData.eventTitle || t.collab.calendarEventFallback}
@@ -592,7 +592,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
         <div className="pb-3 space-y-2">
           {/* Thời gian */}
           <div className="flex items-center gap-2 text-xs text-circle-charcoal dark:text-circle-dark-text bg-white/70 dark:bg-circle-dark-surface/70 rounded-2xl p-2.5 border border-circle-hairline/60 dark:border-circle-dark-hairline/60">
-            <Clock className="w-4 h-4 text-circle-success dark:text-circle-dark-success shrink-0" />
+            <Clock className="w-4 h-4 chat-theme-accent-text shrink-0" />
             <span className="font-semibold text-xs leading-tight">
               {isSameDay ? (
                 `${startTimeStr}${endTimeStr ? ` – ${endTimeStr}` : ''} • ${weekdayStr}, ${formatDateOnly(startDate)}`
@@ -619,7 +619,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           {/* Lặp lại nếu có */}
           {isRecurring && recurrenceSummaryText && (
             <div className="flex items-center gap-2 text-xs text-circle-charcoal dark:text-circle-dark-text bg-white/70 dark:bg-circle-dark-surface/70 rounded-2xl p-2 border border-circle-hairline/60 dark:border-circle-dark-hairline/60">
-              <Repeat className="w-3.5 h-3.5 text-circle-success dark:text-circle-dark-success shrink-0" />
+              <Repeat className="w-3.5 h-3.5 chat-theme-accent-text shrink-0" />
               <span className="font-medium text-[11px] leading-tight truncate">{recurrenceSummaryText}</span>
             </div>
           )}
@@ -665,8 +665,8 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               onClick={() => handleVoteOptionClick(EventRsvpStatus.YES)}
               className={`flex h-9 min-w-0 items-center justify-center gap-1 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap tabular-nums transition-all cursor-pointer ${
                 myRsvp === EventRsvpStatus.YES
-                  ? 'bg-circle-primary dark:bg-circle-dark-primary text-circle-charcoal dark:text-circle-dark-canvas shadow-xs'
-                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline hover:bg-circle-success/10 dark:hover:bg-circle-dark-success/15 hover:text-circle-success dark:hover:text-circle-dark-success'
+                  ? 'chat-theme-btn shadow-xs'
+                  : 'bg-white/80 dark:bg-circle-dark-surface text-circle-charcoal dark:text-circle-dark-text border border-circle-hairline dark:border-circle-dark-hairline hover:opacity-85'
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" />
@@ -713,7 +713,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
           <button
             type="button"
             onClick={handleOpenCalendar}
-            className="w-full h-10 px-4 rounded-2xl bg-circle-primary hover:bg-circle-primary/90 text-circle-charcoal dark:text-circle-dark-canvas font-bold text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap shadow-md transition-all active:scale-[0.98] cursor-pointer"
+            className="w-full h-10 px-4 rounded-2xl chat-theme-btn hover:opacity-90 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap shadow-md transition-all active:scale-[0.98] cursor-pointer"
           >
             <CalendarDays className="w-4 h-4 shrink-0" />
             <span>{getUiExt(locale).viewEventDetails2}</span>

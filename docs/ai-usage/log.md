@@ -10749,7 +10749,32 @@
   - **Error Description:** Initially only renamed release PR `#287` title/body to `v1.1.2` without updating `CHANGELOG.md`, `package.json`/`app.json`, or `t.common.appVersion`.
   - **Root Cause:** Followed the old `0.1.0` manifest pattern without checking `SystemSettingsModal` locale strings (`1.0.0`).
   - **Resolution / Fix:** Added `## [1.1.2]` in `CHANGELOG.md`, bumped all 8 manifests to `"1.1.2"`, and updated `t.common.appVersion` to `'Version 1.1.2'` in both `vi.ts` and `en.ts`.
-- **Commit:** `7523299`, `08c7c78` (+ follow-up commit) on `docs/release-v1-1-2-changelog`
+- **Commit:** `7523299`, `08c7c78`, `3c3ca93` on `docs/release-v1-1-2-changelog`
 - **PR:** https://github.com/1440isme/Circle/pull/288
+
+---
+
+## AI-0334: Sync incoming Call Summary, Voice, and File card colors with active Circle theme (Web + Mobile)
+
+- **Date:** 2026-12-20 15:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #289
+- **Purpose:** Fix theme color clash where incoming (`!isSenderMe`) chat cards rendered global green tokens (`bg-circle-primary`, `bg-circle-success`, `colors.primary`, `colors.sage`, `colors.wash`) inside non-green Circle themes (e.g., purple/lavender) across both Web and Mobile.
+- **Prompt Summary:** Audit Web and Mobile chat cards for hardcoded green colors clashing with Circle themes (starting from Call Summary Card screenshot) and synchronize them with active Circle theme tokens.
+- **Files Affected:**
+  - `apps/web/src/components/chat/MessageBubble.tsx`
+  - `apps/web/src/components/chat/VoiceMessagePlayer.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (root-cause audit across Web/Mobile and theme token replacements).
+- **Human Modifications:** Caught the visual theme clash on purple Circle Call Summary cards via screenshot and requested full Web/Mobile audit.
+- **Verification Method:** `apps/web` `npx tsc --noEmit` (0 errors) + `npm run lint` (0 errors), `apps/mobile` `npx tsc --noEmit` (0 errors), pre-commit hooks (`check-agent-map.sh`, `check-secrets.sh`, `ai-log-check`).
+- **Official Source Checked:** Existing Circle bubble CSS variables in `apps/web/src/app/globals.css` and `packages/shared/src/theme/colors.ts`.
+- **Security & License Check:** No secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `e9a36bd`, `3338f79` on `fix/circle-theme-chat-cards`
+- **PR:** https://github.com/1440isme/Circle/pull/290
 
 ---

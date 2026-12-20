@@ -24,6 +24,7 @@ Patch release covering production invite links, session revocation hardening, ET
 - **Security & Session Revocation (PR #286 / Issue #285):** Fixed `JwtStrategy.validate()` to check Redis `session:revocation:<sessionId>` outside `try/catch` using a shared `jwtid` between access and refresh tokens.
 - **Calendar, Live Wheel & Media (PR #284, PR #286):** Preserved `masterReminderTime` across recurring occurrences, fixed 0-minute reminders, bumped calendar cards on RSVP updates, enforced Live Wheel permissions & `'shared'` stage cards, added video first-frame thumbnails in Moments & Albums, isolated Moments PiP taps, and guarded `targetMomentId` auto-scroll.
 - **Android EAS Build & Native Dual Camera (PR #286 / Issue #285):** Added missing `group`/`version` in `expo-app-attestation/android/build.gradle`, updated Play Integrity `1.4.0` calls (`PrepareIntegrityTokenRequest` / `prepareIntegrityToken`), and patched native iOS dual-camera wide-angle/zoom handling (`scripts/patch-expo-dual-camera.mjs`).
+- **Circle Theme Chat Card Parity (PR #290 / Issue #289):** Synchronized incoming Call Summary, Voice, File, Calendar, Poll, Location, and Planning chat cards with active Circle theme tokens across Web and Mobile.
 
 ---
 

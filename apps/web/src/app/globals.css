@@ -515,6 +515,23 @@ html[data-theme="dark"][data-msg-theme="minimal"] {
   background-color: var(--circle-theme-btn-bg) !important;
   color: var(--circle-theme-btn-text) !important;
 }
+.chat-theme-accent-text {
+  color: var(--circle-theme-other-accent) !important;
+}
+.chat-theme-accent-bg {
+  background-color: var(--circle-theme-other-accent) !important;
+}
+.chat-theme-accent-border {
+  border-color: var(--circle-theme-other-accent) !important;
+}
+.chat-theme-chip {
+  background-color: var(--circle-theme-other-mention-bg) !important;
+  color: var(--circle-theme-other-mention-text) !important;
+}
+.chat-theme-btn {
+  background-color: var(--circle-theme-btn-bg) !important;
+  color: var(--circle-theme-btn-text) !important;
+}
 
 /* Scrollbar utilities */
 .no-scrollbar::-webkit-scrollbar,
