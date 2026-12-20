@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.2] — 2026-12-20
+
+Patch release covering production invite links, session revocation hardening, ETag caching, numeric unread badges, Web/Mobile PiP and dual-camera refinements, VAPID Web Push PWA, Calendar/Live Wheel fixes, and cross-platform UX parity.
+
+### Added
+- **VAPID Web Push PWA & Unread Badges (PR #283, PR #286 / Issues #282, #285):** Added VAPID Web Push subscription with auth-store logout revocation, `CircleMember.lastReadChatAt` / `lastViewedMomentsAt` tracking, `POST /api/v1/circles/:id/mark-seen` (`ZodValidationPipe`), and numeric unread badges on Web & Mobile.
+- **Production Invite Links & Domain Verification (PR #286 / Issue #285):** Added `OptionalJwtAuthGuard`, SSR Open Graph metadata on `/join/[code]`, dynamic `.well-known/apple-app-site-association` & `assetlinks.json` routes reading runtime env vars, `ACTIVE`/`PENDING`/`isFull` states, redirect preservation across auth pages, and mobile `app/join/index.tsx` / `[code].tsx`.
+- **Web Pop-out Calls & Native Mobile PiP Module (PR #286 / Issue #285):** Added Web Document Picture-in-Picture call pop-out window (with `window.open` fallback), `expo-audio` call routing, custom `expo-native-pip` native module (iOS/Android), and `scripts/verify-live-quality.mjs`.
+
+### Changed
+- **Performance, Caching & Notification Hygiene (PR #286 / Issue #285):** Enabled `EtagInterceptor` (`304 Not Modified`, stripping volatile top-level `timestamp`) across 13 GET endpoints in `circle-tools.controller.ts`, raised React Query default `staleTime` to 5 minutes, and excluded `CHAT_MESSAGE`/`MOMENT_NEW` from the system Notification Center.
+- **Mobile & Web UX Standardization (PR #284, PR #286):** Removed deprecated circle `@handle`, added `CircleMember.muteCalls` & `showTypingIndicator`, unified compact bottom sheets (`MobileCompactSheetModal`, `MobilePortalModalHost`), removed redundant empty search prompts, enlarged Album-matched Moments pill bar, restricted chat search to `TEXT` messages, and replaced `Sparkles`/thin `DollarSign` icons with contextual icons.
+
+### Fixed
+- **Security & Session Revocation (PR #286 / Issue #285):** Fixed `JwtStrategy.validate()` to check Redis `session:revocation:<sessionId>` outside `try/catch` using a shared `jwtid` between access and refresh tokens.
+- **Calendar, Live Wheel & Media (PR #284, PR #286):** Preserved `masterReminderTime` across recurring occurrences, fixed 0-minute reminders, bumped calendar cards on RSVP updates, enforced Live Wheel permissions & `'shared'` stage cards, added video first-frame thumbnails in Moments & Albums, isolated Moments PiP taps, and guarded `targetMomentId` auto-scroll.
+- **Android EAS Build & Native Dual Camera (PR #286 / Issue #285):** Added missing `group`/`version` in `expo-app-attestation/android/build.gradle`, updated Play Integrity `1.4.0` calls (`PrepareIntegrityTokenRequest` / `prepareIntegrityToken`), and patched native iOS dual-camera wide-angle/zoom handling (`scripts/patch-expo-dual-camera.mjs`).
+
+---
+
 ## [1.1.1] — 2026-12-15
 
 System-wide refactoring, `CircleToolsService` modularization, SonarCloud quality hardening, iOS 26 Liquid Glass navigation, and camera flash stability release.
