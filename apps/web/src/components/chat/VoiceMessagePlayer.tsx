@@ -266,7 +266,7 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
             ? 'bg-circle-primary text-circle-charcoal hover:bg-circle-sage shadow-xs'
             : isSenderMe
             ? 'bg-black/15 hover:bg-black/25 dark:bg-white/20 dark:hover:bg-white/30 text-current'
-            : 'bg-circle-primary text-circle-charcoal hover:bg-circle-sage shadow-xs'
+            : 'msg-bubble-mention-other hover:opacity-85 shadow-xs'
         }`}
       >
         {isLoading ? (
@@ -296,16 +296,23 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
             return (
               <span
                 key={idx}
-                style={{ height: `${Math.max(5, Math.round(heightPct * 0.24))}px` }}
                 className={`flex-1 rounded-full transition-colors duration-100 ${
                   isFilled
-                    ? isPreview || !isSenderMe
+                    ? isPreview
                       ? 'bg-circle-primary dark:bg-circle-dark-primary'
+                      : !isSenderMe
+                      ? 'opacity-100'
                       : 'bg-current opacity-100'
                     : isPreview || !isSenderMe
                     ? 'bg-circle-hairline dark:bg-circle-dark-border'
                     : 'bg-current opacity-30'
                 }`}
+                style={{
+                  height: `${Math.max(5, Math.round(heightPct * 0.24))}px`,
+                  ...(isFilled && !isPreview && !isSenderMe
+                    ? { backgroundColor: 'var(--circle-theme-other-accent)' }
+                    : {}),
+                }}
               />
             );
           })}
@@ -326,7 +333,10 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
             <span className="inline-flex items-center gap-1">
               {showUnplayedDot ? (
                 <span
-                  className="inline-block h-1.5 w-1.5 rounded-full bg-circle-primary dark:bg-circle-dark-primary"
+                  className="inline-block h-1.5 w-1.5 rounded-full"
+                  style={{
+                    backgroundColor: isSenderMe ? 'currentColor' : 'var(--circle-theme-other-accent)',
+                  }}
                   aria-label={t.chat.voiceMessage}
                 />
               ) : !isSenderMe && hasPlayed ? (
