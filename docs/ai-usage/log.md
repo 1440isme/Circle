@@ -10615,3 +10615,23 @@
 - **AI Errors / Hallucinations Found:** Initial `CircleToolsService` split omitted `@Inject(forwardRef(() => DecisionWheelService))` on `LiveWheelService` and reset `isMainCameraReady` on `captureMode` change; caught via NestJS runtime DI check and real-device testing, fixed and verified.
 - **Commit:** Pending
 - **PR:** Pending
+
+## AI-0337: Verify local upgrades and close measured CIRCLE regressions
+
+- **Date:** 2026-12-22 00:30:47
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294 (parent epic #24)
+- **Purpose:** Resolve security audit findings and verify all three applications on a copy.
+- **Prompt Summary:** Upgrade locally after testing, address technical debt and update the report then publish only the fixes to a separate branch at the user’s request.
+- **Files Affected:** apps, root manifests, CI workflows (report files excluded from this branch)
+- **AI-Generated Portion:** Local fixes, test fixtures, workflow changes, measurements and report updates.
+- **Human Modifications:** Review pending.
+- **Verification Method:** Clean npm ci, Jest with PostgreSQL, TypeScript, ESLint, Expo exports, Chromium and Socket.IO.
+- **Official Source Checked:** npm registry metadata and installed package manifests.
+- **Tests:** Backend 570, shared 31, Web 7, mobile 23 passed. Final 2970 requests without errors.
+- **Security & License Check:** Both audits zero. Seven upstream package deprecation notices remain. No license clearance claimed.
+- **AI Errors / Hallucinations Found:** Corrected Expo Metro version mismatch and history response shape in reconnect test.
+- **Commit:** Original tested snapshot b8aa1e0d, repackaged with issue reference #294.
+- **PR:** See linked pull request in #294.

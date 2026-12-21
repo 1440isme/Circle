@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
@@ -557,7 +558,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <img
+                              <NextImage unoptimized width={960} height={960}
                                 key={displayMain}
                                 src={displayMain}
                                 alt={moment.caption || t.moments.momentWidgetTitle}

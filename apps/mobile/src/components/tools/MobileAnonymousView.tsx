@@ -47,7 +47,6 @@ import {
   ANONYMOUS_THEME_IDS,
   updateWordsUnsaidPages,
   toggleWordsUnsaidReactionInPages,
-  locales,
   getUiExt,
 } from '@circle/shared';
 

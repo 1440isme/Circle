@@ -10,7 +10,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
-import { getGlassTheme } from '../../constants/glass-theme';
 import { EMOJI_CATEGORIES } from '@circle/shared';
 import { Emoji } from './Emoji';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
@@ -28,11 +27,11 @@ export const FullEmojiPickerModal: React.FC<FullEmojiPickerModalProps> = ({
   onSelectEmoji,
   title,
 }) => {
-  const { colors, resolvedTheme, uiStyle } = useThemeStore();
+  const { colors } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
   const resolvedTitle = title || t.emoji.title;
-  const isDark = resolvedTheme === 'dark';
-  const glassTheme = getGlassTheme(isDark, uiStyle);
+
+
   const insets = useSafeAreaInsets();
 
   const [activeCategoryId, setActiveCategoryId] = useState<string>(

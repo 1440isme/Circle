@@ -109,6 +109,7 @@ export const Sidebar: React.FC = () => {
         void queryClient.prefetchInfiniteQuery({
           queryKey: CHAT_KEYS.messages(firstChannelId),
           queryFn: async () => (await apiRequest(`/channels/${firstChannelId}/messages?limit=50`)).data,
+          getNextPageParam: () => undefined,
           initialPageParam: null as string | null,
           staleTime: 30 * 1000,
         });
@@ -130,6 +131,7 @@ export const Sidebar: React.FC = () => {
             void queryClient.prefetchInfiniteQuery({
               queryKey: CHAT_KEYS.messages(firstChannelId),
               queryFn: async () => (await apiRequest(`/channels/${firstChannelId}/messages?limit=50`)).data,
+              getNextPageParam: () => undefined,
               initialPageParam: null as string | null,
               staleTime: 30 * 1000,
             });
@@ -145,6 +147,7 @@ export const Sidebar: React.FC = () => {
           void queryClient.prefetchInfiniteQuery({
             queryKey: MOMENT_KEYS.circle(circleId),
             queryFn: async () => createMomentApi(apiRequest).circle(circleId),
+            getNextPageParam: () => undefined,
             initialPageParam: undefined as string | undefined,
             staleTime: 30 * 1000,
           });
@@ -198,6 +201,7 @@ export const Sidebar: React.FC = () => {
           void queryClient.prefetchInfiniteQuery({
             queryKey: TOOLS_KEYS.anonymous(circleId),
             queryFn: async () => (await apiRequest(`/circles/${circleId}/anonymous-posts/page`)).data,
+            getNextPageParam: () => undefined,
             initialPageParam: '',
             staleTime: 60 * 1000,
           });

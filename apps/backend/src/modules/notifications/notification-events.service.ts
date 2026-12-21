@@ -209,7 +209,8 @@ export class NotificationEventsService {
 
       if (batchInputs.length === 0) return;
 
-      if (typeof this.notifications.createNotificationsBatch === 'function') {
+      // Recoverable deliveries must publish only if their dedupe key was inserted.
+      if (!durable && typeof this.notifications.createNotificationsBatch === 'function') {
         await this.notifications.createNotificationsBatch(batchInputs);
         return;
       }

@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   X,
@@ -779,7 +780,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
         >
           {/* Media Preview (Photo or Video) */}
           {capturedMedia.type === 'IMAGE' ? (
-            <img
+            <NextImage unoptimized width={960} height={960}
               src={capturedMedia.previewUrl}
               alt={t.moments.title}
               className="w-full h-full object-cover"

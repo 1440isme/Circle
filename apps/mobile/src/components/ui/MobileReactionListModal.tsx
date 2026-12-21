@@ -15,7 +15,7 @@ import { useLanguageStore } from '../../stores/language.store';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
-import { locales, getUiExt } from '@circle/shared';
+import {  getUiExt } from '@circle/shared';
 
 export interface MobileSheetFilterTab {
   key: string;

@@ -1,3 +1,4 @@
+import type { JwtSignOptions } from '@nestjs/jwt';
 import {
   BadRequestException,
   ConflictException,
@@ -140,8 +141,8 @@ export class AuthService {
   async generateTokens(payload: { sub: string; email: string; globalRole: string; sessionRevision?: number }): Promise<AuthTokens> {
     const accessSecret = requireJwtSecret(this.configService, 'JWT_ACCESS_SECRET');
     const refreshSecret = requireJwtSecret(this.configService, 'JWT_REFRESH_SECRET');
-    const accessExpiresIn = this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m';
-    const refreshExpiresIn = this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d';
+    const accessExpiresIn = this.configService.get<JwtSignOptions['expiresIn']>('JWT_ACCESS_EXPIRES_IN') || '15m';
+    const refreshExpiresIn = this.configService.get<JwtSignOptions['expiresIn']>('JWT_REFRESH_EXPIRES_IN') || '7d';
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {

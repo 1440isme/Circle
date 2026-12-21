@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useRef, useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { isMomentVideoUrl } from '@circle/shared';
@@ -158,7 +159,7 @@ export const MomentPipView: React.FC<MomentPipViewProps> = ({
           className="w-full h-full object-cover pointer-events-none"
         />
       ) : (
-        <img
+        <NextImage unoptimized width={960} height={960}
           src={pipUrl}
           alt={t.moments.swapPhotoTitle}
           className="w-full h-full object-cover pointer-events-none"

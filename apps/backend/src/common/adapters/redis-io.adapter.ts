@@ -16,7 +16,7 @@ export const SOCKET_IO_SERVER_OPTIONS: Partial<ServerOptions> = {
 };
 
 export class RedisIoAdapter extends IoAdapter {
-  private readonly logger = new Logger(RedisIoAdapter.name);
+  private readonly adapterLogger = new Logger(RedisIoAdapter.name);
   private adapterConstructor?: ReturnType<typeof createAdapter>;
   private pubClient?: Redis;
   private subClient?: Redis;
@@ -47,7 +47,7 @@ export class RedisIoAdapter extends IoAdapter {
   async connectToRedis(): Promise<boolean> {
     const redisUrl = this.resolveRedisUrl();
     if (!redisUrl) {
-      this.logger.log('REDIS_URL not configured; using default in-memory Socket.IO adapter.');
+      this.adapterLogger.log('REDIS_URL not configured; using default in-memory Socket.IO adapter.');
       return false;
     }
 
@@ -55,12 +55,12 @@ export class RedisIoAdapter extends IoAdapter {
     try {
       protocol = new URL(redisUrl).protocol;
     } catch {
-      this.logger.warn('Invalid REDIS_URL format; falling back to default Socket.IO adapter.');
+      this.adapterLogger.warn('Invalid REDIS_URL format; falling back to default Socket.IO adapter.');
       return false;
     }
 
     if (protocol !== 'redis:' && protocol !== 'rediss:') {
-      this.logger.warn('REDIS_URL must use redis:// or rediss://; falling back to default Socket.IO adapter.');
+      this.adapterLogger.warn('REDIS_URL must use redis:// or rediss://; falling back to default Socket.IO adapter.');
       return false;
     }
 
@@ -69,7 +69,7 @@ export class RedisIoAdapter extends IoAdapter {
       maxRetriesPerRequest: null,
       retryStrategy: (times: number) => {
         if (times > 5) {
-          this.logger.warn('Socket.IO Redis adapter reconnection failed after 5 attempts.');
+          this.adapterLogger.warn('Socket.IO Redis adapter reconnection failed after 5 attempts.');
           return null;
         }
         return Math.min(times * 200, 2000);
@@ -78,10 +78,10 @@ export class RedisIoAdapter extends IoAdapter {
     const subClient = pubClient.duplicate();
 
     pubClient.on('error', (err: Error) => {
-      this.logger.error(`Socket.IO Redis pubClient error: ${err.message}`);
+      this.adapterLogger.error(`Socket.IO Redis pubClient error: ${err.message}`);
     });
     subClient.on('error', (err: Error) => {
-      this.logger.error(`Socket.IO Redis subClient error: ${err.message}`);
+      this.adapterLogger.error(`Socket.IO Redis subClient error: ${err.message}`);
     });
 
     try {
@@ -89,10 +89,10 @@ export class RedisIoAdapter extends IoAdapter {
       this.pubClient = pubClient;
       this.subClient = subClient;
       this.adapterConstructor = createAdapter(pubClient, subClient);
-      this.logger.log('Socket.IO Redis adapter connected.');
+      this.adapterLogger.log('Socket.IO Redis adapter connected.');
       return true;
     } catch (error) {
-      this.logger.warn(
+      this.adapterLogger.warn(
         `Could not connect Socket.IO Redis adapter; falling back to in-memory adapter: ${
           error instanceof Error ? error.message : String(error)
         }`,

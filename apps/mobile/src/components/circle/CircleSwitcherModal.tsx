@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,

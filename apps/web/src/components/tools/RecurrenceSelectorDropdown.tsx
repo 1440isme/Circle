@@ -6,7 +6,7 @@ import { formatRecurrenceSummary, getUiExt, RecurrenceConfig, RecurrenceFrequenc
 import { useLanguageStore } from '../../stores/language.store';
 
 interface RecurrenceSelectorDropdownProps {
-  dropdownRef: React.RefObject<HTMLDivElement>;
+  dropdownRef: React.RefObject<HTMLDivElement | null>;
   isOpen: boolean;
   setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   recurrenceConfig: RecurrenceConfig;

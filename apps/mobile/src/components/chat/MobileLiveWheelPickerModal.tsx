@@ -5,16 +5,11 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Modal,
-  Platform,
-  KeyboardAvoidingView,
   Alert,
-  useWindowDimensions,
   DeviceEventEmitter,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
   Compass,
@@ -42,6 +37,12 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 
+import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
+
+import {  getUiExt } from '@circle/shared';
+
 interface MobileLiveWheelPickerModalProps {
   visible: boolean;
   onClose: () => void;
@@ -49,20 +50,14 @@ interface MobileLiveWheelPickerModalProps {
   channelId?: string | null;
 }
 
-import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
-
-import { MOBILE_PALETTE } from '../../constants/theme';
-
-import { locales, getUiExt } from '@circle/shared';
-
 export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProps> = ({
   visible,
   onClose,
   circleId,
   channelId,
 }) => {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+
+
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const { locale, t } = useLanguageStore();
@@ -73,7 +68,6 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
   const [isLoadingWheels, setIsLoadingWheels] = useState(false);
   const [activeWheelId, setActiveWheelId] = useState<string | null>(null);
 
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const [wheelsState, setWheelsState] = useState<Record<string, { optionsText: string }>>({});
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -164,7 +158,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
     if (visible) {
       void loadWheels();
     }
-  }, [visible]);
+  }, [loadWheels, visible]);
 
   const activeWheel = useMemo(() => {
     return wheels.find((w) => w.id === activeWheelId) || wheels[0] || null;

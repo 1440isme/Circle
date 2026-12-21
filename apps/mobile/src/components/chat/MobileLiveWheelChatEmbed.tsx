@@ -64,7 +64,7 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
     });
 
     return () => cleanup?.();
-  }, [circleId, payload?.stageStatus]);
+  }, [circleId, payload, payload?.stageStatus]);
 
   if (!payload) return null;
 

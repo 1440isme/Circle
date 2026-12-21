@@ -1,3 +1,4 @@
+import { useEffectEvent } from 'react';
 import { MobilePill } from '../common/MobilePill';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { webUserRadius } from '../ui/control-styles';
@@ -5,7 +6,6 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
   ActivityIndicator,
   Platform,
   Modal,
@@ -15,7 +15,6 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { WebView } from 'react-native-webview';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
@@ -23,7 +22,6 @@ import {
   Radio,
   LocateFixed,
   RotateCw,
-  Navigation,
   Send,
   CheckCircle2,
   X,
@@ -53,7 +51,7 @@ import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUt
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
-import { locales, getUiExt, getAvatarInitials, normalizeAvatarUrl } from '@circle/shared';
+import {  getUiExt, getAvatarInitials, normalizeAvatarUrl } from '@circle/shared';
 
 interface MobileLocationViewProps {
   circleId: string;
@@ -229,9 +227,12 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     }
   };
 
+  const onLoadLocationsRequested = useEffectEvent((...args: Parameters<typeof loadLocations>) => loadLocations(...args));
+  const onLoadMeetingPointRequested = useEffectEvent((...args: Parameters<typeof loadMeetingPoint>) => loadMeetingPoint(...args));
+
   useEffect(() => {
-    void loadLocations();
-    void loadMeetingPoint();
+    void onLoadLocationsRequested();
+    void onLoadMeetingPointRequested();
   }, [circleId]);
 
   // Real-time Socket Synchronization
@@ -239,10 +240,10 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     let isSubscribed = true;
     let activeSocket: Awaited<ReturnType<typeof getSocket>> | null = null;
     const handleLocationUpdate = () => {
-      void loadLocations();
+      void onLoadLocationsRequested();
     };
     const handleMeetingPointUpdate = () => {
-      void loadMeetingPoint();
+      void onLoadMeetingPointRequested();
     };
     void getSocket().then((socket) => {
       if (!socket || !isSubscribed) return;
@@ -514,13 +515,13 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     }
   };
 
-  const getRemainingTime = (expiresAtStr: string) => {
+  const getRemainingTime = useCallback((expiresAtStr: string) => {
     const diff = new Date(expiresAtStr).getTime() - Date.now();
     if (diff <= 0) return t.collab.sharingExpired;
     const mins = Math.floor(diff / 60000);
     const secs = Math.floor((diff % 60000) / 1000);
     return `${mins}m ${secs < 10 ? '0' : ''}${secs}s`;
-  };
+  }, [t.collab.sharingExpired]);
 
   // Distance to meeting point
   const distanceToMeetingText = useMemo(() => {
@@ -884,16 +885,7 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
         true;
       `);
     },
-    [
-      locations,
-      meetingPoint,
-      myCoords,
-      t.collab.memberDefault,
-      t.collab.meLabel,
-      user?.id,
-      user?.profile?.displayName,
-      user?.profile?.avatarUrl,
-    ],
+    [locations, myCoords, meetingPoint, t.collab.memberDefault, t.collab.meLabel, getRemainingTime, user?.id, user?.profile?.displayName, user?.profile?.avatarUrl],
   );
   syncMapMarkersRef.current = syncMapMarkers;
 
@@ -906,12 +898,8 @@ export const MobileLocationView: React.FC<MobileLocationViewProps> = ({ circleId
     syncMapMarkers(true);
   }, [syncMapMarkers]);
 
-  const pillSurfaceColor = isGlass
-    ? glassTheme.colors.glassBg
-    : isDark
-    ? MOBILE_PALETTE.token_1D1D21
-    : colors.surface;
-  const pillBorderColor = isGlass ? glassTheme.colors.glassBorder : colors.hairline;
+
+
 
   return (
     <View style={[styles.container, { backgroundColor: colors.canvas }]}>
